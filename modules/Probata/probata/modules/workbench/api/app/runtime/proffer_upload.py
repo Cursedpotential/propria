@@ -51,7 +51,8 @@ async def upload_inspection_endpoint(
 
     Inputs: digest, expected length, display name, and operating mode label.
     Output: bounded preview descriptor. Effects: authenticated starter HEAD only;
-    this does not hash bytes, assert source identity, or authorize placement.
+    this does not hash bytes, assert source identity, or authorize placement. Use
+    the content route when the caller needs retained bytes.
     """
     from app.service.upload_inspection import inspect_retained_upload
 
@@ -71,8 +72,9 @@ async def upload_content_endpoint(
     """Stream retained upload bytes through the same-origin bounded reader.
 
     Inputs: digest, expected length, display name, and optional single byte range.
-    Output: at most one MiB of a digest-pinned stream. Effects: authenticated
-    starter GET; the upstream response closes on completion, error, or cancellation.
+    Output: a digest-pinned stream delivered in chunks of at most one MiB. Effects:
+    authenticated starter GET; the upstream response closes on completion, error,
+    or cancellation. Use inspection when only metadata is needed.
     """
     from app.service.upload_inspection import open_retained_upload_content, stream_retained_upload_content
 

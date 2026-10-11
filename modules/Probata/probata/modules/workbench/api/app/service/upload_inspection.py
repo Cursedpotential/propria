@@ -155,6 +155,7 @@ async def open_retained_upload_content(
     Output: caller-owned streaming client/response plus safe response metadata.
     Effects: one authenticated GET. Redirects are disabled and the response is
     closed by the caller after streaming or cancellation.
+    Choose inspect_retained_upload when the caller needs HEAD metadata only.
     """
     _validate_sha256(sha256)
     _validate_name(name)
@@ -211,7 +212,13 @@ async def open_retained_upload_content(
 
 
 async def stream_retained_upload_content(response: httpx.Response, declared_length: int) -> AsyncIterator[bytes]:
-    """Stream bounded chunks and reject upstream truncation or excess bytes."""
+    """Yield bounded upstream chunks and require their total to match the pinned length.
+
+    Inputs: open streaming response and exact declared byte count. Output: chunks
+    no larger than one MiB. Effects: consumes and closes the response on completion,
+    failure, or cancellation. Use after open_retained_upload_content validates the
+    upstream status, ETag, range and content length.
+    """
     total = 0
     try:
         async for chunk in response.aiter_raw(_CHUNK_BYTES):
