@@ -160,6 +160,33 @@ func TestSourcePlacementRestrictedTransactions(t *testing.T) {
 	}
 }
 
+// TestSourcePlacementWriteIntentTransactions verifies commit-before-PUT claims and fail-closed unknown outcomes.
+// Inputs: synthetic restricted API results. Outputs: first/replay/error assertions. Effects: process memory only.
+// Choose before disposable SQL validation; no test issues provider writes.
+func TestSourcePlacementWriteIntentTransactions(t *testing.T) {
+	db := &sourcePlacementTestDB{admitted: true, response: []byte(`{"first":true}`)}
+	repo, _ := NewSourcePlacementCatalog(db)
+	dest := placement.Location{Provider: "b2", Bucket: "synthetic", Key: "SourceCorpus/documents/unit/main.txt"}
+	first, err := repo.ClaimWriteAttempt(context.Background(), "operation-member", dest, strings.Repeat("a", 64), 4)
+	if err != nil || !first || db.options[0].IsoLevel != pgx.Serializable || db.options[0].AccessMode == pgx.ReadOnly || db.queries[len(db.queries)-1] != "SELECT source_placement_api.claim_write_attempt($1::jsonb)" {
+		t.Fatalf("first admitted write claim: %v %v", first, err)
+	}
+	db.response = []byte(`{"first":false}`)
+	if first, err = repo.ClaimWriteAttempt(context.Background(), "operation-member", dest, strings.Repeat("a", 64), 4); err != nil || first {
+		t.Fatalf("replayed uncertain intent authorized another PUT: %v %v", first, err)
+	}
+	db.response = []byte(`{"first":true}`)
+	db.commitError = errors.New("claim commit response lost")
+	if first, err = repo.ClaimWriteAttempt(context.Background(), "operation-member", dest, strings.Repeat("a", 64), 4); !errors.Is(err, placement.ErrUnavailable) || first {
+		t.Fatalf("uncertain claim commit authorized PUT: %v %v", first, err)
+	}
+	db.commitError = nil
+	db.queryError = &pgconn.PgError{Code: "23505"}
+	if first, err = repo.ClaimWriteAttempt(context.Background(), "changed-operation", dest, strings.Repeat("a", 64), 4); !errors.Is(err, placement.ErrConflict) || first {
+		t.Fatalf("destination/token conflict authorized PUT: %v %v", first, err)
+	}
+}
+
 // sourcePlacementFixture constructs distinct acquisitions with byte-identical synthetic originals.
 // Inputs: stable suffix. Outputs: explicit ordinary package. Effects: none; choose to disprove hash-based identity merging.
 func sourcePlacementFixture(suffix string) placement.Unit {
@@ -408,6 +435,19 @@ func TestSourcePlacementDisposable(t *testing.T) {
 	op, err := catalog.CreateOperation(ctx, plan)
 	if err != nil {
 		t.Fatal(err)
+	}
+	firstWrite, err := catalog.ClaimWriteAttempt(ctx, "write-token-"+stamp, plan.Members[0].Destination, plan.Members[0].Member.SHA256, plan.Members[0].Member.Bytes)
+	if err != nil || !firstWrite {
+		t.Fatalf("initial exact reserved write-intent claim: %v %v", firstWrite, err)
+	}
+	if firstWrite, err = catalog.ClaimWriteAttempt(ctx, "write-token-"+stamp, plan.Members[0].Destination, plan.Members[0].Member.SHA256, plan.Members[0].Member.Bytes); err != nil || firstWrite {
+		t.Fatalf("replayed write-intent claim: %v %v", firstWrite, err)
+	}
+	if firstWrite, err = catalog.ClaimWriteAttempt(ctx, "write-token-"+stamp, plan.Members[0].Destination, strings.Repeat("f", 64), plan.Members[0].Member.Bytes); !errors.Is(err, placement.ErrConflict) || firstWrite {
+		t.Fatalf("changed write-intent content: %v %v", firstWrite, err)
+	}
+	if firstWrite, err = catalog.ClaimWriteAttempt(ctx, "different-token-"+stamp, plan.Members[0].Destination, plan.Members[0].Member.SHA256, plan.Members[0].Member.Bytes); !errors.Is(err, placement.ErrConflict) || firstWrite {
+		t.Fatalf("different operation bypassed uncertain destination intent: %v %v", firstWrite, err)
 	}
 	if replay, err := catalog.CreateOperation(ctx, plan); err != nil || !reflect.DeepEqual(op, replay) {
 		t.Fatalf("operation replay: %v", err)

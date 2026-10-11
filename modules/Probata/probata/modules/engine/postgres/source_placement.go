@@ -81,7 +81,7 @@ func (s *SourcePlacementCatalog) callSourcePlacement(ctx context.Context, name s
 	err = tx.QueryRow(ctx, `SELECT pg_has_role(current_user,'source_placement_writer','USAGE') AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
  AND has_schema_privilege(current_user,'source_placement_api','USAGE')
  AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='raw_duck' AND c.relkind IN ('r','p') AND c.relname LIKE 'source_placement_%' AND has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
- AND has_function_privilege(current_user,'source_placement_api.read_unit(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.register_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.edit_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.create_operation(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_operation(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.update_operation(jsonb,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.finalize(text,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_receipt(text)','EXECUTE') FROM pg_catalog.pg_roles WHERE rolname=current_user`).Scan(&admitted)
+ AND has_function_privilege(current_user,'source_placement_api.read_unit(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.register_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.edit_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.create_operation(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_operation(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.update_operation(jsonb,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.finalize(text,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_receipt(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.claim_write_attempt(jsonb)','EXECUTE') FROM pg_catalog.pg_roles WHERE rolname=current_user`).Scan(&admitted)
 	if err != nil || !admitted {
 		return placement.ErrUnavailable
 	}
@@ -89,7 +89,7 @@ func (s *SourcePlacementCatalog) callSourcePlacement(ctx context.Context, name s
 	switch name {
 	case "read_unit", "read_operation", "read_receipt":
 		query = "SELECT source_placement_api." + name + "($1::text)"
-	case "register_unit", "edit_unit", "create_operation":
+	case "register_unit", "edit_unit", "create_operation", "claim_write_attempt":
 		query = "SELECT source_placement_api." + name + "($1::jsonb)"
 	case "update_operation":
 		query = "SELECT source_placement_api.update_operation($1::jsonb,$2::bigint)"
@@ -218,4 +218,28 @@ func (s *SourcePlacementCatalog) ReadReceipt(ctx context.Context, id string) (pl
 	var v placement.Receipt
 	err := s.callSourcePlacement(ctx, "read_receipt", true, &v, id)
 	return v, err
+}
+
+// ClaimWriteAttempt durably claims the sole physical PUT attempt for a reserved destination before issuing that write.
+// Inputs: operation/member token, unwritten B2 destination, exact digest and byte length. Outputs: true only on first committed claim; identical replay returns false.
+// Effects: append-only restricted catalog intent; choose after source spooling/verification and before PUT, never retry a missing uncertain destination as a new write.
+// An unavailable commit outcome must block PUT until the identical claim is reconciled; tokens and destinations cannot be reassigned.
+func (s *SourcePlacementCatalog) ClaimWriteAttempt(ctx context.Context, token string, dest placement.Location, digest string, size int64) (bool, error) {
+	request := struct {
+		Token       string             `json:"token"`
+		Destination placement.Location `json:"destination"`
+		SHA256      string             `json:"sha256"`
+		Bytes       int64              `json:"bytes"`
+	}{token, dest, digest, size}
+	b, err := sourcePlacementJSON(request)
+	if err != nil {
+		return false, err
+	}
+	var result struct {
+		First bool `json:"first"`
+	}
+	if err = s.callSourcePlacement(ctx, "claim_write_attempt", false, &result, b); err != nil {
+		return false, err
+	}
+	return result.First, nil
 }

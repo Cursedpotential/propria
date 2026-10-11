@@ -79,6 +79,15 @@ CREATE TABLE IF NOT EXISTS raw_duck.source_placement_reservations (
   operation_id text NOT NULL REFERENCES raw_duck.source_placement_operations(operation_id),
   PRIMARY KEY(provider,bucket,key)
 );
+CREATE TABLE IF NOT EXISTS raw_duck.source_placement_write_intents (
+  token text PRIMARY KEY CHECK(length(token) BETWEEN 1 AND 512),
+  provider text NOT NULL,bucket text NOT NULL,key text NOT NULL,
+  sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),
+  byte_length bigint NOT NULL CHECK(byte_length BETWEEN 0 AND 5000000000),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(provider,bucket,key),
+  FOREIGN KEY(provider,bucket,key) REFERENCES raw_duck.source_placement_reservations(provider,bucket,key)
+);
 CREATE TABLE IF NOT EXISTS raw_duck.source_placement_receipts (
   receipt_id text PRIMARY KEY, operation_id text NOT NULL UNIQUE REFERENCES raw_duck.source_placement_operations(operation_id),
   receipt jsonb NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now()
@@ -345,6 +354,43 @@ DECLARE o jsonb; BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'operation absent' USING ERRCODE='P0002'; END IF; RETURN o;
 END $$;
 
+-- claim_write_attempt commits the sole PUT intent before a provider write can have an uncertain outcome.
+-- Inputs: bounded operation/member token, reserved unwritten destination and exact digest/length. Outputs: first=true once; identical replay first=false.
+-- Effects: append-only intent insert; choose immediately before PUT after source verification, never reset an uncertain intent on HEAD absence.
+-- A different token for the same destination conflicts too: destination locking cannot fence an earlier request still running at the provider.
+CREATE OR REPLACE FUNCTION source_placement_api.claim_write_attempt(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE existing raw_duck.source_placement_write_intents%ROWTYPE; d jsonb; claimed boolean;
+BEGIN
+  d:=p->'destination';
+  IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR octet_length(p::text)>16384
+     OR coalesce(p->>'token','')='' OR length(p->>'token')>512 OR p->>'token' ~ '[[:cntrl:]]'
+     OR d->>'provider' IS DISTINCT FROM 'b2' OR coalesce(d->>'bucket','')=''
+     OR coalesce(d->>'key','')='' OR coalesce(d->>'version_id','')<>''
+     OR coalesce(p->>'sha256','') !~ '^[0-9a-f]{64}$'
+     OR coalesce(p->>'bytes','') !~ '^[0-9]{1,10}$' OR (p->>'bytes')::bigint>5000000000 THEN
+    RAISE EXCEPTION 'invalid exact write-intent claim' USING ERRCODE='22023'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM raw_duck.source_placement_reservations r
+     JOIN raw_duck.source_placement_operations o ON o.operation_id=r.operation_id
+     WHERE r.provider=d->>'provider' AND r.bucket=d->>'bucket' AND r.key=d->>'key'
+       AND EXISTS(SELECT 1 FROM jsonb_array_elements(o.plan->'members') pm
+         WHERE pm->'member'->>'member_id'=r.member_id AND pm->'destination'->>'provider'=r.provider
+           AND pm->'destination'->>'bucket'=r.bucket AND pm->'destination'->>'key'=r.key
+           AND pm->'member'->>'sha256'=p->>'sha256' AND pm->'member'->>'bytes'=p->>'bytes')) THEN
+    RAISE EXCEPTION 'write destination or content has no exact catalog reservation' USING ERRCODE='23505'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('source-placement/write-token/'||(p->>'token'),0));
+  INSERT INTO raw_duck.source_placement_write_intents(token,provider,bucket,key,sha256,byte_length)
+    VALUES(p->>'token',d->>'provider',d->>'bucket',d->>'key',p->>'sha256',(p->>'bytes')::bigint)
+    ON CONFLICT(token) DO NOTHING;
+  claimed:=FOUND;
+  SELECT * INTO existing FROM raw_duck.source_placement_write_intents WHERE token=p->>'token';
+  IF NOT FOUND OR existing.provider IS DISTINCT FROM d->>'provider' OR existing.bucket IS DISTINCT FROM d->>'bucket'
+     OR existing.key IS DISTINCT FROM d->>'key' OR existing.sha256 IS DISTINCT FROM p->>'sha256'
+     OR existing.byte_length IS DISTINCT FROM (p->>'bytes')::bigint THEN
+    RAISE EXCEPTION 'write-intent token replay differs' USING ERRCODE='23505'; END IF;
+  RETURN jsonb_build_object('first',claimed);
+END $$;
+
 -- update_operation journals bounded attempts/member results under CAS while preserving the frozen plan.
 -- Inputs: proposed state and expected journal revision. Outputs: next durable state. Effects: append result history.
 -- Choose after provider verification; callers cannot assert completed state or replace immutable source pins.
@@ -448,16 +494,18 @@ REVOKE ALL ON TABLE raw_duck.source_placement_identity_mappings,raw_duck.source_
  raw_duck.source_placement_membership_revisions,raw_duck.source_placement_boundary_revisions,
  raw_duck.source_placement_category_revisions,raw_duck.source_placement_operations,
  raw_duck.source_placement_operation_revisions,raw_duck.source_placement_member_results,
- raw_duck.source_placement_reservations,raw_duck.source_placement_receipts,
+ raw_duck.source_placement_reservations,raw_duck.source_placement_write_intents,raw_duck.source_placement_receipts,
  raw_duck.source_placement_location_history FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON ALL TABLES IN SCHEMA source_placement_api FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON FUNCTION source_placement_api.assert_unit(jsonb) FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON FUNCTION source_placement_api.verified_legacy_member(jsonb) FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON FUNCTION source_placement_api.read_unit(text),source_placement_api.register_unit(jsonb),
  source_placement_api.edit_unit(jsonb),source_placement_api.create_operation(jsonb),source_placement_api.read_operation(text),
- source_placement_api.update_operation(jsonb,bigint),source_placement_api.finalize(text,bigint),source_placement_api.read_receipt(text) FROM PUBLIC;
+ source_placement_api.update_operation(jsonb,bigint),source_placement_api.finalize(text,bigint),source_placement_api.read_receipt(text),
+ source_placement_api.claim_write_attempt(jsonb) FROM PUBLIC;
 GRANT USAGE ON SCHEMA source_placement_api TO source_placement_writer;
 GRANT EXECUTE ON FUNCTION source_placement_api.read_unit(text),source_placement_api.register_unit(jsonb),
  source_placement_api.edit_unit(jsonb),source_placement_api.create_operation(jsonb),source_placement_api.read_operation(text),
- source_placement_api.update_operation(jsonb,bigint),source_placement_api.finalize(text,bigint),source_placement_api.read_receipt(text) TO source_placement_writer;
+ source_placement_api.update_operation(jsonb,bigint),source_placement_api.finalize(text,bigint),source_placement_api.read_receipt(text),
+ source_placement_api.claim_write_attempt(jsonb) TO source_placement_writer;
 COMMIT;
