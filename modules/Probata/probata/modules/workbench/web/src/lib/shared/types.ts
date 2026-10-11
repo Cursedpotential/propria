@@ -2101,7 +2101,14 @@ export interface CatalogUnitLookup {
     members_without_sha1: number;
     parent_unit_id: number | null;
   }>;
-  members: Array<{ key: string; unit_id: number; unit_type: string; unit_root: string }>;
+  members: Array<{
+    key: string;
+    unit_id: number;
+    unit_type: string;
+    unit_root: string;
+    parent_unit_id: number | null;
+  }>;
+  members_truncated: boolean;
   backend: string;
   source_links_verified: boolean;
 }

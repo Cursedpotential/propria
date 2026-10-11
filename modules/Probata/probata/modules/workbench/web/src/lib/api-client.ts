@@ -1298,6 +1298,21 @@ export function listDiscoveryUnits(unitType: string, afterId = -1, signal?: Abor
   const query = new URLSearchParams({ unit_type: unitType, after_id: String(afterId), limit: "100" });
   return apiFetch<import("./discovery-types").DiscoveryUnits>(`/api/intake/discovery/units?${query}`, { signal });
 }
+
+/** Read one exact recorded legacy catalog unit by its numeric identity.
+ * Inputs: positive catalog unit ID and optional abort signal. Output: recorded
+ * unit metadata with explicit unverified-link status. Effects: one read-only BFF
+ * request. Choose over listDiscoveryUnits when following a saved unit or parent link.
+ */
+export function getDiscoveryUnit(unitId: number, signal?: AbortSignal) {
+  return apiFetch<import("./discovery-types").DiscoveryUnitDetail>(`/api/intake/discovery/units/${unitId}`, { signal });
+}
+
+/** Read one page of historical native members and their explicit catalog joins.
+ * Inputs: unit ID, optional abort signal and unit-bound cursor. Output: raw member
+ * keys plus bounded unverified current-key candidates. Effects: one read-only BFF
+ * request. Choose over a folder listing when traversing the recorded unit manifest.
+ */
 export function getDiscoveryUnitMembers(unitId: number, signal?: AbortSignal, cursor?: string) {
   const query = new URLSearchParams({ limit: "100" });
   if (cursor) query.set("cursor", cursor);
@@ -1478,6 +1493,7 @@ export async function lookupCatalogUnits(roots: string[], keys: string[], signal
   return {
     units: [...units.values()],
     members: pages.flatMap((page) => page.members),
+    members_truncated: pages.some((page) => page.members_truncated),
     backend: pages[0].backend,
     source_links_verified: pages.every((page) => page.source_links_verified),
   };

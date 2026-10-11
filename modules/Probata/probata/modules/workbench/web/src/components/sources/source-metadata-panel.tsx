@@ -22,6 +22,7 @@ import {
 import { AppLink } from "@/lib/router-compat";
 import { useFixedCase } from "@/lib/fixed-case-context";
 import { getProfferSourceText } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
 import type { DecodedManifest } from "@/lib/decoded-source-client";
 import type {
   CatalogProvenance,
@@ -51,7 +52,8 @@ export interface FileSelection {
   kind: "file";
   object: ProfferSourceObject;
   state: SourceState;
-  memberOfUnit: string | null;
+  memberOfUnits: CatalogUnitLookup["members"];
+  memberOfUnitsTruncated: boolean;
 }
 
 export type SourceSelection = FolderSelection | FileSelection | null;
@@ -73,6 +75,11 @@ function Flag({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Show metadata for the currently selected exact Sources listing item.
+ * Inputs: selection and read-only inspection/catalog data plus existing controls.
+ * Output: file/folder details and recorded catalog-unit navigation links.
+ * Effects: reads bounded text preview only; choose when no catalog unit is open.
+ */
 export function SourceMetadataPanel({
   selection,
   inspection,
@@ -93,6 +100,7 @@ export function SourceMetadataPanel({
   markStorage,
   batch,
   canonicalHomeOffered,
+  onOpenCatalogUnit,
 }: {
   selection: SourceSelection;
   inspection: ProfferSourcePreview | null;
@@ -113,6 +121,7 @@ export function SourceMetadataPanel({
   markStorage: string;
   batch: ProfferBatchStatus | null;
   canonicalHomeOffered: boolean;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   return (
     <aside className="flex h-full min-h-0 flex-col border-l bg-card" aria-label="Selected source details">
@@ -143,6 +152,7 @@ export function SourceMetadataPanel({
           provenanceMissing={provenanceMissing}
           handlerOverride={handlerOverride}
           onHandlerOverrideChange={onHandlerOverrideChange}
+          onOpenCatalogUnit={onOpenCatalogUnit}
         />
       )}
     </aside>
@@ -236,6 +246,7 @@ function FileDetail({
   provenanceMissing,
   handlerOverride,
   onHandlerOverrideChange,
+  onOpenCatalogUnit,
 }: {
   selection: FileSelection;
   inspection: ProfferSourcePreview | null;
@@ -247,6 +258,7 @@ function FileDetail({
   provenanceMissing: boolean;
   handlerOverride: string;
   onHandlerOverrideChange: (value: string) => void;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   const object = selection.object;
   const { mode } = useFixedCase();
@@ -270,9 +282,9 @@ function FileDetail({
           <span className={cn("border px-1 text-[9px] font-semibold uppercase", SOURCE_STATE_CLASS[selection.state])}>
             {SOURCE_STATE_LABEL[selection.state]}
           </span>
-          {selection.memberOfUnit && (
+          {selection.memberOfUnits.length > 0 && (
             <span className="border border-[#4051b9] bg-[#e9ecfb] px-1 text-[9px] font-semibold uppercase text-[#2b3785] dark:bg-[#313a66] dark:text-[#c9d0fb]">
-              part of {selection.memberOfUnit.replaceAll("_", " ")}
+              recorded member of {selection.memberOfUnits.length} catalog unit(s)
             </span>
           )}
         </div>
@@ -290,6 +302,18 @@ function FileDetail({
         <Field label="Object key" value={object.key} mono />
         <Field label="Source reference" value={object.source_ref} mono />
       </dl>
+
+      {selection.memberOfUnits.length > 0 && <section className="border-b px-3 py-3" aria-label="Recorded catalog memberships">
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Recorded catalog membership</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">These historical raw-key joins are unverified current occurrences; they do not establish placement.</p>
+        <ul className="mt-2 space-y-1">
+          {selection.memberOfUnits.map((membership, index) => <li key={`${membership.unit_id}:${membership.key}:${index}`} className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span>Unit {membership.unit_id} · {membership.unit_type.replaceAll("_", " ")}</span>
+            <Button size="sm" variant="link" className="h-auto p-0" onClick={() => onOpenCatalogUnit(membership.unit_id)}>Open recorded unit</Button>
+          </li>)}
+        </ul>
+      </section>}
+      {selection.memberOfUnitsTruncated && <p className="border-b px-3 py-2 text-[11px] text-muted-foreground" role="status">The page-level catalog lookup reached its relation limit; additional recorded unit links may be omitted.</p>}
 
       {inspectionError && (
         <p className="flex items-start gap-1 border-b px-3 py-2 text-[11px] text-[#8f302a] dark:text-[#ffb5ae]" role="alert">

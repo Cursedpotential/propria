@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
+import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
 import { mergeSourcePages, sourceContinuation } from "@/components/sources/source-pages";
 import { SourceRowsGrid, type SourceGridRow } from "@/components/sources/source-rows-grid";
 import { SourceSearch } from "@/components/sources/source-search";
@@ -32,6 +33,7 @@ import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
 import { UploadInspectionPanel } from "@/components/sources/upload-inspection";
 import { uploadLocatorFromSearch, withUploadLocator } from "@/lib/upload-inspection";
+import { catalogUnitIdFromSearch, withCatalogOccurrence, withCatalogUnit } from "@/lib/catalog-unit-navigation";
 import { placedSourceRef, receiptProof } from "@/lib/placement-client";
 import { processSelection, type SourceSubmission } from "@/components/sources/process-selection";
 import {
@@ -73,8 +75,12 @@ function SourcesScreenMode() {
   const rootId = searchParams.get("root") ?? "";
   const prefix = searchParams.get("prefix") ?? "";
   const linkedFile = searchParams.get("file") ?? "";
+  const linkedFileContext = `${rootId}\u0000${linkedFile}`;
+  const hasCatalogUnit = searchParams.has("catalog_unit");
+  const catalogUnitId = catalogUnitIdFromSearch(searchParams.toString());
   const [appliedFilter, setAppliedFilter] = useState(linkedFile);
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const [linkedSelectionContext, setLinkedSelectionContext] = useState<string | null>(null);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [checkedRefs, setCheckedRefs] = useState<ReadonlySet<string>>(() => new Set());
   const [handlerOverride, setHandlerOverride] = useState("");
@@ -83,10 +89,13 @@ function SourcesScreenMode() {
   const [showContentSearch, setShowContentSearch] = useState(false);
   const [searchSummary, setSearchSummary] = useState<string | null>(null);
   useEffect(() => {
+    let current = true;
     queueMicrotask(() => {
+    if (!current) return;
     setAppliedFilter(linkedFile); setQuery(linkedFile); setShowContentSearch(false);
     setSearchSummary(linkedFile ? `Recorded file location: ${linkedFile}` : null);
     });
+    return () => { current = false; };
   }, [linkedFile, rootId]);
 
   const [unitMarkKind, setUnitMarkKind] = useState<SourceUnitKind | "">("");
@@ -111,6 +120,27 @@ function SourcesScreenMode() {
   const [placementSelection, setPlacementSelection] = useState<PlacementSelection | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
+  const onCatalogUnitNavigate = useCallback((unitId: number | null) => {
+    void router.navigate({ href: `/sources?${withCatalogUnit(searchParams.toString(), unitId)}` });
+  }, [router, searchParams]);
+  const onCatalogOccurrenceOpen = useCallback((vaultKey: string) => {
+    setSelectedRef(null);
+    setSelectedFolder(null);
+    setPlacementSelection(null);
+    void router.navigate({ href: `/sources?${withCatalogOccurrence(searchParams.toString(), vaultKey)}` });
+  }, [router, searchParams]);
+  useEffect(() => {
+    let current = true;
+    queueMicrotask(() => {
+      if (!current) return;
+      setSelectedRef(null);
+      setLinkedSelectionContext(null);
+      setSelectedFolder(null);
+      setPlacementSelection(null);
+    });
+    return () => { current = false; };
+  }, [linkedFileContext]);
+
   // --- reads ---------------------------------------------------------------
   const listingQuery = useInfiniteQuery({
     queryKey: ["sources", "listing", mode, rootId, prefix, appliedFilter],
@@ -131,6 +161,19 @@ function SourcesScreenMode() {
   const pages = listingQuery.data?.pages;
   const listing = pages?.[0] ?? null;
   const { objects, prefixes } = useMemo(() => mergeSourcePages(pages ?? []), [pages]);
+  const linkedFileObject = linkedFile ? objects.find((object) => object.key === linkedFile) ?? null : null;
+  const linkedFileSourceRef = linkedFileObject?.source_ref ?? null;
+  const linkedFileMissing = Boolean(linkedFile && !linkedFileObject && !listingQuery.isPending && !listingQuery.isFetching && !listingQuery.isError);
+  useEffect(() => {
+    if (!linkedFile || !linkedFileSourceRef) return;
+    let current = true;
+    queueMicrotask(() => {
+      if (!current) return;
+      setSelectedRef(linkedFileSourceRef);
+      setLinkedSelectionContext(linkedFileContext);
+    });
+    return () => { current = false; };
+  }, [linkedFile, linkedFileContext, linkedFileSourceRef]);
   const continuation = sourceContinuation(pages ?? [], listingQuery.data?.pageParams ?? []);
 
   const runsQuery = useQuery({
@@ -179,8 +222,11 @@ function SourcesScreenMode() {
   });
 
   const selectedObject = useMemo(
-    () => objects.find((object) => object.source_ref === selectedRef) ?? null,
-    [objects, selectedRef],
+    () => {
+      if (linkedFile && linkedSelectionContext !== linkedFileContext) return null;
+      return objects.find((object) => object.source_ref === selectedRef) ?? null;
+    },
+    [linkedFile, linkedFileContext, linkedSelectionContext, objects, selectedRef],
   );
   const activeRootId = rootId || listing?.active_root_id || "";
 
@@ -243,8 +289,10 @@ function SourcesScreenMode() {
   }, [marks, unitsQuery.data]);
 
   const memberUnits = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const member of unitsQuery.data?.members ?? []) map.set(member.key, member.unit_type);
+    const map = new Map<string, CatalogUnitLookup["members"]>();
+    for (const member of unitsQuery.data?.members ?? []) {
+      map.set(member.key, [...(map.get(member.key) ?? []), member]);
+    }
     return map;
   }, [unitsQuery.data]);
 
@@ -256,7 +304,7 @@ function SourcesScreenMode() {
         byteLength: object.byte_length,
         lastModified: object.last_modified ?? null,
         state: sourceState(object.source_ref, facts),
-        unitMark: memberUnits.get(object.key)?.replaceAll("_", " ") ?? "",
+        unitMark: [...new Set(memberUnits.get(object.key)?.map((member) => member.unit_type) ?? [])].map((kind) => kind.replaceAll("_", " ")).join(", "),
       })),
     [facts, memberUnits, objects],
   );
@@ -281,7 +329,8 @@ function SourcesScreenMode() {
           kind: "file",
           object: selectedObject,
           state: sourceState(selectedObject.source_ref, facts),
-          memberOfUnit: memberUnits.get(selectedObject.key) ?? null,
+          memberOfUnits: memberUnits.get(selectedObject.key) ?? [],
+          memberOfUnitsTruncated: unitsQuery.data?.members_truncated ?? false,
         }
       : null;
 
@@ -305,7 +354,7 @@ function SourcesScreenMode() {
     setSelectedRef(null);
     setSelectedFolder(null);
     setSearchSummary(`Names and paths across this location: “${text}”.`);
-  }, [query]);
+  }, [query, setSelectedRef, setSelectedFolder]);
 
   const clearSearch = useCallback(() => {
     setQuery("");
@@ -533,7 +582,12 @@ function SourcesScreenMode() {
         </Panel>
         <PanelResizeHandle className="w-1 bg-border hover:bg-primary" />
         <Panel defaultSize={26} minSize={18}>
-          <SourceMetadataPanel
+          {hasCatalogUnit ? <CatalogUnitPanel
+            unitId={catalogUnitId}
+            contextSearch={searchParams.toString()}
+            onNavigateUnit={onCatalogUnitNavigate}
+            onOpenCurrentKey={onCatalogOccurrenceOpen}
+          /> : <SourceMetadataPanel
             selection={selection}
             inspection={inspectionQuery.data ?? null}
             inspectionLoading={inspectionQuery.isFetching}
@@ -553,7 +607,9 @@ function SourcesScreenMode() {
             markStorage={marksQuery.data?.storage ?? "the Workbench data volume"}
             batch={batchQuery.data ?? null}
             canonicalHomeOffered
-          />
+            onOpenCatalogUnit={onCatalogUnitNavigate}
+          />}
+          {linkedFileMissing && !hasCatalogUnit && <p className="border-t px-3 py-2 text-xs text-muted-foreground" role="status">The exact recorded key is not present in this listing. The current root and prefix were kept; choose the matching location to inspect it.</p>}
         </Panel>
       </PanelGroup>
     </div>

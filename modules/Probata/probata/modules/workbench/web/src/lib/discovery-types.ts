@@ -62,6 +62,12 @@ export interface DiscoveryUnit {
   members_without_sha1: number;
   parent_unit_id: number | null;
 }
+export interface DiscoveryUnitDetail extends DiscoveryUnit {
+  backend: string;
+  coverage: string;
+  source_links_verified: boolean;
+  notice: string;
+}
 export interface DiscoveryUnits {
   items: DiscoveryUnit[];
   next_after_id: number | null;
@@ -71,8 +77,14 @@ export interface DiscoveryUnits {
 }
 export interface DiscoveryUnitMembers {
   next_cursor: string | null;
-  items: { unit_id: number; key: string }[];
   has_more: boolean;
+  items: {
+    unit_id: number;
+    key: string;
+    parent_unit_id: number | null;
+    current_vault_keys: string[];
+    current_links_truncated: boolean;
+  }[];
   source_links_verified: boolean;
   notice: string;
 }

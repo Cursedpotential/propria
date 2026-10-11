@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.repo.intake_discovery import (
     DiscoveryError,
+    atomic_unit,
     atomic_members,
     atomic_units,
     catalog_by_vault_key,
@@ -35,7 +36,8 @@ async def unit_lookup_endpoint(body: UnitLookupRequest):
         roots = await run_in_threadpool(units_for_roots, body.roots)
         members = await run_in_threadpool(units_for_member_keys, body.keys)
         return {"units": roots["items"], "members": members["items"],
-                "backend": "casebible_atomic_units", "source_links_verified": False}
+                "backend": "casebible_atomic_units", "source_links_verified": False,
+                "members_truncated": members.get("items_truncated", False)}
     except DiscoveryError as error:
         raise HTTPException(error.status, error.message) from None
 
@@ -62,6 +64,22 @@ async def catalog_by_vault_key_endpoint(vault_key: str = Query(..., min_length=1
 async def units_endpoint(unit_type: str | None = Query(None, max_length=100), after_id: int = Query(-1, ge=-1), limit: int = Query(100, ge=1, le=200)):
     try:
         return await run_in_threadpool(atomic_units, unit_type=unit_type, after_id=after_id, limit=limit)
+    except DiscoveryError as error:
+        raise HTTPException(error.status, error.message) from None
+
+
+@router.get("/units/{unit_id}")
+async def unit_endpoint(unit_id: int):
+    """Read one exact recorded catalog unit for Sources navigation.
+
+    Input: nonnegative legacy catalog unit ID. Output: recorded metadata or its
+    distinct 404/dependency error. Effects: read-only catalog lookup; choose over
+    `/units` when following a unit or parent link rather than scanning a page.
+    """
+    try:
+        if unit_id < 0:
+            raise DiscoveryError("Invalid atomic unit", 422)
+        return await run_in_threadpool(atomic_unit, unit_id)
     except DiscoveryError as error:
         raise HTTPException(error.status, error.message) from None
 
