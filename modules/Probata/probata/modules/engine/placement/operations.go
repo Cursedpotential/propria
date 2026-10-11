@@ -252,6 +252,9 @@ func (s *Service) checkSnapshot(ctx context.Context, op Operation) error {
 	if u.UnitID != p.UnitID || u.IdentityRef != p.IdentityRef || !u.IdentityVerified || u.ContentVersion != p.ContentVersion || u.MemberRevision != p.MemberRevision || u.Boundary != p.Boundary || u.PackageFormat != p.PackageFormat || !reflect.DeepEqual(u.Members, p.Members) {
 		return block("revision_conflict", "The source boundary or exact member snapshot changed; compare this operation and explicitly review a new plan.", "compare-operation", p.UnitID, op.Plan.OperationID, "", ErrConflict)
 	}
+	if u.FinalHome != nil && *u.FinalHome != op.Plan.Home {
+		return block("location_conflict", "Another operation established a different final home; compare the existing placement before copying any more members.", "compare-location", p.UnitID, op.Plan.OperationID, "", ErrConflict)
+	}
 	return nil
 }
 

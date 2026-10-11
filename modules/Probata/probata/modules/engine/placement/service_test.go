@@ -838,3 +838,29 @@ func TestExactUploadPinsAndPortableUnitNamesRejectAmbiguity(t *testing.T) {
 		}
 	}
 }
+
+// TestCompetingFinalHomeStopsBeforeProviderWrite checks cross-operation category/home races do not create a second physical placement.
+// Inputs: frozen plan followed by a separately established conflicting final home; outputs: explicit comparison blocker and zero copy writes. Effects: synthetic catalog mutation only.
+func TestCompetingFinalHomeStopsBeforeProviderWrite(t *testing.T) {
+	s, c, p, u := fixture(t, "documents", "original.txt")
+	planFixture(t, s, u, "older-plan")
+	competing := Location{Provider: "b2", Bucket: s.config.Bucket, Key: s.config.Prefix + "/public-record/" + u.UnitSlug}
+	u.FinalHome = &competing
+	c.units[u.UnitID] = clone(u)
+	_, e := s.Recover(context.Background(), "older-plan")
+	assertBlock(t, e, "location_conflict")
+	if p.writes != 0 {
+		t.Fatal("competing final home triggered another physical placement")
+	}
+}
+
+// TestProviderBlockerKeepsSelectedRecoveryContext checks uncertain writes remain actionable across client reloads.
+// Inputs: provider blocker without source/catalog IDs; outputs: contextual copy preserving original action/cause. Effects: none; choose at injected-provider error boundaries.
+func TestProviderBlockerKeepsSelectedRecoveryContext(t *testing.T) {
+	original := &Blocker{Code: "uncertain_write", Message: "A prior write may still be completing.", Action: "recheck-write-intent", Cause: ErrUnavailable}
+	e := problem(original, "unit-41", "operation-41", "member-41")
+	b := assertBlock(t, e, "uncertain_write")
+	if b.UnitID != "unit-41" || b.OperationID != "operation-41" || b.MemberID != "member-41" || !errors.Is(e, ErrUnavailable) || original.UnitID != "" {
+		t.Fatalf("provider recovery context lost or shared error mutated: %#v", b)
+	}
+}
