@@ -11,7 +11,7 @@ export interface PlacementUnit {
   unit_id: string; unit_slug: string; identity_ref: string; identity_verified?: boolean;
   identity_provenance: AcquisitionProvenance;
   content_version: string; member_revision: number; revision: number;
-  boundary: "independent_source" | "atomic_package"; category: SourceCategory; package_format?: string;
+  boundary: "independent" | "atomic-package"; category: SourceCategory; package_format?: string;
   decision_ref: string; members: PlacementMember[]; final_home?: PlacementLocation; final_members?: PlacementMemberResult[];
 }
 export interface PlacementPlan {

@@ -33,7 +33,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection }: { landing: 
   const [unit, setUnit] = useState<PlacementUnit | null>(null);
   const [operation, setOperation] = useState<PlacementOperation | null>(null);
   const [receipt, setReceipt] = useState<PlacementReceipt | null>(null);
-  const [boundary, setBoundary] = useState<PlacementUnit["boundary"]>("independent_source");
+  const [boundary, setBoundary] = useState<PlacementUnit["boundary"]>("independent");
   const [category, setCategory] = useState<SourceCategory>("documents");
   const [format, setFormat] = useState("");
   const [membersText, setMembersText] = useState("[]");
@@ -121,7 +121,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection }: { landing: 
       source: { provider: "upload", bucket: "", key: uploaded.sha256, version_id: uploaded.sha256 },
       acquisition_provenance: { kind: "new-upload", acquisition_id: uploaded.acquisition_id, acquisition_ref: uploaded.acquisition_ref, validation_ref: uploaded.validation_ref },
     });
-    setMembersText(JSON.stringify(members, null, 2)); setBoundary("atomic_package");
+    setMembersText(JSON.stringify(members, null, 2)); setBoundary("atomic-package");
     setNotice("Companion retained and associated in the editor. Confirm its native relative path and required status, record decision provenance, and save. Existing operation pins stay unchanged; resume it only for the same pins, or create a new plan after membership changes.");
   }
 
@@ -185,7 +185,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection }: { landing: 
     {landing && <p className="my-2 break-all">Landing: {landing.name} · {landing.receipt.byte_length} bytes · {landing.receipt.acquisition_ref} · SHA-256 {landing.receipt.sha256}</p>}
     {unit && <p className="my-2 break-all">Identity: {unit.identity_ref} · Catalog revision {unit.revision} · Member revision {unit.member_revision} · Verified identity: {unit.identity_verified ? "yes" : "unresolved"}</p>}
     <div className="my-2 flex flex-wrap gap-3">
-      <label>Source boundary<select className="ml-2 rounded border bg-background p-1" value={boundary} onChange={(e) => setBoundary(e.target.value as PlacementUnit["boundary"])}><option value="independent_source">Independent source</option><option value="atomic_package">Atomic package / export</option></select></label>
+      <label>Source boundary<select className="ml-2 rounded border bg-background p-1" value={boundary} onChange={(e) => setBoundary(e.target.value as PlacementUnit["boundary"])}><option value="independent">Independent source</option><option value="atomic-package">Atomic package / export</option></select></label>
       <label>Category<select className="ml-2 rounded border bg-background p-1" value={category} onChange={(e) => setCategory(e.target.value as SourceCategory)}>{SOURCE_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
       <label>Package format<input className="ml-2 rounded border bg-background p-1" value={format} onChange={(e) => setFormat(e.target.value)} /></label>
       <label>Content version<input className="ml-2 rounded border bg-background p-1" value={contentVersion} onChange={(e) => setContentVersion(e.target.value)} /></label>

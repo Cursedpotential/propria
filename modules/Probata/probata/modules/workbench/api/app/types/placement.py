@@ -18,21 +18,29 @@ class PlacementModel(BaseModel):
 
 
 class Location(PlacementModel):
-    """Pin provider coordinates and retained version; no I/O or identity inference."""
-    provider: Pin
+    """Carry exact coordinates or the zero location of an unresolved preparation slot.
+
+    Inputs: received provider pins or empty fields. Outputs: unchanged bounded fields.
+    Effects: none; Go validates received pins and rejects unresolved members at placement/admission.
+    """
+    provider: Annotated[str, StringConstraints(max_length=4096)] = ""
     bucket: str = ""
-    key: Pin
-    version_id: str
+    key: Annotated[str, StringConstraints(max_length=4096)] = ""
+    version_id: str = ""
 
 
 class Member(PlacementModel):
-    """Keep native member identity, required status and exact original pin together."""
+    """Keep native identity and required status while permitting an unresolved preparation slot.
+
+    Inputs: received pins or empty digest/location with zero size. Outputs: shared member.
+    Effects: none; missing slots confer no placement proof and never admit processing.
+    """
     member_id: Pin
     native_path: Pin
     required: bool
-    sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-    bytes: Annotated[int, Field(ge=0)]
-    source: Location
+    sha256: Annotated[str, StringConstraints(pattern=r"^(?:[0-9a-f]{64})?$")] = ""
+    bytes: Annotated[int, Field(ge=0)] = 0
+    source: Location = Field(default_factory=Location)
     acquisition_provenance: "IdentityProvenance | None" = None
 
 
@@ -59,7 +67,7 @@ class RegisterUnit(PlacementModel):
     content_version: Pin
     member_revision: Annotated[int, Field(ge=1)] = 1
     revision: Annotated[int, Field(ge=1)] = 1
-    boundary: Literal["independent_source", "atomic_package"]
+    boundary: Literal["independent", "atomic-package"]
     package_format: str = ""
     category: Category
     decision_ref: Pin
@@ -71,7 +79,7 @@ class UnitEdit(PlacementModel):
     unit_id: Pin
     expected_revision: Annotated[int, Field(ge=1)]
     expected_member_revision: Annotated[int, Field(ge=1)] | None = None
-    boundary: Literal["independent_source", "atomic_package"] | None = None
+    boundary: Literal["independent", "atomic-package"] | None = None
     category: Category | None = None
     package_format: str | None = None
     content_version: Pin | None = None
