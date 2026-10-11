@@ -2,13 +2,13 @@
 
 Byline: Codex · GPT-6 · 2026-10-11. Development chat 01a12983-e4c1-7cb3-934b-f3247e6225e6.
 
-The ordinary-source development slice is implemented and locally tested at code commit **63e1ea2cd85db2969883c2e94ccdf838229dee9b**. It is reviewable source, with partial G01–G07 coverage. It is not live closure or a release/deployment receipt. PostgreSQL execution, complete cross-client user journeys, native AI compatibility and the wider processing gate remain open.
+The ordinary-source development slice now includes native Intake placement controls and the active native/hosted Rust bridge at code commit **ed45c73d381b08218ce27f16ee5897d0eb072af3**. It is reviewable source, with partial G01–G07 coverage. It is not live closure or a release/deployment receipt. PostgreSQL execution, complete cross-client user journeys, native AI compatibility and the wider processing gate remain open.
 
 ## Authority and integration boundary
 
 The frozen authority is development-batch-01/DEVELOPMENT-HANDOFF.md in E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan. Its SHA-256 is 29f5050637375f24d7fa646d5a67ede6d8bef328c5aef673c60a0976dec75897. All eight files listed in that folder's INPUT-MANIFEST.json match their exact byte counts and SHA-256 hashes at receipt time.
 
-The paired [machine-readable receipt](PLACEMENT-DEVELOPMENT-2026-10-11-R2.json) pins those inputs, all 73 changed source files at the code commit, validation results and the ignored full Go event log. Receipt SHA-256: **391e36f605f075136632bbe512a1e46e15722cffa4cb4cbcb137062617e233ce**. No private corpus content or credentials are included.
+The current [R3 machine-readable receipt](PLACEMENT-DEVELOPMENT-2026-10-11-R3.json) pins the 20-file Intake continuation, its exact source commit, freshly verified frozen inputs, focused validation logs and Rust harness. R3 SHA-256: **9dbb4a4e3ba787006a819d9e53d7d4a8f896ffc3fd279e7e0fc4e9290be6616a**. The [R2 receipt](PLACEMENT-DEVELOPMENT-2026-10-11-R2.json), SHA-256 391e36f605f075136632bbe512a1e46e15722cffa4cb4cbcb137062617e233ce, retains the earlier 73-file implementation and Go/BFF/SQL evidence; those suites were not rerun in this Intake-only continuation. R1/R2 receipts and readback sidecars remain byte-for-byte preserved. No private corpus content or credentials are included.
 
 Case Vault package v1.1.1 remains pinned to ZIP SHA-256 0600edd27011cdf8b878b198ddba2fa376c9e88754f430f315a7905684c8f518; the derived envelope remains 1.1.0. No new category, subtype, graph vocabulary or native AI schema was introduced.
 
@@ -44,7 +44,13 @@ Sources keeps upload as landing/preparation and presents separate boundary/categ
 
 New ordinary Proffer histories run exact placement admission before the first processing Activity. HTTP and direct starter requests require complete selected-member proof; the worker independently revalidates catalog/provider proof and matches the exact final B2 version. Folder-listing processing and legacy Python start/retry entry points fail closed rather than infer proof from listings. Existing historical command sequences use the explicit Temporal version marker; simulated historical-marker tests do not substitute for a native v1 replay.
 
-Intake exposes a bounded authenticated shared-placement HTTP relay and Sources resume-context URL. It has no local move fallback and never interprets a moved count as permanent placement. Its existing native organizer renderer is still a separate local filesystem action and is not wired to the new permanent-placement service.
+Intake now exposes permanent placement in its active Metadata panel, including when no local file is highlighted. It loads an explicitly selected existing unit, independently edits boundary/category/format with optimistic revision and a reason, reviews exact native-member destinations, dispatches a deliberate placement action, resumes the same operation, and independently reads status and a completed receipt. Only navigation IDs and operating mode persist locally; reloads re-read backend records. A lost execution response blocks another action until a fresh read, and a lost plan response preserves the same operation ID and in-memory request for exact retry. Partial or mismatched required-member receipts fail validation.
+
+Highlighted file names provide context only. The active catalog occurrence model has no verified local-file-to-placement-unit mapping, so Intake requires the existing unit ID rather than deriving identity from a path or equal bytes. Native upload/acquisition association from the selection remains open. Processing stays a separate Sources action. An explicitly configured public Sources URL carries the unit, operation and mode into Sources.
+
+The SDK sends one exact DTO through intake_placement_request. Native Tauri and active hosted Rust command routing both reach the shared Go placement service. The command route is strictly allowlisted; only that exact hosted command bypasses filesystem-path confinement. Unknown fields, unsupported routes, invalid IDs or bodies, operating-mode query/header/DTO disagreement and DEV writes fail before credentials or dispatch. Native endpoints follow the existing Tailnet URL/DNS policy and carry no service token; only hosted Intake reads its mounted credential. Both hops are bounded to 1 MiB requests, 2 MiB responses and two concurrent actions, with redirects, ambient proxies and automatic retries disabled. Full application composition remains uncompiled because an offline dependency is missing.
+
+The existing native organizer retains its local filesystem behavior. Its label now says Local file organization, and its completion message reports actual moved/planned/skipped counts and that permanent B2 placement was not checked. It cannot mint a placement receipt or substitute for permanent placement.
 
 ## Validation evidence
 
@@ -62,10 +68,17 @@ Intake exposes a bounded authenticated shared-placement HTTP relay and Sources r
 | Disposable PostgreSQL | No confirmed DSN. Bounded connection and SSH checks timed out before CREATE. Guarded TestSourcePlacementDisposable skipped. No database was provisioned and no schema/data write ran. |
 | Live provider/Temporal/deployment | Not run. Synthetic object/fault adapters only; no live B2 mutation, workflow dispatch, deployment or schedules. |
 | Native AI v1 | Exact native files absent from the integration base; native contract/replay tests not executed and compatibility not claimed. |
+| R3 parent Intake focused tests | 19 passed across four files: panel actions/reload/recovery/lost responses, exact member/receipt validators, SDK DTO/no retry, and local organizer moved/skipped reporting. All calls were mocked; no browser or local file move. |
+| R3 parent integrated Rust tests | 18 passed offline. Direct production bridge module compiled through tauri-headless; exact hosted routing/HTTP helper additions were extracted into the harness. No actual HTTP dispatch. This does not compile the complete Axum handler or application crates. |
+| R3 parent Intake frontend checks | TypeScript --noEmit and production Vite build passed. Changed-file ESLint passed with zero errors and five existing MetadataPanel warnings; new files have no warnings. Old Browserslist/PURE/chunk-size build advisories remain. |
+| R3 full Rust application checks | Native --lib and hosted --bin intake-engine both stopped before application compilation: adler2 v2.0.1 is absent from the offline cache. No dependency download attempted. |
+| R3 test setup limits | Node 25/jsdom storage was replaced with a memory fixture. The isolated organizer test passed after concrete icon exports replaced the shared Proxy fixture. A broader existing PerformanceDashboard run did not complete and was stopped; no full dashboard-suite pass is claimed. |
 
 The full Go JSON event log is retained locally at modules/Probata/probata/tests/_reports/placement-20261011/engine-tests-r2.jsonl. Its hash and every skipped test name are in the paired receipt. Synthetic landing/provider fixtures remain preserved on E:. Generated build artifacts and dependency links remain ignored.
 
-The final Go command from modules/Probata/probata/modules/engine was:
+R3 logs are retained under modules/Probata/probata/tests/_reports/placement-20261011-r3. The isolated Rust harness is E:/AI_Workspace/.intake-dev/placement-transport-20261011; its manifest/lockfile/helper hashes are in R3. Rust 1.91.1 and direct reqwest 0.12.28 match the selected production direct dependency. Its injected sender exercises no server, DNS or network request. Full checks, focused checks and exact error logs were independently repeated against this integrated source. Build/cache/temp writes stayed on E:. Existing C: runtimes and a bounded read-only dependency-cache copy supplied existing tools; no download or toolchain installation occurred.
+
+The final R2 Go command from modules/Probata/probata/modules/engine was:
 
 ```text
 go test -count=1 -json ./sourceidentity ./placementio ./sourceplacementconfig ./acquisition ./sourceformat ./placement ./postgres ./runtimeapi ./proffer ./temporal ./temporal/cmd/starter ./profferworker
@@ -101,7 +114,7 @@ node node_modules/vite/bin/vite.js build --emptyOutDir false
 | AT49–AT50 | Explicit received member association and incomplete-package blockers. | Payload/metadata quality comparison, carved reconstruction and fragmented legacy-entity reconciliation are not implemented. |
 | AT51–AT53 | Separate boundary/category fields, CAS declarations, required member preservation, category correction without relocation and immutable plan snapshots exercised. | Real PostgreSQL persistence across client reloads and derivative membership scenarios not fully demonstrated. |
 | AT54 | Sources exposes edit, companion upload/association, recheck, plan, same-operation recovery and receipt admission; context preserved by IDs. | Every linked resolution journey, detailed comparison, restricted uncertain-write reconciliation and native/legacy resolution remain partial. |
-| AT55 | Intake relay preserves backend record/errors with no local fallback; Sources context helper and core same-operation partial recovery tested. | Native Intake renderer initiation/status/resume wiring and actual Intake-to-Sources end-to-end journey remain open. |
+| AT55 | Active Intake Metadata renderer, SDK, native Tauri and hosted Rust relay now expose initiation/status/same-operation recovery/receipt reads and explicit Sources resume context. Nineteen frontend and eighteen Rust synthetic tests pass; local organizer reports actual local counts separately. | Existing unit ID is required until a verified selection/acquisition mapping exists. Explicit endpoint/token/link configuration, complete application compilation and real native/Intake-to-Sources journey remain unverified. |
 
 G02's ordinary upload/no-auto-start behavior is implemented and locally exercised. G01/G03/G04 have substantial source implementations whose complete persistence/user-journey proof remains pending. G05/G06/G07 remain partial for the specific gaps above. No G01–G07 item is marked live-closed by this receipt.
 
@@ -109,9 +122,13 @@ G02's ordinary upload/no-auto-start behavior is implemented and locally exercise
 
 The new runtime service is opt-in through SOURCE_PLACEMENT_DATABASE_URL_FILE plus explicit SourceCorpus bucket/prefix, max bytes, scratch root, upload root and existing object-store credential files. Startup performs capability reads and never installs schema. The writer role/functions must be provisioned in an independently confirmed disposable database for testing before any separately authorized runtime rollout. The ordinary Proffer gate fails closed when placement is unconfigured; a release must compose starter, worker, catalog role/functions and provider together.
 
-Before wider application gates, establish the exact stored source-version/native-member-to-unit lineage and reuse verified catalog identity mappings. Do not fabricate unit IDs or treat equal bytes/current paths as identity. Complete native Intake renderer integration and Sources grouping/comparison/parent links using the shared contract. Implement authorized relocation only with explicit lineage preservation, and add a governed uncertain-write reconciliation path without blind recopy.
+Before wider application gates, establish the exact stored source-version/native-member-to-unit lineage and reuse verified catalog identity mappings. Do not fabricate unit IDs or treat equal bytes/current paths as identity. Finish the verified Intake selection/acquisition-to-unit mapping and Sources grouping/comparison/parent links using the shared contract. Implement authorized relocation only with explicit lineage preservation, and add a governed uncertain-write reconciliation path without blind recopy.
+
+Intake composition is explicit and was not changed in a running environment: native INTAKE_PLACEMENT_API_URL targets the hosted engine base (preserving any prefix and appending /api/intake_placement_request); hosted PROFFER_PLACEMENT_URL targets the Go base (appending /reference-import/placement) and PROFFER_PLACEMENT_SERVICE_TOKEN_FILE names its bounded absolute mounted token file. VITE_PROBATA_SOURCES_URL is the public full Sources page URL, without a query, fragment or embedded credentials. Missing configuration returns a clear blocker; no local file fallback is used. DEV permits reads and blocks canonical writes.
 
 The planning chat's infrastructure dependency is external. Actual surviving services, volumes, databases and backup state are unknown; an unreachable endpoint is not evidence of loss. Recovery, provider actions, rebuild, migration, deployment and schedules remain separately scoped. Native AI v1 compatibility must be checked on an explicitly reconciled integration base; none of the pending native schemas/destinations were settled here.
+
+A later planning coordination notice reports separately authorized metadata-pointer/history repair in another chat, which owns its live Case Bible tools and temporary catalog. This continuation made no live repair or source movement and does not add G09 or pending image/classification/LangExtract/provider decisions to G01–G07.
 
 ## Reviewable commits
 
@@ -124,5 +141,7 @@ The planning chat's infrastructure dependency is external. Actual surviving serv
 - 409f6a5c — exact cross-language boundary values and unresolved preparation slots.
 - a1d55482 — signed acquisitions, versioned provider, shared HTTP routes and starter/worker composition.
 - 63e1ea2c — current catalog identity/boundary/member revalidation and R01 compatibility fixtures.
+- dcade1ec — active native/hosted Rust placement bridge, exact dispatch validation and synthetic fault checks (integrated from agent 883ef87a).
+- ed45c73d — native Intake Metadata placement controls, shared SDK, exact receipt validation, Sources resume context, local organizer labels/counts and nineteen focused frontend tests.
 
-No push, merge, production source/catalog mutation, deployment, schedule, evidence promotion, permanent deletion or host lifecycle action occurred. Only this isolated worktree's explicit files were staged.
+No push, merge to main, production source/catalog mutation, deployment, schedule, evidence promotion, permanent deletion or host lifecycle action occurred. Only this isolated worktree's explicit files were staged.
