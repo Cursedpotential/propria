@@ -20,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/runtimeapi/previewmodel"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
@@ -191,7 +192,8 @@ func servePreview(handler http.Handler, method, target string, body []byte) *htt
 
 func startPreview(t *testing.T, handler *PreviewHTTPHandler) string {
 	t.Helper()
-	body := []byte(`{"request_id":"request-1","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1"}`)
+	admitPreviewFixture(t, handler)
+	body := []byte(`{"request_id":"request-1","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"b2://fixture/SourceCorpus/documents/unit/source.xml?versionId=fixture-version","placement_proof":{"unit_id":"fixture-unit","content_version":"v1","member_revision":1,"receipt_id":"fixture-receipt","member_ids":["fixture-member"]},"declared_format":"sms_xml","parser_options_ref":"options-1"}`)
 	recorder := servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body)
 	require.Equal(t, http.StatusCreated, recorder.Code, recorder.Body.String())
 	var response struct {
@@ -406,7 +408,7 @@ func TestPreviewSurfaceCorrelatesPagesDecisionsAndReplay(t *testing.T) {
 	require.Equal(t, "m-1", page.Messages[0].MessageID)
 	require.NotEmpty(t, page.NextCursor)
 
-	otherBinding, err := store.Create(t.Context(), PreviewBinding{OperatingMode: "LIVE",RequestID: "request-2", WorkflowID: "workflow-2", RunID: "run-2", ParserOptionsRef: "options-1"})
+	otherBinding, err := store.Create(t.Context(), PreviewBinding{OperatingMode: "LIVE", RequestID: "request-2", WorkflowID: "workflow-2", RunID: "run-2", ParserOptionsRef: "options-1"})
 	require.NoError(t, err)
 	other := otherBinding.Handle
 	crossHandle := servePreview(handler.Routes(), http.MethodGet, "/reference-import/previews/"+other+"/messages?cursor="+page.NextCursor, nil)
@@ -637,7 +639,8 @@ func TestStartRetryReconcilesSameWorkflowAfterBindingFailure(t *testing.T) {
 	workflow := &previewWorkflowStub{}
 	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t))
 	require.NoError(t, err)
-	body := []byte(`{"request_id":"request-1","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1"}`)
+	admitPreviewFixture(t, handler)
+	body := []byte(`{"request_id":"request-1","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"b2://fixture/SourceCorpus/documents/unit/source.xml?versionId=fixture-version","placement_proof":{"unit_id":"fixture-unit","content_version":"v1","member_revision":1,"receipt_id":"fixture-receipt","member_ids":["fixture-member"]},"declared_format":"sms_xml","parser_options_ref":"options-1"}`)
 	require.Equal(t, http.StatusServiceUnavailable, servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body).Code)
 	retry := servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body)
 	require.Equal(t, http.StatusCreated, retry.Code, retry.Body.String())
@@ -651,7 +654,8 @@ func TestStartRetryReconcilesSameWorkflowAfterBindingFailure(t *testing.T) {
 
 func TestStartPassesOnlyTheDurableSourceContextReferenceIntoTemporal(t *testing.T) {
 	handler, _, workflow := previewTestHandler(t)
-	body := []byte(`{"request_id":"request-with-context","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1","source_context_ref":"33333333-3333-3333-3333-333333333333"}`)
+	admitPreviewFixture(t, handler)
+	body := []byte(`{"request_id":"request-with-context","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"b2://fixture/SourceCorpus/documents/unit/source.xml?versionId=fixture-version","placement_proof":{"unit_id":"fixture-unit","content_version":"v1","member_revision":1,"receipt_id":"fixture-receipt","member_ids":["fixture-member"]},"declared_format":"sms_xml","parser_options_ref":"options-1","source_context_ref":"33333333-3333-3333-3333-333333333333"}`)
 	recorder := servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body)
 	require.Equal(t, http.StatusCreated, recorder.Code, recorder.Body.String())
 	require.Equal(t, proffer.Ref("33333333-3333-3333-3333-333333333333"), workflow.started.SourceContextRef)
@@ -662,7 +666,7 @@ func TestStartRejectsSourceContextThatDoesNotOwnTheExactIntakeScope(t *testing.T
 	workflow := &previewWorkflowStub{}
 	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), sourceContextValidatorStub{err: errors.New("scope mismatch")})
 	require.NoError(t, err)
-	body := []byte(`{"request_id":"request-with-context","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1","source_context_ref":"33333333-3333-3333-3333-333333333333"}`)
+	body := []byte(`{"request_id":"request-with-context","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"b2://fixture/SourceCorpus/documents/unit/source.xml?versionId=fixture-version","placement_proof":{"unit_id":"fixture-unit","content_version":"v1","member_revision":1,"receipt_id":"fixture-receipt","member_ids":["fixture-member"]},"declared_format":"sms_xml","parser_options_ref":"options-1","source_context_ref":"33333333-3333-3333-3333-333333333333"}`)
 	recorder := servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body)
 	require.Equal(t, http.StatusUnprocessableEntity, recorder.Code, recorder.Body.String())
 	require.Empty(t, workflow.started.RequestID)
@@ -782,4 +786,20 @@ func TestCancelRefusesAFinishedRun(t *testing.T) {
 	recorder := servePreview(handler.Routes(), http.MethodPost, "/reference-import/previews/"+handle+"/cancel", []byte(`{"reason":"too late"}`))
 	require.Equal(t, http.StatusConflict, recorder.Code, recorder.Body.String())
 	require.Empty(t, workflow.cancelled)
+}
+
+// previewAdmissionFixture returns explicit synthetic final-home proof for preview regression scenarios.
+// Inputs: pinned request; outputs: same selected fixture member; effects: none.
+type previewAdmissionFixture struct{}
+
+func (previewAdmissionFixture) Admit(_ context.Context, in placement.AdmissionRequest) (placement.Admission, error) {
+	return placement.Admission{Receipt: placement.Receipt{ReceiptID: in.ReceiptID, UnitID: in.UnitID, ContentVersion: in.ContentVersion, MemberRevision: in.MemberRevision}, Members: []placement.MemberResult{{MemberID: "fixture-member", Location: placement.Location{Provider: "b2", Bucket: "fixture", Key: "SourceCorpus/documents/unit/source.xml", VersionID: "fixture-version"}, Verified: true}}}, nil
+}
+
+// admitPreviewFixture configures exact synthetic final-home inputs without bypassing the runtime admission helper.
+func admitPreviewFixture(t *testing.T, h *PreviewHTTPHandler) {
+	t.Helper()
+	t.Setenv("SOURCE_ROOTS_JSON", `[{"id":"fixture","label":"Fixture","url":"b2://fixture/SourceCorpus/"}]`)
+	t.Setenv("OBJECT_STORES_JSON", `{"b2":"/run/secrets/synthetic-unused.json"}`)
+	h.UseSourcePlacement(previewAdmissionFixture{})
 }

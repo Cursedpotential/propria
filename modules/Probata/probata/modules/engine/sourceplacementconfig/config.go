@@ -1,0 +1,153 @@
+// Package sourceplacementconfig composes ordinary-source placement from explicit existing catalog and object-store configuration.
+// Inputs: mounted restricted writer DSN, object credentials and bounded roots; outputs: shared service and cleanup.
+// Effects: configuration reads and database capability probe only; never applies DDL, copies files, starts workflows or deploys.
+package sourceplacementconfig
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Cursedpotential/probata/engine/acquisition"
+	"github.com/Cursedpotential/probata/engine/placement"
+	"github.com/Cursedpotential/probata/engine/placementio"
+	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// ConfigureSourcePlacement constructs the same optional catalog/provider service for starter and existing worker.
+// Inputs: environment SOURCE_PLACEMENT_DATABASE_URL_FILE, SOURCE_PLACEMENT_BUCKET, SOURCE_PLACEMENT_PREFIX,
+// SOURCE_PLACEMENT_SCRATCH_ROOT, SOURCE_PLACEMENT_MAX_BYTES, SOURCE_OBJECT_DIR and existing OBJECT_STORES_JSON.
+// Outputs: admitted service plus cleanup, nil when disabled, or sanitized configuration error. Effects: mounted reads and DB probe only.
+// Choose for ordinary-source placement; the read-only catalog pool and native AI v1 remain independent.
+func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), error) {
+	file := strings.TrimSpace(os.Getenv("SOURCE_PLACEMENT_DATABASE_URL_FILE"))
+	if file == "" {
+		return nil, func() {}, nil
+	}
+	fail := func() (*placement.Service, func(), error) {
+		return nil, nil, errors.New("shared source placement configuration or restricted catalog admission unavailable")
+	}
+	if !filepath.IsAbs(file) {
+		return fail()
+	}
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() || info.Size() < 1 || info.Size() > 8192 {
+		return fail()
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return fail()
+	}
+	cfg, err := pgxpool.ParseConfig(strings.TrimSpace(string(raw)))
+	if err != nil {
+		return fail()
+	}
+	cfg.MaxConns = 4
+	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return fail()
+	}
+	closePool := pool.Close
+	probeCtx, cancelProbe := context.WithTimeout(ctx, 10*time.Second)
+	defer cancelProbe()
+	if err = pool.Ping(probeCtx); err != nil {
+		closePool()
+		return fail()
+	}
+	repo, err := platformpostgres.NewSourcePlacementCatalog(pool)
+	if err != nil {
+		closePool()
+		return fail()
+	}
+	_, err = repo.ReadUnit(probeCtx, "__placement_capability_probe__")
+	if err != nil && !errors.Is(err, placement.ErrNotFound) {
+		closePool()
+		return fail()
+	}
+	max, err := strconv.ParseInt(os.Getenv("SOURCE_PLACEMENT_MAX_BYTES"), 10, 64)
+	if err != nil || max < 1 || max > 5_000_000_000 {
+		closePool()
+		return fail()
+	}
+	rawStores := os.Getenv("OBJECT_STORES_JSON")
+	if len(rawStores) > 64<<10 {
+		closePool()
+		return fail()
+	}
+	var files map[string]string
+	if json.Unmarshal([]byte(rawStores), &files) != nil {
+		closePool()
+		return fail()
+	}
+	stores := map[string]placementio.ObjectAPI{}
+	for scheme, path := range files {
+		if scheme != "b2" && scheme != "r2" && scheme != "s3" {
+			continue
+		}
+		c, e := acquisition.LoadObjectStorageConfigFile(path)
+		if e != nil {
+			closePool()
+			return fail()
+		}
+		client, e := acquisition.NewS3Client(c)
+		if e != nil {
+			closePool()
+			return fail()
+		}
+		stores[scheme] = client
+	}
+	// Locks hold a connection throughout provider I/O. A separate bounded pool
+	// leaves catalog connections available for the committed write-intent call.
+	lockPool, err := pgxpool.NewWithConfig(ctx, cfg.Copy())
+	if err != nil {
+		closePool()
+		return fail()
+	}
+	closePool = func() { lockPool.Close(); pool.Close() }
+	provider := &placementio.Provider{Stores: stores, UploadRoot: os.Getenv("SOURCE_OBJECT_DIR"), ScratchRoot: os.Getenv("SOURCE_PLACEMENT_SCRATCH_ROOT"), MaxBytes: max, ClaimWrite: repo.ClaimWriteAttempt, Lock: func(ctx context.Context, token string, effect func() error) error {
+		return withMemberLock(ctx, lockPool, token, effect)
+	}}
+	if provider.Validate() != nil {
+		closePool()
+		return fail()
+	}
+	service, err := placement.NewService(repo, provider, placement.Config{Bucket: os.Getenv("SOURCE_PLACEMENT_BUCKET"), Prefix: os.Getenv("SOURCE_PLACEMENT_PREFIX"), MaxMemberBytes: max, MaxMembers: 256})
+	if err != nil {
+		closePool()
+		return fail()
+	}
+	return service, closePool, nil
+}
+
+// withMemberLock serializes a durable destination reservation across starter and worker processes.
+// Inputs: dedicated lock pool, token and bounded copy effect; outputs: effect/lock error. Effects: transaction advisory lock plus delegated I/O.
+// Choose before reconciling uncertain provider writes; lock hash collisions serialize harmlessly and never establish source identity.
+func withMemberLock(ctx context.Context, pool *pgxpool.Pool, token string, effect func() error) error {
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return placement.ErrUnavailable
+	}
+	defer tx.Rollback(ctx)
+	hash := sha256.Sum256([]byte("probata-placement-lock-v1\x00" + token))
+	id := int64(binary.BigEndian.Uint64(hash[:8]))
+	if _, err = tx.Exec(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", id); err != nil {
+		return placement.ErrUnavailable
+	}
+	if err = effect(); err != nil {
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return placement.ErrUnavailable
+	}
+	return nil
+}

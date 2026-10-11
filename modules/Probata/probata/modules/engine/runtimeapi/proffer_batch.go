@@ -23,7 +23,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 
@@ -31,6 +30,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/objectstores"
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 )
 
@@ -119,7 +119,7 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 		previewError(w, http.StatusUnprocessableEntity, errors.New("max_in_flight must be between 0 and 16"))
 		return
 	}
-	scheme, bucket, prefix, err := validateAuthorizedFolderRef(req.FolderRef)
+	_, _, _, err = validateAuthorizedFolderRef(req.FolderRef)
 	if err != nil {
 		previewError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -142,24 +142,7 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 		previewError(w, http.StatusUnprocessableEntity, errors.New("auto_approval must be empty or \"clean_checks\""))
 		return
 	}
-	maxInFlight := req.MaxInFlight
-	if maxInFlight == 0 {
-		maxInFlight = batchMaxInFlightFromEnv(os.Getenv("PROFFER_BATCH_MAX_IN_FLIGHT"))
-	}
-	in := proffer.BatchInput{
-		OperatingMode: string(mode),
-		BatchID:       req.BatchID, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID,
-		Scheme: scheme, Bucket: bucket, Prefix: prefix,
-		DeclaredFormat: req.DeclaredFormat, ParserOptionsRef: proffer.Ref(req.ParserOptionsRef),
-		SourceContextRef: proffer.Ref(req.SourceContextRef), MaxInFlight: maxInFlight,
-		OwnerPersonID: strings.TrimSpace(req.OwnerPersonID), PerspectivePersonID: strings.TrimSpace(req.PerspectivePersonID),
-		AutoApproval: strings.TrimSpace(req.AutoApproval),
-	}
-	if _, _, err := h.batch.StartBatch(r.Context(), in); err != nil {
-		previewError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	previewJSON(w, http.StatusCreated, map[string]string{"batch_id": req.BatchID})
+	(&SourcePlacementHTTPHandler{}).respond(w, nil, &placement.Blocker{Code: "pinned_selection_required", Message: "Folder processing requires explicit completed placement proof for every selected member", Action: "Open the shared unit in Sources and process its verified selected members"})
 }
 
 // batchStatus reports per-item status and counts for one batch.

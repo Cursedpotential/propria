@@ -1,14 +1,37 @@
 package temporal
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
 )
+
+// placementGuardClient fails the test if rejected input reaches Temporal.
+// Inputs: workflow start; outputs: panic. Effects: none; choose to prove admission precedes dispatch.
+type placementGuardClient struct{ client.Client }
+
+// ExecuteWorkflow rejects an unexpected scheduling call; inputs: workflow; outputs: panic; effects: none.
+func (placementGuardClient) ExecuteWorkflow(context.Context, client.StartWorkflowOptions, interface{}, ...interface{}) (client.WorkflowRun, error) {
+	panic("placement-free start reached Temporal")
+}
+
+// TestStarterRejectsMissingPlacementBeforeTemporal proves direct callers cannot bypass the proof gate.
+// Inputs: an ordinary-source start without proof; outputs: rejection. Effects: zero Temporal calls.
+func TestStarterRejectsMissingPlacementBeforeTemporal(t *testing.T) {
+	s, err := NewWorkflowStarter(placementGuardClient{}, "synthetic-queue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.Start(context.Background(), proffer.WorkflowInput{RequestID: "synthetic-request", SourceRef: "upload://unplaced"}); err == nil {
+		t.Fatal("missing placement proof admitted")
+	}
+}
 
 func TestAlreadyStartedRunIDRecoversExistingExecution(t *testing.T) {
 	runID, ok := alreadyStartedRunID(fmt.Errorf("wrapped: %w", &serviceerror.WorkflowExecutionAlreadyStarted{RunId: "run-existing"}))

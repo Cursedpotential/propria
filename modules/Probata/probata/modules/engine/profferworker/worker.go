@@ -34,6 +34,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
+	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
@@ -438,6 +439,12 @@ func Run(ctx context.Context, cfg Config) error {
 		registrations.ToolkitBindings = &group
 	}
 
+	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(ctx)
+	if err != nil {
+		return err
+	}
+	defer closePlacement()
+	registrations.SourcePlacement = placementService
 	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, workerOptions(cfg))
 	RegisterAll(temporalWorker, registrations)
 	RegisterExtraction(temporalWorker, registrations.Extraction)

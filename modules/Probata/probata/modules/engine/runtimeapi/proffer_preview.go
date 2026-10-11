@@ -28,6 +28,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Cursedpotential/probata/engine/caseidentity"
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/runtimeapi/previewmodel"
 	"github.com/Cursedpotential/probata/engine/sourcecontext"
@@ -534,6 +535,9 @@ func ValidatePreviewProjection(handle string, snapshot PreviewSnapshot, particip
 }
 
 type PreviewHTTPHandler struct {
+	placementAdmission interface {
+		Admit(context.Context, placement.AdmissionRequest) (placement.Admission, error)
+	}
 	workflow         PreviewWorkflow
 	store            PreviewStore
 	repairs          RepairDecisionWriter
@@ -683,6 +687,7 @@ func loadServiceToken(path string) ([]byte, error) {
 }
 
 type previewStartRequest struct {
+	PlacementProof                                                                                  *placement.AdmissionRequest
 	OperatingMode                                                                                   string
 	RequestID, MatterID, CourtCaseID, SourceRef, DeclaredFormat, ParserOptionsRef, SourceContextRef string
 	// Explicit D04 identity. Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -691,22 +696,23 @@ type previewStartRequest struct {
 
 func (r *previewStartRequest) UnmarshalJSON(data []byte) error {
 	type wire struct {
-		OperatingMode       string `json:"operating_mode"`
-		RequestID           string `json:"request_id"`
-		MatterID            string `json:"matter_id"`
-		CourtCaseID         string `json:"court_case_id"`
-		SourceRef           string `json:"source_ref"`
-		DeclaredFormat      string `json:"declared_format"`
-		ParserOptionsRef    string `json:"parser_options_ref"`
-		SourceContextRef    string `json:"source_context_ref"`
-		OwnerPersonID       string `json:"owner_person_id"`
-		PerspectivePersonID string `json:"perspective_person_id"`
+		PlacementProof      *placement.AdmissionRequest `json:"placement_proof"`
+		OperatingMode       string                      `json:"operating_mode"`
+		RequestID           string                      `json:"request_id"`
+		MatterID            string                      `json:"matter_id"`
+		CourtCaseID         string                      `json:"court_case_id"`
+		SourceRef           string                      `json:"source_ref"`
+		DeclaredFormat      string                      `json:"declared_format"`
+		ParserOptionsRef    string                      `json:"parser_options_ref"`
+		SourceContextRef    string                      `json:"source_context_ref"`
+		OwnerPersonID       string                      `json:"owner_person_id"`
+		PerspectivePersonID string                      `json:"perspective_person_id"`
 	}
 	var value wire
 	if err := json.Unmarshal(data, &value); err != nil {
 		return err
 	}
-	*r = previewStartRequest{value.OperatingMode, value.RequestID, value.MatterID, value.CourtCaseID, value.SourceRef, value.DeclaredFormat, value.ParserOptionsRef, value.SourceContextRef, value.OwnerPersonID, value.PerspectivePersonID}
+	*r = previewStartRequest{value.PlacementProof, value.OperatingMode, value.RequestID, value.MatterID, value.CourtCaseID, value.SourceRef, value.DeclaredFormat, value.ParserOptionsRef, value.SourceContextRef, value.OwnerPersonID, value.PerspectivePersonID}
 	return nil
 }
 
@@ -763,8 +769,12 @@ func (h *PreviewHTTPHandler) start(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	in := proffer.WorkflowInput{OperatingMode: string(mode), RequestID: req.RequestID, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID, SourceRef: proffer.Ref(req.SourceRef), DeclaredFormat: req.DeclaredFormat, ParserOptionsRef: proffer.Ref(req.ParserOptionsRef), SourceContextRef: proffer.Ref(req.SourceContextRef),
+	in := proffer.WorkflowInput{PlacementProof: req.PlacementProof, OperatingMode: string(mode), RequestID: req.RequestID, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID, SourceRef: proffer.Ref(req.SourceRef), DeclaredFormat: req.DeclaredFormat, ParserOptionsRef: proffer.Ref(req.ParserOptionsRef), SourceContextRef: proffer.Ref(req.SourceContextRef),
 		OwnerPersonID: strings.TrimSpace(req.OwnerPersonID), PerspectivePersonID: strings.TrimSpace(req.PerspectivePersonID)}
+	if err := proffer.RequirePlacedSource(r.Context(), h.placementAdmission, in); err != nil {
+		(&SourcePlacementHTTPHandler{}).respond(w, nil, err)
+		return
+	}
 	workflowID, runID, err := h.workflow.Start(r.Context(), in)
 	if err != nil {
 		previewError(w, 422, err)

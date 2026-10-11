@@ -87,8 +87,8 @@ func (s *Service) Resolve(ctx context.Context, in OperationRef) (Resolution, err
 }
 
 // CopyMember reconciles a durable exact member result or asks the provider for operation-owned add-only copy.
-// Inputs: operation/member references; outputs: retained version pin. Effects: catalog journal and at most one provider-owned conditional copy.
-// Provider.Copy must read owned metadata and exact bytes before any retry write; a foreign equal-byte object is never accepted.
+// Inputs: operation/member references; outputs: retained version pin. Effects: catalog journal and operation-owned copy guarded by durable write intent.
+// Provider.Copy must reconcile owned metadata before retry; verification independently reads exact bytes and never accepts a foreign equal-byte object.
 // Choose this separate Activity before VerifyMember; missing/mismatched previously pinned versions require repair instead of blind recopy.
 func (s *Service) CopyMember(ctx context.Context, in MemberActivityRequest) (MemberResult, error) {
 	op, p, e := s.memberPlan(ctx, in)

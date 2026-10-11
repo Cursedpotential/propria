@@ -12,9 +12,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/caseidentity"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/servicepeer"
+	"github.com/Cursedpotential/probata/engine/sourceidentity"
+	"github.com/google/uuid"
 )
 
 // uploadRefScheme is the opaque acquisition-reference scheme minted for a
@@ -38,10 +41,17 @@ type UploadIngressConfig struct {
 	// MaxBytes bounds one upload's body size. Required; there is no
 	// unbounded default.
 	MaxBytes int64
+	// SigningKey authenticates per-acquisition identity separately from the content address.
+	SigningKey []byte
 }
 
+// validate checks bounded upload configuration before creating seal directories.
+// Inputs: ingress roots, limits and optional receipt key; outputs: configuration error. Effects: none; choose at construction.
 func (c UploadIngressConfig) validate() error {
 	var problems []string
+	if len(c.SigningKey) > 0 && len(c.SigningKey) < 32 {
+		problems = append(problems, "signing key must contain at least 32 bytes")
+	}
 	if strings.TrimSpace(c.Root) == "" {
 		problems = append(problems, "root is required")
 	}
@@ -76,9 +86,11 @@ func NewUploadIngress(cfg UploadIngressConfig) (*UploadIngress, error) {
 	return &UploadIngress{cfg: cfg}, nil
 }
 
-// uploadAcceptedResponse is the JSON body ServeHTTP returns on success. Ref
-// is the exact proffer.Ref the client should submit as WorkflowInput.SourceRef.
+// uploadAcceptedResponse returns landing coordinates and independently authenticated acquisition identity.
+// Inputs: sealed bytes and signing key; outputs: preparation receipt. Effects: none; placement must precede application processing.
 type uploadAcceptedResponse struct {
+	AcquisitionID  string `json:"acquisition_id,omitempty"`
+	ValidationRef  string `json:"validation_ref,omitempty"`
 	AcquisitionRef string `json:"acquisition_ref"`
 	SHA256         string `json:"sha256"`
 	ByteLength     int64  `json:"byte_length"`
@@ -100,6 +112,17 @@ func (u *UploadIngress) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	for _, raw := range []string{r.URL.Query().Get("mode"), r.URL.Query().Get("operating_mode"), r.Header.Get("X-Propria-Operating-Mode")} {
+		mode, modeErr := caseidentity.ParseMode(raw)
+		if modeErr != nil {
+			http.Error(w, modeErr.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		if modeErr = caseidentity.RequireCanonicalWrite(mode); modeErr != nil {
+			http.Error(w, modeErr.Error(), http.StatusConflict)
+			return
+		}
+	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, u.cfg.MaxBytes)
 	sealed, err := sealStream(r.Context(), u.cfg.Root, r.Body)
@@ -117,6 +140,14 @@ func (u *UploadIngress) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		AcquisitionRef: string(proffer.Ref(uploadRefScheme + "://" + hex.EncodeToString(sealed.ContentSHA256))),
 		SHA256:         hex.EncodeToString(sealed.ContentSHA256),
 		ByteLength:     sealed.ByteLength,
+	}
+	if len(u.cfg.SigningKey) > 0 {
+		response.AcquisitionID = uuid.NewString()
+		response.ValidationRef, err = sourceidentity.Sign(u.cfg.SigningKey, sourceidentity.Receipt{AcquisitionID: response.AcquisitionID, AcquisitionRef: response.AcquisitionRef, SHA256: response.SHA256, ByteLength: response.ByteLength})
+		if err != nil {
+			http.Error(w, "acquisition identity receipt unavailable", http.StatusServiceUnavailable)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

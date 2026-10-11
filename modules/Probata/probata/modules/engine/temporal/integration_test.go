@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
@@ -97,6 +98,8 @@ func registerRealActivities(t *testing.T, env *testsuite.TestWorkflowEnvironment
 	}, activity.RegisterOptions{Name: proffer.PublishCallLogFilesActivityName})
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.CommitCallLog)})
 	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.MatchMessageOccurrences)})
+	// Preserve the historical parser/preview scenarios; dedicated placement tests enforce new-history admission.
+	env.OnGetVersion("proffer-exact-source-placement-admission-v1", workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion).Once()
 	candidate := proffer.HandlerCandidate{HandlerID: "sbv", HandlerVersion: "test", ExecutionPath: proffer.HandlerPathDecoder, CompatibilityRef: "compatibility-ref", Reason: "integration decoder"}
 	env.OnActivity(proffer.RecommendHandlerActivityName, mock.Anything, mock.Anything).Return(proffer.HandlerRecommendationResult{
 		RecommendationRef: "recommendation-ref", ReceiptRef: "recommendation-receipt", DetectedFormat: "whatsapp_export_json",
