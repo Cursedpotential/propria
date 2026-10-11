@@ -15,6 +15,8 @@ export { transport, listenToEvent, convertAssetUrl, isTauri, getApiUrl } from '.
 export * as FileSystem from './services/file-system';
 export * as Search from './services/search';
 export * as FilesystemIndex from './services/filesystem-index';
+export * as SourcePlacement from './services/source-placement';
+export type { PlacementMode, PlacementMethod } from './services/source-placement';
 export * as Storage from './services/storage';
 export * as AI from './services/ai';
 export * as Compression from './services/compression';

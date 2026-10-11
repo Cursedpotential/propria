@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { TauriAPI, type OrganizationAnalysis, type OrganizationPlan } from '@/lib/tauri-api';
 import { formatFileSize } from '@/lib/utils';
 import { FolderClosed } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   cardStyle,
   smallBtnStyle,
@@ -20,6 +21,7 @@ interface OrganizerTabContentProps {
 
 const OrganizerTabContent = React.memo(
   ({ currentPath, navigateToPath }: OrganizerTabContentProps) => {
+    const { t } = useTranslation();
     const [analysis, setAnalysis] = useState<OrganizationAnalysis | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -96,7 +98,13 @@ const OrganizerTabContent = React.memo(
         await analyze();
         setError(null);
         window.dispatchEvent(new CustomEvent('files-changed'));
-        alert(`Successfully organized ${count} file${count !== 1 ? 's' : ''}!`);
+        alert(
+          t('intakePlacement.localResult', {
+            moved: count,
+            planned: preview.moves.length,
+            skipped: Math.max(0, preview.moves.length - count),
+          }),
+        );
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -129,7 +137,7 @@ const OrganizerTabContent = React.memo(
           }}
         >
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--xp-text)' }}>
-            File Organizer
+            {t('intakePlacement.localOnly')}
           </span>
           <button
             onClick={analyze}
@@ -145,6 +153,10 @@ const OrganizerTabContent = React.memo(
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
         </div>
+
+        <p style={{ color: 'var(--xp-text-secondary)', fontSize: 12, marginBottom: 12 }}>
+          {t('intakePlacement.localDescription')}
+        </p>
 
         {error && (
           <div

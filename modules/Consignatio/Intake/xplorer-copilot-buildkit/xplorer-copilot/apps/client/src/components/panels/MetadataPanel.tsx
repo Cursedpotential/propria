@@ -17,6 +17,7 @@ import {
   type IntakeFileMetadata,
 } from '@/lib/tauri-api';
 import { setSelectedChatEvent, useSelectedChatEvent } from '@/lib/chat-event-selection';
+import SourcePlacementPanel from './SourcePlacementPanel';
 
 export interface MetadataPanelFile {
   name: string;
@@ -387,14 +388,13 @@ const MetadataPanel = ({ selectedFile, selectedFiles }: MetadataPanelProps) => {
   });
 
   if (!target) {
-    if (chatSection) {
-      return (
-        <div className="h-full overflow-auto" data-testid="metadata-panel">
-          {chatSection}
-        </div>
-      );
-    }
-    return <p className="text-xp-text-muted p-3 text-xs">Select a file to see its metadata.</p>;
+    return (
+      <div className="h-full overflow-auto" data-testid="metadata-panel">
+        {chatSection}
+        <SourcePlacementPanel />
+        <p className="text-xp-text-muted p-3 text-xs">Select a file to see its metadata.</p>
+      </div>
+    );
   }
   const extra = (selectedFiles?.length ?? 0) > 1 ? selectedFiles!.length - 1 : 0;
   return (
@@ -410,6 +410,9 @@ const MetadataPanel = ({ selectedFile, selectedFiles }: MetadataPanelProps) => {
         )}
       </div>
       {chatSection}
+      <SourcePlacementPanel
+        selectedNames={(selectedFiles?.length ? selectedFiles : [target]).map((file) => file.name)}
+      />
       <Section title="Properties">
         {meta.isLoading ? (
           <p className="text-xp-text-muted">Reading…</p>
