@@ -81,6 +81,7 @@ pub async fn engine_command(engine: &Arc<Engine>, name: &str, args: &Map<String,
         })),
         // The magnifying glass searches names everywhere, not just the open folder (2026-09-22).
         "intake_search_names" => crate::name_search::search_names(engine, args).await,
+        "intake_placement_request" => placement_request(args).await,
         "intake_chat_index_info" => crate::chat_search::index_info(engine).await,
         "intake_chat_search" => crate::chat_search::search(engine, args).await,
         "intake_chat_event" => crate::chat_search::event(engine, args).await,
@@ -129,6 +130,68 @@ pub async fn engine_command(engine: &Arc<Engine>, name: &str, args: &Map<String,
         }
         _ => return None,
     })
+}
+
+/// Decode placement arguments as an exact shared DTO, never a filesystem path request.
+/// Inputs: hosted command object. Output: validated route DTO or typed safe error.
+/// Effects: none; choose before the shared placement service and its credential read.
+fn placement_arguments(
+    args: &Map<String, Value>,
+) -> Result<xplorer::intake_placement::PlacementRequest, xplorer::intake_placement::PlacementError>
+{
+    let request = serde_json::from_value::<xplorer::intake_placement::PlacementRequest>(
+        Value::Object(args.clone()),
+    )
+    .map_err(|_| xplorer::intake_placement::PlacementError {
+        code: "invalid_request".into(),
+        message: "Placement arguments must contain only method, path, body and mode".into(),
+        status: 422,
+        detail: None,
+    })?;
+    xplorer::intake_placement::validate_request(&request)?;
+    Ok(request)
+}
+
+/// Invoke the shared hosted placement core and preserve its HTTP status and blocker JSON.
+/// Input: exact client DTO. Output: backend record or serialized typed error.
+/// Effects: one service relay; choose instead of catalog or donor filesystem handlers.
+async fn placement_request(args: &Map<String, Value>) -> Outcome {
+    let result = match placement_arguments(args) {
+        Ok(request) => xplorer::intake_placement::hosted_placement_request(request).await,
+        Err(error) => Err(error),
+    };
+    result.map_err(|error| {
+        (
+            error.status,
+            serde_json::to_string(&error)
+                .unwrap_or_else(|_| "Placement failure could not be encoded".into()),
+        )
+    })
+}
+
+#[cfg(test)]
+mod placement_routing_tests {
+    use super::*;
+
+    #[test]
+    fn placement_path_is_a_route_not_a_mount_path() {
+        let args = json!({"method":"GET", "path":"/units/unit:1", "body":null, "mode":"LIVE"});
+        assert_eq!(
+            placement_arguments(args.as_object().unwrap()).unwrap().path,
+            "/units/unit:1"
+        );
+    }
+
+    #[test]
+    fn placement_never_admits_filesystem_or_unknown_arguments() {
+        for args in [
+            json!({"method":"GET", "path":"/srv/openlist/file", "body":null, "mode":"LIVE"}),
+            json!({"method":"GET", "path":"/units/u", "body":null, "mode":"LIVE", "token":"renderer-secret"}),
+            json!({"method":"POST", "path":"/operations/o/execute", "body":{}, "mode":"DEV"}),
+        ] {
+            assert!(placement_arguments(args.as_object().unwrap()).is_err());
+        }
+    }
 }
 
 /// Files directly inside `dir`, as (name, real path), bounded by the same cap the
