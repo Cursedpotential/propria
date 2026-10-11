@@ -7,7 +7,8 @@
 // and anything unknown says so on the item itself, never as a caveat paragraph.
 "use client";
 
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
 import {
@@ -17,17 +18,17 @@ import {
   formatBytes,
   type SourceState,
 } from "@/components/sources/source-state";
-import { Button } from "@/components/ui/button";
 // Byline: Codex · GPT-6 · 2026-10-06 — source-to-result links retain exact attempt identity.
 import { AppLink } from "@/lib/router-compat";
 import { useFixedCase } from "@/lib/fixed-case-context";
+import { getProfferSourceText } from "@/lib/api-client";
 import type { DecodedManifest } from "@/lib/decoded-source-client";
 import type {
   CatalogProvenance,
   CatalogUnitLookup,
   ProfferBatchStatus,
   ProfferProposalResource,
-  ProfferSourceInspection,
+  ProfferSourcePreview,
   ProfferSourceObject,
   SourceUnitKind,
   SourceUnitMark,
@@ -94,7 +95,7 @@ export function SourceMetadataPanel({
   canonicalHomeOffered,
 }: {
   selection: SourceSelection;
-  inspection: ProfferSourceInspection | null;
+  inspection: ProfferSourcePreview | null;
   inspectionLoading: boolean;
   inspectionError: string | null;
   manifest: DecodedManifest | null;
@@ -150,15 +151,7 @@ export function SourceMetadataPanel({
 
 function FolderDetail({
   selection,
-  unitProposal,
-  unitMarkKind,
-  onUnitMarkKindChange,
-  onMarkUnit,
-  markPending,
-  markError,
-  markStorage,
   batch,
-  canonicalHomeOffered,
 }: {
   selection: FolderSelection;
   unitProposal: SourceUnitProposal | null;
@@ -172,8 +165,6 @@ function FolderDetail({
   canonicalHomeOffered: boolean;
 }) {
   const unit = selection.unit;
-  const takeout = unitProposal?.takeout_sets ?? [];
-  const needsConfirm = Boolean(unitProposal?.requires_confirmation) || unitMarkKind.startsWith("takeout");
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -188,7 +179,7 @@ function FolderDetail({
           )}
           {selection.mark && (
             <span className="border border-[#2f9d67] bg-[#e2f3e9] px-1 text-[9px] font-semibold uppercase text-[#17794b] dark:bg-[#203d31] dark:text-[#72d9a1]">
-              hand-marked · {selection.mark.unit_type.replaceAll("_", " ")}
+              legacy hint · {selection.mark.unit_type.replaceAll("_", " ")}
             </span>
           )}
           {selection.unitsUnder > 1 && <Flag>files from {selection.unitsUnder} units</Flag>}
@@ -208,42 +199,10 @@ function FolderDetail({
       )}
 
       <section className="border-b px-3 py-3">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Mark as unit</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <select
-            className="h-8 border bg-background px-2 text-xs"
-            value={unitMarkKind}
-            aria-label="Unit kind to mark"
-            onChange={(event) => onUnitMarkKindChange(event.target.value as SourceUnitKind)}
-          >
-            {["takeout", "takeout_zip", "facebook", "snapchat", "cube_acr", "git_repo", "obsidian_vault", "other"].map((kind) => (
-              <option key={kind} value={kind}>{kind.replaceAll("_", " ")}</option>
-            ))}
-          </select>
-          <Button size="sm" variant="outline" disabled={markPending} onClick={() => onMarkUnit(needsConfirm)}>
-            {markPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {needsConfirm ? "Confirm and mark" : "Mark as unit"}
-          </Button>
-        </div>
-        {takeout.map((set) => (
-          <p key={`${set.stamp}-${set.job}`} className="mt-2 text-[11px] text-muted-foreground">
-            Takeout {set.stamp}-{set.job}: parts {set.parts_present.length}/{set.highest_part} present
-            {set.parts_missing.length ? (
-              <> · <span className="text-[#8f302a] dark:text-[#ffb5ae]">missing {set.parts_missing.join(", ")}</span></>
-            ) : (
-              <> · <CheckCircle2 className="inline h-3 w-3" /> complete run of parts</>
-            )}
-          </p>
-        ))}
-        {markError && <p className="mt-2 text-[11px] text-[#8f302a] dark:text-[#ffb5ae]" role="alert">{markError}</p>}
-        <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-          Hand-marked units are stored by the Workbench ({markStorage}). The catalog&apos;s own unit tables stay read-only.
-        </p>
-        {canonicalHomeOffered && (
-          <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
-            Moving a marked unit to a canonical home is an option, not a step: Process runs on this folder wherever it sits.
-          </p>
-        )}
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Source boundary and category</p>
+        <p className="mt-2 text-xs">Legacy folder marks are read-only hints. Use the shared catalog editor above to load the stable unit identity, independently save its boundary/category and associate exact native member pins.</p>
+        <p className="mt-2 text-xs">Permanent placement must be verified before explicit processing. Folder contents alone cannot prove a complete atomic package.</p>
+        <a className="mt-2 inline-block text-primary underline" href="#source-placement">Open shared placement editor</a>
       </section>
 
       {batch && <BatchProgress batch={batch} />}
@@ -279,7 +238,7 @@ function FileDetail({
   onHandlerOverrideChange,
 }: {
   selection: FileSelection;
-  inspection: ProfferSourceInspection | null;
+  inspection: ProfferSourcePreview | null;
   inspectionLoading: boolean;
   inspectionError: string | null;
   manifest: DecodedManifest | null;
@@ -293,6 +252,14 @@ function FileDetail({
   const { mode } = useFixedCase();
   const detected = inspection?.parser_preflight.declared_format ?? "";
   const catalogRow = provenance?.items[0] ?? null;
+  // Selection reads metadata first; only text needs a bounded Range request here.
+  // PDF/image/media use the existing stream URL and decoded sources keep the SBV reader.
+  const textPreview = useQuery({
+    queryKey: ["sources", "text-preview", inspection?.source_ref, inspection?.etag],
+    queryFn: ({ signal }) => getProfferSourceText(inspection!, signal),
+    enabled: Boolean(!manifest && inspection?.preview_kind === "text" && inspection.preview_url),
+    retry: false,
+  });
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -316,7 +283,7 @@ function FileDetail({
         <Field label="Modified" value={object.last_modified ? new Date(object.last_modified).toLocaleString() : "not reported"} />
         <Field
           label="Hash (sha256)"
-          value={inspectionLoading ? "reading and hashing" : inspection?.sha256 || "not hashed"}
+          value={inspection?.sha256 || "not hashed"}
           mono
         />
         <Field label="Detected format" value={inspectionLoading ? "inspecting" : detected || "not inspected"} />
@@ -395,18 +362,38 @@ function FileDetail({
       </section>
 
       <section className="min-h-[220px] px-3 py-3" aria-label="Preview">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Preview</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Preview</p>
+          {inspection?.preview_url && (
+            <a className="text-xs font-medium text-primary underline" href={inspection.preview_url} target="_blank" rel="noopener noreferrer">
+              Open original
+            </a>
+          )}
+        </div>
         <div className="mt-2">
           {manifest ? (
             <DecodedSourceViewer sourceRef={object.source_ref} />
           ) : inspectionLoading ? (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading</p>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading file details</p>
           ) : inspection?.preview_kind === "image" && inspection.preview_url ? (
             <img className="max-h-[320px] max-w-full border object-contain" src={inspection.preview_url} alt={`View of ${inspection.name}`} />
           ) : inspection?.preview_kind === "pdf" && inspection.preview_url ? (
             <iframe className="h-[320px] w-full border bg-white" src={inspection.preview_url} title={`View of ${inspection.name}`} />
-          ) : inspection?.preview_text ? (
-            <pre className="max-h-[320px] overflow-auto border bg-background p-2 font-mono text-[10px] leading-4">{inspection.preview_text.slice(0, 4000)}</pre>
+          ) : inspection?.preview_kind === "audio" && inspection.preview_url ? (
+            <audio className="w-full" src={inspection.preview_url} controls preload="metadata" aria-label={`Listen to ${inspection.name}`} />
+          ) : inspection?.preview_kind === "video" && inspection.preview_url ? (
+            <video className="max-h-[320px] w-full border" src={inspection.preview_url} controls preload="metadata" aria-label={`Watch ${inspection.name}`} />
+          ) : inspection?.preview_kind === "text" ? (
+            textPreview.isPending ? (
+              <p className="text-xs text-muted-foreground">Loading text</p>
+            ) : textPreview.error ? (
+              <p className="text-xs text-destructive" role="alert">{textPreview.error.message}</p>
+            ) : (
+              <>
+                <pre className="max-h-[320px] overflow-auto whitespace-pre-wrap break-words border bg-background p-2 font-mono text-[11px] leading-5">{textPreview.data?.text || "Empty file."}</pre>
+                {textPreview.data?.truncated && <p className="mt-1 text-[11px] text-muted-foreground">Showing the first 250 KB. Open original to read the whole file.</p>}
+              </>
+            )
           ) : (
             <p className="text-xs text-muted-foreground">No inline preview for this format.</p>
           )}

@@ -153,7 +153,6 @@ def browse_sources(
     page_size: int = 100,
 ) -> ProfferSourceBrowserResponse:
     """Browse or search an allowlisted R2 root without accepting provider coordinates."""
-    _require_mode_configuration(mode)
     normalized_prefix = prefix.strip()
     if normalized_prefix.startswith("/") or "\\" in normalized_prefix or ".." in normalized_prefix.split("/"):
         raise ProfferError("source prefix is outside the selected source root", 422)

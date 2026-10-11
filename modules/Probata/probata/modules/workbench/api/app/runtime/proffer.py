@@ -17,6 +17,7 @@ from app.runtime.proffer_events import router as _events_router
 from app.runtime.proffer_media import router as _media_router
 from app.runtime.proffer_search_params import MessageSearchFilter
 from app.runtime.proffer_upload import router as _upload_router
+from app.runtime.placement import router as _placement_router
 from app.service.proffer import (
     ProfferError,
     browse_sources,
@@ -32,6 +33,7 @@ from app.service.proffer import (
 from app.service.proffer_flags import create_potential_promotion_flag, list_potential_promotion_flags
 from app.service.proffer_operations import list_operations, operation
 from app.service.proffer_operator import operator_snapshot
+from app.types.matter_mode import MatterMode
 from app.types.proffer import (
     ProfferContentResponse,
     ProfferDecisionActor,
@@ -65,6 +67,7 @@ router.include_router(_decoded_router)  # GET /decoded/*: SBV output before an i
 router.include_router(_events_router)  # GET .../events: see app/runtime/proffer_events.py
 router.include_router(_cancel_router)  # POST .../cancel: see app/runtime/proffer_cancel.py
 router.include_router(_upload_router)  # POST /upload, /staged/{id}/acquisition: see app/runtime/proffer_upload.py
+router.include_router(_placement_router)
 
 
 def _translate(error: ProfferError) -> HTTPException:
@@ -84,7 +87,7 @@ def _decision_actor(request: Request) -> ProfferDecisionActor:
 
 @router.get("/sources", response_model=ProfferSourceBrowserResponse)
 def sources_endpoint(
-    mode: OperatingMode,
+    mode: Annotated[MatterMode, Query()] = "LIVE",
     root_id: Annotated[str, Query(min_length=1, max_length=64)] = DEFAULT_SOURCE_ROOT_ID,
     prefix: Annotated[str, Query(max_length=1024)] = "",
     continuation_token: Annotated[str | None, Query(max_length=4096)] = None,

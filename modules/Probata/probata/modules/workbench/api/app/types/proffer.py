@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.types.matter_mode import MatterMode
+from app.types.placement import AdmissionRequest
 from app.types.proffer_content import ProfferContentResponse  # noqa: F401
 from app.types.proffer_handler import (
     ProfferHandlerCandidate,
@@ -70,6 +71,7 @@ class ProfferStartRequest(BaseModel):
     declared_format: NonBlank
     parser_options_ref: NonBlank
     source_context_ref: UUID | None = None
+    placement_proof: AdmissionRequest | None = None
     # First-party context import (D04): the case owner and whose device or
     # export the source is, as registry.person ids. Passed through unchanged;
     # the engine fails a message run loudly when either is absent.
@@ -95,6 +97,8 @@ class ProfferStartResponse(BaseModel):
 class ProfferUploadResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     acquisition_ref: NonBlank
+    acquisition_id: NonBlank | None = None
+    validation_ref: NonBlank | None = None
     sha256: Sha256Digest
     byte_length: Annotated[int, Field(ge=0)]
     matter_mode: MatterMode

@@ -60,14 +60,15 @@ test("state marks come from server facts, never from a file name", () => {
   assert.doesNotMatch(body, /\.name|extension|endsWith/);
 });
 
-test("units are marked on folders and members, and the catalog stays read-only", () => {
+test("legacy catalog hints remain readable and new declarations use shared placement", () => {
   assert.match(client, /\/api\/intake\/discovery\/unit-lookup/);
   assert.match(tree, /unitRoots\.get/);
   assert.match(grid, /unitMark/);
   assert.match(panel, /catalog unit/);
   assert.match(panel, /part of/);
-  assert.match(panel, /Mark as unit/);
-  assert.match(panel, /catalog(&apos;|')s own unit tables stay read-only/);
+  assert.match(panel, /Legacy folder marks are read-only hints/);
+  assert.match(panel, /shared catalog editor/);
+  assert.match(screen, /SourcePlacementPanel/);
   assert.match(client, /\/api\/sources\/unit-marks/);
 });
 
@@ -78,14 +79,18 @@ test("Sources uses the shared content retrieval component beside its location fi
   assert.doesNotMatch(screen, /searchDiscovery|modeAvailable/);
 });
 
-test("Process is one button and never auto-starts, and no sort or mark gates it", () => {
+test("explicit Process follows verified placement and never auto-starts on upload", () => {
   assert.match(screen, /Process\s*<\/Button>/);
   assert.match(screen, /processSelection\(entries, startProffer/);
-  assert.match(screen, /startProfferBatch\(/);
+  assert.doesNotMatch(screen, /startProfferBatch\(/);
+  assert.match(screen, /placement_proof: proof/);
+  const upload = screen.slice(screen.indexOf("async function upload()"), screen.indexOf("async function markUnit"));
+  assert.match(upload, /uploadProfferSource/);
+  assert.doesNotMatch(upload, /startProffer|processSelection/);
   assert.match(client, /\/api\/proffer\/start-batch/);
   assert.match(client, /\/api\/proffer\/batches\//);
-  // The only disable reasons are "nothing selected", "already running" and "no case".
-  assert.match(screen, /disabled=\{processing \|\| !processTarget \|\| !matter \|\| !primaryCourtCase\}/);
+  // Only backend-admitted exact placement selection can enable explicit processing.
+  assert.match(screen, /disabled=\{processing \|\| !placementSelection \|\| !matter \|\| !primaryCourtCase\}/);
   assert.doesNotMatch(screen, /useEffect\([^)]*\)\s*=>\s*\{\s*void process\(\)/);
 });
 

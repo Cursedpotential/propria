@@ -260,7 +260,8 @@ async def validated_preview_events(response, *, preview_handle: str, mode: Matte
 async def open_upload_stream(body, *, mode: MatterMode, content_type: str | None, content_length: str | None):
     from app.service.proffer_streams import open_upload_stream as implementation
 
-    _require_mode_configuration(mode)
+    if mode == "DEV":
+        raise ProfferError("Development writes require an isolated data workspace; no canonical write was dispatched", 409)
     return await implementation(body, content_type=content_type, content_length=content_length)
 
 

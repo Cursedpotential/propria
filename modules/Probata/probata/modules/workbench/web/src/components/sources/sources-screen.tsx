@@ -7,9 +7,8 @@
 // panel — over the B2 roots, with search built in from step one and ONE
 // Process button. Owner, 2026-09-22 10:48: "I don't have time to neatly sort
 // before ingest, so it needs to happen, or be able to happen, at the same
-// time" — so nothing here gates Process on sorting, on marking a unit, or on
-// moving a file to a canonical home. Those are independent actions, in any
-// order, on any file wherever it sits.
+// time". G01–G07 (2026-10-11) now require exact completed placement before
+// explicit processing. Browsing and metadata preview remain independent.
 //
 // Every read is a TanStack Query against a governed BFF route; the surface
 // holds no derived copy of evidence and promotes nothing.
@@ -30,6 +29,8 @@ import { SourceTree } from "@/components/sources/source-tree";
 import { detectedFormat, runsBySource, sourceState } from "@/components/sources/source-state";
 import { Button } from "@/components/ui/button";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
+import { placedSourceRef, receiptProof } from "@/lib/placement-client";
 import { processSelection, type SourceSubmission } from "@/components/sources/process-selection";
 import {
   ApiError,
@@ -37,15 +38,13 @@ import {
   getDecodedExists,
   getProfferBatch,
   getUnitsUnderPrefix,
-  inspectProfferSource,
+  previewProfferSource,
   listProfferProposalResources,
   listProfferSources,
   listSourceUnitMarks,
   lookupCatalogUnits,
   proposeSourceUnit,
-  recordSourceUnitMark,
   startProffer,
-  startProfferBatch,
   uploadProfferSource,
 } from "@/lib/api-client";
 import { getDecodedManifest } from "@/lib/decoded-source-client";
@@ -56,10 +55,6 @@ type CatalogUnit = CatalogUnitLookup["units"][number];
 
 function errorText(error: unknown) {
   return error instanceof ApiError || error instanceof Error ? error.message : "The request failed";
-}
-
-function newBatchId() {
-  return `batch${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
 export function SourcesScreen() {
@@ -85,27 +80,31 @@ function SourcesScreenMode() {
   const [showContentSearch, setShowContentSearch] = useState(false);
   const [searchSummary, setSearchSummary] = useState<string | null>(null);
   useEffect(() => {
+    queueMicrotask(() => {
     setAppliedFilter(linkedFile); setQuery(linkedFile); setShowContentSearch(false);
     setSearchSummary(linkedFile ? `Recorded file location: ${linkedFile}` : null);
+    });
   }, [linkedFile, rootId]);
 
   const [unitMarkKind, setUnitMarkKind] = useState<SourceUnitKind | "">("");
-  const [markPending, setMarkPending] = useState(false);
+  const markPending = false;
   const [markError, setMarkError] = useState<string | null>(null);
-  const [localMarks, setLocalMarks] = useState<SourceUnitMark[]>([]);
+  const [localMarks] = useState<SourceUnitMark[]>([]);
 
-  const [batchIdent, setBatchIdent] = useState<string | null>(null);
+  const batchIdent: string | null = null;
   const [processing, setProcessing] = useState(false);
   const [processMessage, setProcessMessage] = useState<string | null>(null);
   const [processError, setProcessError] = useState<string | null>(null);
   // Keep transport retries bound to the same requests, including partial selections.
   const submissions = useRef(new Map<string, SourceSubmission>());
-  const batchRequests = useRef(new Map<string, string>());
+
   const processBusy = useRef(false);
   const [activityHref, setActivityHref] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
   const localUploads = useRef(new Map<string, ProfferUploadResponse>());
+  const [landing, setLanding] = useState<UploadedLanding | null>(null);
+  const [placementSelection, setPlacementSelection] = useState<PlacementSelection | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   // --- reads ---------------------------------------------------------------
@@ -183,7 +182,7 @@ function SourcesScreenMode() {
 
   const inspectionQuery = useQuery({
     queryKey: ["sources", "inspection", mode, activeRootId, selectedObject?.source_ref],
-    queryFn: ({ signal }) => inspectProfferSource(selectedObject!, mode, activeRootId, signal),
+    queryFn: ({ signal }) => previewProfferSource(selectedObject!, mode, activeRootId, signal),
     enabled: Boolean(selectedObject && activeRootId),
     retry: false,
   });
@@ -332,73 +331,28 @@ function SourcesScreenMode() {
     setProcessError(null);
     setProcessMessage(null);
     try {
-      if (localSource) {
-        // Acquisition returns a verified canonical receipt; re-trying start must not upload twice.
-        const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
-        localUploads.current.set(localSource.requestId, sealed);
-        const key = localSource.requestId;
+      if (!placementSelection) throw new Error("Open source boundary, category and permanent placement below. Verify exact completed member proof before processing. A folder listing cannot prove a complete package.");
+      const entries = placementSelection.members.map((member) => {
+        const sourceRef = placedSourceRef(member);
+        const proof = receiptProof(placementSelection.receipt, [member.member_id]);
+        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, proof, handlerOverride]);
         let entry = submissions.current.get(key);
-        if (!entry) {
-          entry = { request: {
-            request_id: key, source_ref: sealed.acquisition_ref,
-            declared_format: detectedFormat(localSource.file.name),
-            parser_options_ref: "pending-handler-selection/v1",
-            matter_id: matter.id, court_case_id: primaryCourtCase.id, matter_mode: mode,
-          } };
-          submissions.current.set(key, entry);
-        }
-        const result = await processSelection([entry], startProffer, (accepted) => {
-          setActivityHref(`/activity?${new URLSearchParams({ preview_handle: accepted.response!.preview_handle, mode })}`);
-        });
-        setProcessMessage(result.accepted ? `${localSource.file.name} submitted.` : "File received; processing has not started.");
-        setProcessError(result.error);
-        return;
-      }
-      const files = selectedFiles.length ? selectedFiles : selectedObject ? [selectedObject] : [];
-      if (files.length) {
-        const entries = files.map((object) => {
-          const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, object.source_ref, handlerOverride]);
-          let entry = submissions.current.get(key);
-          if (entry) return entry;
-          entry = { request: {
-            request_id: `proffer-${matter.id}-${crypto.randomUUID()}`,
-            source_ref: object.source_ref,
-            declared_format: handlerOverride || detectedFormat(object.name),
-            parser_options_ref: "pending-handler-selection/v1",
-            matter_id: matter.id,
-            court_case_id: primaryCourtCase.id,
-            matter_mode: mode,
-          } };
-          submissions.current.set(key, entry);
-          return entry;
-        });
-        const result = await processSelection(entries, startProffer, (entry) => {
-          const handle = entry.response!.preview_handle;
-          setActivityHref(`/activity?${new URLSearchParams({ preview_handle: handle, mode })}`);
-        });
-        setProcessMessage(`${result.accepted} of ${files.length} files submitted.`);
-        if (result.error) setProcessError(`${result.error} Retry keeps the accepted files and resends only the unfinished requests.`);
-        void runsQuery.refetch();
-      } else if (selectedFolder && listing) {
-        const root = listing.available_roots.find((entry) => entry.root_id === activeRootId);
-        if (!root) throw new Error("This folder has no confirmed source location.");
-        const folderRef = `${root.root_ref.replace(/\/$/, "")}/${selectedFolder.replace(/^\//, "")}`;
-        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, folderRef, handlerOverride]);
-        const batchId = batchRequests.current.get(key) ?? newBatchId();
-        batchRequests.current.set(key, batchId);
-        const started = await startProfferBatch({
-          batch_id: batchId,
-          matter_id: matter.id,
-          court_case_id: primaryCourtCase.id,
-          folder_ref: folderRef,
-          declared_format: handlerOverride || detectedFormat(selectedFolder),
-          parser_options_ref: "pending-handler-selection/v1",
-          matter_mode: mode,
-        });
-        setBatchIdent(started.batch_id);
-        setActivityHref(`/activity?${new URLSearchParams({ batch: started.batch_id, mode })}`);
-        setProcessMessage(`Batch started for ${selectedFolder}.`);
-      }
+        if (entry) return entry;
+        entry = { request: {
+          request_id: `proffer-${matter.id}-${crypto.randomUUID()}`, source_ref: sourceRef,
+          placement_proof: proof, declared_format: handlerOverride || detectedFormat(member.location.key),
+          parser_options_ref: "pending-handler-selection/v1", matter_id: matter.id,
+          court_case_id: primaryCourtCase.id, matter_mode: mode,
+        } };
+        submissions.current.set(key, entry);
+        return entry;
+      });
+      const result = await processSelection(entries, startProffer, (entry) => {
+        setActivityHref(`/activity?${new URLSearchParams({ preview_handle: entry.response!.preview_handle, mode })}`);
+      });
+      setProcessMessage(`${result.accepted} of ${entries.length} verified members submitted in place.`);
+      if (result.error) setProcessError(`${result.error} Retry retains accepted members and resends only unfinished requests using the same receipt.`);
+      void runsQuery.refetch();
     } catch (error) {
       setProcessError(errorText(error));
     } finally {
@@ -408,18 +362,25 @@ function SourcesScreenMode() {
     }
   }
 
-  async function markUnit(confirm: boolean) {
-    if (!selectedFolder) return;
-    setMarkPending(true);
-    setMarkError(null);
+  /** Upload one selected local file into inspectable landing retention only.
+   * Inputs: selected file and operating policy. Output: landing receipt and editor pins.
+   * Effects: one upload; no processing/placement. Choose before register/place/process.
+   */
+  async function upload() {
+    if (!localSource || processBusy.current) return;
+    processBusy.current = true; setProcessing(true); setProcessError(null);
     try {
-      const mark = await recordSourceUnitMark({ unit_root: selectedFolder, unit_type: markKind, confirm });
-      setLocalMarks((current) => [mark, ...current.filter((item) => item.unit_root !== mark.unit_root)]);
-    } catch (error) {
-      setMarkError(errorText(error));
-    } finally {
-      setMarkPending(false);
-    }
+      const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
+      localUploads.current.set(localSource.requestId, sealed);
+      setLanding({ receipt: sealed, name: localSource.file.name, selectionId: localSource.requestId });
+      setProcessMessage("Upload retained and inspectable below. Processing has not started; complete permanent placement, then explicitly Process.");
+    } catch (error) { setProcessError(errorText(error)); }
+    finally { processBusy.current = false; setProcessing(false); setUploadProgress(null); }
+  }
+
+  /** Redirect legacy local mark control to the shared catalog-backed editor; no local mark writes. */
+  async function markUnit(_confirm: boolean) {
+    setMarkError("Save Independent source / Atomic package and category in the shared placement editor above. Legacy folder marks are read-only hints and cannot prove exact package membership.");
   }
 
   const listingError = listingQuery.isError && !listingQuery.data ? errorText(listingQuery.error) : null;
@@ -454,15 +415,16 @@ function SourcesScreenMode() {
             event.target.value = "";
           }} />
         <Button size="sm" variant="outline" disabled={processing} onClick={() => fileInput.current?.click()}><Upload className="h-3.5 w-3.5" /> Add file</Button>
+        <Button size="sm" variant="outline" disabled={processing || !localSource} onClick={() => void upload()}>Upload to landing</Button>
         <Button
           size="sm"
-          disabled={processing || !processTarget || !matter || !primaryCourtCase}
+          disabled={processing || !placementSelection || !matter || !primaryCourtCase}
           onClick={() => void process()}
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
         </Button>
         <span className="text-[11px] text-muted-foreground">
-          {uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
+          {uploadProgress !== null ? `Uploading ${uploadProgress}%` : placementSelection ? `Verified: ${placementSelection.members.length} member(s) selected for explicit processing` : processTarget ? `Selected: ${processTarget}. Verify placement in the editor below before Process.` : "Select files or a folder, or load a catalog unit below."}
         </span>
         {localSource && <Button size="icon" variant="ghost" aria-label="Clear local file selection" disabled={processing} onClick={() => setLocalSource(null)}><X className="h-3.5 w-3.5" /></Button>}
         {processMessage && <span className="text-[11px] text-[#17794b] dark:text-[#72d9a1]">{processMessage}</span>}
@@ -474,6 +436,7 @@ function SourcesScreenMode() {
         )}
       </div>
 
+      <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} />
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
           <SourceTree

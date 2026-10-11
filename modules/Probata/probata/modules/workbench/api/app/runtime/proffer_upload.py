@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from app.runtime.operating_mode import OperatingMode
+from app.runtime.operating_mode import DEV_WRITE_DENIED
+from app.types.matter_mode import MatterMode
 from app.service.proffer import ProfferError, complete_upload_response, open_upload_stream
 from app.types.proffer import ProfferUploadResponse
 
@@ -22,7 +23,10 @@ def _translate(error: ProfferError) -> HTTPException:
 
 
 @router.post("/upload", response_model=ProfferUploadResponse, status_code=201)
-async def upload_endpoint(request: Request, mode: OperatingMode):
+async def upload_endpoint(request: Request, mode: Annotated[MatterMode, Query()] = "LIVE"):
+    """Retain original upload bytes without case scope; inputs: stream/policy; output: receipt; effects: landing upload only."""
+    if mode == "DEV":
+        raise HTTPException(409, DEV_WRITE_DENIED)
     try:
         client, response = await open_upload_stream(
             request.stream(),
@@ -38,8 +42,10 @@ async def upload_endpoint(request: Request, mode: OperatingMode):
 @router.post("/staged/{staged_id}/acquisition", response_model=ProfferUploadResponse, status_code=201)
 async def staged_acquisition_endpoint(
     staged_id: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")],
-    mode: OperatingMode,
+    mode: Annotated[MatterMode, Query()] = "LIVE",
 ):
+    if mode == "DEV":
+        raise HTTPException(409, DEV_WRITE_DENIED)
     from app.service.proffer_staged import acquire_staged
 
     try:

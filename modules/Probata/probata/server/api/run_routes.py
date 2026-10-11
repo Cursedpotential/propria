@@ -65,7 +65,6 @@ import json
 import logging
 import os
 import shutil
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
@@ -74,8 +73,6 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFi
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from server.core.knowledge_handle import resolve_knowledge
-from server.api.uploads import safe_upload_name
-from server.evidence.custody import blob_root
 from server.evidence.run_ledger import (
     create_run,
     get_run,
@@ -460,61 +457,18 @@ def register_run_routes(
         custody_tier: str | None = Form(None),
         source_meta: str = Form("{}"),
     ) -> dict[str, Any]:
-        """Start a workflow run in the background; return its run_id immediately.
+        """Reject the retired multipart processing route before reading or retaining bytes.
 
-        Returns
-        -------
-        dict
-            ``{"run_id": ..., "workflow": ..., "mode": ...}`` — poll
-            GET /v1/runs/{run_id} for progress.
+        Inputs: legacy multipart upload and workflow controls. Output: actionable
+        placement_required conflict. Effects: none; choose Sources upload, exact unit
+        placement and explicit Proffer processing with completed placement proof instead.
         """
-        if workflow not in _ALLOWED_WORKFLOWS:
-            raise HTTPException(422, f"unknown workflow {workflow!r}; allowed: {sorted(_ALLOWED_WORKFLOWS)}")
-        if mode not in _ALLOWED_MODES:
-            raise HTTPException(422, f"unknown mode {mode!r}; allowed: {sorted(_ALLOWED_MODES)}")
-        resolved_domain = domain or _DEFAULT_DOMAIN[workflow]
-        if resolved_domain not in _ALLOWED_DOMAINS:
-            raise HTTPException(422, f"unknown domain {resolved_domain!r}; allowed: {sorted(_ALLOWED_DOMAINS)}")
-        # Two-tier custody (addendum 2): 'light' for chat-transcript, 'full'
-        # for sms-xml, unless the caller explicitly overrides.
-        resolved_tier = custody_tier or _DEFAULT_CUSTODY_TIER[workflow]
-        if resolved_tier not in _ALLOWED_CUSTODY_TIERS:
-            raise HTTPException(
-                422, f"unknown custody_tier {resolved_tier!r}; allowed: {sorted(_ALLOWED_CUSTODY_TIERS)}"
-            )
-        try:
-            meta = json.loads(source_meta) if source_meta else {}
-        except json.JSONDecodeError as exc:
-            raise HTTPException(422, f"source_meta is not valid JSON: {exc}") from exc
-
-        from server.evidence.workflows import WORKFLOW_STAGE_NAMES
-
-        # Persist the upload to a private temp dir that OUTLIVES this request
-        # (deliberately not `with TemporaryDirectory()` — the background task
-        # reads it after we return 202, and removes it itself when done).
-        tmpdir = Path(tempfile.mkdtemp(prefix="run-ledger-"))
-        suffix_name = safe_upload_name(file.filename)
-        tmp_path = tmpdir / suffix_name
-        tmp_path.write_bytes(await file.read())
-
-        run_id = create_run(
-            workflow=workflow,
-            mode=mode,
-            source_name=suffix_name,
-            source_path=str(tmp_path),
-            domain=resolved_domain,
-            custody_tier=resolved_tier,
-            source_context=meta,
-        )
-        seed_stages(run_id, WORKFLOW_STAGE_NAMES[workflow])
-
-        asyncio.create_task(
-            _execute_run(
-                run_id, workflow, tmp_path, tmpdir, meta, resolved_domain, mode=mode, custody_tier=resolved_tier
-            )
-        )
-
-        return {"run_id": run_id, "workflow": workflow, "mode": mode}
+        raise HTTPException(409, detail={
+            "code": "placement_required",
+            "message": "Legacy multipart processing is retired. Upload in Sources, register the exact source unit, verify permanent placement, then explicitly Process the receipt-pinned members.",
+            "action": "open_sources_placement",
+            "sources_url": "/sources",
+        })
 
     @app.get("/v1/runs")
     async def get_runs(
@@ -616,195 +570,16 @@ def register_run_routes(
 
     @app.post("/v1/runs/{run_id}/retry", status_code=202)
     async def retry_run(run_id: str, request: Request) -> dict[str, Any]:
-        """Re-run a terminal-failed run.
+        """Reject legacy retry dispatch without exact completed placement proof.
 
-        Optional JSON body ``{"from_stage": "knowledge"}`` (C2.6 requirement
-        1): skips custody/parse/store entirely and re-runs ONLY the
-        knowledge stage over the parent's already-stored records — see
-        `_retry_from_knowledge` and server/evidence/workflows.py's
-        `run_knowledge_from_store`. No body (or a body without `from_stage`,
-        or `from_stage: null`) keeps the pre-C2.6 full-rerun behavior below,
-        UNCHANGED except that a custody-dedupe no-op now auto-routes into
-        knowledge-from-store when the parent's knowledge stage had failed
-        (server/evidence/workflows.py's `_store_step_impl`).
-
-        409 if the parent run is not status='failed'. 422 for an unknown
-        `from_stage` value or a non-JSON/non-object body. 410 Gone (full
-        rerun only) if neither the custody blob (preferred) nor the original
-        source_path (fallback) is still readable.
-
-        Returns 202 {"run_id": <NEW run_id>, "parent_run_id": <this run_id>}
-        — poll the new run_id like any other fire-and-watch run.
+        Inputs: historical run identity and retry request. Output: actionable
+        placement_required conflict preserving the run reference. Effects: none;
+        choose explicit Proffer retry using the same verified source/home/receipt.
         """
-        from_stage: str | None = None
-        body_bytes = await request.body()
-        if body_bytes:
-            try:
-                payload = json.loads(body_bytes)
-            except json.JSONDecodeError as exc:
-                raise HTTPException(422, f"retry body is not valid JSON: {exc}") from exc
-            if payload is not None:
-                if not isinstance(payload, dict):
-                    raise HTTPException(422, 'retry body must be a JSON object, e.g. {"from_stage": "knowledge"}')
-                from_stage = payload.get("from_stage")
-                if from_stage is not None and from_stage not in _ALLOWED_RETRY_FROM_STAGES:
-                    raise HTTPException(
-                        422, f"unknown from_stage {from_stage!r}; allowed: {sorted(_ALLOWED_RETRY_FROM_STAGES)}"
-                    )
-
-        run = get_run(run_id)
-        if run is None:
-            raise HTTPException(404, f"run {run_id!r} not found")
-
-        # Validate before any retry path can create a child or read/copy source
-        # bytes. Framework-neutral context runs belong to Go Proffer, not this
-        # historical Python stage registry. The old late lookup orphaned rows.
-        from server.evidence.workflows import WORKFLOW_STAGE_NAMES
-
-        retry_stages = WORKFLOW_STAGE_NAMES.get(run["workflow"])
-        if not retry_stages:
-            raise HTTPException(
-                410,
-                "This historical run cannot be retried by the legacy executor. "
-                "Start a fresh context import through Go Proffer; the original run remains unchanged.",
-            )
-
-        if from_stage == "knowledge":
-            # C3 retry-gap: from_stage='knowledge' is now ALSO allowed on a
-            # COMPLETED parent (not only 'failed') when the knowledge
-            # collection can be shown to LACK the parent's doc — e.g. Milvus
-            # collection was recreated after a completed run already landed
-            # its rows in working.normalized_record. This closes the
-            # "reingest after collection loss" hole: before this, the ONLY
-            # way to re-ingest into knowledge was a full custody/parse/store
-            # rerun even though the source rows were already safely stored.
-            # A plain (no from_stage) retry is UNCHANGED — still 'failed'-only.
-            if run["status"] not in ("failed", "completed"):
-                raise HTTPException(
-                    409,
-                    f"run {run_id!r} is {run['status']!r} — retry from_stage='knowledge' only allowed on a "
-                    "terminal 'failed' or 'completed' run",
-                )
-            if run["status"] == "completed":
-                sha256 = run.get("sha256")
-                if sha256 is None:
-                    raise HTTPException(
-                        409,
-                        f"run {run_id!r} is completed but has no sha256 recorded — cannot verify whether "
-                        "the knowledge collection already has this artifact's doc",
-                    )
-                exists = await _knowledge_doc_exists_for_artifact(
-                    str(run["workflow"]), resolve_knowledge(knowledge), sha256
-                )
-                if exists:
-                    raise HTTPException(
-                        409,
-                        f"run {run_id!r}: a knowledge doc for sha256={sha256[:12]}... VERIFIABLY EXISTS in the "
-                        "collection already — refusing from_stage='knowledge' on a completed run to avoid "
-                        "inserting a duplicate. This path only reruns the knowledge stage when the doc is "
-                        "provably missing (e.g. after a Milvus collection recreate); a query failure/unknown "
-                        "result is treated as 'missing' (allow), never as 'exists' (block).",
-                    )
-            result = await _retry_from_knowledge(run_id, run)
-            record_review_action(
-                run_id,
-                "retry",
-                "Owner started a targeted retry from the knowledge stage.",
-                replacement={"child_run_id": result["run_id"], "from_stage": "knowledge"},
-            )
-            return result
-
-        if run["status"] != "failed":
-            raise HTTPException(
-                409,
-                f"run {run_id!r} is {run['status']!r}, not failed — a full rerun is only allowed on a "
-                'terminal-failed run (use {"from_stage": "knowledge"} to retry a completed run\'s '
-                "knowledge stage instead)",
-            )
-
-        workflow = run["workflow"]
-        domain = run["domain"]
-        mode = run["mode"]
-        custody_tier = run.get("custody_tier") or _DEFAULT_CUSTODY_TIER.get(workflow, "full")
-
-        # PREFERRED path: read the pristine write-once blob back the same way
-        # custody.py's ingest_artifact() wrote it (blob_root() / blob_key) —
-        # the custody stage's typed output (ops.workflow_run_stage.output,
-        # server/evidence/workflows.py's `_ledger_stage_output`) carries
-        # blob_key for exactly this reason. FALLBACK (only if the blob isn't
-        # there): the original upload's source_path, if that private temp
-        # file still happens to exist (it's normally deleted by
-        # `_execute_run`'s finally-block right after the parent run finishes,
-        # so this fallback will rarely succeed in practice — it exists per
-        # the task spec as a documented, less-preferred second attempt before
-        # giving up with 410).
-        custody_stage = next((s for s in run["stages"] if s["name"] == "custody"), None)
-        blob_key = (custody_stage or {}).get("output", {}).get("blob_key") if custody_stage else None
-        original_name = Path(run.get("source_name") or "retry-upload.bin").name
-
-        tmpdir = Path(tempfile.mkdtemp(prefix="run-retry-"))
-        tmp_path = tmpdir / original_name
-        source_used: str | None = None
-
-        if blob_key:
-            blob_path = blob_root() / blob_key
-            if blob_path.is_file():
-                shutil.copyfile(blob_path, tmp_path)
-                source_used = "blob"
-
-        if source_used is None and run.get("source_path"):
-            legacy_path = Path(run["source_path"])
-            if legacy_path.is_file():
-                shutil.copyfile(legacy_path, tmp_path)
-                source_used = "source_path"
-
-        if source_used is None:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-            raise HTTPException(
-                410,
-                f"run {run_id!r}: neither the custody blob ({blob_key!r}) nor the original "
-                f"source_path ({run.get('source_path')!r}) is still readable — cannot retry",
-            )
-
-        from server.evidence.workflows import WORKFLOW_STAGE_NAMES
-
-        new_run_id = create_run(
-            workflow=workflow,
-            mode=mode,
-            source_name=run.get("source_name"),
-            source_path=str(tmp_path),
-            domain=domain,
-            parent_run_id=run_id,
-            custody_tier=custody_tier,
-            source_context=run.get("source_context") or {},
-        )
-        seed_stages(new_run_id, retry_stages)
-
-        # Source identity/acquisition context is durable. A retry must replay it
-        # exactly; dropping it can reclassify an acquired third-party export as
-        # first-party and move the horizon boundary backwards.
-        #
-        # parent_run_id=run_id (C2.6): lets this new run's store step detect
-        # "I just deduped AND my parent's knowledge stage failed" and
-        # auto-route into knowledge-from-store instead of a silent no-op.
-        asyncio.create_task(
-            _execute_run(
-                new_run_id,
-                workflow,
-                tmp_path,
-                tmpdir,
-                run.get("source_context") or {},
-                domain,
-                mode=mode,
-                custody_tier=custody_tier,
-                parent_run_id=run_id,
-            )
-        )
-
-        record_review_action(
-            run_id,
-            "retry",
-            "Owner started a full workflow retry.",
-            replacement={"child_run_id": new_run_id, "from_stage": None},
-        )
-        return {"run_id": new_run_id, "parent_run_id": run_id}
+        raise HTTPException(409, detail={
+            "code": "placement_required",
+            "message": "Legacy run retry cannot prove exact completed source placement. Open Sources, load the original stable unit and completed receipt, then explicitly Process in place.",
+            "action": "open_sources_placement",
+            "sources_url": "/sources",
+            "run_id": run_id,
+        })

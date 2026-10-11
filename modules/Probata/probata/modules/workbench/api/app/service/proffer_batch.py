@@ -35,18 +35,10 @@ async def start_batch(
     if request.matter_mode != mode:
         raise ProfferError("matter_mode in the start-batch body must match the mode query", 409)
     _mode_call(require_scope, mode, request.matter_id, request.court_case_id)
-    body = request.model_dump(mode="json", exclude={"matter_mode"})
-    body["operating_mode"] = mode
-    body["source_context_ref"] = body.get("source_context_ref") or ""
-    response = await _request("POST", "/reference-import/start-batch", json=body)
-    payload = _mode_payload(
-        _json_payload(response, "start-batch response"), "start-batch response", mode
+    raise ProfferError(
+        "Folder listing is not an exact package member map. Open Sources placement, associate exact pinned members, verify placement, then explicitly process those members.",
+        409,
     )
-    result = _validated(ProfferBatchStartResponse, payload, "start-batch response")
-    if result.batch_id != request.batch_id:
-        raise ProfferError("the engine returned a different batch id", 502)
-    await batch_status(result.batch_id, mode=mode)
-    return result
 
 
 async def batch_status(batch_id: str, *, mode: MatterMode) -> ProfferBatchStatus:

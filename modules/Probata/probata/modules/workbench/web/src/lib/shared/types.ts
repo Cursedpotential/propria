@@ -955,6 +955,8 @@ export interface MatterDetail extends Matter {
 }
 
 export interface ProfferUploadResponse {
+  acquisition_id?: string | null;
+  validation_ref?: string | null;
   acquisition_ref: string;
   matter_mode: MatterMode;
   sha256: string;
@@ -1024,7 +1026,7 @@ export interface ProfferParserCandidate {
 }
 
 export interface ProfferSourceInspection {
-  source: "casebible-raw" | "casebible-sorted" | "casebible-quarantine";
+  source: string;
   root_id: string;
   key: string;
   source_ref: string;
@@ -1049,6 +1051,13 @@ export interface ProfferSourceInspection {
   };
   matter_mode: MatterMode;
 }
+
+/** Metadata-only selection descriptor; checksum inspection keeps its strict digest type. */
+export type ProfferSourcePreview = Omit<ProfferSourceInspection, "sha256" | "digest_status" | "preview_kind"> & {
+  sha256: null;
+  digest_status: "not_computed";
+  preview_kind: "pdf" | "text" | "image" | "audio" | "video" | "unsupported";
+};
 
 export interface ProfferHumanSourceAssertions {
   source_class: "first_party" | "acquired_third_party" | "unknown";
@@ -1119,6 +1128,7 @@ export interface ProfferRunSourceContext {
 }
 
 export interface ProfferStartRequest {
+  placement_proof?: import("@/lib/placement-client").PlacementProof;
   request_id: string;
   source_ref: string;
   declared_format: string;

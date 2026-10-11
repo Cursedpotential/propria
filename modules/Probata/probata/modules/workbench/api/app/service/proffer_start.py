@@ -16,7 +16,7 @@ async def start(request: ProfferStartRequest, *, mode: MatterMode) -> ProfferSta
     """Start one Live import and bind only its explicit durable operating receipt.
 
     Inputs: fixed-case source request and canonical policy. Output: preview handle.
-    Effects: engine POST then durable GET; Dev rejects before I/O. Pick over batch
+    Effects: placement admission, engine POST then durable GET; Dev rejects before I/O. Pick over batch
     start for one source, never use request echo as durable mode evidence.
     """
     from app.service import proffer
@@ -26,6 +26,9 @@ async def start(request: ProfferStartRequest, *, mode: MatterMode) -> ProfferSta
     if request.matter_mode != mode:
         raise ProfferError("matter_mode in the start body must match the mode query", 409)
     proffer._mode_call(require_scope, mode, request.matter_id, request.court_case_id)
+    from app.service.placement import admitted_source
+
+    await admitted_source(request.placement_proof, request.source_ref)
     response = await proffer._request(
         "POST",
         "/reference-import/start",
