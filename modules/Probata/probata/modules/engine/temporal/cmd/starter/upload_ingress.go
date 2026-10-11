@@ -74,6 +74,7 @@ func starterRoutes(existing http.Handler, ingress *acquisition.UploadIngress) (h
 	mux.Handle("POST "+uploadIngressPath, ingress)
 	// D-132: a gateway on another host resolves upload:// by fetching the sealed object here.
 	mux.Handle("GET "+acquisition.UploadObjectPathPrefix+"{sha256}", objects)
+	mux.Handle("HEAD "+acquisition.UploadObjectPathPrefix+"{sha256}", objects)
 	mux.Handle("/", existing)
 	return mux, nil
 }

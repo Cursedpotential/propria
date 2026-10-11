@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
+from fastapi.responses import StreamingResponse
 
 from app.runtime.operating_mode import DEV_WRITE_DENIED
 from app.types.matter_mode import MatterMode
@@ -37,6 +38,76 @@ async def upload_endpoint(request: Request, mode: Annotated[MatterMode, Query()]
         return await complete_upload_response(client, response, mode=mode)
     except ProfferError as error:
         raise _translate(error) from None
+
+
+@router.get("/upload-inspection")
+async def upload_inspection_endpoint(
+    sha256: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    expected_byte_length: Annotated[int, Query(ge=0)],
+    name: Annotated[str, Query(min_length=1, max_length=255)],
+    mode: Annotated[MatterMode, Query()] = "LIVE",
+):
+    """Return metadata for one retained upload without reading its body.
+
+    Inputs: digest, expected length, display name, and operating mode label.
+    Output: bounded preview descriptor. Effects: authenticated starter HEAD only;
+    this does not hash bytes, assert source identity, or authorize placement.
+    """
+    from app.service.upload_inspection import inspect_retained_upload
+
+    try:
+        return await inspect_retained_upload(sha256, expected_byte_length, name, mode=mode)
+    except ProfferError as error:
+        raise _translate(error) from None
+
+
+@router.get("/upload-content")
+async def upload_content_endpoint(
+    sha256: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    expected_byte_length: Annotated[int, Query(ge=0)],
+    name: Annotated[str, Query(min_length=1, max_length=255)],
+    range_header: Annotated[str | None, Header(alias="Range")] = None,
+):
+    """Stream retained upload bytes through the same-origin bounded reader.
+
+    Inputs: digest, expected length, display name, and optional single byte range.
+    Output: at most one MiB of a digest-pinned stream. Effects: authenticated
+    starter GET; the upstream response closes on completion, error, or cancellation.
+    """
+    from app.service.upload_inspection import open_retained_upload_content, stream_retained_upload_content
+
+    try:
+        client, response, metadata = await open_retained_upload_content(
+            sha256, expected_byte_length, name, range_header
+        )
+    except ProfferError as error:
+        raise _translate(error) from None
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-store",
+        "Content-Length": str(metadata["content_length"]),
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "ETag": str(metadata["etag"]),
+        "X-Content-Type-Options": "nosniff",
+    }
+    if metadata["content_range"]:
+        headers["Content-Range"] = str(metadata["content_range"])
+
+    async def body_stream():
+        """Forward the validated response in bounded chunks and close on cancellation."""
+        try:
+            async for chunk in stream_retained_upload_content(response, int(metadata["content_length"])):
+                yield chunk
+        finally:
+            await response.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        body_stream(),
+        status_code=int(metadata["status_code"]),
+        media_type=str(metadata["content_type"]),
+        headers=headers,
+    )
 
 
 @router.post("/staged/{staged_id}/acquisition", response_model=ProfferUploadResponse, status_code=201)

@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
@@ -18,16 +17,14 @@ import (
 )
 
 // UploadObjectPathPrefix is where the host that owns the upload seal root
-// serves sealed upload objects by digest: GET <prefix>{sha256}.
+// serves sealed upload objects by digest: GET or HEAD <prefix>{sha256}.
 const UploadObjectPathPrefix = "/acquisition/upload/"
 
-// NewUploadObjectHandler serves one sealed upload object per request to
-// tailnet peers, addressed only by its SHA-256. It exists because upload://
-// objects live on the host that accepted them, while D-132 requires the tool
-// gateway to resolve locators from whichever host it runs on: found live
-// 2026-09-20, every upload:// source died in assess_source_repair_activity with
-// `no acquisition resolver registered for scheme "upload"`. Mount it at
-// "GET "+UploadObjectPathPrefix+"{sha256}". The peer rule is the ingress's own.
+// NewUploadObjectHandler serves retained upload metadata and bytes by digest.
+// Inputs: sealed upload root and tailnet GET/HEAD requests for one SHA-256.
+// Outputs: ETag-pinned metadata or full/range bytes. Effects: reads one existing
+// regular object without rehashing; use for preview transport, while the remote
+// resolver remains the full-download-and-verify path for acquisition.
 func NewUploadObjectHandler(root string) (http.Handler, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("acquisition: upload object handler root is required")
@@ -36,8 +33,8 @@ func NewUploadObjectHandler(root string) (http.Handler, error) {
 		return nil, err
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			w.Header().Set("Allow", http.MethodGet)
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
@@ -55,7 +52,7 @@ func NewUploadObjectHandler(root string) (http.Handler, error) {
 			http.Error(w, "malformed upload digest", http.StatusBadRequest)
 			return
 		}
-		object, err := os.Open(objectPath)
+		object, err := openRegularNonAliasFile(objectPath)
 		if err != nil {
 			http.Error(w, "upload object not found", http.StatusNotFound)
 			return
@@ -67,9 +64,9 @@ func NewUploadObjectHandler(root string) (http.Handler, error) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
-		w.WriteHeader(http.StatusOK)
-		_, _ = io.Copy(w, object)
+		w.Header().Set("ETag", `"`+digestHex+`"`)
+		w.Header().Set("Accept-Ranges", "bytes")
+		http.ServeContent(w, r, digestHex, info.ModTime(), object)
 	}), nil
 }
 
