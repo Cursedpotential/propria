@@ -324,7 +324,7 @@ func (s *Service) checkedReceipt(ctx context.Context, op Operation) (Receipt, er
 	if e != nil {
 		return Receipt{}, e
 	}
-	if u.ContentVersion != r.ContentVersion || u.MemberRevision != r.MemberRevision || u.FinalHome == nil || *u.FinalHome != r.Home || !reflect.DeepEqual(u.FinalMembers, r.Members) {
+	if !u.IdentityVerified || u.IdentityRef != op.Plan.Unit.IdentityRef || u.Boundary != op.Plan.Unit.Boundary || u.PackageFormat != op.Plan.Unit.PackageFormat || !reflect.DeepEqual(u.Members, op.Plan.Unit.Members) || u.ContentVersion != r.ContentVersion || u.MemberRevision != r.MemberRevision || u.FinalHome == nil || *u.FinalHome != r.Home || !reflect.DeepEqual(u.FinalMembers, r.Members) {
 		return invalid()
 	}
 	return r, nil
