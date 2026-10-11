@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/placement"
+
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -115,6 +117,9 @@ const (
 // register_source_activity (stage 1) turns SourceRef into the durable
 // source/version reference every later stage keys off.
 type WorkflowInput struct {
+	// PlacementProof pins one explicitly selected ordinary-source member to completed shared placement.
+	// Inputs: unit/content/member revision and receipt; outputs: first-Activity admission refs. Effects: none; choose for new ordinary application-processing requests.
+	PlacementProof *placement.AdmissionRequest `json:"PlacementProof,omitempty"`
 	// OperatingMode records explicit operating context in durable workflow history.
 	OperatingMode string
 	// RequestID is the client-supplied idempotency key. Callers are expected

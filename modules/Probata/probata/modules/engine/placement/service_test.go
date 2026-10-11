@@ -353,7 +353,7 @@ func fixture(t *testing.T, category string, paths ...string) (*Service, *fixture
 	}
 	for i, name := range paths {
 		raw := []byte("received synthetic bytes: " + name)
-		loc := Location{Provider: "upload", Bucket: "landing", Key: fmt.Sprintf("received/%d", i), VersionID: fmt.Sprintf("upload-version-%d", i)}
+		loc := Location{Provider: "upload", Key: digestOf(raw), VersionID: digestOf(raw)}
 		m := Member{MemberID: fmt.Sprintf("native-%d", i), NativePath: name, Required: true, SHA256: digestOf(raw), Bytes: int64(len(raw)), Source: loc}
 		u.Members = append(u.Members, m)
 		p.objects[loc] = fixtureObject{raw: raw}
@@ -788,5 +788,53 @@ func TestMissingExactPinnedVersionDoesNotRecopyAndRequiredMembersCannotBeWaived(
 	current, _ := c.ReadUnit(context.Background(), u.UnitID)
 	if !current.Members[1].Required {
 		t.Fatal("required member waived")
+	}
+}
+
+// TestOptionalUnreceivedDeclarationStaysCatalogedWhileReceivedOptionalIsVerified checks required membership without silently dropping originals.
+// Inputs: one required member, one optional received member and one optional absent slot; outputs: two exact copied members with all three declarations retained. Effects: synthetic fixtures only.
+func TestOptionalUnreceivedDeclarationStaysCatalogedWhileReceivedOptionalIsVerified(t *testing.T) {
+	s, c, p, u := fixture(t, "exports", "required.xml", "optional-readme.txt")
+	u.Members[1].Required = false
+	u.Members = append(u.Members, Member{MemberID: "optional-absent", NativePath: "optional-absent.txt", Required: false})
+	c.units[u.UnitID] = clone(u)
+	op := planFixture(t, s, u, "optional")
+	if len(op.Plan.Members) != 2 || len(op.Plan.Unit.Members) != 3 {
+		t.Fatal("optional omission lost boundary declaration or received bytes")
+	}
+	proof, e := s.Recover(context.Background(), "optional")
+	if e != nil || p.writes != 2 {
+		t.Fatalf("optional placement writes %d %v", p.writes, e)
+	}
+	current, _ := c.ReadUnit(context.Background(), u.UnitID)
+	if len(current.Members) != 3 {
+		t.Fatal("absent optional declaration discarded")
+	}
+	_, e = s.Admit(context.Background(), AdmissionRequest{UnitID: u.UnitID, ContentVersion: u.ContentVersion, MemberRevision: 1, ReceiptID: proof.ReceiptID, MemberIDs: []string{u.Members[1].MemberID}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	current.Members[1].Source.VersionID = "null"
+	c.units[u.UnitID] = current
+	_, e = s.Plan(context.Background(), PlanRequest{OperationID: "optional-invalid", UnitID: u.UnitID, ContentVersion: u.ContentVersion, MemberRevision: current.MemberRevision, ExpectedRevision: current.Revision})
+	assertBlock(t, e, "missing_member")
+}
+
+// TestExactUploadPinsAndPortableUnitNamesRejectAmbiguity checks sealed upload/version identity and organizer portability.
+// Inputs: forged upload versions/control characters/reserved names; outputs: rejection. Effects: none; choose at the catalog/provider reference boundary.
+func TestExactUploadPinsAndPortableUnitNamesRejectAmbiguity(t *testing.T) {
+	digest := digestOf([]byte("synthetic"))
+	if !exact(Location{Provider: "upload", Key: digest, VersionID: digest}) {
+		t.Fatal("sealed upload rejected")
+	}
+	for _, l := range []Location{{Provider: "upload", Key: digest, VersionID: "another"}, {Provider: "upload", Bucket: "foreign", Key: digest, VersionID: digest}, {Provider: "b2", Bucket: "bucket", Key: "valid.txt", VersionID: "version\nforged"}} {
+		if exact(l) {
+			t.Fatalf("ambiguous exact pin accepted %#v", l)
+		}
+	}
+	for _, slug := range []string{"CON", "NUL.txt", "COM1", "LPT9.log"} {
+		if safeSlug(slug) {
+			t.Fatalf("reserved unit name accepted %s", slug)
+		}
 	}
 }

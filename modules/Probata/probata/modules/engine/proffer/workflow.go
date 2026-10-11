@@ -117,6 +117,9 @@ func fingerprintVocabularyFor(ctx workflow.Context) fingerprintVocabulary {
 // canon name (ActivityName, identical to stagegraph.StageID) so a worker in
 // a later lane can register real Activities without this file changing.
 func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResult, error) {
+	if err := requireSourcePlacementWorkflow(ctx, in); err != nil {
+		return WorkflowResult{}, fmt.Errorf("proffer: exact source placement admission: %w", err)
+	}
 	// A missing version marker identifies old history, not LIVE authorization.
 	// Replay preserves its historical commands; Activity admission rejects unknown pending writes.
 	if workflow.GetVersion(ctx, operatingContextChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
@@ -1173,7 +1176,7 @@ type run struct {
 	ctx workflow.Context
 	// autoExtraction records whether the automatic extraction child started.
 	autoExtraction string
-	aiContent *AIContentSummary
+	aiContent      *AIContentSummary
 }
 
 // pending is an in-flight Activity future paired with the stage id that

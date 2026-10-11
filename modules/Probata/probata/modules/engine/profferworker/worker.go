@@ -29,6 +29,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/parser"
+	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
@@ -43,6 +44,9 @@ import (
 // implement all 26 Proffer stages. Filesystem and embedded observation bodies are
 // separate values so extractor provenance cannot cross activity boundaries.
 type Registrations struct {
+	// SourcePlacement is the single optional ordinary-source placement/admission authority.
+	// Inputs: configured catalog/provider service; outputs: shared placement Activities and fail-closed Proffer gate. Effects: none until invocation; choose beside native v1 handlers.
+	SourcePlacement       *placement.Service
 	Lifecycle             activities.SourceLifecycleActivities
 	FilesystemObservation activities.SourceObservationActivities
 	InventoryObservation  activities.SourceObservationActivities
@@ -173,6 +177,7 @@ func RegisterAll(registrar interface {
 	RegisterWorkflowWithOptions(interface{}, workflow.RegisterOptions)
 }, registrations Registrations) {
 	registrar = operatingRegistrar{registrar}
+	RegisterSourcePlacement(registrar, registrations.SourcePlacement)
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
 	// Reuse exact verified AI generations after content-stage failures; no new-source admission.
 	// Byline: Codex / 2026-10-06.

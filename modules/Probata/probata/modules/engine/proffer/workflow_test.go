@@ -19,6 +19,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -183,6 +184,9 @@ func noMatchesActivity(context.Context, StageRequest) (StageResult, error) {
 // registerAllStages registers placeholderActivity under every canon stage
 // name so OnActivity(name, ...) mocks below have somewhere to attach.
 func registerAllStages(env *testsuite.TestWorkflowEnvironment) {
+	// These existing graph/preview scenarios model histories before exact placement admission.
+	// Dedicated source_placement_admission tests exercise the new-history mandatory gate.
+	env.OnGetVersion(sourcePlacementAdmissionChangeID, workflow.DefaultVersion, sourcePlacementAdmissionVersion).Return(workflow.DefaultVersion)
 	for _, d := range stagegraph.Stages {
 		env.RegisterActivityWithOptions(placeholderActivity, activity.RegisterOptions{Name: string(d.ID)})
 	}
@@ -1059,22 +1063,27 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 	countBearing := map[reflect.Type]bool{
 		// AI summary holds bounded counts and retained references; no conversation/candidate payloads.
 		reflect.TypeOf(AIContentSummary{}): true,
-		reflect.TypeOf(DeriveResult{}):    true,
-		reflect.TypeOf(DerivedChunkRef{}): true,
+		reflect.TypeOf(DeriveResult{}):     true,
+		reflect.TypeOf(DerivedChunkRef{}):  true,
 	}
 	compactKind := map[reflect.Kind]bool{
 		reflect.Bool: true, reflect.Int: true, reflect.Int64: true, reflect.Uint64: true,
 	}
 	nestable := map[reflect.Type]bool{
-		reflect.TypeOf(AIContentSummary{}): true,
-		reflect.TypeOf(AutoApprovalCheck{}): true,
-		reflect.TypeOf(StageResult{}):       true,
-		reflect.TypeOf(DeriveResult{}):      true,
-		reflect.TypeOf(DerivedChunkRef{}):   true,
+		reflect.TypeOf(placement.AdmissionRequest{}): true,
+		reflect.TypeOf(AIContentSummary{}):           true,
+		reflect.TypeOf(AutoApprovalCheck{}):          true,
+		reflect.TypeOf(StageResult{}):                true,
+		reflect.TypeOf(DeriveResult{}):               true,
+		reflect.TypeOf(DerivedChunkRef{}):            true,
 	}
 
 	var checkStruct func(t *testing.T, rt reflect.Type)
 	checkField := func(t *testing.T, owner reflect.Type, name string, ft reflect.Type) {
+		// Exact placement carries a revision counter and bounded selected member references, never member metadata or bytes.
+		if owner == reflect.TypeOf(placement.AdmissionRequest{}) && (name == "MemberRevision" && ft.Kind() == reflect.Uint64 || name == "MemberIDs" && ft == reflect.TypeOf([]string{})) {
+			return
+		}
 		// This single flag is verified control metadata from a receipt-bearing Activity, never source text or identities.
 		// Retain the general compact-reference contract; unrelated bools and other payload fields remain disallowed.
 		if owner == reflect.TypeOf(StageResult{}) && name == "AIChatSource" && ft.Kind() == reflect.Bool {
@@ -1122,6 +1131,7 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 
 	for _, wireType := range []reflect.Type{
 		reflect.TypeOf(WorkflowInput{OperatingMode: "LIVE"}),
+		reflect.TypeOf(SourcePlacementAdmissionInput{}),
 		reflect.TypeOf(StageRequest{}),
 		reflect.TypeOf(StageResult{}),
 		reflect.TypeOf(WorkflowResult{}),
@@ -1883,7 +1893,7 @@ func mockFirstPartyContextSucceeds(env *testsuite.TestWorkflowEnvironment, reque
 
 // mockFirstPartyContextCollecting is mockFirstPartyContextSucceeds that also collects the extraction child's inputs.
 func mockFirstPartyContextCollecting(env *testsuite.TestWorkflowEnvironment, requests map[stagegraph.StageID]*StageRequest, collected *autoExtractionInputs) {
-	mockAutoExtractionChild(env, collected)
+	// Child workflows are registered by the test before version mocks, as the SDK requires.
 	for _, id := range []stagegraph.StageID{
 		stagegraph.ResolveContextParticipants,
 		stagegraph.ProposeFirstPartyContext, stagegraph.ConfirmFirstPartyContext,
@@ -1911,6 +1921,7 @@ func TestFirstPartyContextIsProposedBeforeThePreviewAndCommittedAfterTheDecision
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
+	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	requests := map[stagegraph.StageID]*StageRequest{}
 	mockFirstPartyContextSucceeds(env, requests)
@@ -2020,6 +2031,7 @@ func TestCleanRunApprovesItselfWhenThePolicyIsOn(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
+	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	mockFirstPartyContextSucceeds(env, nil)
 	var recorded *AutoApprovalRequest
@@ -2090,6 +2102,7 @@ func TestCleanRunWaitsForTheOwnerWhenThePolicyIsOff(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
+	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	mockFirstPartyContextSucceeds(env, nil)
 	order := newOrderRecorder(env)
@@ -2112,6 +2125,7 @@ func TestParkedCleanRunApprovesOnTheAutoApprovalSignal(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
+	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	mockFirstPartyContextSucceeds(env, nil)
 	env.OnActivity(string(stagegraph.RecordAutoApproval), mock.Anything, mock.Anything).
@@ -2167,6 +2181,7 @@ func TestMessageMatchUpRunsBeforeTheWeaviateFirstStageAndReachesIt(t *testing.T)
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
+	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	requests := map[stagegraph.StageID]*StageRequest{}
 	mockFirstPartyContextSucceeds(env, requests)

@@ -91,11 +91,11 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +2: preservation copy and independent verification (Codex, 2026-10-04).
 	// +1: synthetic provider probe (Codex, 2026-10-04).
 	// +1: independent source integrity; base graph remains 26 stages. Byline: Codex, 2026-10-06.
-	const standaloneActivityCount = 36
+	const standaloneActivityCount = 37 // includes always-registered fail-closed exact placement admission.
 	const batchActivityCount = 4
 	repairActivityCount := len(stagegraph.RepairPlanActivities)
 	if len(recorder.names) != len(stagegraph.Stages)+replayAliasCount+standaloneActivityCount+batchActivityCount+repairActivityCount || len(stagegraph.Stages) != 26 || repairActivityCount != 5 {
-		t.Fatalf("activity registration count = %d, want 26 canonical + 3 replay aliases + 36 standalone + 4 batch + 5 repair-plan activities", len(recorder.names))
+		t.Fatalf("activity registration count = %d, want 26 canonical + 3 replay aliases + 37 standalone + 4 batch + 5 repair-plan activities", len(recorder.names))
 	}
 	for _, descriptor := range stagegraph.RepairPlanActivities {
 		found := 0

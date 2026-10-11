@@ -161,6 +161,9 @@ func (s *Service) Plan(ctx context.Context, r PlanRequest) (Operation, error) {
 		}
 	}
 	for _, m := range u.Members {
+		if optionalAbsent(m) {
+			continue
+		}
 		dst := Location{Provider: p.Home.Provider, Bucket: p.Home.Bucket, Key: path.Join(p.Home.Key, m.NativePath)}
 		retain := u.FinalHome != nil
 		if retain {
@@ -250,7 +253,7 @@ func (s *Service) validateMemberMap(u Unit, requirePins bool) error {
 		if !safeID(m.MemberID) || !safePath(m.NativePath) {
 			return block("unsupported_native_path", "The native member identity/path is unsafe or unsupported; review it without silently renaming originals.", "review-members", u.UnitID, "", m.MemberID, ErrConflict)
 		}
-		if m.Bytes < 0 || m.Bytes > s.config.MaxMemberBytes || m.SHA256 != "" && !validDigest(m.SHA256) || requirePins && (!validDigest(m.SHA256) || !exact(m.Source)) {
+		if m.Bytes < 0 || m.Bytes > s.config.MaxMemberBytes || m.SHA256 != "" && !validDigest(m.SHA256) || requirePins && !optionalAbsent(m) && (!validDigest(m.SHA256) || !exact(m.Source)) {
 			return block("missing_member", "A native member needs its exact received provider version, digest and bounded size before placement.", "locate-upload-associate", u.UnitID, "", m.MemberID, nil)
 		}
 		normalized := strings.ToLower(norm.NFC.String(m.NativePath))
@@ -350,7 +353,7 @@ func safeSlug(v string) bool {
 			return false
 		}
 	}
-	return !strings.HasSuffix(v, ".")
+	return !strings.HasSuffix(v, ".") && safePath(v)
 }
 
 // safePath checks canonical portable relative paths; inputs: native/root path; outputs: validity. Effects: none; choose before joining deterministic destinations.
@@ -377,8 +380,23 @@ func safePath(v string) bool {
 
 // exact checks complete immutable provider coordinates; inputs: location; outputs: validity. Effects: none; choose before any source GET.
 func exact(v Location) bool {
-	return v.Provider != "" && (v.Provider == "upload" || v.Bucket != "") && safePath(v.Key) && v.VersionID != "" && v.VersionID != "null" && len(v.VersionID) <= 2048
+	if !safePath(v.Key) || v.VersionID == "" || v.VersionID == "null" || len(v.VersionID) > 2048 {
+		return false
+	}
+	for _, r := range v.VersionID {
+		if r < 32 || r == 127 {
+			return false
+		}
+	}
+	if v.Provider == "upload" {
+		return v.Bucket == "" && validDigest(v.Key) && v.VersionID == v.Key
+	}
+	return (v.Provider == "b2" || v.Provider == "r2") && v.Bucket != "" && !strings.ContainsAny(v.Bucket, "/\\?#@:\r\n")
 }
+
+// optionalAbsent identifies an explicitly optional declaration without a received exact source pin.
+// Inputs: declared member; outputs: omission eligibility for the physical plan. Effects: none; choose without dropping the declaration from the immutable Unit snapshot.
+func optionalAbsent(m Member) bool { return !m.Required && m.Source.VersionID == "" }
 
 // validDigest accepts canonical SHA-256; inputs: digest; outputs: validity. Effects: none; choose before accepting retained bytes.
 func validDigest(v string) bool {
