@@ -329,7 +329,17 @@ func block(code, message, action, unit, operation, member string, cause error) *
 func problem(e error, unit, operation, member string) error {
 	var b *Blocker
 	if errors.As(e, &b) {
-		return e
+		contextual := *b
+		if contextual.UnitID == "" {
+			contextual.UnitID = unit
+		}
+		if contextual.OperationID == "" {
+			contextual.OperationID = operation
+		}
+		if contextual.MemberID == "" {
+			contextual.MemberID = member
+		}
+		return &contextual
 	}
 	if errors.Is(e, ErrConflict) {
 		return block("revision_conflict", "The catalog revision, reserved destination or exact version conflicts; compare the selected operation before retry.", "compare-operation", unit, operation, member, e)
