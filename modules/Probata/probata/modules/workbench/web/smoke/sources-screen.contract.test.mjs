@@ -65,7 +65,7 @@ test("legacy catalog hints remain readable and new declarations use shared place
   assert.match(tree, /unitRoots\.get/);
   assert.match(grid, /unitMark/);
   assert.match(panel, /catalog unit/);
-  assert.match(panel, /part of/);
+  assert.match(panel, /recorded member of/);
   assert.match(panel, /Legacy folder marks are read-only hints/);
   assert.match(panel, /shared catalog editor/);
   assert.match(screen, /SourcePlacementPanel/);

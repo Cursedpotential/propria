@@ -542,6 +542,7 @@ function SourcesScreenMode() {
                     onSelectIndex={(index) => {
                       setLocalSource(null);
                       setSelectedRef(rows[index]?.sourceRef ?? null);
+                      setLinkedSelectionContext(linkedFileContext);
                       setSelectedFolder(null);
                       setHandlerOverride("");
                     }}

@@ -139,6 +139,7 @@ export function SourceMetadataPanel({
           markStorage={markStorage}
           batch={batch}
           canonicalHomeOffered={canonicalHomeOffered}
+          onOpenCatalogUnit={onOpenCatalogUnit}
         />
       ) : (
         <FileDetail
@@ -159,9 +160,15 @@ export function SourceMetadataPanel({
   );
 }
 
+/** Show recorded folder metadata and follow its exact catalog-unit identity.
+ * Inputs: selected folder, historical unit record, and the existing navigation callback.
+ * Output: read-only folder facts and links. Effects: navigation only; use for a folder
+ * selection rather than file inspection or placement admission.
+ */
 function FolderDetail({
   selection,
   batch,
+  onOpenCatalogUnit,
 }: {
   selection: FolderSelection;
   unitProposal: SourceUnitProposal | null;
@@ -173,6 +180,7 @@ function FolderDetail({
   markStorage: string;
   batch: ProfferBatchStatus | null;
   canonicalHomeOffered: boolean;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   const unit = selection.unit;
 
@@ -203,8 +211,11 @@ function FolderDetail({
           <Field label="Members" value={unit.member_count.toLocaleString()} />
           <Field label="Total size" value={formatBytes(unit.total_bytes)} />
           <Field label="Members without sha1" value={unit.members_without_sha1.toLocaleString()} />
-          <Field label="Parent unit" value={unit.parent_unit_id ? String(unit.parent_unit_id) : "none"} />
+          <Field label="Parent unit" value={unit.parent_unit_id === null ? "none" : String(unit.parent_unit_id)} />
           <Field label="Recorded root" value={unit.unit_root} mono />
+          <div className="px-3 py-2">
+            <Button size="sm" variant="link" className="h-auto p-0" onClick={() => onOpenCatalogUnit(unit.unit_id)}>Open recorded unit {unit.unit_id}</Button>
+          </div>
         </dl>
       )}
 
