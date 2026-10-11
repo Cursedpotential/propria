@@ -68,6 +68,7 @@ function SourcesScreenMode() {
   const { matter, primaryCourtCase, mode } = useFixedCase();
   const searchParams = useBrowserSearchParams();
   const router = useRouter();
+  const onPlacementContextChange = useCallback((search: string) => { void router.navigate({ href: `/sources?${search}`, replace: true }); }, [router]);
 
   const rootId = searchParams.get("root") ?? "";
   const prefix = searchParams.get("prefix") ?? "";
@@ -373,12 +374,14 @@ function SourcesScreenMode() {
    */
   async function upload() {
     if (!localSource || processBusy.current) return;
+    if (mode === "DEV") { setProcessError("DEV mode does not retain canonical uploads. Switch to LIVE to upload."); return; }
     processBusy.current = true; setProcessing(true); setProcessError(null);
     try {
       const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
       localUploads.current.set(localSource.requestId, sealed);
       setLanding({ receipt: sealed, name: localSource.file.name, selectionId: localSource.requestId });
       const uploadQuery = withUploadLocator(new URLSearchParams(searchParams.toString()), { sha256: sealed.sha256, byte_length: sealed.byte_length, name: localSource.file.name });
+      uploadQuery.delete("unit"); uploadQuery.delete("operation"); uploadQuery.delete("member");
       void router.navigate({ href: `/sources?${uploadQuery}` });
       setProcessMessage("Upload retained and inspectable below. Processing has not started; complete permanent placement, then explicitly Process.");
     } catch (error) { setProcessError(errorText(error)); }
@@ -443,7 +446,7 @@ function SourcesScreenMode() {
         )}
       </div>
 
-      <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} />
+      <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} contextSearch={searchParams.toString()} onContextChange={onPlacementContextChange} />
       {uploadLocator && <UploadInspectionPanel locator={uploadLocator} mode={mode} onClose={() => { setLanding(null); void router.navigate({ href: `/sources?${withUploadLocator(new URLSearchParams(searchParams.toString()), null)}` }); }} />}
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>

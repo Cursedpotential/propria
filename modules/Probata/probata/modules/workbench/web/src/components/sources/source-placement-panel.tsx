@@ -256,6 +256,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       });
       if (generation !== requestGeneration.current) return;
       reflect(saved);
+      publishContext(saved.unit_id, operationId);
       setExplicitExtraIds([]);
     } else {
       if (!landing?.receipt.acquisition_id || !landing.receipt.validation_ref) throw new Error("This landing receipt lacks server-issued acquisition proof. Recheck upload service status; do not invent a legacy identity.");
@@ -268,6 +269,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       });
       if (generation !== requestGeneration.current) return;
       reflect(saved);
+      publishContext(saved.unit_id, "");
     }
     setReceipt(null); setNotice("Catalog facts saved. Category correction does not relocate a final source. Review a new placement/retain plan for the current revisions.");
   }

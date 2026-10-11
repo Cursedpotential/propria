@@ -40,12 +40,29 @@ func originServer(t *testing.T, root string, peer string) *httptest.Server {
 // E-drive scratch area. Test cleanup never removes source fixtures.
 func persistentUploadTestRoot(t *testing.T) string {
 	t.Helper()
-	base := filepath.Join("E:/AI_Workspace/.intake-dev/placement-transport-20261011", "landing-upload-tests")
+	base := os.Getenv("PLACEMENT_TEST_FIXTURE_ROOT")
+	if base == "" {
+		t.Skip("set PLACEMENT_TEST_FIXTURE_ROOT to preserve synthetic source fixtures")
+	}
 	require.NoError(t, os.MkdirAll(base, 0o700))
 	root, err := os.MkdirTemp(base, "sealed-object-")
 	require.NoError(t, err)
 	t.Logf("preserved synthetic upload fixture root: %s", root)
 	return root
+}
+
+// retainedPreviewFixture writes a synthetic immutable object without staging or cleanup.
+// Inputs: preserved fixture root and bytes. Output: digest address. Effects: creates one
+// synthetic object; choose for read-only transport tests without invoking upload cleanup.
+func retainedPreviewFixture(t *testing.T, root string, content []byte) string {
+	t.Helper()
+	digest := sha256.Sum256(content)
+	hexDigest := hex.EncodeToString(digest[:])
+	objectPath, err := digestObjectPath(root, hexDigest)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Dir(objectPath), 0o700))
+	require.NoError(t, os.WriteFile(objectPath, content, 0o440))
+	return hexDigest
 }
 
 func sealForTest(t *testing.T, root string, content []byte) string {
@@ -145,7 +162,7 @@ func TestUploadObjectHandlerRejectsNonTailnetPeerMalformedDigestAndWrongMethod(t
 func TestUploadObjectHandlerServesHeadRangeAndDigestPreconditions(t *testing.T) {
 	root := persistentUploadTestRoot(t)
 	content := []byte("retained-upload-preview")
-	digestHex := sealForTest(t, root, content)
+	digestHex := retainedPreviewFixture(t, root, content)
 	server := originServer(t, root, "100.64.1.2:1234")
 	url := server.URL + UploadObjectPathPrefix + digestHex
 	etag := `"` + digestHex + `"`
@@ -185,7 +202,7 @@ func TestUploadObjectHandlerServesHeadRangeAndDigestPreconditions(t *testing.T) 
 
 func TestUploadObjectHandlerRejectsSymlinkAlias(t *testing.T) {
 	root := persistentUploadTestRoot(t)
-	digestHex := sealForTest(t, root, []byte("aliased upload"))
+	digestHex := retainedPreviewFixture(t, root, []byte("aliased upload"))
 	objectPath := filepath.Join(root, "objects", "sha256", digestHex[:2], digestHex+".source")
 	alias := filepath.Join(root, "objects", "sha256", digestHex[:2], "alias.source")
 	if err := os.Symlink(objectPath, alias); err != nil {
