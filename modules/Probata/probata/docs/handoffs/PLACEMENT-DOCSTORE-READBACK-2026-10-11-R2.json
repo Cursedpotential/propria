@@ -1,0 +1,15 @@
+{
+  "document_key": "document:probata_ordinary_placement_dev_20261011_01a12983",
+  "document_id": "docstore_document:8280e7491ccbd8efb339623ceea89924e7166ff9af93dd9185594d8e66cf29db",
+  "revision": "docstore_revision:8280e7491ccbd8efb339623ceea89924e7166ff9af93dd9185594d8e66cf29db_2",
+  "generation": 2,
+  "hash": "79072e21f55e6fcda35bd799853cecb2e39c1f9aa5b152aefad8750b2a18761d",
+  "canonical_source_path": "docs/probata/handoffs/HANDOFF-2026-10-11-ordinary-source-placement-development.md",
+  "local_source_path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-11-ordinary-source-placement-development.md",
+  "body_match": true,
+  "indexing_triggered": false,
+  "search_projection_updated": false,
+  "approval": "not requested or inferred",
+  "readback_source": "governed docstore_get by emitted document ID",
+  "prior_readback_retained": "PLACEMENT-DOCSTORE-READBACK-2026-10-11.json"
+}

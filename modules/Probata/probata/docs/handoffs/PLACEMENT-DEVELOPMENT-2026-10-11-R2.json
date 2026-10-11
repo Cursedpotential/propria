@@ -1,0 +1,611 @@
+{
+  "schema_version": "probata-ordinary-placement-development-receipt/v1",
+  "created_utc": "2026-10-11T07:02:42.446Z",
+  "source_thread": "01a1293c-7a38-7ff2-bba6-393c0474b034",
+  "development_thread": "01a12983-e4c1-7cb3-934b-f3247e6225e6",
+  "scope": "Frozen G01-G07 ordinary-source development; partial accepted-gap coverage; no live closure",
+  "branch": "codex/probata-placement-g01-g07-20261011",
+  "worktree": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011",
+  "base_commit": "9399c24824e3e0d8d83643f8ae69a41a9f019d56",
+  "code_commit": "63e1ea2cd85db2969883c2e94ccdf838229dee9b",
+  "native_baseline": "059c8aa5f943f6c186658a12aad1bde5aeb6169f",
+  "case_vault": {
+    "package_version": "1.1.1",
+    "zip_sha256": "0600edd27011cdf8b878b198ddba2fa376c9e88754f430f315a7905684c8f518",
+    "derived_envelope": "1.1.0"
+  },
+  "frozen_input_checks": [
+    {
+      "path": "DISCUSSION-DECISIONS.md",
+      "sha256": "552417bea4583c6f8503892c8699717d53d7b9bbd9caa87fbc9f66caaf052644",
+      "bytes": 14958,
+      "verified": true
+    },
+    {
+      "path": "GAP-REGISTER.json",
+      "sha256": "a6748b668fe9b9cd26168a389af623fac0b667aec6926c35af1739b8bcfe960f",
+      "bytes": 23915,
+      "verified": true
+    },
+    {
+      "path": "ACCEPTANCE-TESTS.json",
+      "sha256": "76c9c9840cd9dc2c89838170208ce53bfef0eaccc1666e1c41d81997b5ee26e6",
+      "bytes": 26773,
+      "verified": true
+    },
+    {
+      "path": "PHASES.md",
+      "sha256": "603f61a477cf6b4c1ec2ac56ec1c3226fbfee6ff0f845e990db53234b73c3b49",
+      "bytes": 22623,
+      "verified": true
+    },
+    {
+      "path": "GOTCHAS.md",
+      "sha256": "013bdae65358dbc3de8cbb221600157ccb3dc27202306757c16a58ce147d3387",
+      "bytes": 10830,
+      "verified": true
+    },
+    {
+      "path": "SOURCE-EVIDENCE.json",
+      "sha256": "64fac67654f50c6f9d4cf3d16ed69f14672c68509e63efcd95ee2aff889d7ace",
+      "bytes": 29907,
+      "verified": true
+    },
+    {
+      "path": "CASE-VAULT-COORDINATION.json",
+      "sha256": "5e553290e9aec2ad7de393046338ef52b1046a2525674ee61645fb3193ab97e0",
+      "bytes": 5572,
+      "verified": true
+    },
+    {
+      "path": "VERIFICATION-RECEIPT.json",
+      "sha256": "cf242c1bdaf5d3ba2f4a6843691f35902c5403bb14ead88fd2ee8ee315620a81",
+      "bytes": 7119,
+      "verified": true
+    }
+  ],
+  "authority_hashes": [
+    {
+      "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/development-batch-01/DEVELOPMENT-HANDOFF.md",
+      "sha256": "29f5050637375f24d7fa646d5a67ede6d8bef328c5aef673c60a0976dec75897",
+      "bytes": 12287
+    },
+    {
+      "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/development-batch-01/DISCUSSION-DECISIONS.md",
+      "sha256": "552417bea4583c6f8503892c8699717d53d7b9bbd9caa87fbc9f66caaf052644",
+      "bytes": 14958
+    },
+    {
+      "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/development-batch-01/ACCEPTANCE-TESTS.json",
+      "sha256": "76c9c9840cd9dc2c89838170208ce53bfef0eaccc1666e1c41d81997b5ee26e6",
+      "bytes": 26773
+    },
+    {
+      "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/development-batch-01/INPUT-MANIFEST.json",
+      "sha256": "37e11a874730e2031554bda793ad39f50dac8a8661c9ecd9028f1dbfd3e9b232",
+      "bytes": 1377
+    },
+    {
+      "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/development-batch-01/SOURCE-EVIDENCE.json",
+      "sha256": "64fac67654f50c6f9d4cf3d16ed69f14672c68509e63efcd95ee2aff889d7ace",
+      "bytes": 29907
+    }
+  ],
+  "changed_source_files": [
+    {
+      "path": "modules/Consignatio/Intake/backend/src/casebible_index/api.py",
+      "sha256": "d77baca5369a566e00c024606e0a4c02d115aff0069e71358c6fe5efbf9d5dec",
+      "bytes": 20491
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/src/casebible_index/shared_placement.py",
+      "sha256": "401cc996fb26fa13c16a89e9df9578c806fc9d43e33bde299612e3510d34e80c",
+      "bytes": 5475
+    },
+    {
+      "path": "modules/Consignatio/Intake/backend/tests/test_shared_placement.py",
+      "sha256": "cf3a83348987b01a080f77124d7f3727591a3488eff2f070888a84fd63361f6d",
+      "bytes": 3310
+    },
+    {
+      "path": "modules/Consignatio/casebible/tools/source_placement_catalog.sql",
+      "sha256": "032f832a2aa3efb09823e414da973c7a97cf0fc9a7996100ec7cb68150745bc5",
+      "bytes": 40917
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/acquisition/upload.go",
+      "sha256": "5ae911cac7e1150cdc121373f6d18e15b599bb5f661a633905b3453ef58d316d",
+      "bytes": 8872
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/acquisition/upload_identity_test.go",
+      "sha256": "eab5999ae1bf1e57f9076c9bcf1f724e3f647d58a8cec1b7ef20b87eb86521cd",
+      "bytes": 3396
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/admission.go",
+      "sha256": "ff0fa072782d588f73be77bc40800646c355cffd6b2462f998454a9153429e36",
+      "bytes": 2918
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/contracts.go",
+      "sha256": "af03be5421effd3f7513d6cec7e5fb468f3ca8842feae1855644b121c59f2d5b",
+      "bytes": 12237
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/operations.go",
+      "sha256": "b1d1ff8015de142aa3d8bc576f345768eb37cd68c5647d213a319d4e85d1aa0e",
+      "bytes": 15973
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/service.go",
+      "sha256": "6325d3b257f7d38505aefec2d27d09490699358a182f7240e6c6b3f0f0b48332",
+      "bytes": 21352
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/service_test.go",
+      "sha256": "b46dd36630c6e9a6b7363a5fa47e0c9cfb8fccb0e160f6dbbfd04012e2fca0b2",
+      "bytes": 36280
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/workflow.go",
+      "sha256": "1bdf9f29ae44187d5336f5d75eba17ea7764751eb49a511c6f1b870ec074ab94",
+      "bytes": 5616
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placementio/provider.go",
+      "sha256": "febbb9b8b7cf8f16ad670c9c3b45865d2c6696941192f0e484a179fcd1309885",
+      "bytes": 12550
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placementio/provider_test.go",
+      "sha256": "69b0647cf940873b28d8e5ba6f47c37cf09a56b319cc35a35cc4cea430da929e",
+      "bytes": 8513
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/source_placement.go",
+      "sha256": "ea3e840ad6705aeae57b9070987c60877adcb6877460e4f25590ca5251fa061d",
+      "bytes": 12222
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/source_placement_test.go",
+      "sha256": "c328a23c578eae7fc0cbf9afed69b5dc4908a283107e7c1509938a06970dc60a",
+      "bytes": 29754
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/auto_extraction_test.go",
+      "sha256": "3620c96626b15bd65ae8b44bba22fdd1200a4ef27372b012066e494e130316e1",
+      "bytes": 3071
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/context_chunks_test.go",
+      "sha256": "f0472379803e6ed98bf002a8cc107bef92d622c2f49e7d25394599339e39713e",
+      "bytes": 13821
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/source_placement_admission.go",
+      "sha256": "9afa8582218b66ddec61e4d3086acc71db512a7da417a92c5a917dd92dd73b00",
+      "bytes": 6664
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/source_placement_admission_test.go",
+      "sha256": "e2ce10eda70083d8eae25fe939175538a2fc3a94bed6828780a33dd0985babbc",
+      "bytes": 7726
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/types.go",
+      "sha256": "214cf4c95667da2244dd7829fd6fef3fbec8f97422eabacf45431d9b8a525151",
+      "bytes": 17854
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/workflow.go",
+      "sha256": "4360bce54838ca5744a4057f28bd65b906352a6b289d14c38926dae709d303e7",
+      "bytes": 78079
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/proffer/workflow_test.go",
+      "sha256": "8ae3f0e0af8e4113d00691b2610d11a4104a7fdae04adb4f7b670cc42bf50c8a",
+      "bytes": 95570
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/profferworker/source_placement.go",
+      "sha256": "74e884e1bf4cfe3102f3daeeb5ba2929349d9fde4485fd2f7bfe00b6a7f1ddbc",
+      "bytes": 2235
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/profferworker/source_placement_test.go",
+      "sha256": "1d672e742018e6a849cdba82bd195cfff4f9bf326c1554bc359c28837766505c",
+      "bytes": 2431
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/profferworker/worker.go",
+      "sha256": "18ccef93a89a4d04b6690c079c368f317ffd54e5b15ea5fa452ba51cebe1d4cb",
+      "bytes": 48401
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/profferworker/worker_test.go",
+      "sha256": "43d1177773a4387f12d0306359d041e1d071bc6e82523c65792d464af19e8f0b",
+      "bytes": 13371
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/proffer_batch.go",
+      "sha256": "e3fc38c1f487f4d2b5ff742e04a8bb0815cdf4ea7c0131c55786e8638175c4b5",
+      "bytes": 8656
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/proffer_preview.go",
+      "sha256": "5a84fdbbf554753007c1d4a3adf2583b10f0d8676fd4d808e9764742049b9d57",
+      "bytes": 62065
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/proffer_preview_test.go",
+      "sha256": "380a17961e8b6860a50d6b0c74219d17036dc9a906084bc245706446a526ee79",
+      "bytes": 43356
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/proffer_source_context_read_test.go",
+      "sha256": "1d645f91a68034777157fb7c8b1eff1784b6b3ffc0c285a3eb0b0d9267469bc7",
+      "bytes": 4946
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/source_placement.go",
+      "sha256": "2b6d70fe99cc8744f0de42034e2efa72095c4b86aed3cefd03f054d872e44601",
+      "bytes": 11647
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/source_placement_admission.go",
+      "sha256": "8fc8a32aee03c80716e0dd02516404f0577d6c054757b3b6dfc8aaf68ed261dc",
+      "bytes": 591
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/runtimeapi/source_placement_test.go",
+      "sha256": "f69304fcd01e1fd0bb090a78fa7cfa46628463d6536049069e22954845a2626a",
+      "bytes": 4698
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/sourceidentity/receipt.go",
+      "sha256": "dc36c08b0a7427184aa82db4ac6b59512238129d04a917e4688d4490a7ce597a",
+      "bytes": 2789
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/sourceidentity/receipt_test.go",
+      "sha256": "5b8124bb2784aa7fa142f840d24b2ed90578d733da133962c0cc7265026185c6",
+      "bytes": 1214
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/sourceplacementconfig/config.go",
+      "sha256": "2bfe34594159b7a87121144f1164de054d1285219cda7632b7eaa374b7caaaa0",
+      "bytes": 5557
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/sourceplacementconfig/config_test.go",
+      "sha256": "cd729bde867629b8bf81d1abee4d3b48b93f0d67fe6cbaf808b1ffbf857951b2",
+      "bytes": 746
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go",
+      "sha256": "cc397a88b5283c27e39f066fedbe571ca1c610bb63b65635e6f11a873055895e",
+      "bytes": 9577
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/source_placement_composition.go",
+      "sha256": "aaa3413ff170c3c45c88a0c8d5d9a0bf64edff18f9cf621d1c8acddda0844555",
+      "bytes": 1766
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/upload_ingress.go",
+      "sha256": "c3b071033b06e4e4437cdf36454cd733d81f1239cd1aeece612a478aa5825934",
+      "bytes": 2554
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/httpapi.go",
+      "sha256": "6fc7d290120ea85d5fcbfb56dbcac8bdf09ebfa90689b556f9ae542dc5687090",
+      "bytes": 11985
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/integration_test.go",
+      "sha256": "07e11d3500c7131b1343447d5a1181915f50ef99a979187bb03d6714080a3750",
+      "bytes": 13610
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/starter.go",
+      "sha256": "5248c8505cb93a8c384a642464b3e2f795abc3b14c64ca6505d5614d49229744",
+      "bytes": 10086
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/starter_test.go",
+      "sha256": "1647537bc0e9399b614632b73252d5fbc8f4cab4edef2937c0e6b5aa4207c7df",
+      "bytes": 3122
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/placement.py",
+      "sha256": "446c3505754b9a33f8923ae7e852ddc1f5ca5be9aedfd6bb7e4f37bd7e947783",
+      "bytes": 4258
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/proffer.py",
+      "sha256": "7d68f44dd25d557b8027ffeff942f120bf41d14df0b84d0085df4e268d12a2e8",
+      "bytes": 10339
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/proffer_upload.py",
+      "sha256": "3f7e3963763082b447a7891b27ff68450df67aaf2b2bcd802c4e4544195e73ae",
+      "bytes": 2071
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/source_inspection.py",
+      "sha256": "d642ab91e97c3254e1073bc7203b7a8550cdd2746988846c5a4226ac9e79ff14",
+      "bytes": 5591
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/placement.py",
+      "sha256": "eea09e105f28a71846d71c844534e8d967a8713a98aa22e81564a59de9cd6997",
+      "bytes": 3467
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/proffer.py",
+      "sha256": "01160d1a19494b459bd2c018e8436635f60bad3b9f4bbd4a77108244daf66407",
+      "bytes": 10513
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/proffer_batch.py",
+      "sha256": "76f9092f390d525ee631a4e4b0b407816be78b1de92332c03b3b4477fca7b3b7",
+      "bytes": 3194
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/proffer_sources.py",
+      "sha256": "ff7564782a5503b18896daa932693b5b64d3d3cf768fb451e2f61c0cdcd6610e",
+      "bytes": 11221
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/proffer_start.py",
+      "sha256": "4c3cbee4e5b561d88d3693a8bc3bea3f8078417688a3188b7cf8374d186f4c37",
+      "bytes": 3229
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/source_inspection.py",
+      "sha256": "8c1aaf2445b373585ea6cec9deb6bf2c385836411c3196803c47ac8675a32711",
+      "bytes": 11949
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/types/placement.py",
+      "sha256": "ad6d7ed4815fe6eb344b35d0722453f563676d091f7171b1701443687da6971e",
+      "bytes": 4035
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/types/proffer.py",
+      "sha256": "6476be5ee67eb4095c6c1c57b2094ee4aa800157d6fce79a575c89593129aa0b",
+      "bytes": 10199
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/types/source_inspection.py",
+      "sha256": "9c669648f73ccf7aee834cf3f874651956b9e19c3a05c700b0ff954a14977249",
+      "bytes": 2715
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/preview_fixture.py",
+      "sha256": "afbebb4363e715460a4b6064dc5fe61513ebc4fba06bf32e733c5c2833da21cc",
+      "bytes": 1014
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/pytest.ini",
+      "sha256": "bf86cec34582454295d6d58edcaa5238eb52160b89a3032263d679455e826480",
+      "bytes": 21
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/test_legacy_run_admission.py",
+      "sha256": "4631855f458576cd12eecde014829d477dd5a1a0d29ddfd45c5fbbfd023b2389",
+      "bytes": 2002
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/test_placement.py",
+      "sha256": "957386f16f232f25e7340294b32078fea5b43d927e3ced4f255f392f9685ac05",
+      "bytes": 6117
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/test_shared_placement_contract.py",
+      "sha256": "dad0a5bf0d342837c13b0a615ea23cd132434b1cbe3f2d426f00f89a842c46b4",
+      "bytes": 5595
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_proffer_source_browser.py",
+      "sha256": "22ae1edca91019d11ab560e80f5490c3e32807911d9751a32918b756a93a0418",
+      "bytes": 18384
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/sources-screen.contract.test.mjs",
+      "sha256": "df66de0143664bad37b08bd831fb1278e8af9526f392e50e10d5664a1a022ad9",
+      "bytes": 5239
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/source-metadata-panel.tsx",
+      "sha256": "4ea3b01ac838d99bd958f33b494f73393496448113fed0f866b4a040f08cecdd",
+      "bytes": 18084
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/source-placement-panel.tsx",
+      "sha256": "5770bdb318594cc0c8ea5b3b03b018b0bb821bd668bff2ea7e673d8dd46ae246",
+      "bytes": 19445
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/sources-screen.tsx",
+      "sha256": "ba970b4408cd69d65e7c15e358c12912329d388b540d364a1eb7ed8ef7f891a9",
+      "bytes": 27016
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/api-client.ts",
+      "sha256": "9a30dbd6fb4728fc2a77b052f2ffe3e44ec7c95b6999bb7d7f73237270bb02a5",
+      "bytes": 62240
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/placement-client.ts",
+      "sha256": "09464e3d6730bf91ed3de7ff5c81345d44882169b7ff42b7f1c4fc8aa02b5c98",
+      "bytes": 4572
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/shared/types.ts",
+      "sha256": "d2f4696d58b1e2367f50a16714dca1b848f71d8877d0ca647cb3381e4f9e86c7",
+      "bytes": 66056
+    },
+    {
+      "path": "modules/Probata/probata/server/api/run_routes.py",
+      "sha256": "2acd604e05e725580ac6dfdfc399ac4dced6cd406217840dce358633929b6fff",
+      "bytes": 28552
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/placement/recovery_compatibility_test.go",
+      "sha256": "df87b46b1ef50198452bce1373f3a98dd07295c34000e5e2fa01dfde93d0bbd9",
+      "bytes": 7279
+    }
+  ],
+  "validation": {
+    "go": {
+      "packages": [
+        "github.com/Cursedpotential/probata/engine/sourceidentity",
+        "github.com/Cursedpotential/probata/engine/placementio",
+        "github.com/Cursedpotential/probata/engine/sourceplacementconfig",
+        "github.com/Cursedpotential/probata/engine/placement",
+        "github.com/Cursedpotential/probata/engine/acquisition",
+        "github.com/Cursedpotential/probata/engine/sourceformat",
+        "github.com/Cursedpotential/probata/engine/proffer",
+        "github.com/Cursedpotential/probata/engine/temporal",
+        "github.com/Cursedpotential/probata/engine/runtimeapi",
+        "github.com/Cursedpotential/probata/engine/temporal/cmd/starter",
+        "github.com/Cursedpotential/probata/engine/profferworker",
+        "github.com/Cursedpotential/probata/engine/postgres"
+      ],
+      "passed_tests": 619,
+      "passed_subtests": 550,
+      "skipped": [
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestCaseCountsSQLPreservesWeightedEventsEntitiesAndDates"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestCaseUnknownsSQLPreservesExclusionsRawSpellingRankingAndLimit"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestCaseCountsSQLFullObservationParity"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestPreviewStoreAgainstSnapshotSchemaRollbackOnly"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestSourceIntegrityStoreLiveReceiptsAndIdempotency"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestSourcePlacementDisposable"
+        },
+        {
+          "package": "github.com/Cursedpotential/probata/engine/postgres",
+          "test": "TestInvestigationPostgresIsolated"
+        }
+      ],
+      "failures": [],
+      "uncached": true,
+      "log_path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011/engine-tests-r2.jsonl",
+      "log_sha256": "4aa933ecb0c075fc187f9cde58d913d4ebdd1491419817571c3f091fcb7e7c91"
+    },
+    "go_vet": "passed affected 12 packages",
+    "integrated_bff_tests": {
+      "passed": 19,
+      "command": "python -m pytest -c placement_tests/pytest.ini placement_tests -q",
+      "go_contract_override": "none; integrated Go source used"
+    },
+    "integrated_intake_tests": {
+      "passed": 5,
+      "command": "PYTHONPATH=backend/src python -m pytest tests/test_shared_placement.py -q -o addopts="
+    },
+    "typescript": "passed --noEmit",
+    "changed_file_eslint": "passed source-placement-panel.tsx and placement-client.ts",
+    "frontend_build": "passed vite build --emptyOutDir false",
+    "sql_syntax": {
+      "pglast": "v8.5",
+      "statements": 36,
+      "plpgsql_units": 12,
+      "database_execution": false
+    },
+    "agent_only_checks": {
+      "metadata_preview_source_browser": "20 passed using lightweight preview_fixture; no native AI replay",
+      "browser_free_smoke": "153 passed; 4 browser cases skipped; no browser launched",
+      "storybook_build": "passed",
+      "full_frontend_lint": "failed pre-existing context-search.tsx:29 React effect rule; unrelated source unchanged"
+    },
+    "corrected_validation_failures": [
+      "Historical preview fixtures updated to use exact final B2 receipt pins after gate addition.",
+      "Historical Temporal parser integration fixtures explicitly mock old admission marker; separate new-history gate tests enforce the new Activity.",
+      "Initial integrated Intake test collection lacked PYTHONPATH; corrected to backend/src, then all 5 tests passed.",
+      "Independent component tests missed Python/TS boundary values incompatible with Go; corrected and cross-language contract test added."
+    ],
+    "recovery_compatibility": {
+      "code": "63e1ea2c",
+      "tests": [
+        "TestHealthyPartialCatalogCannotBorrowPublishedPlacement",
+        "TestRetiredAliasesAndEqualCandidatesRemainUnresolved",
+        "TestOneRetainedPartCannotCertifySixteenPartNativePackage",
+        "TestCompletedReceiptRechecksCurrentIdentityAndBoundary"
+      ],
+      "result": "passed; included in final 12-package uncached run",
+      "effects": "synthetic memory only; zero live writes/loaders/repairs",
+      "admission_fix": "recheck current identity verification, identity reference, boundary, package format and exact members against completed plan; category-only correction remains allowed"
+    }
+  },
+  "runtime_validation": {
+    "disposable_database": "not provisioned; bounded connection/SSH checks timed out before CREATE; no confirmed DSN",
+    "sql_role_and_constraint_execution": "unverified; guarded integration test skipped",
+    "provider_writes": "none to live storage; synthetic/fault adapters only",
+    "deployment": "not performed",
+    "workflow_dispatch": "none to live Temporal",
+    "infrastructure": "planning chat reports owner infrastructure access dependency; recovery state unverified; timeout is not evidence of loss"
+  },
+  "remaining": [
+    "Full placement admission for downstream entity/conversation/repair and other processing families, including exact stored-version-to-unit lineage.",
+    "Intake native renderer shared-placement actions/state/resume wiring; current organizer remains local filesystem work.",
+    "Broader grouping/comparison, parent links in discovery, complete linked blocker resolution and landing-byte viewer in Sources.",
+    "Governed authorized relocation and verified legacy identity reconciliation; no global repair or invented identities.",
+    "Native ai-context-catalog/v1 files absent from origin/main integration base; exact native compatibility/replay not executed or claimed.",
+    "Multipart and objects above 5 GB unsupported; configuration rejects oversized members.",
+    "Real PostgreSQL/role/constraint/concurrency execution and provider/Temporal/readback journey after infrastructure access and separate applicable authorization.",
+    "Provider external-writer/CAS and exact live B2 semantics unverified; shared-service concurrency is guarded by locks and durable intents.",
+    "Acquisition signing currently uses the mounted service credential; key rotation/revalidation policy requires preservation of the relevant key for unregistered landing receipts."
+  ],
+  "acceptance_status": "See paired Markdown coverage ledger; local seam checks are not full acceptance closure",
+  "operational_limits_observed": [
+    "No live B2 writes",
+    "No production source/catalog schema or data mutations",
+    "No deployment or schedules",
+    "No push or merge",
+    "No permanent deletion",
+    "No host lifecycle actions",
+    "Unrelated shared checkout left untouched"
+  ],
+  "receipt_revision": 2,
+  "previous_receipt": {
+    "path": "PLACEMENT-DEVELOPMENT-2026-10-11.json",
+    "sha256": "91716b43d1f3983484155f4c639231d5b8429d92ba13c71408fecaa01a47389f",
+    "commit": "2bdd0d453f996deda1a1250c6e8a926f2042fa5f"
+  },
+  "reconciliation_context": {
+    "reference": "R01",
+    "sources": [
+      {
+        "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/RECONCILIATION-UPDATE.md",
+        "sha256": "b99aed37fe3265bd2d7df318dac356fa3492ad980e6f07c7b05c1253144fc562",
+        "bytes": 6120
+      },
+      {
+        "path": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/RECONCILIATION-UPDATE.json",
+        "sha256": "7d668ee2481afc728af35cea7d45fd6e3d13b3a92cfadfb3b1551632222b06fd",
+        "bytes": 5934
+      }
+    ],
+    "verification": "Read parent report and hashed these two files; no independent live B2/catalog queries or body verification",
+    "scope": "Compatibility fixtures only; frozen G01-G07 unchanged; AT56/57 remain parent planned acceptance",
+    "reported_state": "Temporary recovery catalog healthy but partial; original OVH recovery unknown; old endpoint/disposable provisioning timeout does not establish all catalogs unavailable or data lost"
+  }
+}

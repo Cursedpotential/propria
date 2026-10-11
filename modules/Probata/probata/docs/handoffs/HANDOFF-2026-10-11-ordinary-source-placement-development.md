@@ -2,19 +2,29 @@
 
 Byline: Codex · GPT-6 · 2026-10-11. Development chat 01a12983-e4c1-7cb3-934b-f3247e6225e6.
 
-The ordinary-source development slice is implemented and locally tested at code commit **a1d55482ab56c3650e61eac6d6ecec168f3380d6**. It is reviewable source, with partial G01–G07 coverage. It is not live closure or a release/deployment receipt. PostgreSQL execution, complete cross-client user journeys, native AI compatibility and the wider processing gate remain open.
+The ordinary-source development slice is implemented and locally tested at code commit **63e1ea2cd85db2969883c2e94ccdf838229dee9b**. It is reviewable source, with partial G01–G07 coverage. It is not live closure or a release/deployment receipt. PostgreSQL execution, complete cross-client user journeys, native AI compatibility and the wider processing gate remain open.
 
 ## Authority and integration boundary
 
 The frozen authority is development-batch-01/DEVELOPMENT-HANDOFF.md in E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan. Its SHA-256 is 29f5050637375f24d7fa646d5a67ede6d8bef328c5aef673c60a0976dec75897. All eight files listed in that folder's INPUT-MANIFEST.json match their exact byte counts and SHA-256 hashes at receipt time.
 
-The paired [machine-readable receipt](PLACEMENT-DEVELOPMENT-2026-10-11.json) pins those inputs, all 72 changed source files at the code commit, validation results and the ignored full Go event log. Receipt SHA-256: **91716b43d1f3983484155f4c639231d5b8429d92ba13c71408fecaa01a47389f**. No private corpus content or credentials are included.
+The paired [machine-readable receipt](PLACEMENT-DEVELOPMENT-2026-10-11-R2.json) pins those inputs, all 73 changed source files at the code commit, validation results and the ignored full Go event log. Receipt SHA-256: **391e36f605f075136632bbe512a1e46e15722cffa4cb4cbcb137062617e233ce**. No private corpus content or credentials are included.
 
 Case Vault package v1.1.1 remains pinned to ZIP SHA-256 0600edd27011cdf8b878b198ddba2fa376c9e88754f430f315a7905684c8f518; the derived envelope remains 1.1.0. No new category, subtype, graph vocabulary or native AI schema was introduced.
 
 Branch: codex/probata-placement-g01-g07-20261011. Isolated worktree: E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011. Base: origin/main at 9399c24824e3e0d8d83643f8ae69a41a9f019d56. The shared primary checkout and unrelated work were not edited.
 
 The requested native baseline 059c8aa5f943f6c186658a12aad1bde5aeb6169f contains native AI files absent from this origin/main base. They were not restored by replacing a branch, prefix-swapping paths or inventing v2. Metadata-only preview files were selectively recovered in the Sources change; this does not establish native v1 replay compatibility. The later planning notice reports G08 acceptance and an external infrastructure access dependency, but does not expand this batch to G08 implementation or recovery operations.
+
+## Reconciliation compatibility update (R01)
+
+The fresh planning report describes a healthy but partial temporary recovery catalog and retired member paths with candidate copies. This task read and hashed RECONCILIATION-UPDATE.md/.json; it did not repeat live B2/catalog queries or inspect private source bodies. The prior connection timeout concerns the selected old endpoint and disposable provisioning attempt, not every possible catalog. Original OVH recovery remains unknown.
+
+Commit 63e1ea2c adds synthetic cases for a healthy current reader missing a unit present in a published snapshot, an absent retired exact pin with two equal candidate copies, and sixteen required native parts with only part001 retained at the final home. A self-consistent partial ledger receipt also remains incomplete. No loader, alias update, historical repair or data write follows these fixtures.
+
+That review exposed and fixed a receipt-admission gap: completed proof now also rechecks current identity verification/reference, boundary, package format and exact member facts against the immutable plan. Incompatible later facts return invalid_receipt before processing; category-only correction still leaves the physical home unchanged. These service checks do not close parent planned AT56/AT57 or authorize G08 implementation.
+
+The first validation receipt and Docstore readback sidecar remain retained unchanged. This revision references a new R2 receipt rather than replacing its bytes.
 
 ## Implemented source behavior
 
@@ -40,7 +50,8 @@ Intake exposes a bounded authenticated shared-placement HTTP relay and Sources r
 
 | Check | Result and scope |
 |---|---|
-| Parent integrated Go run | 12 affected packages passed with -count=1; 615 top-level tests and 545 subtests passed; 7 database-dependent tests skipped; zero failures. |
+| Parent integrated Go run | 12 affected packages passed with -count=1; 619 top-level tests and 550 subtests passed; 7 database-dependent tests skipped; zero failures. |
+| Parent recovery compatibility | Four additional synthetic tests and five mutation subcases passed in the final uncached Go run; zero live loads, repairs or provider writes. |
 | Parent Go static checks | go vet passed for the same 12 packages. |
 | Parent integrated BFF placement suite | 19 passed, including Go/Python/TypeScript boundary agreement, unresolved required companion forwarding, exact admission and legacy start/retry denial. The enum test read this integrated checkout's Go source; no sibling override or skip. |
 | Parent integrated Intake relay | 5 passed. Initial collection lacked backend/src on PYTHONPATH; corrected invocation then passed. |
@@ -52,7 +63,7 @@ Intake exposes a bounded authenticated shared-placement HTTP relay and Sources r
 | Live provider/Temporal/deployment | Not run. Synthetic object/fault adapters only; no live B2 mutation, workflow dispatch, deployment or schedules. |
 | Native AI v1 | Exact native files absent from the integration base; native contract/replay tests not executed and compatibility not claimed. |
 
-The full Go JSON event log is retained locally at modules/Probata/probata/tests/_reports/placement-20261011/engine-tests.jsonl. Its hash and every skipped test name are in the paired receipt. Synthetic landing/provider fixtures remain preserved on E:. Generated build artifacts and dependency links remain ignored.
+The full Go JSON event log is retained locally at modules/Probata/probata/tests/_reports/placement-20261011/engine-tests-r2.jsonl. Its hash and every skipped test name are in the paired receipt. Synthetic landing/provider fixtures remain preserved on E:. Generated build artifacts and dependency links remain ignored.
 
 The final Go command from modules/Probata/probata/modules/engine was:
 
@@ -112,5 +123,6 @@ The planning chat's infrastructure dependency is external. Actual surviving serv
 - fe8a84ca — committed uncertain-write intents.
 - 409f6a5c — exact cross-language boundary values and unresolved preparation slots.
 - a1d55482 — signed acquisitions, versioned provider, shared HTTP routes and starter/worker composition.
+- 63e1ea2c — current catalog identity/boundary/member revalidation and R01 compatibility fixtures.
 
 No push, merge, production source/catalog mutation, deployment, schedule, evidence promotion, permanent deletion or host lifecycle action occurred. Only this isolated worktree's explicit files were staged.
