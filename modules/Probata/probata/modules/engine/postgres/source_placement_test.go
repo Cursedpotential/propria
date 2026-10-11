@@ -343,6 +343,35 @@ func TestSourcePlacementDisposable(t *testing.T) {
 	if err != nil || len(optionalRead.Members) != 2 || optionalRead.Members[1].Required {
 		t.Fatal("optional-unreceived declaration silently disappeared")
 	}
+	// A boundary edit racing the engine's last snapshot read must also fail inside atomic SQL finalization.
+	racing, err := catalog.RegisterUnit(ctx, sourcePlacementFixture(stamp+"-boundary-race"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	racePlan := sourcePlacementFixturePlan(racing, "boundary-race-"+stamp)
+	raceOp, err := catalog.CreateOperation(ctx, racePlan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raceOp.State = "running"
+	raceOp.Attempts = 1
+	for _, pm := range racePlan.Members {
+		raceOp.Members = append(raceOp.Members, sourcePlacementFixtureResult(pm))
+	}
+	raceOp, err = catalog.UpdateOperation(ctx, raceOp, raceOp.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newBoundary := "independent"
+	if _, err = catalog.EditUnit(ctx, placement.UnitEdit{UnitID: racing.UnitID, ExpectedRevision: racing.Revision, Boundary: &newBoundary, DecisionRef: "synthetic:boundary-race"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = catalog.Finalize(ctx, racePlan.OperationID, raceOp.Revision); !errors.Is(err, placement.ErrConflict) {
+		t.Fatalf("racing boundary change finalized stale plan: %v", err)
+	}
+	if _, err = catalog.ReadReceipt(ctx, "receipt:"+racePlan.OperationID); !errors.Is(err, placement.ErrNotFound) {
+		t.Fatalf("racing stale-boundary receipt persisted: %v", err)
+	}
 	// Reviewed legacy identity binds the original tuple (including blank provider ID), generation and exact full member map.
 	legacy := sourcePlacementFixture(stamp + "-legacy")
 	legacy.IdentityRef = "legacy:" + stamp

@@ -405,6 +405,8 @@ BEGIN
  IF row.revision IS DISTINCT FROM expected OR ur.content_version IS DISTINCT FROM p->'unit'->>'content_version'
     OR ur.member_revision IS DISTINCT FROM (p->'unit'->>'member_revision')::bigint
     OR ur.current_unit->'members' IS DISTINCT FROM p->'unit'->'members'
+    OR ur.current_unit->>'boundary' IS DISTINCT FROM p->'unit'->>'boundary'
+    OR coalesce(ur.current_unit->>'package_format','') IS DISTINCT FROM coalesce(p->'unit'->>'package_format','')
     OR (ur.current_unit ? 'final_home' AND (ur.current_unit->'final_home' IS DISTINCT FROM p->'home'
        OR ur.current_unit->'final_members' IS DISTINCT FROM o->'members'))
     OR coalesce(o->>'state','') NOT IN ('running','incomplete')
