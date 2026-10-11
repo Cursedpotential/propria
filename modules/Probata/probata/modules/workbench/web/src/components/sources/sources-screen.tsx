@@ -30,6 +30,8 @@ import { detectedFormat, runsBySource, sourceState } from "@/components/sources/
 import { Button } from "@/components/ui/button";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
+import { UploadInspectionPanel } from "@/components/sources/upload-inspection";
+import { uploadLocatorFromSearch, withUploadLocator } from "@/lib/upload-inspection";
 import { placedSourceRef, receiptProof } from "@/lib/placement-client";
 import { processSelection, type SourceSubmission } from "@/components/sources/process-selection";
 import {
@@ -104,6 +106,7 @@ function SourcesScreenMode() {
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
   const localUploads = useRef(new Map<string, ProfferUploadResponse>());
   const [landing, setLanding] = useState<UploadedLanding | null>(null);
+  const uploadLocator = landing ? { sha256: landing.receipt.sha256, byte_length: landing.receipt.byte_length, name: landing.name } : uploadLocatorFromSearch(new URLSearchParams(searchParams.toString()));
   const [placementSelection, setPlacementSelection] = useState<PlacementSelection | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
@@ -316,7 +319,9 @@ function SourcesScreenMode() {
   function browse(nextRoot: string, nextPrefix: string) {
     clearSearch();
     setLocalSource(null); setSelectedFolder(null); setSelectedRef(null); setCheckedRefs(new Set());
-    void router.navigate({ href: `/sources?${new URLSearchParams({ root: nextRoot, prefix: nextPrefix, mode })}` });
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("root", nextRoot); next.set("prefix", nextPrefix); next.set("mode", mode); next.delete("file");
+    void router.navigate({ href: `/sources?${next}` });
   }
 
   /** Submit selected sources and expose the returned durable Activity link.
@@ -373,6 +378,8 @@ function SourcesScreenMode() {
       const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
       localUploads.current.set(localSource.requestId, sealed);
       setLanding({ receipt: sealed, name: localSource.file.name, selectionId: localSource.requestId });
+      const uploadQuery = withUploadLocator(new URLSearchParams(searchParams.toString()), { sha256: sealed.sha256, byte_length: sealed.byte_length, name: localSource.file.name });
+      void router.navigate({ href: `/sources?${uploadQuery}` });
       setProcessMessage("Upload retained and inspectable below. Processing has not started; complete permanent placement, then explicitly Process.");
     } catch (error) { setProcessError(errorText(error)); }
     finally { processBusy.current = false; setProcessing(false); setUploadProgress(null); }
@@ -437,6 +444,7 @@ function SourcesScreenMode() {
       </div>
 
       <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} />
+      {uploadLocator && <UploadInspectionPanel locator={uploadLocator} mode={mode} onClose={() => { setLanding(null); void router.navigate({ href: `/sources?${withUploadLocator(new URLSearchParams(searchParams.toString()), null)}` }); }} />}
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
           <SourceTree
