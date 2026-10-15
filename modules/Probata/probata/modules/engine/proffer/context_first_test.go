@@ -8,6 +8,7 @@ import (
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 // TestContextFirstGeminiUsesExistingSequentialActivities verifies actual workflow composition.
@@ -16,6 +17,7 @@ import (
 func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	env.OnGetVersion(contextAtomicAIChangeID, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
 	limits := ContextResourceBounds{MaxSourceBytes: 32768, MaxRecords: 8, MaxTextBytes: 32768, MaxChunks: 8, MaxModelCalls: 8}
 	var order []string
 	// Register receipt-producing test bodies directly, before workflow execution;

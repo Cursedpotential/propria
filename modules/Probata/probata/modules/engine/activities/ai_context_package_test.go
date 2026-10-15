@@ -162,6 +162,60 @@ func TestAIContextPackageCompleteAndRetry(t *testing.T) {
 	}
 }
 
+// TestAtomicAIContextPackageRetainsDecodedPredecessor verifies complete new-stage membership and exact shared lineage.
+// Inputs: retained synthetic native package and a mismatched decoded predecessor. Outputs: full membership or refusal.
+// Effects: retained fixtures and memory-only object writes; choose beside legacy package compatibility tests.
+func TestAtomicAIContextPackageRetainsDecodedPredecessor(t *testing.T) {
+	for _, mismatch := range []bool{false, true} {
+		t.Run(map[bool]string{false: "complete", true: "mismatch"}[mismatch], func(t *testing.T) {
+			a, in, _, unit := contextPackageFixture(t)
+			in.DecodedRef = string(toolkitFileRef(filepath.Join(unit, "decoded.json")))
+			in.HistoricalSourceVersionID = "33333333-3333-4333-8333-333333333333"
+			original, err := os.ReadFile(filepath.Join(unit, "original.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			in.SourceSHA256 = digestBytes(original)
+			for _, name := range []string{"prepared.json", "work_products.json"} {
+				raw, err := os.ReadFile(filepath.Join(unit, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var bundle map[string]any
+				if json.Unmarshal(raw, &bundle) != nil {
+					t.Fatal("bad fixture")
+				}
+				bundle["source"] = aiContextPackageSource{SourceRef: in.SourceRef, SourceFormat: in.SourceFormat, SourceVersionID: in.SourceVersionRef, HistoricalSourceVersionID: in.HistoricalSourceVersionID, SourceSHA256: in.SourceSHA256}
+				bundle["decoded_ref"] = in.DecodedRef
+				if name == "work_products.json" {
+					delete(bundle, "prepared_ref")
+					if mismatch {
+						bundle["decoded_ref"] = "file:///wrong/decoded.json"
+					}
+				}
+				encoded, _ := json.Marshal(bundle)
+				if os.WriteFile(filepath.Join(unit, name), encoded, 0600) != nil {
+					t.Fatal("fixture write failed")
+				}
+			}
+			decoded, _ := json.Marshal(map[string]any{"contract_version": "ai-context-v1", "stage": "decoded", "source": aiContextPackageSource{SourceRef: in.SourceRef, SourceFormat: in.SourceFormat, SourceVersionID: in.SourceVersionRef, HistoricalSourceVersionID: in.HistoricalSourceVersionID, SourceSHA256: in.SourceSHA256}})
+			if os.WriteFile(filepath.Join(unit, "decoded.json"), decoded, 0600) != nil {
+				t.Fatal("fixture decode write failed")
+			}
+			result, err := a.RetainAIContextPackage(context.Background(), in)
+			if mismatch {
+				if err == nil {
+					t.Fatal("mismatched decoded predecessor retained")
+				}
+				return
+			}
+			if err != nil || !result.Complete || result.Files != 6 {
+				t.Fatalf("atomic package incomplete: %+v %v", result, err)
+			}
+		})
+	}
+}
+
 // TestAIContextPackageRejectsTamperAndUncertainWrites checks integrity and collision failure paths.
 // Inputs: corrupted native bytes, remote readback, or a lost write response. Outputs: explicit failures.
 // Effects: retained fixtures and memory-only versions; choose to prevent false package/catalog completion.
