@@ -1,7 +1,7 @@
 # HANDOFF — Gateway auth: Authentik identity for ContextForge, databases, and management tools (2026-10-15)
 
 > _Byline: Claude (cloud session) · Opus 5.5 · 2026-10-15; step 0 finished by Claude Code (desktop) · Opus 5.5 · 2026-10-15_
-STATUS: PLANNED — step 0 (read-only checks) done; one design question open (identity shape, below); nothing on any server has been changed
+STATUS: PLANNED — step 0 (read-only checks) done; identity shape decided (A); nothing on any server has been changed
 BUILD_STATUS: N/A (infrastructure configuration; verify with live calls)
 Plan doc (owner-facing): https://claude.ai/code/artifact/ad7d313e-e5d9-4c8d-96f8-07ccfc3081e6
 
@@ -16,7 +16,8 @@ Turn on OAuth for external MCP connections to ContextForge (`mcp.mitechconsult.c
 | Identity provider | Authentik (`auth.int.mitechconsult.com`, publicly reachable) for humans and machines. Owner rejected a ContextForge-only machine lane. |
 | Access model | Authenticated = full access to every virtual server and database. No per-account scoping. |
 | OAuth scope on ContextForge | Every virtual server, `coolify-write` included |
-| Machine token lifetime | **180 days** (`access_token_validity = days=180` on each service-account client). No refresher script. Record each token's expiry date in the build receipt. |
+| Machine identity shape | **Option A (owner, 2026-10-15):** one Authentik OAuth2 provider `propria-gateway`, one service account per machine (`svc-<client>`, own app password, `client_credentials` static method). One issuer, one audience, one JWKS for every door. Revoke a machine by disabling its account. Replaces the earlier "one client per machine" plan. |
+| Machine token lifetime | **180 days** (`access_token_validity = days=180` on `propria-gateway`). No refresher script. Record each token's expiry date in the build receipt. |
 | Service-account emails | `svc-<client>@mitechconsult.com`, create as needed (the owner's catch-all mailbox receives them) |
 | Neo4j | **Option (a):** machines use ContextForge tools (Door 1) + the HTTP API behind an Authentik gate (Door 3). Bolt :7687 stays tailnet-only. Auth stays off per the owner rule of 2026-09-23 ("on the tailnet Tailscale is the only barrier"). |
 | Postgres | Machines reach it through ContextForge tools only (no native token support) |
@@ -62,36 +63,35 @@ Grants are already `* → *`, so the tag only needs an owner. Add to `tagOwners`
 
 No grant or SSH change is needed: new hosts reach everything (the owner's access rule), and the owner's SSH rule covers every tagged node.
 
-## Design question (owner) — identity shape for machines
+## Why option A (step 0 findings)
 
-Step 0 found two facts that bear on the locked "one `client_credentials` client per machine" decision:
-- Authentik's OAuth providers use `issuer_mode: per_provider`, and its `aud` is the provider's client ID. One provider per machine means N issuers and N audiences, while ContextForge (`api_audience`), SurrealDB (`DEFINE ACCESS … URL <jwks>`) and Weaviate (`AUTHENTICATION_OIDC_ISSUER`, `CLIENT_ID`) each trust one issuer and one audience.
-- Authentik's machine flow is account-based: `client_credentials` with `username` = service account and `password` = that account's app password, against one provider's `client_id`. The token carries that account's identity. Using a provider's own `client_secret` instead auto-creates a fixed account `ak-<provider>-client_credentials` (name and settings not editable, so no `svc-<client>@` email).
-
-Options:
-- **A (default): one provider `propria-gateway`, one service account per machine.** Each machine gets account `svc-<client>` (email `svc-<client>@mitechconsult.com`) and its own app password. One issuer, one audience, one JWKS for every door. Revoke one machine by disabling its account. The provider's 180-day `access_token_validity` covers all machines.
-- **B: one provider per machine (as locked).** Each door must trust every machine's issuer and audience; SurrealDB and Weaviate take one each, so B needs extra work there (several `DEFINE ACCESS` per database, or `issuer_mode: global` plus a shared audience).
+- Authentik OAuth providers use `issuer_mode: per_provider` and set `aud` = the provider's client ID, while ContextForge (`api_audience`), SurrealDB (`DEFINE ACCESS … URL <jwks>`) and Weaviate (`AUTHENTICATION_OIDC_ISSUER`, `CLIENT_ID`) each trust one issuer and one audience. One provider per machine would have meant N of each.
+- Authentik's machine flow is account-based: `client_credentials` with `username` = service account and `password` = its app password, against one provider's `client_id`. Using a provider's own `client_secret` auto-creates a fixed `ak-<provider>-client_credentials` account (name and settings not editable).
 
 Still to verify live during build (needs a test account, so not done in step 0): a static-method token carries the account's `email` claim; proxy provider 3 accepts a `propria-gateway` token once `propria-gateway` is listed in its `jwt_federation_providers` (the field exists on 2026.8; the proxy docs only promise tokens issued for the proxy provider itself). Fallback for Door 3: HTTP Basic with the service account and app password, which the docs say works for forward auth.
 
 ## Next steps (in order; confirm with the owner before each change)
 
-1. **Back up + upgrade ContextForge** to the first release with per-server `oauth_enabled`/`oauth_config`, RFC 9728 metadata (`/.well-known/oauth-protected-resource/servers/{id}/mcp`) and `trusted_for_api_auth` SSO providers with `api_audience`. Read the release notes from 1.0.5 up first. Back up the Postgres registry. Deploy manually (auto-deploy is off by design). Verify every existing client still answers `tools/list` on its current token. Every open Claude Code session loses its ContextForge connectors at the restart.
+1. **ContextForge version (owner decision pending).** Target instance: Coolify app `exec-contextforge` (`k272znxpa4gh6drmolut723w`) on ovh-app, image `v1.0.4`, Traefik route `mcp.mitechconsult.com`, registry in Postgres `contextforge` on ovh-files. (`trial-contextforge` on ovh-trial-app is a separate copy; leave it alone.) Source review of 1.0.4–1.0.11 (2026-10-15) found:
+   - The MCP endpoint `/servers/{id}/mcp` checks outside tokens only through per-server `oauth_config`, and that code is already in 1.0.4 (same as 1.0.5+ except one JWKS redirect-hardening line). So Door 1 for claude.ai and machines works on 1.0.4 without an upgrade.
+   - `trusted_for_api_auth` + `api_audience` (1.0.5+) cover only the REST/admin API, and only with `SSO_API_TOKEN_AUTH_ENABLED=true`.
+   - Upgrading to 1.0.11 adds roughly six releases of security fixes, but brings 14 migrations (one rewrites role rows; one can fail on duplicate `oauth_tokens` rows), stricter secret checks, `tools/call` argument validation against each tool's schema, CORS allowlisting, and the MCP SDK 2.x move. Existing ContextForge tokens keep working (tokens without an `env` claim are accepted; keep `DERIVE_KEY_PER_ENVIRONMENT=false` and `JWT_SECRET_KEY` unchanged).
+   - If upgrading: back up Postgres first (`pg_dump` on ovh-files), check `SELECT gateway_id, app_user_email, COUNT(*) FROM oauth_tokens GROUP BY 1,2 HAVING COUNT(*)>1`, bump the image in `modules/Probata/probata/deploy/contextforge.yaml`, deploy manually, and confirm every client still answers `tools/list`. Open Claude Code sessions lose their ContextForge connectors at the restart.
 2. **Authentik:**
-   - App `propria-gateway`.
+   - App `propria-gateway` with an **RSA signing key** assigned: ContextForge rejects HS256 tokens (Authentik falls back to HS256 when no signing key is set).
    - claude.ai client: confidential, PKCE, redirect URIs `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`, scopes `openid profile email`.
-   - Machine identities (Codex, Claude Code, n8n, LibreChat, agents), service-account email `svc-<client>@mitechconsult.com`, 180-day token validity — shape per the design question above (A: service accounts on `propria-gateway`; B: one provider each). Add `client_credentials` to the provider's `grant_types`.
+   - One service account per machine (Codex, Claude Code, n8n, LibreChat, agents): `svc-<client>`, email `svc-<client>@mitechconsult.com`, own app password. Add `client_credentials` to `propria-gateway`'s `grant_types`; `access_token_validity = days=180`.
    - Door 3: extend proxy provider 3 (domain-wide forward auth) — add `propria-gateway` to its `jwt_federation_providers`.
    - Credentials go to `/data/probata/secrets/authentik/` (mode 600), never printed.
 3. **ContextForge:**
    - `APP_DOMAIN=https://mcp.mitechconsult.com` (currently `https://contextforge.int.mitechconsult.com`). Add the admin-SSO callback on the new domain to the existing Authentik `contextforge` client.
    - `WELL_KNOWN_ENABLED=true`, keep `SSO_ENABLED`.
-   - Register Authentik as an SSO provider with `trusted_for_api_auth: true` and `api_audience` = client ID.
-   - Each virtual server: `oauth_enabled: true`, visibility public, `oauth_config` = `authorization_servers` + issuer + `client_id`.
-   - Create a ContextForge user per service account, full access.
+   - Each virtual server: `oauth_enabled: true`, visibility public (already public), `oauth_config` = `authorization_servers: [<propria-gateway issuer, https>]` + `client_id`. Leave `resource` unset or set it to the client ID: an explicit `resource` is enforced exactly, and Authentik's `aud` is the client ID. ContextForge writes the first accepted `aud` into `resource`.
+   - Create a ContextForge user for each service account email and for the owner's claude.ai identity before first use: the MCP path never auto-creates users (it maps `email`, then `preferred_username`, then `sub`).
+   - Only if on 1.0.5+ and the REST/admin API should also accept Authentik tokens: set `trusted_for_api_auth: true` and `api_audience` = client ID on the existing Authentik SSO provider row, and `SSO_API_TOKEN_AUTH_ENABLED=true`.
 4. **SurrealDB x3 and Weaviate:** turn on Authentik token checking (SurrealDB `DEFINE ACCESS` JWT via JWKS, full access; Weaviate `AUTHENTICATION_OIDC_*`).
 5. **Traefik:** add the Authentik forward-auth gate to each Door 3 route, one route at a time.
-6. **Move clients over one at a time**, keeping each old ContextForge token until its replacement is verified.
+6. **Move clients over one at a time**, keeping each old ContextForge token until its replacement is verified. ContextForge-issued tokens (`iss` = `JWT_ISSUER`) keep working on `oauth_enabled` servers, so old and new tokens run side by side.
 7. **Verify end to end:**
    - claude.ai connector makes a real tool call
    - Codex and Claude Code each make a real tool call
@@ -108,7 +108,9 @@ Still to verify live during build (needs a test account, so not done in step 0):
 - Never `PUT` a ContextForge gateway; it clears stored auth (Docstore outage 09-28). Use `POST /gateways/<id>/tools/refresh`.
 - RFC 9728 metadata returns 404 unless the virtual server's visibility is public.
 - Metadata needs `APP_DOMAIN` plus Traefik's `X-Forwarded-Proto`, or it advertises `http://` and claude.ai rejects it.
-- Audience must match: Authentik sets `aud` = client ID, so put `client_id` in `oauth_config` and `api_audience` = client ID.
+- Audience must match: Authentik sets `aud` = client ID, so put `client_id` in `oauth_config` (and `api_audience` = client ID if the REST path is turned on).
+- `oauth_enabled: true` with an empty `authorization_servers` fails closed with 503 for every token, including ContextForge's own. Set both in one update.
+- ContextForge rejects tokens carrying `nonce` or `at_hash` (ID tokens); send access tokens only.
 - An existing local ContextForge user whose `auth_provider` is `local` blocks SSO linking; set it to the provider ID.
 
 ## Sources
