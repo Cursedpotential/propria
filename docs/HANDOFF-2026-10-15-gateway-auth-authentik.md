@@ -1,11 +1,39 @@
 # HANDOFF — Gateway auth: Authentik identity for ContextForge, databases, and management tools (2026-10-15)
 
 > _Byline: Claude (cloud session) · Opus 5.5 · 2026-10-15; step 0 finished by Claude Code (desktop) · Opus 5.5 · 2026-10-15_
-STATUS: PLANNED — step 0 (read-only checks) done; identity shape decided (A); nothing on any server has been changed
+STATUS: SERVER CONFIGURATION APPLIED — revised browser-OAuth/native-machine design below; browser end-to-end acceptance pending
 BUILD_STATUS: N/A (infrastructure configuration; verify with live calls)
 Plan doc (owner-facing): https://claude.ai/code/artifact/ad7d313e-e5d9-4c8d-96f8-07ccfc3081e6
 
-## Goal (owner, 2026-10-15)
+## Current owner decision and implementation — supersedes the historical plan below
+
+Owner revised the scope in this chat: **Authentik OAuth for ChatGPT and Claude.ai;
+ContextForge-issued tokens for machine clients; retain ContextForge 1.0.4; defer
+direct database/application access.** PostgreSQL recovered and remains in use;
+the briefly discussed SQLite migration was not performed.
+
+One combined **propria** endpoint now exposes 192 tools from the ten existing groups:
+
+`https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp`
+
+Authentik app `propria-gateway` / provider 12 and the human ContextForge account are
+configured. All existing group endpoints retain native-token access and now advertise
+OAuth. The new exact ChatGPT callback ending `fFFB8f_kK4HX` is registered alongside
+the earlier callback and Claude callbacks. A subsequent owner-authorized, anchored
+regex now accepts generated ChatGPT IDs under the exact HTTPS
+`chatgpt.com/connector/oauth/` prefix; live positive and negative checks passed.
+New callback IDs no longer require manual registration. Real Docs and Coolify calls through the
+combined endpoint passed. Browser token exchange still needs user acceptance:
+the first ChatGPT login succeeded, but its submitted client secret was rejected.
+The live/saved secret match; a plain secret-only local file was provided to correct
+the client setting. No secrets were printed or committed.
+
+Full applied-state receipt, checks and unresolved PostgreSQL reliability finding:
+[gateway-auth-20261015.md](receipts/gateway-auth-20261015.md).
+
+Byline: Codex · GPT-6 · 2026-10-15; current owner decisions and live readback.
+
+## Historical goal (superseded by the current scope above)
 
 Turn on OAuth for external MCP connections to ContextForge (`mcp.mitechconsult.com`), with **Authentik as the single identity provider for people AND machines**, so machines get their own verified identity into ContextForge and the databases. Owner rule: **"Once they're in the system, they can access whatever they need."** Authentik is the only gate; a verified identity gets full access. No per-account permission work.
 
@@ -69,6 +97,14 @@ No grant or SSH change is needed: new hosts reach everything (the owner's access
 - Authentik's machine flow is account-based: `client_credentials` with `username` = service account and `password` = its app password, against one provider's `client_id`. Using a provider's own `client_secret` auto-creates a fixed `ak-<provider>-client_credentials` account (name and settings not editable).
 
 Still to verify live during build (needs a test account, so not done in step 0): a static-method token carries the account's `email` claim; proxy provider 3 accepts a `propria-gateway` token once `propria-gateway` is listed in its `jwt_federation_providers` (the field exists on 2026.8; the proxy docs only promise tokens issued for the proxy provider itself). Fallback for Door 3: HTTP Basic with the service account and app password, which the docs say works for forward auth.
+
+## Overlap with Codex (found 2026-10-16)
+
+On 2026-10-15 a Codex workstream (scripts and receipts in `.runtime/gateway-auth-20261015/`, rollout `~/.codex/sessions/2026/10/15/rollout-2026-10-15T13-12-45-01a1408d-*.jsonl`) already did the browser/human part of steps 2–3:
+- Authentik app `propria-gateway`, provider 12 "Propria MCP Gateway": confidential, RSA signing key, `grant_types` = authorization_code + refresh_token, 1-hour access tokens, redirect URIs for claude.ai, claude.com, ChatGPT and `https://mcp.mitechconsult.com/runner/auth/callback`.
+- The owner's ContextForge user, `oauth_enabled` on the virtual servers (`server-verification.json`), a combined `propria` virtual server (105 tools) and separate vendor servers (`current-endpoints.json`, all `oauth_discovery: true`).
+
+Not done by either session: the machine half — `client_credentials` on provider 12, one service account per machine with a ContextForge user each, the access-token lifetime for machines (provider 12 is 1 hour; the locked 180 days would also lengthen browser tokens, so the owner must decide), Door 2 and Door 3. Pick one owner for the rest before continuing; don't run both.
 
 ## Next steps (in order; confirm with the owner before each change)
 
