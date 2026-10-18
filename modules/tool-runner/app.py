@@ -365,7 +365,10 @@ async def run_tool(request):
 
 async def http_error(request, exc):
     """Return sanitized application errors as JSON for the runner UI."""
-    return JSONResponse({'error': exc.detail}, status_code=exc.status_code)
+    headers = dict(exc.headers or {})
+    if exc.status_code == 401 and request.url.path in ['/mcp']+[v['path'] for v in domains.DOMAINS.values()]:
+        headers['WWW-Authenticate'] = 'Bearer resource_metadata="'+ORIGIN+'/.well-known/oauth-protected-resource'+request.url.path+'"'
+    return JSONResponse({'error': exc.detail}, status_code=exc.status_code, headers=headers)
 
 
 async def transport_error(request, exc):
@@ -390,7 +393,8 @@ async def security_headers(request, call_next):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
-    response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    if not request.url.path.startswith('/oauth/'):
+        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     return response
 
 
@@ -400,3 +404,27 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=security_headers)
 import sys
 import domains
 domains.install(sys.modules[__name__])
+
+# One Authentik client serves automatic registration for each resource audience.
+OAUTH_BRIDGE = None
+if os.getenv('OAUTH_BRIDGE_ENABLED', '').lower() == 'true':
+    from oauth_bridge import GatewayOAuth
+    OAUTH_BRIDGE = GatewayOAuth(ORIGIN, ISSUER, CLIENT_ID, CLIENT_SECRET,
+        os.environ['OAUTH_BRIDGE_SIGNING_KEY'], os.environ['OAUTH_BRIDGE_ENCRYPTION_KEY'],
+        os.getenv('OAUTH_BRIDGE_STATE_DIR', '/data/oauth'),
+        {'hub': '/mcp', **{key: value['path'] for key, value in domains.DOMAINS.items()}})
+    app.router.routes.extend(OAUTH_BRIDGE.routes)
+
+
+async def gateway_access_token(domain, token):
+    """Resolve a bridge credential to the caller's native token before gateway validation.
+
+    Inputs: selected domain and bearer token. Output: upstream bearer token.
+    Effects: encrypted OAuth state reads/refresh only; disabled bridge is pass-through.
+    """
+    return await OAUTH_BRIDGE.upstream_token(domain, token) if OAUTH_BRIDGE else token
+
+
+def gateway_authorization_servers(domain):
+    """Advertise the operational OAuth issuer for this exact resource; no writes."""
+    return [OAUTH_BRIDGE.issuer(domain)] if OAUTH_BRIDGE else [ISSUER]

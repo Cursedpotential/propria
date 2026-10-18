@@ -44,6 +44,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_credential_cannot_list_tools(self):
         r=await self.client.post('/admin/mcp',headers={'Authorization':'Bearer invalid'},json={'jsonrpc':'2.0','id':1,'method':'tools/list'})
         self.assertEqual(r.status_code,401)
+        self.assertIn('/.well-known/oauth-protected-resource/admin/mcp',r.headers['www-authenticate'])
     async def test_agent_initial_surface_is_small(self):
         for domain in domains.DOMAINS:
             r=await self.rpc('/'+domain+'/mcp','tools/list')

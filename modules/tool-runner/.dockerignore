@@ -3,3 +3,4 @@ __pycache__
 .venv
 test_*
 *.md
+!family-library/**/*.md
