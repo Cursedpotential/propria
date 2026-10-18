@@ -1,0 +1,1636 @@
+{
+  "format": "propria-family-library/v1",
+  "source_plugin": "family-court-toolkit",
+  "source_version": "3.3.0",
+  "source_root": "E:/AI_Workspace/plugins/plugins/family-court-toolkit",
+  "files": [
+    {
+      "path": "agents/case-law-researcher.md",
+      "source": "agents/case-law-researcher.md",
+      "sha256": "1227eda3ca6881eff3ab1d0d239c58252d741e2e5db3e5c011611f30136260f7",
+      "bytes": 1792,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/custody-support.md",
+      "source": "agents/custody-support.md",
+      "sha256": "81e02d05ddd00097f6531671bfa0ec62999eaa9f4caf127c0e5f3fcb4c282a18",
+      "bytes": 12808,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/evidence-organizer.md",
+      "source": "agents/evidence-organizer.md",
+      "sha256": "b0f44a9e3cb30cc2ec4730866b8778552a0d9cec82482e876d902ee9dadba85f",
+      "bytes": 877,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/evidence-tech.md",
+      "source": "agents/evidence-tech.md",
+      "sha256": "18fb68400d8e072ede281d2bc8d7dc9e4151f127781aabd6417721c215fe40c5",
+      "bytes": 11945,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/family-court-document-drafter.md",
+      "source": "agents/family-court-document-drafter.md",
+      "sha256": "3b19223a0c7a7c79e3733368c173e9562b9d356b34735b399d920f5ea4aa775f",
+      "bytes": 881,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/forensic.md",
+      "source": "agents/forensic.md",
+      "sha256": "db1ceca1ce9949a15a99124f8fa6db7420e2820503d661806117a96686261ff7",
+      "bytes": 6263,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/litigation.md",
+      "source": "agents/litigation.md",
+      "sha256": "45355740ddea3837b2544fbeece0a02a14da7c3ad6244fee7fd8d99e50577920",
+      "bytes": 9130,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/michigan-law.md",
+      "source": "agents/michigan-law.md",
+      "sha256": "a77f4cca6bf7f9a5a9ccb7c3d79cec11c2f7592542357138a6ba4a6c7ffed17a",
+      "bytes": 8780,
+      "kind": "agent"
+    },
+    {
+      "path": "agents/michigan-source-verifier.md",
+      "source": "agents/michigan-source-verifier.md",
+      "sha256": "a3dabeb7d8429d75e8842d885f8d91058833236fbc542e7c7e250457520a626e",
+      "bytes": 2076,
+      "kind": "agent"
+    },
+    {
+      "path": "commands/discovery.md",
+      "source": "commands/discovery.md",
+      "sha256": "1995d6adb6c7c1b3e5431442b1c1cc60b6bed1030e3496a959b17d9d1549083f",
+      "bytes": 825,
+      "kind": "command"
+    },
+    {
+      "path": "commands/evidence.md",
+      "source": "commands/evidence.md",
+      "sha256": "a9467ecbe945ae6ec939b6a46b33f3592951db9856d3ddc53c3f94c60a83f7a8",
+      "bytes": 829,
+      "kind": "command"
+    },
+    {
+      "path": "commands/family-court.md",
+      "source": "commands/family-court.md",
+      "sha256": "65e2b7476804b51c5657c1b32b43b428e119eddf24217ca5b04c2cf0cfe4d55e",
+      "bytes": 794,
+      "kind": "command"
+    },
+    {
+      "path": "commands/hearing.md",
+      "source": "commands/hearing.md",
+      "sha256": "9eb92fe8ea2141d94ae4ed195b3a4fb14ffa51f29b5b7b35fca3daa4436c29c8",
+      "bytes": 799,
+      "kind": "command"
+    },
+    {
+      "path": "commands/motion.md",
+      "source": "commands/motion.md",
+      "sha256": "1935a6cb870e880b8406f55910a291b88c1c786e6eed3d2068b89175ee6b06f3",
+      "bytes": 866,
+      "kind": "command"
+    },
+    {
+      "path": "commands/packet.md",
+      "source": "commands/packet.md",
+      "sha256": "04ad2c3a6d9749b3774eef0489e30f3ed97df46d5bc6fbfc496611025af4ed0a",
+      "bytes": 1179,
+      "kind": "command"
+    },
+    {
+      "path": "commands/verify-sources.md",
+      "source": "commands/verify-sources.md",
+      "sha256": "e4414b62d29d3188a674169d0f1af6ade5a0cd5b7145d59dd788204f407520b7",
+      "bytes": 874,
+      "kind": "command"
+    },
+    {
+      "path": "content/custody-guide/GUARDRAILS.md",
+      "source": "content/custody-guide/GUARDRAILS.md",
+      "sha256": "98c706d7174fe1b763c5e4b43c3608dc11edf33d30af68213924bf9e65156a49",
+      "bytes": 14410,
+      "kind": "resource"
+    },
+    {
+      "path": "content/custody-guide/MICOURT-CASE-SEARCH-INTEGRATION.md",
+      "source": "content/custody-guide/MICOURT-CASE-SEARCH-INTEGRATION.md",
+      "sha256": "3807a2aaf385b48f2c6e4251a71e042bcf1868f5f7e9fa8a43a70a6f443f47df",
+      "bytes": 3895,
+      "kind": "resource"
+    },
+    {
+      "path": "content/custody-guide/UPDATE_POLICY.md",
+      "source": "content/custody-guide/UPDATE_POLICY.md",
+      "sha256": "1817573fc95b1fcc90f4c7e9c915fdef44a1345532f290609491b86357c96906",
+      "bytes": 338,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/CHANGELOG.md",
+      "source": "content/toolkit/CHANGELOG.md",
+      "sha256": "3a1c8843517351e48eb6e562644ce67456725c2ea3f7bafd22366b48066ba7cc",
+      "bytes": 1159,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/cheatsheet/L0-hearing-day-card.md",
+      "source": "content/toolkit/cheatsheet/L0-hearing-day-card.md",
+      "sha256": "dca3903552836f5d7bb215d2dada806b1bd223cbfede3041740ca04455e568d7",
+      "bytes": 5316,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/cheatsheet/L1-pro-se-guide.md",
+      "source": "content/toolkit/cheatsheet/L1-pro-se-guide.md",
+      "sha256": "31294d107fb7ad0067f79c5e346860b695034a343a3a926473765ec021fc5f2e",
+      "bytes": 21685,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/de-novo-hearing.md",
+      "source": "content/toolkit/checklists/de-novo-hearing.md",
+      "sha256": "0f1658b0274df20e49b946c017b76a94182425876d0f4ade278e099119259383",
+      "bytes": 3144,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/discovery-response.md",
+      "source": "content/toolkit/checklists/discovery-response.md",
+      "sha256": "3b673cf1b318fd11cf5681bde86318bf340551f5451e7686875cd3445dc79eb8",
+      "bytes": 3094,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/evidentiary-hearing.md",
+      "source": "content/toolkit/checklists/evidentiary-hearing.md",
+      "sha256": "2375a6ebf5ccab2c988b73d21555b78aa05b30cc32a918c09c3f3188ad74792d",
+      "bytes": 3105,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/exhibit-prep.md",
+      "source": "content/toolkit/checklists/exhibit-prep.md",
+      "sha256": "12a6b8f191114d7fefe8ef7e01aac9a3b7168c07bd2e858f91d95600e8634d5d",
+      "bytes": 3050,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/hearing-day.md",
+      "source": "content/toolkit/checklists/hearing-day.md",
+      "sha256": "c8ba73de34b12aa145bf4be325d5ededa428984ef958eb42bdaca2a5712e9dfa",
+      "bytes": 3121,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/meet-and-confer.md",
+      "source": "content/toolkit/checklists/meet-and-confer.md",
+      "sha256": "41fb0c6c5da4e87de81fa34e39dc5f140563d810a3e92ce57a669b7e6adc627a",
+      "bytes": 3028,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/motion-filing.md",
+      "source": "content/toolkit/checklists/motion-filing.md",
+      "sha256": "7a3fc63393f8167db4a4bfee2129a787e8a00838c24962cd96fce2d8e6dde7c5",
+      "bytes": 3085,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/post-hearing-order-entry.md",
+      "source": "content/toolkit/checklists/post-hearing-order-entry.md",
+      "sha256": "33e19a6eb937c011ba85db8647c2c9b521a9ca599181994a167e02eee764ecf4",
+      "bytes": 3115,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/pre-filing.md",
+      "source": "content/toolkit/checklists/pre-filing.md",
+      "sha256": "045bc7daad3827abda994ff99a92fca04c81914cb0d3bdc97ab336d56d9fe2d1",
+      "bytes": 3072,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/redaction.md",
+      "source": "content/toolkit/checklists/redaction.md",
+      "sha256": "56c59beee2a68964e69057fea9ecb1618b90050d7473a5ed49e9dfa210fcb489",
+      "bytes": 3070,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/referee-hearing.md",
+      "source": "content/toolkit/checklists/referee-hearing.md",
+      "sha256": "ed99377001438c7efbf652cafbff74dd25e3a0156a8dcec4b75bb69891dc9c69",
+      "bytes": 3101,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/safety-planning.md",
+      "source": "content/toolkit/checklists/safety-planning.md",
+      "sha256": "03a5ad29e2914329bd14010240077dacfc2862378524f6e282f81b9c498fefe0",
+      "bytes": 3100,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/checklists/service.md",
+      "source": "content/toolkit/checklists/service.md",
+      "sha256": "6c07d95ad178ca868a05aef7ed305fa02ff716a6ab4c097c3b545485cadfcbab",
+      "bytes": 2992,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/can-i-use-this-evidence.md",
+      "source": "content/toolkit/decision-trees/can-i-use-this-evidence.md",
+      "sha256": "b067becf4db5ccaafebe17771c36d21f483dc835df07d631b1abd4bb0c7eb06e",
+      "bytes": 3451,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/discovery-dispute-escalation.md",
+      "source": "content/toolkit/decision-trees/discovery-dispute-escalation.md",
+      "sha256": "747af747d6491d4d831941182ba1b1be4221e449ee9d1b4f65815926dd55611b",
+      "bytes": 3248,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/dv-disclosure-and-screening.md",
+      "source": "content/toolkit/decision-trees/dv-disclosure-and-screening.md",
+      "sha256": "4f4884e1af6f323109a5bfee82159c666010f8252f55564427bd7aeb40c70e91",
+      "bytes": 3282,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/emergency-ex-parte.md",
+      "source": "content/toolkit/decision-trees/emergency-ex-parte.md",
+      "sha256": "0db1cf7155a154ce4c50fc877c3e6049fd6b4439f7ccb7df85acf2b08d476303",
+      "bytes": 3244,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/hand-me-down-device.md",
+      "source": "content/toolkit/decision-trees/hand-me-down-device.md",
+      "sha256": "1531077a1e5bfa8c049c663f054861994faa476f6ca663014444daa31f9d26bc",
+      "bytes": 3324,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/hearsay-path.md",
+      "source": "content/toolkit/decision-trees/hearsay-path.md",
+      "sha256": "0ab4516102df505a9a569c474bc18feb0d6aa17167916415c1e87f5e41d51d98",
+      "bytes": 3218,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/object-or-let-it-go.md",
+      "source": "content/toolkit/decision-trees/object-or-let-it-go.md",
+      "sha256": "f094a51661be298596cd5c70d29ec2b66271d3a91a7590fa5910e3748a512505",
+      "bytes": 3245,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/privileged-records.md",
+      "source": "content/toolkit/decision-trees/privileged-records.md",
+      "sha256": "5417f62fce118cc6d7da8d75097e15b56d6e2d6cdfe68c809c2971174f96a2d7",
+      "bytes": 3257,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/recording-legality.md",
+      "source": "content/toolkit/decision-trees/recording-legality.md",
+      "sha256": "05324a9b453116adcdb41b4359c9801b006b989690279586c540e38e67050870",
+      "bytes": 4525,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/decision-trees/referee-vs-judge.md",
+      "source": "content/toolkit/decision-trees/referee-vs-judge.md",
+      "sha256": "fe8496c4f27e37af2b00a2645bed1bd19c25853a8920ea93cb1bc89c52cd2d74",
+      "bytes": 3228,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/ledger.csv",
+      "source": "content/toolkit/ledger.csv",
+      "sha256": "8812e4b169dcbd65481f3a7544f1a26a7b2a82e32cdc9a78a3373d354c52cfdf",
+      "bytes": 326493,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/ledger.json",
+      "source": "content/toolkit/ledger.json",
+      "sha256": "4cba228160ffe62b09f0bfb50fa0401eeb41ba9ec169b72b8746508e75cc7b0d",
+      "bytes": 542257,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/LIMITATIONS.md",
+      "source": "content/toolkit/LIMITATIONS.md",
+      "sha256": "3779abb569b2c0d67c677633950c4aec47334626ca3a447c27a502d570884b79",
+      "bytes": 4546,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/manifest.json",
+      "source": "content/toolkit/manifest.json",
+      "sha256": "b3dab3b5985273b0d5ca32ae28361f81de4ddd6ef5e9f6bf3e7d1934d315968f",
+      "bytes": 32420,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/README.md",
+      "source": "content/toolkit/README.md",
+      "sha256": "d0e9c143d6c1ac300860330018a9040bb8de41c6343ffba0dd42ee54aa24c8c3",
+      "bytes": 2765,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/00-how-to-use-references.md",
+      "source": "content/toolkit/references/00-how-to-use-references.md",
+      "sha256": "c14abe96663d78aff85d2053cfff63ec941bbc1d7d817f5d063bad1cbd1b042c",
+      "bytes": 3173,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-form-and-supplement-drift.md",
+      "source": "content/toolkit/references/audit/audit-form-and-supplement-drift.md",
+      "sha256": "2a5ccbf25f8a7934a00535689a85ae50c31ccb2da4c4cbd7135c9eba4170fee5",
+      "bytes": 2889,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-high-risk-gaps.md",
+      "source": "content/toolkit/references/audit/audit-high-risk-gaps.md",
+      "sha256": "5758a582147de17db3d5ae9cf699f1770b6a16e54c4ea54e40f2fd47a83bae27",
+      "bytes": 2935,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-mifile-nonlisting.md",
+      "source": "content/toolkit/references/audit/audit-mifile-nonlisting.md",
+      "sha256": "a8a4e0bee2f18f9b125acfbb6acbed4a24cc9bbe72107eedecfd79086cf3072a",
+      "bytes": 3308,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-primary-text-access-limits.md",
+      "source": "content/toolkit/references/audit/audit-primary-text-access-limits.md",
+      "sha256": "e2be6426c513da3e1028cf123a677d1616ad2efe6872fb9346c9bb1b3ea8fd93",
+      "bytes": 2656,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-recording-doctrine.md",
+      "source": "content/toolkit/references/audit/audit-recording-doctrine.md",
+      "sha256": "234f0c53ab136d4cf46807cb3b1f5fb2d85f0a913fdb87dc03125415d4cac9e3",
+      "bytes": 2795,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/audit-roster-conflicts.md",
+      "source": "content/toolkit/references/audit/audit-roster-conflicts.md",
+      "sha256": "8f61a3ccbc811df6fbc492809f913b5f12003d7ad4afaab50c356329a67ffc00",
+      "bytes": 2784,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/deep-research-source-audit-2026-08-09.md",
+      "source": "content/toolkit/references/audit/deep-research-source-audit-2026-08-09.md",
+      "sha256": "b1a82a35ac52b78204b89124076ddc6ce00baeb56a1a951eaf67eb589bf32762",
+      "bytes": 54670,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/audit/deep-research-source-ledger-2026-08-09.json",
+      "source": "content/toolkit/references/audit/deep-research-source-ledger-2026-08-09.json",
+      "sha256": "c20f0159463d50c22bcfeff624732f81a6be53ccbfd2d4d5e98861cc2bbb5073",
+      "bytes": 162665,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/caselaw/custody-standards.md",
+      "source": "content/toolkit/references/caselaw/custody-standards.md",
+      "sha256": "c8d597686e43bdcd00487997e76d4a891b112c4fc3f5c83e24b4d1db9ab4d2f2",
+      "bytes": 2880,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/caselaw/discovery-sanctions.md",
+      "source": "content/toolkit/references/caselaw/discovery-sanctions.md",
+      "sha256": "5d56463df2efb50e61957b058da052cdde30978eabea39bdb1d580e4560a6c48",
+      "bytes": 3061,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/caselaw/evidence-authentication.md",
+      "source": "content/toolkit/references/caselaw/evidence-authentication.md",
+      "sha256": "f7feaf197a21a9128a5e1f7cc874c11c2f24debfec4370dbb719343268b54230",
+      "bytes": 3728,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/caselaw/referee-de-novo-review.md",
+      "source": "content/toolkit/references/caselaw/referee-de-novo-review.md",
+      "sha256": "8a4da9f0b22aa05e28144967929109cd677e287bdf8455889068c3f8a260a4c7",
+      "bytes": 3364,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/family-court-plan.md",
+      "source": "content/toolkit/references/genesee/family-court-plan.md",
+      "sha256": "4f564a10146c4ec2daed416b815b06a6d6abcaa184a72e4b3919af75d0f53261",
+      "bytes": 3154,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/filing-service-efiling.md",
+      "source": "content/toolkit/references/genesee/filing-service-efiling.md",
+      "sha256": "10ed6acfaa7c9d8cc1d12587f0e71d62cb8ec485be589eaeed5b3e43b96a709f",
+      "bytes": 5623,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/foc-office-and-referees.md",
+      "source": "content/toolkit/references/genesee/foc-office-and-referees.md",
+      "sha256": "7c12380ae032f398ad1f90d6ed263843c54805a24bc066fb397a4cec54ead9af",
+      "bytes": 2984,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/judge-policies/ariana-e-heath.md",
+      "source": "content/toolkit/references/genesee/judge-policies/ariana-e-heath.md",
+      "sha256": "2403e1abe4f5692cb66727421d38bf159e945f4888c14c619371308275642e9a",
+      "bytes": 4154,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/judge-policies/dawn-m-weier.md",
+      "source": "content/toolkit/references/genesee/judge-policies/dawn-m-weier.md",
+      "sha256": "3dbf99b8e95942db898191335f94f406d48750acf2d6fbfbf1e3dcda30364c71",
+      "bytes": 4144,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/judge-policies/john-a-gadola.md",
+      "source": "content/toolkit/references/genesee/judge-policies/john-a-gadola.md",
+      "sha256": "699b47e7cb1af780fa0544636a4dfa19b9daedc644571e6e147b9758624b28c9",
+      "bytes": 4149,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/judge-policies/khary-l-hanible.md",
+      "source": "content/toolkit/references/genesee/judge-policies/khary-l-hanible.md",
+      "sha256": "5ed5e2ef33e78e656072a7eed0fc174752aee0cddc1161a4160f3e4af196a489",
+      "bytes": 4159,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/lcr-2-119-concurrence.md",
+      "source": "content/toolkit/references/genesee/lcr-2-119-concurrence.md",
+      "sha256": "e32a99aaf743b911790999e1109b3d65e7002182e06ad9bcec0f7c69a36c4567",
+      "bytes": 4153,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/legal-resource-center.md",
+      "source": "content/toolkit/references/genesee/legal-resource-center.md",
+      "sha256": "f926677141cca660b7472af4e1b7c8f3ed15cfcc713ba7590fc68f946ea00620",
+      "bytes": 3042,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/local-administrative-orders.md",
+      "source": "content/toolkit/references/genesee/local-administrative-orders.md",
+      "sha256": "b83fb6fda0192f381a9ec105a190b4a029740edef84848b76e0d79124a4e045a",
+      "bytes": 5029,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/genesee/objection-to-referee-recommendation.md",
+      "source": "content/toolkit/references/genesee/objection-to-referee-recommendation.md",
+      "sha256": "25a44707c715661abdfa520fe3bcc85bcafc2c45103208d64b5c86f24bdcca01",
+      "bytes": 5796,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/cfr-45-parts-301-310.md",
+      "source": "content/toolkit/references/guidance/cfr-45-parts-301-310.md",
+      "sha256": "57f2de3e809af52f27137c6a6b19c6cff9e3ec57e8cf491700d614372e96ad92",
+      "bytes": 3297,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/child-support-formula-manual.md",
+      "source": "content/toolkit/references/guidance/child-support-formula-manual.md",
+      "sha256": "ed6fdd20e4c403b1ed4ef98ff6d124bc9af7c0522611f904c5952968ed533de1",
+      "bytes": 3201,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/child-support-formula-supplement.md",
+      "source": "content/toolkit/references/guidance/child-support-formula-supplement.md",
+      "sha256": "959694863924f379e4965e618abd82176a5ccbe86d41d68619884b41d4583bf9",
+      "bytes": 4255,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/foc-bureau.md",
+      "source": "content/toolkit/references/guidance/foc-bureau.md",
+      "sha256": "99b6578a6b493b094f72fb7b4696f09d27c1c166dcef7094b82dad2158ec96ef",
+      "bytes": 2480,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/foc-model-handbook.md",
+      "source": "content/toolkit/references/guidance/foc-model-handbook.md",
+      "sha256": "e22ee4e10597b77f47aad3b33481ba21c8dcadc3312ca347ff8f9bea698bd342",
+      "bytes": 2692,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/icle-family-law-benchbook-cite-only.md",
+      "source": "content/toolkit/references/guidance/icle-family-law-benchbook-cite-only.md",
+      "sha256": "e981f33ae2dadfe661d5103496fda5643956f8701c7fe3ae2e8ab5e27f5a5c21",
+      "bytes": 2554,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-child-welfare-law-manual.md",
+      "source": "content/toolkit/references/guidance/mdhhs-child-welfare-law-manual.md",
+      "sha256": "f7a0492f653b0fdbcd7dfce35d6f2778f2d072ec32dbd3ee4d6ab34efd8be679",
+      "bytes": 2296,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-confidentiality-and-records.md",
+      "source": "content/toolkit/references/guidance/mdhhs-confidentiality-and-records.md",
+      "sha256": "af485f7349e9be76c8e1d796972896260c3d83a9a35bacd2e766f79a93fc88d1",
+      "bytes": 2499,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-cps-policy-manual.md",
+      "source": "content/toolkit/references/guidance/mdhhs-cps-policy-manual.md",
+      "sha256": "20782d33e56a5f20d68532e3f357820a58504035445bcedcc67abd278a4b8d0a",
+      "bytes": 2451,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-family-violence-and-dv-screening.md",
+      "source": "content/toolkit/references/guidance/mdhhs-family-violence-and-dv-screening.md",
+      "sha256": "40e15d9edbb77dc0d059e850cf38f04cae8f7ab32bc0a8b6310705e4273ee8f6",
+      "bytes": 3028,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-ivd-child-support-manual.md",
+      "source": "content/toolkit/references/guidance/mdhhs-ivd-child-support-manual.md",
+      "sha256": "4b40b80abe93f53d06928fecb3bf27a7f00a657401d0cae58dbfdd391887aa96",
+      "bytes": 2817,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mdhhs-office-of-child-support-policy.md",
+      "source": "content/toolkit/references/guidance/mdhhs-office-of-child-support-policy.md",
+      "sha256": "9085b762223344245436d4b1e7289dc56b0837ad32eae7366316c525fc20fbae",
+      "bytes": 2829,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-child-protective-proceedings-benchbook.md",
+      "source": "content/toolkit/references/guidance/mji-child-protective-proceedings-benchbook.md",
+      "sha256": "811f305daaa4e3d78318d18b9124ddda1e0de072165780d98698d35fe1b63f31",
+      "bytes": 3007,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-civil-proceedings-benchbook.md",
+      "source": "content/toolkit/references/guidance/mji-civil-proceedings-benchbook.md",
+      "sha256": "7451472acc80f2b2fb8a1151ab482aab82d81bb078bf532db7347a8f0e5445e3",
+      "bytes": 2986,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-contempt-resources.md",
+      "source": "content/toolkit/references/guidance/mji-contempt-resources.md",
+      "sha256": "9b1f754d4d6c8105353fa9f336619a9f82e8f3fcf7008a179a0864969bb3678b",
+      "bytes": 2752,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-domestic-relations-quick-reference.md",
+      "source": "content/toolkit/references/guidance/mji-domestic-relations-quick-reference.md",
+      "sha256": "0bd6f7faec2f6a185fc71eaca2a83835a37bbefe941c902bb40d5f9ba691dfe2",
+      "bytes": 3088,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-domestic-violence-benchbook.md",
+      "source": "content/toolkit/references/guidance/mji-domestic-violence-benchbook.md",
+      "sha256": "256096ca8ccbf023acb8286f6a30899c75c38059963748fae252edb48768d814",
+      "bytes": 2908,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-evidence-benchbook.md",
+      "source": "content/toolkit/references/guidance/mji-evidence-benchbook.md",
+      "sha256": "996276fa26aa48f55f51690a8214841cc479f8294f3080bdde4c5217d074427f",
+      "bytes": 2869,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/mji-juvenile-and-probate-resources.md",
+      "source": "content/toolkit/references/guidance/mji-juvenile-and-probate-resources.md",
+      "sha256": "8bb0faf1812845d4200ae59e74165aa53a3eafd76501bcbc8d3ca8c8561fffd5",
+      "bytes": 2864,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/scao-forms.md",
+      "source": "content/toolkit/references/guidance/scao-forms.md",
+      "sha256": "3db71b1b9d7ccbe530410b17842e803b43c8615d06ee2709ee4270b2567da018",
+      "bytes": 3542,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/guidance/title-iv-d-federal.md",
+      "source": "content/toolkit/references/guidance/title-iv-d-federal.md",
+      "sha256": "09f4c37a8e6146f7595a3d93ebffb5831b5b9b860588cbb613f72573fcbbf55f",
+      "bytes": 2326,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/child-custody-act.md",
+      "source": "content/toolkit/references/michigan/child-custody-act.md",
+      "sha256": "e8b0c737620090f943a35bdf51489b6c438710779a6eca0070b09b6c12b41431",
+      "bytes": 3025,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/eavesdropping-and-recordings.md",
+      "source": "content/toolkit/references/michigan/eavesdropping-and-recordings.md",
+      "sha256": "99663eeb1fdb00b59626a2959bb20831ccfa4d5f1a57c7bd130a69d560c9640e",
+      "bytes": 4698,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/foc-act.md",
+      "source": "content/toolkit/references/michigan/foc-act.md",
+      "sha256": "2e0330a2057a78a9ed93c07ab3184952db86999b5fb4a920d973108d62a10f3c",
+      "bytes": 3632,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/icwa-mifpa.md",
+      "source": "content/toolkit/references/michigan/icwa-mifpa.md",
+      "sha256": "1e892d50abac66d939786409e0ef88f41ff3d9c91b3335c44e649c76ca3bc19e",
+      "bytes": 2827,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mcr-2-310-rfp.md",
+      "source": "content/toolkit/references/michigan/mcr-2-310-rfp.md",
+      "sha256": "d8c4dc311fc1554a3818ca04e8efe15d48e05f24f818b908c352c1c15ef1b6a3",
+      "bytes": 4584,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mcr-2-312-rfa.md",
+      "source": "content/toolkit/references/michigan/mcr-2-312-rfa.md",
+      "sha256": "eaf0e4b3fd807fcf5657d04e270f39f6c3b84b05f36e429e47980693ad248706",
+      "bytes": 4549,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mcr-2-313-compel-sanctions.md",
+      "source": "content/toolkit/references/michigan/mcr-2-313-compel-sanctions.md",
+      "sha256": "536fe4b2bc09336bff057329fd22cea7eaf966a1b84315de8adbc7961a0f0854",
+      "bytes": 4576,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mcr-3-2xx-domestic-relations.md",
+      "source": "content/toolkit/references/michigan/mcr-3-2xx-domestic-relations.md",
+      "sha256": "7b695c95d48605b2f7b9a4340a7527fd9b8b4ea5eb71c5b2d85eca4003290ea0",
+      "bytes": 4597,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mcr-motion-practice.md",
+      "source": "content/toolkit/references/michigan/mcr-motion-practice.md",
+      "sha256": "395cf87f9c58bb1ecdc3cec410713171a56da4684c9d4acd31114929efae7d09",
+      "bytes": 5359,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/mre-guide.md",
+      "source": "content/toolkit/references/michigan/mre-guide.md",
+      "sha256": "a4d22f08fd524c08e4e2fe25ba782fe16eac81d4e7be25ba4df8dbed74aa4da9",
+      "bytes": 4959,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/ppo-and-dv-statutes.md",
+      "source": "content/toolkit/references/michigan/ppo-and-dv-statutes.md",
+      "sha256": "80edeac6d547b73bb678153d95aa038ce1d17cba4424a6795827e7a39a2f7485",
+      "bytes": 2908,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/privilege-and-confidentiality.md",
+      "source": "content/toolkit/references/michigan/privilege-and-confidentiality.md",
+      "sha256": "450f9027bbbe87ba643c98e807298f8b1c5b0a96e1b2d4d21e45a04086afd072",
+      "bytes": 3402,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/revocation-of-paternity.md",
+      "source": "content/toolkit/references/michigan/revocation-of-paternity.md",
+      "sha256": "23e3ef027fb2c6ce98323d4cfe70473fc166522d352586daf317df8626f5bb60",
+      "bytes": 2467,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/sptea.md",
+      "source": "content/toolkit/references/michigan/sptea.md",
+      "sha256": "b15799d6302de47d6528efc950bb9c1e4cfc3621833b52a4ffc60e710659df8d",
+      "bytes": 2901,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/uccjea.md",
+      "source": "content/toolkit/references/michigan/uccjea.md",
+      "sha256": "49dc1d5c1da88d44a5df4ecbfc82e1e0b90f462fe4a3831b3c3487b439f77508",
+      "bytes": 2298,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/references/michigan/uifsa.md",
+      "source": "content/toolkit/references/michigan/uifsa.md",
+      "sha256": "56f6b8783bb186f6b65bf4b114f3fe7cf96e4b3bebc7a7975709c181f2ada220",
+      "bytes": 2694,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/_common.py",
+      "source": "content/toolkit/scripts/_common.py",
+      "sha256": "0f2f791353d5bba66f650f4e97cd6078bae2f4a5be6bd00a5713fc3459150542",
+      "bytes": 858,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/chronology_builder.py",
+      "source": "content/toolkit/scripts/chronology_builder.py",
+      "sha256": "ac4f3dc9e9c2b4693ac4d0e6d8d9b1ace555c83b9f5bc45166921cf69154a5d2",
+      "bytes": 1607,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/citation_url_checker.py",
+      "source": "content/toolkit/scripts/citation_url_checker.py",
+      "sha256": "c195e0e4bd18421e8988ca9326b7a435c1673e4f1a47999c9bd67cc2195efd3f",
+      "bytes": 2848,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/deadline_calculator.py",
+      "source": "content/toolkit/scripts/deadline_calculator.py",
+      "sha256": "abdf5dada2f459e97dc77d9d47ef3a007e0abc093ba9f950c54fd8140d07c140",
+      "bytes": 2912,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/exhibit_indexer.py",
+      "source": "content/toolkit/scripts/exhibit_indexer.py",
+      "sha256": "6fcf8cb69f0d503e98841b431a0cdf4d476283916c6f08994926ae4226daee74",
+      "bytes": 1686,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/redaction_helper.py",
+      "source": "content/toolkit/scripts/redaction_helper.py",
+      "sha256": "89591a84a3fa23327f699a3ec241019120d19b21088e981d30ade7bd336681e9",
+      "bytes": 1782,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/traceability_check.py",
+      "source": "content/toolkit/scripts/traceability_check.py",
+      "sha256": "112826af7bc1b998e05339e3a7f4f668463413aff435256d129fbd92627713c2",
+      "bytes": 2062,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/scripts/update_checker.py",
+      "source": "content/toolkit/scripts/update_checker.py",
+      "sha256": "6e6437dafbd5cb81fd2ddc23fca35e63db5527f469cfc5c64a39817bdd72a40c",
+      "bytes": 1526,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/SKILL.md",
+      "source": "content/toolkit/SKILL.md",
+      "sha256": "c5eb606faf8a4e731bdf7ed58c88adcc59b0286314c87a4c054c3d748a2922c5",
+      "bytes": 5131,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/source_url_check_20260809.json",
+      "source": "content/toolkit/source_url_check_20260809.json",
+      "sha256": "ae23e0a33d5723da885039626869c9c5e765e6a92d0dba37e54c799783566273",
+      "bytes": 69354,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/source_url_check_final_20260809.json",
+      "source": "content/toolkit/source_url_check_final_20260809.json",
+      "sha256": "3fbab8a2820e6ff7500290dd4f1afc16f08a55f17c9803d0ae150e17e597709a",
+      "bytes": 69352,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/source_url_check_recheck_20260809.json",
+      "source": "content/toolkit/source_url_check_recheck_20260809.json",
+      "sha256": "85203396bde4a406ebfc8d2532e0c3b9b2fdf4064f261e8175077cb69d6377e1",
+      "bytes": 69459,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/adjournment-stipulation.md",
+      "source": "content/toolkit/templates/adjournment-stipulation.md",
+      "sha256": "53c28a1feb03bf86b02e67c9815176233556e67b1c8061a042defdd1be5a269f",
+      "bytes": 3405,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/affidavit.md",
+      "source": "content/toolkit/templates/affidavit.md",
+      "sha256": "adde21d08de57784a39c407068dd13c97ccea84dcbb062b73cb01e05e34b7dda",
+      "bytes": 3371,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/brief-in-support.md",
+      "source": "content/toolkit/templates/brief-in-support.md",
+      "sha256": "41cedab9e7119a7a0b26c669d45215c627328709b2fa8792554365f14b71ee00",
+      "bytes": 3404,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/case-law-note.md",
+      "source": "content/toolkit/templates/case-law-note.md",
+      "sha256": "4976f4f0d97d21f68dd1cf3b14ba93826b1a636242e61d9d56049f33b37be299",
+      "bytes": 1621,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/chronology.md",
+      "source": "content/toolkit/templates/chronology.md",
+      "sha256": "f9e1d20f2b02bc7c5ba19853f7ff790db8c4d00602ad2728d833fc040b5e26fc",
+      "bytes": 3354,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/concurrence-certificate.md",
+      "source": "content/toolkit/templates/concurrence-certificate.md",
+      "sha256": "7adac8e7ff39f780966c3747b943b1bbc5220648110964a69e937eb38bdf5ed7",
+      "bytes": 3459,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/deficiency-letter.md",
+      "source": "content/toolkit/templates/deficiency-letter.md",
+      "sha256": "6ea03760f20a83cf1716e2d3019670915e167d7542176a22cdfa06c7659f9c3a",
+      "bytes": 3421,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/exhibit-list.md",
+      "source": "content/toolkit/templates/exhibit-list.md",
+      "sha256": "7242e51f4f98721dbef9b62dc648a0e0dd808860d7ee14239f4ce51ecec1e1c9",
+      "bytes": 3362,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/fee-waiver-request.md",
+      "source": "content/toolkit/templates/fee-waiver-request.md",
+      "sha256": "f87f4346294f85d7214202ad58506dabcb5474ead7ddac05f34f830669d395ab",
+      "bytes": 3376,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/motion-in-limine.md",
+      "source": "content/toolkit/templates/motion-in-limine.md",
+      "sha256": "475ece2a9339237f932e9b9695a68cc26710f9c102eb8af0bedf99ba68afb17e",
+      "bytes": 3398,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/motion-to-compel.md",
+      "source": "content/toolkit/templates/motion-to-compel.md",
+      "sha256": "60fa7e01382fc5adfbed688096abc62e25ac3484b1f51f19cef6026011a40352",
+      "bytes": 3419,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/motion.md",
+      "source": "content/toolkit/templates/motion.md",
+      "sha256": "6973f8ad1ef23956047821e41884e196382542a543a013c9359bfb4d1becfd1b",
+      "bytes": 3453,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/notice-of-hearing.md",
+      "source": "content/toolkit/templates/notice-of-hearing.md",
+      "sha256": "965c56446e040847bfd4e2add823eecd9f4cb065c13860b48a4b141acbc9a6fe",
+      "bytes": 3399,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/objection-to-referee-recommendation.md",
+      "source": "content/toolkit/templates/objection-to-referee-recommendation.md",
+      "sha256": "ba6f2e3baf71e2ecc431a87ed7a2ac1af4bb007639c896ceb8b6b60f2b179480",
+      "bytes": 3492,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/preservation-letter.md",
+      "source": "content/toolkit/templates/preservation-letter.md",
+      "sha256": "f63f08fec4c4866448120f5bb2018b4cbe51b7ab4e9c36b2d93f485a5d0052a8",
+      "bytes": 3415,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/privilege-log.md",
+      "source": "content/toolkit/templates/privilege-log.md",
+      "sha256": "8bb26676f96539010fff44c19bb489a728fd6dc9323aa7d4d866bf4a45514ddf",
+      "bytes": 3404,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/proof-of-service.md",
+      "source": "content/toolkit/templates/proof-of-service.md",
+      "sha256": "54dec3f21654345ae1410ca2ece0b43436c2942bf44df2af95f5f5643b08cfe2",
+      "bytes": 3380,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/proposed-order.md",
+      "source": "content/toolkit/templates/proposed-order.md",
+      "sha256": "324f8e9f678f788e2d6927ee3a013752a5acfa1882d7abf711e1ff361c2aacb2",
+      "bytes": 3392,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/reply.md",
+      "source": "content/toolkit/templates/reply.md",
+      "sha256": "a59e2be3a138bfd782337033bc97d8f0cd0eb7b6e59cd6098815e1b9ef843ae6",
+      "bytes": 3300,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/requests-for-admission.md",
+      "source": "content/toolkit/templates/requests-for-admission.md",
+      "sha256": "4c4f0d15b4ec079022f5e4ece4da568f6cae74b20a69cca8809fddafa1959218",
+      "bytes": 3390,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/requests-for-production.md",
+      "source": "content/toolkit/templates/requests-for-production.md",
+      "sha256": "a78f830d8d811b2562055cf991d7c1af79f7f64918dee99fbf89bf3374261224",
+      "bytes": 3400,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/response.md",
+      "source": "content/toolkit/templates/response.md",
+      "sha256": "2f391d0f5d7250867e99f928e5496fda277632fec6e0cc0f0cd757e8d6a826d2",
+      "bytes": 3366,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/responses-and-objections.md",
+      "source": "content/toolkit/templates/responses-and-objections.md",
+      "sha256": "792481c2f7cd2766cb5f07b842e386608bdf78d1925b1e297c2f632df9d614bb",
+      "bytes": 3428,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/subpoena-cover.md",
+      "source": "content/toolkit/templates/subpoena-cover.md",
+      "sha256": "27c5df03b07e91f4094cc47c8fb338a5fb14b93c22dab381aa73336a4d0309d2",
+      "bytes": 3405,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/templates/witness-list.md",
+      "source": "content/toolkit/templates/witness-list.md",
+      "sha256": "65064439b352b1fe51e467d57c92f4d491d3c39f1af71705cc0037deeb388ca5",
+      "bytes": 3358,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/traceability_after_audit.json",
+      "source": "content/toolkit/traceability_after_audit.json",
+      "sha256": "6a4928105639e7ce33a96dabb31a0d9262408d742488683bdf766b85ff700e02",
+      "bytes": 336,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/traceability_cachefree_final.json",
+      "source": "content/toolkit/traceability_cachefree_final.json",
+      "sha256": "5f62d589f056df9be7a114912d77ff3ae8f46f536b452af5631ec93318bcf158",
+      "bytes": 336,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/traceability_final.json",
+      "source": "content/toolkit/traceability_final.json",
+      "sha256": "6ab81d97cfdd229973dd2552df61e0013cb4588c70be2d35c8ce46916176dc09",
+      "bytes": 336,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/traceability_final_audit.json",
+      "source": "content/toolkit/traceability_final_audit.json",
+      "sha256": "5f62d589f056df9be7a114912d77ff3ae8f46f536b452af5631ec93318bcf158",
+      "bytes": 336,
+      "kind": "resource"
+    },
+    {
+      "path": "content/toolkit/traceability_initial.json",
+      "source": "content/toolkit/traceability_initial.json",
+      "sha256": "6ab81d97cfdd229973dd2552df61e0013cb4588c70be2d35c8ce46916176dc09",
+      "bytes": 336,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/court-language/lexicon.json",
+      "source": "content/tools/court-language/lexicon.json",
+      "sha256": "88a1655633cb5f8808894fe7280320f975773785cf95e29c4285c365fd2fa92d",
+      "bytes": 14528,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/CARD_TEMPLATE.md",
+      "source": "content/tools/survival-guide/CARD_TEMPLATE.md",
+      "sha256": "a7630638aa471049ab91797f1363b8f4fe1c94a825a6a9485f37d2dad3ca72ae",
+      "bytes": 1599,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/affidavit.json",
+      "source": "content/tools/survival-guide/events/affidavit.json",
+      "sha256": "c85422bdc4b793ad588bed97528fcccea599251be5aec3968f0c12725f3df1d7",
+      "bytes": 5563,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/custody-evaluation-session.json",
+      "source": "content/tools/survival-guide/events/custody-evaluation-session.json",
+      "sha256": "07dc27da191a52fa05802d5e2e53d9e8fd46330cca47e9cfa5fdc318b3d26fa8",
+      "bytes": 5784,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/de-novo-hearing.json",
+      "source": "content/tools/survival-guide/events/de-novo-hearing.json",
+      "sha256": "b29845e6202fbbc1c05e7c35e182aa5445258cbede0a27dc7bf62f825f043d7a",
+      "bytes": 7513,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/emergency-ex-parte-motion.json",
+      "source": "content/tools/survival-guide/events/emergency-ex-parte-motion.json",
+      "sha256": "9a6c64e5a5df9b379aceacf0f7bb3f7277d82f74d4e300c872791581217de2a2",
+      "bytes": 8334,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/evidentiary-hearing.json",
+      "source": "content/tools/survival-guide/events/evidentiary-hearing.json",
+      "sha256": "0644a7b59278710321302740fd2128eabb2998a68597eed409b8395b70e4f80a",
+      "bytes": 6717,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/foc-interview.json",
+      "source": "content/tools/survival-guide/events/foc-interview.json",
+      "sha256": "e9863cbef88217465fe3a256c0b5bbef8030cb29747141a3c1b3533226a3d1b7",
+      "bytes": 6704,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/gal-lgal-interview.json",
+      "source": "content/tools/survival-guide/events/gal-lgal-interview.json",
+      "sha256": "2e3a6eab554a9abbeb95aece6b7230d65add149b411b988612802b5c9f629352",
+      "bytes": 5305,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/mediation-settlement-conference.json",
+      "source": "content/tools/survival-guide/events/mediation-settlement-conference.json",
+      "sha256": "f20994dbf86d6fff831ccb0de2e8ee309cb771c52eafd46dd10a0770874d32be",
+      "bytes": 6855,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/motion-hearing.json",
+      "source": "content/tools/survival-guide/events/motion-hearing.json",
+      "sha256": "c2ec49d88772589f62d90abd71b07c2457360b47970ab4448bda7676011b81c8",
+      "bytes": 6542,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/motion.json",
+      "source": "content/tools/survival-guide/events/motion.json",
+      "sha256": "ddc435f88b04e71e9afd733c6d77d231a5e9cb4a3c4be7439cf8d511956385aa",
+      "bytes": 6743,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/objection-to-referee-recommendation.json",
+      "source": "content/tools/survival-guide/events/objection-to-referee-recommendation.json",
+      "sha256": "da207d3cc32370feea3b0a4cb2089d8cf7029359862b63cbbfd4825a0360beb4",
+      "bytes": 6642,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/ppo-hearing.json",
+      "source": "content/tools/survival-guide/events/ppo-hearing.json",
+      "sha256": "dabd989455f524569d26e72b2128708db4b29312c4f1b9c4e73a2e6a118d3794",
+      "bytes": 7454,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/proof-of-service.json",
+      "source": "content/tools/survival-guide/events/proof-of-service.json",
+      "sha256": "c3c791d2d756e923b99b376b0d3730e4fa93d247a8e865f72a4bfdedc231cecc",
+      "bytes": 5422,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/proposed-order.json",
+      "source": "content/tools/survival-guide/events/proposed-order.json",
+      "sha256": "35f93bc98cdcf013c3f11442ecf492d4a37d8a7e1017b43f210308922a89caf3",
+      "bytes": 5050,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/referee-hearing.json",
+      "source": "content/tools/survival-guide/events/referee-hearing.json",
+      "sha256": "665601d3efd17475301fddb8703617cc447efef2deef8b7fd9a36bb1038795db",
+      "bytes": 8770,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/response-to-motion.json",
+      "source": "content/tools/survival-guide/events/response-to-motion.json",
+      "sha256": "25ad3e3f67bf6b3b2b2843848cac32f8da96508a36ba2ec85569f6f87d9353e3",
+      "bytes": 5249,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/events/show-cause-contempt.json",
+      "source": "content/tools/survival-guide/events/show-cause-contempt.json",
+      "sha256": "4fdc74e99de72371f3460076f8dce01b5e3baaf774ae7a872a66c44b6ca96ce4",
+      "bytes": 6140,
+      "kind": "resource"
+    },
+    {
+      "path": "content/tools/survival-guide/TEMPLATE.md",
+      "source": "content/tools/survival-guide/TEMPLATE.md",
+      "sha256": "0dfdc682ca1206c99b6f91341945a31baa4b72768b5f743f8ffbd9b2a6a67e61",
+      "bytes": 6836,
+      "kind": "resource"
+    },
+    {
+      "path": "LICENSE",
+      "source": "LICENSE",
+      "sha256": "6da796d0029fef9dadfe5143a1e7ede12e01065490fa3576f071470fe0e7bed6",
+      "bytes": 1070,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/behavioral-pattern-analyzer/SKILL.md",
+      "source": "skills/behavioral-pattern-analyzer/SKILL.md",
+      "sha256": "723b412ec8850c6b85223cafc02036b8ffe95ffb6c2b83cccc12b4ea17d4ba2b",
+      "bytes": 9399,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/best-interest-factors/SKILL.md",
+      "source": "skills/best-interest-factors/SKILL.md",
+      "sha256": "e1a54a902fc5840cca361df315a74a405deee681018678d8b2c996b2dc537316",
+      "bytes": 14277,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/case-intake/SKILL.md",
+      "source": "skills/case-intake/SKILL.md",
+      "sha256": "29b5270ba116f9451feffd7b203b39a5b096ebaa5e2b080fa74922b7528c05ba",
+      "bytes": 4015,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/case-research/SKILL.md",
+      "source": "skills/case-research/SKILL.md",
+      "sha256": "f62409ffcf6df95210df075e8beb3c7a2cff8f8e365ccb8bc51d9f6c03b90641",
+      "bytes": 9961,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/case-store/SKILL.md",
+      "source": "skills/case-store/SKILL.md",
+      "sha256": "a5fc6e47bfcb668c2a827154e5061beaa7243c9def44e8ee0d39ddd9a3e2a5f9",
+      "bytes": 5993,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/child-support-worksheet/SKILL.md",
+      "source": "skills/child-support-worksheet/SKILL.md",
+      "sha256": "327cf73319bbf2e660115f71c477376967944d2e0a4bd6f4ddf8dc87451340bc",
+      "bytes": 6956,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/court-language/EXAMPLES.md",
+      "source": "skills/court-language/EXAMPLES.md",
+      "sha256": "129e0a0ea3827d22f973bffc80bc5821450075bf0f4ce1102f0c5550312a22d9",
+      "bytes": 10967,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/court-language/SKILL.md",
+      "source": "skills/court-language/SKILL.md",
+      "sha256": "ee5fe90e7601556d61d963559e45bfcfaab7e0a44e19ead75cd21732113feb2d",
+      "bytes": 7084,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/court-language/TEMPLATES.md",
+      "source": "skills/court-language/TEMPLATES.md",
+      "sha256": "7c0d33d4ecc95019f01155474b07e8fc3b576fed7e2814699bbce61a07bf1335",
+      "bytes": 3112,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/court-resources/SKILL.md",
+      "source": "skills/court-resources/SKILL.md",
+      "sha256": "903cfa19ead796e872a095b3062e7d0d5af53d9f23b69f4564bda0ccc85fc434",
+      "bytes": 10231,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/cps-resources/SKILL.md",
+      "source": "skills/cps-resources/SKILL.md",
+      "sha256": "802e30de18b24616655960052f7fcdcba3d438cdc63606bb95d33a602b57cffe",
+      "bytes": 9817,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/custody-evaluation-summary/SKILL.md",
+      "source": "skills/custody-evaluation-summary/SKILL.md",
+      "sha256": "e9aa24de79e2c45641ebc41ff89a507b2ab559af4b210b7b62108bca13f44962",
+      "bytes": 7026,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/custody-packet-builder/agents/openai.yaml",
+      "source": "skills/custody-packet-builder/agents/openai.yaml",
+      "sha256": "c171e7a02370bb99b3d4577302449035d20a6a101477856bcccf1c3a90dca6db",
+      "bytes": 237,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/custody-packet-builder/SKILL.md",
+      "source": "skills/custody-packet-builder/SKILL.md",
+      "sha256": "60082f675afc81d7fb4e6a50c89e0c3bd88ecd766fafc4dabbd13151f54db671",
+      "bytes": 2503,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/custody-packet-gen1/SKILL.md",
+      "source": "skills/custody-packet-gen1/SKILL.md",
+      "sha256": "73bd9cc783cac73c6b372c8308d0f7e0d091d3acdbd2f2efc4c4202506c517b0",
+      "bytes": 10747,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/decision-record-verification/SKILL.md",
+      "source": "skills/decision-record-verification/SKILL.md",
+      "sha256": "d531b16f94d980810b22ccdce4c3cd10df9206a47b5c801d3ba79994ff04b7e6",
+      "bytes": 4839,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/documentation-methods/SKILL.md",
+      "source": "skills/documentation-methods/SKILL.md",
+      "sha256": "aa8bc13e54a784df3310e2e9b732040fcf87be693d09f901d0c06c2aa2bbd33b",
+      "bytes": 8810,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/dv-resources/SKILL.md",
+      "source": "skills/dv-resources/SKILL.md",
+      "sha256": "5f49358bb0463c1c5252eab4774e8670ea3a850506f6ef89cdfd60b622a52e75",
+      "bytes": 12694,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/dvro-petition/SKILL.md",
+      "source": "skills/dvro-petition/SKILL.md",
+      "sha256": "92168387094c15fc289286429d19c487f69ddab2f2f7379e984177180e930c79",
+      "bytes": 9505,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/evidence-templates/SKILL.md",
+      "source": "skills/evidence-templates/SKILL.md",
+      "sha256": "1130f63055ee53d97bec5b4aae257f3ef772125aa2cc446ff731538d152465be",
+      "bytes": 11136,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/family-court-toolkit/members.json",
+      "source": "skills/family-court-toolkit/members.json",
+      "sha256": "483d9f9d7ec52a2250143e5f67a19cbb523bb2425d3107a5fd0f0efae875181e",
+      "bytes": 1288,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/analyze-behavior.md",
+      "source": "skills/family-court-toolkit/references/_commands/analyze-behavior.md",
+      "sha256": "e7547b43ce8395736472e895674f54cb02aec569861e4628d521daa56029ad34",
+      "bytes": 1113,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/case-law.md",
+      "source": "skills/family-court-toolkit/references/_commands/case-law.md",
+      "sha256": "59cbadfb49a7fb6baabbdb71fe15c92316aa64a858d89503ac3dcd29ec2a98ce",
+      "bytes": 1235,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/case-lookup.md",
+      "source": "skills/family-court-toolkit/references/_commands/case-lookup.md",
+      "sha256": "cc73411935eacabd09961802804cf8b41434ef216768bc764442b04a58551e59",
+      "bytes": 1651,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/custody-intake.md",
+      "source": "skills/family-court-toolkit/references/_commands/custody-intake.md",
+      "sha256": "ab1d7e8ed2f7a5d8e3b4f19c2969e3893dbce00a4568ac1babc8d72504e9e4e7",
+      "bytes": 802,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/factor-analysis.md",
+      "source": "skills/family-court-toolkit/references/_commands/factor-analysis.md",
+      "sha256": "1a665f39e6dc6c293db5e691ea1bc9d701f6f04cde6f56135aa5fc478ea46faf",
+      "bytes": 878,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/gal-prep.md",
+      "source": "skills/family-court-toolkit/references/_commands/gal-prep.md",
+      "sha256": "5f53625ec96b2e01e24387bda53c235763e2c77532ce350b6b57f02ba3b9035c",
+      "bytes": 1636,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/motion-strategy.md",
+      "source": "skills/family-court-toolkit/references/_commands/motion-strategy.md",
+      "sha256": "6d31915cbe4412b7a68e8ea5398c864c16b018718aee0182dafb330f8110400e",
+      "bytes": 1266,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/research-issue.md",
+      "source": "skills/family-court-toolkit/references/_commands/research-issue.md",
+      "sha256": "d8d6aaa1063de9b98a694359308abfb2dfd0ce400e62fb410c081195a48ade15",
+      "bytes": 1112,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/source-audit.md",
+      "source": "skills/family-court-toolkit/references/_commands/source-audit.md",
+      "sha256": "f8a6872cde5a265f3c4cb6b40466572d46ce2a526a30ece925709307c8ea4483",
+      "bytes": 1121,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/verify.md",
+      "source": "skills/family-court-toolkit/references/_commands/verify.md",
+      "sha256": "5d5161cf4887dc77fc7a8d7208a903ff85ed98f96e7c8028bd1a4cde78231760",
+      "bytes": 1049,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/references/_commands/vulnerability-check.md",
+      "source": "skills/family-court-toolkit/references/_commands/vulnerability-check.md",
+      "sha256": "24c40259170a8e2b0dbb25667e55a4df98dadda9e2f9f1c18c957e2cd4824d0e",
+      "bytes": 1474,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/scripts/court_language.py",
+      "source": "skills/family-court-toolkit/scripts/court_language.py",
+      "sha256": "2de43081786f73a5c23bce42733ebe9ba2bd4673eca0ce01259ef95e5d2efacb",
+      "bytes": 9712,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/scripts/route.py",
+      "source": "skills/family-court-toolkit/scripts/route.py",
+      "sha256": "4b99880af24eea33c8c25f361710f8ac05ac36226a35c2b819a0f6387e04c866",
+      "bytes": 1364,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/scripts/survival_guide.py",
+      "source": "skills/family-court-toolkit/scripts/survival_guide.py",
+      "sha256": "cf4cc289467396107af3822a04aa0c047838e51ce9f5ea83fb261bace1763de1",
+      "bytes": 5324,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/family-court-toolkit/SKILL.md",
+      "source": "skills/family-court-toolkit/SKILL.md",
+      "sha256": "5632332b5c1403313a3db5fbf508d66ec761bc03b6d83d1182685602fdfb7718",
+      "bytes": 14187,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/foc-resources/SKILL.md",
+      "source": "skills/foc-resources/SKILL.md",
+      "sha256": "45821e9fb1b1d431d5b3a7b120b8a29f51fe4bc98641f7d20acddc42cce5edd1",
+      "bytes": 10071,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/irac-formatter/SKILL.md",
+      "source": "skills/irac-formatter/SKILL.md",
+      "sha256": "db6799a5415e052db23b82bbc7cecdee0fc8009878d8c8d06be11f1cf36b7d65",
+      "bytes": 3019,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/manipulation-patterns/SKILL.md",
+      "source": "skills/manipulation-patterns/SKILL.md",
+      "sha256": "ae0c37310aebf348c2113961a679e7fcb3daf9e6c385fc99274bb3d40a661223",
+      "bytes": 14779,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/mcl-factor-mapper/SKILL.md",
+      "source": "skills/mcl-factor-mapper/SKILL.md",
+      "sha256": "1b833b3669f7c29db7c32d0eb96312ce3bf9eb83b77ea6435bef75c5e584dad0",
+      "bytes": 2650,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/michigan-family-court-guide/agents/openai.yaml",
+      "source": "skills/michigan-family-court-guide/agents/openai.yaml",
+      "sha256": "a604014dfa16a733cf57b6b5cf3332540075214edadbd5bd32e588983ae287f5",
+      "bytes": 244,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/michigan-family-court-guide/SKILL.md",
+      "source": "skills/michigan-family-court-guide/SKILL.md",
+      "sha256": "5231fe763c8af6605ceae2dfbf24716712ba231905f7c198367bd34bd40f2d07",
+      "bytes": 2760,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/motion-for-temporary-relief/SKILL.md",
+      "source": "skills/motion-for-temporary-relief/SKILL.md",
+      "sha256": "419844ed351fad7af3e17214111693be9b24032e524582c0995f15699013d7a7",
+      "bytes": 7881,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/mre-authentication/SKILL.md",
+      "source": "skills/mre-authentication/SKILL.md",
+      "sha256": "40ff1f82552bb08c1a8f37dd987b6bac2d5035c6b9da7218ddaf63b8ddc2f3cf",
+      "bytes": 11963,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/order-modification/SKILL.md",
+      "source": "skills/order-modification/SKILL.md",
+      "sha256": "60653113557b98934608e4838b8b90f8de027092e507b974a24e69b16df6e8d4",
+      "bytes": 10004,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/parenting-plan/SKILL.md",
+      "source": "skills/parenting-plan/SKILL.md",
+      "sha256": "e5467eddffa28d8f4f5e983d3f39f5d184c5d40fa54336b763734e7f7d17c2ee",
+      "bytes": 12775,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/referee-hearing-survival/SKILL.md",
+      "source": "skills/referee-hearing-survival/SKILL.md",
+      "sha256": "6d751263161f9ba72cb887ec9e1b05e0c4e5b3e78ecb8bf7691f392237812a19",
+      "bytes": 15859,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/secondary-source-auditor/SKILL.md",
+      "source": "skills/secondary-source-auditor/SKILL.md",
+      "sha256": "b72f14da9b5606e7ef6d3b88f568dc97d2af08aadd2cd34deb2257143ce1e612",
+      "bytes": 5585,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/survival-guide/SKILL.md",
+      "source": "skills/survival-guide/SKILL.md",
+      "sha256": "5ad1ca18e15adacaf42e0d8e541510060f3b71b2ee25bc4d3b2b6c7b2c3d9e52",
+      "bytes": 6048,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/tax-return-analysis/SKILL.md",
+      "source": "skills/tax-return-analysis/SKILL.md",
+      "sha256": "50a7662663e61d5257796a8bd643cbd8ce95416230ce20a81c7b337db06c9eb3",
+      "bytes": 5094,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/tax-return-summary/SKILL.md",
+      "source": "skills/tax-return-summary/SKILL.md",
+      "sha256": "f7bd6e43654df4f4635dccd70afb845436f90d90e859fd3ac033450efa352817",
+      "bytes": 6479,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/toolkit-gen1/SKILL.md",
+      "source": "skills/toolkit-gen1/SKILL.md",
+      "sha256": "d19a3f7d98bb2b0f2c7f6a45660bf1a4ded605b81092f2d3d41167ad0d35ff94",
+      "bytes": 4842,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/track-deposits/SKILL.md",
+      "source": "skills/track-deposits/SKILL.md",
+      "sha256": "405e31937494ab2b8d0161d0d802ae1e3d008ed30e77e1933ca5c4225c91e4df",
+      "bytes": 4708,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/trusted-sources/SKILL.md",
+      "source": "skills/trusted-sources/SKILL.md",
+      "sha256": "3dd4a9160ce75ce0d36b597edbe9126a71d6dac023a39f73f596501cd2417c45",
+      "bytes": 13612,
+      "kind": "skill"
+    },
+    {
+      "path": "skills/verify-michigan-legal-sources/agents/openai.yaml",
+      "source": "skills/verify-michigan-legal-sources/agents/openai.yaml",
+      "sha256": "e6edab5c82ad5dd5745774ab1a19d589cbc94e209a11b95432d569dd66be6718",
+      "bytes": 256,
+      "kind": "resource"
+    },
+    {
+      "path": "skills/verify-michigan-legal-sources/SKILL.md",
+      "source": "skills/verify-michigan-legal-sources/SKILL.md",
+      "sha256": "310dd6a837381366565d4bab814965c8cce9e8e2635cef86817e0f3d5bbba54a",
+      "bytes": 2766,
+      "kind": "skill"
+    }
+  ],
+  "counts": {
+    "skill": 36,
+    "command": 7,
+    "agent": 9,
+    "resource": 178
+  },
+  "excluded": [
+    "Private case data and credentials",
+    "mcp-app runtime, hooks and connection configuration",
+    "Unpublished custody-guide drafts, council deliberations and archived source corpus",
+    "Examples, tests, diagnostic logs and caches"
+  ],
+  "limitations": [
+    "Historical tool counts/local-server descriptions are source text, not current runtime claims.",
+    "Preservation does not validate legal currency or satisfy attorney-review publication gates.",
+    "Missing private treatise references remain with the canonical plugin and hosted console."
+  ],
+  "compatibility_aliases": "Export adds references/<member> aliases for sibling skills without changing originals."
+}

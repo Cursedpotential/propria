@@ -17,6 +17,11 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             d=next((key for key,val in domains.DOMAINS.items() if val['server_id'] in (endpoint or '')),'hub')
             if method=='tools/list':return {'tools':[{'name':d+'-read','description':'Read a record','inputSchema':{'type':'object','properties':{},'additionalProperties':False},'annotations':{'readOnlyHint':True}}, {'name':d+'-write','description':'Modify a record','inputSchema':{'type':'object','properties':{},'additionalProperties':False},'annotations':{'readOnlyHint':False}}]}
             if method=='tools/call':return {'content':[{'type':'text','text':json.dumps({'ok':True,'tool':params['name']})}],'isError':False}
+            if method=='resources/list':return {'resources':[{'uri':'court://native/'+str(n),'name':'Native '+str(n),'annotations':{'audience':['assistant']},'_meta':{'ui':{'resourceUri':'ui://court'}}} for n in range(10)],'nextCursor':'native-page-2','_meta':{'page':'preserved'}}
+            if method=='resources/read':return {'contents':[{'uri':params['uri'],'mimeType':'text/html','text':'<main>Native</main>','annotations':{'audience':['user']},'_meta':{'ui':{'csp':{'connectDomains':['https://example.invalid']}}}}],'_meta':{'native':'resource-result'}}
+            if method=='resources/templates/list':return {'resourceTemplates':[{'uriTemplate':'court://record/{id}','name':'Record','_meta':{'native':True}}]}
+            if method=='prompts/list':return {'prompts':[{'name':'court-prompt-'+str(n),'arguments':[{'name':'topic','required':True}],'_meta':{'native':True}} for n in range(2)],'nextCursor':'prompt-next','_meta':{'page':'native'}}
+            if method=='prompts/get':return {'description':'Native Family prompt','messages':[{'role':'user','content':{'type':'resource','resource':{'uri':'court://guide','mimeType':'text/markdown','text':'Original'}}}],'_meta':{'arguments':params.get('arguments'),'native':True}}
             return {}
         self.patcher=patch.object(app,'mcp',side_effect=fake);self.patcher.start()
         self.client=httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app),base_url='https://mcp.mitechconsult.com')
@@ -73,7 +78,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         names={t['name'] for t in r.json()['tools']}
         self.assertIn('n8n-write',names);self.assertIn('admin-write',names)
         self.assertIn('think--thinking-first-principles',names)
-        self.assertEqual(len(r.json()['coverage']),7)
+        self.assertEqual(len(r.json()['coverage']),len(domains.DOMAINS))
     async def test_marketplace_cannot_modify_selection_without_csrf(self):
         self.user()
         r=await self.client.post(self.prefix+'/api/domains',json={'domains':['n8n']})
@@ -113,5 +118,151 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(normalize(value),value)
         projected=domains.pack({'access_token':'fake'}, {'content':[{'type':'text','text':'{"error":"missing"}'}],'isError':True})
         self.assertTrue(projected['isError']);self.assertEqual(projected['structuredContent']['error'],'missing')
+
+    async def test_court_card_route_and_initialize_use_existing_server(self):
+        """Verify the existing hosted Family identity, selectable card and mobile URLs."""
+        card=next(card for card in domains.domain_cards() if card['id']=='court')
+        self.assertEqual(card['mcp_url'],domains.BASE+'/court/mcp')
+        self.assertEqual(card['native_tools'],31)
+        self.assertEqual(card['native_resources'],10)
+        self.assertEqual(card['native_prompts'],2)
+        self.assertEqual(card['mobile_url'],'https://family-court.tilapia-skilift.ts.net/')
+        self.assertEqual(card['public_url'],'https://family-court.int.mitechconsult.com/')
+        response=await self.rpc('/court/mcp','initialize')
+        self.assertEqual(response.json()['result']['capabilities']['prompts'],{})
+        self.assertTrue(self.calls[-1][2].endswith('/servers/0b85f64905be468ba477d75cb2a80323/mcp'))
+        anonymous=await self.client.post('/court/mcp',json={'method':'initialize','id':1})
+        self.assertEqual(anonymous.status_code,401)
+        self.assertIn('/.well-known/oauth-protected-resource/court/mcp',anonymous.headers['www-authenticate'])
+        metadata=await self.client.get('/.well-known/oauth-protected-resource/court/mcp')
+        self.assertEqual(metadata.json()['resource'],card['mcp_url'])
+
+    async def test_court_uses_host_audience_authorization_hooks_when_installed(self):
+        """Bind caller exchange and protected-resource metadata to the selected audience."""
+        from unittest.mock import AsyncMock
+        exchange=AsyncMock(return_value='synthetic-owner')
+        with patch.object(app,'gateway_access_token',exchange,create=True):
+            response=await self.rpc('/court/mcp','tools/list')
+        self.assertEqual(response.status_code,200)
+        exchange.assert_awaited_once_with('court','synthetic-owner')
+        issuer=domains.BASE+'/court'
+        with patch.object(app,'gateway_authorization_servers',return_value=[issuer],create=True) as resolve:
+            response=await self.client.get('/.well-known/oauth-protected-resource/court/mcp')
+        self.assertEqual(response.json()['authorization_servers'],[issuer])
+        resolve.assert_called_once_with('court')
+
+    async def test_court_resources_preserve_native_metadata_and_pagination(self):
+        """Retain ten native descriptors, envelope metadata and opaque native cursors."""
+        response=await self.rpc('/court/mcp','resources/list',{'_meta':{'request':'kept'}})
+        result=response.json()['result']
+        self.assertEqual(result['_meta'],{'page':'preserved'})
+        self.assertEqual(result['nextCursor'],'native-page-2')
+        self.assertEqual(result['resources'][0],{'uri':'court://native/0','name':'Native 0','annotations':{'audience':['assistant']},'_meta':{'ui':{'resourceUri':'ui://court'}}})
+        uris={entry['uri'] for entry in result['resources']}
+        self.assertIn('skill://court',uris)
+        self.assertIn('family://manifest.json',uris)
+        self.assertIn('family://skills/family-court-toolkit/SKILL.md',uris)
+        next_params={'cursor':result['nextCursor'],'_meta':{'request':'kept'}}
+        second=await self.rpc('/court/mcp','resources/list',next_params)
+        self.assertEqual(len(second.json()['result']['resources']),10)
+        self.assertEqual(self.calls[-1][1],next_params)
+
+    async def test_court_native_resource_reads_and_templates_are_unflattened(self):
+        """Forward exact read/template params and preserve UI/resource metadata."""
+        params={'uri':'ui://family-console','_meta':{'keep':'request'}}
+        response=await self.rpc('/court/mcp','resources/read',params)
+        result=response.json()['result']
+        self.assertEqual(self.calls[-1][1],params)
+        self.assertEqual(result['_meta'],{'native':'resource-result'})
+        self.assertEqual(result['contents'][0]['mimeType'],'text/html')
+        self.assertEqual(result['contents'][0]['annotations'],{'audience':['user']})
+        self.assertEqual(result['contents'][0]['_meta']['ui']['csp']['connectDomains'],['https://example.invalid'])
+        templates=await self.rpc('/court/mcp','resources/templates/list',{'cursor':'templates-next'})
+        self.assertTrue(templates.json()['result']['resourceTemplates'][0]['_meta']['native'])
+        self.assertEqual(self.calls[-1][1],{'cursor':'templates-next'})
+
+    async def test_court_native_prompts_keep_arguments_messages_and_metadata(self):
+        """Forward both native prompts and exact prompt arguments without projection."""
+        response=await self.rpc('/court/mcp','prompts/list',{'cursor':'p1'})
+        result=response.json()['result']
+        self.assertEqual(len(result['prompts']),2)
+        self.assertEqual(result['nextCursor'],'prompt-next')
+        self.assertEqual(result['_meta'],{'page':'native'})
+        params={'name':'court-prompt-0','arguments':{'topic':'unchanged'},'_meta':{'request':'preserved'}}
+        response=await self.rpc('/court/mcp','prompts/get',params)
+        result=response.json()['result']
+        self.assertEqual(self.calls[-1][1],params)
+        self.assertEqual(result['_meta']['arguments'],{'topic':'unchanged'})
+        self.assertEqual(result['messages'][0]['content']['type'],'resource')
+        self.assertEqual(result['messages'][0]['content']['resource']['text'],'Original')
+        denied=await self.rpc('/n8n/mcp','prompts/get',params)
+        self.assertEqual(denied.json()['error']['code'],-32601)
+
+    async def test_court_discovery_exposes_mobile_and_preserves_inspection(self):
+        """Return mobile discovery links and retain native schemas for explicit selection."""
+        response=await self.rpc('/court/mcp','tools/call',{'name':'discover','arguments':{'query':'read'}})
+        self.assertEqual(response.json()['result']['structuredContent']['mobile_url'],domains.DOMAINS['court']['mobile_url'])
+        response=await self.rpc('/court/mcp','tools/call',{'name':'inspect','arguments':{'name':'court-read'}})
+        self.assertIn('inputSchema',response.json()['result']['structuredContent'])
+        response=await self.rpc('/court/mcp','tools/call',{'name':'read','arguments':{'name':'court-read'}})
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(self.calls[-1][2].endswith('/servers/0b85f64905be468ba477d75cb2a80323/mcp'))
+
+    async def test_packaged_family_sources_and_native_errors_fail_closed(self):
+        """Read only manifest-listed source units and retain native read failures."""
+        response=await self.rpc('/court/mcp','resources/read',{'uri':'family://skills/family-court-toolkit/SKILL.md'})
+        self.assertEqual(response.json()['result']['contents'][0]['text'],domains.family_asset('skills/family-court-toolkit/SKILL.md').decode('utf-8'))
+        hub=await self.rpc('/mcp','resources/read',{'uri':'family://skills/family-court-toolkit/SKILL.md'})
+        self.assertEqual(hub.json()['result'],response.json()['result'])
+        blocked=await self.rpc('/court/mcp','resources/read',{'uri':'family://../../app.py'})
+        self.assertEqual(blocked.status_code,404)
+        blocked=await self.rpc('/n8n/mcp','resources/read',{'uri':'family://manifest.json'})
+        self.assertEqual(blocked.status_code,404)
+        async def failed(value,method,params=None,endpoint=None):
+            """Return authorization ping but fail native resource reads deterministically."""
+            if method=='ping':return {}
+            raise app.HTTPException(503,'Native unavailable')
+        with patch.object(app,'mcp',side_effect=failed):
+            response=await self.rpc('/court/mcp','resources/list')
+        self.assertEqual(response.status_code,503)
+
+    def test_family_package_preserves_source_units_hashes_and_legacy_aliases(self):
+        """Compare every exported source byte/hash and legacy alias with its manifest."""
+        import hashlib
+        self.assertEqual(domains.FAMILY_MANIFEST['counts'],{'skill':36,'command':7,'agent':9,'resource':178})
+        with zipfile.ZipFile(io.BytesIO(domains.package_bytes(['court']))) as bundle:
+            self.assertEqual(json.loads(bundle.read('propria/mcp.json'))['mcpServers'],{'court':{'type':'streamable-http','url':domains.BASE+'/court/mcp'}})
+            manifest=json.loads(bundle.read('propria/family-library-manifest.json'))
+            for entry in manifest['files']:
+                raw=bundle.read('propria/'+entry['path'])
+                self.assertEqual(hashlib.sha256(raw).hexdigest(),entry['sha256'])
+                self.assertEqual(len(raw),entry['bytes'])
+            aliases=json.loads(bundle.read('propria/family-compatibility-aliases.json'))
+            self.assertGreaterEqual(len(aliases),35)
+            for alias in aliases:self.assertEqual(bundle.read('propria/'+alias['path']),bundle.read('propria/'+alias['source']))
+            self.assertEqual(len(bundle.namelist()),len(set(bundle.namelist())))
+            self.assertFalse(any('/mcp-app/' in path or '/custody-guide/draft/' in path or path.endswith('.env') or path.endswith('case.json') for path in bundle.namelist()))
+        with zipfile.ZipFile(io.BytesIO(domains.package_bytes(['n8n']))) as bundle:
+            self.assertNotIn('propria/family-library-manifest.json',bundle.namelist())
+
+    def test_altered_family_source_is_rejected_before_delivery(self):
+        """Reject a copied source with a mismatched hash before resource/export delivery."""
+        entry={**domains.FAMILY_MANIFEST['files'][0],'sha256':'0'*64}
+        with patch.object(domains,'FAMILY_MANIFEST',{'files':[entry]}):
+            with self.assertRaises(app.HTTPException) as raised:domains.family_asset(entry['path'])
+        self.assertEqual(raised.exception.status_code,503)
+
+    async def test_platform_family_presentation_filter_is_deferred_and_reversible(self):
+        """Keep platform tools until acceptance and filter only presentation when enabled."""
+        self.assertFalse(domains.DOMAINS['platform']['presentation_filter']['enabled'])
+        async def combined(value,method,params=None,endpoint=None):
+            """Return a mixed registered catalog without modifying any upstream binding."""
+            return {'tools':[{'name':'platform-read'},{'name':'family-court-case-query'}]}
+        with patch.object(app,'mcp',side_effect=combined):
+            all_tools=await domains.native_tools({'access_token':'test'},'platform')
+            self.assertEqual(len(all_tools),2)
+            with patch.dict(domains.DOMAINS['platform']['presentation_filter'],{'enabled':True}):
+                filtered=await domains.native_tools({'access_token':'test'},'platform')
+            self.assertEqual([tool['name'] for tool in filtered],['platform-read'])
 
 if __name__=='__main__':unittest.main()

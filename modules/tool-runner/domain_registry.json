@@ -40,12 +40,31 @@
       "availability": "registered"
     },
     "platform": {
-      "name": "Propria platform, case and family-court tools",
+      "name": "Propria platform and case tools",
       "server_id": "dceeccf982dc45c39a5cd6fae8dc5dc7",
       "path": "/platform/mcp",
       "native_count": 44,
       "resource_root": "platform",
-      "availability": "registered"
+      "availability": "registered",
+      "presentation_filter": {
+        "enabled": false,
+        "exclude_prefixes": ["family-court-"],
+        "activation_requires": "Authenticated court route resource/prompt and tool readback"
+      }
+    },
+    "court": {
+      "name": "Family Court",
+      "server_id": "0b85f64905be468ba477d75cb2a80323",
+      "path": "/court/mcp",
+      "native_count": 31,
+      "native_resources": 10,
+      "native_prompts": 2,
+      "resource_root": "family-library",
+      "availability": "registered",
+      "mobile_url": "https://family-court.tilapia-skilift.ts.net/",
+      "public_url": "https://family-court.int.mitechconsult.com/",
+      "native_resources_enabled": true,
+      "native_prompts_enabled": true
     },
     "think": {
       "name": "Individual Think methods, workflows and router",

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Michigan Family Court Guide"
+  short_description: "Verified Michigan family-court workflow"
+  default_prompt: "Use $michigan-family-court-guide to explain this Michigan family-court issue with verified sources."

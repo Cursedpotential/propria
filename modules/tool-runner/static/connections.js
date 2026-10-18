@@ -34,7 +34,11 @@ async function showConnections(){
       const state=document.createElement('p');state.className='muted';state.textContent='Catalog state: '+item.state+' (not an invocation test)';
       const url=document.createElement('code');url.textContent=item.mcp_url;
       const button=document.createElement('button');button.type='button';button.textContent='Copy domain URL';button.onclick=()=>copy(item.mcp_url);
-      card.append(label,count,state,url,button);grid.append(card);
+      card.append(label,count,state,url,button);
+      for(const [key,title] of [['mobile_url','Open mobile case view'],['public_url','Open public case view']]){
+        if(item[key]){const link=document.createElement('a');link.href=item[key];link.textContent=title;link.target='_blank';link.rel='noopener noreferrer';card.append(link);}
+      }
+      grid.append(card);
     }
     panel.append(grid);status.textContent='Select the domains to include. The All tools surface remains unfiltered.';
   }catch(e){status.textContent=e.message;}
