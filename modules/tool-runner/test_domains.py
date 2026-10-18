@@ -253,17 +253,17 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(app.HTTPException) as raised:domains.family_asset(entry['path'])
         self.assertEqual(raised.exception.status_code,503)
 
-    async def test_platform_family_presentation_filter_is_deferred_and_reversible(self):
-        """Keep platform tools until acceptance and filter only presentation when enabled."""
-        self.assertFalse(domains.DOMAINS['platform']['presentation_filter']['enabled'])
+    async def test_platform_family_presentation_filter_is_separate_and_reversible(self):
+        """Keep verified Family tools in Court and preserve the reversible presentation switch."""
+        self.assertTrue(domains.DOMAINS['platform']['presentation_filter']['enabled'])
         async def combined(value,method,params=None,endpoint=None):
             """Return a mixed registered catalog without modifying any upstream binding."""
             return {'tools':[{'name':'platform-read'},{'name':'family-court-case-query'}]}
         with patch.object(app,'mcp',side_effect=combined):
-            all_tools=await domains.native_tools({'access_token':'test'},'platform')
-            self.assertEqual(len(all_tools),2)
-            with patch.dict(domains.DOMAINS['platform']['presentation_filter'],{'enabled':True}):
-                filtered=await domains.native_tools({'access_token':'test'},'platform')
+            filtered=await domains.native_tools({'access_token':'test'},'platform')
             self.assertEqual([tool['name'] for tool in filtered],['platform-read'])
+            with patch.dict(domains.DOMAINS['platform']['presentation_filter'],{'enabled':False}):
+                all_tools=await domains.native_tools({'access_token':'test'},'platform')
+            self.assertEqual(len(all_tools),2)
 
 if __name__=='__main__':unittest.main()
