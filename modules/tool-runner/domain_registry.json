@@ -47,7 +47,7 @@
       "resource_root": "platform",
       "availability": "registered",
       "presentation_filter": {
-        "enabled": false,
+        "enabled": true,
         "exclude_prefixes": ["family-court-"],
         "activation_requires": "Authenticated court route resource/prompt and tool readback"
       }

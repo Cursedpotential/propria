@@ -43,11 +43,11 @@ The mobile and public case links are the existing application:
 - <https://family-court.tilapia-skilift.ts.net/>
 - <https://family-court.int.mitechconsult.com/>
 
-The registry includes an **inactive** presentation-only Family prefix filter for
-the platform domain. Enable it only after authenticated deployed Family route,
-native resource/prompt and tool readback. This changes presentation only; it does
-not mutate ContextForge registration. Existing platform tools remain accessible
-until that acceptance step.
+The registry enables a presentation-only Family prefix filter for the platform
+domain after authenticated deployed Family route, native resource/prompt and
+tool readback on 2026-10-18. Family tools belong to the separate Court domain;
+the full human catalog retains them there. This changes presentation only and
+does not mutate ContextForge registration or its compatibility endpoints.
 
 Container integration must copy `family-library/` and override the existing
 Docker `*.md` exclusion for `family-library/**/*.md`. Parent integration owns
