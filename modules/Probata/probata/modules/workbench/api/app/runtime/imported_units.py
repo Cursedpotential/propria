@@ -2,14 +2,16 @@
 
 Input scope is an existing Imported ID, not a caller-selected case or table.
 No parsing, persistence, embedding, promotion or schema mutation occurs here.
-Byline: ChatGPT, 2026-10-17.
+Byline: ChatGPT, 2026-10-17; updated 2026-10-18 for original attachments.
 """
 from typing import Annotated
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Path, Query
-from app.service import imported, imported_units as service
+from app.service import imported, imported_units as service, imported_unit_assets
+from app.runtime.imported_unit_assets import router as assets_router
 
 router = APIRouter(tags=["imported-units"])
+router.include_router(assets_router)
 SourceID = Annotated[str, Path(min_length=1, max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 ScopedID = Annotated[str | None, Query(max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 
@@ -32,14 +34,15 @@ async def messages(source_id: SourceID, thread_id: ScopedID = None, member_id: S
                    q: Annotated[str, Query(max_length=200)] = "",
                    cursor: Annotated[str | None, Query(max_length=1024)] = None,
                    limit: Annotated[int, Query(ge=1, le=100)] = 50):
-    """Search before paging across all members in the resolved normalized unit.
+    """Search the normalized unit and attach lineage-backed media to the resulting page.
 
-    Inputs: source/member/thread, literal text and keyset cursor. Output: stored PG
-    messages and provenance. SELECT only, distinct from global index search.
+    Inputs: source/member/thread, literal text and cursor. Output: PG messages with
+    their retained attachments. SELECT only; never requires global index retrieval.
     """
     try:
-        return await service.messages(source_id, thread_id=thread_id, member_id=member_id,
-                                      q=q.strip(), cursor=cursor, limit=limit)
+        result = await service.messages(source_id, thread_id=thread_id, member_id=member_id,
+                                        q=q.strip(), cursor=cursor, limit=limit)
+        return await imported_unit_assets.attach_to_page(source_id, result)
     except imported.ImportedError as error:
         raise HTTPException(error.status, error.message) from None
 

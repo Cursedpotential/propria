@@ -1,6 +1,5 @@
-// Unit-centered reading replaces the isolated-file layout after a source is selected.
-// Reuses the existing SBV reader and extraction controls; no new storage authority.
-// Byline: ChatGPT, 2026-10-17.
+// Unit-centered reading reuses SBV and original-file viewers, without a new store.
+// Byline: ChatGPT, 2026-10-17; original-file and attachment integration 2026-10-18.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -12,6 +11,8 @@ import { Empty, ErrorBox, Loading } from "@/components/mobile/mobile-ui";
 import { formatDate } from "@/components/mobile/mobile-format";
 import { ReadContext } from "@/components/read/read-context";
 import { UnitInspector } from "@/components/read/unit-inspector";
+import { UnitMessageAssets } from "@/components/read/unit-asset-preview";
+import { UnitOriginalFiles, UnitAttachmentGallery } from "@/components/read/unit-assets-panel";
 import { readHref } from "@/components/read/read-location";
 import { MessageBubble } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
@@ -21,16 +22,17 @@ import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AppLink } from "@/lib/router-compat";
 import type { UnitMessage } from "@/lib/unit-workspace-types";
 
-type Representation = "reader" | "records" | "extractions" | "history";
+type Representation = "reader" | "records" | "media" | "extractions" | "history";
 const VIEWS: Array<{ id: Representation; label: string }> = [
   { id: "reader", label: "Conversation" }, { id: "records", label: "PostgreSQL records" },
+  { id: "media", label: "Media & files" },
   { id: "extractions", label: "Extraction results" }, { id: "history", label: "Source versions" },
 ];
 
-/** Read a complete registered unit with one scope and a selection-linked inspector.
- * Inputs: source/thread IDs and shareable route state. Output: SBV messages, PG rows,
- * member navigation and real existing extraction/review tools. Effects: paged GETs
- * and explicit user actions; opening a view never imports, projects or promotes data.
+/** Read a selected unit with coordinated message, original-file and metadata views.
+ * Inputs: source/thread IDs and shareable route state. Output: SBV messages with
+ * inline media, originals, PG records and existing review tools. Effects: paged
+ * reads and explicit user actions; merely viewing never imports or promotes data.
  */
 export function UnitWorkspace({ sourceId, threadId, params }: {
   sourceId: string; threadId: string | null; params: URLSearchParams;
@@ -39,6 +41,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
   const mode = useOperatingMode();
   const memberId = params.get("unit_member");
   const appliedQuery = params.get("unit_q") ?? "";
+  const folder = params.get("unit_folder") ?? "";
   const selectedId = params.get("around");
   const view = VIEWS.find((item) => item.id === params.get("unit_view"))?.id ?? "reader";
   const [extractThread, setExtractThread] = useState<string | null>(null);
@@ -49,9 +52,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
   const messages = useInfiniteQuery({
     queryKey: ["unit-messages", sourceId, threadId, memberId, appliedQuery, unit.data?.generation_signature],
     queryFn: async ({ pageParam, signal }) => {
-      const result = await importedApi.unitMessages(sourceId, {
-        threadId, memberId, q: appliedQuery, cursor: pageParam,
-      }, signal);
+      const result = await importedApi.unitMessages(sourceId, { threadId, memberId, q: appliedQuery, cursor: pageParam }, signal);
       if (result.generation_signature !== unit.data?.generation_signature) {
         throw new Error("The unit generation changed. Refresh the unit before reading more records.");
       }
@@ -86,7 +87,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <AppLink className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" href={readHref(effectiveParams, {
-          source: null, thread: null, around: null, unit_member: null, unit_q: null, unit_view: null,
+          source: null, thread: null, around: null, unit_member: null, unit_q: null, unit_view: null, unit_folder: null,
         })}><ArrowLeft className="size-3.5" /> Back to library</AppLink>
         <h1 className="mt-2 flex items-center gap-2 text-lg font-semibold"><Layers className="size-5 text-primary" />
           {detail.members[0]?.source.format === "Facebook" ? "Messaging workspace" : "Source workspace"}
@@ -97,38 +98,42 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
     </header>
 
     <div className="grid items-start gap-4 lg:grid-cols-[12.5rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)_21rem]">
-      <nav className="min-w-0 rounded-lg border bg-card" aria-label="Unit members">
-        <div className="border-b p-3"><h2 className="text-xs font-semibold">Source unit</h2>
-          <p className="mt-1 text-[11px] text-muted-foreground">{detail.membership_basis === "registered_facebook_folder" ? "Facebook conversation folder" : "Recorded export"}</p>
+      <nav className="min-w-0 space-y-3" aria-label="Unit members">
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="border-b p-3"><h2 className="text-xs font-semibold">Normalized conversation parts</h2>
+            <p className="mt-1 text-[11px] text-muted-foreground">{detail.membership_basis === "registered_facebook_folder" ? "Facebook conversation folder" : "Recorded export"}</p>
+          </div>
+          <div className="flex gap-1 overflow-x-auto p-2 lg:max-h-[38dvh] lg:flex-col lg:overflow-y-auto">
+            <button type="button" aria-pressed={!memberId} className={`shrink-0 rounded px-3 py-2 text-left text-xs ${!memberId ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
+              onClick={() => show({ unit_member: null })}>All registered parts</button>
+            {detail.members.map((item) => <button key={item.source.id} type="button" aria-pressed={memberId === item.source.id}
+              className={`shrink-0 rounded p-2 text-left text-xs ${memberId === item.source.id ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
+              onClick={() => show({ unit_member: item.source.id })}>
+              <span className="flex items-center gap-2"><FileJson className="size-4 shrink-0 text-muted-foreground" /><span className="break-all">{item.source.file_name}</span></span>
+              <span className="mt-1 block pl-6 text-[10px] text-muted-foreground">{item.messages.toLocaleString()} messages</span>
+            </button>)}
+          </div>
+          {detail.membership_basis !== "registered_facebook_folder" && detail.extraction_targets.length > 1 ? <label className="block border-t p-3 text-xs">
+            Conversation
+            <select aria-label="Conversation within this unit" className="mt-2 w-full rounded border bg-background p-2" value={threadId ?? ""}
+              onChange={(event) => show({ thread: event.target.value || null })}>
+              <option value="">All conversations in unit</option>
+              {detail.extraction_targets.map((target) => <option key={target.thread_id} value={target.thread_id}>{target.label}</option>)}
+            </select>
+          </label> : null}
+          <details className="border-t p-3 text-[11px] text-muted-foreground"><summary className="cursor-pointer">Normalized coverage</summary>
+            <p className="mt-2">{detail.coverage}</p><p className="mt-2">Original files are listed separately below, including files without normalized records.</p>
+          </details>
         </div>
-        <div className="flex gap-1 overflow-x-auto p-2 lg:max-h-[65dvh] lg:flex-col lg:overflow-y-auto">
-          <button type="button" aria-pressed={!memberId} className={`shrink-0 rounded px-3 py-2 text-left text-xs ${!memberId ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
-            onClick={() => show({ unit_member: null })}>All registered parts</button>
-          {detail.members.map((item) => <button key={item.source.id} type="button" aria-pressed={memberId === item.source.id}
-            className={`shrink-0 rounded p-2 text-left text-xs ${memberId === item.source.id ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
-            onClick={() => show({ unit_member: item.source.id })}>
-            <span className="flex items-center gap-2"><FileJson className="size-4 shrink-0 text-muted-foreground" /><span className="break-all">{item.source.file_name}</span></span>
-            <span className="mt-1 block pl-6 text-[10px] text-muted-foreground">{item.messages.toLocaleString()} messages</span>
-          </button>)}
-        </div>
-        {detail.membership_basis !== "registered_facebook_folder" && detail.extraction_targets.length > 1 ? <label className="block border-t p-3 text-xs">
-          Conversation
-          <select aria-label="Conversation within this unit" className="mt-2 w-full rounded border bg-background p-2" value={threadId ?? ""}
-            onChange={(event) => show({ thread: event.target.value || null })}>
-            <option value="">All conversations in unit</option>
-            {detail.extraction_targets.map((target) => <option key={target.thread_id} value={target.thread_id}>{target.label}</option>)}
-          </select>
-        </label> : null}
-        <details className="border-t p-3 text-[11px] text-muted-foreground"><summary className="cursor-pointer">Membership coverage</summary>
-          <p className="mt-2">{detail.coverage}</p><p className="mt-2">Folder association does not establish duplicate identity or an owner-designated atomic preservation unit.</p>
-        </details>
+        {view !== "media" ? <UnitOriginalFiles sourceId={sourceId} folder={folder} onFolder={(next) => show({ unit_folder: next || null })} compact />
+          : <p className="px-2 text-[11px] text-muted-foreground">Original folders and media are open in the working area. Your unit and message selection are retained.</p>}
       </nav>
 
       <section className="min-w-0 overflow-hidden rounded-lg border bg-card" aria-label="Selected unit content">
         <form className="flex items-center gap-2 border-b p-3" role="search" onSubmit={(event) => {
           event.preventDefault();
           const query = String(new FormData(event.currentTarget).get("unit_search") ?? "").trim();
-          show({ unit_q: query || null });
+          show({ unit_q: query || null, unit_view: null });
         }}>
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Input key={appliedQuery} name="unit_search" type="search" defaultValue={appliedQuery} maxLength={200}
@@ -141,19 +146,19 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
             className={`shrink-0 border-b-2 px-3 py-2 text-xs ${view === item.id ? "border-primary font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"}`}
             onClick={() => show({ unit_view: item.id === "reader" ? null : item.id })}>{item.label}</button>)}
         </div>
-        <div className="max-h-[68dvh] min-h-80 overflow-auto" aria-live="polite">
-          {messages.isPending ? <Loading /> : null}
-          {messages.isError ? <ErrorBox error={messages.error} onRetry={() => { void unit.refetch(); void messages.refetch(); }} /> : null}
+        <div className="max-h-[68dvh] min-h-80 overflow-auto">
+          {(view === "reader" || view === "records") && messages.isPending ? <Loading /> : null}
+          {(view === "reader" || view === "records") && messages.isError ? <ErrorBox error={messages.error} onRetry={() => { void unit.refetch(); void messages.refetch(); }} /> : null}
           {view === "reader" ? <div className="space-y-3 p-4" aria-label="Messages across the unit">
             {rows.map((message, index) => {
               const row = toMessageRow(message, message.attribution?.record_ordinal ?? index);
               row.direction = message.attribution?.direction === "sent" ? "out" : message.attribution?.direction === "received" ? "in" : "unknown";
               return <article key={message.id} className="group" id={`unit-message-${message.id}`}>
                 {index === 0 || formatDate(message.at) !== formatDate(rows[index - 1].at) ? <p className="py-2 text-center text-[11px] text-muted-foreground">{formatDate(message.at)}</p> : null}
-                <MessageBubble row={row} previewHandle={message.attribution?.preview_handle ?? ""} mode={mode} showSenderLabel highlighted={message.id === selectedId} />
+                <MessageBubble row={row} previewHandle={message.attribution?.preview_handle ?? ""} mode={mode} showSenderLabel highlighted={message.id === selectedId}
+                  attachmentsContent={<UnitMessageAssets items={message.attachment_items} count={message.attachments} status={message.attachment_read_status} />} />
                 <div className={`mt-1 flex items-center gap-2 text-[10px] text-muted-foreground ${message.outgoing ? "justify-end" : ""}`}>
                   <span>{message.source.file_name}</span><button className="rounded px-1 py-1 underline underline-offset-2 focus-visible:ring-2" onClick={() => openMessage(message)}>Inspect record</button>
-                  {message.attachments > 0 ? <span>{message.attachments} attachment references · open record for retained fields</span> : null}
                 </div>
               </article>;
             })}
@@ -166,6 +171,11 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
               <span className="mt-1 block break-words text-xs">{message.body.slice(0, 220) || "Record without text"}</span>
               <span className="mt-2 block break-all font-mono text-[10px] text-muted-foreground">{message.source.file_name} · #{message.attribution?.record_ordinal} · {message.id}</span>
             </button>)}
+          </div> : null}
+          {view === "media" ? <div className="space-y-4 p-3">
+            <UnitAttachmentGallery sourceId={sourceId} threadId={threadId} memberId={memberId} generation={detail.generation_signature}
+              onRecord={(id) => show({ around: id })} />
+            <UnitOriginalFiles sourceId={sourceId} folder={folder} onFolder={(next) => show({ unit_folder: next || null })} />
           </div> : null}
           {view === "extractions" ? <div className="space-y-4 p-3">
             <p className="text-xs text-muted-foreground">Existing extraction controls apply to each recorded conversation below. They do not yet pin a whole-unit extraction to this viewing generation set.</p>
@@ -186,7 +196,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
               <MemberHistory sourceId={item.source.id} />
             </details>)}
           </div> : null}
-          {messages.hasNextPage && view !== "history" ? <div className="border-t p-3"><Button variant="outline" className="w-full" disabled={messages.isFetchingNextPage} onClick={() => void messages.fetchNextPage()}>{messages.isFetchingNextPage ? "Loading..." : appliedQuery ? "Load more matches" : "Load later messages"}</Button></div> : null}
+          {messages.hasNextPage && (view === "reader" || view === "records") ? <div className="border-t p-3"><Button variant="outline" className="w-full" disabled={messages.isFetchingNextPage} onClick={() => void messages.fetchNextPage()}>{messages.isFetchingNextPage ? "Loading..." : appliedQuery ? "Load more matches" : "Load later messages"}</Button></div> : null}
         </div>
       </section>
       <div className="lg:col-span-2 2xl:col-span-1"><UnitInspector unit={detail} message={selected} recordId={selectedId} /></div>
@@ -210,7 +220,6 @@ function MemberHistory({ sourceId }: { sourceId: string }) {
       {history.hasNextPage ? <Button className="mt-2" size="sm" variant="ghost" onClick={() => void history.fetchNextPage()}>More history</Button> : null}</> : null}
   </div>;
 }
-
 
 /** Fetch existing extracted outputs only when their target is expanded.
  * Inputs: exact native thread, label and route. Output: existing source-linked

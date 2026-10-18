@@ -53,7 +53,12 @@ function render(paramsText = "", queryResult = { data: unit }) {
     "@/components/mobile/mobile-format": { formatDate: (value) => value ?? "Unknown" },
     "@/components/read/read-context": { ReadContext: () => { throw Error("Unopened extraction results must not load"); } },
     "@/components/read/unit-inspector": { UnitInspector: ({ recordId }) => React.createElement("aside", { "data-record": recordId }, "Selection inspector") },
-    "@/components/sbv/message-bubble": { MessageBubble: ({ row }) => { bubbles.push(row); return React.createElement("p", { "data-sbv": true }, row.message.body); } },
+    "@/components/read/unit-asset-preview": { UnitMessageAssets: ({ count }) => React.createElement("span", null, `${count} attachment references`) },
+    "@/components/read/unit-assets-panel": {
+      UnitOriginalFiles: ({ folder }) => React.createElement("section", { "data-original-folder": folder }, "Original files including unimported parts"),
+      UnitAttachmentGallery: ({ memberId }) => React.createElement("section", { "data-media-member": memberId }, "All scoped attachment references"),
+    },
+    "@/components/sbv/message-bubble": { MessageBubble: ({ row, attachmentsContent }) => { bubbles.push(row); return React.createElement("div", { "data-sbv": true }, row.message.body, attachmentsContent); } },
     "@/components/ui/button": { Button: ({ variant, size, children, ...props }) => React.createElement("button", props, children) },
     "@/components/ui/input": { Input: (props) => React.createElement("input", props) },
     "@/lib/imported-client": { importedApi: { unitMessages: (...args) => { reads.push(args); return Promise.resolve({ items: [], generation_signature: "signature" }); } } },
@@ -74,6 +79,7 @@ test("selected unit uses all seven parts, SBV content and a selection inspector,
   assert.match(html, /data-record="record-1"/);
   assert.match(html, /&lt;script&gt;not markup&lt;\/script&gt;/);
   assert.match(html, /2 attachment references/);
+  assert.match(html, /Original files including unimported parts/);
   assert.doesNotMatch(html, /Super Index|Case Bible \/ Intake|Search content/);
   assert.equal(bubbles[0].direction, "unknown");
 });
@@ -89,6 +95,14 @@ test("search forwards exact unit/member scope and cursor to the server", async (
   assert.equal(result.reads[0][2], signal);
   assert.match(result.html, /Search selected member/);
   assert.equal(result.queries[0].queryKey.at(-1), "signature");
+});
+
+test("media representation keeps member, original folder and selected PG record", () => {
+  const { html } = render("unit_view=media&unit_member=source-3&unit_folder=photos%2F&around=record-1");
+  assert.match(html, /data-media-member="source-3"/);
+  assert.match(html, /data-original-folder="photos\/"/);
+  assert.match(html, /data-record="record-1"/);
+  assert.doesNotMatch(html, /Load later messages/);
 });
 
 test("unavailable unit reports the read failure, not a zero-count success", () => {

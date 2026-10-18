@@ -1,6 +1,7 @@
 // Source-backed unit read contracts. No browser-side membership or success inference.
-// Byline: ChatGPT, 2026-10-17.
+// Byline: ChatGPT, 2026-10-17; attachment readback added 2026-10-18.
 import type { ImportedMessage, ImportedSource } from "./imported-client";
+import type { UnitAsset } from "./unit-assets-client";
 
 export interface UnitVersion {
   source_version_id: string;
@@ -40,6 +41,8 @@ export interface ImportedUnit {
 export interface UnitMessage extends ImportedMessage {
   source: { id: string; file_name: string; source_key: string; export_key: string; thread_id: string };
   projection_kind: string | null;
+  attachment_items?: UnitAsset[];
+  attachment_read_status?: "available" | "unavailable" | "no_lineage_readback";
 }
 export interface UnitMessagePage {
   items: UnitMessage[];
