@@ -3,6 +3,7 @@
 Inputs: approved domain registry and hash-verified source readers. Outputs: compact
 discovery metadata and additive JSON catalogs. Effects: local source reads only.
 """
+import json
 import yaml
 
 
@@ -27,9 +28,9 @@ def entry_metadata(domain,config,base):
             'discovery-version':'2',
             'tool-exposure':config.get('tool_exposure','progressive'),
             'priority':config.get('priority','standard'),
-            'services':config.get('services',[]),
-            'keywords':config.get('keywords',[]),
-            'managed-applications':config.get('managed_applications',[])}
+            'services':json.dumps(config.get('services',[]),ensure_ascii=False),
+            'keywords':json.dumps(config.get('keywords',[]),ensure_ascii=False),
+            'managed-applications':json.dumps(config.get('managed_applications',[]),ensure_ascii=False)}
 
 
 def catalog(domain,config,base,family_manifest,read_family,think):

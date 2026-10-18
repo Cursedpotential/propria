@@ -23,6 +23,13 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data['metadata']['propria-domain'],domain)
             self.assertEqual(data['metadata']['mcp-endpoint'],domains.BASE+domains.DOMAINS[domain]['path'])
             self.assertEqual(data['metadata']['catalog-uri'],'catalog://'+domain)
+            self.assertTrue(all(isinstance(value,str) for value in data['metadata'].values()))
+            self.assertEqual(json.loads(data['metadata']['services']),domains.DOMAINS[domain].get('services',[]))
+        with zipfile.ZipFile(io.BytesIO(domains.package_bytes(list(domains.DOMAINS)))) as bundle:
+            for domain in domains.DOMAINS:
+                path='propria/skills/propria-'+domain+'/SKILL.md'
+                parsed=parse_frontmatter(bundle.read(path).decode())
+                self.assertEqual(parsed['name'],path.split('/')[-2])
         with zipfile.ZipFile(io.BytesIO(domains.package_bytes(['court']))) as bundle:
             plugin=json.loads(bundle.read('propria/plugin.json'))
             pointer=plugin['extensions']['com.mitechconsult.propria']['discoveryCatalogs']['court']

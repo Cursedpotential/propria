@@ -222,7 +222,7 @@ def package_bytes(selected):
         servers={d:{'type':'streamable-http','url':BASE+DOMAINS[d]['path']} for d in selected}
         z.writestr('propria/mcp.json',json.dumps({'$schema':'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json','mcpServers':servers},indent=2))
         for domain in selected:
-            z.writestr('propria/skills/'+domain+'/SKILL.md',skill(domain))
+            z.writestr('propria/skills/propria-'+domain+'/SKILL.md',skill(domain))
             z.writestr('propria/discovery/'+domain+'.json',json.dumps(discovery_catalog(domain),indent=2))
         z.writestr('propria/README.md','# Propria\n\nInstall this one package to configure the selected domain MCP servers.\nHuman runner: '+BASE+'/runner/\nSingle-URL alternative: '+BASE+'/mcp\nSeparate OAuth grants can still be required by the host. Package inclusion is not authorization.\n')
         if 'think' in selected:
