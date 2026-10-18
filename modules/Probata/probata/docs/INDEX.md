@@ -6,6 +6,9 @@
 > The old August "current live" paragraph, stale dirty-worktree claim, resolved
 > six-question review hold and superseded migration-status summary have been removed.
 > [Reconciliation sources and scope](../../../../docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md).
+>
+> _Record added: ChatGPT · GPT-6 Astra · 2026-10-18 — Portkey/LibreChat
+> model-exposure investigation and source repair; live verification remains pending._
 
 Read the latest scoped owner conversation and current Docstore decisions before a
 lane's packet. An accepted design does not prove implementation or deployment.
@@ -56,6 +59,7 @@ current live health, or a continuing hold without newer corroboration.
 
 | Record | Historical scope |
 |---|---|
+| [Portkey/LibreChat model-exposure repair](handoffs/HANDOFF-2026-10-18-portkey-librechat-model-exposure.md) | October 18 source diagnosis, account-specific selector repair and portal findings; deployment and authenticated model requests unverified |
 | [MASTER-TODO-2026-08-18.md](MASTER-TODO-2026-08-18.md) | August production-resume ledger |
 | [OWNER-REVIEW-2026-08-18-verified-todo-audit.md](OWNER-REVIEW-2026-08-18-verified-todo-audit.md) | August code/DB verification and gaps |
 | [Evidence Desk handoff](handoffs/HANDOFF-2026-08-18-evidence-operations-desk-mvp.md) | August MVP packet |

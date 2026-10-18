@@ -14,6 +14,24 @@
 # from container env into the header at request time (config file itself stays
 # secret-free).
 #
+# The startup wrapper preserves Platform (Portkey) for existing chats and adds
+# isolated manual provider/account endpoints from that same materialized tree.
+# It performs only GET /models through Portkey (4 concurrent, 5 seconds each,
+# 20 seconds overall), then starts the original production backend command.
+# Every catalog has fetch:false; Google listing uses the OpenAI models surface
+# temporarily while chat keeps the native google route. Provider-listed models
+# are not chat-proven; discovery failures visibly use '(configured list)' with
+# only original matching leaf IDs. Models banned by the owner stay excluded.
+# Four different Gemini credentials remain four accounts. Imported credentials
+# absent from PORTKEY_CHAT_CONFIG do not appear. Proxy routes appear only if
+# already materialized there; reserved devbox tools are not model proxies.
+# Runtime YAML in /tmp contains generated environment references only. Derived
+# credentials go only to the backend child environment and are never logged.
+# Rotate/edit materialized config in Coolify then redeploy to regenerate lists.
+# Malformed manual leaves are skipped with value-free ordinal diagnostics. Invalid
+# JSON/tree structure or bounds retain the baked auto config and start the backend;
+# PORTKEY_CHAT_CONFIG remains unchanged. Required Compose env gates still apply.
+#
 # MCP tools come straight from ContextForge virtual servers (tracked list in
 # deploy/docker/librechat/librechat.yaml), authenticated with CONTEXTFORGE_MCP_TOKEN.
 # That tracked, secret-free config is baked into the derived image, so a
@@ -37,6 +55,7 @@
 # Byline: Claude Code · Opus 5 · 2026-08-05 (digest pin + stale-comment corrections)
 # Byline: Codex · GPT-5.6-Sol · 2026-08-29 (tracked ContextForge/Portkey MCP config)
 # Byline: Claude Code · Fable 5.1 · 2026-09-26 (recreated as Coolify apps; MCP via ContextForge; fail-closed env; healthcheck)
+# Byline: ChatGPT · GPT-6.1-Sol · 2026-10-18 (manual account catalogs/startup contract)
 
 services:
   librechat:
