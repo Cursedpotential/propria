@@ -64,7 +64,15 @@ async def native_tools(value,domain):
     result=await HOST.mcp(value,'tools/list',endpoint=target(domain))
     presentation=DOMAINS[domain].get('presentation_filter',{})
     prefixes=tuple(presentation.get('exclude_prefixes',[])) if presentation.get('enabled') else ()
-    return [dict(t,_domain=domain) for t in result.get('tools',[]) if not t['name'].startswith(('octopoda-',)+prefixes)]
+    tools=[dict(t,_domain=domain) for t in result.get('tools',[]) if not t['name'].startswith(('octopoda-',)+prefixes)]
+    config=DOMAINS[domain]
+    for tool in tools:
+        if config.get('services'):
+            tool['_meta']={**tool.get('_meta',{}),'com.mitechconsult.propria':{
+                'domain':domain,'services':config['services'],
+                'keywords':config.get('keywords',[]),
+                'managed_applications':config.get('managed_applications',[])}}
+    return tools
 
 
 async def complete_catalog(value):
@@ -95,6 +103,8 @@ def domain_cards():
     """Return one concise domain entry each, not the full tool or resource definitions."""
     return [{'id':d,'name':v['name'],'mcp_url':BASE+v['path'],'native_tools':len(think_tools()) if d=='think' else v['native_count'],
              'state':v['availability'],'skills':d,'resources':True,
+             'description':v.get('description',v['name']),'services':v.get('services',[]),
+             'tool_exposure':v.get('tool_exposure','progressive'),'priority':v.get('priority','standard'),
              **{key:v[key] for key in ('mobile_url','public_url','native_resources','native_prompts') if key in v}}
             for d,v in DOMAINS.items()]
 
@@ -276,7 +286,45 @@ def interface(domain):
            summary_schema('execute','Execute a selected native operation; it may modify/delete data or deploy infrastructure. Inspect first and obtain user authorization.',{**choose,**common,'arguments':{'type':'object'},'confirmed':{'type':'boolean'},'request_id':{'type':'string','minLength':16,'maxLength':100}},required+['name','request_id','confirmed'],True),
            summary_schema('resource','Read domain guidance, native domain resources or a result/Think/source resource by exact URI.',{**choose,'uri':{'type':'string'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':12000}},required+['uri'])]
     if domain=='hub':tools.insert(0,summary_schema('domains','List domain connections and open the full human runner or marketplace.',{}))
+    context=DOMAINS.get(domain,{})
+    if context.get('description'):
+        for tool in tools:
+            tool['description']=context['description']+' '+tool['description']
+            tool['_meta']={'com.mitechconsult.propria':{
+                'domain':domain,'services':context.get('services',[]),
+                'keywords':context.get('keywords',[]),
+                'managed_applications':context.get('managed_applications',[])}}
     return tools
+
+
+async def exposed_tools(value,domain):
+    """Expose every authorized native tool for VIP domains, retaining existing helper calls.
+
+    Input: caller identity and operator-configured domain. Output: original native
+    schemas plus compatibility helpers. Effects: authorized catalog reads only.
+    """
+    helpers=interface(domain)
+    if DOMAINS.get(domain,{}).get('tool_exposure')!='full-native':return helpers
+    native=await native_tools(value,domain)
+    assert not ({t['name'] for t in native}&{t['name'] for t in helpers})
+    return native+helpers
+
+
+def claim_submission(value,request_id):
+    """Reserve one authorized mutation request without allowing blind replay.
+
+    Input: caller-bound request ID. Output: none. Effects: bounded in-memory replay
+    receipt only; tool execution occurs later and is never automatically retried.
+    """
+    if not isinstance(request_id,str) or not 16<=len(request_id)<=100:
+        raise HTTPException(422,'An explicit mutation request_id of 16-100 characters is required.')
+    now=time.time()
+    for key in list(SUBMISSIONS):
+        if SUBMISSIONS[key]<now:SUBMISSIONS.pop(key,None)
+    key=(owner_key(value),request_id)
+    if key in SUBMISSIONS:raise HTTPException(409,'This request was already submitted; it will not run again.')
+    if len(SUBMISSIONS)>=5000:raise HTTPException(429,'Submission receipt limit reached.')
+    SUBMISSIONS[key]=now+3600
 
 
 def owner_key(value):
@@ -374,9 +422,9 @@ async def progressive(request):
     data=await bounded_json(request)
     method=data.get('method');rid=data.get('id');params=data.get('params') or {}
     if method=='notifications/initialized':return Response(status_code=202)
-    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.1'},'instructions':'Use domains/discover, inspect only the selected tool, then read or execute. Human runner shows all tools directly. Never load all schemas by default. Octopoda is excluded. Preserve manual Think selections and full methodology.'}
+    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.1'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
     elif method=='ping':result={}
-    elif method=='tools/list':result={'tools':interface(domain)}
+    elif method=='tools/list':result={'tools':await exposed_tools(value,domain)}
     elif method=='resources/list':result=await list_domain_resources(value,domain,params)
     elif method=='resources/templates/list' and DOMAINS.get(domain,{}).get('native_resources_enabled'):
         result=await HOST.mcp(value,method,params,endpoint=target(domain))
@@ -385,6 +433,19 @@ async def progressive(request):
     elif method=='tools/call':
         action=params.get('name');args=params.get('arguments') or {}
         defined=next((t for t in interface(domain) if t['name']==action),None)
+        if not defined and DOMAINS.get(domain,{}).get('tool_exposure')=='full-native':
+            if rid is None:raise HTTPException(400,'Tool execution requires a JSON-RPC request ID.')
+            native=await native_tools(value,domain)
+            selected=next((tool for tool in native if tool['name']==action),None)
+            if not selected:raise HTTPException(404,'Tool unavailable in this domain.')
+            declared_read=(selected.get('annotations') or {}).get('readOnlyHint') is True
+            confirmation=(params.get('_meta') or {}).get('com.mitechconsult.propria',{})
+            if not declared_read:
+                if confirmation.get('confirmed') is not True:
+                    raise HTTPException(409,'Explicit authorization is required: use execute with confirmed=true and request_id, or supply those fields in tools/call _meta[com.mitechconsult.propria].')
+                claim_submission(value,confirmation.get('request_id'))
+            native_result=await invoke(value,domain,action,args,confirmed=not declared_read)
+            return JSONResponse({'jsonrpc':'2.0','id':rid,'result':native_result})
         if not defined:raise HTTPException(400,'Unknown discovery action.')
         try:Draft202012Validator(defined['inputSchema']).validate(args)
         except Exception:raise HTTPException(422,'Invalid discovery inputs.')
@@ -411,18 +472,12 @@ async def progressive(request):
             else:
                 q=args.get('query','');start=args.get('offset',0);size=args.get('limit',20)
                 matches,total=catalog_page(catalog,q,start,size)
-                output={'domain':chosen,'total':total,'processor':'duckdb','tools':[{'name':t['name'],'title':t.get('title',t['name']),'description':(t.get('description') or '').split('\n\n')[0][:240],'read_only':(t.get('annotations') or {}).get('readOnlyHint') is True} for t in matches],'next_offset':start+size if start+size<total else None}
+                output={'domain':chosen,'total':total,'processor':'duckdb','tools':[{'name':t['name'],'title':t.get('title',t['name']),'description':((DOMAINS[chosen].get('description','')+' ') if DOMAINS[chosen].get('services') else '')+(t.get('description') or '').split('\n\n')[0][:240],'services':DOMAINS[chosen].get('services',[]),'read_only':(t.get('annotations') or {}).get('readOnlyHint') is True} for t in matches],'next_offset':start+size if start+size<total else None}
                 if chosen=='court':output.update({key:DOMAINS[chosen][key] for key in ('mobile_url','public_url')})
         else:
             if rid is None:raise HTTPException(400,'Tool execution requires a JSON-RPC request ID.')
             if action=='execute':
-                now=time.time()
-                for k in list(SUBMISSIONS):
-                    if SUBMISSIONS[k]<now:SUBMISSIONS.pop(k,None)
-                key=(owner_key(value),args['request_id'])
-                if key in SUBMISSIONS:raise HTTPException(409,'This request was already submitted; it will not run again.')
-                if len(SUBMISSIONS)>=5000:raise HTTPException(429,'Submission receipt limit reached.')
-                SUBMISSIONS[key]=now+3600
+                claim_submission(value,args['request_id'])
             output=await invoke(value,chosen,args['name'],args.get('arguments',{}),action=='read',args.get('confirmed',False))
         result=pack(value,output)
     elif method=='resources/read':result=await read_domain_resource(value,domain,params)

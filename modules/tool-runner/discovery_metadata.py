@@ -24,7 +24,12 @@ def entry_metadata(domain,config,base):
     return {'propria-id':'propria.skill.'+domain,'propria-domain':domain,
             'mcp-server':domain,'mcp-endpoint':base+config['path'],
             'catalog-uri':'catalog://'+domain,'source-registry':'domain_registry.json',
-            'discovery-version':'1'}
+            'discovery-version':'2',
+            'tool-exposure':config.get('tool_exposure','progressive'),
+            'priority':config.get('priority','standard'),
+            'services':config.get('services',[]),
+            'keywords':config.get('keywords',[]),
+            'managed-applications':config.get('managed_applications',[])}
 
 
 def catalog(domain,config,base,family_manifest,read_family,think):
@@ -51,6 +56,9 @@ def catalog(domain,config,base,family_manifest,read_family,think):
             for item in think]
     return {'schema_version':1,'domain':domain,'name':config['name'],
             'mcp_endpoint':base+config['path'],'registered_server_id':config['server_id'],
+            'description':config.get('description',config['name']),
+            'services':config.get('services',[]),'keywords':config.get('keywords',[]),
+            'managed_applications':config.get('managed_applications',[]),
             'entry':entry_metadata(domain,config,base),'components':components,
             'source_scope':'preserved-family-library' if domain=='court' else
                 'preserved-think-library' if domain=='think' else 'domain-entry-only',
@@ -61,6 +69,6 @@ def catalog(domain,config,base,family_manifest,read_family,think):
 def frontmatter(domain,config,base):
     """Generate common skill front matter with explicit domain and catalog routing."""
     value={'name':'propria-'+domain,
-           'description':'Use the Propria '+config['name']+' connection. Discover the relevant native tool, inspect its inputs, and use the selected domain\'s skills and source references.',
+           'description':config.get('description','Use the Propria '+config['name']+' connection. Discover the relevant native tool, inspect its inputs, and use the selected domain\'s skills and source references.'),
            'metadata':entry_metadata(domain,config,base)}
     return '---\n'+yaml.safe_dump(value,sort_keys=False,allow_unicode=True)+'---\n'

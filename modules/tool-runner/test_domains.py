@@ -49,7 +49,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         for domain in domains.DOMAINS:
             r=await self.rpc('/'+domain+'/mcp','tools/list')
             self.assertEqual(r.status_code,200)
-            self.assertEqual(len(r.json()['result']['tools']),5)
+            self.assertEqual(len(r.json()['result']['tools']),7 if domain in {'court','docstore','search'} else 5)
         root=await self.rpc('/mcp','tools/list')
         self.assertEqual(len(root.json()['result']['tools']),6)
     async def test_discovery_is_bounded_and_schemas_are_on_demand(self):
@@ -265,5 +265,52 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             with patch.dict(domains.DOMAINS['platform']['presentation_filter'],{'enabled':False}):
                 all_tools=await domains.native_tools({'access_token':'test'},'platform')
             self.assertEqual(len(all_tools),2)
+
+    async def test_vip_native_tools_keep_schemas_results_and_domain_routing(self):
+        """Expose original VIP tools and forward their MCP results without projection."""
+        for domain in ['court','docstore','search']:
+            response=await self.rpc('/'+domain+'/mcp','tools/list')
+            tools=response.json()['result']['tools']
+            native=next(tool for tool in tools if tool['name']==domain+'-read')
+            self.assertEqual(native['inputSchema'],{'type':'object','properties':{},'additionalProperties':False})
+            self.assertIn(domain+'-write',{tool['name'] for tool in tools})
+            response=await self.rpc('/'+domain+'/mcp','tools/call',{'name':domain+'-read','arguments':{}})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json()['result'],{'content':[{'type':'text','text':json.dumps({'ok':True,'tool':domain+'-read'})}],'isError':False})
+            self.assertTrue(self.calls[-1][2].endswith('/servers/'+domains.DOMAINS[domain]['server_id']+'/mcp'))
+        response=await self.rpc('/court/mcp','tools/call',{'name':'docstore-read','arguments':{}})
+        self.assertEqual(response.status_code,404)
+
+    async def test_native_vip_writes_require_authorization_and_cannot_replay(self):
+        """Retain explicit mutation approval and caller-bound request replay protection."""
+        response=await self.rpc('/court/mcp','tools/call',{'name':'court-write','arguments':{}})
+        self.assertEqual(response.status_code,409)
+        self.assertFalse(any(method=='tools/call' for method,params,endpoint in self.calls))
+        params={'name':'court-write','arguments':{},'_meta':{'com.mitechconsult.propria':{'confirmed':True,'request_id':'native-confirmation-0001'}}}
+        response=await self.rpc('/court/mcp','tools/call',params)
+        self.assertEqual(response.status_code,200)
+        executed=sum(method=='tools/call' for method,params,endpoint in self.calls)
+        response=await self.rpc('/court/mcp','tools/call',params)
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(sum(method=='tools/call' for method,params,endpoint in self.calls),executed)
+        response=await self.rpc('/court/mcp','tools/call',{'name':'court-read','arguments':{'invalid':True}})
+        self.assertEqual(response.status_code,422)
+
+    async def test_admin_service_names_are_in_short_descriptions_and_search_metadata(self):
+        """Find hosted service names without claiming unregistered direct Tailscale controls."""
+        response=await self.rpc('/admin/mcp','tools/list')
+        for tool in response.json()['result']['tools']:
+            for service in ['Coolify','Docker','Tailscale']:self.assertIn(service,tool['description'])
+            self.assertTrue(tool['_meta']['com.mitechconsult.propria']['services'])
+        response=await self.rpc('/admin/mcp','tools/call',{'name':'discover','arguments':{'query':'Tailscale'}})
+        self.assertEqual(response.json()['result']['structuredContent']['total'],2)
+        self.assertIn('direct Tailscale API controls are not registered',json.dumps(response.json()))
+        from discovery_metadata import parse_frontmatter
+        skill=parse_frontmatter(domains.skill('admin'))
+        self.assertIn('Coolify',skill['description'])
+        self.assertIn('Tailscale',skill['description'])
+        self.assertTrue(skill['metadata']['managed-applications'])
+        self.assertEqual(next(card for card in domains.domain_cards() if card['id']=='court')['priority'],'vip')
+
 
 if __name__=='__main__':unittest.main()

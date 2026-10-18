@@ -13,7 +13,8 @@ def catalog_page(tools,query,offset,limit):
         sql="""SELECT value FROM json_each(CAST(? AS JSON))
           WHERE contains(lower(coalesce(json_extract_string(value,'$.name'),'') || ' ' ||
              coalesce(json_extract_string(value,'$.title'),'') || ' ' ||
-             coalesce(json_extract_string(value,'$.description'),'')), lower(?))"""
+             coalesce(json_extract_string(value,'$.description'),'') || ' ' ||
+             coalesce(CAST(json_extract(value,'$._meta') AS VARCHAR),'')), lower(?))"""
         total=db.execute('SELECT count(*) FROM ('+sql+')',[values,query]).fetchone()[0]
         rows=db.execute(sql+" ORDER BY json_extract_string(value,'$.name') LIMIT ? OFFSET ?",[values,query,limit,offset]).fetchall()
     return [json.loads(r[0]) for r in rows],total
