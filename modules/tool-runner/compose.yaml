@@ -12,9 +12,11 @@ services:
       OAUTH_BRIDGE_SIGNING_KEY: ${OAUTH_BRIDGE_SIGNING_KEY:?}
       OAUTH_BRIDGE_ENCRYPTION_KEY: ${OAUTH_BRIDGE_ENCRYPTION_KEY:?}
       OAUTH_BRIDGE_STATE_DIR: /data/oauth
+      FAMILY_PRIVATE_LIBRARY: /data/family-library
       MCP_URL: https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp
     volumes:
       - oauth-state:/data/oauth
+      - /var/lib/propria/mcp-family-assets:/data/family-library:ro
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)"]
       interval: 30s

@@ -3,7 +3,7 @@ Inputs: verified domain registry, caller OAuth identity and explicit tool select
 Outputs: scoped MCP metadata/results, source-backed Think instructions and plugin packages.
 Effects: only selected native tools execute; no retries, source mutation on discovery, or admin impersonation.
 """
-import asyncio,hashlib,io,json,secrets,time,zipfile
+import asyncio,hashlib,io,json,os,secrets,time,zipfile
 from pathlib import Path
 from urllib.parse import quote
 from jsonschema import Draft202012Validator
@@ -18,11 +18,13 @@ DOMAINS=CONFIG['domains']
 BASE=CONFIG.get('base_url','https://mcp.mitechconsult.com')
 LIBRARY=ROOT/'think-library'
 FAMILY_LIBRARY=ROOT/'family-library'
+FAMILY_PRIVATE_LIBRARY=Path(os.getenv('FAMILY_PRIVATE_LIBRARY','/data/family-library'))
 FAMILY_MANIFEST=json.loads((FAMILY_LIBRARY/'manifest.json').read_text(encoding='utf-8')) if (FAMILY_LIBRARY/'manifest.json').exists() else {'files':[]}
 THINK=json.loads((LIBRARY/'index.json').read_text(encoding='utf-8')) if (LIBRARY/'index.json').exists() else []
 RESULTS={}
 SUBMISSIONS={}
 from response_projection import catalog_page, normalize
+from discovery_metadata import catalog as source_catalog, frontmatter
 LIMIT=12000
 HOST=None
 
@@ -105,8 +107,9 @@ def family_asset(path):
     """
     entry=next((item for item in FAMILY_MANIFEST['files'] if item['path']==path),None)
     if not entry:raise HTTPException(404,'Family source unit not found.')
-    source=(FAMILY_LIBRARY/path).resolve()
-    if not source.is_relative_to(FAMILY_LIBRARY.resolve()) or not source.is_file():
+    library=FAMILY_PRIVATE_LIBRARY if entry.get('storage')=='private' or path.startswith('content/') else FAMILY_LIBRARY
+    source=(library/path).resolve()
+    if not source.is_relative_to(library.resolve()) or not source.is_file():
         raise HTTPException(503,'Family source bundle is incomplete.')
     raw=source.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=entry['sha256']:
@@ -120,7 +123,10 @@ def local_resources(domain):
     Input: domain key. Output: local MCP resource descriptors only. No network or
     case reads; native descriptors are appended separately without transformation.
     """
-    resources=[{'uri':'skill://'+domain,'name':domain+' instructions','mimeType':'text/markdown'}]
+    resources=[{'uri':'skill://'+domain,'name':domain+' instructions','mimeType':'text/markdown'},
+               {'uri':'catalog://'+domain,'name':domain+' skill and source discovery catalog',
+                'description':'Names, descriptions, source hashes and MCP routing for this domain.',
+                'mimeType':'application/json'}]
     if domain=='court':
         resources.append({'uri':'family://manifest.json','name':'Family source provenance manifest','mimeType':'application/json'})
         resources.extend({'uri':'family://'+item['path'],'name':item['path'],
@@ -132,7 +138,7 @@ def local_resources(domain):
 
 def is_local_resource(uri):
     """Identify owned URI schemes so caller resource URIs cannot become filesystem paths."""
-    return isinstance(uri,str) and uri.startswith(('skill://','think://','result://','family://'))
+    return isinstance(uri,str) and uri.startswith(('skill://','think://','result://','family://','catalog://'))
 
 
 async def read_domain_resource(value,domain,params):
@@ -144,10 +150,11 @@ async def read_domain_resource(value,domain,params):
     """
     uri=params.get('uri','')
     if is_local_resource(uri):
-        chosen=valid_domain(uri[8:]) if uri.startswith('skill://') else domain
+        chosen=valid_domain(uri[8:]) if uri.startswith('skill://') else valid_domain(uri[10:]) if uri.startswith('catalog://') else domain
+        if domain!='hub' and chosen!=domain:raise HTTPException(404,'Resource belongs to a different domain.')
         if domain=='hub' and uri.startswith('family://'):chosen='court'
         text=resource(value,chosen,uri,limit=1_000_000)['text']
-        mime='application/json' if uri.endswith('.json') else 'text/markdown' if uri.endswith('.md') or uri.startswith('skill://') else 'text/plain'
+        mime='application/json' if uri.endswith('.json') or uri.startswith('catalog://') else 'text/markdown' if uri.endswith('.md') or uri.startswith('skill://') else 'text/plain'
         return {'contents':[{'uri':uri,'mimeType':mime,'text':text}]}
     if DOMAINS.get(domain,{}).get('native_resources_enabled'):
         return await HOST.mcp(value,'resources/read',params,endpoint=target(domain))
@@ -197,13 +204,16 @@ def package_bytes(selected):
         raise HTTPException(503,'Family source bundle is unavailable.')
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
-        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.1',
-                  'description':'Domain MCP servers, progressive agent skills and the complete human runner.','author':{'name':'Matthew Salem'}}
+        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.2',
+                  'description':'Domain MCP servers, progressive agent skills and the complete human runner.','author':{'name':'Matthew Salem'},
+                  'extensions':{'com.mitechconsult.propria':{'discoveryCatalogs':{d:'./discovery/'+d+'.json' for d in selected},
+                    'canonicalSource':'Cursedpotential/propria/modules/tool-runner','metadataSchemaVersion':'1'}}}
         z.writestr('propria/plugin.json',json.dumps(manifest,indent=2))
         servers={d:{'type':'streamable-http','url':BASE+DOMAINS[d]['path']} for d in selected}
         z.writestr('propria/mcp.json',json.dumps({'$schema':'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json','mcpServers':servers},indent=2))
         for domain in selected:
             z.writestr('propria/skills/'+domain+'/SKILL.md',skill(domain))
+            z.writestr('propria/discovery/'+domain+'.json',json.dumps(discovery_catalog(domain),indent=2))
         z.writestr('propria/README.md','# Propria\n\nInstall this one package to configure the selected domain MCP servers.\nHuman runner: '+BASE+'/runner/\nSingle-URL alternative: '+BASE+'/mcp\nSeparate OAuth grants can still be required by the host. Package inclusion is not authorization.\n')
         if 'think' in selected:
             for path in LIBRARY.rglob('*'):
@@ -231,7 +241,7 @@ async def package_download(request):
 
 def skill(domain):
     """Generate domain entry guidance from the actual discovery interface, without flat tool dumps."""
-    text=f'''---\nname: propria-{domain}\ndescription: Use the Propria {domain} domain. Discover only the needed native tool or Think process; preserve explicit human choices.\n---\n# Propria {domain}\n\nCall `discover` with a focused query. Call `inspect` for the chosen exact tool name before execution. Use `read` only for explicitly read-only tools; `execute` retains write/admin confirmations and native permissions. The endpoint is `{BASE}{DOMAINS[domain]['path']}`.\n\nDo not enumerate every domain's full schemas. Do not substitute a different store or tool after an availability failure. Registered is not invocation-verified.\n\nThe human runner at `{BASE}/runner/` deliberately shows ALL tools and bypasses agent discovery. Its Connections tab chooses which domain connections go into one installable package; it does not stop servers or filter human access.\n\nTool results retain errors, source references and explicit truncation. Use the returned result URI to expand omitted content. Never treat missing/partial data as a clean result. Local CCC/CNF require their authorized workstation bridge; do not create remote replacement indexes.\n'''
+    text=frontmatter(domain,DOMAINS[domain],BASE)+f'''# Propria {domain}\n\nRead `catalog://{domain}` for indexed skill names, descriptions, original source hashes and resource locations. Call `discover` with a focused query for native tools. Call `inspect` for the chosen exact tool name before execution. Use `read` only for explicitly read-only tools; `execute` retains write/admin confirmations and native permissions. The endpoint is `{BASE}{DOMAINS[domain]['path']}`.\n\nDo not enumerate every domain's full schemas. Do not substitute a different store or tool after an availability failure. Registered is not invocation-verified.\n\nThe human runner at `{BASE}/runner/` deliberately shows ALL tools and bypasses agent discovery. Its Connections tab chooses which domain connections go into one installable package; it does not stop servers or filter human access.\n\nTool results retain errors, source references and explicit truncation. Use the returned result URI to expand omitted content. Never treat missing/partial data as a clean result. Local CCC/CNF require their authorized workstation bridge; do not create remote replacement indexes.\n'''
     if domain=='think':text+='\nChoose individual process, integrated workflow, or router explicitly. Depth (adaptive/Micro/Focused/Full), scope (task/conversation), and output (silent/normal/report) are independent. Read the complete selected method and persistent Reflex resources before applying it. Micro performs the real method silently; it is not a keyword or a shorter report. Manual selection is not overridden by routing. A returned activation packet supplies instructions to the host; it does not prove another conversation adopted the process. Preserve the selected process in this conversation until changed or ended.\n'
     if domain=='court':text+=f'''\nFamily Court uses the existing hosted console and shared case store. Read the preserved `skills/family-court-toolkit/SKILL.md` entry and its safety/jurisdiction gate, then the explicitly selected original member. The package retains 36 original skills, 7 commands, 9 agents and reviewed supporting source units with SHA-256 provenance. `family://manifest.json` records scope and exclusions; `family://skills/family-court-toolkit/SKILL.md` retrieves the original entry. Copied source text may describe historical tool counts or local runtimes; inspect current hosted schemas before calling a tool. No local replacement store/server is installed. Private case files and unpublished treatise drafts are excluded, and preservation does not validate legal currency or satisfy publication review.\n\nUse native `resources/list`, `resources/read`, `resources/templates/list`, `prompts/list` and `prompts/get` on this domain for the hosted console's complete instructions and content. Preserve native metadata, prompts, source locators and result errors. Mobile case view: {DOMAINS[domain]['mobile_url']} Public case view: {DOMAINS[domain]['public_url']} These are the existing application, with its normal authentication.\n'''
     return text
@@ -260,7 +270,7 @@ def interface(domain):
     choose={'domain':{'type':'string','enum':list(DOMAINS)}} if domain=='hub' else {}
     required=['domain'] if domain=='hub' else []
     common={'name':{'type':'string','minLength':1}}
-    tools=[summary_schema('discover','Find native tools or Think processes in one domain; summaries only.',{**choose,'query':{'type':'string'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':50}},required),
+    tools=[summary_schema('discover','Find tools, skills, commands, agents or source resources in one domain; summaries only.',{**choose,'kind':{'type':'string','enum':['tools','skills','commands','agents','resources','processes'],'default':'tools'},'query':{'type':'string'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':50}},required),
            summary_schema('inspect','Load the exact selected tool schema, effects and source guidance.',{**choose,**common},required+['name']),
            summary_schema('read','Execute one native tool declared read-only, or load a complete Think activation packet.',{**choose,**common,'arguments':{'type':'object'}},required+['name']),
            summary_schema('execute','Execute a selected native operation; it may modify/delete data or deploy infrastructure. Inspect first and obtain user authorization.',{**choose,**common,'arguments':{'type':'object'},'confirmed':{'type':'boolean'},'request_id':{'type':'string','minLength':16,'maxLength':100}},required+['name','request_id','confirmed'],True),
@@ -290,9 +300,16 @@ def pack(value,result):
     return {'content':[{'type':'text','text':json.dumps(data)}],'structuredContent':data,'isError':data['native_is_error']}
 
 
+def discovery_catalog(domain):
+    """Build the selected domain's additive index from verified original manifests."""
+    valid_domain(domain)
+    return source_catalog(domain,DOMAINS[domain],BASE,FAMILY_MANIFEST,family_asset,THINK)
+
+
 def resource(value,domain,uri,offset=0,limit=12000):
     """Read whitelisted packaged instructions or caller-owned result slices, never arbitrary files."""
     if uri=='skill://'+domain:raw=skill(domain)
+    elif uri=='catalog://'+domain:raw=json.dumps(discovery_catalog(domain),indent=2,ensure_ascii=False)
     elif uri.startswith('family://') and domain=='court':
         relative=uri[9:]
         if relative=='manifest.json':raw=json.dumps(FAMILY_MANIFEST,indent=2,ensure_ascii=False)
@@ -376,6 +393,16 @@ async def progressive(request):
         elif action=='resource':
             if is_local_resource(args['uri']):output=resource(value,chosen,args['uri'],args.get('offset',0),args.get('limit',12000))
             else:output=await read_domain_resource(value,chosen,{'uri':args['uri']})
+        elif action=='discover' and args.get('kind','tools')!='tools':
+            kind=args['kind'];items=discovery_catalog(chosen)['components']
+            if kind=='skills':items=[x for x in items if x['resource_uri'].endswith('/SKILL.md')]
+            elif kind=='commands':items=[x for x in items if x['kind']=='command']
+            elif kind=='agents':items=[x for x in items if x['kind']=='agent']
+            elif kind=='processes':items=[x for x in items if chosen=='think' and x.get('selectable',False)]
+            start=args.get('offset',0);size=args.get('limit',20)
+            matches,total=catalog_page(items,args.get('query',''),start,size)
+            output={'domain':chosen,'kind':kind,'total':total,'items':matches,
+                    'next_offset':start+size if start+size<total else None}
         elif action in ('discover','inspect'):
             catalog=await native_tools(value,chosen)
             if action=='inspect':

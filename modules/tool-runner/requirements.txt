@@ -5,3 +5,4 @@ jsonschema==4.26.0
 
 duckdb==1.5.5
 fastmcp==3.2.4
+PyYAML==6.0.3
