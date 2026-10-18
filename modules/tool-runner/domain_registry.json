@@ -27,12 +27,14 @@
       "name": "Governed documentation, decisions and records",
       "server_id": "87cc9de6ea614d6b9bb816061be4c172",
       "path": "/docstore/mcp",
-      "native_count": 5,
+      "native_count": 59,
       "resource_root": "docstore",
       "availability": "registered",
       "tool_exposure": "full-native",
       "priority": "vip",
-      "description": "Propria Docstore: complete native tools for documentation search, resources, governed decisions, handoffs, source delivery, indexing and verification."
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available.",
+      "upstream_entry_tools": 5,
+      "operation_count": 58
     },
     "storage": {
       "name": "Native database and file-store operations",

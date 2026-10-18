@@ -313,4 +313,53 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(next(card for card in domains.domain_cards() if card['id']=='court')['priority'],'vip')
 
 
+    async def test_docstore_vip_exposes_every_existing_operation_schema(self):
+        """Keep all 58 original operations directly discoverable through authorized query access."""
+        core=[{'name':'docstore-'+name,'description':'Original entry','inputSchema':{'type':'object','properties':{}},'annotations':{'readOnlyHint':name!='query'}} for name in ['health','search','get','capabilities','query']]
+        async def source(value,method,params=None,endpoint=None):
+            self.calls.append((method,params,endpoint))
+            if method=='tools/list':return {'tools':core}
+            if method=='tools/call':return {'content':[{'type':'text','text':json.dumps(params)}],'isError':False,'_meta':{'native':'preserved'}}
+            return {}
+        with patch.object(app,'mcp',side_effect=source):
+            response=await self.rpc('/docstore/mcp','tools/list')
+            tools=response.json()['result']['tools'];by_name={tool['name']:tool for tool in tools}
+            self.assertEqual(len(tools),64)
+            self.assertEqual(len(domains.DOCSTORE_CATALOG['operations']),58)
+            for operation in domains.DOCSTORE_CATALOG['operations']:
+                name=operation['operation'].replace('_','-')
+                self.assertIn(name,by_name)
+                if name not in {tool['name'] for tool in core}:
+                    self.assertEqual(by_name[name]['inputSchema'],operation['input_schema'])
+                    self.assertEqual(by_name[name]['annotations']['readOnlyHint'],operation['read_only'])
+            response=await self.rpc('/docstore/mcp','tools/call',{'name':'docstore-project-sources','arguments':{}})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.json()['result']['_meta'],{'native':'preserved'})
+            self.assertEqual(self.calls[-1][1],{'name':'docstore-query','arguments':{'operation':'docstore_project_sources','arguments':{},'mode':'read'}})
+            self.user()
+            human=await self.client.get(self.prefix+'/api/tools')
+            self.assertIn('docstore-project-sources',{tool['name'] for tool in human.json()['tools']})
+            human=await self.client.post(self.prefix+'/api/run',headers={'Origin':app.ORIGIN,'X-CSRF-Token':'unit-csrf'},json={'name':'docstore-project-sources','arguments':{},'request_id':'human-docstore-read-0001'})
+            self.assertEqual(human.status_code,200,human.text)
+            self.assertEqual(self.calls[-1][1],{'name':'docstore-query','arguments':{'operation':'docstore_project_sources','arguments':{},'mode':'read'}})
+
+
+    async def test_docstore_named_writes_keep_original_query_guards_and_explicit_approval(self):
+        """Deny an unapproved named write and route an approved one through the existing API."""
+        core=[{'name':'docstore-'+name,'description':'Original entry','inputSchema':{'type':'object','properties':{}},'annotations':{'readOnlyHint':name!='query'}} for name in ['health','search','get','capabilities','query']]
+        async def source(value,method,params=None,endpoint=None):
+            self.calls.append((method,params,endpoint))
+            if method=='tools/list':return {'tools':core}
+            if method=='tools/call':return {'content':[{'type':'text','text':'{}'}],'isError':False}
+            return {}
+        with patch.object(app,'mcp',side_effect=source):
+            args={'files':[],'plan_id':'exact-reviewed-plan'}
+            response=await self.rpc('/docstore/mcp','tools/call',{'name':'docstore-source-apply','arguments':args})
+            self.assertEqual(response.status_code,409)
+            self.assertFalse(any(method=='tools/call' for method,params,endpoint in self.calls))
+            response=await self.rpc('/docstore/mcp','tools/call',{'name':'execute','arguments':{'name':'docstore-source-apply','arguments':args,'confirmed':True,'request_id':'docstore-named-write-001'}})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(self.calls[-1][1],{'name':'docstore-query','arguments':{'operation':'docstore_source_apply','arguments':args,'mode':'write'}})
+
+
 if __name__=='__main__':unittest.main()

@@ -21,6 +21,7 @@ FAMILY_LIBRARY=ROOT/'family-library'
 FAMILY_PRIVATE_LIBRARY=Path(os.getenv('FAMILY_PRIVATE_LIBRARY','/data/family-library'))
 FAMILY_MANIFEST=json.loads((FAMILY_LIBRARY/'manifest.json').read_text(encoding='utf-8')) if (FAMILY_LIBRARY/'manifest.json').exists() else {'files':[]}
 THINK=json.loads((LIBRARY/'index.json').read_text(encoding='utf-8')) if (LIBRARY/'index.json').exists() else []
+DOCSTORE_CATALOG=json.loads((ROOT/'docstore-operations.json').read_text(encoding='utf-8')) if (ROOT/'docstore-operations.json').exists() else {'operations':[]}
 RESULTS={}
 SUBMISSIONS={}
 from response_projection import catalog_page, normalize
@@ -65,6 +66,19 @@ async def native_tools(value,domain):
     presentation=DOMAINS[domain].get('presentation_filter',{})
     prefixes=tuple(presentation.get('exclude_prefixes',[])) if presentation.get('enabled') else ()
     tools=[dict(t,_domain=domain) for t in result.get('tools',[]) if not t['name'].startswith(('octopoda-',)+prefixes)]
+    if domain=='docstore' and {'docstore-query','docstore-capabilities'}<={tool['name'] for tool in tools}:
+        existing={tool['name'] for tool in tools}
+        for operation in DOCSTORE_CATALOG['operations']:
+            name=operation['operation'].replace('_','-')
+            if name in existing:continue
+            read=operation['read_only'] is True
+            tools.append({'name':name,'description':operation['description'],
+                'inputSchema':operation['input_schema'],
+                'annotations':{'readOnlyHint':read,'destructiveHint':not read,'idempotentHint':read,'openWorldHint':True},
+                '_domain':domain,'_operation':operation['operation'],
+                '_meta':{'com.mitechconsult.propria':{'original_operation':operation['operation'],
+                    'invoked_through':'docstore-query','catalog':'catalog://docstore',
+                    'read_actions':operation.get('read_actions',[])}}})
     config=DOMAINS[domain]
     for tool in tools:
         if config.get('services'):
@@ -214,7 +228,7 @@ def package_bytes(selected):
         raise HTTPException(503,'Family source bundle is unavailable.')
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
-        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.2',
+        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.3',
                   'description':'Domain MCP servers, progressive agent skills and the complete human runner.','author':{'name':'Matthew Salem'},
                   'extensions':{'com.mitechconsult.propria':{'discoveryCatalogs':{d:'./discovery/'+d+'.json' for d in selected},
                     'canonicalSource':'Cursedpotential/propria/modules/tool-runner','metadataSchemaVersion':'1'}}}
@@ -351,7 +365,9 @@ def pack(value,result):
 def discovery_catalog(domain):
     """Build the selected domain's additive index from verified original manifests."""
     valid_domain(domain)
-    return source_catalog(domain,DOMAINS[domain],BASE,FAMILY_MANIFEST,family_asset,THINK)
+    catalog=source_catalog(domain,DOMAINS[domain],BASE,FAMILY_MANIFEST,family_asset,THINK)
+    if domain=='docstore':catalog['native_operations']=DOCSTORE_CATALOG
+    return catalog
 
 
 def resource(value,domain,uri,offset=0,limit=12000):
@@ -401,6 +417,9 @@ async def invoke(value,domain,name,args,read_only=False,confirmed=False):
     if read_only and not declared_read:raise HTTPException(409,'This tool is not declared read-only; use the explicitly authorized execute action.')
     if not declared_read and not confirmed:raise HTTPException(409,'Explicit authorization is required for this operation.')
     if domain=='think':return activate(name,args)
+    if domain=='docstore' and tool.get('_operation'):
+        return await HOST.mcp(value,'tools/call',{'name':'docstore-query','arguments':{
+            'operation':tool['_operation'],'arguments':args,'mode':'read' if declared_read else 'write'}},endpoint=target(domain))
     return await HOST.mcp(value,'tools/call',{'name':name,'arguments':args},endpoint=target(domain))
 
 
@@ -422,7 +441,7 @@ async def progressive(request):
     data=await bounded_json(request)
     method=data.get('method');rid=data.get('id');params=data.get('params') or {}
     if method=='notifications/initialized':return Response(status_code=202)
-    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.1'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
+    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.3'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':await exposed_tools(value,domain)}
     elif method=='resources/list':result=await list_domain_resources(value,domain,params)

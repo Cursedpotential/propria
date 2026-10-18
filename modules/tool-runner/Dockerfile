@@ -2,7 +2,7 @@ FROM python:3.13-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py domains.py oauth_bridge.py discovery_metadata.py response_projection.py domain_registry.json ./
+COPY app.py domains.py oauth_bridge.py discovery_metadata.py response_projection.py domain_registry.json docstore-operations.json ./
 COPY think-library ./think-library
 COPY family-library ./family-library
 COPY static ./static
