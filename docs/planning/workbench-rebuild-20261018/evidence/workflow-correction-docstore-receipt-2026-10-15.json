@@ -1,0 +1,12 @@
+{
+  "document_id": "document:3yk4ccb21o992ofdzs3g",
+  "title": "Workbench owner workflow requirements: bulk review, Surreal selection, identity clarity, component preservation — 2026-10-15",
+  "status": "active",
+  "observed_at": "2026-10-15 18:32:29",
+  "independent_get_verified": true,
+  "exact_body_match": true,
+  "supersedes": [],
+  "indexing_triggered": false,
+  "related_audit": "document:061xcn6akij4w16dl9km",
+  "scope": "Owner correction and bounded read-only identity follow-up; no implementation or data-change authorization"
+}

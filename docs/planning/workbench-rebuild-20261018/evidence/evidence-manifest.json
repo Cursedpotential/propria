@@ -1,0 +1,252 @@
+[
+  {
+    "file": "screenshots/01-private-entry-desktop.png",
+    "title": "Initial private access response",
+    "group": "Access",
+    "caption": "Anonymous VPS entry returned Untrusted proxy. Existing authorized authentication resolved access; not a live outage finding.",
+    "findings": "",
+    "privacy_masked": false,
+    "sha256": "a0578af2ac4f61cd3939beb9a4a53738921a5c94557bd0efe00362ce0268a753",
+    "bytes": 9951
+  },
+  {
+    "file": "screenshots/02-private-entry-mobile.png",
+    "title": "Initial access response at phone width",
+    "group": "Access",
+    "caption": "Same initial unauthenticated response at 390 by 844. Resolved before workflow testing.",
+    "findings": "",
+    "privacy_masked": false,
+    "sha256": "c943a63d8db34407189cae70cdf6af8098d74e9a2fc4f6eba17b737b9d33a8a1",
+    "bytes": 6721
+  },
+  {
+    "file": "screenshots/03-sources-desktop.png",
+    "title": "Authenticated Sources root",
+    "group": "Sources",
+    "caption": "Existing B2 / Casevault folders and architecture file are available.",
+    "findings": "",
+    "privacy_masked": false,
+    "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63",
+    "bytes": 87365
+  },
+  {
+    "file": "screenshots/06-source-preview-loaded.png",
+    "title": "Selected original, initial viewport",
+    "group": "Sources",
+    "caption": "Hash absent; Markdown detected; handler and metadata precede original preview. Phone and AI controls appear.",
+    "findings": "F05 F08",
+    "privacy_masked": false,
+    "sha256": "13e02e5ddc9d999a93c20902010bd9f0b2f7315a15a5093bf75698f55e384321",
+    "bytes": 132256
+  },
+  {
+    "file": "screenshots/34-original-preview-scrolled.png",
+    "title": "Original preview after scrolling details",
+    "group": "Sources",
+    "caption": "Original Markdown text is available, but in a narrow nested scrolling box below technical controls.",
+    "findings": "F05",
+    "privacy_masked": false,
+    "sha256": "6147fb3c20e853a35386d87eafc7cb13b39fe09f6108c9b5fd4e2bd65cc69d7e",
+    "bytes": 144549
+  },
+  {
+    "file": "screenshots/09-file-search-results.png",
+    "title": "Same-name filename search",
+    "group": "Search",
+    "caption": "70 loaded INDEX.md matches. No parent-path column; Code breadcrumb remains above root-scoped results.",
+    "findings": "F06",
+    "privacy_masked": false,
+    "sha256": "de21ed089c44fe5de7d569fc1373d2575f3813d1ebaccee8fe3ea2e1c16d587f",
+    "bytes": 173790
+  },
+  {
+    "file": "screenshots/11-activity-live.png",
+    "title": "Activity errors and source names",
+    "group": "Activity",
+    "caption": "Stopped imports show technical error strings and long version identifiers.",
+    "findings": "F09",
+    "privacy_masked": false,
+    "sha256": "327da6b0330e56cd7fadd466b4cfa980b6c116bc3fc6d9716a213248e75039f7",
+    "bytes": 233541
+  },
+  {
+    "file": "screenshots/12-dev-activity-filter.png",
+    "title": "Dev label and loaded-import filter",
+    "group": "Activity",
+    "caption": "Dev badge with real case identity; audit filter reports zero of 50 loaded imports. Does not prove isolated test data.",
+    "findings": "F11",
+    "privacy_masked": false,
+    "sha256": "6abb0e69f59cd096672d2fda9a81a57e071402b35f2dbe957f069cdc7d6e94a7",
+    "bytes": 165426
+  },
+  {
+    "file": "screenshots/13-read-dev.png",
+    "title": "Read analysis fails",
+    "group": "Read",
+    "caption": "Analysis reports 404 and occupies the main reading area. Source list has nested scrolling.",
+    "findings": "F03 F05",
+    "privacy_masked": false,
+    "sha256": "d60330702153b60a55301bfdc2b8f87e56430a31d73f4cb3940bdd13fa0894cc",
+    "bytes": 172545
+  },
+  {
+    "file": "screenshots/14-read-retry.png",
+    "title": "Retry loading state",
+    "group": "Read",
+    "caption": "Intermediate skeleton after Try again. Subsequent request returned 404; this image alone is not evidence of a stuck loader.",
+    "findings": "F03",
+    "privacy_masked": false,
+    "sha256": "98c5dcd782624eefa709998e02f016622323e4d74424ed2930983ed31f404367",
+    "bytes": 163614
+  },
+  {
+    "file": "screenshots/15-read-mobile.png",
+    "title": "Read first viewport on phone",
+    "group": "Mobile",
+    "caption": "Source grid and selection consume the screen; horizontal and vertical grid scrolling inside the page.",
+    "findings": "F05",
+    "privacy_masked": false,
+    "sha256": "b189d6ee51d0af4699519db994186565376d75bf9aad053a91401b6db2028a90",
+    "bytes": 63885
+  },
+  {
+    "file": "screenshots/17-review-desktop.png",
+    "title": "Canceled attempt with continuation action",
+    "group": "Review",
+    "caption": "Canceled status, inconsistent stage strip, preselected handler, and Record selection and continue. Action not submitted.",
+    "findings": "F07 F09",
+    "privacy_masked": false,
+    "sha256": "f5e6104443ffe50a007bf31843b808f9fc54d00ce12abebad553d31199f6b35c",
+    "bytes": 211828
+  },
+  {
+    "file": "screenshots/19-add-context-dialog.png",
+    "title": "Add context form",
+    "group": "Review",
+    "caption": "Labeled form opens with unknown/not-entered choices. A later unsaved draft was canceled; no revision saved.",
+    "findings": "",
+    "privacy_masked": false,
+    "sha256": "400b1f9e24d56e5e6d56f37b079d5f3c32c1de272a12c1f1924b776ee93cdae3",
+    "bytes": 139228
+  },
+  {
+    "file": "screenshots/20-review-source-records-visible.png",
+    "title": "Source records and competing run controls",
+    "group": "Review",
+    "caption": "Selected canceled run has no normalized records. Multiple continuation/re-run controls precede the records.",
+    "findings": "F07",
+    "privacy_masked": false,
+    "sha256": "14374c86467b7f8ea7a3d5e445d7dcad86ce086b5727f63b2ff62104a5fd5c57",
+    "bytes": 148785
+  },
+  {
+    "file": "screenshots/21-read-filtered-source.png",
+    "title": "Imported source located",
+    "group": "Read",
+    "caption": "message_3.json is Facebook / Done. Analysis remains 404 in Live mode.",
+    "findings": "F03 F05 F13",
+    "privacy_masked": false,
+    "sha256": "b997da0f6338f4ba54bff08f9c45b04421550462476e7212c4674d2411467cba",
+    "bytes": 158855
+  },
+  {
+    "file": "screenshots/22b-messenger-reader-body-masked.png",
+    "title": "Existing conversation, bodies hidden",
+    "group": "Read",
+    "caption": "Private bodies masked before capture. Repeated displayed pairs were counted in the authorized DOM; the image shows layout and repeated timestamp/order only.",
+    "findings": "F02 F05",
+    "privacy_masked": true,
+    "sha256": "83f9248089c7a16eea6946f62f86f16c588d09864db1f4c16a7c6cec23d19bed",
+    "bytes": 146238
+  },
+  {
+    "file": "screenshots/23-mobile-reader-body-masked.png",
+    "title": "Conversation at phone width, bodies hidden",
+    "group": "Mobile",
+    "caption": "Private bodies masked; bubble geometry and repeated time/order remain visible. No whole-page horizontal overflow was observed.",
+    "findings": "F02",
+    "privacy_masked": true,
+    "sha256": "0044610f751172c5ece7656a59f500af41adf72fc4dbfa15454cd0f50dba2f23",
+    "bytes": 28617
+  },
+  {
+    "file": "screenshots/24-extractions-empty-private-background-masked.png",
+    "title": "Extractions empty state",
+    "group": "Read",
+    "caption": "Underlying private reader hidden. Extractions opens successfully and says none exist. Extract was not clicked.",
+    "findings": "F13",
+    "privacy_masked": true,
+    "sha256": "52f2341d3a1f3d98148fb4c6fdc18e24f59e9a420549362557d706224596da8b",
+    "bytes": 45765
+  },
+  {
+    "file": "screenshots/26-sources-mobile-auth-refreshed.png",
+    "title": "Phone Sources retains three panes",
+    "group": "Mobile",
+    "caption": "Authorized loaded state: folder names collapse to letters and file/detail columns clip.",
+    "findings": "F04",
+    "privacy_masked": false,
+    "sha256": "3c2866fcdca7795b6857cefc61d5faef1afbc629a32b73d7db949f18bd345764",
+    "bytes": 36623
+  },
+  {
+    "file": "screenshots/27-sources-mobile-file-selected.png",
+    "title": "Phone selected-file details",
+    "group": "Mobile",
+    "caption": "Approximately 100px details pane wraps filename, timestamp, and hash state into fragments.",
+    "findings": "F04 F08",
+    "privacy_masked": false,
+    "sha256": "21a3e0ceecdea6aabc84743391f206f254851df861d547ede9466ecc5806818b",
+    "bytes": 56613
+  },
+  {
+    "file": "screenshots/29-search-empty-state.png",
+    "title": "Full-text empty result works",
+    "group": "Search",
+    "caption": "Unique token returns zero ranked results with an explicit no-match message for responding indexes.",
+    "findings": "",
+    "privacy_masked": false,
+    "sha256": "dc8870d9dd55514ed91d10f534ff2736dd0ab66bcea83712068372debc056731",
+    "bytes": 178286
+  },
+  {
+    "file": "screenshots/30-return-sources-root.png",
+    "title": "Main navigation resets location",
+    "group": "Sources",
+    "caption": "Code to Read to Sources returns to Root. Folder refresh and browser Back preserved Code in separate checks.",
+    "findings": "F10",
+    "privacy_masked": false,
+    "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63",
+    "bytes": 87365
+  },
+  {
+    "file": "screenshots/31-activity-completed-filter.png",
+    "title": "Completed import list",
+    "group": "Activity",
+    "caption": "Completed status filter returns existing results including message_3.json.",
+    "findings": "F01 F13",
+    "privacy_masked": false,
+    "sha256": "a0886f7cdc0be59d37c5a420441c993f8fc05b1126d9ff2f2e8eefd45cec9515",
+    "bytes": 206186
+  },
+  {
+    "file": "screenshots/32-completed-messenger-details.png",
+    "title": "Completed details with unavailable controls",
+    "group": "Activity",
+    "caption": "Finished status coexists with missing-mode-receipt warning. Existing operation details returned 200.",
+    "findings": "F01 F13",
+    "privacy_masked": false,
+    "sha256": "256b72892802b90df37c4cec9214e2b9c35f50500cc69592c2eddc2b1e342033",
+    "bytes": 136886
+  },
+  {
+    "file": "screenshots/33-completed-import-target.png",
+    "title": "Completion link reaches blocked result",
+    "group": "Review",
+    "caption": "Preview/operator/context/events return 409. Raw verification appears in progress, with 46 runs hidden for unknown mode.",
+    "findings": "F01 F09 F13",
+    "privacy_masked": false,
+    "sha256": "05b985727996e826676ec14dc04a021851f3da4c4c43d77f88becff5c7b399db",
+    "bytes": 178769
+  }
+]

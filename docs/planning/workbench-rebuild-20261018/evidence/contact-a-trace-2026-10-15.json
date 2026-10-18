@@ -1,0 +1,47 @@
+{
+  "checked_at": "2026-10-15T18:49:31.307857+00:00",
+  "alias": "Contact A",
+  "selection_rule": "First current unlinked number ordered by occurrence count with a single phone and single candidate name in parsed people.json. Real retained record, no synthetic contact.",
+  "run": "contacts-import-20261002-dry2",
+  "parsed_people_artifact_sha256": "8cd05a04c1a772fd6a84b10fa8c6a1ed88e1dea4afdce489240d47edce069e1e",
+  "people_index_zero_based": 16,
+  "candidate_names": 1,
+  "phone_count": 1,
+  "source_count": 3,
+  "source": {
+    "fetched_manifest_row": 49,
+    "extension": ".vcf",
+    "bytes": 24461,
+    "sha256": "123bd946ec1e242a6ef95feae7b56f0312ee74f5f91fcb7dfd06a7f83d233ce9",
+    "sha1": "c72b4ebf56b1770d31c0ca34631ee86401dfe6dc",
+    "recorded_sha1_matches": true,
+    "recorded_sha256_matches": true,
+    "parsed_name_found_in_source": true,
+    "normalized_phone_found_in_source": true,
+    "source_path_exported": false,
+    "matching_vcards": [
+      {
+        "card_index_zero_based": 7,
+        "candidate_name_and_phone_in_same_card": true
+      }
+    ]
+  },
+  "current_unlinked_occurrences": {
+    "occurrences": 2191,
+    "messages": 2157,
+    "third_party": 0,
+    "calls": 34
+  },
+  "current_registry": {
+    "current_aliases": 0,
+    "contact_run_identity_changes": 0,
+    "all_people": 2,
+    "contact_aliases": 0
+  },
+  "whole_population": {
+    "current_unlinked_numbers": 684,
+    "current_unlinked_numbers_also_in_parsed_contacts": 87
+  },
+  "private_values_exported": false,
+  "scope": "Read-only current SQL against platform, retained artifacts and hash checks. Does not prove absent graph data or every historical import method."
+}

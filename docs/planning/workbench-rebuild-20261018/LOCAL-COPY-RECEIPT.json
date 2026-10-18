@@ -1,0 +1,380 @@
+{
+  "date": "2026-10-18",
+  "method": "Explicit file copy by this task, not automatic Docstore projection",
+  "originals_unchanged": true,
+  "archives_preserved_at_original_location": true,
+  "files": [
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\click-sequence.csv",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/click-sequence.csv",
+      "sha256": "b4f7d4349c2d870a02dcddea762e503dd8905711ec4a281f414abc91ec9822c7",
+      "bytes": 6668,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\complaint-resolution-register-2026-10-15.csv",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/complaint-resolution-register-2026-10-15.csv",
+      "sha256": "129cf37271e0801b94c5a1fbd86722245f54c860ee74e8f969a18914aeb3994d",
+      "bytes": 10777,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-a-api-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-a-api-2026-10-15.json",
+      "sha256": "12e2aee69c8eed57d14b951e4de6b79857c76b7e069d8dc0d3f7307979b3cd25",
+      "bytes": 490,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-a-trace-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-a-trace-2026-10-15.json",
+      "sha256": "238b51cf55c49077159c1c5e010b0e6f95088e2db34d7df0ce4821dbaa002689",
+      "bytes": 1713,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-click-sequence-2026-10-15.csv",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-click-sequence-2026-10-15.csv",
+      "sha256": "05bcff12ae3358d0454481b649d074fe51afa981ccaec1c2247237296fb3ef51",
+      "bytes": 1025,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-mapping-readback-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-mapping-readback-2026-10-15.json",
+      "sha256": "fd0e5e4e368332a599e8e65f6ad6e880624e8e7708435e1b6b94f2ddf03ab3d4",
+      "bytes": 1432,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-pipeline-diagnosis-2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-pipeline-diagnosis-2026-10-15.md",
+      "sha256": "e3fb96a6d641d901f27f9be1f4ecd683c4e4cbb9cac2d412189b2d780e412b73",
+      "bytes": 11920,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\contact-temporal-receipts-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/contact-temporal-receipts-2026-10-15.json",
+      "sha256": "a8896b78b7609e2aaccb890a7ea19240c37f85dc8872a7bb5efb75b5c79b78c1",
+      "bytes": 9676,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\continuation-evidence-manifest-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/continuation-evidence-manifest-2026-10-15.json",
+      "sha256": "e36ff39c5df7d79947e5ad562b19d61a59c44f1bc277f47c859ea8ad638acbae",
+      "bytes": 8825,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\docstore-receipt.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/docstore-receipt.json",
+      "sha256": "b85a9f57dd97fa944a177082fa7d70a27605040fa73c72ca6b1a7e6fc054880b",
+      "bytes": 702,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\evidence-gallery.html",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/evidence-gallery.html",
+      "sha256": "fda9ca3efd9e2ae58ed439c749b5e55f1133ff11a4a414955ddfbd6fa1be86ff",
+      "bytes": 20754,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\evidence-manifest.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/evidence-manifest.json",
+      "sha256": "c154cb83487d7733579bee5067e11f6d0f334a87c13859df2fb3d9feb33b2aed",
+      "bytes": 10557,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\handoff.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/handoff.md",
+      "sha256": "4d2f23e2b77e0b328f4933e8efa2b7424a5a27e5a404de51de6c7a77fb78a25e",
+      "bytes": 4947,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\historical-complaint-ledger-2026-08-31--2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/historical-complaint-ledger-2026-08-31--2026-10-15.md",
+      "sha256": "7ce2a86064b0946552a049c639c29f9872df0531a4f04d4f8e68b5be9c761ef7",
+      "bytes": 17836,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\observations.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/observations.json",
+      "sha256": "f415be6d5badbb18225d431e07a3b7e1a8cab1aba1e5e2aa19730db1ab957e34",
+      "bytes": 4571,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\Probata-live-browser-audit-2026-10-14.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/Probata-live-browser-audit-2026-10-14.md",
+      "sha256": "72d9e03fb910c29c53baadb94de7e9458655ba26f7896e836679d91f5530f847",
+      "bytes": 31794,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\rebuild-docstore-receipt-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/rebuild-docstore-receipt-2026-10-15.json",
+      "sha256": "87a8159e5da7b3fccccb004b0e0b94fb0fd8c2ed4fae653b329b744dde018eac",
+      "bytes": 694,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\rebuild-handoff-2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/rebuild-handoff-2026-10-15.md",
+      "sha256": "22b6109573d5204ab3578d7395dfabefc921b0f151ff53dd4f0edf771a0363bd",
+      "bytes": 7527,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\01-private-entry-desktop.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/01-private-entry-desktop.png",
+      "sha256": "a0578af2ac4f61cd3939beb9a4a53738921a5c94557bd0efe00362ce0268a753",
+      "bytes": 9951,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\02-private-entry-mobile.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/02-private-entry-mobile.png",
+      "sha256": "c943a63d8db34407189cae70cdf6af8098d74e9a2fc4f6eba17b737b9d33a8a1",
+      "bytes": 6721,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\03-sources-desktop.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/03-sources-desktop.png",
+      "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63",
+      "bytes": 87365,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\06-source-preview-loaded.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/06-source-preview-loaded.png",
+      "sha256": "13e02e5ddc9d999a93c20902010bd9f0b2f7315a15a5093bf75698f55e384321",
+      "bytes": 132256,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\09-file-search-results.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/09-file-search-results.png",
+      "sha256": "de21ed089c44fe5de7d569fc1373d2575f3813d1ebaccee8fe3ea2e1c16d587f",
+      "bytes": 173790,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\11-activity-live.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/11-activity-live.png",
+      "sha256": "327da6b0330e56cd7fadd466b4cfa980b6c116bc3fc6d9716a213248e75039f7",
+      "bytes": 233541,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\12-dev-activity-filter.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/12-dev-activity-filter.png",
+      "sha256": "6abb0e69f59cd096672d2fda9a81a57e071402b35f2dbe957f069cdc7d6e94a7",
+      "bytes": 165426,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\13-read-dev.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/13-read-dev.png",
+      "sha256": "d60330702153b60a55301bfdc2b8f87e56430a31d73f4cb3940bdd13fa0894cc",
+      "bytes": 172545,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\14-read-retry.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/14-read-retry.png",
+      "sha256": "98c5dcd782624eefa709998e02f016622323e4d74424ed2930983ed31f404367",
+      "bytes": 163614,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\15-read-mobile.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/15-read-mobile.png",
+      "sha256": "b189d6ee51d0af4699519db994186565376d75bf9aad053a91401b6db2028a90",
+      "bytes": 63885,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\17-review-desktop.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/17-review-desktop.png",
+      "sha256": "f5e6104443ffe50a007bf31843b808f9fc54d00ce12abebad553d31199f6b35c",
+      "bytes": 211828,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\19-add-context-dialog.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/19-add-context-dialog.png",
+      "sha256": "400b1f9e24d56e5e6d56f37b079d5f3c32c1de272a12c1f1924b776ee93cdae3",
+      "bytes": 139228,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\20-review-source-records-visible.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/20-review-source-records-visible.png",
+      "sha256": "14374c86467b7f8ea7a3d5e445d7dcad86ce086b5727f63b2ff62104a5fd5c57",
+      "bytes": 148785,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\21-read-filtered-source.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/21-read-filtered-source.png",
+      "sha256": "b997da0f6338f4ba54bff08f9c45b04421550462476e7212c4674d2411467cba",
+      "bytes": 158855,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\22b-messenger-reader-body-masked.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/22b-messenger-reader-body-masked.png",
+      "sha256": "83f9248089c7a16eea6946f62f86f16c588d09864db1f4c16a7c6cec23d19bed",
+      "bytes": 146238,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\23-mobile-reader-body-masked.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/23-mobile-reader-body-masked.png",
+      "sha256": "0044610f751172c5ece7656a59f500af41adf72fc4dbfa15454cd0f50dba2f23",
+      "bytes": 28617,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\24-extractions-empty-private-background-masked.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/24-extractions-empty-private-background-masked.png",
+      "sha256": "52f2341d3a1f3d98148fb4c6fdc18e24f59e9a420549362557d706224596da8b",
+      "bytes": 45765,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\26-sources-mobile-auth-refreshed.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/26-sources-mobile-auth-refreshed.png",
+      "sha256": "3c2866fcdca7795b6857cefc61d5faef1afbc629a32b73d7db949f18bd345764",
+      "bytes": 36623,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\27-sources-mobile-file-selected.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/27-sources-mobile-file-selected.png",
+      "sha256": "21a3e0ceecdea6aabc84743391f206f254851df861d547ede9466ecc5806818b",
+      "bytes": 56613,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\29-search-empty-state.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/29-search-empty-state.png",
+      "sha256": "dc8870d9dd55514ed91d10f534ff2736dd0ab66bcea83712068372debc056731",
+      "bytes": 178286,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\30-return-sources-root.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/30-return-sources-root.png",
+      "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63",
+      "bytes": 87365,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\31-activity-completed-filter.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/31-activity-completed-filter.png",
+      "sha256": "a0886f7cdc0be59d37c5a420441c993f8fc05b1126d9ff2f2e8eefd45cec9515",
+      "bytes": 206186,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\32-completed-messenger-details.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/32-completed-messenger-details.png",
+      "sha256": "256b72892802b90df37c4cec9214e2b9c35f50500cc69592c2eddc2b1e342033",
+      "bytes": 136886,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\33-completed-import-target.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/33-completed-import-target.png",
+      "sha256": "05b985727996e826676ec14dc04a021851f3da4c4c43d77f88becff5c7b399db",
+      "bytes": 178769,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\34-original-preview-scrolled.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/34-original-preview-scrolled.png",
+      "sha256": "6147fb3c20e853a35386d87eafc7cb13b39fe09f6108c9b5fd4e2bd65cc69d7e",
+      "bytes": 144549,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\screenshots\\35-contact-a-unmapped-sheet.png",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/screenshots/35-contact-a-unmapped-sheet.png",
+      "sha256": "981e840c3c48bca345b7ec16bbcc505ebc05f0f616ae7f27c1fe3080a33864f4",
+      "bytes": 104574,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\START-HERE-2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/START-HERE-2026-10-15.md",
+      "sha256": "f2bb3cfc6f49b37a88ea5acf88af962b42753aec4f71d7ef75608c45eefa5add",
+      "bytes": 2529,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\Workbench-rebuild-and-repair-plan-2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/Workbench-rebuild-and-repair-plan-2026-10-15.md",
+      "sha256": "50eeb8de5ad7bce73bbe87f51f184286ec1b23f2c953d2fe64bf764370af4254",
+      "bytes": 27643,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\workflow-correction-docstore-receipt-2026-10-15.json",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/workflow-correction-docstore-receipt-2026-10-15.json",
+      "sha256": "119f7817a91893685824de947777b678602fd874dcca32f0a4cba8312b2b8891",
+      "bytes": 543,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\workflow-scope-correction-2026-10-15.md",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/workflow-scope-correction-2026-10-15.md",
+      "sha256": "33c58b267af9c6f9610d47e284a296dfa8e11c20fdb96fb59d158357e9fda188",
+      "bytes": 10600,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\Projects\\Propria\\docs\\reference\\maybe-useful-apps-2026-09-22.md",
+      "target": "docs/planning/workbench-rebuild-20261018/references/maybe-useful-apps-2026-09-22.md",
+      "sha256": "5593f40199033d5b84d83132afa4bb0ed1ecde1d3cb12baa2b904028ae6b32de",
+      "bytes": 2931,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\Projects\\Propria\\docs\\reference\\shadcn-block-libraries-2026-09-14.md",
+      "target": "docs/planning/workbench-rebuild-20261018/references/shadcn-block-libraries-2026-09-14.md",
+      "sha256": "a2bea6d97b2de32b2fc0b610e2f1b901e5964ff54b880ab1c2d655e565189d3e",
+      "bytes": 4679,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\Projects\\Propria\\docs\\reference\\chart-visualization-libraries-2026-09-14.md",
+      "target": "docs/planning/workbench-rebuild-20261018/references/chart-visualization-libraries-2026-09-14.md",
+      "sha256": "5057f9bd160e73122281a2ac9c3f374d5990c69320aed7f5cd7abcf4274d5fa6",
+      "bytes": 9869,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\Probata-browser-audit-2026-10-14.zip",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/Probata-browser-audit-2026-10-14.zip",
+      "sha256": "0a46f24b4bb5e4e92b9b71a891f5bbc8a35b74153de266fe75d3fa3fd83beee8",
+      "bytes": 2981825,
+      "match": true
+    },
+    {
+      "source": "E:\\AI_Workspace\\2026-10-14\\referenced-chatgpt-conversation-this-is-an\\outputs\\Workbench-audit-and-repair-package-2026-10-15.zip",
+      "target": "docs/planning/workbench-rebuild-20261018/evidence/Workbench-audit-and-repair-package-2026-10-15.zip",
+      "sha256": "fe02c25f7a804a7726a5c2bfc2b2ac14ddc771abdad7f08e865e68ca8bfd0a86",
+      "bytes": 3131353,
+      "match": true
+    }
+  ],
+  "archives_copied_without_rebuilding": true
+}

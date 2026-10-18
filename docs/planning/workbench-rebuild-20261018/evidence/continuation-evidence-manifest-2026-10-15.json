@@ -1,0 +1,248 @@
+{
+  "generated_at_utc": "2026-10-15T19:08:26.2095471Z",
+  "scope": "Oct14 original evidence plus Oct15 read-only contact and historical reconciliation continuation. File hashes prove artifact integrity, not product correctness.",
+  "screenshots": 26,
+  "original_screenshots": 25,
+  "continuation_screenshots": 1,
+  "complaint_rows": 31,
+  "complaint_unique_ids": 31,
+  "json_files_parsed": 10,
+  "missing_relative_links": [],
+  "files": [
+    {
+      "path": "click-sequence.csv",
+      "bytes": 6668,
+      "sha256": "b4f7d4349c2d870a02dcddea762e503dd8905711ec4a281f414abc91ec9822c7"
+    },
+    {
+      "path": "complaint-resolution-register-2026-10-15.csv",
+      "bytes": 10777,
+      "sha256": "129cf37271e0801b94c5a1fbd86722245f54c860ee74e8f969a18914aeb3994d"
+    },
+    {
+      "path": "contact-a-api-2026-10-15.json",
+      "bytes": 490,
+      "sha256": "12e2aee69c8eed57d14b951e4de6b79857c76b7e069d8dc0d3f7307979b3cd25"
+    },
+    {
+      "path": "contact-a-trace-2026-10-15.json",
+      "bytes": 1713,
+      "sha256": "238b51cf55c49077159c1c5e010b0e6f95088e2db34d7df0ce4821dbaa002689"
+    },
+    {
+      "path": "contact-click-sequence-2026-10-15.csv",
+      "bytes": 1025,
+      "sha256": "05bcff12ae3358d0454481b649d074fe51afa981ccaec1c2247237296fb3ef51"
+    },
+    {
+      "path": "contact-mapping-readback-2026-10-15.json",
+      "bytes": 1432,
+      "sha256": "fd0e5e4e368332a599e8e65f6ad6e880624e8e7708435e1b6b94f2ddf03ab3d4"
+    },
+    {
+      "path": "contact-pipeline-diagnosis-2026-10-15.md",
+      "bytes": 11920,
+      "sha256": "e3fb96a6d641d901f27f9be1f4ecd683c4e4cbb9cac2d412189b2d780e412b73"
+    },
+    {
+      "path": "contact-temporal-receipts-2026-10-15.json",
+      "bytes": 9676,
+      "sha256": "a8896b78b7609e2aaccb890a7ea19240c37f85dc8872a7bb5efb75b5c79b78c1"
+    },
+    {
+      "path": "docstore-receipt.json",
+      "bytes": 702,
+      "sha256": "b85a9f57dd97fa944a177082fa7d70a27605040fa73c72ca6b1a7e6fc054880b"
+    },
+    {
+      "path": "evidence-gallery.html",
+      "bytes": 20754,
+      "sha256": "fda9ca3efd9e2ae58ed439c749b5e55f1133ff11a4a414955ddfbd6fa1be86ff"
+    },
+    {
+      "path": "evidence-manifest.json",
+      "bytes": 10557,
+      "sha256": "c154cb83487d7733579bee5067e11f6d0f334a87c13859df2fb3d9feb33b2aed"
+    },
+    {
+      "path": "handoff.md",
+      "bytes": 4947,
+      "sha256": "4d2f23e2b77e0b328f4933e8efa2b7424a5a27e5a404de51de6c7a77fb78a25e"
+    },
+    {
+      "path": "historical-complaint-ledger-2026-08-31--2026-10-15.md",
+      "bytes": 17836,
+      "sha256": "7ce2a86064b0946552a049c639c29f9872df0531a4f04d4f8e68b5be9c761ef7"
+    },
+    {
+      "path": "observations.json",
+      "bytes": 4571,
+      "sha256": "f415be6d5badbb18225d431e07a3b7e1a8cab1aba1e5e2aa19730db1ab957e34"
+    },
+    {
+      "path": "Probata-live-browser-audit-2026-10-14.md",
+      "bytes": 31794,
+      "sha256": "72d9e03fb910c29c53baadb94de7e9458655ba26f7896e836679d91f5530f847"
+    },
+    {
+      "path": "rebuild-docstore-receipt-2026-10-15.json",
+      "bytes": 694,
+      "sha256": "87a8159e5da7b3fccccb004b0e0b94fb0fd8c2ed4fae653b329b744dde018eac"
+    },
+    {
+      "path": "rebuild-handoff-2026-10-15.md",
+      "bytes": 7527,
+      "sha256": "22b6109573d5204ab3578d7395dfabefc921b0f151ff53dd4f0edf771a0363bd"
+    },
+    {
+      "path": "START-HERE-2026-10-15.md",
+      "bytes": 2529,
+      "sha256": "f2bb3cfc6f49b37a88ea5acf88af962b42753aec4f71d7ef75608c45eefa5add"
+    },
+    {
+      "path": "Workbench-rebuild-and-repair-plan-2026-10-15.md",
+      "bytes": 27643,
+      "sha256": "50eeb8de5ad7bce73bbe87f51f184286ec1b23f2c953d2fe64bf764370af4254"
+    },
+    {
+      "path": "workflow-correction-docstore-receipt-2026-10-15.json",
+      "bytes": 543,
+      "sha256": "119f7817a91893685824de947777b678602fd874dcca32f0a4cba8312b2b8891"
+    },
+    {
+      "path": "workflow-scope-correction-2026-10-15.md",
+      "bytes": 10600,
+      "sha256": "33c58b267af9c6f9610d47e284a296dfa8e11c20fdb96fb59d158357e9fda188"
+    },
+    {
+      "path": "screenshots/01-private-entry-desktop.png",
+      "bytes": 9951,
+      "sha256": "a0578af2ac4f61cd3939beb9a4a53738921a5c94557bd0efe00362ce0268a753"
+    },
+    {
+      "path": "screenshots/02-private-entry-mobile.png",
+      "bytes": 6721,
+      "sha256": "c943a63d8db34407189cae70cdf6af8098d74e9a2fc4f6eba17b737b9d33a8a1"
+    },
+    {
+      "path": "screenshots/03-sources-desktop.png",
+      "bytes": 87365,
+      "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63"
+    },
+    {
+      "path": "screenshots/06-source-preview-loaded.png",
+      "bytes": 132256,
+      "sha256": "13e02e5ddc9d999a93c20902010bd9f0b2f7315a15a5093bf75698f55e384321"
+    },
+    {
+      "path": "screenshots/09-file-search-results.png",
+      "bytes": 173790,
+      "sha256": "de21ed089c44fe5de7d569fc1373d2575f3813d1ebaccee8fe3ea2e1c16d587f"
+    },
+    {
+      "path": "screenshots/11-activity-live.png",
+      "bytes": 233541,
+      "sha256": "327da6b0330e56cd7fadd466b4cfa980b6c116bc3fc6d9716a213248e75039f7"
+    },
+    {
+      "path": "screenshots/12-dev-activity-filter.png",
+      "bytes": 165426,
+      "sha256": "6abb0e69f59cd096672d2fda9a81a57e071402b35f2dbe957f069cdc7d6e94a7"
+    },
+    {
+      "path": "screenshots/13-read-dev.png",
+      "bytes": 172545,
+      "sha256": "d60330702153b60a55301bfdc2b8f87e56430a31d73f4cb3940bdd13fa0894cc"
+    },
+    {
+      "path": "screenshots/14-read-retry.png",
+      "bytes": 163614,
+      "sha256": "98c5dcd782624eefa709998e02f016622323e4d74424ed2930983ed31f404367"
+    },
+    {
+      "path": "screenshots/15-read-mobile.png",
+      "bytes": 63885,
+      "sha256": "b189d6ee51d0af4699519db994186565376d75bf9aad053a91401b6db2028a90"
+    },
+    {
+      "path": "screenshots/17-review-desktop.png",
+      "bytes": 211828,
+      "sha256": "f5e6104443ffe50a007bf31843b808f9fc54d00ce12abebad553d31199f6b35c"
+    },
+    {
+      "path": "screenshots/19-add-context-dialog.png",
+      "bytes": 139228,
+      "sha256": "400b1f9e24d56e5e6d56f37b079d5f3c32c1de272a12c1f1924b776ee93cdae3"
+    },
+    {
+      "path": "screenshots/20-review-source-records-visible.png",
+      "bytes": 148785,
+      "sha256": "14374c86467b7f8ea7a3d5e445d7dcad86ce086b5727f63b2ff62104a5fd5c57"
+    },
+    {
+      "path": "screenshots/21-read-filtered-source.png",
+      "bytes": 158855,
+      "sha256": "b997da0f6338f4ba54bff08f9c45b04421550462476e7212c4674d2411467cba"
+    },
+    {
+      "path": "screenshots/22b-messenger-reader-body-masked.png",
+      "bytes": 146238,
+      "sha256": "83f9248089c7a16eea6946f62f86f16c588d09864db1f4c16a7c6cec23d19bed"
+    },
+    {
+      "path": "screenshots/23-mobile-reader-body-masked.png",
+      "bytes": 28617,
+      "sha256": "0044610f751172c5ece7656a59f500af41adf72fc4dbfa15454cd0f50dba2f23"
+    },
+    {
+      "path": "screenshots/24-extractions-empty-private-background-masked.png",
+      "bytes": 45765,
+      "sha256": "52f2341d3a1f3d98148fb4c6fdc18e24f59e9a420549362557d706224596da8b"
+    },
+    {
+      "path": "screenshots/26-sources-mobile-auth-refreshed.png",
+      "bytes": 36623,
+      "sha256": "3c2866fcdca7795b6857cefc61d5faef1afbc629a32b73d7db949f18bd345764"
+    },
+    {
+      "path": "screenshots/27-sources-mobile-file-selected.png",
+      "bytes": 56613,
+      "sha256": "21a3e0ceecdea6aabc84743391f206f254851df861d547ede9466ecc5806818b"
+    },
+    {
+      "path": "screenshots/29-search-empty-state.png",
+      "bytes": 178286,
+      "sha256": "dc8870d9dd55514ed91d10f534ff2736dd0ab66bcea83712068372debc056731"
+    },
+    {
+      "path": "screenshots/30-return-sources-root.png",
+      "bytes": 87365,
+      "sha256": "4074b84409eaca04bdc39184a3add63d8327e44660e2513bb68858f43a28be63"
+    },
+    {
+      "path": "screenshots/31-activity-completed-filter.png",
+      "bytes": 206186,
+      "sha256": "a0886f7cdc0be59d37c5a420441c993f8fc05b1126d9ff2f2e8eefd45cec9515"
+    },
+    {
+      "path": "screenshots/32-completed-messenger-details.png",
+      "bytes": 136886,
+      "sha256": "256b72892802b90df37c4cec9214e2b9c35f50500cc69592c2eddc2b1e342033"
+    },
+    {
+      "path": "screenshots/33-completed-import-target.png",
+      "bytes": 178769,
+      "sha256": "05b985727996e826676ec14dc04a021851f3da4c4c43d77f88becff5c7b399db"
+    },
+    {
+      "path": "screenshots/34-original-preview-scrolled.png",
+      "bytes": 144549,
+      "sha256": "6147fb3c20e853a35386d87eafc7cb13b39fe09f6108c9b5fd4e2bd65cc69d7e"
+    },
+    {
+      "path": "screenshots/35-contact-a-unmapped-sheet.png",
+      "bytes": 104574,
+      "sha256": "981e840c3c48bca345b7ec16bbcc505ebc05f0f616ae7f27c1fe3080a33864f4"
+    }
+  ]
+}

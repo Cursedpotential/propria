@@ -1,0 +1,931 @@
+{
+  "contract_version": "1.0.0",
+  "source_document": "Complete Custody-Analysis Graph and Agent System Design.md",
+  "source_sha256": "9b821f7dd616ac19205d89ea7fdf82c4cb5f109b609b4b6cf83425e04dd01197",
+  "status": "source_defined_vocabulary_not_deployable_ddl",
+  "endpoint_mapping_policy": "Explicit mapping required; no new global types or predicates without owner approval.",
+  "core_record_groups": [
+    {
+      "name": "Source and provenance records",
+      "record_types": [
+        "ctx_source",
+        "ctx_source_version",
+        "ctx_locator",
+        "ctx_content_unit",
+        "ctx_attachment",
+        "ctx_source_family",
+        "ctx_access_policy",
+        "ctx_import_run",
+        "ctx_import_failure",
+        "ctx_transformation",
+        "ctx_validation_result",
+        "ctx_availability_state"
+      ]
+    },
+    {
+      "name": "Identity records",
+      "record_types": [
+        "ctx_entity",
+        "ctx_entity_mention",
+        "ctx_alias",
+        "ctx_identity_assertion",
+        "ctx_identity_merge",
+        "ctx_identity_split",
+        "ctx_account_identity",
+        "ctx_device_identity",
+        "ctx_role_assignment",
+        "ctx_relationship_assertion"
+      ]
+    },
+    {
+      "name": "Statement and proposition records",
+      "record_types": [
+        "ctx_statement",
+        "ctx_proposition",
+        "ctx_modality",
+        "ctx_speaker_attribution",
+        "ctx_quote",
+        "ctx_denial",
+        "ctx_allegation",
+        "ctx_commitment",
+        "ctx_request",
+        "ctx_response",
+        "ctx_correction",
+        "ctx_retraction"
+      ]
+    },
+    {
+      "name": "Event records",
+      "record_types": [
+        "ctx_event_account",
+        "ctx_event_cluster",
+        "ctx_event",
+        "ctx_participant_role",
+        "ctx_reported_outcome",
+        "ctx_event_location",
+        "ctx_event_time_expression",
+        "ctx_event_ordering_constraint"
+      ]
+    },
+    {
+      "name": "Analytical records",
+      "record_types": [
+        "ana_observation",
+        "ana_comparison",
+        "ana_pattern_instance",
+        "ana_hypothesis",
+        "ana_alternative_explanation",
+        "ana_counterexample",
+        "ana_missing_context",
+        "ana_finding",
+        "ana_finding_revision",
+        "ana_review",
+        "ana_invalidation",
+        "ana_reprocessing_run"
+      ]
+    },
+    {
+      "name": "Legal records",
+      "record_types": [
+        "legal_jurisdiction",
+        "legal_authority",
+        "legal_authority_version",
+        "legal_holding",
+        "legal_standard",
+        "legal_element",
+        "legal_exception",
+        "legal_burden",
+        "legal_issue",
+        "legal_theory",
+        "legal_argument",
+        "legal_counterargument",
+        "legal_reply",
+        "legal_procedural_vehicle",
+        "legal_deadline_rule",
+        "legal_remedy",
+        "legal_vulnerability",
+        "legal_verification"
+      ]
+    },
+    {
+      "name": "Handoff records",
+      "record_types": [
+        "handoff_candidate",
+        "handoff_selection",
+        "handoff_authorization",
+        "handoff_workflow_ref",
+        "completed_artifact_ref",
+        "artifact_status_verification"
+      ]
+    }
+  ],
+  "core_record_types": [
+    "ctx_source",
+    "ctx_source_version",
+    "ctx_locator",
+    "ctx_content_unit",
+    "ctx_attachment",
+    "ctx_source_family",
+    "ctx_access_policy",
+    "ctx_import_run",
+    "ctx_import_failure",
+    "ctx_transformation",
+    "ctx_validation_result",
+    "ctx_availability_state",
+    "ctx_entity",
+    "ctx_entity_mention",
+    "ctx_alias",
+    "ctx_identity_assertion",
+    "ctx_identity_merge",
+    "ctx_identity_split",
+    "ctx_account_identity",
+    "ctx_device_identity",
+    "ctx_role_assignment",
+    "ctx_relationship_assertion",
+    "ctx_statement",
+    "ctx_proposition",
+    "ctx_modality",
+    "ctx_speaker_attribution",
+    "ctx_quote",
+    "ctx_denial",
+    "ctx_allegation",
+    "ctx_commitment",
+    "ctx_request",
+    "ctx_response",
+    "ctx_correction",
+    "ctx_retraction",
+    "ctx_event_account",
+    "ctx_event_cluster",
+    "ctx_event",
+    "ctx_participant_role",
+    "ctx_reported_outcome",
+    "ctx_event_location",
+    "ctx_event_time_expression",
+    "ctx_event_ordering_constraint",
+    "ana_observation",
+    "ana_comparison",
+    "ana_pattern_instance",
+    "ana_hypothesis",
+    "ana_alternative_explanation",
+    "ana_counterexample",
+    "ana_missing_context",
+    "ana_finding",
+    "ana_finding_revision",
+    "ana_review",
+    "ana_invalidation",
+    "ana_reprocessing_run",
+    "legal_jurisdiction",
+    "legal_authority",
+    "legal_authority_version",
+    "legal_holding",
+    "legal_standard",
+    "legal_element",
+    "legal_exception",
+    "legal_burden",
+    "legal_issue",
+    "legal_theory",
+    "legal_argument",
+    "legal_counterargument",
+    "legal_reply",
+    "legal_procedural_vehicle",
+    "legal_deadline_rule",
+    "legal_remedy",
+    "legal_vulnerability",
+    "legal_verification",
+    "handoff_candidate",
+    "handoff_selection",
+    "handoff_authorization",
+    "handoff_workflow_ref",
+    "completed_artifact_ref",
+    "artifact_status_verification"
+  ],
+  "graph_families": [
+    {
+      "name": "Source and lineage graph",
+      "node_description": "sources, versions, locators, content units, attachments, transformations, imports, validations, source families, availability states.",
+      "edges": [
+        "has_version",
+        "contains",
+        "located_at",
+        "attached_to",
+        "derived_from",
+        "transformed_by",
+        "imported_during",
+        "validated_by",
+        "belongs_to_source_family",
+        "supersedes_version",
+        "corrects",
+        "withdraws",
+        "unavailable_because",
+        "copied_from",
+        "quoted_from",
+        "forwarded_from"
+      ],
+      "verbatim_section": "### Source and lineage graph\n\n**Nodes:** sources, versions, locators, content units, attachments, transformations, imports, validations, source families, availability states.\n\n**Edges:**\n\n```text\nhas_version\ncontains\nlocated_at\nattached_to\nderived_from\ntransformed_by\nimported_during\nvalidated_by\nbelongs_to_source_family\nsupersedes_version\ncorrects\nwithdraws\nunavailable_because\ncopied_from\nquoted_from\nforwarded_from\n```\n\n**Analyses:** traceability, reproducibility, derivative detection, source independence, import completeness, stale-source detection.\n\n"
+    },
+    {
+      "name": "Identity and alias graph",
+      "node_description": "people, organizations, accounts, devices, phone numbers, email addresses, social handles, aliases, mentions, identity assertions, merges, splits, roles.",
+      "edges": [
+        "mentions",
+        "may_refer_to",
+        "account_claimed_by",
+        "account_attributed_to",
+        "device_attributed_to",
+        "alias_of_asserted",
+        "resolved_as",
+        "merged_into",
+        "split_from",
+        "held_role_during",
+        "ownership_disputed_by"
+      ],
+      "verbatim_section": "### Identity and alias graph\n\n**Nodes:** people, organizations, accounts, devices, phone numbers, email addresses, social handles, aliases, mentions, identity assertions, merges, splits, roles.\n\n**Edges:**\n\n```text\nmentions\nmay_refer_to\naccount_claimed_by\naccount_attributed_to\ndevice_attributed_to\nalias_of_asserted\nresolved_as\nmerged_into\nsplit_from\nheld_role_during\nownership_disputed_by\n```\n\n**Analyses:** ambiguous identity, account ownership, speaker attribution, alias history, device-person ambiguity, reversible merge impact.\n\n"
+    },
+    {
+      "name": "Account and proposition graph",
+      "node_description": "statements, propositions, quotations, denials, allegations, commitments, corrections, retractions, event accounts.",
+      "edges": [
+        "asserts",
+        "denies",
+        "alleges",
+        "quotes",
+        "reports",
+        "describes",
+        "attributes_to",
+        "spoken_by_asserted",
+        "supported_by",
+        "conflicted_by",
+        "qualified_by",
+        "superseded_by",
+        "repeats_from",
+        "independent_of"
+      ],
+      "verbatim_section": "### Account and proposition graph\n\n**Nodes:** statements, propositions, quotations, denials, allegations, commitments, corrections, retractions, event accounts.\n\n**Edges:**\n\n```text\nasserts\ndenies\nalleges\nquotes\nreports\ndescribes\nattributes_to\nspoken_by_asserted\nsupported_by\nconflicted_by\nqualified_by\nsuperseded_by\nrepeats_from\nindependent_of\n```\n\n**Analyses:** proposition comparison, account evolution, claim support, source independence, correction and supersession.\n\n"
+    },
+    {
+      "name": "Timeline graph",
+      "node_description": "time expressions, intervals, ordering constraints, message events, event accounts, corrections, known-from states.",
+      "edges": [
+        "message_sent_at",
+        "occurred_during_reportedly",
+        "before",
+        "after",
+        "overlaps",
+        "possibly_simultaneous_with",
+        "temporally_conflicts_with",
+        "corrected_at",
+        "known_from",
+        "recorded_at"
+      ],
+      "verbatim_section": "### Timeline graph\n\n**Nodes:** time expressions, intervals, ordering constraints, message events, event accounts, corrections, known-from states.\n\n**Edges:**\n\n```text\nmessage_sent_at\noccurred_during_reportedly\nbefore\nafter\noverlaps\npossibly_simultaneous_with\ntemporally_conflicts_with\ncorrected_at\nknown_from\nrecorded_at\n```\n\n**Analyses:** case-wide chronology, person-focused chronology, issue-focused chronology, uncertainty bands, impossible-order cycles, missing periods.\n\n"
+    },
+    {
+      "name": "Event graph",
+      "node_description": "event accounts, event clusters, participant roles, reported outcomes, locations, event attributes.",
+      "edges": [
+        "possibly_same_event_as",
+        "account_of",
+        "participated_in_reportedly",
+        "resulted_in_reportedly",
+        "supports_attribute",
+        "disputes_attribute",
+        "supersedes_account",
+        "described_by"
+      ],
+      "verbatim_section": "### Event graph\n\n**Nodes:** event accounts, event clusters, participant roles, reported outcomes, locations, event attributes.\n\n**Edges:**\n\n```text\npossibly_same_event_as\naccount_of\nparticipated_in_reportedly\nresulted_in_reportedly\nsupports_attribute\ndisputes_attribute\nsupersedes_account\ndescribed_by\n```\n\n**Analyses:** event co-reference, competing descriptions, agreed and disputed attributes, outcome comparison.\n\n"
+    },
+    {
+      "name": "Interaction graph",
+      "node_description": "interaction episodes, communication acts, requests, responses, commitments, boundaries, accusations, denials, threat reports, parenting proposals, outcomes, third-party contacts, resource actions, child-impact accounts.",
+      "edges": [
+        "initiated_by",
+        "directed_toward",
+        "sent_through",
+        "occurred_during",
+        "responds_to",
+        "requests",
+        "commits_to",
+        "modifies",
+        "withdraws",
+        "denies",
+        "accuses",
+        "attributes_motive_to",
+        "sets_condition_on",
+        "threatens_reportedly",
+        "references_child",
+        "references_order",
+        "references_money",
+        "followed_by",
+        "preceded_by",
+        "unanswered_by",
+        "resolved_by",
+        "escalated_into",
+        "deescalated_by"
+      ],
+      "verbatim_section": "### Interaction graph\n\n**Nodes:** interaction episodes, communication acts, requests, responses, commitments, boundaries, accusations, denials, threat reports, parenting proposals, outcomes, third-party contacts, resource actions, child-impact accounts.\n\n**Edges:**\n\n```text\ninitiated_by\ndirected_toward\nsent_through\noccurred_during\nresponds_to\nrequests\ncommits_to\nmodifies\nwithdraws\ndenies\naccuses\nattributes_motive_to\nsets_condition_on\nthreatens_reportedly\nreferences_child\nreferences_order\nreferences_money\nfollowed_by\npreceded_by\nunanswered_by\nresolved_by\nescalated_into\ndeescalated_by\n```\n\n**Analyses:** action sequence, escalation/de-escalation, boundary response, issue resolution, participant symmetry.\n\n"
+    },
+    {
+      "name": "Commitment-outcome graph",
+      "node_description": "commitment, actor, beneficiary, action, condition, due interval, modification, withdrawal, claimed outcome, recorded outcome, excuse, repair.",
+      "edges": [
+        "made_by",
+        "benefits",
+        "requires_action",
+        "conditioned_on",
+        "due_during",
+        "modified_by",
+        "withdrawn_by",
+        "outcome_reported_as",
+        "outcome_recorded_as",
+        "excused_potentially_by",
+        "repaired_by",
+        "recurred_after"
+      ],
+      "verbatim_section": "### Commitment-outcome graph\n\n**Nodes:** commitment, actor, beneficiary, action, condition, due interval, modification, withdrawal, claimed outcome, recorded outcome, excuse, repair.\n\n**Edges:**\n\n```text\nmade_by\nbenefits\nrequires_action\nconditioned_on\ndue_during\nmodified_by\nwithdrawn_by\noutcome_reported_as\noutcome_recorded_as\nexcused_potentially_by\nrepaired_by\nrecurred_after\n```\n\n**Analyses:** follow-through, changed circumstances, partial completion, mutual modification, repair, denominator-based recurrence.\n\n"
+    },
+    {
+      "name": "Pattern graph",
+      "node_description": "pattern definitions, pattern instances, phases, episode memberships, alternatives, counterexamples, positive patterns.",
+      "edges": [
+        "instance_of_pattern",
+        "composed_of_episode",
+        "requires_phase",
+        "phase_precedes",
+        "phase_follows",
+        "recurs_after",
+        "temporally_clusters_with",
+        "contrasts_with",
+        "contradicted_by",
+        "qualified_by",
+        "alternative_to",
+        "challenges_interpretation",
+        "shows_repair_after",
+        "shows_repetition_after",
+        "affects_relationship",
+        "affects_parenting_function"
+      ],
+      "verbatim_section": "### Pattern graph\n\n**Nodes:** pattern definitions, pattern instances, phases, episode memberships, alternatives, counterexamples, positive patterns.\n\n**Edges:**\n\n```text\ninstance_of_pattern\ncomposed_of_episode\nrequires_phase\nphase_precedes\nphase_follows\nrecurs_after\ntemporally_clusters_with\ncontrasts_with\ncontradicted_by\nqualified_by\nalternative_to\nchallenges_interpretation\nshows_repair_after\nshows_repetition_after\naffects_relationship\naffects_parenting_function\n```\n\n**Analyses:** recurring pattern hypotheses, phase completeness, counterexamples, positive conduct, interpretation limits.\n\n"
+    },
+    {
+      "name": "DARVO sequence graph",
+      "node_description": "precipitating concern, denial, attack, counteraccusation, role reversal, audience communication, consequence, competing account.",
+      "edges": [
+        "raises_concern_about",
+        "denies_underlying_act",
+        "attacks_complainant",
+        "reframes_as_aggressor",
+        "claims_self_as_target",
+        "redirects_from",
+        "prevents_resolution_of",
+        "repeated_to_third_party",
+        "adopted_by_third_party",
+        "conflicted_by",
+        "supported_by"
+      ],
+      "verbatim_section": "### DARVO sequence graph\n\n**Nodes:** precipitating concern, denial, attack, counteraccusation, role reversal, audience communication, consequence, competing account.\n\n**Edges:**\n\n```text\nraises_concern_about\ndenies_underlying_act\nattacks_complainant\nreframes_as_aggressor\nclaims_self_as_target\nredirects_from\nprevents_resolution_of\nrepeated_to_third_party\nadopted_by_third_party\nconflicted_by\nsupported_by\n```\n\n**Safeguard:** denial alone is not DARVO; an independently supported counterclaim may be legitimate.\n\n"
+    },
+    {
+      "name": "Reality-conflict graph",
+      "node_description": "propositions, prior statements, later statements, contemporaneous records, denials, memory claims, corrections, independent accounts, omissions, reported effects.",
+      "edges": [
+        "asserts_proposition",
+        "denies_proposition",
+        "previously_asserted",
+        "inconsistent_with",
+        "corroborated_by",
+        "conflicted_by",
+        "corrected_by",
+        "could_be_explained_by",
+        "omits_context_from",
+        "repeated_after_correction",
+        "targets_memory_or_perception_of"
+      ],
+      "verbatim_section": "### Reality-conflict graph\n\n**Nodes:** propositions, prior statements, later statements, contemporaneous records, denials, memory claims, corrections, independent accounts, omissions, reported effects.\n\n**Edges:**\n\n```text\nasserts_proposition\ndenies_proposition\npreviously_asserted\ninconsistent_with\ncorroborated_by\nconflicted_by\ncorrected_by\ncould_be_explained_by\nomits_context_from\nrepeated_after_correction\ntargets_memory_or_perception_of\n```\n\n**Safeguard:** inconsistency alone is not gaslighting or deception.\n\n"
+    },
+    {
+      "name": "Narrative and projection graph",
+      "node_description": "narratives, propositions, accusation pairs, account revisions, omissions, audiences, identity attributions, motive attributions.",
+      "edges": [
+        "contains_proposition",
+        "evolved_from",
+        "denies",
+        "counterclaims",
+        "reverses_roles_from",
+        "attributes_same_conduct_to",
+        "omits",
+        "corrects",
+        "repeated_to",
+        "adopted_by",
+        "conflicted_by",
+        "qualified_by"
+      ],
+      "verbatim_section": "### Narrative and projection graph\n\n**Nodes:** narratives, propositions, accusation pairs, account revisions, omissions, audiences, identity attributions, motive attributions.\n\n**Edges:**\n\n```text\ncontains_proposition\nevolved_from\ndenies\ncounterclaims\nreverses_roles_from\nattributes_same_conduct_to\nomits\ncorrects\nrepeated_to\nadopted_by\nconflicted_by\nqualified_by\n```\n\n**Analyses:** narrative evolution, accusation symmetry, projection-like hypotheses, audience-specific changes, omitted context.\n\n"
+    },
+    {
+      "name": "Influence and triangulation graph",
+      "node_description": "speakers, targets, intermediaries, audiences, originating accounts, repeated allegations, third-party actions, organizations, reputation impacts, coordination hypotheses.",
+      "edges": [
+        "communicated_claim_to",
+        "repeated_claim_from",
+        "independently_reported",
+        "asked_to_intervene",
+        "pressured_reportedly",
+        "contacted_about",
+        "amplified",
+        "forwarded",
+        "adopted_account_of",
+        "acted_based_on",
+        "excluded_after",
+        "relationship_changed_after",
+        "reputation_harm_reported_by",
+        "possibly_coordinated_with",
+        "coordination_supported_by",
+        "coordination_unresolved"
+      ],
+      "verbatim_section": "### Influence and triangulation graph\n\n**Nodes:** speakers, targets, intermediaries, audiences, originating accounts, repeated allegations, third-party actions, organizations, reputation impacts, coordination hypotheses.\n\n**Edges:**\n\n```text\ncommunicated_claim_to\nrepeated_claim_from\nindependently_reported\nasked_to_intervene\npressured_reportedly\ncontacted_about\namplified\nforwarded\nadopted_account_of\nacted_based_on\nexcluded_after\nrelationship_changed_after\nreputation_harm_reported_by\npossibly_coordinated_with\ncoordination_supported_by\ncoordination_unresolved\n```\n\n**Safeguard:** repetition is not independent corroboration; similar accounts do not establish coordination.\n\n"
+    },
+    {
+      "name": "Parent-child relationship graph",
+      "node_description": "parents, child, relationship, parenting-time episodes, contact requests, exchanges, child statements, child reactions, information obligations, school/medical information, protective concerns, orders, third-party influence accounts.",
+      "edges": [
+        "parent_of",
+        "relationship_between",
+        "requested_contact",
+        "facilitated_contact",
+        "restricted_contact",
+        "failed_to_facilitate_reportedly",
+        "provided_alternative_contact",
+        "conditioned_contact_on",
+        "communicated_through_child",
+        "asked_child_to_choose_reportedly",
+        "disparaged_parent_to_child_reportedly",
+        "withheld_parenting_information_reportedly",
+        "supported_relationship_with",
+        "documented_safety_concern",
+        "claimed_protective_reason",
+        "protective_reason_supported_by",
+        "protective_reason_conflicted_by",
+        "affected_child_reportedly"
+      ],
+      "verbatim_section": "### Parent-child relationship graph\n\n**Nodes:** parents, child, relationship, parenting-time episodes, contact requests, exchanges, child statements, child reactions, information obligations, school/medical information, protective concerns, orders, third-party influence accounts.\n\n**Edges:**\n\n```text\nparent_of\nrelationship_between\nrequested_contact\nfacilitated_contact\nrestricted_contact\nfailed_to_facilitate_reportedly\nprovided_alternative_contact\nconditioned_contact_on\ncommunicated_through_child\nasked_child_to_choose_reportedly\ndisparaged_parent_to_child_reportedly\nwithheld_parenting_information_reportedly\nsupported_relationship_with\ndocumented_safety_concern\nclaimed_protective_reason\nprotective_reason_supported_by\nprotective_reason_conflicted_by\naffected_child_reportedly\n```\n\n**Analyses:** contact interference, facilitation, information gatekeeping, loyalty conflicts, protective explanations, successful cooperation.\n\n"
+    },
+    {
+      "name": "Child-impact graph",
+      "node_description": "observed behavior, child statement, reporter, professional record, school event, medical event, transition reaction, reported cause, alternative cause.",
+      "edges": [
+        "observed_by",
+        "stated_by_child_reportedly",
+        "documented_in",
+        "occurred_after",
+        "possibly_related_to",
+        "alternative_cause",
+        "attributed_by",
+        "conflicted_by",
+        "requires_professional_interpretation"
+      ],
+      "verbatim_section": "### Child-impact graph\n\n**Nodes:** observed behavior, child statement, reporter, professional record, school event, medical event, transition reaction, reported cause, alternative cause.\n\n**Edges:**\n\n```text\nobserved_by\nstated_by_child_reportedly\ndocumented_in\noccurred_after\npossibly_related_to\nalternative_cause\nattributed_by\nconflicted_by\nrequires_professional_interpretation\n```\n\n**Safeguard:** temporal association is not causation; the system must not diagnose the child.\n\n"
+    },
+    {
+      "name": "Financial graph",
+      "node_description": "accounts, income sources, employment opportunities, debt, payment obligations, shared expenses, child expenses, property, vehicles, utilities, insurance, benefits, representations, transactions, credentials, consequences.",
+      "edges": [
+        "owns",
+        "controls_access_to",
+        "authorized_for",
+        "removed_access_to",
+        "transferred",
+        "withheld",
+        "failed_to_pay_reportedly",
+        "paid",
+        "conditioned_payment_on",
+        "incurred_obligation_for",
+        "disputed_responsibility_for",
+        "interfered_with_employment_reportedly",
+        "contacted_employer",
+        "caused_fee_reportedly",
+        "affected_credit_reportedly",
+        "concealed_reportedly",
+        "misrepresented_reportedly",
+        "used_as_leverage_reportedly",
+        "benefited_from",
+        "financially_harmed_reportedly"
+      ],
+      "verbatim_section": "### Financial graph\n\n**Nodes:** accounts, income sources, employment opportunities, debt, payment obligations, shared expenses, child expenses, property, vehicles, utilities, insurance, benefits, representations, transactions, credentials, consequences.\n\n**Edges:**\n\n```text\nowns\ncontrols_access_to\nauthorized_for\nremoved_access_to\ntransferred\nwithheld\nfailed_to_pay_reportedly\npaid\nconditioned_payment_on\nincurred_obligation_for\ndisputed_responsibility_for\ninterfered_with_employment_reportedly\ncontacted_employer\ncaused_fee_reportedly\naffected_credit_reportedly\nconcealed_reportedly\nmisrepresented_reportedly\nused_as_leverage_reportedly\nbenefited_from\nfinancially_harmed_reportedly\n```\n\n**Analyses:** employment interference, strategic nonpayment hypothesis, shared-expense disputes, access restriction, economic leverage, alternate causes, documented consequences.\n\n"
+    },
+    {
+      "name": "Crisis graph",
+      "node_description": "baseline condition, trigger, claimed emergency, escalating communication, requested concession, third-party involvement, police/medical/school/court contact, consequence, later account, objective record, recurrence.",
+      "edges": [
+        "triggered_by",
+        "claimed_as_emergency",
+        "escalated_by",
+        "used_to_request",
+        "resulted_in",
+        "involved_third_party",
+        "diverted_attention_from",
+        "coincided_with",
+        "prevented_exchange_reportedly",
+        "affected_employment_reportedly",
+        "resolved_without_claimed_harm",
+        "recurred_near",
+        "conflicted_by_objective_record",
+        "supported_by_objective_record"
+      ],
+      "verbatim_section": "### Crisis graph\n\n**Nodes:** baseline condition, trigger, claimed emergency, escalating communication, requested concession, third-party involvement, police/medical/school/court contact, consequence, later account, objective record, recurrence.\n\n**Edges:**\n\n```text\ntriggered_by\nclaimed_as_emergency\nescalated_by\nused_to_request\nresulted_in\ninvolved_third_party\ndiverted_attention_from\ncoincided_with\nprevented_exchange_reportedly\naffected_employment_reportedly\nresolved_without_claimed_harm\nrecurred_near\nconflicted_by_objective_record\nsupported_by_objective_record\n```\n\n**Safeguard:** a less serious outcome does not prove a crisis was manufactured.\n\n"
+    },
+    {
+      "name": "Channel graph",
+      "node_description": "platforms, accounts, devices, phone numbers, email addresses, social handles, co-parenting accounts, channels, policies, availability intervals, ownership assertions.",
+      "edges": [
+        "account_on_platform",
+        "account_claimed_by",
+        "account_attributed_to",
+        "used_device",
+        "reachable_through",
+        "authorized_channel_for",
+        "prohibited_channel_for",
+        "available_during",
+        "unavailable_during",
+        "replaced_by",
+        "forwarded_to",
+        "shared_with",
+        "controlled_by",
+        "ownership_disputed_by"
+      ],
+      "verbatim_section": "### Channel graph\n\n**Nodes:** platforms, accounts, devices, phone numbers, email addresses, social handles, co-parenting accounts, channels, policies, availability intervals, ownership assertions.\n\n**Edges:**\n\n```text\naccount_on_platform\naccount_claimed_by\naccount_attributed_to\nused_device\nreachable_through\nauthorized_channel_for\nprohibited_channel_for\navailable_during\nunavailable_during\nreplaced_by\nforwarded_to\nshared_with\ncontrolled_by\nownership_disputed_by\n```\n\n"
+    },
+    {
+      "name": "Message graph",
+      "node_description": "messages, versions, segments, attachments, threads, quotations, forwards, reactions, calls, voicemails, platform events.",
+      "edges": [
+        "authored_by_asserted",
+        "sent_from_account",
+        "addressed_to_account",
+        "belongs_to_thread",
+        "replies_to",
+        "quotes",
+        "forwards",
+        "attaches",
+        "reacts_to",
+        "supersedes_version",
+        "possibly_duplicates",
+        "derivative_of",
+        "continues_topic",
+        "changes_topic",
+        "references_prior_message"
+      ],
+      "verbatim_section": "### Message graph\n\n**Nodes:** messages, versions, segments, attachments, threads, quotations, forwards, reactions, calls, voicemails, platform events.\n\n**Edges:**\n\n```text\nauthored_by_asserted\nsent_from_account\naddressed_to_account\nbelongs_to_thread\nreplies_to\nquotes\nforwards\nattaches\nreacts_to\nsupersedes_version\npossibly_duplicates\nderivative_of\ncontinues_topic\nchanges_topic\nreferences_prior_message\n```\n\n"
+    },
+    {
+      "name": "Delivery graph",
+      "node_description": "send events, provider acceptance, endpoint delivery, display, read receipts, failures, retries, notifications, export status.",
+      "edges": [
+        "attempted_delivery_to",
+        "accepted_by_provider",
+        "delivered_to_endpoint",
+        "displayed_on_device",
+        "reported_read_by_platform",
+        "failed_because",
+        "retried_as",
+        "notification_generated_for",
+        "status_reported_by",
+        "status_conflicted_by"
+      ],
+      "verbatim_section": "### Delivery graph\n\n**Nodes:** send events, provider acceptance, endpoint delivery, display, read receipts, failures, retries, notifications, export status.\n\n**Edges:**\n\n```text\nattempted_delivery_to\naccepted_by_provider\ndelivered_to_endpoint\ndisplayed_on_device\nreported_read_by_platform\nfailed_because\nretried_as\nnotification_generated_for\nstatus_reported_by\nstatus_conflicted_by\n```\n\nThe state model must distinguish submission, provider acceptance, endpoint delivery, display, platform-reported opening, actual human reading, comprehension, and response obligation.\n\n"
+    },
+    {
+      "name": "Request-response graph",
+      "node_description": "requests, questions, proposals, notices, deadlines, acknowledgments, substantive responses, partial responses, counterproposals, refusals, resolutions, response obligations.",
+      "edges": [
+        "message_contains_request",
+        "request_directed_to",
+        "requests_action",
+        "requests_information",
+        "proposes_time",
+        "proposes_location",
+        "response_due_under",
+        "acknowledged_by",
+        "answered_by",
+        "partially_answered_by",
+        "countered_by",
+        "refused_by",
+        "resolved_by",
+        "superseded_by",
+        "remained_unresolved_at"
+      ],
+      "verbatim_section": "### Request-response graph\n\n**Nodes:** requests, questions, proposals, notices, deadlines, acknowledgments, substantive responses, partial responses, counterproposals, refusals, resolutions, response obligations.\n\n**Edges:**\n\n```text\nmessage_contains_request\nrequest_directed_to\nrequests_action\nrequests_information\nproposes_time\nproposes_location\nresponse_due_under\nacknowledged_by\nanswered_by\npartially_answered_by\ncountered_by\nrefused_by\nresolved_by\nsuperseded_by\nremained_unresolved_at\n```\n\nResponse classifications:\n\n- No response expected.\n- Acknowledged.\n- Substantively answered.\n- Partially answered.\n- Counterproposal.\n- Express refusal.\n- Technically unavailable.\n- Legally restricted.\n- Located on another channel.\n- Response not located because imports are incomplete.\n- Unanswered in available context.\n- Repeatedly unanswered under a defined comparison rule.\n\n“Ignored” is a reviewed pattern hypothesis, not a primitive message status.\n\n"
+    },
+    {
+      "name": "Blocking and access graph",
+      "node_description": "block events, unblock events, contact restrictions, platform indicators, failed contact attempts, alternative channels, block claims.",
+      "edges": [
+        "account_blocked_account",
+        "blocked_on_platform",
+        "block_began_at",
+        "block_ended_at",
+        "block_reported_by",
+        "block_indicated_by_platform",
+        "prevented_attempt_reportedly",
+        "alternative_available_through",
+        "restriction_required_by",
+        "restriction_permitted_by",
+        "restriction_conflicted_with"
+      ],
+      "verbatim_section": "### Blocking and access graph\n\n**Nodes:** block events, unblock events, contact restrictions, platform indicators, failed contact attempts, alternative channels, block claims.\n\n**Edges:**\n\n```text\naccount_blocked_account\nblocked_on_platform\nblock_began_at\nblock_ended_at\nblock_reported_by\nblock_indicated_by_platform\nprevented_attempt_reportedly\nalternative_available_through\nrestriction_required_by\nrestriction_permitted_by\nrestriction_conflicted_with\n```\n\nA failed call or undelivered message does not prove blocking.\n\n"
+    },
+    {
+      "name": "Platform-hopping graph",
+      "node_description": "channel transitions, topic instances, conversation fragments, off-channel references, platform requirements.",
+      "edges": [
+        "topic_moved_from",
+        "topic_moved_to",
+        "transition_initiated_by",
+        "continued_as",
+        "references_offchannel_contact",
+        "omits_prior_fragment",
+        "required_channel_was",
+        "actual_channel_was",
+        "fragmented_across",
+        "consolidated_by"
+      ],
+      "verbatim_section": "### Platform-hopping graph\n\n**Nodes:** channel transitions, topic instances, conversation fragments, off-channel references, platform requirements.\n\n**Edges:**\n\n```text\ntopic_moved_from\ntopic_moved_to\ntransition_initiated_by\ncontinued_as\nreferences_offchannel_contact\nomits_prior_fragment\nrequired_channel_was\nactual_channel_was\nfragmented_across\nconsolidated_by\n```\n\n**Analyses:** movement away from ordered channels, fragmented accountability, alternate-channel response, legitimate outage/safety/account-loss explanations.\n\n"
+    },
+    {
+      "name": "Conversation graph",
+      "node_description": "conversation episodes, topics, turns, issues, proposed resolutions, unresolved issues, escalation and de-escalation phases.",
+      "edges": [
+        "turn_in_episode",
+        "addresses_topic",
+        "responds_to_turn",
+        "introduces_issue",
+        "reopens_issue",
+        "avoids_question_reportedly",
+        "changes_subject_after",
+        "escalates_after",
+        "deescalates_after",
+        "offers_resolution",
+        "accepts_resolution",
+        "rejects_resolution",
+        "leaves_unresolved"
+      ],
+      "verbatim_section": "### Conversation graph\n\n**Nodes:** conversation episodes, topics, turns, issues, proposed resolutions, unresolved issues, escalation and de-escalation phases.\n\n**Edges:**\n\n```text\nturn_in_episode\naddresses_topic\nresponds_to_turn\nintroduces_issue\nreopens_issue\navoids_question_reportedly\nchanges_subject_after\nescalates_after\ndeescalates_after\noffers_resolution\naccepts_resolution\nrejects_resolution\nleaves_unresolved\n```\n\n"
+    },
+    {
+      "name": "Communication-gap graph",
+      "node_description": "gaps, channel outages, known unavailability, restricted-contact intervals, import gaps, device changes, account changes, deletion reports.",
+      "edges": [
+        "begins_after",
+        "ends_with",
+        "occurs_on_channel",
+        "overlaps_channel_outage",
+        "overlaps_access_block",
+        "overlaps_legal_restriction",
+        "overlaps_known_unavailability",
+        "possibly_explained_by",
+        "remains_unexplained_by",
+        "contains_unanswered_request",
+        "conflicted_by_offplatform_contact"
+      ],
+      "verbatim_section": "### Communication-gap graph\n\n**Nodes:** gaps, channel outages, known unavailability, restricted-contact intervals, import gaps, device changes, account changes, deletion reports.\n\n**Edges:**\n\n```text\nbegins_after\nends_with\noccurs_on_channel\noverlaps_channel_outage\noverlaps_access_block\noverlaps_legal_restriction\noverlaps_known_unavailability\npossibly_explained_by\nremains_unexplained_by\ncontains_unanswered_request\nconflicted_by_offplatform_contact\n```\n\n"
+    },
+    {
+      "name": "Governing communication-protocol graph",
+      "node_description": "order terms, required platforms, permitted/prohibited contact types, response periods, emergency exceptions, counsel-routing terms, exchange-notice terms.",
+      "edges": [
+        "order_requires_channel",
+        "order_prohibits_channel",
+        "order_requires_notice",
+        "order_sets_response_period",
+        "order_routes_through_counsel",
+        "order_allows_emergency_contact",
+        "message_complies_potentially",
+        "message_departs_from",
+        "departure_excused_potentially_by"
+      ],
+      "verbatim_section": "### Governing communication-protocol graph\n\n**Nodes:** order terms, required platforms, permitted/prohibited contact types, response periods, emergency exceptions, counsel-routing terms, exchange-notice terms.\n\n**Edges:**\n\n```text\norder_requires_channel\norder_prohibits_channel\norder_requires_notice\norder_sets_response_period\norder_routes_through_counsel\norder_allows_emergency_contact\nmessage_complies_potentially\nmessage_departs_from\ndeparture_excused_potentially_by\n```\n\n"
+    },
+    {
+      "name": "Location-claim graph",
+      "node_description": "location claims, expected locations, destinations, reported departures, reported arrivals, exchange locations, time intervals.",
+      "edges": [
+        "person_claimed_location",
+        "person_claimed_departure_from",
+        "person_claimed_arrival_at",
+        "person_expected_at",
+        "exchange_scheduled_at",
+        "claim_applies_during",
+        "claim_corrected_by",
+        "claim_superseded_by"
+      ],
+      "verbatim_section": "### Location-claim graph\n\n**Nodes:** location claims, expected locations, destinations, reported departures, reported arrivals, exchange locations, time intervals.\n\n**Edges:**\n\n```text\nperson_claimed_location\nperson_claimed_departure_from\nperson_claimed_arrival_at\nperson_expected_at\nexchange_scheduled_at\nclaim_applies_during\nclaim_corrected_by\nclaim_superseded_by\n```\n\n"
+    },
+    {
+      "name": "Geospatial-observation graph",
+      "node_description": "GPS fixes, cell/Wi-Fi locations, photo/video metadata, transactions, vehicle observations, app check-ins, IP geolocation, witness accounts, accuracy regions.",
+      "edges": [
+        "observation_generated_by",
+        "observation_associated_with_device",
+        "device_attributed_to_person",
+        "observation_locates_device_within",
+        "observation_recorded_at",
+        "observation_effective_during",
+        "observation_accuracy_region",
+        "observation_source_method",
+        "observation_supported_by",
+        "observation_conflicted_by"
+      ],
+      "verbatim_section": "### Geospatial-observation graph\n\n**Nodes:** GPS fixes, cell/Wi-Fi locations, photo/video metadata, transactions, vehicle observations, app check-ins, IP geolocation, witness accounts, accuracy regions.\n\n**Edges:**\n\n```text\nobservation_generated_by\nobservation_associated_with_device\ndevice_attributed_to_person\nobservation_locates_device_within\nobservation_recorded_at\nobservation_effective_during\nobservation_accuracy_region\nobservation_source_method\nobservation_supported_by\nobservation_conflicted_by\n```\n\n"
+    },
+    {
+      "name": "Location-comparison graph",
+      "node_description": "location claims, observations, comparison runs, travel assumptions, attribution uncertainty, stale-location risk, comparison outcomes.",
+      "edges": [
+        "compares_claim",
+        "compares_observation",
+        "uses_travel_assumption",
+        "qualified_by_device_attribution",
+        "qualified_by_timestamp_uncertainty",
+        "qualified_by_accuracy_region",
+        "qualified_by_import_gap",
+        "resulted_in",
+        "reviewed_by"
+      ],
+      "verbatim_section": "### Location-comparison graph\n\n**Nodes:** location claims, observations, comparison runs, travel assumptions, attribution uncertainty, stale-location risk, comparison outcomes.\n\n**Edges:**\n\n```text\ncompares_claim\ncompares_observation\nuses_travel_assumption\nqualified_by_device_attribution\nqualified_by_timestamp_uncertainty\nqualified_by_accuracy_region\nqualified_by_import_gap\nresulted_in\nreviewed_by\n```\n\nPermitted outcomes:\n\n- Consistent.\n- Approximately consistent.\n- Spatial tension.\n- Temporal tension.\n- Device-person ambiguity.\n- Source conflict.\n- Stale-location risk.\n- Incomplete interval.\n- Reviewed material inconsistency.\n- Unresolved.\n\n"
+    },
+    {
+      "name": "Legal-authority graph",
+      "node_description": "jurisdictions, statutes, subsections, court rules, cases, holdings, standards, elements, exceptions, limitations, burdens, remedies, orders, order paragraphs, agreements, local practices, verifications.",
+      "edges": [
+        "governs",
+        "defines",
+        "requires_element",
+        "creates_exception",
+        "limits",
+        "interpreted_by",
+        "distinguished_by",
+        "overruled_by",
+        "superseded_by",
+        "applies_in_jurisdiction",
+        "effective_during",
+        "allocates_burden_to",
+        "authorizes_remedy",
+        "prohibits_remedy",
+        "order_requires",
+        "order_permits",
+        "order_prohibits"
+      ],
+      "verbatim_section": "### Legal-authority graph\n\n**Nodes:** jurisdictions, statutes, subsections, court rules, cases, holdings, standards, elements, exceptions, limitations, burdens, remedies, orders, order paragraphs, agreements, local practices, verifications.\n\n**Edges:**\n\n```text\ngoverns\ndefines\nrequires_element\ncreates_exception\nlimits\ninterpreted_by\ndistinguished_by\noverruled_by\nsuperseded_by\napplies_in_jurisdiction\neffective_during\nallocates_burden_to\nauthorizes_remedy\nprohibits_remedy\norder_requires\norder_permits\norder_prohibits\n```\n\n"
+    },
+    {
+      "name": "Legal procedure and deadline graph",
+      "node_description": "procedural vehicles, filing events, service events, triggering events, deadline rules, adjustment rules, forms, local practices, prerequisites, hearings, objections, appeals, verification states.",
+      "edges": [
+        "triggered_by",
+        "calculated_under",
+        "adjusted_under",
+        "requires_form",
+        "requires_service_on",
+        "must_precede",
+        "must_follow",
+        "subject_to_exception",
+        "confirmed_by_clerk",
+        "verified_against_official_source",
+        "superseded_by",
+        "unsafe_to_calculate_automatically"
+      ],
+      "verbatim_section": "### Legal procedure and deadline graph\n\n**Nodes:** procedural vehicles, filing events, service events, triggering events, deadline rules, adjustment rules, forms, local practices, prerequisites, hearings, objections, appeals, verification states.\n\n**Edges:**\n\n```text\ntriggered_by\ncalculated_under\nadjusted_under\nrequires_form\nrequires_service_on\nmust_precede\nmust_follow\nsubject_to_exception\nconfirmed_by_clerk\nverified_against_official_source\nsuperseded_by\nunsafe_to_calculate_automatically\n```\n\nThis graph is mandatory because the toolkit audit identified unsafe deadline logic, overbroad appeals language, wrong form references, and missing modules.[^1]\n\n"
+    },
+    {
+      "name": "Legal-strategy graph",
+      "node_description": "issues, theories, elements, thresholds, factual propositions, authorities, arguments, counterarguments, replies, alternatives, remedies, procedural vehicles, burdens, defenses, exceptions, unresolved questions, verification tasks.",
+      "edges": [
+        "raises_issue",
+        "supports_theory",
+        "undermines_theory",
+        "requires_element",
+        "satisfies_element_potentially",
+        "fails_to_satisfy",
+        "partially_satisfies",
+        "subject_to_exception",
+        "subject_to_defense",
+        "supported_by_authority",
+        "limited_by_authority",
+        "distinguished_from",
+        "countered_by",
+        "replied_to_by",
+        "in_tension_with",
+        "alternative_to",
+        "requires_threshold",
+        "requires_procedural_vehicle",
+        "could_support_remedy",
+        "remedy_disproportionate_to",
+        "depends_on_unverified_fact",
+        "depends_on_unverified_law"
+      ],
+      "verbatim_section": "### Legal-strategy graph\n\n**Nodes:** issues, theories, elements, thresholds, factual propositions, authorities, arguments, counterarguments, replies, alternatives, remedies, procedural vehicles, burdens, defenses, exceptions, unresolved questions, verification tasks.\n\n**Edges:**\n\n```text\nraises_issue\nsupports_theory\nundermines_theory\nrequires_element\nsatisfies_element_potentially\nfails_to_satisfy\npartially_satisfies\nsubject_to_exception\nsubject_to_defense\nsupported_by_authority\nlimited_by_authority\ndistinguished_from\ncountered_by\nreplied_to_by\nin_tension_with\nalternative_to\nrequires_threshold\nrequires_procedural_vehicle\ncould_support_remedy\nremedy_disproportionate_to\ndepends_on_unverified_fact\ndepends_on_unverified_law\n```\n\n"
+    },
+    {
+      "name": "Vulnerability and exposure graph",
+      "node_description": "factual, source, temporal, identity, causal, pattern, symmetry, protective, authority, element, burden, procedural, remedy, presentation, impeachment, disclosure, authentication, hearsay, and completeness vulnerabilities.",
+      "edges": [
+        "theory_exposed_by",
+        "argument_vulnerable_to",
+        "source_vulnerable_to",
+        "witness_vulnerable_to",
+        "remedy_vulnerable_to",
+        "could_trigger_counterclaim",
+        "could_open_door_to",
+        "could_require_disclosure_of",
+        "could_be_impeached_by",
+        "could_be_excluded_because",
+        "mitigated_by",
+        "requires_cure",
+        "cure_available_through",
+        "risk_owned_by"
+      ],
+      "verbatim_section": "### Vulnerability and exposure graph\n\n**Nodes:** factual, source, temporal, identity, causal, pattern, symmetry, protective, authority, element, burden, procedural, remedy, presentation, impeachment, disclosure, authentication, hearsay, and completeness vulnerabilities.\n\n**Edges:**\n\n```text\ntheory_exposed_by\nargument_vulnerable_to\nsource_vulnerable_to\nwitness_vulnerable_to\nremedy_vulnerable_to\ncould_trigger_counterclaim\ncould_open_door_to\ncould_require_disclosure_of\ncould_be_impeached_by\ncould_be_excluded_because\nmitigated_by\nrequires_cure\ncure_available_through\nrisk_owned_by\n```\n\n"
+    },
+    {
+      "name": "Access-policy graph",
+      "node_description": "users, roles, service identities, matters, sources, records, purposes, grants, denials, consent states, protective restrictions.",
+      "edges": [
+        "member_of_role",
+        "authorized_for_matter",
+        "may_read",
+        "may_write",
+        "may_review",
+        "may_select_candidate",
+        "may_submit_handoff",
+        "restricted_from",
+        "access_inherited_from",
+        "access_revoked_by",
+        "purpose_limited_to"
+      ],
+      "verbatim_section": "### Access-policy graph\n\n**Nodes:** users, roles, service identities, matters, sources, records, purposes, grants, denials, consent states, protective restrictions.\n\n**Edges:**\n\n```text\nmember_of_role\nauthorized_for_matter\nmay_read\nmay_write\nmay_review\nmay_select_candidate\nmay_submit_handoff\nrestricted_from\naccess_inherited_from\naccess_revoked_by\npurpose_limited_to\n```\n\n"
+    },
+    {
+      "name": "Dependency and invalidation graph",
+      "node_description": "source versions, transformations, statements, accounts, clusters, findings, legal analyses, model/prompt versions, runs.",
+      "edges": [
+        "depends_on",
+        "derived_under",
+        "invalidated_by",
+        "stale_because",
+        "reprocessed_as",
+        "superseded_by",
+        "requires_recalculation"
+      ],
+      "verbatim_section": "### Dependency and invalidation graph\n\n**Nodes:** source versions, transformations, statements, accounts, clusters, findings, legal analyses, model/prompt versions, runs.\n\n**Edges:**\n\n```text\ndepends_on\nderived_under\ninvalidated_by\nstale_because\nreprocessed_as\nsuperseded_by\nrequires_recalculation\n```\n\n"
+    },
+    {
+      "name": "Review and audit graph",
+      "node_description": "analysis runs, tool calls, model calls, prompts, policies, checkpoints, reviewer decisions, validation results, failures, retries.",
+      "edges": [
+        "run_used_tool",
+        "run_used_model",
+        "run_used_prompt",
+        "run_bound_policy",
+        "checkpoint_of",
+        "reviewed_object",
+        "approved_revision",
+        "rejected_revision",
+        "failed_at",
+        "retried_as",
+        "terminated_because"
+      ],
+      "verbatim_section": "### Review and audit graph\n\n**Nodes:** analysis runs, tool calls, model calls, prompts, policies, checkpoints, reviewer decisions, validation results, failures, retries.\n\n**Edges:**\n\n```text\nrun_used_tool\nrun_used_model\nrun_used_prompt\nrun_bound_policy\ncheckpoint_of\nreviewed_object\napproved_revision\nrejected_revision\nfailed_at\nretried_as\nterminated_because\n```\n\n"
+    },
+    {
+      "name": "Candidate-handoff graph",
+      "node_description": "findings, selected context, candidate packages, human decisions, workflow references.",
+      "edges": [
+        "selected_for",
+        "contains_reference_to",
+        "proposed_by",
+        "approved_for_submission_by",
+        "submitted_to",
+        "rejected_by",
+        "withdrawn_by"
+      ],
+      "verbatim_section": "### Candidate-handoff graph\n\n**Nodes:** findings, selected context, candidate packages, human decisions, workflow references.\n\n**Edges:**\n\n```text\nselected_for\ncontains_reference_to\nproposed_by\napproved_for_submission_by\nsubmitted_to\nrejected_by\nwithdrawn_by\n```\n\n"
+    },
+    {
+      "name": "Completed-artifact graph",
+      "node_description": "external completion receipts, completed artifact references, active/revoked states, synchronization checks.",
+      "edges": [
+        "receipt_verified_by",
+        "completed_as",
+        "superseded_by",
+        "revoked_by",
+        "status_checked_at"
+      ],
+      "verbatim_section": "### Completed-artifact graph\n\n**Nodes:** external completion receipts, completed artifact references, active/revoked states, synchronization checks.\n\n**Edges:**\n\n```text\nreceipt_verified_by\ncompleted_as\nsuperseded_by\nrevoked_by\nstatus_checked_at\n```\n\nOnly a restricted synchronizer may write these records.\n\n"
+    }
+  ],
+  "counts": {
+    "graph_families": 37,
+    "core_record_types": 78,
+    "edge_entries": 462,
+    "unique_edge_predicates": 432
+  }
+}
