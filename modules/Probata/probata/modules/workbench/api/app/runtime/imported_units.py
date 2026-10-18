@@ -2,16 +2,18 @@
 
 Input scope is an existing Imported ID, not a caller-selected case or table.
 No parsing, persistence, embedding, promotion or schema mutation occurs here.
-Byline: ChatGPT, 2026-10-17; updated 2026-10-18 for original attachments.
+Byline: ChatGPT, 2026-10-17; updated 2026-10-18 for original attachments and inspection.
 """
 from typing import Annotated
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Path, Query
 from app.service import imported, imported_units as service, imported_unit_assets
 from app.runtime.imported_unit_assets import router as assets_router
+from app.runtime.record_inspection import router as inspection_router
 
 router = APIRouter(tags=["imported-units"])
 router.include_router(assets_router)
+router.include_router(inspection_router)
 SourceID = Annotated[str, Path(min_length=1, max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 ScopedID = Annotated[str | None, Query(max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 

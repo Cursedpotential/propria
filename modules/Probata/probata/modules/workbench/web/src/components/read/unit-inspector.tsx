@@ -1,10 +1,11 @@
 // Selection-linked, progressively disclosed inspection over real stored records.
-// Byline: ChatGPT, 2026-10-17.
+// Byline: ChatGPT, 2026-10-17; source comparison/context added 2026-10-18.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FileMetadataScreen } from "@/components/metadata/file-metadata-screen";
 import { ContextReviewPanel } from "@/components/review/context-review";
 import { ReadAttribution } from "@/components/read/read-attribution";
+import { RecordInspection } from "@/components/read/record-inspection";
 import { ErrorBox } from "@/components/mobile/mobile-ui";
 import { Button } from "@/components/ui/button";
 import { importedApi } from "@/lib/imported-client";
@@ -58,10 +59,11 @@ export function UnitInspector({ unit, message, recordId }: {
           <div><dt className="font-semibold">Source version</dt><dd>{record.data.source_version_id}</dd></div>
           <div><dt className="font-semibold">Readback time</dt><dd>{record.data.read_at}</dd></div>
         </dl>
+        <RecordInspection key={`${record.data.id}:${record.data.generation_id}`} sourceId={unit.source_id} record={record.data} />
         <details className="mt-3 text-xs"><summary className="cursor-pointer font-medium">All normalized fields from PostgreSQL</summary>
           <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-[11px]">{JSON.stringify(record.data.normalized_payload, null, 2)}</pre>
         </details>
-        <p className="mt-2 text-[11px] text-muted-foreground">Stored values are not an independent correctness check. Original-versus-normalized validation remains a separate check.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">Stored values and literal field comparisons are not an independent verification of original source bytes.</p>
       </> : <p className="text-xs text-muted-foreground">Select a message to inspect its exact PG record and available source operation.</p>}
       {message && mode === "LIVE" ? <ReadAttribution message={message} /> : null}
       {handle && recordId ? <>
