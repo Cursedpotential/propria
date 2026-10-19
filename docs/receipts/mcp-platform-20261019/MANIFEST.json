@@ -1,0 +1,118 @@
+{
+  "as_of_utc": "2026-10-19T22:59:45.884070+00:00",
+  "repository": "Cursedpotential/propria",
+  "repository_private": true,
+  "branch": "codex/workbench-plan-publication-20261019",
+  "private_archive_record": "document:207vvx0zaqrv628pw9fz",
+  "original_archive_commit": "31d74c3bea78087ba6a2c2dd64e676b92fe48aca",
+  "plans_snapshot": "Current working plan versions captured without modifying their owning files",
+  "files": [
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/.gitattributes",
+      "sha256": "d1250e9edf119e088ee89bf335d2964b594851f1a8c0a46e9a279a39055893b3",
+      "bytes": 34
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/ACCEPTANCE.csv",
+      "sha256": "5a7740068f6dbba4b61dd4ebd27dca513895793584472b5656e12bca9031974b",
+      "bytes": 18613
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/AI-EXPORT-CONSOLIDATION.md",
+      "sha256": "5078212410e84699a8a5798632c01d05cef519bc3ffc705f0f0f4af6451744b6",
+      "bytes": 9210
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/COMPLAINT-RESOLUTION.csv",
+      "sha256": "1eefae6cdc075865b98a6b9ab1c5031c241a082f020dedaab88ef29caa367a3f",
+      "bytes": 17167
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/DONOR-ADOPTION.csv",
+      "sha256": "179952c24b79b715cae9170113f35b870028e55745836ba6b12b762c7a35125f",
+      "bytes": 49790
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/EXTRACTION-GRAPH-AND-LIFECYCLE.md",
+      "sha256": "34147b4a807439d9b0e39732a9825ef1622f5e6820fa42ae36055cda410e6914",
+      "bytes": 12987
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/GRAPH-FAMILY-COVERAGE.csv",
+      "sha256": "aae5d1fb2fb02c9f9ed210c53ee9a8a3b3e8e790574e756d77f84efc0a88e717",
+      "bytes": 20999
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/GRAPH-ROUTING-AND-HINDSIGHT.md",
+      "sha256": "1a8e98976e11db8266091bc9d55885a4d5fc85679b08a06a7f0e632185622e84",
+      "bytes": 17143
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+      "sha256": "d1466451c504585786c5f1aa37000062cf0bb11b2012f74724c4ef5a47113765",
+      "bytes": 11607
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/LOCAL-DOCUMENTATION-AND-PLUGIN-HANDOFF.md",
+      "sha256": "3f7e70b382e7f2752873bef6bd79ad6cd288768692d6c9d251ff0cb01a100704",
+      "bytes": 6784
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/ORIGINAL-AND-EVIDENCE-MARKS.md",
+      "sha256": "1f66c2fc6637d17dc8040f5d0cb0e05ff3231584f445461c8fbf6cf1b79ba095",
+      "bytes": 7814
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/README.md",
+      "sha256": "74536d8dff9df236af5f4ce2bf69ecb12b90be20451989a6237bb943966cd0fd",
+      "bytes": 5391
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+      "sha256": "73fd74314d155edf5f7a4446729a9805490c40b26b48275c5a6dd3e379440874",
+      "bytes": 48983
+    },
+    {
+      "path": "docs/planning/workbench-rebuild-20261018/TIMELINE-POPULATION-AND-CONFLICTS.md",
+      "sha256": "78fd63385eddb87580779ce7af4e699252435677f2cfa0851338d72c9346cf9f",
+      "bytes": 9666
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/.gitattributes",
+      "sha256": "d1250e9edf119e088ee89bf335d2964b594851f1a8c0a46e9a279a39055893b3",
+      "bytes": 34
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/MCP-HOSTING-CORRECTION-2026-10-19.md",
+      "sha256": "2e6e0778603e25ac74c79cf45b868f78dd1c9743899b56d4855d381970df805b",
+      "bytes": 4569
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/PRIVATE-WORKBENCH-PACKAGE-20261019.md",
+      "sha256": "1562f8bf00a7551432888b1d48cfb08911126a1164b589a79c1f4eeb6e80df03",
+      "bytes": 3483
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/connected-client-verification-20261019.json",
+      "sha256": "e8d585591ce1e42f31ca95cd67008d3f56d4e4f19205a117b1d993f57ec7b369",
+      "bytes": 1449
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/connected-read-compatibility-20261019.json",
+      "sha256": "ebbab117229d7dc17ff32c0030023d9fbe2874e72e2d3de0c6a55fe5cf554c3f",
+      "bytes": 921
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/critical-plugin-restoration-20261019.json",
+      "sha256": "749f6078856ebc382b63c764d55469157d855e042068bd1cab3650068336e9a1",
+      "bytes": 658
+    },
+    {
+      "path": "docs/receipts/mcp-platform-20261019/private-package-storage-20261019.json",
+      "sha256": "305eb3e56782eab3a17917696cf89dd2cb018655664a8279c7762ca5b91b3810",
+      "bytes": 1088
+    }
+  ],
+  "private_screenshots_and_archives_included": false,
+  "unrelated_working_edits_preserved": true
+}
