@@ -246,6 +246,38 @@ unimplemented in the inspected deployment declaration.
 No shared-memory write succeeded in this session. The repository record is
 the durable handoff while those tool names are unavailable.
 
+## Propria access recheck after explicit connector selection
+
+> _Byline: ChatGPT · GPT-6 Astra. Checked 2026-10-19 11:57:51 UTC._
+
+The owner explicitly selected the Propria connector to resume this repair.
+Fresh infrastructure overview, application listing, Docstore capabilities,
+Docstore health and memsearch calls still returned `Tool not found` with
+`INVALID_ARGUMENT`. The runner-link tool succeeded and returned
+`https://mcp.mitechconsult.com/runner/`. Desktop Commander reported
+`Cursed-WS` offline, last seen three hours earlier.
+
+Read-only GitHub verification found PR #19 still open, draft and unmerged,
+with the original implementation head `195b127e842c8972cbf56349f032cd004fe8dbd6`
+and no conflicting changes to main. Its CodeRabbit success status represents
+a skipped draft review; there were no Actions runs, check runs or submitted
+reviews. The earlier local verification remains the code-validation evidence.
+
+The [Coolify federation contract](https://github.com/Cursedpotential/propria-plugins/blob/f283dc78ed53a1be60ffc4e96beacf2edd33a714/plugins/coolify-write/skills/coolify-write/references/MCP-PATH.md)
+explicitly documents the failing hyphenated names. It also distinguishes
+gateway tool-list refresh from virtual-server `associated_tools` membership.
+Therefore the names should not be changed speculatively. A stale client catalog,
+missing/inactive association, stale gateway tool record or external dispatcher
+mapping is a candidate cause; the actual failing layer remains unverified.
+
+Once administrative access works, inspect the MCP URL actually attached to
+ChatGPT Propria, compare a fresh `tools/list` with the failing names and working
+runner name, inspect the corresponding active records and associations, then
+repair only the mismatch proved by that comparison. Use the documented
+dedicated refresh operation if needed, preserving stored authentication and
+existing associations. No registry, authentication, model configuration or live
+deployment was changed during this recheck.
+
 ## Source references
 
 - `deploy/docker/librechat/librechat.yaml`
