@@ -26,6 +26,7 @@ RESULTS={}
 SUBMISSIONS={}
 from response_projection import catalog_page, normalize
 from discovery_metadata import catalog as source_catalog, frontmatter
+import docstore_operations
 LIMIT=12000
 HOST=None
 
@@ -89,27 +90,50 @@ async def native_tools(value,domain):
     return tools
 
 
+def operation_caller(value):
+    """Bind operation metadata and execution calls to this same caller's Docstore endpoint."""
+    async def call(name, arguments):
+        """Forward one already resolved native wrapper call, without credentials or URL substitution."""
+        return await HOST.mcp(value, 'tools/call', {'name': name, 'arguments': arguments}, endpoint=target('docstore'))
+    return call
+
+
 async def complete_catalog(value):
-    """Collect all domains for the human runner, preserving failures and duplicate membership."""
-    outcomes=await asyncio.gather(*[native_tools(value,d) for d in DOMAINS],return_exceptions=True)
-    by_name={};coverage=[]
-    for d,outcome in zip(DOMAINS,outcomes):
-        if isinstance(outcome,BaseException):
-            coverage.append({'domain':d,'state':'unavailable','reason':getattr(outcome,'detail','Connection failed')})
+    """Collect all human choices, expanding Docstore processes while preserving partial coverage."""
+    async def collect(domain):
+        """Read one authorized domain; expand sync/index processes only for the full human menu."""
+        tools = await native_tools(value, domain)
+        warnings = []
+        if domain == 'docstore':
+            try:
+                children = await docstore_operations.human_catalog(operation_caller(value), tools)
+                tools += children['tools']
+                warnings = children['warnings']
+            except Exception:
+                warnings = [{'state': 'unavailable', 'reason': 'Individual Docstore operations could not be loaded; wrapper tools only.'}]
+        return tools, warnings
+    outcomes = await asyncio.gather(*[collect(d) for d in DOMAINS], return_exceptions=True)
+    by_name = {}; coverage = []
+    for d, outcome in zip(DOMAINS, outcomes):
+        if isinstance(outcome, BaseException):
+            coverage.append({'domain': d, 'state': 'unavailable', 'reason': getattr(outcome, 'detail', 'Connection failed')})
             continue
-        coverage.append({'domain':d,'state':'loaded','count':len(outcome)})
-        for t in outcome:
+        tools, warnings = outcome
+        coverage.append({'domain': d, 'state': 'partial' if warnings else 'loaded', 'count': len(tools),
+                         'warnings': warnings})
+        for t in tools:
             if t['name'] in by_name:
                 by_name[t['name']]['_domains'].append(d)
-            else:by_name[t['name']]=dict(t,_domains=[d])
-    return {'tools':list(by_name.values()),'coverage':coverage}
+            else:
+                by_name[t['name']] = dict(t, _domains=[d])
+    return {'tools': list(by_name.values()), 'coverage': coverage}
 
 
 async def human_catalog(request):
     """List the FULL human catalog; no agent discovery sequence or install selection filters it."""
     value=HOST.session(request)
     result=await complete_catalog(value)
-    value['tools']={t['name']:t for t in result['tools']}
+    value['tools']={t['name']:t for t in result['tools'] if not t.get('_schema_pending')}
     return JSONResponse(result)
 
 
@@ -266,6 +290,7 @@ async def package_download(request):
 def skill(domain):
     """Generate domain entry guidance from the actual discovery interface, without flat tool dumps."""
     text=frontmatter(domain,DOMAINS[domain],BASE)+f'''# Propria {domain}\n\nRead `catalog://{domain}` for indexed skill names, descriptions, original source hashes and resource locations. Call `discover` with a focused query for native tools. Call `inspect` for the chosen exact tool name before execution. Use `read` only for explicitly read-only tools; `execute` retains write/admin confirmations and native permissions. The endpoint is `{BASE}{DOMAINS[domain]['path']}`.\n\nDo not enumerate every domain's full schemas. Do not substitute a different store or tool after an availability failure. Registered is not invocation-verified.\n\nThe human runner at `{BASE}/runner/` deliberately shows ALL tools and bypasses agent discovery. Its Connections tab chooses which domain connections go into one installable package; it does not stop servers or filter human access.\n\nTool results retain errors, source references and explicit truncation. Use the returned result URI to expand omitted content. Never treat missing/partial data as a clean result. Local CCC/CNF require their authorized workstation bridge; do not create remote replacement indexes.\n'''
+    if domain=='docstore':text+='\n'+docstore_operations.guidance()+'\n'
     if domain=='think':text+='\nChoose individual process, integrated workflow, or router explicitly. Depth (adaptive/Micro/Focused/Full), scope (task/conversation), and output (silent/normal/report) are independent. Read the complete selected method and persistent Reflex resources before applying it. Micro performs the real method silently; it is not a keyword or a shorter report. Manual selection is not overridden by routing. A returned activation packet supplies instructions to the host; it does not prove another conversation adopted the process. Preserve the selected process in this conversation until changed or ended.\n'
     if domain=='court':text+=f'''\nFamily Court uses the existing hosted console and shared case store. Read the preserved `skills/family-court-toolkit/SKILL.md` entry and its safety/jurisdiction gate, then the explicitly selected original member. The package retains 36 original skills, 7 commands, 9 agents and reviewed supporting source units with SHA-256 provenance. `family://manifest.json` records scope and exclusions; `family://skills/family-court-toolkit/SKILL.md` retrieves the original entry. Copied source text may describe historical tool counts or local runtimes; inspect current hosted schemas before calling a tool. No local replacement store/server is installed. Private case files and unpublished treatise drafts are excluded, and preservation does not validate legal currency or satisfy publication review.\n\nUse native `resources/list`, `resources/read`, `resources/templates/list`, `prompts/list` and `prompts/get` on this domain for the hosted console's complete instructions and content. Preserve native metadata, prompts, source locators and result errors. Mobile case view: {DOMAINS[domain]['mobile_url']} Public case view: {DOMAINS[domain]['public_url']} These are the existing application, with its normal authentication.\n'''
     return text
@@ -409,6 +434,10 @@ def activate(name,args):
 async def invoke(value,domain,name,args,read_only=False,confirmed=False):
     """Validate against current caller-authorized native schema, then execute only the exact chosen operation."""
     catalog=await native_tools(value,domain)
+    if docstore_operations.is_operation(name):
+        if domain != 'docstore':raise HTTPException(404,'The selected process belongs to Docstore, not this domain.')
+        return await docstore_operations.invoke(operation_caller(value), catalog, name, args,
+                                                read_only=read_only, confirmed=confirmed)
     tool=next((t for t in catalog if t['name']==name),None)
     if not tool:raise HTTPException(404,'Tool not available in this domain for this caller.')
     try:Draft202012Validator(tool['inputSchema'],registry=Registry()).validate(args)
@@ -441,7 +470,7 @@ async def progressive(request):
     data=await bounded_json(request)
     method=data.get('method');rid=data.get('id');params=data.get('params') or {}
     if method=='notifications/initialized':return Response(status_code=202)
-    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.3'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
+    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.3'},'instructions':'VIP Memsearch/Search and Family Court expose their complete native tools with existing skills/resources preserved. Docstore operations are discovered from its capability wrappers; inspect the chosen operation before read or execute. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':await exposed_tools(value,domain)}
     elif method=='resources/list':result=await list_domain_resources(value,domain,params)
@@ -485,13 +514,23 @@ async def progressive(request):
                     'next_offset':start+size if start+size<total else None}
         elif action in ('discover','inspect'):
             catalog=await native_tools(value,chosen)
+            operation_warnings=[]
             if action=='inspect':
-                output=next((t for t in catalog if t['name']==args['name']),None)
+                if chosen=='docstore' and docstore_operations.is_operation(args['name']):
+                    output=await docstore_operations.inspect(operation_caller(value),catalog,args['name'])
+                else:
+                    output=next((t for t in catalog if t['name']==args['name']),None)
                 if not output:raise HTTPException(404,'Tool unavailable in this domain.')
             else:
+                if chosen=='docstore':
+                    try:
+                        children=await docstore_operations.discover(operation_caller(value),catalog)
+                        catalog+=children['tools'];operation_warnings=children['warnings']
+                    except Exception:
+                        operation_warnings=[{'state':'unavailable','reason':'Individual Docstore operations could not be discovered; wrapper tools only.'}]
                 q=args.get('query','');start=args.get('offset',0);size=args.get('limit',20)
                 matches,total=catalog_page(catalog,q,start,size)
-                output={'domain':chosen,'total':total,'processor':'duckdb','tools':[{'name':t['name'],'title':t.get('title',t['name']),'description':((DOMAINS[chosen].get('description','')+' ') if DOMAINS[chosen].get('services') else '')+(t.get('description') or '').split('\n\n')[0][:240],'services':DOMAINS[chosen].get('services',[]),'read_only':(t.get('annotations') or {}).get('readOnlyHint') is True} for t in matches],'next_offset':start+size if start+size<total else None}
+                output={'domain':chosen,'total':total,'processor':'duckdb','tools':[{'name':t['name'],'title':t.get('title',t['name']),'description':((DOMAINS[chosen].get('description','')+' ') if DOMAINS[chosen].get('services') else '')+(t.get('description') or '').split('\n\n')[0][:240],'services':DOMAINS[chosen].get('services',[]),'read_only':(t.get('annotations') or {}).get('readOnlyHint') is True} for t in matches],'next_offset':start+size if start+size<total else None,'operation_coverage':{'state':'partial' if operation_warnings else 'loaded','warnings':operation_warnings}}
                 if chosen=='court':output.update({key:DOMAINS[chosen][key] for key in ('mobile_url','public_url')})
         else:
             if rid is None:raise HTTPException(400,'Tool execution requires a JSON-RPC request ID.')

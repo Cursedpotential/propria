@@ -28,12 +28,12 @@ function renderList() {
   $('tools').replaceChildren();
   $('catalog-status').textContent=`${matches.length} of ${tools.length} tools`;
   for(const tool of matches) {
-    const button=document.createElement('button'); button.type='button'; button.className='tool'; button.disabled=running;
+    const button=document.createElement('button'); button.type='button'; button.className='tool'; button.disabled=running||Boolean(tool._schema_pending);
     button.setAttribute('aria-current',String(selected?.name===tool.name));
     const title=document.createElement('strong'), subtitle=document.createElement('small');
     title.textContent=labelOf(tool); subtitle.textContent=isThink(tool)?kindLabel(tool):groupOf(tool);
     const description=document.createElement('span');description.className='tool-purpose';
-    description.textContent=descriptionOf(tool);
+    description.textContent=descriptionOf(tool)+(tool._schema_pending?' — '+(tool._unavailable_reason||'Input schema unavailable; refresh to retry.'):'');
     button.append(title,subtitle,description);button.title=descriptionOf(tool);button.dataset.tool=tool.name;
     button.onclick=()=>choose(tool); $('tools').append(button);
   }
@@ -63,6 +63,8 @@ function makeField(name,schema,required) {
 /** Select a tool and generate fields without running it or persisting its arguments. */
 function choose(tool) {
   if(running)return;
+  if(tool._schema_pending){error(tool._unavailable_reason||'Input schema unavailable. Refresh before selecting this process.');return;}
+  $('run').disabled=false;
   selected=tool; fields=[]; lastResult=null; error(''); $('welcome').hidden=true; $('editor').hidden=false;
   $('service').textContent=groupOf(tool); $('title').textContent=labelOf(tool); $('tool-name').textContent=tool.name;
   $('description').textContent=descriptionOf(tool)||'No description supplied by this service.';
@@ -117,20 +119,21 @@ async function refresh(){
   $('refresh').disabled=true;error('');$('catalog-status').textContent='Loading tools…';
   try{const result=await api('tools');tools=result.tools.sort((a,b)=>a.name.localeCompare(b.name));const previous=$('group').value;
     $('group').replaceChildren(new Option('All domains',''));for(const g of [...new Set(tools.flatMap(t=>t._domains||[groupOf(t)]))].sort())$('group').add(new Option(g,g));$('group').value=previous;
-    if(!initialApplied){initialApplied=true;const d=initialSelection.get('domain'),k=initialSelection.get('kind');if([...$('group').options].some(o=>o.value===d))$('group').value=d;if(['process','workflow','family','router'].includes(k))$('think-kind').value=k;const exact=initialSelection.get('process');if(exact){const chosen=tools.find(t=>t.name==='think--'+exact);if(chosen)choose(chosen);}}
+    if(!initialApplied){initialApplied=true;const q=initialSelection.get('query');if(q!==null)$('search').value=q;const d=initialSelection.get('domain'),k=initialSelection.get('kind');if([...$('group').options].some(o=>o.value===d))$('group').value=d;if(['process','workflow','family','router'].includes(k))$('think-kind').value=k;const exact=initialSelection.get('process');if(exact){const chosen=tools.find(t=>t.name==='think--'+exact);if(chosen)choose(chosen);}}
     if(selected){const updated=tools.find(t=>t.name===selected.name);if(updated){
       if(JSON.stringify(updated.inputSchema)!==JSON.stringify(selected.inputSchema)){
         error('This tool’s inputs changed. Your edits are preserved; review the updated definition before running.');
         $('schema').textContent=JSON.stringify(updated.inputSchema,null,2);
       }
-      selected=updated;$('confirm').checked=false;$('review').hidden=updated.annotations?.readOnlyHint===true;
-    }else{selected=null;$('editor').hidden=true;$('welcome').hidden=false;}}renderList();const missing=(result.coverage||[]).filter(x=>x.state==='unavailable');if(missing.length)error('Unavailable domains: '+missing.map(x=>x.domain).join(', ')+'. Available tools remain selectable.');
+      selected=updated;$('run').disabled=Boolean(updated._schema_pending);$('confirm').checked=false;$('review').hidden=updated.annotations?.readOnlyHint===true;
+    }else{selected=null;$('editor').hidden=true;$('welcome').hidden=false;}}renderList();const missing=(result.coverage||[]).filter(x=>x.state==='unavailable'||x.state==='partial');if(missing.length)error('Incomplete catalogs: '+missing.map(x=>x.domain+' ('+x.state+')'+(x.warnings?.length?' — '+x.warnings.map(w=>w.operation||w.group||w.reason).join(', '):'')).join('; ')+'. Verified tools remain selectable.');
   }catch(e){$('catalog-status').textContent='Tools could not be loaded.';error(e.message);}finally{$('refresh').disabled=false;}
 }
 
 /** Submit once after explicit review; show server errors and unknown outcomes without retry. */
 $('run-form').onsubmit=async event=>{
   event.preventDefault();if(!selected||running)return;error('');
+  if(selected._schema_pending){error('Selected process has no verified input schema; refresh before running.');return;}
   try{
     const args=$('json-mode').checked?JSON.parse($('raw').value):formValues();
     if(selected.annotations?.readOnlyHint!==true&&!$('confirm').checked)throw new Error('Review the inputs and check the confirmation before running.');
@@ -138,7 +141,7 @@ $('run-form').onsubmit=async event=>{
     const data=await api('run',{name:selected.name,arguments:args,request_id:crypto.randomUUID(),confirmed:$('confirm').checked});lastResult=data;
     $('result').textContent=JSON.stringify(data.result,null,2);$('result-summary').textContent=`${(data.is_error ?? data.result?.isError ?? data.result?.is_error)?'Tool returned an error':'Completed'} · ${(data.elapsed_ms/1000).toFixed(2)} seconds`;$('download').disabled=false;$('run-status').textContent=(data.is_error ?? data.result?.isError ?? data.result?.is_error)?'Tool error':'Finished';
   }catch(e){error(e.message);$('run-status').textContent='Not completed';$('result-summary').textContent='No successful result received.';}
-  finally{running=false;$('run').disabled=false;$('refresh').disabled=false;$('confirm').checked=false;renderList();}
+  finally{running=false;$('run').disabled=Boolean(selected?._schema_pending);$('refresh').disabled=false;$('confirm').checked=false;renderList();}
 };
 $('download').onclick=()=>{if(!lastResult)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastResult,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`propria-${lastResult.tool.replaceAll(/[^a-z0-9_-]/gi,'_')}-${Date.now()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('search').oninput=renderList;$('group').onchange=renderList;$('think-kind').onchange=renderList;$('refresh').onclick=refresh;
