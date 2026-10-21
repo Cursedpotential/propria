@@ -1,0 +1,101 @@
+{
+  "test_exit_code": 0,
+  "lint_exit_code": 0,
+  "pypdf_version": "6.15.0",
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "source_hashes_match": true,
+  "checked_files": 47,
+  "observed_hashes": {
+    "server/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server/analysis/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server/vendored/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server/analysis/portable_master/compose.py": "311a573e6e54334bb2bf73f4a19c6300295a3a27b94c7663f70d87061c390072",
+    "server/analysis/portable_master/files.py": "89d50709643394b60c1a852b1a8736cc06537fcfe45d30d7462567041e68bc33",
+    "server/analysis/portable_master/native.py": "38def9b409c60903fa5c105b6c4e27633d6e9c741ea49f59eacff4d5951a802c",
+    "server/analysis/portable_master/reopen.py": "5f985f615023367a381b1d25ebcf89d1d2a59d78ea7b35348127294edaea4492",
+    "server/analysis/portable_master/validation.py": "b85b77415c089d666767932fbe724f49d9fa922a8b45479f62626541c339a39b",
+    "server/analysis/portable_master/__init__.py": "7eb639c74c5e1bea170b08917337109e0f9dbf7f2a671e2019d28321aad0d9cc",
+    "server/analysis/portable_master/schema.json": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "server/vendored/chatminer/__init__.py": "0b578f176b655ca774624d8d298f37932941e234f9b5e0434090350bbcce699e",
+    "server/vendored/chatminer/cli/main.py": "a41be7407971436aab16496479e48c3f5b034f2fedb3a8ad95e707411b94d1bf",
+    "server/vendored/chatminer/cli/__init__.py": "3a98b307de05dbb1b3886c661edd58e86782943b3e1b0bacc266743ef993685e",
+    "server/vendored/chatminer/core/artifacts.py": "86ce40f6547f96213ef9341b248d969d553dc1b9c2146b065dae95de8c1270ed",
+    "server/vendored/chatminer/core/base.py": "9618f51cd326ead15e3f106664c61baf4f34349a91a786f55360dc53b5a77902",
+    "server/vendored/chatminer/core/pipeline.py": "a504d523bfbec3e600ff7763fa92c94c38e560743d0322081b48346de7252c68",
+    "server/vendored/chatminer/core/types.py": "38b6ff5a57dc25fdda17e14c190d87500357b9e39ddc315459222adea7d75e52",
+    "server/vendored/chatminer/core/__init__.py": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844",
+    "server/vendored/chatminer/parsers/chatgpt_official.py": "64d2da0b9916707d72b46fd9ac52f3d2764c1d8083d351c632b57f9d20fdd132",
+    "server/vendored/chatminer/parsers/chatgpt_share.py": "22aa740b17f1698723801620c50e58bd7112f76ad3602ce1026c6ac6f9248b09",
+    "server/vendored/chatminer/parsers/claude_code.py": "1ad733433fdeae169ba7e443fe2efcb178478d18dbc9e03d2302228bf4e4579d",
+    "server/vendored/chatminer/parsers/claude_md.py": "bdf023392bacc054baf4a0573939d4cff89499c66cac367dffd2bd7c12235a22",
+    "server/vendored/chatminer/parsers/discovery.py": "3577f32e350871966342da35d1f05947bace88a27485b6ff5e06ce4e4d2b7d5d",
+    "server/vendored/chatminer/parsers/gemini_chrome.py": "bf92056c2e74a8e7f0ed69c2d0733e9d334385bb5660dbf9566d7bb065a51ffe",
+    "server/vendored/chatminer/parsers/gemini_json.py": "0eaaae76c252f07ab32b31bc61d3b9c6a8dae3517395ed80aefbe1c61fc0a542",
+    "server/vendored/chatminer/parsers/generic_md.py": "20580f783e13de849f7038a113e59ea63714bb79f2e64283687998ee7944cfa5",
+    "server/vendored/chatminer/parsers/perplexity_gdpr.py": "e7e670343008156ef71a28f3abba9d0741c1f8a1593be98c654bfdd62d839122",
+    "server/vendored/chatminer/parsers/perplexity_md.py": "c9dead4e506cdfb5da357de9892c08acdb2de58e95dd03b13e1f997df6e9f713",
+    "server/vendored/chatminer/parsers/perplexity_plugin.py": "14a76ab69ab67ee0e925ff8bb551bf7846efde80925a1156544f2b1c527ecfaf",
+    "server/vendored/chatminer/parsers/__init__.py": "08f3eeb4659fab491e80a687f117847832d04f7e8b2f8f631e3d27401946cecf",
+    "server/vendored/chatminer/segmenters/segmenter_configurable.py": "9fbe09f410c3f0fcbd6ac64a111838bb8232fff17cb8da85828034a67d1ca5f1",
+    "server/vendored/chatminer/segmenters/segmenter_local.py": "e04883cb789a63926a6020d64de03e807219eaad2f4486f289364c917a332d39",
+    "server/vendored/chatminer/segmenters/__init__.py": "fbc3e77640502a34e830b7ff54de9a43aefc38759dc516fecf221a3beeceb4a6",
+    "server/vendored/chatminer/skills/__init__.py": "f68c721647ac077b4ac0f834e6a0992fc9f40b08b1cbb9b46013ffb8858e4a89",
+    "tests/test_portable_master_reopen.py": "9d5ea25a8db7feea1574490d342f2dfbf38603c18283431c35644ac395f1f315",
+    "tests/test_portable_master_consolidation.py": "88562ca4d460d92f5e7214bffb5e89cc6ec520706d0e1574e62894a786659fa0",
+    "server/analysis/chat_archive.py": "bba5f867844c3e4e339179c23c06c7a8428806b1628e87a4f0cff3df669da68a",
+    "server/analysis/portable_master/archive.py": "601b8ee7f7413a37b9d8a4e0fd640a8a24b9d1e870b839dd3754a67d6dcd9e08",
+    "tests/test_portable_master_archive.py": "b9aa75b7383a75e6bd82d8c79c1c170b0337899367b3d745546427afb7b24abf",
+    "server/analysis/portable_master/crossformat.py": "a0bd943961255b9d215284ae94351007d71c4bcc39f5071800570640734c7ea4",
+    "tests/test_portable_master_profiles.py": "f0087930fc2f1bcf3a96a1f30501f7adfc6e73ce9f732590ff39b8d950570f62",
+    "server/analysis/portable_master/print_bridge.py": "7553296d10837b78d83ae3d9f374e27d380799b24abe51ed24d5a874d98c19f7",
+    "tests/test_portable_master_print_bridge.py": "157f621495b97950947ba279e5be0e6ba5dff1f11483b178090a74eefd213679",
+    "server/tools/__init__.py": "51ddc8add95c0380aecc7aa7cd0196ec5f9bd03241cdafd1338c4d3f1ad11224",
+    "server/tools/registry.py": "713d56684b89a2863d63659b5fea64cd6637fcddbb270f487e612f796d9e2b5e",
+    "server/tools/extractors/__init__.py": "6326f42b1bd25ba94de9bce8de64785a4ccd9e5bc1f16b4fdc6c871e3f172760",
+    "server/tools/extractors/extract_text.py": "4735d0b05c9ebfea8b5f5ea2e3f8c4fc7a9a95556ba09ed369a225f937c31f7f"
+  },
+  "beautifulsoup4": {
+    "Name": "beautifulsoup4",
+    "Version": "4.15.0",
+    "License": "MIT License",
+    "License-Expression": null
+  },
+  "test_count": 87,
+  "test_seconds": 10.533,
+  "current_worktree_hashes_match": true,
+  "remote_directory": "/home/kasm-user/wb-u03-closeout-20261021",
+  "host": "100.91.190.107",
+  "container": "devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857",
+  "local_artifact_directory": ".local/u03-closeout-20261021",
+  "command": "uv run --no-project --with jsonschema==4.26.0 --with ruff==0.14.0 --with beautifulsoup4==4.15.0 --with pypdf==6.15.0 python run_checks.py",
+  "real_binary_test": "synthetic two-page PDF -> existing documents.extract-text native_only -> AI print bridge -> union -> reopen with original PDF asset",
+  "ocr_engine_tested": false,
+  "production_storage": false,
+  "deployed": false,
+  "artifacts": {
+    "tests.log": {
+      "sha256": "1031f021836cfafb83cd1e25a0b1f7f92ed6729c88f68ddc77e027a95d5bdc46",
+      "bytes": 14320
+    },
+    "lint.log": {
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "bytes": 19
+    },
+    "source.tar": {
+      "sha256": "c56b129981df280fe8296fefce0c4317e0f9fd77e34ab4f47d273aed712c1ceb",
+      "bytes": 440320
+    },
+    "source-hashes.json": {
+      "sha256": "5e1774d0e803c6913ea4a1b46011adf00705bb3eb3f40b59be778ab7e6ee6306",
+      "bytes": 5496
+    },
+    "run_checks.py": {
+      "sha256": "398d3de26fd0ef52c0a6bb909cafc8a774123bf14a70dad47782bc47964e0497",
+      "bytes": 1511
+    },
+    "prepare.py": {
+      "sha256": "8408ea868fc5bd4707e5b331522610022cad2c4b63221c9c34cf0c5d4ee7a89e",
+      "bytes": 922
+    }
+  }
+}

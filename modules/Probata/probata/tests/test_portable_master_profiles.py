@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import unittest
 from pathlib import Path
 from uuid import uuid4
@@ -9,7 +10,7 @@ from uuid import uuid4
 from server.analysis.portable_master.compose import compose
 from server.analysis.portable_master.crossformat import consolidate
 from server.analysis.portable_master.files import publish, restore_draft
-from server.analysis.portable_master.native import decode, inventory_native, verify_export
+from server.analysis.portable_master.native import decode, inventory_native, resolve_locator, verify_export
 from server.analysis.portable_master.reopen import MasterInvalid, reopen
 
 ROOT = Path(__file__).resolve().parents[1] / ".local/u03-profiles" / uuid4().hex
@@ -273,6 +274,32 @@ class NativeProfileTests(unittest.TestCase):
                       and u["extensions"]["propria.contributions"][0]["text_slots"])
         target["extensions"]["propria.contributions"][0]["text_slots"][0]["parts"][0]["content_index"] = -1
         self.assertFalse(verify_export(master, src["id"], data, src["format"])["passed"])
+
+    def test_strict_v2_resolver_rejects_absent_duplicate_foreign_and_malformed(self):
+        base = compose(decode(source("native", "chatgpt-official-json"), raw(native_chat())), created_at=NOW)
+        combined, _, _ = consolidate(base, decode(source("html", "browser-role-html"), browser_html()), created_at=NOW)
+        mapping = next(m for m in combined.mappings if m['contract'] == 'ai-master-locator/v2' and m['native_locator'] == 'dom:role/0')
+        expected = inventory_native(browser_html(), 'browser-role-html')['dom:role/0']
+        self.assertEqual(resolve_locator(combined, mapping), expected)
+        for mode in ('absent', 'duplicate', 'foreign', 'malformed'):
+            with self.subTest(mode=mode):
+                altered = copy.deepcopy(combined)
+                target = next(u for u in altered.records['units'] if u['id'] == mapping['unit_id'])
+                self.assertIn('propria.native', target['extensions'])  # fallback would look successful
+                contributions = target['extensions']['propria.contributions']
+                if mode == 'absent':
+                    contributions.clear()
+                elif mode == 'duplicate':
+                    contributions.append(copy.deepcopy(contributions[0]))
+                elif mode == 'foreign':
+                    contributions[0]['source_ref']['source_id'] = 'source:foreign'
+                else:
+                    contributions[0]['text_slots'] = [{'path': [], 'parts': [{'literal': 17}]}]
+                self.assertRaises(MasterInvalid, resolve_locator, altered, mapping)
+                receipt = publish(altered, self.root / mode)
+                self.assertRaises(MasterInvalid, reopen, Path(receipt['package_path']), receipt['manifest_digest'])
+        native_mapping = next(m for m in combined.mappings if m['contract'] == 'ai-master-locator/v1' and m['native_locator'] == '/mapping/node-0')
+        self.assertEqual(resolve_locator(combined, native_mapping), native_chat()['mapping']['node-0'])
 
 
 if __name__ == "__main__":

@@ -486,6 +486,38 @@ def source_value(unit: dict, ref: dict, units: dict) -> Any:
         raise MasterInvalid("invalid source contribution structure: " + str(exc)) from exc
 
 
+def resolve_locator(master, mapping: dict) -> Any:
+    """Resolve a versioned source locator without allowing v2 to fall back to v1 data.
+
+    Inputs: retained master/draft and ai-master-locator/v1 or v2 mapping. Outputs:
+    exact source-native value. Effects: none. Consumers should select this strict
+    entrypoint over source_value when a locator contract is available. v2 requires
+    one matching contribution and source-native-value/v1; v1 requires primary data.
+    """
+    try:
+        if mapping["master_id"] != master.manifest["master_id"] or mapping["generation"] != master.manifest["generation"]:
+            raise MasterInvalid("locator belongs to a different master generation")
+        units = {u["id"]: u for u in master.records["units"]}
+        unit = units[mapping["unit_id"]]
+        ref = {"source_id": mapping["source_version_id"], "locator": mapping["native_locator"]}
+        if ref not in unit["source_refs"] or ref["source_id"] not in {s["id"] for s in master.manifest["sources"]}:
+            raise MasterInvalid("locator has no retained source reference")
+        if mapping["contract"] == "ai-master-locator/v1":
+            if mapping["native_value_pointer"] != "/extensions/propria.native":
+                raise MasterInvalid("v1 locator requires primary native pointer")
+            return copy.deepcopy(unit["extensions"]["propria.native"])
+        if (mapping["contract"] != "ai-master-locator/v2"
+                or mapping.get("native_resolver") != "source-native-value/v1"
+                or mapping["native_value_pointer"] != "/extensions/propria.contributions"):
+            raise MasterInvalid("unsupported source locator contract or resolver")
+        matching = [c for c in unit["extensions"].get("propria.contributions", []) if c["source_ref"] == ref]
+        if len(matching) != 1:
+            raise MasterInvalid("v2 locator requires exactly one matching source contribution")
+        return source_value(unit, ref, units)
+    except (KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise MasterInvalid("invalid source locator structure: " + str(exc)) from exc
+
+
 def _source_value(unit, ref, units):
     """Resolve validated contribution parts; inputs: unit/ref/lookup; outputs: value; effects: none."""
     contributions = [c for c in unit["extensions"].get("propria.contributions", []) if c["source_ref"] == ref]
