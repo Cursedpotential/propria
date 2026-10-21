@@ -12,11 +12,15 @@
 # from env / ~/.secrets (store.ts already supports ws:// + signin). Same engine family as the
 # retired embedded store (SurrealDB 3.x, RocksDB) so nothing in the schema changes.
 # Coolify env to set: BIND_IP=100.91.190.107, SURREAL_USER, SURREAL_PASS (never in this file).
-# Coolify Watch Paths: deploy/surreal-case.yaml
-# HOST-PREP (once): sudo install -d -o 65532 -g 65532 /data/probata/volumes/surreal-case
-#   (the official image runs as a non-root user; if the container logs a permission error on
-#    /data, chown the dir to the uid it reports)
+# Coolify Watch Paths: modules/Probata/probata/deploy/surreal-case.yaml
+# HOST-PREP: cold-copy the stopped case volume to the consolidated path below,
+# preserving ownership and native case.db. Keep all three original volumes intact.
 # Tailnet-only by BIND_IP AND by the host DOCKER-USER rules (commit 7d4583d).
+# Consolidation amendment: Codex · GPT-6 · 2026-10-21. This instance retains its
+# cold-copied native case database and serves separate case, memory, docs and intake namespaces.
+# Ports 8472/8473 are compatibility aliases; stop the old instances before deploy.
+# Preserve all Coolify credentials and database access definitions. See
+# docs/handoffs/SURREAL-CONSOLIDATION-2026-10-21.md for cutover and rollback.
 # =============================================================================
 
 services:
@@ -35,12 +39,24 @@ services:
     environment:
       SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in Coolify env}
       SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS in Coolify env}
+      # A non-empty allowlist replaces loopback defaults; preserve every service name.
+      SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal.tilapia-skilift.ts.net,surreal-case.tilapia-skilift.ts.net,surreal-docs.tilapia-skilift.ts.net,surreal-intake.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+      # Carry forward surreal-docs RocksDB tuning, including both 3.x spellings.
+      SURREAL_ROCKSDB_BLOCK_CACHE_SIZE: "2147483648"
+      SURREAL_DS_ROCKSDB_BLOCK_CACHE_SIZE: "2147483648"
+      SURREAL_ROCKSDB_MAX_WRITE_BUFFER_NUMBER: "2"
+      SURREAL_DS_ROCKSDB_MAX_WRITE_BUFFER_NUMBER: "2"
+      SURREAL_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
+      SURREAL_DS_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
     ports:
       - "${BIND_IP:-127.0.0.1}:8471:8000"   # ws://100.91.190.107:8471 — tailnet-only
+      - "${BIND_IP:-127.0.0.1}:8472:8000"   # Docstore compatibility address
+      - "${BIND_IP:-127.0.0.1}:8473:8000"   # Intake compatibility address
     volumes:
-      - /data/probata/volumes/surreal-case:/data
-    mem_limit: 2g
-    cpus: 1.5
+      - /data/probata/volumes/surreal-consolidated:/data
+      - /data/probata/exchange/surreal-docs:/exchange
+    # No CPU/memory cgroup cap: 2g/1.5cpu produced available_parallelism=1 and
+    # deadlocked vector ingest (2026-09-09; preserved in surreal-docs.yaml).
     healthcheck:
       test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://127.0.0.1:8000"]
       interval: 30s
