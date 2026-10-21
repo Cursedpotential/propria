@@ -263,7 +263,7 @@ export const importedApi = {
       limit: 40, direction: "before", cursor: params.cursor, around: params.around,
     }, signal),
   calls: (cursor: string | null, signal?: AbortSignal) => getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
-  search: (q: string, offset: number, signal?: AbortSignal) => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset }, signal),
+  search: (q: string, offset: number, signal?: AbortSignal, corpus?: "human") => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset, corpus }, signal),
   identity: (signal?: AbortSignal) => getJson<{ people: KnownPerson[] }>("/api/imported/identity", {}, signal),
   unknownNumbers: (offset: number, q?: string, kind?: string, signal?: AbortSignal) =>
     getJson<{ items: UnknownNumber[]; total: number; next_offset: number | null }>("/api/imported/unknown-numbers", { limit: 30, offset, q, kind }, signal),

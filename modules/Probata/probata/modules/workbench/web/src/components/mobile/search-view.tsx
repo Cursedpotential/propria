@@ -4,6 +4,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useState } from "react";
+import { AiTopicSearch } from "@/components/mobile/ai-topic-search";
+import type { OpenAiTopicSource } from "@/lib/ai-topic-search-client";
 
 import { Empty, ErrorBox, LoadMore, Loading, PageBar } from "@/components/mobile/mobile-ui";
 import { formatDateTime } from "@/components/mobile/mobile-format";
@@ -35,23 +37,36 @@ function Highlighted({ text, query }: { text: string; query: string }) {
  * Inputs: query and display mode. Outputs: cited chunk cards and native source or legacy thread links.
  * Effects: paged search GETs and navigation. Choose for mobile imported search without per-message index assumptions.
  */
-export function SearchView() {
+export function SearchView({ onOpenSource }: { onOpenSource?: OpenAiTopicSource } = {}) {
+  const [corpus, setCorpus] = useState("human");
   // The mobile shell is always the live case and has no FixedCaseProvider;
   // reading the fixed-case context here crashed /m/search (owner UX test 2026-10-15).
   const mode = LIVE_MODE;
   const [draft, setDraft] = useState("");
   const [submitted, setSubmitted] = useState("");
   const query = useInfiniteQuery({
-    queryKey: ["m-search", submitted],
-    queryFn: ({ pageParam, signal }) => importedApi.search(submitted, pageParam, signal),
+    queryKey: ["m-search", "human", submitted],
+    queryFn: ({ pageParam, signal }) => importedApi.search(submitted, pageParam, signal, "human"),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
-    enabled: submitted.length > 0,
+    enabled: corpus === "human" && submitted.length > 0,
   });
   const hits = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <div>
       <PageBar title="Search" subtitle="Across every imported conversation" />
+      <label className="grid gap-1 px-4 pt-4 text-sm font-medium">Search in
+        <select aria-label="Search corpus" value={corpus} onChange={(event) => setCorpus(event.target.value)}
+          className="h-11 rounded-md border border-input bg-card px-3">
+          <option value="human">Human messages and calls</option>
+          <option value="ai">AI conversation topics</option>
+        </select>
+      </label>
+      {corpus === "ai" ? <AiTopicSearch onOpenSource={onOpenSource} onFindMessages={(text) => {
+        setDraft(text);
+        setSubmitted("");
+        setCorpus("human");
+      }} /> : <>
       <form
         className="flex gap-2 p-4"
         onSubmit={(event) => {
@@ -61,6 +76,7 @@ export function SearchView() {
         role="search"
       >
         <input
+          maxLength={200}
           type="search"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -75,8 +91,8 @@ export function SearchView() {
         </button>
       </form>
       {!submitted ? (
-        <Empty>Type a few words and search. Open a result’s source to read its messages.</Empty>
-      ) : query.isPending ? <Loading /> : query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : (
+        <Empty>{draft ? "Review and edit these words, then Search to find independent human sources." : "Type a few words and search. Open a result’s source to read its messages."}</Empty>
+      ) : query.isPending ? <Loading /> : query.isError && !query.data ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : (
         <>
           <p className="px-4 pb-2 text-xs text-muted-foreground">{query.data?.pages[0]?.note}</p>
           <ul className="space-y-3 px-4 pb-4">
@@ -108,8 +124,10 @@ export function SearchView() {
             })}
           </ul>
           {query.hasNextPage ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} /> : null}
+          {query.isFetchNextPageError ? <ErrorBox error={query.error} onRetry={() => void query.fetchNextPage()} /> : null}
         </>
       )}
+      </>}
     </div>
   );
 }
