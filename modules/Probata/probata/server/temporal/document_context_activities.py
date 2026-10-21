@@ -19,6 +19,7 @@ class DocumentContextParams:
 
     contract_version: str = "document-context-v1"
     source_ref: str = ""
+    source_sha256: str = ""
     provider_version_id: str | None = None
     source_kind: str = "document"
     source_format: str = "plain_text"

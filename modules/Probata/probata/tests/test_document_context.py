@@ -4,6 +4,7 @@ Inputs: temporary UTF-8 files and deterministic doubles. Outputs: assertions.
 Effects: temporary stage writes only; choose for retry/locator/vector contracts.
 """
 
+import hashlib
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -95,6 +96,21 @@ def prepared(params):
     advance(params, "retain")
     advance(params, "decode")
     return advance(params, "chunk", neural=Neural())
+
+
+def test_optional_expected_digest_is_checked_before_retention(request_params, monkeypatch):
+    """Honor a supplied digest before writes while permitting no digest for ordinary context."""
+    raw = b"Synthetic account with no original required."
+    monkeypatch.setattr(context, "_source_bytes", lambda _: raw)
+    params = request_params
+    params["source_sha256"] = "0" * 64
+    with pytest.raises(context.ContextInvalid, match="differs from supplied"):
+        context.retain(params)
+    assert not context._path(params, "body.raw").exists()
+    params["source_sha256"] = hashlib.sha256(raw).hexdigest()
+    assert context.retain(params)["status"] == "complete"
+    params.pop("source_sha256")
+    assert context.retain(params)["status"] == "complete"
 
 
 def test_complete_unicode_coverage_and_document_projection(request_params):

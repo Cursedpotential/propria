@@ -93,6 +93,9 @@ services:
       ENTITY_MODEL_API_KEY_FILE: /run/secrets/nvidia-api-key
       # Existing AI search collection; Activities validate schema without creating it.
       CONTEXT_SEARCH_AI_CHAT_COLLECTION: ${CONTEXT_SEARCH_AI_CHAT_COLLECTION:-AiChatEvents20260918}
+      # Narrative Activities use the existing document collection and validate its schema.
+      # Byline: Codex / GPT-6 / 2026-10-21; no collection creation or migration.
+      CONTEXT_SEARCH_DOCUMENT_COLLECTION: ${CONTEXT_SEARCH_DOCUMENT_COLLECTION:-DocEvents20261001}
       CONTEXT_SEARCH_VECTOR_NAME: text_nim
       AI_CONTENT_ROOT: /data/proffer/derive-scratch/ai-content
       # Native context uses the existing retained writable bind, separate namespace.

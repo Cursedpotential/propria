@@ -30,6 +30,10 @@ const (
 // Inputs: registration and bounded Activity receipts. Outputs: reference-only status.
 // Effects: none; choose for context-first imports, not legacy custody results.
 type ContextSummary struct {
+	RetainedRef               string                       `json:"retained_ref,omitempty"`
+	BodyRef                   string                       `json:"body_ref,omitempty"`
+	ChunkerID                 string                       `json:"chunker_id,omitempty"`
+	SearchStatus              string                       `json:"search_status,omitempty"`
 	Human                     *HumanContextSummary         `json:"human,omitempty"`
 	ReviewSource              *ContextVerifiedReviewSource `json:"review_source,omitempty"`
 	CandidateStage            *ContextCandidateStage       `json:"candidate_stage,omitempty"`
@@ -307,6 +311,13 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 		return finish("partial", "registration_receipt_invalid")
 	}
 	summary.SourceVersionRef, summary.ReceiptRef = registered.SourceVersionRef, registered.ReceiptRef
+	// Keep recorded unsupported-format histories unchanged; only new document executions schedule these Activities.
+	if isDocumentContextFormat(in.DeclaredFormat) && workflow.GetVersion(ctx, contextDocumentChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if err := validateDocumentMetadata(in.SourceKind, in.DocumentTitle, in.DocumentAttribution); err != nil {
+			return finish("partial", "document_metadata_invalid")
+		}
+		return contextDocumentWorkflow(ctx, in, registered, &summary, limits)
+	}
 	// AI histories never evaluate the human marker; old SMS histories keep their parser outcome.
 	if in.DeclaredFormat == "smsbackuprestore_xml" && workflow.GetVersion(ctx, contextHumanChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		return contextHumanWorkflow(ctx, in, registered, &summary)

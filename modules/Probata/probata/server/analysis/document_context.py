@@ -7,6 +7,7 @@ for narratives and documents; AI conversation decoding remains a separate lane.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -53,6 +54,10 @@ def identity(params):
         for key in ("source_ref", "provider_version_id", "source_version_id", "source_kind", "source_format", "title")
     }
     source["attribution"] = attribution
+    expected = params.get("source_sha256") or ""
+    if not isinstance(expected, str) or (expected and not re.fullmatch(r"[0-9a-fA-F]{64}", expected)):
+        raise ContextInvalid("optional source_sha256 must be a SHA-256 digest")
+    source["source_sha256"] = expected.lower()
     for key, value in source.items():
         if value is not None and (not isinstance(value, str) or len(value) > 4096):
             raise ContextInvalid(f"{key} must be bounded text")
@@ -260,7 +265,15 @@ def _body(params, retained):
     data = path.read_bytes()
     if len(data) != retained["byte_count"]:
         raise ContextInvalid("retained document byte count differs")
+    _check_expected_digest(params, data)
     return data
+
+
+def _check_expected_digest(params, data):
+    """Check caller-pinned bytes when supplied; input optional digest and bytes, no effects or mandatory hash gate."""
+    expected = identity(params)["source_sha256"]
+    if expected and hashlib.sha256(data).hexdigest() != expected:
+        raise ContextInvalid("document differs from supplied source_sha256")
 
 
 def retain(params):
@@ -270,6 +283,7 @@ def retain(params):
         _body(params, _read(params, "retained", cached["bundle_ref"]))
         return cached
     raw = _source_bytes(params)
+    _check_expected_digest(params, raw)
     body_ref = _write_bytes(_path(params, "body.raw"), raw)
     return _save(params, "retained", body_ref=body_ref, byte_count=len(raw), counts={"records": 0})
 

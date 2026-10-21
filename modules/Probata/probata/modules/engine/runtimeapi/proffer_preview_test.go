@@ -3,7 +3,6 @@
 package runtimeapi
 
 import (
-	cryptorand "crypto/rand"
 	"bytes"
 	"context"
 	cryptorand "crypto/rand"
