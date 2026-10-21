@@ -20,7 +20,13 @@ from app.service.case_scope import verify_case_scope
 from app.service.matter_mode import configured_court_case_id, configured_matter_id
 from app.service.proffer_errors import ProfferError
 from app.types.bulk_review import (
-    MAX_MEMBERS, CommandOutcome, ReviewCommand, ReviewState, SavedSelection, SaveSelection, SourcePin,
+    MAX_MEMBERS,
+    CommandOutcome,
+    ReviewCommand,
+    ReviewState,
+    SavedSelection,
+    SaveSelection,
+    SourcePin,
 )
 from app.types.matter_mode import MatterMode
 from app.types.proffer import ProfferDecisionActor

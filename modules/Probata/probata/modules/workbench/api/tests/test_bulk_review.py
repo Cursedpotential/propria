@@ -82,8 +82,8 @@ def ledger(monkeypatch):
 
 def command(ledger, index=0, **overrides):
     row = ledger.sources[index]
-    body = dict(command_id=uuid4(), subject=SourcePin(source_version_ref=row["source_version_ref"], source_ref=row["source_ref"]),
-                kind="mark", field="hindsight", change={"action": "set", "value": True})
+    body = {"command_id": uuid4(), "subject": SourcePin(source_version_ref=row["source_version_ref"], source_ref=row["source_ref"]),
+            "kind": "mark", "field": "hindsight", "change": {"action": "set", "value": True}}
     body.update(overrides)
     return ReviewCommand(**body)
 
@@ -227,3 +227,38 @@ def test_generic_formats_cannot_impersonate_primary_sources(ledger):
 def test_structured_metadata_requires_typed_editor(ledger):
     with pytest.raises(ValidationError):
         command(ledger, kind="metadata", field="nested", change={"action": "set", "value": {"a": 1}})
+
+
+def test_http_actor_and_dev_policy_are_enforced(ledger, monkeypatch):
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+
+    from app.runtime import operating_mode, review_overlays
+
+    async def verify(mode):
+        return None
+    monkeypatch.setattr(operating_mode, "verify_case_scope", verify)
+    app = FastAPI()
+    app.include_router(review_overlays.router)
+    body = command(ledger).model_dump(mode="json")
+    # Pydantic defaults in nested Change are intentionally omitted by wire clients.
+    body["note"] = {"action": "leave"}
+    with TestClient(app) as client:
+        assert client.post("/api/proffer/bulk-review/commands?mode=LIVE", json=body).status_code == 401
+
+    app = FastAPI()
+    app.include_router(review_overlays.router)
+
+    @app.middleware("http")
+    async def session(request: Request, call_next):
+        request.state.subject_uid = ACTOR.subject_uid
+        request.state.principal = ACTOR.username
+        return await call_next(request)
+    with TestClient(app) as client:
+        for mode in ("DEV", "TEST"):
+            assert client.post(f"/api/proffer/bulk-review/commands?mode={mode}", json=body).status_code == 409
+        assert not ledger.calls
+        response = client.post("/api/proffer/bulk-review/commands?mode=LIVE", json=body)
+        assert response.status_code == 200 and response.json()["status"] == "applied"
+        assert ledger.calls[0][1]["headers"]["X-authentik-uid"] == ACTOR.subject_uid
+        assert client.post("/api/proffer/bulk-review/commands?mode=LIVE", json={**body, "actor": "forged"}).status_code == 422

@@ -1,5 +1,6 @@
 // Byline: Codex · GPT-6 · 2026-10-21. Business composition of U18's copied Origin UI controls.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ReviewBulkMarkChoices } from "@/platform-ui/review-extraction-controls";
 import { bulkReviewApi, planReviewMarks, reviewMarks, submitReviewCommands,
@@ -17,12 +18,23 @@ type Pending = { commands: ReviewCommand[]; outcomes: CommandOutcome[] };
  * Effects: read state, explicit correction requests and tab-local pending-command recovery only.
  * U02/U04 host this component; key it by saved selection revision when changing membership.
  */
-export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedApi }: {
+type Props = {
   selection: SavedSelection; mode: MatterMode; onOpenSource: (pin: SourcePin) => void; api?: ReviewApi;
-}) {
+};
+
+export function BulkReviewPanel(props: Props) {
+  return <SelectionPanel key={`${props.mode}:${props.selection.selection_id}:${props.selection.revision}`} {...props} />;
+}
+
+function SelectionPanel({ selection, mode, onOpenSource, api: suppliedApi }: Props) {
   const api = useMemo(() => suppliedApi ?? bulkReviewApi(mode), [suppliedApi, mode]);
   const recoveryKey = `probata:bulk-review:${mode}:${selection.selection_id}:${selection.revision}`;
-  const [states, setStates] = useState<ReviewState[]>([]);
+  const query = useQuery<ReviewState[]>({
+    queryKey: ["bulk-review", mode, selection.selection_id, selection.revision],
+    queryFn: () => Promise.all(selection.members.map((p) => api.state(p.source_version_ref))),
+    retry: false,
+  });
+  const states = query.data ?? [];
   const [choices, setChoices] = useState(initialChoices);
   const [pending, setPending] = useState<Pending | null>(() => {
     try {
@@ -37,20 +49,11 @@ export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedAp
   const [refused, setRefused] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [reload, setReload] = useState(0);
+  const loading = query.isFetching;
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<ReviewMark | "all">("all");
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    Promise.all(selection.members.map((p) => api.state(p.source_version_ref))).then((value) => {
-      if (active) { setStates(value); setError(null); }
-    }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Review state unavailable"); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [api, selection, reload]);
-  const unknown = pending?.commands.some((command) => !pending.outcomes.some((r) => r.command_id === command.command_id && r.status !== "unknown")) ?? false;
+  const unknownCount = pending?.commands.filter((command) => !pending.outcomes.some((r) => r.command_id === command.command_id && r.status !== "unknown")).length ?? 0;
+  const unknown = unknownCount > 0;
   const byVersion = new Map(states.map((state) => [state.subject.source_version_ref, state]));
   const visible = selection.members.filter((p) => filter === "all" || byVersion.get(p.source_version_ref)?.fields[`mark:${filter}`]?.value === true);
   const pageCount = Math.max(1, Math.ceil(visible.length / 10));
@@ -73,7 +76,7 @@ export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedAp
       const outcomes = await submitReviewCommands(plan.commands, api, before.outcomes);
       persistPending({ commands: plan.commands, outcomes });
       setChoices(initialChoices);
-      setReload((value) => value + 1);
+      await query.refetch();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not retain this save for recovery"); }
     finally { setBusy(false); }
   };
@@ -85,7 +88,7 @@ export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedAp
     </header>
     {mode === "DEV" && <p role="status">Saving needs an isolated Dev workspace. Source reading remains available.</p>}
     {loading && <p role="status">Reading saved review marks…</p>}
-    {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => setReload((n) => n + 1)}>Reload marks</Button></div>}
+    {(error || query.error) && <div role="alert"><p>{error || query.error?.message}</p><Button variant="outline" onClick={() => { setError(null); void query.refetch(); }}>Reload marks</Button></div>}
     <label className="flex flex-wrap items-center gap-2">Show in saved selection
       <select className="min-h-11 rounded border bg-background px-2 text-foreground" value={filter} onChange={(e) => { setFilter(e.target.value as ReviewMark | "all"); setPage(0); }}>
         <option value="all">All saved sources</option>{reviewMarks.map((mark) => <option key={mark} value={mark}>{labels[mark]}</option>)}
@@ -103,7 +106,7 @@ export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedAp
       <span>Page {currentPage + 1} of {pageCount}</span>
       <Button variant="outline" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button>
     </nav>
-    <fieldset disabled={busy || unknown || loading || !!error || mode !== "LIVE"} className="min-w-0">
+    <fieldset disabled={busy || unknown || loading || !!error || query.isError || mode !== "LIVE"} className="min-w-0">
       <ReviewBulkMarkChoices selectionSummary={`Changes apply to all ${selection.members.length} saved sources, including other pages and sources hidden by this view. ${eligible} eligible for Evidence candidate.`}
         marks={reviewMarks.map((mark) => ({ id: mark, label: labels[mark], choice: choices[mark],
           description: mark === "evidence_candidate" ? "For later evidence review. Ineligible sources are reported separately." : undefined,
@@ -114,7 +117,7 @@ export function BulkReviewPanel({ selection, mode, onOpenSource, api: suppliedAp
     </fieldset>
     {unknown && <div role="status" className="space-y-2"><p>Some save outcomes are unknown. Reconcile those unchanged commands before making another edit.</p><Button disabled={busy || mode !== "LIVE"} onClick={() => void save(true)}>Reconcile unknown saves</Button></div>}
     {busy && <p role="status">Saving independent review changes…</p>}
-    {pending && <div aria-live="polite"><p>{pending.outcomes.filter((r) => r.status === "applied").length} changes saved; {pending.outcomes.filter((r) => r.status === "rejected").length} rejected; {pending.outcomes.filter((r) => r.status === "unknown").length} unknown.</p>
+    {pending && <div aria-live="polite"><p>{pending.outcomes.filter((r) => r.status === "applied").length} changes saved; {pending.outcomes.filter((r) => r.status === "rejected").length} rejected; {unknownCount} unknown.</p>
       <ul>{pending.outcomes.filter((r) => r.detail).map((r) => <li key={r.command_id} className="break-words">{pending.commands.find((c) => c.command_id === r.command_id)?.subject.source_ref}: {r.detail}</li>)}</ul>
     </div>}
     {!!refused.length && <ul aria-label="Skipped changes">{refused.map((reason, index) => <li key={index} className="break-words">{reason}</li>)}</ul>}

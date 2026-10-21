@@ -13,7 +13,13 @@ from app.repo.imported_pg import ImportedError
 from app.runtime.operating_mode import OperatingMode
 from app.service import bulk_review as service
 from app.service.proffer_errors import ProfferError
-from app.types.bulk_review import CommandOutcome, ReviewCommand, ReviewState, SavedSelection, SaveSelection
+from app.types.bulk_review import (
+    CommandOutcome,
+    ReviewCommand,
+    ReviewState,
+    SavedSelection,
+    SaveSelection,
+)
 from app.types.proffer import ProfferDecisionActor
 
 router = APIRouter(prefix="/bulk-review", tags=["review"])

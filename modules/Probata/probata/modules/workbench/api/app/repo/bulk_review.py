@@ -53,7 +53,7 @@ def overlays(matter: str, court: str, version: str, item_id: str | None = None) 
       FROM context.source_metadata_correction c JOIN context.source_version v ON v.id=c.source_version_id
       WHERE v.id=%(version)s::uuid AND v.matter_id=%(matter)s::uuid AND v.court_case_id=%(court)s::uuid
       AND c.subject_sha256 IS NULL AND
-        ((%(item)s IS NOT NULL AND c.field_key='package:'||%(item)s)
-         OR (%(item)s IS NULL AND (c.field_key LIKE 'package:u10:mark:%%' OR c.field_key LIKE 'package:u10:metadata:%%')))
+        ((%(item)s::text IS NOT NULL AND c.field_key='package:'||%(item)s::text)
+         OR (%(item)s::text IS NULL AND (c.field_key LIKE 'package:u10:mark:%%' OR c.field_key LIKE 'package:u10:metadata:%%')))
       ORDER BY c.field_key,c.revision DESC LIMIT 201""",
       {"version": version, "matter": matter, "court": court, "item": item_id})
