@@ -1,0 +1,5 @@
+
+> workbench-web@0.1.0 build
+> tsc --noEmit && vite build
+
+src/platform-ui/review-workspace-controls.stories.tsx(45,247): error TS2820: Type '"live"' is not assignable to type 'MatterMode'. Did you mean '"LIVE"'?

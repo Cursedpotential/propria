@@ -1,0 +1,11 @@
+{
+  "error": "Error: {\"code\":-32000,\"message\":\"Object reference chain is too long\"}",
+  "browserErrors": [
+    "[350244:350244:1020/022618.647457:ERROR:ui/gl/gl_display.cc:630] eglInitialize SwANGLE failed with error EGL_NOT_INITIALIZED\n[350244:350244:1020/022618.647562:ERROR:ui/gl/gl_display.cc:665] Initialization of all (1) EGL display types failed.\n",
+    "[350244:350244:1020/022618.647640:ERROR:ui/ozone/common/gl_ozone_egl.cc:26] GLDisplayEGL::Initialize failed.\n",
+    "Authorization required, but no authorization protocol specified\n\n",
+    "[350244:350244:1020/022618.648915:ERROR:ui/gl/angle_platform_impl.cc:34] DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\nERR: DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\n[350244:350244:1020/022618.649199:ERROR:ui/gl/angle_platform_impl.cc:34] Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\nERR: Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\n[350244:350244:1020/022618.650017:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Critical) eglInitialize: Not initialized.\n[350244:350244:1020/022618.650242:ERROR:ui/gl/gl_display.cc:630] eglInitialize SwANGLE failed with error EGL_NOT_INITIALIZED\n[350244:350244:1020/022618.650407:ERROR:ui/gl/gl_display.cc:665] Initialization of all (1) EGL display types failed.\n[350244:350244:1020/022618.650609:ERROR:ui/ozone/common/gl_ozone_egl.cc:26] GLDisplayEGL::Initialize failed.\n",
+    "[350244:350244:1020/022618.657752:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n"
+  ],
+  "results": []
+}

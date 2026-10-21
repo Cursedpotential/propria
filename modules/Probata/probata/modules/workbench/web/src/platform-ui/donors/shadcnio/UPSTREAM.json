@@ -1,0 +1,15 @@
+{
+  "status": "vendored subset used by review workspace controls",
+  "files": {
+    "adaptation": "Parameterize demo trigger/title/content/actions; use existing Dialog/Button; keep scrolling body and visible footer; retain shadcn copyright.",
+    "upstreamSha256": "1ed6d0a0f679f6b5506db80b7b96b5b54d6018f54f7994f0a524929825533fcb",
+    "adaptedFile": "inspection-dialog.tsx",
+    "upstreamPath": "apps/v4/examples/radix/dialog-sticky-footer.tsx"
+  },
+  "licensePath": "LICENSE.md",
+  "copiedAt": "2026-10-21",
+  "repository": "https://github.com/shadcnio/ui",
+  "revision": "f4d135abd4fea3f5e8fc5a24533633a0518dc4bd",
+  "licenseSha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
+  "license": "MIT"
+}
