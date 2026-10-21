@@ -71,8 +71,8 @@
   },
   {
     "path": "VERIFICATION.json",
-    "sha256": "9c55f95fd73bc9a20be2f125e82a92e9181ba40f6f4e4241053aab1a114b47d9",
-    "bytes": 1786
+    "sha256": "3bd5b3661c8d1d8a51b55e508b12158b0be61bcd8bad331ab043d37d7f7ee01e",
+    "bytes": 1738
   },
   {
     "path": "browser/browser-failure.json",
