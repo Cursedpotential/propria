@@ -1,0 +1,119 @@
+{
+  "status": "proposal_only",
+  "live_source": "operations\\vip-exposure-inventory-20261021.json",
+  "docstore": {
+    "current_upfront": 64,
+    "proposed_upfront": 22,
+    "direct": [
+      "docstore-search",
+      "docstore-get",
+      "docstore-compact",
+      "docstore-memory-recall",
+      "docstore-memory-remember",
+      "docstore-handoff-write",
+      "docstore-related-updates",
+      "docstore-flags",
+      "docstore-set-flags",
+      "docstore-adr",
+      "docstore-graph",
+      "docstore-reconcile-query",
+      "docstore-source-read"
+    ],
+    "dispatchers": {
+      "sources": [
+        "docstore-approve-revision",
+        "docstore-capture-revision",
+        "docstore-attribution-verify",
+        "docstore-project-source",
+        "docstore-project-sources",
+        "docstore-revision-state",
+        "docstore-selected-update-plan",
+        "docstore-source-plan",
+        "docstore-source-apply"
+      ],
+      "index": [
+        "docstore-index-execute",
+        "docstore-index-full",
+        "docstore-index-plan",
+        "docstore-index-selected",
+        "docstore-retraction-plan",
+        "docstore-verify-index"
+      ],
+      "runs": [
+        "docstore-cancel-run",
+        "docstore-cdc-runs",
+        "docstore-pipeline-identity",
+        "docstore-run-cancel",
+        "docstore-run-current",
+        "docstore-run-get",
+        "docstore-run-list",
+        "docstore-run-status"
+      ],
+      "graph-advanced": [
+        "docstore-graph-entity-upsert",
+        "docstore-graph-path",
+        "docstore-graph-query",
+        "docstore-graph-query-preview",
+        "docstore-graph-relate",
+        "docstore-graph-schema",
+        "docstore-knowledge-graph"
+      ],
+      "reconcile": [
+        "docstore-context-pack",
+        "docstore-reconcile-packet",
+        "docstore-reconcile-repair",
+        "docstore-reconcile-validate"
+      ],
+      "admin": [
+        "docstore-health",
+        "docstore-diagnostics",
+        "docstore-stats",
+        "docstore-surrealist",
+        "docstore-surrealql-read",
+        "docstore-upgrade-apply",
+        "docstore-upgrade-plan",
+        "docstore-upgrade-status",
+        "docstore-upgrade-verify"
+      ]
+    },
+    "discovery_and_compatibility": [
+      "docstore-capabilities",
+      "docstore-query",
+      "resource"
+    ],
+    "search_alias": "coco-docstore-search",
+    "all_59_native_names_accounted_for": true
+  },
+  "search": {
+    "current_upfront": 24,
+    "proposed_upfront": 15,
+    "direct": [
+      "memsearch-search",
+      "memsearch-expand",
+      "memsearch-recall",
+      "memsearch-status",
+      "superindex-chunks-search",
+      "superindex-filesystem-search",
+      "superindex-images-search",
+      "docstore-search",
+      "docstore-get",
+      "context7-resolve-library-id",
+      "context7-query-docs"
+    ],
+    "docs_dispatcher": [
+      "cloudflare-docs-search-cloudflare-documentation",
+      "cloudflare-docs-migrate-pages-to-workers-guide",
+      "glide-docs-searchdocumentation",
+      "glide-docs-getpage",
+      "glide-docs-sendfeedback",
+      "n8n-docs-searchdocumentation",
+      "n8n-docs-getpage",
+      "n8n-docs-sendfeedback"
+    ],
+    "helpers": [
+      "discover",
+      "inspect",
+      "resource"
+    ]
+  }
+}
