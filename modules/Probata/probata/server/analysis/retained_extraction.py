@@ -23,7 +23,7 @@ from server.analysis.portable_master.reopen import MasterInvalid, reopen
 from server.analysis.retained_extraction_contracts import RetainedPageRequest, RetainedSourceRef
 from server.tools.extractors.entity_events.pages import Message
 
-VERSION = "retained-page-v2"
+VERSION = "retained-page-v3"
 STAGE = "retained_extraction"
 MAX_UNITS = 200
 MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -149,6 +149,38 @@ def _ground_page(page: dict, window: list[Message], support: dict) -> None:
         event["source_support"] = support[event["record_id"]]
 
 
+def open_retained_component(unit: dict, mapping: dict, units: dict) -> Any:
+    """Resolve one exact native contribution without substituting the unit's primary value.
+
+    Inputs: pinned locator row, its unit and available unit lookup. Output: the
+    original source-specific value in worker memory. Effects: none; choose for
+    v1/v2 native component openings, never an inferred phrase-level original span.
+    Missing or ambiguous v2 contributions cannot fall back to propria.native.
+    """
+    from server.analysis.portable_master.native import source_value
+
+    ref = {"source_id": mapping.get("source_version_id"), "locator": mapping.get("native_locator")}
+    if (mapping.get("unit_id") != unit["id"] or mapping.get("branch_id") != unit.get("branch_id")
+            or mapping.get("precision") != "native_component" or ref not in unit["source_refs"]):
+        raise MasterInvalid("native component binding differs")
+    extensions = unit.get("extensions", {})
+    if mapping.get("contract") == "ai-master-locator/v1":
+        if (mapping.get("native_value_pointer") != "/extensions/propria.native"
+                or "propria.native" not in extensions
+                or any(c.get("source_ref") == ref for c in extensions.get("propria.contributions", []))):
+            raise MasterInvalid("v1 mapping cannot select a factored contribution")
+    elif mapping.get("contract") == "ai-master-locator/v2":
+        if (mapping.get("native_value_pointer") != "/extensions/propria.contributions"
+                or mapping.get("native_resolver") != "source-native-value/v1"):
+            raise MasterInvalid("unsupported native contribution resolver")
+        contributions = extensions.get("propria.contributions", [])
+        if not isinstance(contributions, list) or len([c for c in contributions if isinstance(c, dict) and c.get("source_ref") == ref]) != 1:
+            raise MasterInvalid("exact native contribution is missing or ambiguous")
+    else:
+        raise MasterInvalid("unsupported native locator contract")
+    return source_value(unit, ref, units)
+
+
 def run_retained_page(request: RetainedPageRequest) -> dict:
     """Invoke Semantica once for a bounded portable selection and reopen its result.
 
@@ -186,17 +218,23 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
         unit = by_id[unit_id]
         blocks = unit["content"]
         native_mappings = []
-        if (unit["kind"] == "chat.node"
-                and "propria.chatgpt-native:0.1" in master.manifest.get("profiles", [])):
+        mapping_invalid = False
+        if (unit["kind"] in {"chat.node", "chat.message"}
+                and set(master.manifest.get("profiles", [])) & {
+                    "propria.chatgpt-native:0.1", "propria.claude-native:0.1", "propria.gemini-native:0.1"}):
             for row in master.manifest.get("extensions", {}).get("propria.locators", []):
-                if (isinstance(row, dict) and row.get("contract") == "ai-master-locator/v1"
-                        and row.get("master_id") == source.master_id and row.get("generation") == source.generation
-                        and row.get("unit_id") == unit_id and row.get("branch_id") == unit.get("branch_id")
-                        and row.get("precision") == "native_component"
-                        and row.get("native_value_pointer") == "/extensions/propria.native"
-                        and {"source_id": row.get("source_version_id"), "locator": row.get("native_locator")}
-                        in unit["source_refs"]):
+                if not isinstance(row, dict) or row.get("unit_id") != unit_id:
+                    continue
+                try:
+                    if row.get("master_id") != source.master_id or row.get("generation") != source.generation:
+                        raise MasterInvalid("native mapping generation differs")
+                    open_retained_component(unit, row, by_id)
                     native_mappings.append(row)
+                except (MasterInvalid, TypeError, KeyError, AttributeError):
+                    mapping_invalid = True
+        if mapping_invalid:
+            outcomes.append({"unit_id": unit_id, "status": "unsupported", "code": "invalid_native_mapping"})
+            continue
         # This bounded adapter deliberately does not flatten mixed blocks or tool
         # payloads into fabricated message text. Those units remain explicit gaps.
         supported = ((unit["kind"] == "chat.message" or bool(native_mappings)) and len(blocks) == 1
