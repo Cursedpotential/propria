@@ -1,5 +1,5 @@
 {
-  "status": "vendored subset used by review workspace controls",
+  "status": "vendored subset used by shared review workspace, extraction and bulk-choice controls",
   "files": [
     {
       "adaptation": "Retain async boolean clipboard contract; add cancellation, timer cleanup and visible error state.",
@@ -18,6 +18,18 @@
       "upstreamSha256": "fd1a248fea8579671378a99caf11f34d8048034dddb30428ae7875847543259e",
       "adaptedFile": "popover.tsx",
       "upstreamPath": "apps/origin/registry/default/ui/popover.tsx"
+    },
+    {
+      "adaptation": "Existing utility alias, doc comments, reduced motion; accordion gets readable-width and touch-target safeguards, radio indicator is decorative.",
+      "upstreamSha256": "80f3ed10bf414b0bd8f34e2b78806afb9cfa4586cc96768de9b97df0e88110a5",
+      "adaptedFile": "accordion.tsx",
+      "upstreamPath": "apps/origin/registry/default/ui/accordion.tsx"
+    },
+    {
+      "adaptation": "Existing utility alias, doc comments, reduced motion; accordion gets readable-width and touch-target safeguards, radio indicator is decorative.",
+      "upstreamSha256": "02985359b05f2b77d8eb5134a730aa91fa5a2f97e7a9b1ef9de0e90b2ae8d21f",
+      "adaptedFile": "radio-group.tsx",
+      "upstreamPath": "apps/origin/registry/default/ui/radio-group.tsx"
     }
   ],
   "licensePath": "apps/origin/LICENSE.md",

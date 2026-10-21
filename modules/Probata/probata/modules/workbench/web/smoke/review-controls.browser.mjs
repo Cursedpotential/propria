@@ -95,7 +95,13 @@ async function key(key, code, virtualKey, modifiers = 0) {
   await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey, modifiers,
     ...(key === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {}),
   }, session);
+  // Let roving-focus timers run while the arrow key is still held; Radix radio
+  // selection observes that state when its deferred focus event arrives.
+  await evaluate("new Promise(done => setTimeout(() => requestAnimationFrame(() => done(true)), 0))");
   await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKey, modifiers }, session);
+  // Radix roving focus defers some moves to the next task. Settle those and the
+  // following paint before the next test explicitly focuses a different control.
+  await evaluate("new Promise(done => setTimeout(() => requestAnimationFrame(() => done(true)), 0))");
 }
 /** Load one static synthetic story and wait for its source text to render. */
 async function story(name) {
@@ -272,6 +278,75 @@ try {
   await waitFor(`document.body.textContent.includes('Source chooser requested (fixture only).')`);
   await screenshot("empty-comparison.png");
   results.push({ donorEmptyRecovery: true });
+  // Additional copied Origin disclosures/radios: real keyboard input, no mark writes.
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    await command("Page.navigate", { url: `${fixtureOrigin}/iframe.html?id=platform-extraction-review-donors--mixed-coverage&viewMode=story` }, session);
+    await waitFor(`document.querySelector('[data-review-extractor="go-kimi"]')`);
+    assert.equal(await evaluate(`document.body.textContent.includes('3 of 8 turns processed.')`), true);
+    assert.equal(await evaluate(`document.body.textContent.includes('Coverage unavailable (turns).')`), true);
+    assert.equal(await evaluate(`document.body.textContent.includes('1 turns processed; total unavailable.')`), true);
+    const extractor = (id) => `document.querySelector('[data-review-extractor="${id}"] [data-slot="accordion-trigger"]')`;
+    await evaluate(`${extractor("semantica")}.focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`${extractor("semantica")}.getAttribute('aria-expanded') === 'true'`);
+    assert.equal(await evaluate(`${extractor("go-kimi")}.getAttribute('aria-expanded')`), "true", "expanding failed tool keeps other result open");
+    await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('provider timeout')`);
+    await key("ArrowDown", "ArrowDown", 40);
+    await waitFor(`document.activeElement === ${extractor("langextract")}`);
+    await key(" ", "Space", 32);
+    await waitFor(`${extractor("langextract")}.getAttribute('aria-expanded') === 'true'`);
+    assert.equal(await evaluate(`document.body.textContent.includes('This tool result remains separate')`), true);
+    const mark = (id, value) => `document.querySelector('[data-review-mark="${id}"] [role="radio"][value="${value}"]')`;
+    await evaluate(`${mark("hindsight", "leave")}.focus()`);
+    await key("ArrowRight", "ArrowRight", 39);
+    await waitFor(`${mark("hindsight", "set")}.getAttribute('aria-checked') === 'true'`);
+    assert.equal(await evaluate(`${mark("known-original", "leave")}.getAttribute('aria-checked')`), "true");
+    await evaluate(`${mark("known-original", "clear")}.focus()`);
+    await key(" ", "Space", 32);
+    await waitFor(`${mark("known-original", "clear")}.getAttribute('aria-checked') === 'true'`);
+    assert.equal(await evaluate(`${mark("evidence-candidate", "set")}.disabled`), true);
+    assert.ok(await evaluate(`${mark("evidence-candidate", "set")}.getAttribute('aria-describedby')`));
+    await evaluate(`${mark("evidence-candidate", "leave")}.focus()`);
+    await key("ArrowRight", "ArrowRight", 39);
+    await waitFor(`${mark("evidence-candidate", "clear")}.getAttribute('aria-checked') === 'true'`);
+    assert.equal(await evaluate(`${mark("surreal", "leave")}.getAttribute('aria-checked')`), "true");
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Preview requested choices').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.querySelector('[data-testid="choice-preview"]')?.textContent.includes('No items have been changed.')`);
+    assert.equal(await evaluate(`document.querySelector('[data-testid="choice-preview"]').textContent.includes('Hindsight: set; Known original: clear; Evidence candidate: clear; Send to SurrealDB: leave')`), true);
+    // Revising a choice invalidates the caller-owned preview; no stale apply claim.
+    await evaluate(`${mark("hindsight", "leave")}.focus()`);
+    await key(" ", "Space", 32);
+    await waitFor(`!document.querySelector('[data-testid="choice-preview"]')`);
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Open original source').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.body.textContent.includes('Exact original requested: fixture://garden/master/generation-3/branches/main.')`);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await evaluate(`${axeSource}\ntrue;`);
+    const accessibility = await evaluate(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), incomplete: r.incomplete.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) })) }))`);
+    assert.deepEqual(accessibility.violations, []);
+    await evaluate(`document.querySelector('[data-review-mark="hindsight"]').scrollIntoView({ block: 'start' })`);
+    await screenshot(`bulk-marks-${width}.png`);
+    await evaluate(`document.querySelector('[data-review-extractor="go-kimi"]').scrollIntoView({ block: 'start' })`);
+    await screenshot(`extraction-coverage-${width}.png`);
+    if (width === 390) {
+      await evaluate(`document.querySelector('[role="tab"]').focus()`);
+      await key("Enter", "Enter", 13);
+      await waitFor(`document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Original'`);
+      await waitFor(`document.body.textContent.includes('We have not agreed on the planting date.')`);
+      assert.equal(await evaluate(`${mark("known-original", "clear")}.getAttribute('aria-checked')`), "true");
+    }
+    results.push({ increment: "extraction-bulk", width, independentToolPanels: true, coverageUnknownPreserved: true, failedToolDoesNotBlockOriginal: true, independentLeaveSetClear: true, disabledSetSkippedByKeyboard: true, clearStillAvailable: true, previewInvalidatedOnEdit: true, overflow: false, accessibility });
+  }
+  for (const scenario of ["conflicting-coverage", "no-results"]) {
+    await command("Page.navigate", { url: `${fixtureOrigin}/iframe.html?id=platform-extraction-review-donors--${scenario}&viewMode=story` }, session);
+    await waitFor(`document.querySelector('h2')?.textContent === 'Compare original with separate extractor results'`);
+    await waitFor(`document.body.textContent.includes(${JSON.stringify(scenario === "conflicting-coverage" ? "Conflicting coverage: processed 9, total 8 turns." : "No extractor results supplied. Original source reading remains available.")})`);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await screenshot(`${scenario}.png`);
+    results.push({ increment: "extraction-bulk", scenario, rendered: true });
+  }
   await writeFile(join(receiptRoot, "browser.json"), JSON.stringify({ scope: "Synthetic Storybook controls only; no persistence or product integration", results, profileRetained: profile }, null, 2));
   console.log(JSON.stringify({ passed: true, results }, null, 2));
 } catch (error) {

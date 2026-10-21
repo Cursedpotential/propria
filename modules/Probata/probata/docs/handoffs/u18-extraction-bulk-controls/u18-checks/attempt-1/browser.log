@@ -1,0 +1,9 @@
+file:///home/kasm-user/wb-u18-coverage-bulk-20261021/smoke/review-controls.browser.mjs:91
+  throw new Error(`Condition not met: ${expression}`);
+        ^
+
+Error: Condition not met: document.activeElement.getAttribute('aria-label') === 'Conversation'
+    at waitFor (file:///home/kasm-user/wb-u18-coverage-bulk-20261021/smoke/review-controls.browser.mjs:91:9)
+    at async file:///home/kasm-user/wb-u18-coverage-bulk-20261021/smoke/review-controls.browser.mjs:159:5
+
+Node.js v22.23.3

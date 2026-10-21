@@ -1,0 +1,119 @@
+
+> workbench-web@0.1.0 build-storybook
+> storybook build
+
+
+┌  Building storybook v10.5.10
+│
+◇  Cleaning outputDir: storybook-static
+│
+◇  Loading presets
+│
+◇  Building manager..
+│
+●  Building open services..
+│
+●  Building preview..
+│  Vite vite v8.2.2 building client environment for production...
+transforming...
+✓ 2148 modules transformed.
+rendering chunks...
+computing gzip size...
+│  Vite storybook-static/iframe.html
+│  19.40 kB │ gzip:   5.39 kB
+│  storybook-static/assets/category-strip-LANk5GlL.css
+│  2.43 kB │ gzip:   0.76 kB
+│  storybook-static/assets/iframe-CFkg_f-j.css
+│  133.21 kB │ gzip:  21.83 kB
+│  storybook-static/assets/iframe-DQHN9GfE.js
+│  0.04 kB │ gzip:   0.06 kB
+│  storybook-static/assets/chevron-down-B0i0W39S.js
+│  0.23 kB │ gzip:   0.20 kB
+│  storybook-static/assets/components-C785WX5r.js
+│  0.23 kB │ gzip:   0.19 kB
+│  storybook-static/assets/chunk-242VQQM5-bHL6qIJq.js
+│  0.24 kB │ gzip:   0.20 kB
+│  storybook-static/assets/formatter-L2YTDE3Q-CRGuSxAF.js
+│  0.30 kB │ gzip:   0.24 kB
+│  storybook-static/assets/chunk-QQBDHPVZ-DC5n6Pix.js
+│  0.32 kB │ gzip:   0.20 kB
+│  storybook-static/assets/react-Dh8wxdnF.js
+│  0.58 kB │ gzip:   0.35 kB
+│  storybook-static/assets/advanced-surface.stories-BdBYH4P7.js
+│  0.58 kB │ gzip:   0.38 kB
+│  storybook-static/assets/shim-BBhnOi2A.js
+│  0.86 kB │ gzip:   0.47 kB
+│  storybook-static/assets/rolldown-runtime-DkW27tQK.js
+│  1.19 kB │ gzip:   0.67 kB
+│  storybook-static/assets/preload-helper-wdlQj8DP.js
+│  1.31 kB │ gzip:   0.74 kB
+│  storybook-static/assets/chunk-IMSF75WX-CGYlPTyG.js
+│  1.67 kB │ gzip:   0.91 kB
+│  storybook-static/assets/palette.stories-SQgDnsJI.js
+│  2.36 kB │ gzip:   1.14 kB
+│  storybook-static/assets/surfaces-CHwECaX2.js
+│  2.99 kB │ gzip:   1.32 kB
+│  storybook-static/assets/chunk-DRQKCCAG-DvsmU7ha.js
+│  3.39 kB │ gzip:   1.41 kB
+│  storybook-static/assets/react-dom-Hwcoy5ow.js
+│  3.58 kB │ gzip:   1.37 kB
+│  storybook-static/assets/review-controls.stories-BNH0u7ph.js
+│  5.09 kB │ gzip:   1.93 kB
+│  storybook-static/assets/chunk-5GYAEUAU-BGgO7bU4.js
+│  5.14 kB │ gzip:   1.93 kB
+│  storybook-static/assets/dialog-CVgJ3wpt.js
+│  12.35 kB │ gzip:   3.97 kB
+│  storybook-static/assets/chunk-W22LQPXL-BQ5wZvz4.js
+│  22.71 kB │ gzip:   7.59 kB
+│  storybook-static/assets/review-workspace-controls.stories-D61a0YC8.js
+│  27.30 kB │ gzip:   8.84 kB
+│  storybook-static/vite-inject-mocker-entry.js
+│  27.84 kB │ gzip:   9.66 kB
+│  storybook-static/assets/review-extraction-controls.stories-DscA_A7r.js
+│  28.24 kB │ gzip:   9.35 kB
+│  storybook-static/assets/matchers-JIUQ3HVY-C789_MAK.js
+│  28.79 kB │ gzip:   9.68 kB
+│  storybook-static/assets/Color-6AOWCN3U-CJ6Fjhfg.js
+│  30.38 kB │ gzip:  11.49 kB
+│  storybook-static/assets/separator-DeHGQhvt.js
+│  30.44 kB │ gzip:  11.76 kB
+│  storybook-static/assets/WithTooltip-CDUNV5IS-Bl4ngRWW.js
+│  32.78 kB │ gzip:  11.50 kB
+│  storybook-static/assets/review-controls-C_z91zJs.js
+│  34.58 kB │ gzip:  11.14 kB
+│  storybook-static/assets/review-workspace-controls-BUq-zy5_.js
+│  43.27 kB │ gzip:  14.70 kB
+│  storybook-static/assets/theming-tCJYoyU3.js
+│  55.40 kB │ gzip:  21.35 kB
+│  storybook-static/assets/syntaxhighlighter-QEQV7K2Y-cqEYYvDF.js
+│  75.92 kB │ gzip:  27.28 kB
+│  storybook-static/assets/sheet-iA5cAK0q.js
+│  78.65 kB │ gzip:  25.88 kB
+│  storybook-static/assets/category-strip.stories-DuSd883p.js
+│  166.33 kB │ gzip:  24.40 kB
+│  storybook-static/assets/react-18-Bh2T35FQ.js
+│  179.10 kB │ gzip:  56.67 kB
+│  storybook-static/assets/primary-surface.stories-DHRp_GpY.js
+│  323.08 kB │ gzip:  92.81 kB
+│  storybook-static/assets/axe-BLuwzq_g.js
+│  579.13 kB │ gzip: 158.38 kB
+│  storybook-static/assets/DocsRenderer-JROSPFPF-C0OA8H2u.js
+│  757.80 kB │ gzip: 240.47 kB
+│  storybook-static/assets/iframe-CPOTV4GA.js
+│  1,134.25 kB │ gzip: 323.76 kB
+
+│
+▲  Vite [plugin builtin:vite-reporter]
+│  (!) Some chunks are larger than 500 kB after minification. Consider:
+│  - Using dynamic import() to code-split the application
+│  - Use build.rolldownOptions.output.codeSplitting to improve chunking:
+│  ]8;;https://rolldown.rs/reference/OutputOptions.codeSplittinghttps://rolldown.rs/reference/OutputOptions.codeSplitting]8;;
+│  - Adjust chunk size limit for this warning via
+│  build.chunkSizeWarningLimit.
+│  Vite ✓ built in 10.29s
+│
+◇  Output directory:
+│  /home/kasm-user/wb-u18-coverage-bulk-20261021/storybook-static
+│
+└  Storybook build completed successfully
+
