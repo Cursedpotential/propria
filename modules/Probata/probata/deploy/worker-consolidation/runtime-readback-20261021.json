@@ -1,0 +1,823 @@
+{
+  "containers": [
+    {
+      "id": "687216b331f5",
+      "name": "/proffer-evidence-f6kiic6d1upammgioqqz2q3h",
+      "image": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+      "status": "running",
+      "health": "healthy",
+      "restart_count": 0,
+      "ports": {}
+    },
+    {
+      "id": "3a7c67613e1b",
+      "name": "/superindex-f6kiic6d1upammgioqqz2q3h",
+      "image": "sha256:ac48a27a6eda31427de65bf2fc21c1dcea2fe4174faa4774be4e9578d7c6206e",
+      "status": "running",
+      "health": "healthy",
+      "restart_count": 0,
+      "ports": {
+        "8765/tcp": [
+          {
+            "HostIp": "100.91.190.107",
+            "HostPort": "8765"
+          }
+        ]
+      }
+    },
+    {
+      "id": "20516a86651c",
+      "name": "/casebible-inventory-refresh-5kwlmmqairdvimt0f6j8omqr",
+      "image": "sha256:8e6148d150ad428d53fe38d229fd288d9c45e7d5a9a4ba00eb1daea14b30992a",
+      "status": "running",
+      "health": "healthy",
+      "restart_count": 2,
+      "ports": {}
+    }
+  ],
+  "hashes": {
+    "proffer-evidence": "ffe4f76cf47c7b6b5268ed9bc8ee4a7601fca20d5ca29674c18313559e5c7beb",
+    "superindex": "3835d6abbfbc82512b2a074202aa3a9cf4a8b906d790d6f6f6b66a6180fcccb7",
+    "supervise.py": "3742c49c258e7be623364500beff1303a3d33a0a9d48090ae9399e7915126200",
+    "Dockerfile": "1e7085a4be0b36e6f21f30c743d3908cabcc3ea28383c2b885f628544ffcbf8f",
+    "test_supervise.py": "0f17553da5537e4aa8991eda42b06f165efafa713de15568ab2b96df0de64006"
+  },
+  "manifest_parity": {
+    "evidence": {
+      "original_stopped_by_coolify": true
+    },
+    "proffer": {
+      "original_stopped_by_coolify": true
+    },
+    "api": {
+      "original_stopped_by_coolify": true
+    },
+    "worker": {
+      "original_stopped_by_coolify": true
+    }
+  },
+  "images": {
+    "local/proffer-evidence-consolidated:20261020": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+    "local/preserved-superindex:20261020": "sha256:ac48a27a6eda31427de65bf2fc21c1dcea2fe4174faa4774be4e9578d7c6206e"
+  },
+  "replacement_parity": {
+    "proffer-evidence": {
+      "processes": {
+        "evidence": {
+          "environment_equal": false,
+          "environment_difference_keys": [
+            "PLATFORM_DB_URL",
+            "PWD"
+          ],
+          "expected_command": [
+            "sh",
+            "-c",
+            "PLATFORM_DB_URL=\"$(tr -d \"\\r\\n\" < /run/secrets/platform-database-url | sed \"s#^postgresql://#postgresql+psycopg://#\")\" exec python -m server.temporal.worker"
+          ],
+          "actual_command": [
+            "python",
+            "-m",
+            "server.temporal.worker"
+          ],
+          "command_equal": false,
+          "cwd_equal": true
+        },
+        "proffer": {
+          "environment_equal": true,
+          "environment_difference_keys": [],
+          "expected_command": [
+            "/usr/local/bin/proffer-worker"
+          ],
+          "actual_command": [
+            "/usr/local/bin/proffer-worker"
+          ],
+          "command_equal": true,
+          "cwd_equal": true
+        }
+      },
+      "mount_modes": {
+        "/run/worker-processes": {
+          "source": "/data/probata/config/worker-consolidation-20261020/proffer-evidence",
+          "rw": false
+        },
+        "/data/proffer/derive-scratch": {
+          "source": "/data/probata/volumes/proffer/derive-scratch",
+          "rw": true
+        },
+        "/data/proffer/inventory-manifests": {
+          "source": "/data/probata/volumes/proffer/inventory-manifests",
+          "rw": true
+        },
+        "/data/proffer/library-validation": {
+          "source": "/data/probata/volumes/proffer/library-validation",
+          "rw": true
+        },
+        "/data/proffer/normalized-bundles": {
+          "source": "/data/probata/volumes/proffer/normalized-bundles",
+          "rw": true
+        },
+        "/data/proffer/parser-bundles": {
+          "source": "/data/probata/volumes/proffer/parser-bundles",
+          "rw": true
+        },
+        "/data/proffer/source-objects": {
+          "source": "/data/probata/volumes/proffer/source-objects",
+          "rw": true
+        },
+        "/opt/worker-consolidation/supervise.py": {
+          "source": "/data/probata/config/worker-consolidation-20261020/supervise.py",
+          "rw": false
+        },
+        "/run/secrets/ai-content": {
+          "source": "/data/probata/secrets/ai-content-providers",
+          "rw": true
+        },
+        "/run/secrets/ai-context-catalog-database-url": {
+          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
+          "rw": false
+        },
+        "/run/secrets/analysis-surreal-password": {
+          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-password",
+          "rw": false
+        },
+        "/run/secrets/analysis-surreal-user": {
+          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-user",
+          "rw": false
+        },
+        "/run/secrets/case-mcp-token": {
+          "source": "/data/probata/secrets/family-court/case-mcp-token",
+          "rw": false
+        },
+        "/run/secrets/casebible-b2.json": {
+          "source": "/data/probata/secrets/casebible-b2.json",
+          "rw": false
+        },
+        "/run/secrets/casebible-recovery-database-url": {
+          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
+          "rw": false
+        },
+        "/run/secrets/casebible-toolkit-working-database-url": {
+          "source": "/data/probata/secrets/casebible-toolkit-working-database-url",
+          "rw": false
+        },
+        "/run/secrets/currency-approval-key": {
+          "source": "/data/probata/secrets/family-court/currency-approval-key",
+          "rw": false
+        },
+        "/run/secrets/currency-review-password": {
+          "source": "/data/probata/secrets/family-court/currency-review-password",
+          "rw": false
+        },
+        "/run/secrets/currency-review-user": {
+          "source": "/data/probata/secrets/family-court/currency-review-user",
+          "rw": false
+        },
+        "/run/secrets/currency-signing-key": {
+          "source": "/data/probata/secrets/family-court/currency-signing-key",
+          "rw": false
+        },
+        "/run/secrets/intake-catalog-readonly": {
+          "source": "/data/probata/secrets/intake-engine/metabase-ro",
+          "rw": false
+        },
+        "/run/secrets/n8n-proffer-auth": {
+          "source": "/data/probata/secrets/n8n/proffer-auth",
+          "rw": false
+        },
+        "/run/secrets/nvidia-api-key": {
+          "source": "/data/probata/secrets/intake-engine/nvidia-api-key",
+          "rw": false
+        },
+        "/run/secrets/platform-database-url": {
+          "source": "/data/probata/secrets/platform/database-url",
+          "rw": false
+        },
+        "/run/secrets/proffer-service-token": {
+          "source": "/data/probata/secrets/proffer/service-token",
+          "rw": false
+        },
+        "/run/secrets/surreal-case-password": {
+          "source": "/data/probata/secrets/surreal-case/password",
+          "rw": false
+        },
+        "/run/secrets/surreal-case-user": {
+          "source": "/data/probata/secrets/surreal-case/user",
+          "rw": false
+        },
+        "/run/secrets/tool-gateway-service-token": {
+          "source": "/data/probata/secrets/tool-gateway/service-token",
+          "rw": false
+        },
+        "/run/secrets/toolkit-library-sync-token": {
+          "source": "/data/probata/secrets/family-court/library-sync-token",
+          "rw": false
+        },
+        "/run/secrets/validation-signing-key": {
+          "source": "/data/probata/secrets/family-court/validation-signing-key",
+          "rw": false
+        },
+        "/run/secrets/validator-password": {
+          "source": "/data/probata/secrets/family-court/validator-password",
+          "rw": false
+        },
+        "/run/secrets/validator-user": {
+          "source": "/data/probata/secrets/family-court/validator-user",
+          "rw": false
+        },
+        "/data/proffer/derive-scratch/ai-content": {
+          "source": "/data/probata/volumes/proffer/derive-scratch/ai-content",
+          "rw": true
+        },
+        "/data/proffer/derive-scratch/human-context": {
+          "source": "/data/probata/volumes/proffer/derive-scratch/human-context",
+          "rw": true
+        }
+      }
+    },
+    "superindex": {
+      "processes": {
+        "api": {
+          "environment_equal": true,
+          "environment_difference_keys": [],
+          "expected_command": [
+            "uvicorn",
+            "casebible_index.api:app",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8765"
+          ],
+          "actual_command": [
+            "/app/.venv/bin/python",
+            "/app/.venv/bin/uvicorn",
+            "casebible_index.api:app",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8765"
+          ],
+          "command_equal": false,
+          "cwd_equal": true
+        },
+        "worker": {
+          "environment_equal": true,
+          "environment_difference_keys": [],
+          "expected_command": [
+            "python",
+            "-m",
+            "casebible_index.temporal_worker"
+          ],
+          "actual_command": [
+            "python",
+            "-m",
+            "casebible_index.temporal_worker"
+          ],
+          "command_equal": true,
+          "cwd_equal": true
+        }
+      },
+      "mount_modes": {
+        "/home/superindex": {
+          "source": "/data/consignatio/volumes/superindex/home",
+          "rw": true
+        },
+        "/run/worker-processes": {
+          "source": "/data/probata/config/worker-consolidation-20261020/superindex",
+          "rw": false
+        },
+        "/opt/worker-consolidation/supervise.py": {
+          "source": "/data/probata/config/worker-consolidation-20261020/supervise.py",
+          "rw": false
+        },
+        "/run/secrets/casebible-b2.json": {
+          "source": "/data/probata/secrets/casebible-b2.json",
+          "rw": false
+        },
+        "/var/lib/superindex/output": {
+          "source": "/data/consignatio/volumes/superindex/output",
+          "rw": true
+        },
+        "/var/lib/superindex/spool": {
+          "source": "/data/consignatio/volumes/superindex/spool",
+          "rw": true
+        },
+        "/var/lib/superindex/state": {
+          "source": "/data/consignatio/volumes/superindex/state",
+          "rw": true
+        }
+      }
+    }
+  },
+  "workflows": {
+    "code": 0,
+    "result": [
+      {
+        "execution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-6a8f1ea0-02ae-4e37-9f6f-5debcfd76c94",
+          "runId": "01a144d6-e731-7e3f-808c-70c183c6e948"
+        },
+        "type": {
+          "name": "ProfferWorkflow"
+        },
+        "startTime": "2026-10-16T13:11:37.009935Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-16T13:11:37.009935Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjAyZTBlMjA2M2M5ZWUyYTEzOTA2MDk1ODIwNGEzMDFiIl0="
+            },
+            "TemporalChangeVersion": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJwcm9mZmVyLWR1Y2tkYi1zdHJ1Y3R1cmVkLWVsdC1yb3V0ZS12MS0xIiwicHJvZmZlci1jb250ZW50LWhhbmRsZXItc2VsZWN0aW9uLXYxLTEiLCJwcm9mZmVyLW5vbi1tZXNzYWdpbmctY29udGV4dC1jaHVuay1nZW5lcmF0aW9uLXYxLTEiLCJwcm9mZmVyLWRlcml2ZS1zdHJ1Y3R1cmVkLXRleHQtcm91dGUtdjEtMSIsInByb2ZmZXItc2luZ2xlLWNhc2Utb3BlcmF0aW5nLWNvbnRleHQtdjEtMSIsInByb2ZmZXItY29udGV4dC1maW5nZXJwcmludC12b2NhYnVsYXJ5LXYxLTEiLCJwcm9mZmVyLWludGVncmF0ZWQtcmVwYWlyLXByZXZpZXctdjEtMSIsInByb2ZmZXItZHVyYWJsZS1leHRlbmRlZC1yZXZpZXctd2FpdC12MS0xIiwicHJvZmZlci1saXZlLXByZXZpZXctY2hlY2twb2ludHMtdjEtMSJd"
+            }
+          }
+        },
+        "taskQueue": "proffer-v1",
+        "rootExecution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-6a8f1ea0-02ae-4e37-9f6f-5debcfd76c94",
+          "runId": "01a144d6-e731-7e3f-808c-70c183c6e948"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-07e82303-7957-4b37-aa1f-0604dab75869",
+          "runId": "01a144cf-2712-7db1-ab13-230c3981df96"
+        },
+        "type": {
+          "name": "ProfferWorkflow"
+        },
+        "startTime": "2026-10-16T13:03:09.074898Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-16T13:03:09.074898Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjAyZTBlMjA2M2M5ZWUyYTEzOTA2MDk1ODIwNGEzMDFiIl0="
+            },
+            "TemporalChangeVersion": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJwcm9mZmVyLWR1Y2tkYi1zdHJ1Y3R1cmVkLWVsdC1yb3V0ZS12MS0xIiwicHJvZmZlci1ub24tbWVzc2FnaW5nLWNvbnRleHQtY2h1bmstZ2VuZXJhdGlvbi12MS0xIiwicHJvZmZlci1kZXJpdmUtc3RydWN0dXJlZC10ZXh0LXJvdXRlLXYxLTEiLCJwcm9mZmVyLXNpbmdsZS1jYXNlLW9wZXJhdGluZy1jb250ZXh0LXYxLTEiLCJwcm9mZmVyLWNvbnRleHQtZmluZ2VycHJpbnQtdm9jYWJ1bGFyeS12MS0xIiwicHJvZmZlci1pbnRlZ3JhdGVkLXJlcGFpci1wcmV2aWV3LXYxLTEiLCJwcm9mZmVyLWR1cmFibGUtZXh0ZW5kZWQtcmV2aWV3LXdhaXQtdjEtMSIsInByb2ZmZXItbGl2ZS1wcmV2aWV3LWNoZWNrcG9pbnRzLXYxLTEiLCJwcm9mZmVyLWNvbnRlbnQtaGFuZGxlci1zZWxlY3Rpb24tdjEtMSJd"
+            }
+          }
+        },
+        "taskQueue": "proffer-v1",
+        "rootExecution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-07e82303-7957-4b37-aa1f-0604dab75869",
+          "runId": "01a144cf-2712-7db1-ab13-230c3981df96"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-1cf49ada-4442-4df5-8491-193b8ffecc00",
+          "runId": "01a142f0-a9ae-78a4-a7d1-ed1706a47ec9"
+        },
+        "type": {
+          "name": "ProfferWorkflow"
+        },
+        "startTime": "2026-10-16T04:20:30.766567Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-16T04:20:30.766567Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjYzZWM3ZTVhNjBjOTVmMzkyNjIyYTVkNTI0MjRiNGYyIl0="
+            },
+            "TemporalChangeVersion": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJwcm9mZmVyLWR1Y2tkYi1zdHJ1Y3R1cmVkLWVsdC1yb3V0ZS12MS0xIiwicHJvZmZlci1jb250ZXh0LWZpbmdlcnByaW50LXZvY2FidWxhcnktdjEtMSIsInByb2ZmZXItaW50ZWdyYXRlZC1yZXBhaXItcHJldmlldy12MS0xIiwicHJvZmZlci1kdXJhYmxlLWV4dGVuZGVkLXJldmlldy13YWl0LXYxLTEiLCJwcm9mZmVyLWxpdmUtcHJldmlldy1jaGVja3BvaW50cy12MS0xIiwicHJvZmZlci1jb250ZW50LWhhbmRsZXItc2VsZWN0aW9uLXYxLTEiLCJwcm9mZmVyLW5vbi1tZXNzYWdpbmctY29udGV4dC1jaHVuay1nZW5lcmF0aW9uLXYxLTEiLCJwcm9mZmVyLWRlcml2ZS1zdHJ1Y3R1cmVkLXRleHQtcm91dGUtdjEtMSIsInByb2ZmZXItc2luZ2xlLWNhc2Utb3BlcmF0aW5nLWNvbnRleHQtdjEtMSJd"
+            }
+          }
+        },
+        "taskQueue": "proffer-v1",
+        "rootExecution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-1cf49ada-4442-4df5-8491-193b8ffecc00",
+          "runId": "01a142f0-a9ae-78a4-a7d1-ed1706a47ec9"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-626b7250-753b-4cbf-9544-8a80ba8cde2d",
+          "runId": "01a142ee-43ee-704a-ac49-379d397aae31"
+        },
+        "type": {
+          "name": "ProfferWorkflow"
+        },
+        "startTime": "2026-10-16T04:17:53.646021Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-16T04:17:53.646021Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjYzZWM3ZTVhNjBjOTVmMzkyNjIyYTVkNTI0MjRiNGYyIl0="
+            },
+            "TemporalChangeVersion": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJwcm9mZmVyLWR1Y2tkYi1zdHJ1Y3R1cmVkLWVsdC1yb3V0ZS12MS0xIiwicHJvZmZlci1ub24tbWVzc2FnaW5nLWNvbnRleHQtY2h1bmstZ2VuZXJhdGlvbi12MS0xIiwicHJvZmZlci1kZXJpdmUtc3RydWN0dXJlZC10ZXh0LXJvdXRlLXYxLTEiLCJwcm9mZmVyLXNpbmdsZS1jYXNlLW9wZXJhdGluZy1jb250ZXh0LXYxLTEiLCJwcm9mZmVyLWNvbnRleHQtZmluZ2VycHJpbnQtdm9jYWJ1bGFyeS12MS0xIiwicHJvZmZlci1pbnRlZ3JhdGVkLXJlcGFpci1wcmV2aWV3LXYxLTEiLCJwcm9mZmVyLWR1cmFibGUtZXh0ZW5kZWQtcmV2aWV3LXdhaXQtdjEtMSIsInByb2ZmZXItbGl2ZS1wcmV2aWV3LWNoZWNrcG9pbnRzLXYxLTEiLCJwcm9mZmVyLWNvbnRlbnQtaGFuZGxlci1zZWxlY3Rpb24tdjEtMSJd"
+            }
+          }
+        },
+        "taskQueue": "proffer-v1",
+        "rootExecution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-626b7250-753b-4cbf-9544-8a80ba8cde2d",
+          "runId": "01a142ee-43ee-704a-ac49-379d397aae31"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "r2-hashledger-preservation-wholecopy-20261007-run08",
+          "runId": "01a11999-d08d-77f2-8bf7-802b5d20f7db"
+        },
+        "type": {
+          "name": "ResumeHashLedgerCopy"
+        },
+        "startTime": "2026-10-08T03:41:13.229523Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-08T03:41:13.229523Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjViNzQyZDVmZWM4MDFjMjVmN2I1MDMzNWVlMDRjNjVlIl0="
+            }
+          }
+        },
+        "taskQueue": "r2-hashledger-wholecopy-20261007-run08",
+        "rootExecution": {
+          "workflowId": "r2-hashledger-preservation-wholecopy-20261007-run08",
+          "runId": "01a11999-d08d-77f2-8bf7-802b5d20f7db"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "r2-hashledger-preservation-wholecopy-20261007-run06",
+          "runId": "01a1198e-f886-707b-8290-eeb846320da5"
+        },
+        "type": {
+          "name": "ResumeHashLedgerCopy"
+        },
+        "startTime": "2026-10-08T03:29:22.566033Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-08T03:29:22.566033Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjViNzQyZDVmZWM4MDFjMjVmN2I1MDMzNWVlMDRjNjVlIl0="
+            }
+          }
+        },
+        "taskQueue": "r2-hashledger-wholecopy-20261007-run06",
+        "rootExecution": {
+          "workflowId": "r2-hashledger-preservation-wholecopy-20261007-run06",
+          "runId": "01a1198e-f886-707b-8290-eeb846320da5"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "restoration-candidates-20261007-exhaustive-run02",
+          "runId": "01a1173b-11c4-7eea-8108-a03353229a8e"
+        },
+        "type": {
+          "name": "ZeroCandidateExhaustive20261007"
+        },
+        "startTime": "2026-10-07T16:38:29.572978Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-07T16:38:29.572978Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOmMzY2Y2Y2U4NjZmNDkyYjhiYWQyNGQ1ZTMxYzU3MzIyIl0="
+            }
+          }
+        },
+        "taskQueue": "restoration-candidates-20261007-exhaustive",
+        "rootExecution": {
+          "workflowId": "restoration-candidates-20261007-exhaustive-run02",
+          "runId": "01a1173b-11c4-7eea-8108-a03353229a8e"
+        }
+      },
+      {
+        "execution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-7364e7dc-79c1-4ad1-8548-047b5e190972",
+          "runId": "01a0ff72-4a0d-7f34-aaec-8319089d6cda"
+        },
+        "type": {
+          "name": "ProfferWorkflow"
+        },
+        "startTime": "2026-10-03T01:47:55.277998Z",
+        "status": "WORKFLOW_EXECUTION_STATUS_RUNNING",
+        "executionTime": "2026-10-03T01:47:55.277998Z",
+        "memo": {},
+        "searchAttributes": {
+          "indexedFields": {
+            "BuildIds": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJ1bnZlcnNpb25lZCIsInVudmVyc2lvbmVkOjU2YmYzNjNmZTg2YzZlN2VkOGQ2YWZiZGIwZWY2ZDI4Il0="
+            },
+            "TemporalChangeVersion": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZExpc3Q="
+              },
+              "data": "WyJwcm9mZmVyLWR1Y2tkYi1zdHJ1Y3R1cmVkLWVsdC1yb3V0ZS12MS0xIiwicHJvZmZlci1kdXJhYmxlLWV4dGVuZGVkLXJldmlldy13YWl0LXYxLTEiLCJwcm9mZmVyLWxpdmUtcHJldmlldy1jaGVja3BvaW50cy12MS0xIiwicHJvZmZlci1jb250ZW50LWhhbmRsZXItc2VsZWN0aW9uLXYxLTEiLCJwcm9mZmVyLW5vbi1tZXNzYWdpbmctY29udGV4dC1jaHVuay1nZW5lcmF0aW9uLXYxLTEiLCJwcm9mZmVyLWRlcml2ZS1zdHJ1Y3R1cmVkLXRleHQtcm91dGUtdjEtMSIsInByb2ZmZXItY29udGV4dC1maW5nZXJwcmludC12b2NhYnVsYXJ5LXYxLTEiLCJwcm9mZmVyLWludGVncmF0ZWQtcmVwYWlyLXByZXZpZXctdjEtMSJd"
+            }
+          }
+        },
+        "taskQueue": "proffer-v1",
+        "rootExecution": {
+          "workflowId": "proffer-01a0f751-e07b-75cc-9ad5-63ad9449a8ba-7364e7dc-79c1-4ad1-8548-047b5e190972",
+          "runId": "01a0ff72-4a0d-7f34-aaec-8319089d6cda"
+        }
+      }
+    ]
+  },
+  "queues": {
+    "evidence-pipeline": {
+      "code": 0,
+      "result": {
+        "reachability": null,
+        "pollers": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "8@687216b331f5",
+            "lastAccessTime": "2026-10-21T12:43:09.291215909Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "8@a82bdd469282",
+            "lastAccessTime": "2026-10-21T12:42:59.617444403Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "1@6e16cbc86bdc",
+            "lastAccessTime": "2026-10-21T12:39:18.591873892Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "8@687216b331f5",
+            "lastAccessTime": "2026-10-21T12:43:09.294353374Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "8@a82bdd469282",
+            "lastAccessTime": "2026-10-21T12:42:59.617157414Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "1@6e16cbc86bdc",
+            "lastAccessTime": "2026-10-21T12:39:18.591800617Z",
+            "ratePerSecond": 100000
+          }
+        ],
+        "stats": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          }
+        ]
+      }
+    },
+    "proffer-v1": {
+      "code": 0,
+      "result": {
+        "reachability": null,
+        "pollers": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "9@687216b331f5@",
+            "lastAccessTime": "2026-10-21T12:43:08.435627515Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "9@a82bdd469282@",
+            "lastAccessTime": "2026-10-21T12:42:59.616388672Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "1@8ea16ef15633@",
+            "lastAccessTime": "2026-10-21T12:39:03.816298746Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "9@687216b331f5@",
+            "lastAccessTime": "2026-10-21T12:43:08.440263478Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "9@a82bdd469282@",
+            "lastAccessTime": "2026-10-21T12:42:59.616434759Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "1@8ea16ef15633@",
+            "lastAccessTime": "2026-10-21T12:39:03.816392708Z",
+            "ratePerSecond": 100000
+          }
+        ],
+        "stats": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          }
+        ]
+      }
+    },
+    "superindex": {
+      "code": 0,
+      "result": {
+        "reachability": null,
+        "pollers": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "8@3a7c67613e1b",
+            "lastAccessTime": "2026-10-21T12:43:11.289167426Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "9@53125486a75a",
+            "lastAccessTime": "2026-10-21T12:42:59.719725325Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "1@ff2661315372",
+            "lastAccessTime": "2026-10-21T12:41:20.81428717Z",
+            "ratePerSecond": 100000
+          }
+        ],
+        "stats": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          }
+        ]
+      }
+    },
+    "casebible-inventory-refresh-v1": {
+      "code": 0,
+      "result": {
+        "reachability": null,
+        "pollers": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "identity": "7@20516a86651c",
+            "lastAccessTime": "2026-10-21T12:43:49.906200137Z",
+            "ratePerSecond": 100000
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "identity": "7@20516a86651c",
+            "lastAccessTime": "2026-10-21T12:43:33.272804928Z",
+            "ratePerSecond": 100000
+          }
+        ],
+        "stats": [
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "workflow",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          },
+          {
+            "buildId": "UNVERSIONED",
+            "taskQueueType": "activity",
+            "approximateBacklogCount": 0,
+            "approximateBacklogAge": "0s",
+            "backlogIncreaseRate": 0,
+            "tasksAddRate": 0,
+            "tasksDispatchRate": 0
+          }
+        ]
+      }
+    }
+  },
+  "8765": {
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"snapshot\":\"/var/lib/superindex/output/snapshots/20261015T180324.596352Z-1a01ae79/active_documents.parquet\",\"source_bytes_mutable\":false,\"authority\":\"derived review projection\"}"
+  },
+  "18765": {
+    "error": "<urlopen error [Errno 111] Connection refused>"
+  }
+}
