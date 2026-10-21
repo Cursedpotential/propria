@@ -1,2 +1,2 @@
 # Preserve exact receipt bytes for artifact-manifest.json verification.
-* -text
+* -text -whitespace
