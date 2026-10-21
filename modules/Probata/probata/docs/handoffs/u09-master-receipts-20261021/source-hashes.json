@@ -1,0 +1,230 @@
+[
+  {
+    "sha256": "9a7a028661b971a4653fa992500a49b37943839461cefff51f0735929b811605",
+    "path": "modules/Probata/probata/modules/workbench/web/smoke/ai-master-search.test.mjs"
+  },
+  {
+    "sha256": "49695bd35c9453f2b304d8556c920ffa952597c2823e528ab697b63e145356b1",
+    "path": "modules/Probata/probata/modules/workbench/web/src/components/mobile/ai-topic-search.tsx"
+  },
+  {
+    "sha256": "f7e9387c254e77094011cc9b1423b0785c34c159cc0ba695307dec183b640891",
+    "path": "modules/Probata/probata/modules/workbench/web/src/lib/ai-master-reader-model.ts"
+  },
+  {
+    "sha256": "088f560268cccc3f82c6c9e0fed628ad0fbea0f9227f3f82ddf71997a8d34871",
+    "path": "modules/Probata/probata/modules/workbench/web/src/lib/ai-master-search.ts"
+  },
+  {
+    "sha256": "02e1207dc02d4271740aeee5e41acfb5f9c64e7462c2240ab3d81ca9982a6f9d",
+    "path": "modules/Probata/probata/modules/workbench/web/src/lib/ai-topic-search-client.ts"
+  },
+  {
+    "sha256": "6f53186008e9978f9113c855cc9b0e381c1f7d27aabff9a4dfc9c52e9dfc8665",
+    "path": "modules/Probata/probata/modules/workbench/web/src/lib/fixtures/u09-native-master.json"
+  },
+  {
+    "sha256": "9b7b6f8f657e9d3c794d0b8032d0c32463ceec179cffe6c720105bd5c004d698",
+    "path": "modules/Probata/probata/modules/workbench/web/src/lib/fixtures/u09-portable-master.json"
+  },
+  {
+    "sha256": "10e0065ae45a7bfee92cf3917c905eb8188af88fd007a95a30f25b4c28ae2a24",
+    "path": "modules/Probata/probata/scripts/verify_u09_portable_ai.py"
+  },
+  {
+    "sha256": "06c8f4b6513de6093f1bb786f6c82d02b82974ba01613af9a518487706a5d265",
+    "path": "modules/Probata/probata/server/analysis/ai_context_native.py"
+  },
+  {
+    "sha256": "1a1d4fbc6b9acff2b9d35c76d2403c96a85fbcc9f35f9fb7312bf22b93f9efa2",
+    "path": "modules/Probata/probata/server/analysis/ai_context_segments.py"
+  },
+  {
+    "sha256": "f212e6777d9b499b2004a1018bc29426bcdb34e7d31e71ba1cfe3795f2009632",
+    "path": "modules/Probata/probata/server/analysis/ai_context.py"
+  },
+  {
+    "sha256": "727eace1635d4bc178768e652dcdb7c0c878bb09479895d74dd10587b2e10f55",
+    "path": "modules/Probata/probata/server/analysis/portable_master/__init__.py"
+  },
+  {
+    "sha256": "af46138d69822673a005ee6ae9dcd43adc07d61431bc3f005ed4d666980fe52a",
+    "path": "modules/Probata/probata/server/analysis/portable_master/compose.py"
+  },
+  {
+    "sha256": "89d50709643394b60c1a852b1a8736cc06537fcfe45d30d7462567041e68bc33",
+    "path": "modules/Probata/probata/server/analysis/portable_master/files.py"
+  },
+  {
+    "sha256": "1a41d69b97c2ad6e722b765522ffa21cb8a5bdcf3b55de056e71676eef83ea38",
+    "path": "modules/Probata/probata/server/analysis/portable_master/native.py"
+  },
+  {
+    "sha256": "55eb7aff220e45c5d2bb8251223b04406cb8e603442d272ba0e95c3e5dc21f70",
+    "path": "modules/Probata/probata/server/analysis/portable_master/reopen.py"
+  },
+  {
+    "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "path": "modules/Probata/probata/server/analysis/portable_master/schema.json"
+  },
+  {
+    "sha256": "0db56ea43c1d8a51dea3e6420f4f928da7d7e3ee75a2660ba678fbc91f9e9d7c",
+    "path": "modules/Probata/probata/server/analysis/portable_master/validation.py"
+  },
+  {
+    "sha256": "7b171e05df21054cce4736323d0d5b806e95f3864ac1607e3bdb09b536397558",
+    "path": "modules/Probata/probata/server/context_chunks/portable_ai_store.py"
+  },
+  {
+    "sha256": "c8e1fcc5199ff5c3d3134664c2cc4e6e35f77951779ad0c08a8c2aa8d84b4cb9",
+    "path": "modules/Probata/probata/server/context_chunks/portable_ai.py"
+  },
+  {
+    "sha256": "2406c9b90240da794be6d54b2029d121cd736f2c95e0b54cfd2b22153349dfb1",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/manifest.json"
+  },
+  {
+    "sha256": "2406c9b90240da794be6d54b2029d121cd736f2c95e0b54cfd2b22153349dfb1",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/manifest.json.9525bc27c9c74b80b5d1572c4705c0dd.pending"
+  },
+  {
+    "sha256": "1040209d809ff30bf7dabff7e663d3806993de5c6519927b05e89c301dbb39e2",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/1040209d809ff30bf7dabff7e663d3806993de5c6519927b05e89c301dbb39e2.jsonl"
+  },
+  {
+    "sha256": "24197fac874c4d040fbd712776920a9dfff39285475af7161ecdc93fd07233d1",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/24197fac874c4d040fbd712776920a9dfff39285475af7161ecdc93fd07233d1.jsonl"
+  },
+  {
+    "sha256": "2a89368cf1321de2fcf013fce2cff768c817636f296a1e8f0dadbb7393dc73c9",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/2a89368cf1321de2fcf013fce2cff768c817636f296a1e8f0dadbb7393dc73c9.jsonl"
+  },
+  {
+    "sha256": "38654ac9834fd534bd4e374c735d2cfb2bf29123fe151203d355b9a1c2dd64c6",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/38654ac9834fd534bd4e374c735d2cfb2bf29123fe151203d355b9a1c2dd64c6.jsonl"
+  },
+  {
+    "sha256": "3b66a1a1c455eba770c9a6f9d1b8fc736d6f17142781fc34b570903d48cb798a",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/3b66a1a1c455eba770c9a6f9d1b8fc736d6f17142781fc34b570903d48cb798a.jsonl"
+  },
+  {
+    "sha256": "3f8137df5dcbb6d26f16bdc43941496db2dfbb4a34c590e0e010c9bcab73f799",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/3f8137df5dcbb6d26f16bdc43941496db2dfbb4a34c590e0e010c9bcab73f799.jsonl"
+  },
+  {
+    "sha256": "441b455828e636aeb6d0fc1ad0edc92307fcb821451f6314ab8d069ce1eae6af",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/441b455828e636aeb6d0fc1ad0edc92307fcb821451f6314ab8d069ce1eae6af.jsonl"
+  },
+  {
+    "sha256": "4a01bc79effc499d3fb56032a3e231ca571e3d0905f5ced3d4eb11956d09dae5",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/4a01bc79effc499d3fb56032a3e231ca571e3d0905f5ced3d4eb11956d09dae5.jsonl"
+  },
+  {
+    "sha256": "4e871e27ec6f67fb20296097d7928330748372f100effb15fbb2f6e735d46579",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/4e871e27ec6f67fb20296097d7928330748372f100effb15fbb2f6e735d46579.jsonl"
+  },
+  {
+    "sha256": "4f01287dcb914b59205a2649d76fd6da46f1a065455f83f48fb2f9c1a60ec2ec",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/4f01287dcb914b59205a2649d76fd6da46f1a065455f83f48fb2f9c1a60ec2ec.jsonl"
+  },
+  {
+    "sha256": "548e28b5387027c11d2c7242d92511f0de49cf4a3abcf6e246cb239d61efb3b3",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/548e28b5387027c11d2c7242d92511f0de49cf4a3abcf6e246cb239d61efb3b3.jsonl"
+  },
+  {
+    "sha256": "5ac1fc3cf3e6c04904b96bc7cbcdc4b8d22bfc1e73dc8bfa6aa53fab406b6b8b",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/5ac1fc3cf3e6c04904b96bc7cbcdc4b8d22bfc1e73dc8bfa6aa53fab406b6b8b.jsonl"
+  },
+  {
+    "sha256": "5b193df356f809841ddda66a97a268df0e2314e4329d9e97f9bd77d73c0e745a",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/5b193df356f809841ddda66a97a268df0e2314e4329d9e97f9bd77d73c0e745a.jsonl"
+  },
+  {
+    "sha256": "64f71db6271d570b1133ec609974715eb3610590072ce523c9c8195b9f0b24ed",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/64f71db6271d570b1133ec609974715eb3610590072ce523c9c8195b9f0b24ed.jsonl"
+  },
+  {
+    "sha256": "697a0a88c8f391d048cc7c049ad27b490b72a838f286c85a6ead6f209eea407e",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/697a0a88c8f391d048cc7c049ad27b490b72a838f286c85a6ead6f209eea407e.jsonl"
+  },
+  {
+    "sha256": "77692456219b59a54f39d66b60e67e40f3a6e1109d0c7ce4388dcd4dd1be9bc8",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/77692456219b59a54f39d66b60e67e40f3a6e1109d0c7ce4388dcd4dd1be9bc8.jsonl"
+  },
+  {
+    "sha256": "7d14d34caf70ed58c82b1f72817cdc639fa4b9716c3d106727fe7dbae9ca49aa",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/7d14d34caf70ed58c82b1f72817cdc639fa4b9716c3d106727fe7dbae9ca49aa.jsonl"
+  },
+  {
+    "sha256": "8aac9d3374334462b0f59d068ff4d76cbe9695023e0ba5066961ab6f346ac201",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/8aac9d3374334462b0f59d068ff4d76cbe9695023e0ba5066961ab6f346ac201.jsonl"
+  },
+  {
+    "sha256": "99a9db4c2e1cc6d632d0781e6352d0fae164d531b73b9cfa954b54163cd96243",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/99a9db4c2e1cc6d632d0781e6352d0fae164d531b73b9cfa954b54163cd96243.jsonl"
+  },
+  {
+    "sha256": "c10fd5ea90a35e7a76a903472ec8896021f7003a2bb782d9a46fcf6add3ea2b2",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/c10fd5ea90a35e7a76a903472ec8896021f7003a2bb782d9a46fcf6add3ea2b2.jsonl"
+  },
+  {
+    "sha256": "c781153f4d1ffb2dffe5501cda01ae5f107edd21cb44bb010ae211aa31c9cc2f",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/c781153f4d1ffb2dffe5501cda01ae5f107edd21cb44bb010ae211aa31c9cc2f.jsonl"
+  },
+  {
+    "sha256": "d8ccc6e7a49d6f9edb19abf265abe26e56d580d75338391fbe7a4ca296e3a63b",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/d8ccc6e7a49d6f9edb19abf265abe26e56d580d75338391fbe7a4ca296e3a63b.jsonl"
+  },
+  {
+    "sha256": "de1dc55b55f68cce18f12d3adfefd0e4cdecaec2a5c99e04f26934b23da57ed6",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/de1dc55b55f68cce18f12d3adfefd0e4cdecaec2a5c99e04f26934b23da57ed6.jsonl"
+  },
+  {
+    "sha256": "ee66e09f116114269d9d4265c63598bf72eeb9cebe717cd1d119e77481e95d63",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/ee66e09f116114269d9d4265c63598bf72eeb9cebe717cd1d119e77481e95d63.jsonl"
+  },
+  {
+    "sha256": "f0b6680d7066491c2055add08ba86c382d317fe87292d39190e0002cb5788da1",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/f0b6680d7066491c2055add08ba86c382d317fe87292d39190e0002cb5788da1.jsonl"
+  },
+  {
+    "sha256": "f3e9870aa66186e701776725cd9493660ad1ee308c78555576a19aab54db7fd1",
+    "path": "modules/Probata/probata/tests/fixtures/u09-native-master/records/f3e9870aa66186e701776725cd9493660ad1ee308c78555576a19aab54db7fd1.jsonl"
+  },
+  {
+    "sha256": "6ed75fff35639eecf9c67966ded90b55d9cdcc5801b1d9393a958363ab70d609",
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/assets/shared.txt"
+  },
+  {
+    "sha256": "77288f92a8496b0fbdc781afab3a16cc9ab11b1097720121a953bc51ae6ae129",
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/manifest.json"
+  },
+  {
+    "sha256": "8f2d7c2906cbc4cd7fb1f096a4aac3979df2ee5399054f0fdba44c6ea1bd0f8b",
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/coverage.jsonl"
+  },
+  {
+    "sha256": "6c5e0e5efdb17dcfd4fe0323e20d685830de64ed0a7661480472b63b5bf5eb31",
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/inventory.jsonl"
+  },
+  {
+    "sha256": "176ec596859115d2878408bb9bf906cb270d4ac6f1f23abca09c707021e781cd",
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/units.jsonl"
+  },
+  {
+    "sha256": "435accace3f276a35de930bf305c195e68ca5139dbf64f9ec99ca6870b7a175b",
+    "path": "modules/Probata/probata/tests/test_ai_context_atomic.py"
+  },
+  {
+    "sha256": "8f3921b8d6d554e1563f538f94be2565f0082f8323fd8be5c91dffc23b00532c",
+    "path": "modules/Probata/probata/tests/test_ai_context_segments.py"
+  },
+  {
+    "sha256": "cc2533a4ddf71c318155f06951ac777d7ce6ee9e9910cef896e820c11271ec44",
+    "path": "modules/Probata/probata/tests/test_ai_context.py"
+  },
+  {
+    "sha256": "8b0e04eff4509825eacf59330dc809adfaca052efcd0805424ee80d744353f97",
+    "path": "modules/Probata/probata/tests/test_portable_ai.py"
+  }
+]

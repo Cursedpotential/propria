@@ -17,7 +17,21 @@ export function AiTopicResult({ hit, onOpenSource, onFindMessages }: {
 }) {
   const [opening, setOpening] = useState(false);
   const [outcome, setOutcome] = useState("");
-  const locator = hit.locator;
+  const locator = hit.master_matches?.[0] ?? hit.master_locator ?? hit.locator;
+  const master = locator?.contract === "portable-ai-source/v1" ? locator : null;
+  const open = async (source: NonNullable<typeof locator>) => {
+    if (!onOpenSource) return;
+    setOpening(true);
+    setOutcome("");
+    try {
+      await onOpenSource(source);
+      setOutcome(source.contract === "portable-ai-source/v1" ? "Opened exact retained turn." : "Opened indexed source range.");
+    } catch {
+      setOutcome("The source could not be opened. Retry opening the source.");
+    } finally {
+      setOpening(false);
+    }
+  };
   return (
     <article className="min-w-0 border-b border-border py-5">
       <h2 className="text-lg font-semibold">{hit.title}</h2>
@@ -25,23 +39,14 @@ export function AiTopicResult({ hit, onOpenSource, onFindMessages }: {
       <p className="max-w-prose whitespace-pre-wrap break-words text-base leading-relaxed">{hit.body}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="outline" disabled={!locator || !onOpenSource || opening}
-          onClick={async () => {
-            if (!locator || !onOpenSource) return;
-            setOpening(true);
-            setOutcome("");
-            try {
-              await onOpenSource(locator);
-              setOutcome("Opened indexed source range.");
-            } catch {
-              setOutcome("The source could not be opened. Retry opening the indexed range.");
-            } finally {
-              setOpening(false);
-            }
-          }}>{opening ? "Opening source…" : "Open indexed source range"}</Button>
+          onClick={() => { if (locator) void open(locator); }}>{opening ? "Opening source…" : master ? "Open exact retained turn" : "Open indexed source range"}</Button>
+        {hit.master_matches?.slice(1).map((match, index) => <Button key={`${match.unit_id}:${match.block_index}:${match.char_start}`}
+          variant="outline" disabled={!onOpenSource || opening} onClick={() => void open(match)}>Open match {index + 2}</Button>)}
         <Button variant="secondary" onClick={() => onFindMessages(hit.body.slice(0, 200))}>Find in human messages</Button>
       </div>
+      {(hit.master_matches?.length ?? 0) > 1 ? <p className="mt-2 text-sm text-muted-foreground">{hit.master_matches!.length} exact occurrences in this topic. Repeated turns stay distinct.</p> : null}
       <p className="mt-2 text-sm text-muted-foreground">
-        {hit.open_unavailable_reason || (!onOpenSource ? "A source reader is not connected to this search view yet." : "")}
+        {(!locator ? hit.open_unavailable_reason : null) || (!onOpenSource ? "A source reader is not connected to this search view yet." : "")}
       </p>
       <p role="status" className="text-sm">{outcome}</p>
       <details className="mt-3">
@@ -49,10 +54,11 @@ export function AiTopicResult({ hit, onOpenSource, onFindMessages }: {
         <dl className="mt-3 grid gap-2 break-all text-sm sm:grid-cols-[8rem_1fr]">
           <dt>Source version</dt><dd>{hit.source_version_id || "Not indexed"}</dd>
           <dt>Source location</dt><dd>{hit.source_uri || "Not indexed"}</dd>
-          <dt>Indexed turns</dt><dd>{locator ? `${locator.first_turn}–${locator.last_turn}` : "Not indexed"}</dd>
-          <dt>Conversation</dt><dd>{locator?.conversation_id || "Not indexed"}</dd>
-          <dt>Index generation</dt><dd>{locator?.index_conversation_digest || "Not indexed"}</dd>
-          <dt>Master / branch</dt><dd>Not supplied by this index</dd>
+          <dt>Indexed turns</dt><dd>{master ? master.unit_id : hit.locator ? `${hit.locator.first_turn}–${hit.locator.last_turn}` : "Not indexed"}</dd>
+          <dt>Conversation</dt><dd>{master?.master_id || hit.locator?.conversation_id || "Not indexed"}</dd>
+          <dt>Index generation</dt><dd>{master ? master.generation : hit.locator?.index_conversation_digest || "Not indexed"}</dd>
+          <dt>Master / branch</dt><dd>{master ? `${master.master_id} / ${master.branch_id ?? "No branch recorded"}` : "Not supplied by this index"}</dd>
+          {master ? <><dt>Native source precision</dt><dd>{master.native_components?.length ? `${master.native_components.length} native component reference(s); phrase coordinates refer to retained content.` : "Native component mapping not supplied."}</dd></> : null}
           <dt>Topics</dt><dd>{hit.topics.join(", ") || "Not indexed"}</dd>
           <dt>Index object</dt><dd>{hit.object_id}</dd>
         </dl>

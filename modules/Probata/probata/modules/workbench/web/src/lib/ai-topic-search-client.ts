@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api-client";
+import type { AiMasterSource, MasterSourceResult } from "@/lib/ai-master-search";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
@@ -24,7 +25,7 @@ export interface AiTopicSource {
  * Input: immutable index locator. Output: resolved promise or visible failure.
  * Effects belong to the host reader; search never assumes a successful opening.
  */
-export type OpenAiTopicSource = (source: AiTopicSource) => Promise<void>;
+export type OpenAiTopicSource = (source: AiTopicSource | AiMasterSource) => Promise<void | MasterSourceResult>;
 
 export interface AiTopicHit {
   object_id: string;
@@ -36,6 +37,10 @@ export interface AiTopicHit {
   source_version_id: string | null;
   source_uri: string | null;
   locator: AiTopicSource | null;
+  /** Populated only by the master mapping adapter; legacy ranges remain legacy. */
+  master_locator?: AiMasterSource | null;
+  /** Distinct phrase occurrences in a single topic, never separate per-turn hits. */
+  master_matches?: AiMasterSource[];
   open_unavailable_reason: string | null;
 }
 

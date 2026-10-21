@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: exact opening returns U04 pin plus complete U03 unit and native tool fields
+ok 1 - exact opening returns U04 pin plus complete U03 unit and native tool fields
+  ---
+  duration_ms: 3.028366
+  type: 'test'
+  ...
+# Subtest: current U03 native component rows remain separate from exact retained phrase coordinates
+ok 2 - current U03 native component rows remain separate from exact retained phrase coordinates
+  ---
+  duration_ms: 3.470336
+  type: 'test'
+  ...
+# Subtest: changed generation, branch, quote, block and native source mapping never open guessed content
+ok 3 - changed generation, branch, quote, block and native source mapping never open guessed content
+  ---
+  duration_ms: 1.033978
+  type: 'test'
+  ...
+# Subtest: codepoint mapping survives emoji before an exact phrase and returns the whole created work
+ok 4 - codepoint mapping survives emoji before an exact phrase and returns the whole created work
+  ---
+  duration_ms: 0.949594
+  type: 'test'
+  ...
+# Subtest: reader rejection propagates and a current package change after search is checked on open
+ok 5 - reader rejection propagates and a current package change after search is checked on open
+  ---
+  duration_ms: 0.703243
+  type: 'test'
+  ...
+# Subtest: actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data
+ok 6 - actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data
+  ---
+  duration_ms: 1.102514
+  type: 'test'
+  ...
+# Subtest: topic result exposes repeated matches without publishing each turn as a separate hit
+ok 7 - topic result exposes repeated matches without publishing each turn as a separate hit
+  ---
+  duration_ms: 220.708958
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1169.551774
