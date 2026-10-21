@@ -37,6 +37,7 @@ const { confirmedCaseOwner, sourcePerspectiveScope, processingIdentity, requires
 const { isSMSContextSource, humanContextAttribution } = loadHelpers("../src/lib/human-context.ts");
 const { processSelection } = loadHelpers("../src/components/sources/process-selection.ts");
 const { pinnedSourceRef } = loadHelpers("../src/components/sources/source-navigation.ts");
+const { folderSelectionPlan } = loadHelpers("../src/components/sources/folder-selection.ts");
 const people = [
   { id: "other-person", role_in_case: "co_parent", verification_state: "confirmed" },
   { id: "registry-owner", role_in_case: "user", verification_state: "confirmed" },
@@ -81,11 +82,15 @@ function processHarness(overrides = {}) {
   const errors = [];
   const file = { source_ref: "b2://bucket/sms-20251102230302.xml", name: "sms-20251102230302.xml", etag: "version-a", byte_length: 1000 };
   const scope = sourcePerspectiveScope("LIVE", [[file.source_ref, file.etag, file.byte_length]]);
+  const activeRootRef = overrides.activeRootRef ?? "b2://fixture/vault/";
+  const selectedFolders = overrides.selectedFolders ?? new Set();
+  const folderPlan = overrides.folderPlan ?? folderSelectionPlan(activeRootRef, selectedFolders);
   const context = {
     matter: { id: "matter-registry" }, primaryCourtCase: { id: "court-registry" }, mode: "LIVE",
     processBusy: { current: false }, showContentSearch: false, processTarget: "selected", unsupportedMedia: false, hasAIProcessTarget: false, aiProcessBlocked: false, addAIChatToContext: async () => { throw new Error("Unexpected AI start"); }, setProcessing() {}, setProcessError: (error) => errors.push(error), setProcessMessage() {}, setUploadProgress() {}, setActivityHref() {}, setAlreadyImported() {},
     registryPeople: people, perspectiveScope: scope, perspectiveChoice: { scope, personId: "registry-owner" },
     localSource: null, processFiles: [file], selectedFiles: [], selectedObject: file, selectedFolder: null,
+    activeRootRef, selectedFolders, folderPlan,
     submissions: { current: new Map() }, handlerOverride: "", runsQuery: { refetch() {} },
     humanSubmissions: { current: new Map() }, activeRootId: "actual-root",
     inspectionQuery: { data: null }, restored: null,

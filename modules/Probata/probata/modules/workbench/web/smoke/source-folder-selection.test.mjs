@@ -242,6 +242,7 @@ test("Process sends three selected units through one durable package batch and k
   const folders = ["Incoming/Ada/", "Incoming/Beth/", "Incoming/Chris/"];
   const calls = [];
   const errors = [];
+  const alreadyImported = [{ source_ref: "previous-import" }];
   const context = {
     processBusy: { current: false }, showContentSearch: false, processTarget: "3 separate folder units",
     folderPlan: folderSelectionPlan("b2://fixture/vault/", folders), unsupportedMedia: false, aiProcessBlocked: false, hasAIProcessTarget: false,
@@ -250,12 +251,14 @@ test("Process sends three selected units through one durable package batch and k
     newBatchId: () => "batch-fixed-package-selection",
     setProcessing() {}, setProcessMessage() {}, setUploadProgress() {}, setBatchIdent() {}, setActivityHref() {},
     setProcessError: (error) => { if (error) errors.push(error); }, errorText: (error) => error.message,
+    setAlreadyImported: (items) => { alreadyImported.splice(0, alreadyImported.length, ...Array.from(items)); },
     startProfferBatch: async (request) => { calls.push(request); return { batch_id: request.batch_id, matter_mode: "LIVE" }; },
     startProffer: () => { throw Error("flat file processing is forbidden for selected units"); }, URLSearchParams,
   };
   runInNewContext(ts.transpileModule(`${callback.getText(ast)}; globalThis.dispatch=process;`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
   await context.dispatch();
   assert.equal(errors.length, 0);
+  assert.deepEqual(alreadyImported, [], "starting a new Process attempt clears stale duplicate notices");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].folder_ref, "b2://fixture/vault/Incoming/");
   assert.deepEqual(Array.from(calls[0].unit_roots), folders.map((folder) => `b2://fixture/vault/${folder}`));
