@@ -26,7 +26,10 @@ from fastapi import APIRouter, HTTPException, Path, Query
 
 from app.service import imported as service
 
+from app.runtime.imported_units import router as unit_router
+
 router = APIRouter(prefix="/api/imported", tags=["imported"])
+router.include_router(unit_router)
 
 Opaque = Annotated[str, Path(min_length=1, max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 
@@ -48,9 +51,34 @@ async def sources_endpoint(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
     format: Annotated[Literal["SMS", "Calls", "Facebook", "Other"] | None, Query()] = None,
+    status: Annotated[Literal["committed", "awaiting_review", "running", "failed", "parked", "not_finished", "skipped"] | None, Query()] = None,
+    owner: Annotated[Literal["recorded", "unrecorded"] | None, Query()] = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
 ):
+    """Filter the complete recorded import list before applying result pagination.
+    Inputs: optional format, status, ownership and bounded filename/path query.
+    Outputs: exact recorded import summaries with honest filtered totals.
+    Effects: read-only; this route never invents source categories or lineage.
+    """
     try:
-        return await service.sources(limit=limit, offset=offset, fmt=format)
+        extras = {name: value for name, value in (("status", status), ("owner", owner), ("q", q)) if value}
+        return await service.sources(limit=limit, offset=offset, fmt=format, **extras)
+    except service.ImportedError as error:
+        raise _translate(error) from None
+
+
+@router.get("/sources/{source_id}/history")
+async def source_history_endpoint(
+    source_id: Opaque,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    offset: Annotated[int, Query(ge=0, le=100000)] = 0,
+):
+    """Show the selected export's retained versions and associated derived source keys.
+    Inputs: existing opaque export ID and bounded pagination. Output: recorded versions.
+    Effects: read-only; selection and approval stay outside this endpoint.
+    """
+    try:
+        return await service.source_history(source_id, limit=limit, offset=offset)
     except service.ImportedError as error:
         raise _translate(error) from None
 

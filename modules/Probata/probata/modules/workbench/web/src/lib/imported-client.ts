@@ -2,6 +2,7 @@
 // Client for the mobile Imported view (/api/imported/*). Read-only: every call here is a GET.
 // The Review decision on a preview stays on the existing Review client (decideProffer).
 import { ApiError } from "@/lib/api-client";
+import type { ImportedUnit, UnitMessagePage, UnitRecord } from "./unit-workspace-types";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
@@ -30,6 +31,32 @@ export interface ImportedSource {
   split: { total: number; done: number; failed: number; in_progress: number } | null;
   /** Failed attempts on files that later published (or are still open); detail only. */
   failed_attempts: number;
+}
+
+
+/** Each entry is an exact recorded source version, not an inferred duplicate. */
+export interface ImportedSourceVersion {
+  source_version_id: string;
+  source_key: string;
+  export_key: string;
+  relation: "export_root" | "same_recorded_export";
+  version_ordinal: number;
+  acquired_at: string | null;
+  published: boolean;
+  approved: boolean;
+  rejected: boolean;
+  raw: number;
+  normalized: number;
+  messages: number;
+  calls: number;
+}
+export interface ImportedSourceHistory {
+  source_id: string;
+  export_key: string;
+  items: ImportedSourceVersion[];
+  total: number;
+  next_offset: number | null;
+  relation_basis: "exact_recorded_export_key";
 }
 
 export interface SourcesPage {
@@ -253,9 +280,22 @@ async function getJson<T>(path: string, params: Record<string, string | number |
 }
 
 export const importedApi = {
+  /** Read server-resolved unit membership, not a filename grouping performed in the UI. */
+  unit: (sourceId: string, threadId?: string | null, signal?: AbortSignal) =>
+    getJson<ImportedUnit>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit`, { thread_id: threadId }, signal),
+  /** Search all selected generation records before keyset pagination. Read-only. */
+  unitMessages: (sourceId: string, params: { threadId?: string | null; memberId?: string | null; q?: string; cursor?: string | null }, signal?: AbortSignal) =>
+    getJson<UnitMessagePage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/messages`, {
+      thread_id: params.threadId, member_id: params.memberId, q: params.q, cursor: params.cursor, limit: 50,
+    }, signal),
+  /** Inspect the actual stored current or historical normalized record within this unit. */
+  unitRecord: (sourceId: string, recordId: string, signal?: AbortSignal) =>
+    getJson<UnitRecord>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}`, {}, signal),
   summary: (signal?: AbortSignal) => getJson<ImportedSummary>("/api/imported/summary", {}, signal),
-  sources: (offset: number, format?: string, signal?: AbortSignal) =>
-    getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format }, signal),
+  sources: (offset: number, format?: string, signal?: AbortSignal, filters?: { q?: string; status?: string; owner?: string }) =>
+    getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format, ...filters }, signal),
+  sourceHistory: (sourceId: string, offset: number, signal?: AbortSignal) =>
+    getJson<ImportedSourceHistory>(`/api/imported/sources/${encodeURIComponent(sourceId)}/history`, { limit: 30, offset }, signal),
   threads: (sourceId: string, offset: number, signal?: AbortSignal) =>
     getJson<ThreadsPage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/threads`, { limit: 25, offset }, signal),
   messages: (threadId: string, params: { cursor?: string | null; around?: string | null }, signal?: AbortSignal) =>
