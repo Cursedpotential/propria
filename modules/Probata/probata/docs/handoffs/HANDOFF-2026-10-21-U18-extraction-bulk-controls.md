@@ -127,6 +127,15 @@ The named app donors are:
   current increment uses inspection patterns only. Actual donor-code adoption
   remains unfinished even though search/inspection code exists. Its next
   reservation concerns master/search mapping, not proof of app-donor reuse.
+- An actual recovery omission: the retained September 22 turbopuffer transcript
+  explicitly names `regl-scatterplot` as a proposed point-map renderer, with
+  synchronized table/point selection and lasso selection. It does not appear in
+  the current adoption register or dispatch JSON. Its current source/license/fit
+  still need verification; this is recovery of a named candidate, not a new
+  selection or a claim that the map is already implemented. The same assessment
+  distinguishes numeric vector preview from an actual embedding map. Preserve
+  chunk/source inspection, vector/neighborhood inspection and visual map scope;
+  a generic metadata drawer does not fulfill all three.
 - Existing SBV and the full Timesketch fork retain their separate communication
   and investigation-module roles. These are not replaced by U18 controls.
 
