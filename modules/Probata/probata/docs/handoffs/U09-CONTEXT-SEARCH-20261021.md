@@ -101,6 +101,10 @@ The newly added Python files, route and settings pass Ruff. A broader check of
 the modified legacy imported-search module also reports its pre-existing UP031
 percent-format query, independently confirmed in origin/main. That older query
 format was retained; this is not a claim of a clean repository-wide Python lint.
+Source/handoff whitespace checks pass. The committed raw stdout logs preserve
+their original emitted whitespace; `git diff --check` across those logs reports
+trailing whitespace in build/smoke output and blank final lines in lint/Storybook
+output. Logs were not rewritten to make that check appear clean.
 
 Initial failures were in verification setup: shared cache permissions, missing
 pytest, omitted compose fixture in first source archive, and a browser fixture

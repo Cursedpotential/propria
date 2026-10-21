@@ -33,7 +33,7 @@
       "target": "built SPA with synthetic APIs"
     },
     "ruff": "New files, route and settings pass; pre-existing UP031 remains in legacy imported_search",
-    "whitespace": "git diff --check pass"
+    "whitespace": "Source/handoff diffs pass. Raw logs retain emitted whitespace: build/smoke trailing spaces and lint/Storybook final blank lines."
   },
   "states": {
     "real_corpus_indexed": false,
