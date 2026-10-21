@@ -15,7 +15,6 @@ import { useFixedCase } from "@/lib/fixed-case-context";
 const families: { id: RetrievalLeg; label: string }[] = [
   { id: "intake", label: "Case Bible / Intake" }, { id: "proffer", label: "Imported material" },
   { id: "casebible", label: "Super Index" },
-  { id: "ai", label: "AI chats" },
 ];
 
 /** Search before and after ingestion while retaining original citations and explicit source failures.
@@ -31,7 +30,7 @@ export interface ContextSearchSelection {
 }
 
 export function ContextSearch({
-  initialQuery = "", initialMode = "hybrid", initialLegs = ["intake", "proffer", "ai"],
+  initialQuery = "", initialMode = "hybrid", initialLegs = ["intake", "proffer"],
   initialPathPrefix = "", initialSourceId = "", onSubmit,
 }: {
   initialQuery?: string; initialMode?: RetrievalMode; initialLegs?: RetrievalLeg[];
