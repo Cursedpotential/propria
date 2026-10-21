@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AiMasterReader } from "@/components/packages/ai-master-reader";
 import { aiMasterFixture, completeDocument } from "@/components/packages/ai-master-reader.fixture";
 
+const readCompleteDocument = async () => new Blob([completeDocument], { type: "text/plain;charset=utf-8" });
+
 const meta = {
   title: "Packages/AI master reader",
   component: AiMasterReader,
@@ -14,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 export const PartialMaster: Story = {
   args: {
     package: aiMasterFixture(),
-    renderAsset: (asset) => <div><p className="mb-3 text-sm text-muted-foreground">Synthetic file adapter · {asset.id}</p><pre data-testid="complete-work" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-base leading-6">{completeDocument}</pre></div>,
+    readAssetBytes: readCompleteDocument,
     renderSource: (source, pin) => <div data-testid="opened-source" className="space-y-3"><p>Synthetic exact-source adapter</p><p>{pin.master_id} · generation {pin.generation}</p><p className="break-words [overflow-wrap:anywhere]">{source.source_id} · {source.locator}</p></div>,
     results: <section className="space-y-3" aria-label="Extractor results">
       <h3 className="font-semibold">Partial extraction fixture</h3>

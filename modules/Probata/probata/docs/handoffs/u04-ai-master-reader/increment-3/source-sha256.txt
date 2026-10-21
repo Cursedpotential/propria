@@ -1,0 +1,13 @@
+418a1edd98ca33ac32ea20a2c39f2e688607560642d1d61eee27404ef7bb45a4  smoke/ragflow-text-preview.test.mjs
+0e0cbe5220e44af04c3209d14f3329b6d64c47d9a45431b969353264fe77ca8b  src/platform-ui/donors/ragflow/.gitattributes
+c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  src/platform-ui/donors/ragflow/LICENSE
+807fe41f00d03a56b1c3079cf7b4a865745a1480b6197e0a9676b5e5883b611d  src/platform-ui/donors/ragflow/UPSTREAM.json
+065245180f2c75e061c56a771395c5dd0f82efd10bc69aec3fdee14ca1a28ebe  src/platform-ui/donors/ragflow/decode-blob-text.ts
+12a7e04632e40a358893e55a6c5214fe79071d20d53784049a0a5355c0daa3ee  src/platform-ui/donors/ragflow/txt-preview.tsx
+c091bc690d4ea2eecab57894f4865431ae7c25718f6d893ef7480006c81d8247  src/platform-ui/donors/ragflow/upstream/file-util.ts.txt
+ff95b8a3e421f694d8d8564402f36847b02750b7bbd83add34c37f3ab12263e1  src/platform-ui/donors/ragflow/upstream/md-preview.tsx.txt
+6ef74ab823064acc17c487086d115d644e58f764a39ce61bb3cf4a5b521a9230  src/platform-ui/donors/ragflow/upstream/txt-preview.tsx.txt
+0257e1521576b33477a5014e07c0996dc04379ec92dc062432d56108ad6a056a  src/surfaces/ragflow-text-preview.stories.tsx
+b0fab5c096e6f1998803153126790469e684efd3768a7e6910006a2f72feef24  smoke/ai-master-reader.browser.mjs
+e3cc0ac1ad9632a1371f4acb70d04f7e8bb9e4dc8e43907029d17201c532ef3b  src/components/packages/ai-master-reader.tsx
+93d7ddf82bbe1850e032efc133694ec8a9639ea163195926384468a9374d0e0f  src/surfaces/ai-master-reader.stories.tsx

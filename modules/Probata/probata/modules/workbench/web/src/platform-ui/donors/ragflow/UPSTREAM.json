@@ -1,0 +1,26 @@
+{
+  "repository": "https://github.com/infiniflow/ragflow",
+  "commit": "bcbfc676f32168aa16ee9f25231231d31d70b69c",
+  "license": "Apache-2.0",
+  "sources": [
+    {
+      "path": "web/src/components/document-preview/txt-preview.tsx",
+      "sha256": "6ef74ab823064acc17c487086d115d644e58f764a39ce61bb3cf4a5b521a9230"
+    },
+    {
+      "path": "web/src/components/document-preview/md/index.tsx",
+      "sha256": "ff95b8a3e421f694d8d8564402f36847b02750b7bbd83add34c37f3ab12263e1"
+    },
+    {
+      "path": "web/src/utils/file-util.ts",
+      "sha256": "c091bc690d4ea2eecab57894f4865431ae7c25718f6d893ef7480006c81d8247"
+    }
+  ],
+  "adaptations": [
+    "Reuse complete text preview and async loading state; replace RAGFlow request/auth with caller-owned Blob read callback.",
+    "Reuse Markdown preview cancellation boundary and existing Probata notices/buttons/tokens.",
+    "Reuse BOM/strict UTF-8 decoder; remove guessed GBK fallback unless the caller explicitly supplies known encoding.",
+    "Do not interpret legitimate JSON file content with code/message fields as a RAGFlow service error.",
+    "No dataset/document service, vector store, parser control or UI framework imported."
+  ]
+}

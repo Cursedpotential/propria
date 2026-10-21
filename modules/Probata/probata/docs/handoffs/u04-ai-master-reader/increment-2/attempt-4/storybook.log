@@ -1,0 +1,109 @@
+
+> workbench-web@0.1.0 build-storybook
+> storybook build
+
+
+┌  Building storybook v10.5.10
+│
+◇  Cleaning outputDir: storybook-static
+│
+◇  Loading presets
+│
+◇  Building manager..
+│
+●  Building open services..
+│
+●  Building preview..
+│  Vite vite v8.2.2 building client environment for production...
+transforming...
+✓ 2146 modules transformed.
+rendering chunks...
+computing gzip size...
+│  Vite storybook-static/iframe.html
+│  19.40 kB │ gzip:   5.39 kB
+│  storybook-static/assets/category-strip-LANk5GlL.css
+│  2.43 kB │ gzip:   0.76 kB
+│  storybook-static/assets/iframe-Dok4QAz3.css
+│  159.49 kB │ gzip:  26.53 kB
+│  storybook-static/assets/iframe-CEHahF0v.js
+│  0.04 kB │ gzip:   0.06 kB
+│  storybook-static/assets/components-DO7FBpJC.js
+│  0.23 kB │ gzip:   0.19 kB
+│  storybook-static/assets/chunk-242VQQM5-bHL6qIJq.js
+│  0.24 kB │ gzip:   0.20 kB
+│  storybook-static/assets/formatter-L2YTDE3Q-CRGuSxAF.js
+│  0.30 kB │ gzip:   0.24 kB
+│  storybook-static/assets/chunk-QQBDHPVZ-DC5n6Pix.js
+│  0.32 kB │ gzip:   0.20 kB
+│  storybook-static/assets/react-DU0Riejn.js
+│  0.58 kB │ gzip:   0.35 kB
+│  storybook-static/assets/advanced-surface.stories-BkUgTkp1.js
+│  0.58 kB │ gzip:   0.38 kB
+│  storybook-static/assets/shim-Cc8zKh0F.js
+│  0.86 kB │ gzip:   0.46 kB
+│  storybook-static/assets/rolldown-runtime-DkW27tQK.js
+│  1.19 kB │ gzip:   0.67 kB
+│  storybook-static/assets/preload-helper-wdlQj8DP.js
+│  1.31 kB │ gzip:   0.74 kB
+│  storybook-static/assets/chunk-IMSF75WX-CGYlPTyG.js
+│  1.67 kB │ gzip:   0.91 kB
+│  storybook-static/assets/palette.stories-CLL8vnBX.js
+│  2.36 kB │ gzip:   1.14 kB
+│  storybook-static/assets/surfaces-DiV2u2Ul.js
+│  2.99 kB │ gzip:   1.32 kB
+│  storybook-static/assets/chunk-DRQKCCAG-DvsmU7ha.js
+│  3.39 kB │ gzip:   1.41 kB
+│  storybook-static/assets/react-dom-DrplTCc-.js
+│  3.58 kB │ gzip:   1.36 kB
+│  storybook-static/assets/chunk-5GYAEUAU-BGgO7bU4.js
+│  5.14 kB │ gzip:   1.93 kB
+│  storybook-static/assets/ai-master-reader.stories-CnQYoCP7.js
+│  8.21 kB │ gzip:   2.62 kB
+│  storybook-static/assets/ai-master-reader-host.stories-Dv9jlcCZ.js
+│  12.60 kB │ gzip:   4.27 kB
+│  storybook-static/assets/chunk-W22LQPXL-CDAbv2nI.js
+│  22.71 kB │ gzip:   7.59 kB
+│  storybook-static/vite-inject-mocker-entry.js
+│  27.84 kB │ gzip:   9.66 kB
+│  storybook-static/assets/matchers-JIUQ3HVY-C789_MAK.js
+│  28.79 kB │ gzip:   9.68 kB
+│  storybook-static/assets/Color-6AOWCN3U-Dd0uFP3u.js
+│  30.38 kB │ gzip:  11.49 kB
+│  storybook-static/assets/WithTooltip-CDUNV5IS-BkXkU0C_.js
+│  32.78 kB │ gzip:  11.50 kB
+│  storybook-static/assets/theming-8YqEI3yF.js
+│  55.40 kB │ gzip:  21.34 kB
+│  storybook-static/assets/syntaxhighlighter-QEQV7K2Y-D6DpizOV.js
+│  75.92 kB │ gzip:  27.28 kB
+│  storybook-static/assets/ai-master-reader-B08FTGiL.js
+│  77.34 kB │ gzip:  24.08 kB
+│  storybook-static/assets/separator-DEBTaSEt.js
+│  109.10 kB │ gzip:  36.74 kB
+│  storybook-static/assets/category-strip.stories-BvYl75QK.js
+│  166.33 kB │ gzip:  24.40 kB
+│  storybook-static/assets/react-18-fpuLGWv6.js
+│  179.10 kB │ gzip:  56.66 kB
+│  storybook-static/assets/primary-surface.stories-DA1P_7MC.js
+│  333.73 kB │ gzip:  95.66 kB
+│  storybook-static/assets/axe-BLuwzq_g.js
+│  579.13 kB │ gzip: 158.38 kB
+│  storybook-static/assets/DocsRenderer-JROSPFPF-B_lMiGiG.js
+│  757.80 kB │ gzip: 240.47 kB
+│  storybook-static/assets/iframe-Dv4X3SWD.js
+│  1,133.87 kB │ gzip: 323.63 kB
+
+│
+▲  Vite [plugin builtin:vite-reporter]
+│  (!) Some chunks are larger than 500 kB after minification. Consider:
+│  - Using dynamic import() to code-split the application
+│  - Use build.rolldownOptions.output.codeSplitting to improve chunking:
+│  ]8;;https://rolldown.rs/reference/OutputOptions.codeSplittinghttps://rolldown.rs/reference/OutputOptions.codeSplitting]8;;
+│  - Adjust chunk size limit for this warning via
+│  build.chunkSizeWarningLimit.
+│  Vite ✓ built in 13.52s
+│
+◇  Output directory:
+│  /home/kasm-user/wb-u04-reader-20261021/storybook-static
+│
+└  Storybook build completed successfully
+

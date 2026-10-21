@@ -1,0 +1,100 @@
+{
+  "error": "Error: Condition not met: document.querySelector('pre')?.textContent.includes('legitimate retained file')",
+  "page": {
+    "text": "Retained text read recovery\n{\"code\":102,\"message\":\"legitimate retained file\"}",
+    "focused": "<body class=\"sb-main-fullscreen sb-show-main\" style=\"filter: none;\">\n    <div class=\"sb-preparing-story sb-wrapper\">\n  <div class=\"sb-loader\"></div>\n</div>\n\n<div class=\"sb-preparing-docs sb-wrapper\">\n  <div class=\"sb-previewBlock\">\n    <div class=\"sb-previewBlock_header\">\n      <div class=\"sb-previewBlock_icon\"></div>\n      <div class=\"sb-previewBlock_icon\"></div>\n      <div class=\"sb-previewBlock_icon\"></div>\n      <div class=\"sb-previewBlock_icon\"></div>\n    </div>\n    <div class=\"sb-previewBlock_body\">\n      <div class=\"sb-loader\"></div>\n    </div>\n  </div>\n  <table aria-hidden=\"true\" class=\"sb-argstableBlock\">\n    <thead class=\"sb-argstableBlock-head\">\n      <tr>\n        <th><span>Name</span></th>\n        <th><span>Description</span></th>\n        <th><span>Default</span></th>\n        <th><span>Control </span></th>\n      </tr>\n    </thead>\n    <tbody class=\"sb-argstableBlock-body\">\n      <tr>\n        <td><span>propertyName</span><span title=\"Required\">*</span></td>\n        <td>\n          <div><span>This is a short description</span></div>\n          <div class=\"sb-argstableBlock-summary\">\n            <div><span class=\"sb-argstableBlock-code\">summary</span></div>\n          </div>\n        </td>\n        <td>\n          <div><span class=\"sb-argstableBlock-code\">defaultValue</span></div>\n        </td>\n        <td><button>Set string</button></td>\n      </tr>\n      <tr>\n        <td><span>propertyName</span><span>*</span></td>\n        <td>\n          <div><span>This is a short description</span></div>\n          <div class=\"sb-argstableBlock-summary\">\n            <div><span class=\"sb-argstableBlock-code\">summary</span></div>\n          </div>\n        </td>\n        <td>\n          <div><span class=\"sb-argstableBlock-code\">defaultValue</span></div>\n        </td>\n        <td><button>Set string</button></td>\n      </tr>\n      <tr>\n        <td><span>propertyName</span><span>*</span></td>\n        <td>\n          <div><span>This is a short description</span></div>\n          <div class=\"sb-argstableBlock-summary\">\n            <div><span class=\"sb-argstableBlock-code\">summary</span></div>\n          </div>\n        </td>\n        <td>\n          <div><span class=\"sb-argstableBlock-code\">defaultValue</span></div>\n        </td>\n        <td><button>Set string</button></td>\n      </tr>\n    </tbody>\n  </table>\n</div>\n\n<div class=\"sb-nopreview sb-wrapper\">\n  <div class=\"sb-nopreview_main\">\n    <h1 class=\"sb-nopreview_heading sb-heading\">No Preview</h1>\n    <p>Sorry, but you either have no stories or none are selected somehow.</p>\n    <ul>\n      <li>Please check the Storybook config.</li>\n      <li>Try reloading the page.</li>\n    </ul>\n    <p>\n      If the problem persists, check the browser console, or the terminal you've run Storybook from.\n    </p>\n  </div>\n</div>\n\n<div class=\"sb-errordisplay sb-wrapper\">\n  <div class=\"sb-errordisplay_main\">\n    <h1 id=\"error-message\"></h1>\n    <p>\n      The component failed to render properly, likely due to a configuration issue in Storybook.\n      Here are some common causes and how you can address them:\n    </p>\n    <ol>\n      <li>\n        <strong>Missing Context/Providers</strong>: You can use decorators to supply specific\n        contexts or providers, which are sometimes necessary for components to render correctly. For\n        detailed instructions on using decorators, please visit the\n        <a href=\"https://storybook.js.org/docs/writing-stories/decorators\">Decorators documentation</a>.\n      </li>\n      <li>\n        <strong>Misconfigured Webpack or Vite</strong>: Verify that Storybook picks up all necessary\n        settings for loaders, plugins, and other relevant parameters. You can find step-by-step\n        guides for configuring\n        <a href=\"https://storybook.js.org/docs/builders/webpack\">Webpack</a> or\n        <a href=\"https://storybook.js.org/docs/builders/vite\">Vite</a>\n        with Storybook.\n      </li>\n      <li>\n        <strong>Missing Environment Variables</strong>: Your Storybook may require specific\n        environment variables to function as intended. You can set up custom environment variables\n        as outlined in the\n        <a href=\"https://storybook.js.org/docs/configure/environment-variables\">Environment Variables documentation</a>.\n      </li>\n    </ol>\n    <pre class=\"sb-errordisplay_code\"><code id=\"error-stack\"></code></pre>\n  </div>\n</div>\n\n    <div id=\"storybook-root\"><div class=\"min-h-screen bg-background text-foreground\" style=\"--font-inter: Inter, ui-sans-serif, system-ui, sans-serif; --font-geist-mono: Geist Mono, ui-monospace, monospace;\"><main class=\"p-4\"><h1 class=\"mb-4 text-xl font-semibold\">Retained text read recovery</h1><div class=\"relative h-full w-full overflow-auto rounded-md border border-border bg-background p-4\"><pre class=\"whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-2 text-base leading-6\">{\"code\":102,\"message\":\"legitimate retained file\"}</pre></div></main></div></div>\n    <div id=\"storybook-docs\" hidden=\"true\"></div>\n    <script>\n      function __onViteAppLoadingError(event) {\n        const hostname = globalThis.location.hostname;\n        if (hostname !== 'localhost' && globalThis.CONFIG_TYPE === 'DEVELOPMENT') {\n          const message = `Failed to load the Storybook preview file 'vite-app.js':\n\n      It looks like you're visiting the Storybook development server on another hostname than localhost: '${hostname}', but you haven't configured the necessary security features to support this.\n      Please re-run your Storybook development server with the '--host ${hostname}' flag, or manually configure your Vite allowedHosts configuration with viteFinal.\n\n      See:`;\n          const docs = [\n            'https://storybook.js.org/docs/api/cli-options#dev',\n            'https://storybook.js.org/docs/api/main-config/main-config-vite-final',\n            'https://vite.dev/config/server-options.html#server-allowedhosts',\n          ];\n          console.error(`${message}\\n${docs.map((doc) => `- ${doc}`).join('\\n')}`);\n\n          document.getElementById('storybook-root').innerHTML =\n            `<p style=\"color: red; max-width: 70ch\">${message.replaceAll(\n              '\\n',\n              '<br/>'\n            )}<ul>${docs.map((doc) => `<li><a href='${doc}' target='_blank'>${doc}</a></li>`).join('')}</ul></p>`;\n          return;\n        }\n      }\n    </script>\n  \n\n<div id=\"storybook-highlights-root\" style=\"\"><div id=\"storybook-highlights-menu\" popover=\"manual\" style=\"display: none;\"></div><style>\n            #storybook-highlights-menu {\n              position: absolute;\n              z-index: 2147483647;\n              width: 300px;\n              padding: 0px;\n              margin: 15px 0 0 0;\n              transform: translateX(-50%);\n              font-family: \"Nunito Sans\", -apple-system, \".SFNSText-Regular\", \"San Francisco\", BlinkMacSystemFont, \"Segoe UI\", \"Helvetica Neue\", Helvetica, Arial, sans-serif;\n              font-size: 12px;\n              background: white;\n              border: none;\n              border-radius: 6px;\n              box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.05), 0 5px 15px 0 rgba(0, 0, 0, 0.1);\n              color: #2E3438;\n            }\n            #storybook-highlights-menu ul {\n              list-style: none;\n              margin: 0;\n              padding: 0;\n            }\n            #storybook-highlights-menu > ul {\n              max-height: 300px;\n              overflow-y: auto;\n              padding: 4px 0;\n            }\n            #storybook-highlights-menu li {\n              padding: 0 4px;\n              margin: 0;\n            }\n            #storybook-highlights-menu li > :not(ul) {\n              display: flex;\n              padding: 8px;\n              margin: 0;\n              align-items: center;\n              gap: 8px;\n              border-radius: 4px;\n            }\n            #storybook-highlights-menu button {\n              width: 100%;\n              border: 0;\n              background: transparent;\n              color: inherit;\n              text-align: left;\n              font-family: inherit;\n              font-size: inherit;\n            }\n            #storybook-highlights-menu button:focus-visible {\n              outline-color: #029CFD;\n            }\n            #storybook-highlights-menu button:hover {\n              background: rgba(2, 156, 253, 0.07);\n              color: #029CFD;\n              cursor: pointer;\n            }\n            #storybook-highlights-menu li code {\n              white-space: nowrap;\n              overflow: hidden;\n              text-overflow: ellipsis;\n              line-height: 16px;\n              font-size: 11px;\n            }\n            #storybook-highlights-menu li svg {\n              flex-shrink: 0;\n              margin: 1px;\n              color: #73828C;\n            }\n            #storybook-highlights-menu li > button:hover svg, #storybook-highlights-menu li > button:focus-visible svg {\n              color: #029CFD;\n            }\n            #storybook-highlights-menu .element-list li svg {\n              display: none;\n            }\n            #storybook-highlights-menu li.selectable svg, #storybook-highlights-menu li.selected svg {\n              display: block;\n            }\n            #storybook-highlights-menu .menu-list {\n              border-top: 1px solid rgba(38, 85, 115, 0.15);\n            }\n            #storybook-highlights-menu .menu-list > li:not(:last-child) {\n              padding-bottom: 4px;\n              margin-bottom: 4px;\n              border-bottom: 1px solid rgba(38, 85, 115, 0.15);\n            }\n            #storybook-highlights-menu .menu-items, #storybook-highlights-menu .menu-items li {\n              padding: 0;\n            }\n            #storybook-highlights-menu .menu-item {\n              display: flex;\n            }\n            #storybook-highlights-menu .menu-item-content {\n              display: flex;\n              flex-direction: column;\n              flex-grow: 1;\n            }\n          </style></div><svg id=\"storybook-a11y-vision-filters\" style=\"display: none !important;\">\n  <defs>\n    <filter id=\"storybook-a11y-vision-protanopia\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.567, 0.433, 0, 0, 0 0.558, 0.442, 0, 0, 0 0, 0.242, 0.758, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-protanomaly\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.817, 0.183, 0, 0, 0 0.333, 0.667, 0, 0, 0 0, 0.125, 0.875, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-deuteranopia\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.625, 0.375, 0, 0, 0 0.7, 0.3, 0, 0, 0 0, 0.3, 0.7, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-deuteranomaly\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.8, 0.2, 0, 0, 0 0.258, 0.742, 0, 0, 0 0, 0.142, 0.858, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-tritanopia\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.95, 0.05,  0, 0, 0 0,  0.433, 0.567, 0, 0 0,  0.475, 0.525, 0, 0 0,  0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-tritanomaly\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.967, 0.033, 0, 0, 0 0, 0.733, 0.267, 0, 0 0, 0.183, 0.817, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n    <filter id=\"storybook-a11y-vision-achromatopsia\">\n      <feColorMatrix in=\"SourceGraphic\" type=\"matrix\" values=\"0.299, 0.587, 0.114, 0, 0 0.299, 0.587, 0.114, 0, 0 0.299, 0.587, 0.114, 0, 0 0, 0, 0, 1, 0\"></feColorMatrix>\n    </filter>\n  </defs>\n</svg></body>"
+  },
+  "browserErrors": [
+    "[420740:420740:1021/075048.114252:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n",
+    "[420585:420609:1021/075053.619291:ERROR:google_apis/gcm/engine/registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\n",
+    "Created TensorFlow Lite XNNPACK delegate for CPU.",
+    "\n",
+    "Created TensorFlow Lite XNNPACK delegate for CPU.\n"
+  ],
+  "results": [
+    {
+      "width": 390,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "hostAccessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "width": 390,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "width": 1440,
+      "hostAccessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "width": 1440,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "cancelledOldRead": true,
+      "lateResponseCannotReplaceGeneration": true,
+      "exactUnitBeyondFirstPage": true
+    },
+    {
+      "unicodeCodepointHighlight": true,
+      "fullTextNotTruncatedByMatch": true
+    },
+    {
+      "directU03ContextShape": true,
+      "missingAssetAndShardIssuesVisible": true,
+      "availableRawTextRemainsReadable": true
+    }
+  ]
+}

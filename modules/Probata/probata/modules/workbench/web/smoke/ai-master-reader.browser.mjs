@@ -185,9 +185,9 @@ try {
     // Whole generated work opens from the same master even with failed extraction.
     await tab("Files");
     await activate("complete-work.txt");
-    await waitFor(`document.querySelector('[data-testid="complete-work"]')`);
-    assert.equal(await evaluate(`document.querySelector('[data-testid="complete-work"]').textContent.endsWith('END OF COMPLETE WORK')`), true);
-    assert.ok(await evaluate(`document.querySelector('[data-testid="complete-work"]').textContent.length`) > 15000);
+    await waitFor(`document.querySelector('[aria-label="File inspection"] pre')?.textContent.endsWith('END OF COMPLETE WORK')`);
+    assert.equal(await evaluate(`document.querySelector('[aria-label="File inspection"] pre').textContent.endsWith('END OF COMPLETE WORK')`), true);
+    assert.ok(await evaluate(`document.querySelector('[aria-label="File inspection"] pre').textContent.length`) > 15000);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     await screenshot("complete-work-" + width + ".png");
     await activate("Back to reading position");
@@ -279,6 +279,15 @@ try {
   assert.equal(await evaluate(`document.body.textContent.includes('Attachment read issue: asset:shared: missing bytes')`), true);
   assert.equal(await evaluate(`document.body.textContent.includes('records/partial.jsonl: unavailable')`), true);
   results.push({ directU03ContextShape: true, missingAssetAndShardIssuesVisible: true, availableRawTextRemainsReadable: true });
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-retained-text-preview--read-retry&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('read interrupted')`);
+  await activate("Retry file read");
+  await waitFor(`document.querySelector('[data-testid="retained-text-preview"] pre')?.textContent.includes('legitimate retained file')`);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="retained-text-preview"] pre').textContent`), '{"code":102,"message":"legitimate retained file"}');
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-retained-text-preview--unknown-encoding&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('known text encoding')`);
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-testid="retained-text-preview"] pre'))`), false);
+  results.push({ ragflowActualTextViewer: true, byteReadRetry: true, legitimateJsonNeverTreatedAsServiceError: true, unknownEncodingVisible: true });
   await story("no-extraction");
   await tab("Results");
   await waitFor(`document.body.textContent.includes('Extraction results are not connected')`);

@@ -202,3 +202,25 @@ Source-reference copy currently preserves the exact master/generation/unit/branc
 All final gates passed on ovh-files: lint zero errors/25 existing warnings; TypeScript/Vite build; smoke 230 total, 225 pass, zero fail, five expected skips; Storybook; the extended 390px/1440px browser journey. Exact U03 cold projection equality and load_context partial-asset readability passed. All 31 web source/test/donor files and the U03 runtime bundle matched independently after transfer. New host accessibility checks have zero violations and zero incomplete checks; the earlier partial-master story still has its separately reported incomplete color-contrast check. Phone and desktop opened-source screenshots were visually inspected. See increment-2/VERIFICATION.json and raw logs.
 
 This completes the second bounded reader integration increment. Production transport/routing, three-tool Run/retry, U10 persistence, real-source/live acceptance and deployment remain open. No production endpoint, asset path, canonical write, provider execution, indexing, push/merge, deletion or host lifecycle action was invented or performed.
+
+## Third increment reservation: actual RAGFlow text viewer
+
+After checkpoint 6bae00542, reserve web/src/platform-ui/donors/ragflow/**, source stories and focused encoding/browser checks. Adapt the actual Apache-2.0 text preview plus decoder from infiniflow/ragflow bcbfc676f32168aa16ee9f25231231d31d70b69c into the existing complete-work slot. The full multi-format dispatcher and document URL hooks require RAGFlow document/dataset authentication and PDF/spreadsheet coordinates; those are not portable AI pins and are not imported. TxtPreviewer is compatible with a caller-owned byte-read callback. Keep SBV media rendering and framework choices intact.
+
+### Coordinator corrections retained
+
+Owner direction relayed by the parent during this turn requires actual donor source adoption and eventual coordinated product deployment. The new RAGFlow TxtPreviewer/decoder fork fulfils bounded code reuse in the complete-work slot; the full dataset/chunk service is not claimed adopted. Upstream bcbfc676f32168aa16ee9f25231231d31d70b69c, Apache-2.0, exact originals and adaptation record are retained. Parent coordinates deployment; this branch does not independently deploy.
+
+The current stage sequence is scan/tag -> split -> Chonkie chunking, with neural processing task-specific. This reader neither selects a chunker nor asserts a universal NeuralChunker stage. U18 ReviewExtractionCoverage/ReviewBulkMarkChoices at 33360b15d remain available to the execution/mutation owners; adding disconnected controls here would not establish their underlying capability.
+
+### Actual donor runtime composition
+
+AiMasterReader now accepts readAssetBytes(asset, masterPin, AbortSignal). For stored text/* and application/json assets, the default file inspector invokes the adapted RAGFlow TxtPreviewer. The existing renderAsset override continues to host SBV/native media. This is runtime integration, not a story-only import. The synthetic story supplies complete Blob bytes through that exact runtime path. No production object endpoint or credentials are assumed.
+
+The first donor run passed lint/build/smoke/Storybook and rendered a legitimate JSON file after retry, but its browser assertion selected Storybook’s hidden pre element. The final harness scopes assertions to the donor viewer, and the full required gates are rerun for the runtime composition. Earlier browser failure evidence remains in increment-3/attempt-1.
+
+### Third increment final verification
+
+Actual RAGFlow text viewer/decoder source is now forked, adapted and imported by the reader runtime. Final VPS lint has zero errors/25 existing warnings; TypeScript/Vite build and Storybook passed; smoke has 233 total, 228 pass, zero failures and five expected skips. Extended browser journeys passed at 390px/1440px, with full created-work bytes, retry, legitimate JSON and unsupported-encoding checks. All 13 changed source/test/donor files match the VPS-tested bytes. Existing U03/U09 navigation, partial-context, Unicode and cancellation regressions remain passing. No non-GET browser requests occurred in these synthetic journeys. Exact upstream/license/source hashes and failed-attempt records are retained under increment-3 and donors/ragflow.
+
+Source and handwritten-document whitespace checks pass; preserved raw test logs retain original terminal whitespace. These completed increments do not make U04 ready for whole-product assembly: production read transport, U01 execution, U10 persistence, full search/page assembly and representative live acceptance remain explicit dependencies. Parent coordinates deployment; this task made no independent deployment.

@@ -1,9 +1,10 @@
 // Byline: Codex · GPT-6 · 2026-10-21.
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ReviewSourceReference } from "@/platform-ui/review-workspace-controls";
 import { masterLocation } from "@/lib/ai-master-reader-loader";
 import { resolveMasterSource, type AiMasterSource } from "@/lib/ai-master-search";
+import { TxtPreviewer } from "@/platform-ui/donors/ragflow/txt-preview";
 import {
   ReviewReadingSurface, ReviewResultTabs, ReviewSourceHeader, ReviewResultNotice,
 } from "@/platform-ui/review-controls";
@@ -26,6 +27,17 @@ export interface AiMasterReaderProps {
   renderFindInMessages?: (unit: MasterUnit, pin: MasterUnitPin) => ReactNode;
   renderSource?: (source: MasterSourceRef, pin: MasterPin) => ReactNode;
   renderAsset?: (asset: MasterAsset, pin: MasterPin) => ReactNode;
+  /** Authorized exact retained asset read; text uses the adapted RAGFlow viewer. */
+  readAssetBytes?: (asset: MasterAsset, pin: MasterPin, signal: AbortSignal) => Promise<Blob>;
+}
+
+/** Bind one stored text asset to RAGFlow's retained-byte preview without guessing an endpoint.
+ * Inputs: exact asset/master pin and host-owned read callback. Output: whole text or read error.
+ * Effects: supplied abortable read only. Use for text assets; media stays in the SBV/native slot.
+ */
+function MasterTextAsset({ asset, pin, read }: { asset: MasterAsset; pin: MasterPin; read: NonNullable<AiMasterReaderProps["readAssetBytes"]> }) {
+  const load = useCallback((signal: AbortSignal) => read(asset, pin, signal), [asset, pin, read]);
+  return <TxtPreviewer resourceKey={JSON.stringify([pin, asset.id])} load={load} />;
 }
 
 type Inspection = { kind: "tool"; callId: string } | { kind: "source"; ref: MasterSourceRef } | { kind: "asset"; asset: MasterAsset };
@@ -63,7 +75,7 @@ export function AiMasterReader(props: AiMasterReaderProps) {
  * Inputs/outputs: AiMasterReader props. Effects: local focus and scroll restoration only.
  * Use through AiMasterReader to prevent carrying selection into another master generation.
  */
-function MasterReaderSession({ package: data, initialLocation, initialSource, results, renderReview, renderFindInMessages, renderSource, renderAsset }: AiMasterReaderProps) {
+function MasterReaderSession({ package: data, initialLocation, initialSource, results, renderReview, renderFindInMessages, renderSource, renderAsset, readAssetBytes }: AiMasterReaderProps) {
   const { manifest } = data;
   const pin: MasterPin = { master_id: manifest.master_id, generation: manifest.generation };
   const [tab, setTab] = useState("original");
@@ -226,7 +238,10 @@ function MasterReaderSession({ package: data, initialLocation, initialSource, re
       <h3 className="font-semibold">{inspection.asset.occurrences[0]?.original_name ?? inspection.asset.id}</h3>
       {inspection.asset.status === "unresolved"
         ? <p role="status">{inspection.asset.unresolved_reason}</p>
-        : renderAsset ? renderAsset(inspection.asset, pin) : <p role="status">File byte opening is not connected in this host.</p>}
+        : renderAsset ? renderAsset(inspection.asset, pin)
+          : readAssetBytes && (inspection.asset.media_type.startsWith("text/") || inspection.asset.media_type === "application/json")
+            ? <MasterTextAsset asset={inspection.asset} pin={pin} read={readAssetBytes} />
+            : <p role="status">File byte opening is not connected in this host.</p>}
       <details><summary className="min-h-11 cursor-pointer py-3">File identity and occurrences</summary><pre className={textClass}>{JSON.stringify(inspection.asset, null, 2)}</pre></details>
     </section>;
   }
