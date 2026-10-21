@@ -55,6 +55,47 @@ class RetainedExecutionTests(unittest.TestCase):
     def result(self, receipt):
         return json.loads(Path(url2pathname(urlsplit(receipt["result_ref"]).path)).read_bytes())
 
+    def test_u03_native_locator_mapping_selects_exact_published_unit(self):
+        from test_portable_master_consolidation import node, raw, source
+
+        from server.analysis.portable_master.compose import compose
+        from server.analysis.portable_master.files import load_context, publish
+        from server.analysis.portable_master.native import decode
+
+        native = {"id": "11111111-2222-3333-4444-555555555555",
+                  "mapping": {"n1": node(SECRET)}}
+        draft = compose(decode(source(), raw(native)), created_at="2026-10-21T12:00:00Z")
+        published_root = self.root / "composed"
+        published = publish(draft, published_root)
+        package = Path(published["package_path"])
+        available = load_context(package)
+        mapping = [row for row in available["manifest"]["extensions"]["propria.locators"]
+                   if row["source_version_id"] == "source:one" and row["native_locator"] == "/mapping/n1"]
+        self.assertEqual(len(mapping), 1)
+        row = mapping[0]
+        self.assertEqual((row["contract"], row["precision"]), ("ai-master-locator/v1", "native_component"))
+        pin = published["manifest_digest"]
+        request = RetainedPageRequest("native-operation", RetainedSourceRef(
+            package.relative_to(published_root).as_posix(), row["master_id"], row["generation"],
+            pin["value"], pin["byte_length"]), "semantica", [row["unit_id"]], "LIVE")
+        with patch.dict(os.environ, {"AI_MASTER_ROOT": str(published_root)}):
+            receipt = ActivityEnvironment().run(extract_retained_semantica_activity, request)
+        self.assertEqual((receipt["status"], receipt["processed"]), ("success", 1))
+        support = self.result(receipt)["support"][row["unit_id"]]
+        self.assertEqual(support["branch_id"], row["branch_id"])
+        self.assertEqual(support["native_component_locators"], [row])
+        self.assertEqual(support["text_origin"], "retained_content_projection")
+        self.assertIn({"source_id": "source:one", "locator": "/mapping/n1"}, support["source_refs"])
+        self.assertFalse(published["production_storage"])
+
+    def test_unmapped_native_node_is_an_explicit_unsupported_unit(self):
+        self.records["units"][0]["kind"] = "chat.node"
+        save(self.closure, self.manifest, self.records)
+        pin = digest((self.closure / "manifest.json").read_bytes())
+        self.request.source.manifest_sha256, self.request.source.manifest_bytes = pin["value"], pin["byte_length"]
+        result = run_retained_page(self.request)
+        self.assertEqual((result["status"], result["processed"], result["unsupported"]), ("partial", 1, 1))
+
     def test_real_direct_activity_roundtrip_reader_and_grounding(self):
         with patch("sqlalchemy.create_engine", side_effect=AssertionError("no PG")), \
                 patch.object(socket.socket, "connect", side_effect=AssertionError("no network")):

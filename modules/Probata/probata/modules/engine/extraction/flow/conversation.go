@@ -5,7 +5,8 @@
 // Workbench lists: one export file plus one conversation key, which the import
 // splits into one or more source versions (derived thread files), each with a
 // current normalized generation. Everything that crosses Temporal history is a
-// reference or a count; messages stay in PostgreSQL.
+// reference or a count. Normalized human messages stay in PostgreSQL; portable
+// AI bodies remain in their retained master/result files.
 //
 //	extraction_request_workflow   resolve -> per run and per chosen extractor -> report
 //	external_extraction_workflow  one external extractor over one run, a window at a time
@@ -203,7 +204,9 @@ type ResolveResult struct {
 
 // RequestInput starts extraction_request_workflow. Conversations are resolved to
 // runs; Runs adds runs that are already known (the automatic start after a
-// Proffer commit knows its own run).
+// Proffer commit knows its own run). RetainedSources instead selects an explicit
+// portable AI path. Inputs/outputs: bounded refs and policy. Effects: none as data;
+// choose one source family per request, never normalize AI to satisfy the legacy path.
 type RequestInput struct {
 	OperatingMode string            `json:"operating_mode,omitempty"`
 	CourtCaseID   string            `json:"court_case_id,omitempty"`
@@ -214,14 +217,21 @@ type RequestInput struct {
 	// It is history metadata only and is never re-resolved by the workflow.
 	RequestedConversations []ConversationRef `json:"requested_conversations,omitempty"`
 	Runs                   []RunRef          `json:"runs,omitempty"`
-	Extractors             []string          `json:"extractors"`
-	Actor                  entities.Actor    `json:"actor"`
-	Auto                   bool              `json:"auto,omitempty"`
-	RequestedAt            time.Time         `json:"requested_at"`
+	// RetainedSources selects the separate portable AI path; never mixed with normalized runs.
+	RetainedSources []RetainedSelection `json:"retained_sources,omitempty"`
+	Extractors      []string            `json:"extractors"`
+	Actor           entities.Actor      `json:"actor"`
+	Auto            bool                `json:"auto,omitempty"`
+	RequestedAt     time.Time           `json:"requested_at"`
 }
 
-// Validate bounds a request.
+// Validate bounds the selected request family before execution.
+// Inputs: typed request; output: validation error; effects: none. Choose before
+// scheduling, keeping optional retained extraction separate from context intake.
 func (r RequestInput) Validate() error {
+	if len(r.RetainedSources) > 0 {
+		return validateRetainedRequest(r)
+	}
 	if strings.TrimSpace(r.RequestID) == "" {
 		return fmt.Errorf("request_id is required")
 	}

@@ -167,6 +167,8 @@ type Progress struct {
 	Steps      []StepResult `json:"steps"`
 	// Receipts is set by send_to_surreal_workflow: one per conversation sent.
 	Receipts []SendReceipt `json:"receipts,omitempty"`
+	// RetainedResults contains only compact receipts; full pages remain in retained storage.
+	RetainedResults []RetainedPageResult `json:"retained_results,omitempty"`
 }
 
 func (p *Progress) set(step string, status, detail string, counts map[string]int) {

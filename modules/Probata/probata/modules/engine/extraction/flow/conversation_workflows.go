@@ -51,7 +51,16 @@ type requestItem struct {
 // extractor (the default extractor reuses EntityExtractionWorkflow unchanged, every
 // other extractor is an ExternalExtractionWorkflow). A failing extractor is reported
 // on its own line and never stops the others. A query ("status") reports progress.
+// Inputs: explicit legacy runs/conversations or retained master selections. Output:
+// progress with bounded receipts. Effects: Temporal dispatch. Choose retained inputs
+// for optional AI extraction without normalized-message resolution or staging.
 func ExtractionRequestWorkflow(ctx workflow.Context, in RequestInput) (Progress, error) {
+	if len(in.RetainedSources) > 0 {
+		if workflow.GetVersion(ctx, "retained-source-extraction-v1", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+			return Progress{}, temporal.NewNonRetryableApplicationError("retained dispatch is unavailable in this workflow version", "RetainedDispatchUnavailable", nil)
+		}
+		return retainedRequestWorkflow(ctx, in)
+	}
 	if workflow.GetVersion(ctx, "conversation-single-case-operating-mode-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		if err := caseidentity.RequireCanonicalWrite(caseidentity.Mode(in.OperatingMode)); err != nil {
 			return Progress{}, err

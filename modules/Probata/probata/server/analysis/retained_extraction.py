@@ -23,7 +23,7 @@ from server.analysis.portable_master.reopen import MasterInvalid, reopen
 from server.analysis.retained_extraction_contracts import RetainedPageRequest, RetainedSourceRef
 from server.tools.extractors.entity_events.pages import Message
 
-VERSION = "retained-page-v1"
+VERSION = "retained-page-v2"
 STAGE = "retained_extraction"
 MAX_UNITS = 200
 MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -185,9 +185,21 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
     for unit_id in request.unit_ids:
         unit = by_id[unit_id]
         blocks = unit["content"]
+        native_mappings = []
+        if (unit["kind"] == "chat.node"
+                and "propria.chatgpt-native:0.1" in master.manifest.get("profiles", [])):
+            for row in master.manifest.get("extensions", {}).get("propria.locators", []):
+                if (isinstance(row, dict) and row.get("contract") == "ai-master-locator/v1"
+                        and row.get("master_id") == source.master_id and row.get("generation") == source.generation
+                        and row.get("unit_id") == unit_id and row.get("branch_id") == unit.get("branch_id")
+                        and row.get("precision") == "native_component"
+                        and row.get("native_value_pointer") == "/extensions/propria.native"
+                        and {"source_id": row.get("source_version_id"), "locator": row.get("native_locator")}
+                        in unit["source_refs"]):
+                    native_mappings.append(row)
         # This bounded adapter deliberately does not flatten mixed blocks or tool
         # payloads into fabricated message text. Those units remain explicit gaps.
-        supported = (unit["kind"] == "chat.message" and len(blocks) == 1
+        supported = ((unit["kind"] == "chat.message" or bool(native_mappings)) and len(blocks) == 1
                      and blocks[0]["type"] == "text" and isinstance(blocks[0].get("text"), str))
         if not supported:
             outcomes.append({"unit_id": unit_id, "status": "unsupported", "code": "requires_typed_content_adapter"})
@@ -202,6 +214,9 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
                             "unit_id": unit_id, "source_refs": unit["source_refs"],
                             "content_pointer": "/content/0/text", "text_length": len(body),
                             **{k: unit[k] for k in ("branch_id", "time", "order") if k in unit}}
+        if native_mappings:
+            support[unit_id].update(native_component_locators=native_mappings,
+                                    text_origin="retained_content_projection")
         outcomes.append({"unit_id": unit_id, "status": "processed"})
 
     from server.tools.extractors.entity_events import semantica_extractor

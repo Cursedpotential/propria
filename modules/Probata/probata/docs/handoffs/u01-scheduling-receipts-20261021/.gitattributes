@@ -1,0 +1,4 @@
+# Verification receipts retain exact bytes across Windows and Linux checkouts.
+* -text
+# The original PowerShell manifest uses CRLF; retain it and recognize CR as EOL.
+source-hashes-final.json whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

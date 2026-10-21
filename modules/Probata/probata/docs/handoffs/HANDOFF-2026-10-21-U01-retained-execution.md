@@ -1,5 +1,9 @@
 # U01 retained execution increment
 
+Continuation: [retained scheduling and U03 native-profile integration](HANDOFF-2026-10-21-U01-scheduling.md)
+supersedes the outstanding scheduling item and the chat.message-only adapter limit
+below. This file preserves the first increment's verified scope and receipts.
+
 Reserved before implementation: `server/analysis/retained_extraction.py`,
 `server/temporal/entity_event_activities.py`, its registration in
 `server/temporal/worker.py`, `modules/engine/extraction/flow/conversation.go`,
