@@ -1,0 +1,170 @@
+# U04 AI master reader — bounded first increment
+
+Byline: Codex · GPT-6 · 2026-10-21.
+
+## Reservation before edits
+
+Worktree: E:/AI_Workspace/Projects/Propria/_worktrees/wb-ai-package-reader-20261020
+Branch: codex/wb-ai-package-reader-20261020
+Base: 7d9727a46b3ece1f3dbee31991f3942f636eb042, matched origin/main and live ls-remote.
+
+Reserved new files: web/src/components/packages/ai-master-reader*.tsx, web/src/lib/ai-master-reader-model.ts, web/smoke/ai-master-reader*.mjs, this handoff and u04-ai-master-reader/ receipts. Reconcile unchanged U18 web/src/platform-ui/review-controls.tsx and donors/reui/** from 06d06a32641624c42b8129e14c67c0f932c69eca; U18 remains their owner. No shared checkout changes.
+
+Existing package workspace f3f92aeff1d0ea323fd09cd751903365a27ce926 has original human-message slot but no raw AI branch reader. Retained tree has unrelated dirty retry/actions files; no copies of those edits. AI native-review 94af3729fa2eedb8a38d56f6aa0e67391f532d2a has no raw branch UI. Backend package read API remains retained at 5ccd35c25f36565b9d4694fcc5a8a7054db8f9ad, not assumed live.
+
+## Design intent
+
+Matthew needs to read ordered source turns and whole generated works before extraction completes. Preserve source, turn, branch, tool, file, contribution and generation identities. The conversation is the largest region; exact provenance stays in secondary details. Reuse existing paper/card/ink/muted/primary tokens, current font, 16px/24px reading text, 4px spacing scale, restrained borders and wrapping controls. No fixed phone split panes, decorative charts or new theme.
+
+Implementation and checks are pending. U01 execution, U03 production master loader, U09 source/search, U10 persistent marks remain separate integration seams. No processing on open, paid calls, live writes, deployment or evidence action.
+
+## First increment and explicit dependency limits
+
+The new embeddable `AiMasterReader` consumes the existing portable 0.1.0
+manifest/units/inventory/coverage shape. It does not introduce a stored schema,
+source inventory, endpoint, workflow or mutation writer. Original/Results/Files/
+People/Properties share the copied, unchanged U18 controls.
+
+Supported in this increment: all observed branches or one branch plus its explicit
+ancestors; native ordering; repeated text at different positions; tool call/result
+inspection; whole text and structured blocks; file occurrences; explicit missing
+assets and unsupported payloads; source-generation pins; exact source receipts;
+input contribution coverage; phone reading and keyboard return.
+
+The source/file render slots and result/review/search slots are **local React
+composition seams**, not substitutes for U01/U03/U09/U10's transport contracts.
+No artificial normalized AI message or generation identifiers are created.
+Synthetic stories label their adapters and processing states. They cannot certify
+real file byte availability, input completeness, persistence, extraction or deployment.
+
+### Precise integration sequence
+
+1. U03 supplies the retained file-backed master loader with exact master ID/generation,
+   complete ordered record shards and honest partial-read issues. The reader consumes
+   its output directly. The production mapping and cold reopening of actual master
+   files remain unverified here.
+2. In retained `context-package-workspace.tsx` at f3f92aef, compose this reader as
+   the AI original slot and make it the default for an AI master. Do not gate that
+   slot on `useContextPackage` extraction success. That source checkout's retry and
+   action edits remain dirty and untouched; an entire branch import is inappropriate.
+3. U09 adapts `renderSource(ref, {master_id,generation})` to its exact source-opening
+   contract and `renderFindInMessages(unit,pin)` to its reviewable query control.
+   Native source IDs/locators and branch/unit IDs must survive. A purged original
+   remains unavailable; do not substitute the master under an Original link.
+4. U10 adapts `renderReview(pin)` to its existing attributed writer. No synthetic
+   saved state or competing local annotation store is added. Controlled save,
+   backend outcome and reopen remain REQUIRED and unverified.
+5. U01 supplies three-tool Run/retry contracts to the results composition. The
+   retained backend `PackageExtractionRetry` accepts only
+   `source_version_ref` plus `model_id="configured"`; it does not advertise
+   independently selected go-kimi-k3, semantica and langextract. Do not send guessed
+   tool fields or equate the configured-model retry with all three tools. This is
+   the concrete contract mismatch stopping the conflicting Run UI change.
+6. Wire stored file bytes through `renderAsset(asset,pin)`; assets retain all
+   occurrences. Fixture rendering proves full-text display only, not a production
+   object read or a verified byte digest.
+7. U03 must supply authoritative composition decisions for Already included /
+   Adds content / Has differences / Possible match. This increment shows existing
+   inventory/coverage facts and does not infer those consolidation decisions from
+   text, counts, source status or Known original.
+
+### Donor disposition
+
+D105 react-resizable-panels remains in the retained package host and the unchanged
+lockfile. The raw reader uses U18's single reading surface; a phone split pane is
+not added. Reconcile the existing splitter only during package-host integration.
+D106 RAGFlow remains an interaction reference via the retained package host; no
+new RAGFlow source is copied without an exact revision/license review.
+U18 ReUI fork and Probata adapters are reused byte-for-byte at 06d06a326;
+DONOR-READBACK.json records each file hash, and upstream originals/MIT notice remain.
+
+### Historical-provider coverage
+
+Current shared briefs and handoffs were read before targeted code inspection.
+Parent chat, local memory router and memory registry, shared memsearch, and supported
+Docstore related updates were consulted. The direct Docstore connector returned
+HTTP 409 requiring explicit metadata even for read mode; the installed Propria
+connector completed the same read-only operation. Complete week-wide Codex/Claude,
+CNF and rotated remember reconstruction was not established; no exhaustive
+historical-preflight claim is made. Current explicit dispatch controls older
+no-worktree/no-synthetic wording.
+
+### Retained source state
+
+- extracted-package-web: f3f92aeff1d0ea323fd09cd751903365a27ce926; dirty retry/action
+  files recorded during inspection; none imported or changed.
+- backend-package-review: 5ccd35c25f36565b9d4694fcc5a8a7054db8f9ad; dirty engine
+  context retry/worker files; reader types/runtime inspected read-only.
+- ai-chat-human-search: e3bb8d39af5877f280bf1d3ae3ae02ebba12aec9; dirty
+  read-workspace.tsx, not imported or changed.
+- ai-native-review: 94af3729fa2eedb8a38d56f6aa0e67391f532d2a; dirty object-store,
+  proffer and source-inspection API/tests; no raw AI branch UI found.
+- U18: 06d06a32641624c42b8129e14c67c0f932c69eca, clean at inspection.
+
+## U09 interface recheck during this increment
+
+The newly active U09 worktree was read without editing it. Its
+`ai-topic-search-client.ts` defines `OpenAiTopicSource(source): Promise<void>`
+and `AiTopicSource` contract `ai-topic-source/v1`. The existing index supplies
+source_version_id/source_uri/source_sha256, conversation_id, an index conversation
+digest and first/last turn range. It explicitly supplies null master_generation,
+branch_id and exact_match_turn and labels precision `indexed_turn_range`.
+The U09 ownership note confirms U03 composition mapping is still required.
+
+Therefore this reader must not cast that range into `MasterUnitPin`, infer a
+master generation from the conversation digest, or pretend it is an exact phrase
+location. The assembly adapter needs an authoritative U03 source-version-to-master
+generation/unit mapping before it can fulfil that callback. Without it, reject
+with an explicit unavailable reason in U09. This independent raw reader continues
+to work with an already loaded master.
+
+Story registration correction: the existing Storybook glob includes src/surfaces, not components/packages. The owned story is src/surfaces/ai-master-reader.stories.tsx; no shared Storybook configuration was edited.
+
+## Final verification and delivery state
+
+Final code and test hashes independently match the isolated ovh-files devbox
+copy for all 14 web files. See `u04-ai-master-reader/VERIFICATION.json` and
+`verification/source-sha256.txt`.
+
+| Check | Result |
+|---|---|
+| Lint | PASS: zero errors, 25 existing warnings |
+| TypeScript and application build | PASS through the existing npm run smoke script |
+| Smoke suite | PASS: 216 passed, zero failed, four opt-in browser tests skipped |
+| Storybook build | PASS; story registered under the existing src/surfaces glob |
+| U04 browser journey | PASS on VPS Chromium as kasm-user, 390px and 1440px |
+| Raw branching | Explicit ancestors retained, sibling continuation excluded, repeated turns preserved |
+| Tool/file/source opening | Full linked tool records, >15,000-character generated document including ending, missing asset and exact source-generation fixture |
+| Return | Expanded source details, branch choice, focused source button and exact inner scroll position restored |
+| Partial/missing results | Raw reader works with partial extraction, no extraction adapter and empty loaded content |
+| Source availability | Owner-purged original receipt stays visible; original byte adapter is not falsely invoked |
+| Network | No non-GET requests during the complete reader journey |
+| Automated accessibility | Zero WCAG A/AA violations; color-contrast remains an incomplete automated check |
+| Visual review | Actual phone reader and desktop complete-work screenshots inspected |
+| Integrity | Every checked source file matches the bytes exercised on the VPS |
+
+The initial coverage notice had role=status directly on a ul, which removed list
+semantics. The browser check found it; the final code puts the live region outside
+the semantic list. Earlier failed logs are preserved. Test environment corrections
+are also preserved: cache permissions, the dependency folder's unintended style
+scan, and initial story placement outside the registered glob. The corrected
+full required gates were rerun; failed attempts are not presented as successes.
+
+**Implemented/component-tested:** this raw reader module, U18 composition and
+controlled source/file adapter journeys. **Not integrated or accepted:** the
+production package API/master loader, U09 search opening, U10 annotation save/reopen,
+three-extractor execution/retry, deployment, indexing or full U04 acceptance.
+The fixture is not a full portable-schema/completeness receipt. Color contrast,
+large-source behavior and real byte-source closure remain explicit acceptance work.
+
+All checks ran in isolated VPS storage with synthetic content. The test source,
+dependency copy, previous attempts and browser profiles are retained for owner
+cleanup. No Windows browser, live case write, paid extraction, host lifecycle
+action, deletion, push, merge or deployment occurred.
+
+Use the actual screenshot files under `verification/u04-receipts/` for review.
+Run the existing four web gates and then
+`SMOKE_BROWSER=/opt/google/chrome/chrome node smoke/ai-master-reader.browser.mjs`
+on the authorized VPS to reproduce. Never run the browser harness on Windows.
+
+Raw tool logs retain their original trailing whitespace and terminal blank lines. Source/document/JSON diff checks pass; the full raw-log diff reports only those preserved formatting bytes.
