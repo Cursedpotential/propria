@@ -82,11 +82,14 @@ summarization, Milvus, the installed fork build and indexing (271/271 files).
 - Earlier "summary unavailable" journal entries have not been regenerated. Existing
   journals and transcript anchors remain. The synthetic summary check does not prove
   a new natural Stop-hook event has completed the capture-to-search journey.
-- Codex's Git marketplace snapshot points at `forks/memsearch`, which is excluded from
-  the parent marketplace repository. The installed repair used the existing canonical
-  local marketplace source for this plugin only. Portable installation from that Git
-  marketplace still needs its source reference corrected; the global marketplace
-  setting was preserved.
+- Memsearch's Git marketplace source was repaired in propria-plugins PR 6, merged as
+  `a653f7c7d66929dcefa5c7706ad19fdb034ebdbf`. It now fetches the canonical fork's
+  `plugins/claude-code` subdirectory directly. The ordinary
+  `codex plugin add memsearch@propria-plugins --json` command installed version
+  `0.4.18-local.17` successfully without a local source override. Four source-resolution
+  regression tests passed. The full marketplace refresh separately reported a missing
+  `plugins/claude-never-forgets` source; this receipt does not claim all marketplace
+  packages are installable.
 - Fresh ChatGPT, Claude, Gemini and Codex installation/sign-in sessions and the signed-in
   human Run-button journey were not completed. The runner reached the existing
   Authentik sign-in form. Discovery/schema parity is not proof of every native write.

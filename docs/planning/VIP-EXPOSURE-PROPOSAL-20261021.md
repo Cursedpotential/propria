@@ -123,9 +123,11 @@ appropriate to that workload. Rebuildable diagnostic counts can be recalculated 
 
 Dragonfly is already running and healthy on ovh-files, image
 `docker.dragonflydb.io/dragonflydb/dragonfly:v1.30.0`. Infisical was verified using
-`dragonfly:6379`. No container memory limit was set. These facts do not establish that
-it is provisioned as a general platform cache; a delegated assessment is checking its
-consumers, configuration and fit.
+`dragonfly:6379`. No container memory limit was set; the internal limit is 512 MiB.
+The delegated assessment is complete: keep that Infisical instance dedicated and
+add a separately bounded platform instance only for an identified shared-state need.
+See `DRAGONFLY-CONCURRENCY-ASSESSMENT-20261021.md` for live consumers, policies,
+recovery limits and the proposed two-worker acceptance tests.
 
 Provisional allocation: local file writes use local atomic writes/serialization;
 durable workflow ownership uses the existing Temporal/database contracts; a shared
