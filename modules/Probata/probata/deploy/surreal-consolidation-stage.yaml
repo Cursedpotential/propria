@@ -1,0 +1,72 @@
+# Temporary cutover stage: same consolidated database, case port 8471 only.
+# Use through Coolify on the retained case application; never run beside the final app.
+# =============================================================================
+# SURREAL-CASE — the family-court-toolkit case store as ONE shared SurrealDB service in the
+# cloud (owner rulings 2026-09-07 16:15-16:56: "move it to the cloud and serve it through
+# ContextForge"; "stand it up" after discovery found no live governed SurrealDB — only the
+# parked legacy instance). Deployed as its own Coolify "Docker Compose" app on ovh-files
+# (server cn89l8801u8gsginw1rxq5qt, tailnet 100.91.190.107). One concern per app.
+#
+# Byline: Claude Code · Fable 5.1 · 2026-09-07
+#
+# Clients (plugin console on the desktop, the console in the cloud, the Tauri app, other
+# harnesses) connect with CUSTODY_CASE_DB=ws://100.91.190.107:8471 and root creds resolved
+# from env / ~/.secrets (store.ts already supports ws:// + signin). Same engine family as the
+# retired embedded store (SurrealDB 3.x, RocksDB) so nothing in the schema changes.
+# Coolify env to set: BIND_IP=100.91.190.107, SURREAL_USER, SURREAL_PASS (never in this file).
+# Coolify Watch Paths: modules/Probata/probata/deploy/surreal-consolidation-stage.yaml
+# HOST-PREP: cold-copy the stopped case volume to the consolidated path below,
+# preserving ownership and native case.db. Keep all three original volumes intact.
+# Tailnet-only by BIND_IP AND by the host DOCKER-USER rules (commit 7d4583d).
+# Consolidation amendment: Codex · GPT-6 · 2026-10-21. This instance retains its
+# cold-copied native case database and serves separate case, memory, docs and intake namespaces.
+# Stage publishes only 8471 to restore existing case access during namespace imports.
+# After verification, switch the same app to surreal-case.yaml for all three aliases.
+# Preserve all Coolify credentials and database access definitions. See
+# docs/handoffs/SURREAL-CONSOLIDATION-2026-10-21.md for cutover and rollback.
+# =============================================================================
+
+services:
+  surreal-case:
+    image: surrealdb/surrealdb:v3.2.4
+    container_name: surreal-case
+    restart: unless-stopped
+    user: root                      # RocksDB dir is a host bind; run as root to avoid uid drift (single-tenant host)
+    command:
+      - start
+      - --bind
+      - 0.0.0.0:8000
+      - --log
+      - info
+      - rocksdb:/data/case.db
+    environment:
+      SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in Coolify env}
+      SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS in Coolify env}
+      # A non-empty allowlist replaces loopback defaults; preserve every service name.
+      SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal.tilapia-skilift.ts.net,surreal-case.tilapia-skilift.ts.net,surreal-docs.tilapia-skilift.ts.net,surreal-intake.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+      # Carry forward surreal-docs RocksDB tuning, including both 3.x spellings.
+      SURREAL_ROCKSDB_BLOCK_CACHE_SIZE: "2147483648"
+      SURREAL_DS_ROCKSDB_BLOCK_CACHE_SIZE: "2147483648"
+      SURREAL_ROCKSDB_MAX_WRITE_BUFFER_NUMBER: "2"
+      SURREAL_DS_ROCKSDB_MAX_WRITE_BUFFER_NUMBER: "2"
+      SURREAL_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
+      SURREAL_DS_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
+    ports:
+      - "${BIND_IP:-127.0.0.1}:8471:8000"   # ws://100.91.190.107:8471 — tailnet-only
+    volumes:
+      - /data/probata/volumes/surreal-consolidated:/data
+      - /data/probata/exchange/surreal-docs:/exchange
+    # No CPU/memory cgroup cap: 2g/1.5cpu produced available_parallelism=1 and
+    # deadlocked vector ingest (2026-09-09; preserved in surreal-docs.yaml).
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://127.0.0.1:8000"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true
