@@ -15,7 +15,7 @@ from test_docstore_operations import NativeFixture, TOOLS
 
 
 class OperationRouteTests(unittest.IsolatedAsyncioTestCase):
-    """Keep direct human choices, source authorization and the five-control MCP surface separate."""
+    """Keep direct human choices, source authorization and VIP native exposure compatible."""
     async def asyncSetUp(self):
         self.native = NativeFixture()
         async def mcp(value, method, params=None, endpoint=None):
@@ -50,11 +50,15 @@ class OperationRouteTests(unittest.IsolatedAsyncioTestCase):
         return await self.client.post('/'+domain+'/mcp', headers={'Authorization': 'Bearer operation-test-owner'},
                                       json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params or {}})
 
-    async def test_initial_agent_surface_remains_five_tools(self):
+    async def test_vip_native_surface_retains_controls_without_eager_operation_calls(self):
+        """Expose the configured native catalog and controls without executing discovery wrappers."""
         result = await self.rpc('docstore', 'tools/list')
         self.assertEqual(result.status_code, 200)
         tools = result.json()['result']['tools']
-        self.assertEqual(len(tools), 5)
+        names = {tool['name'] for tool in tools}
+        self.assertTrue({tool['name'] for tool in domains.interface('docstore')} <= names)
+        self.assertTrue({tool['name'] for tool in TOOLS} <= names)
+        self.assertTrue({entry['operation'].replace('_', '-') for entry in domains.DOCSTORE_CATALOG['operations']} <= names)
         self.assertFalse(any(t['name'].startswith(ops.PREFIX) for t in tools))
         self.assertEqual(self.native.calls, [])
 

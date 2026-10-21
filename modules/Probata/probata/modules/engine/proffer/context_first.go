@@ -28,30 +28,38 @@ const (
 // Inputs: registration and bounded Activity receipts. Outputs: reference-only status.
 // Effects: none; choose for context-first imports, not legacy custody results.
 type ContextSummary struct {
-	Human            *HumanContextSummary         `json:"human,omitempty"`
-	ReviewSource     *ContextVerifiedReviewSource `json:"review_source,omitempty"`
-	CandidateStage   *ContextCandidateStage       `json:"candidate_stage,omitempty"`
-	Review           *ContextReviewResult         `json:"candidate_review,omitempty"`
-	Package          *ContextPackageResult        `json:"package,omitempty"`
-	ActorSubjectUID  string                       `json:"actor_subject_uid"`
-	Status           string                       `json:"status"`
-	Reason           string                       `json:"reason,omitempty"`
-	SourceVersionRef string                       `json:"source_version_ref,omitempty"`
-	ReceiptRef       string                       `json:"receipt_ref,omitempty"`
-	DecodedRef       string                       `json:"decoded_ref,omitempty"`
-	PreparedRef      string                       `json:"prepared_ref,omitempty"`
-	WorkProductsRef  string                       `json:"work_products_ref,omitempty"`
-	CandidatesRef    string                       `json:"candidates_ref,omitempty"`
-	EmbeddingsRef    string                       `json:"embeddings_ref,omitempty"`
-	PublicationRef   string                       `json:"publication_ref,omitempty"`
-	VerificationRef  string                       `json:"verification_ref,omitempty"`
-	Conversations    int                          `json:"conversations,omitempty"`
-	Records          int                          `json:"records,omitempty"`
-	Chunks           int                          `json:"chunks,omitempty"`
-	WorkProducts     int                          `json:"work_products,omitempty"`
-	Candidates       int                          `json:"candidates,omitempty"`
-	ObjectsWritten   int                          `json:"objects_written,omitempty"`
-	ObjectsVerified  int                          `json:"objects_verified,omitempty"`
+	Operation            string                       `json:"operation,omitempty"`
+	WorkflowID           string                       `json:"workflow_id,omitempty"`
+	RunID                string                       `json:"run_id,omitempty"`
+	ParentWorkflowID     string                       `json:"parent_workflow_id,omitempty"`
+	ExtractionWorkflowID string                       `json:"extraction_workflow_id,omitempty"`
+	ExtractionRunID      string                       `json:"extraction_run_id,omitempty"`
+	StagingWorkflowID    string                       `json:"staging_workflow_id,omitempty"`
+	StagingRunID         string                       `json:"staging_run_id,omitempty"`
+	Human                *HumanContextSummary         `json:"human,omitempty"`
+	ReviewSource         *ContextVerifiedReviewSource `json:"review_source,omitempty"`
+	CandidateStage       *ContextCandidateStage       `json:"candidate_stage,omitempty"`
+	Review               *ContextReviewResult         `json:"candidate_review,omitempty"`
+	Package              *ContextPackageResult        `json:"package,omitempty"`
+	ActorSubjectUID      string                       `json:"actor_subject_uid"`
+	Status               string                       `json:"status"`
+	Reason               string                       `json:"reason,omitempty"`
+	SourceVersionRef     string                       `json:"source_version_ref,omitempty"`
+	ReceiptRef           string                       `json:"receipt_ref,omitempty"`
+	DecodedRef           string                       `json:"decoded_ref,omitempty"`
+	PreparedRef          string                       `json:"prepared_ref,omitempty"`
+	WorkProductsRef      string                       `json:"work_products_ref,omitempty"`
+	CandidatesRef        string                       `json:"candidates_ref,omitempty"`
+	EmbeddingsRef        string                       `json:"embeddings_ref,omitempty"`
+	PublicationRef       string                       `json:"publication_ref,omitempty"`
+	VerificationRef      string                       `json:"verification_ref,omitempty"`
+	Conversations        int                          `json:"conversations,omitempty"`
+	Records              int                          `json:"records,omitempty"`
+	Chunks               int                          `json:"chunks,omitempty"`
+	WorkProducts         int                          `json:"work_products,omitempty"`
+	Candidates           int                          `json:"candidates,omitempty"`
+	ObjectsWritten       int                          `json:"objects_written,omitempty"`
+	ObjectsVerified      int                          `json:"objects_verified,omitempty"`
 }
 
 // ContextProgress exposes the actor-bound source state while its Proffer run is open.
