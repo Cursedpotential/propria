@@ -39,6 +39,7 @@ import type {
   ToolServerGroup,
 } from "@/lib/shared/types";
 import { cn } from "@/lib/utils";
+import { operationState, useOperationNotifications } from "@/hooks/use-operation-notifications";
 
 interface CatalogTool {
   serverKey: string;
@@ -46,7 +47,7 @@ interface CatalogTool {
   tool: McpTool;
 }
 
-const activeStatuses = new Set(["accepted", "scheduled", "running", "waiting"]);
+const activeStatuses = new Set(["accepted", "scheduled", "pending", "queued", "running", "waiting", "retrying"]);
 
 function errorMessage(error: unknown) {
   return error instanceof ApiError
@@ -84,6 +85,7 @@ export function AtomicTools({ embedded = false, initialSearch = "", requiredTool
   const [run, setRun] = useState<MonitoredActionRun | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  useOperationNotifications(run?.workflow_id, run?.run_id, run?.status, "Atomic operation", run?.error);
 
   function loadSurface() {
     void listTools()
@@ -134,6 +136,7 @@ export function AtomicTools({ embedded = false, initialSearch = "", requiredTool
       .filter(({ serverLabel, tool }) => !requiredToolTerm || `${serverLabel} ${tool.name} ${tool.description ?? ""}`.toLowerCase().includes(requiredToolTerm.toLowerCase())),
     [requiredToolTerm, servers],
   );
+  const serverErrors = servers.filter((server) => server.error);
   const visibleTools = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return tools;
@@ -208,6 +211,15 @@ export function AtomicTools({ embedded = false, initialSearch = "", requiredTool
         </div>
       )}
 
+      {serverErrors.length > 0 && (
+        <div className="border border-[#ead5a9] bg-[#fff4dd] px-4 py-3 text-sm text-[#684b18] dark:bg-[#43351f] dark:text-[#ffe0a6]" role="status">
+          <strong className="block">Tool catalog configuration</strong>
+          {serverErrors.map((server) => (
+            <p key={server.key} className="mt-1">{server.label}: {server.error}</p>
+          ))}
+        </div>
+      )}
+
       <div className="grid min-h-[670px] overflow-hidden border bg-card xl:grid-cols-[330px_minmax(460px,1fr)_390px]">
         <aside className="border-b xl:border-b-0 xl:border-r" aria-label="Atomic tool catalog">
           <div className="border-b p-4">
@@ -276,7 +288,7 @@ export function AtomicTools({ embedded = false, initialSearch = "", requiredTool
         </main>
 
         <aside className="bg-accent/20" aria-label="Monitored run">
-          <div className="flex items-center justify-between border-b bg-card px-4 py-4"><div><p className="platform-rule-title">Monitored run</p><p className="mt-1 text-xs text-muted-foreground">Status, waits, receipts, and output</p></div>{run && <span className={cn("border px-2 py-1 text-[10px] font-semibold uppercase", statusTone(run.status))}>{run.status}</span>}</div>
+          <div className="flex items-center justify-between border-b bg-card px-4 py-4"><div><p className="platform-rule-title">Monitored run</p><p className="mt-1 text-xs text-muted-foreground">Status, waits, receipts, and output</p></div>{run && <span role="status" className={cn("border px-2 py-1 text-[10px] font-semibold uppercase", statusTone(run.status))}>{operationState(run.status)}{operationState(run.status) !== run.status ? ` (${run.status})` : ""}</span>}</div>
           {!run ? <div className="p-6 text-sm leading-6 text-muted-foreground"><Clock3 className="mb-3 h-6 w-6" />A workflow identity appears only after the monitored-action service accepts the request. No placeholder run is created in the browser.</div> : (
             <div className="space-y-5 p-4">
               {runError && <p className="border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{runError}</p>}

@@ -69,10 +69,22 @@ ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 # Prove at build time that the baked model loads offline and classifies, so a bad image never reaches a run.
 RUN python -c "import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)')"
 
+# Byline: Codex · GPT-6 · 2026-10-11. Optional description retrieval reuses CPU torch.
+# Weights remain a pinned local deployment directory; no discovery model is downloaded at run time.
+COPY requirements-discovery.txt ./
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-discovery.txt
+
 # Activities call into the existing pipeline code, so the worker needs the
 # same application surface as agentos-api, not just an SDK stub.
 COPY server/ ./server/
 COPY scripts/ ./scripts/
 COPY sql/ ./sql/
+
+# Validate the bounded walk in this image's real dependency environment, with no live data/provider calls.
+# Inputs: exact focused unittest fixture and installed LangGraph/OpenAI/B2 libraries. Outputs: test receipt.
+# Effects: build-only in-memory tests; missing dependencies, skipped tests or assertion failures reject the image.
+# Byline: Codex · GPT-6 · 2026-10-11.
+COPY tests/unit/test_approved_walk.py ./tests/unit/test_approved_walk.py
+RUN python -c "import boto3, langgraph, openai, unittest; suite = unittest.defaultTestLoader.discover('tests/unit', pattern='test_approved_walk.py'); assert suite.countTestCases() >= 2, 'walk tests not discovered'; result = unittest.TextTestRunner(verbosity=2).run(suite); raise SystemExit(0 if result.wasSuccessful() and not result.skipped else 1)"
 
 CMD ["python", "-m", "server.temporal.worker"]

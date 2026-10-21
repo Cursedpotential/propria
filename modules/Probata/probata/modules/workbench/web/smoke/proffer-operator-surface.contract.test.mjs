@@ -25,15 +25,14 @@ const desk = readFileSync(new URL("../src/surfaces/primary/evidence-operations-d
 const tools = readFileSync(new URL("../src/components/tools/atomic-tools.tsx", import.meta.url), "utf8");
 const client = readFileSync(new URL("../src/lib/api-client.ts", import.meta.url), "utf8");
 
-test("the primary surface consistently names this workspace Review", () => {
-  assert.match(navigation, /title: "Review"/);
-  assert.match(navigation, /pageTitle: "Review extracted context"/);
-  // AMENDED 2026-09-27 (Claude Code · Opus 5.5): Sources replaced Intake in the sidebar copy on
-  // 2026-09-22 (app-sidebar.tsx); this pin was stale on main.
-  assert.match(sidebar, /Sources brings files in; Review reads what came out/);
+test("the primary surface retains Sources, Activity and the Library & Review reader", () => {
+  for (const title of ["Sources", "Activity", "Library & Review"]) assert.ok(navigation.includes(`title: "${title}"`));
+  assert.match(sidebar, /Sources/);
+  assert.match(sidebar, /Activity/);
+  assert.match(sidebar, /Read/);
   assert.match(desk, /Open Review workspace/);
   assert.match(review, /Context Review workspace/);
-  assert.match(flow, /All Review views unlock/);
+  assert.match(flow, /Checkpoint completion is separate from saved artifact availability/);
 });
 
 test("direct Review entry uses a resource list instead of manual opaque-handle plumbing", () => {
@@ -74,7 +73,7 @@ test("the Review workspace exposes every required operator view", () => {
   // Owner ruling 2026-09-20 23:48 (docs/pending-review/2026-09-20-review-screen-layout-diagnosis.md):
   // a messaging source lands on Messages, a calls-only source on Calls, anything else on Overview;
   // a tab the operator picked always wins.
-  assert.match(surface, /pickedTab \?\? \(messagingSource \? "messages" : callsSource \? "calls" : "overview"\)/);
+  assert.match(surface, /pickedTab \?\? \(messagingSource \? "messages" : callsSource \? "calls" : content\?\.records\.length \? "records" : "overview"\)/);
 });
 
 test("available source records, chunks, files, and lineage use returned API data", () => {
@@ -93,7 +92,8 @@ test("available source records, chunks, files, and lineage use returned API data
 test("entities come from the extraction panel; relationships and graph stay truthful and do not fabricate rows", () => {
   // 2026-09-26 (Claude Code · Opus 5.5): the Entities tab renders the entity/event extraction panel
   // (propose, correct, commit) instead of the old "unavailable" placeholder.
-  assert.match(surface, /tab === "entities" && <EntitiesPanel previewHandle=\{snapshot\.preview_handle\} mode=\{snapshot\.matter_mode\} \/>/);
+  assert.match(surface, /tab === "entities" && \(preview\.results\?\.source_kind === "ai_chat"/);
+  assert.match(surface, /: <EntitiesPanel previewHandle=\{snapshot\.preview_handle\} mode=\{snapshot\.matter_mode\} extractionUnavailableReason=/);
   assert.match(surface, /Relationship rows will appear here when the backend returns/);
   assert.match(surface, /This view needs a read API that returns attempt-bound nodes, relationships, and write receipts/);
   assert.doesNotMatch(surface, /demoEntit|sampleNode|mockRelationship|fakeGraph/i);

@@ -34,7 +34,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
-import io
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -45,12 +44,23 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-from PIL import Image
 
+from .image_decode import NATIVE_PROVIDER_EXTENSIONS, jpeg_derivative, open_image
 from .image_embedders import SINGLE_DIMENSIONS
 from .image_facts import read_image_facts
 from .image_kind import KIND_PHOTO, KIND_SCAN, KIND_SCREENSHOT, classify_image
 from .image_ocr import DEFAULT_ENGINE, read_text
+from .image_screenshot_classifier import CHAIN_MODEL as SCREENSHOT_CHAIN_MODEL
+from .image_screenshot_classifier import CHAIN_PROVIDER as SCREENSHOT_CHAIN_PROVIDER
+from .image_screenshot_classifier import DECISIONS_MODEL as SCREENSHOT_DECISIONS_MODEL
+from .image_screenshot_classifier import MODEL as SCREENSHOT_NIM_MODEL
+from .image_screenshot_classifier import (
+    cached_classification,
+    classifier_version,
+    load_reference_bundle,
+)
+from .image_screenshot_classifier import classify as classify_screenshot
+from .image_screenshot_classifier import unknown as unknown_screenshot
 from .image_slice import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_FILE_BYTES,
@@ -60,6 +70,7 @@ from .image_slice import (
     item_path,
     lake,
     load_slice,
+    parse_image_allowlist,
     published_pdf_pages,
     quarantine_spool,
     spool_root,
@@ -126,7 +137,12 @@ class ImageStageSettings:
     (CLIP, when on, is a second opinion); ``clip_first`` gives photos CLIP only, as the free first
     pass, and keeps the
     hosted slots for screenshots and scans (a shortlisted photo is promoted later with
-    ``image_promote``)."""
+    ``image_promote``). ``INTAKE_IMAGES_ALLOWED_PREFIXES_JSON`` is a persistent JSON array of
+    exact provider, bucket and relative folder path_prefix entries; automatic fetch requires it.
+    An explicit exact locator proof can run without that persistent setting. The optional hosted
+    screenshot classifier requires ``INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST`` to point to
+    two hash-checked derived examples inside this image output lake; missing references fail
+    closed before any provider request."""
 
     enabled: bool
     weaviate_url: str
@@ -146,6 +162,12 @@ class ImageStageSettings:
     pdf_dpi: int
     clip: bool
     inflight: int
+    allowed_prefixes: tuple[dict[str, str], ...] = ()
+    screenshot_classifier_enabled: bool = False
+    screenshot_classifier_max_calls: int = 5
+    screenshot_reference_manifest: str = ""
+    screenshot_classifier_provider: str = "nvidia-nim"
+    screenshot_classifier_model: str = ""
 
     @classmethod
     def from_env(cls) -> ImageStageSettings:
@@ -178,6 +200,14 @@ class ImageStageSettings:
             pdf_dpi=int(env.get("INTAKE_IMAGES_PDF_DPI", "150")),
             clip=env.get("INTAKE_IMAGES_CLIP", "0").strip() == "1",
             inflight=int(env.get("INTAKE_IMAGES_MAX_INFLIGHT", "4")),
+            allowed_prefixes=parse_image_allowlist(
+                env.get("INTAKE_IMAGES_ALLOWED_PREFIXES_JSON", "")
+            ),
+            screenshot_classifier_enabled=env.get("INTAKE_IMAGES_SCREENSHOT_CLASSIFIER", "off").strip().casefold() == "on",
+            screenshot_classifier_max_calls=int(env.get("INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS", "5")),
+            screenshot_reference_manifest=env.get("INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST", "").strip(),
+            screenshot_classifier_provider=env.get("INTAKE_IMAGES_SCREENSHOT_PROVIDER", "nvidia-nim").strip(),
+            screenshot_classifier_model=env.get("INTAKE_IMAGES_SCREENSHOT_MODEL", "").strip(),
         )
 
     def validate(self) -> None:
@@ -213,6 +243,16 @@ class ImageStageSettings:
             < 1
         ):
             raise ValueError("INTAKE_IMAGES_* limits must be positive")
+        if not 1 <= self.screenshot_classifier_max_calls <= 5:
+            raise ValueError("INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS must be 1..5")
+        model = self.screenshot_classifier_model or (
+            SCREENSHOT_CHAIN_MODEL
+            if self.screenshot_classifier_provider == SCREENSHOT_CHAIN_PROVIDER
+            else SCREENSHOT_DECISIONS_MODEL
+            if self.screenshot_classifier_provider == "openrouter-decisions"
+            else SCREENSHOT_NIM_MODEL
+        )
+        classifier_version(self.screenshot_classifier_provider, model)
 
     def slot_applies(self, slot: str, kind: str) -> bool:
         """Does ``slot`` embed an image of this kind? The one place the policy and the photo tier
@@ -260,6 +300,13 @@ FACTS_SCHEMA = pa.schema(
         ("kind", pa.string()),
         ("kind_basis", pa.string()),
         ("notes", pa.string()),
+        ("screenshot_decision", pa.string()),
+        ("screenshot_app", pa.string()),
+        ("screenshot_app_confidence", pa.int32()),
+        ("screenshot_app_basis", pa.string()),
+        ("screenshot_classifier_version", pa.string()),
+        ("screenshot_classifier_provider", pa.string()),
+        ("screenshot_classifier_status", pa.string()),
     ]
 )
 
@@ -274,7 +321,7 @@ def _facts_for(path: Path, item: ImageItem) -> dict[str, Any]:
     with path.open("rb") as source:
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
-    with Image.open(path) as image:
+    with open_image(path) as image:
         width, height, fmt = image.width, image.height, image.format or ""
     facts = read_image_facts(path, item.name, takeout_sidecar_json=None, ocr=False, max_ocr_chars=0)
     kind = classify_image(
@@ -306,8 +353,48 @@ def _facts_for(path: Path, item: ImageItem) -> dict[str, Any]:
     }
 
 
+def _heuristic_screenshot(row: dict[str, Any]) -> dict[str, Any]:
+    """Record what strong metadata rules establish while leaving visual app identity unknown.
+
+    Inputs: legacy facts row. Output: flat classifier fields. Side effects: none. Pick this when
+    hosted recognition is disabled; PNG format and screen geometry alone stay unknown.
+    """
+    basis = row.get("kind_basis", "")
+    result = unknown_screenshot("heuristic", basis)
+    result["screenshot_classifier_provider"] = "metadata"
+    if basis == "name_hint":
+        result["screenshot_decision"] = "yes"
+    elif basis in {"camera_exif", "pdf_page"}:
+        result["screenshot_decision"] = "no"
+    return result
+
+
+def _merge_screenshot(row: dict[str, Any], result: dict[str, Any]) -> None:
+    """Merge a validated classifier proposal into one facts row without changing provenance.
+
+    Inputs: mutable facts row and flat proposal. Output: none. Side effects: row mutation only.
+    Pick this after a model or metadata decision, before embedding policy reads image kind.
+    """
+    row.update({key: value for key, value in result.items() if not key.startswith("_")})
+    if (
+        result["screenshot_classifier_provider"]
+        in {"nvidia-nim", "openrouter-decisions", SCREENSHOT_CHAIN_PROVIDER}
+        and result["screenshot_classifier_status"] == "model_ok"
+    ):
+        if result["screenshot_decision"] == "yes":
+            row["kind"] = KIND_SCREENSHOT
+            row["kind_basis"] = "vision_model"
+        elif result["screenshot_decision"] == "no" and row["kind"] != KIND_SCAN:
+            row["kind"] = KIND_PHOTO
+            row["kind_basis"] = "vision_model"
+
+
 async def run_facts(
-    output_dir: Path, spool_dir: Path | None, sl: Slice, *, beat: Beat | None = None
+    output_dir: Path, spool_dir: Path | None, sl: Slice, *,
+    settings: ImageStageSettings | None = None,
+    classifier_key: str = "",
+    classifier_client: Any = None,
+    beat: Beat | None = None,
 ) -> dict[str, Any]:
     """Read the facts of every image in the slice and classify it as screenshot, photo or scan.
 
@@ -318,10 +405,13 @@ async def run_facts(
     PDF page hashes identify rendered PNG bytes; the catalog SHA1 continues to identify the PDF
     original. Legacy facts without this digest are regenerated from the retained files. An
     unreadable image gets a row with kind ``photo``, basis ``unreadable`` and a note, so later units
-    can skip it. Pick this before OCR and embedding to establish image facts and byte provenance.
+    can skip it. Optional screenshot recognition reads two checked references for a model-only
+    canvas; OCR and embeddings still receive the original fetched image. Pick this before OCR and
+    embedding to establish image facts and byte provenance.
     """
     out = table_path(output_dir, "facts", sl.slice_id)
-    if out.is_file() and "content_sha256" in pq.read_schema(out).names:
+    existing = out.is_file() and "content_sha256" in pq.read_schema(out).names
+    if existing:
         rows = list(_read_rows(out).values())
     else:
         rows = []
@@ -351,6 +441,91 @@ async def run_facts(
                 )
             if beat is not None and n % 10 == 0:
                 beat(f"facts {n + 1}/{len(sl.items)}")
+    by_identity = {row["identity"]: row for row in rows}
+    enabled = bool(settings and settings.screenshot_classifier_enabled)
+    provider = getattr(settings, "screenshot_classifier_provider", "nvidia-nim")
+    configured_model = getattr(settings, "screenshot_classifier_model", "")
+    model = configured_model or (
+        SCREENSHOT_CHAIN_MODEL if provider == SCREENSHOT_CHAIN_PROVIDER
+        else SCREENSHOT_DECISIONS_MODEL if provider == "openrouter-decisions"
+        else SCREENSHOT_NIM_MODEL
+    )
+    version = classifier_version(provider, model)
+    bundle = None
+    if enabled and getattr(settings, "screenshot_reference_manifest", ""):
+        try:
+            bundle = await asyncio.to_thread(
+                load_reference_bundle,
+                Path(settings.screenshot_reference_manifest),
+                output_dir,
+                provider=provider,
+                model=model,
+            )
+        except (OSError, ValueError, TypeError):
+            bundle = None
+    calls = 0
+    requests = 0
+    cache_hits = 0
+    usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    billed_cost_usd = 0.0
+    formats: dict[str, int] = {}
+    finish_reasons: dict[str, int] = {}
+    changed = not existing
+    for item_index, item in enumerate(sl.items):
+        row = by_identity.get(item.identity)
+        if row is None:
+            continue
+        if not enabled:
+            if "screenshot_decision" not in row:
+                _merge_screenshot(row, _heuristic_screenshot(row))
+                changed = True
+            continue
+        if bundle is not None and row.get("screenshot_classifier_version") == bundle.version and row.get("screenshot_classifier_status") in {"model_ok", "model_unknown"}:
+            continue
+        if item.page:
+            _merge_screenshot(row, _heuristic_screenshot(row))
+        elif not row.get("content_sha256"):
+            _merge_screenshot(row, unknown_screenshot("unreadable", version=version, provider=provider))
+        elif bundle is None:
+            _merge_screenshot(row, unknown_screenshot("reference_unavailable", version=version, provider=provider))
+        else:
+            result = cached_classification(
+                output_dir, row["content_sha256"], version=bundle.version
+            )
+            if result is None:
+                path = item_path(output_dir, spool_dir, sl.slice_id, item)
+                if path.is_file() and classifier_client is not None:
+                    result = await classify_screenshot(
+                        path, row["content_sha256"], output_dir, classifier_key,
+                        classifier_client, bundle,
+                        request_budget=max(
+                            0, (settings.screenshot_classifier_max_calls if settings else 5) - calls
+                        ),
+                    )
+                    calls += result.get("_request_count", int(bool(result.get("_request_made"))))
+                elif not path.is_file() or classifier_client is None:
+                    unavailable = unknown_screenshot(
+                        "source_unavailable", version=version, provider=provider
+                    )
+                    _merge_screenshot(row, unavailable)
+            if result is not None:
+                requests += result.get("_request_count", int(bool(result.get("_request_made"))))
+                cache_hits += int(bool(result.get("_cache_hit")))
+                for field in usage:
+                    usage[field] += result.get("_usage", {}).get(field, 0)
+                billed_cost_usd += result.get("_billed_cost_usd", 0.0)
+                diagnostic = result.get("_diagnostic", {})
+                if diagnostic.get("content_format"):
+                    fmt = diagnostic["content_format"]
+                    formats[fmt] = formats.get(fmt, 0) + 1
+                if diagnostic.get("finish_reason"):
+                    finish = diagnostic["finish_reason"]
+                    finish_reasons[finish] = finish_reasons.get(finish, 0) + 1
+                _merge_screenshot(row, result)
+        changed = True
+        if beat is not None:
+            beat(f"classified {item_index + 1}/{len(sl.items)}")
+    if changed:
         _write_table(out, pa.Table.from_pylist(rows, schema=FACTS_SCHEMA))
     kinds: dict[str, int] = {}
     for row in rows:
@@ -361,6 +536,15 @@ async def run_facts(
         "kinds": kinds,
         "with_original_time": sum(1 for r in rows if r["original_time"]),
         "unreadable": sum(1 for r in rows if r["kind_basis"] == "unreadable"),
+        "screenshot_classifier_budget_units": calls,
+        "screenshot_classifier_requests": requests,
+        "screenshot_classifier_cache_hits": cache_hits,
+        "screenshot_classifier_usage": usage,
+        "screenshot_classifier_billed_cost_usd": round(billed_cost_usd, 9),
+        "screenshot_reference_version": bundle.version if bundle is not None else "",
+        "screenshot_classifier_content_formats": formats,
+        "screenshot_classifier_finish_reasons": finish_reasons,
+        "screenshot_classifier_statuses": {status: sum(1 for r in rows if r.get("screenshot_classifier_status") == status) for status in sorted({r.get("screenshot_classifier_status", "") for r in rows})},
     }
 
 
@@ -442,36 +626,33 @@ async def run_ocr(
 
 # -------------------------------------------------- embed
 
-_NATIVE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
-
 
 def prepare_for_embedding(path: Path) -> tuple[bytes, str]:
-    """The bytes and extension to send to a hosted embedder: the original when it is small and a
-    common format,
-    otherwise a downscaled (long edge 2048) JPEG. Decoding is lazy and bounded; one image is in
-    memory at a time."""
+    """Provide original native bytes or a bounded JPEG for a hosted embedder.
+
+    Inputs: retained image path. Output: provider bytes and matching extension. Side effects:
+    reads and sometimes decodes the image. Pick this for hosted image slots; source hashes and
+    facts are always computed separately from the unchanged original.
+    """
     size = path.stat().st_size
     ext = path.suffix.casefold()
-    with Image.open(path) as image:
-        if ext in _NATIVE_EXT and size <= MAX_EMBED_BYTES and max(image.size) <= MAX_EMBED_EDGE:
+    with open_image(path) as image:
+        if (
+            ext in NATIVE_PROVIDER_EXTENSIONS
+            and size <= MAX_EMBED_BYTES
+            and max(image.size) <= MAX_EMBED_EDGE
+        ):
             return path.read_bytes(), ext
-        image.seek(0)
-        converted = image.convert("RGB")
-        converted.thumbnail((MAX_EMBED_EDGE, MAX_EMBED_EDGE))
-        buffer = io.BytesIO()
-        converted.save(buffer, format="JPEG", quality=90)
-        return buffer.getvalue(), ".jpg"
+    return jpeg_derivative(path, edge=MAX_EMBED_EDGE), ".jpg"
 
 
 def thumbnail_b64(path: Path, edge: int = THUMB_EDGE) -> str:
-    """A base64 JPEG of at most ``edge`` pixels on the long side: the blob Weaviate's CLIP module
-    vectorizes."""
-    with Image.open(path) as image:
-        small = image.convert("RGB")
-        small.thumbnail((edge, edge))
-        buffer = io.BytesIO()
-        small.save(buffer, format="JPEG", quality=85)
-    return base64.b64encode(buffer.getvalue()).decode()
+    """Encode a bounded, oriented JPEG thumbnail for Weaviate's CLIP blob.
+
+    Inputs: retained image path and long-edge cap. Output: base64 JPEG. Side effects: image
+    decode only. Pick this when CLIP needs the thumbnail, including for HEIC/HEIF originals.
+    """
+    return base64.b64encode(jpeg_derivative(path, edge=edge, quality=85)).decode()
 
 
 def _vector_schema(slot: str) -> pa.Schema:
@@ -588,6 +769,8 @@ LEDGER_SCHEMA = pa.schema(
         ("slice_id", pa.string()),
         ("run_id", pa.string()),
         ("published_at", pa.timestamp("us", tz="UTC")),
+        ("screenshot_classifier_version", pa.string()),
+        ("screenshot_classifier_status", pa.string()),
     ]
 )
 
@@ -629,6 +812,13 @@ def build_properties(
         "software": facts["software"],
         "gps": facts["gps"],
         "is_screenshot": kind == KIND_SCREENSHOT,
+        "screenshot_decision": facts.get("screenshot_decision", "unknown"),
+        "screenshot_app": facts.get("screenshot_app", "unknown"),
+        "screenshot_app_confidence": facts.get("screenshot_app_confidence", 0),
+        "screenshot_app_basis": facts.get("screenshot_app_basis", ""),
+        "screenshot_classifier_version": facts.get("screenshot_classifier_version", ""),
+        "screenshot_classifier_provider": facts.get("screenshot_classifier_provider", ""),
+        "screenshot_classifier_status": facts.get("screenshot_classifier_status", ""),
         "ocr_text": (ocr or {}).get("ocr_text", ""),
         "embed_single_model": models.get(SLOT_SINGLE, ""),
         "embed_multi_model": models.get(SLOT_MAXSIM, ""),
@@ -681,8 +871,37 @@ async def run_publish(
     Weaviate's CLIP module to vectorize, and a photo in the ``clip_first`` tier needs nothing
     else."""
     ledger_path = table_path(output_dir, "published", sl.slice_id)
+    patched = 0
     if ledger_path.is_file():
         rows = list(_read_rows(ledger_path).values())
+        facts = _read_rows(table_path(output_dir, "facts", sl.slice_id))
+        for row in rows:
+            f = facts.get(row["identity"])
+            if not row.get("object_id") or f is None:
+                continue
+            version = f.get("screenshot_classifier_version", "")
+            if not version or (row.get("screenshot_classifier_version") == version and row.get("screenshot_classifier_status") == f.get("screenshot_classifier_status")):
+                continue
+            if not hasattr(writer, "patch_classification"):
+                continue
+            kind = f["kind"]
+            await writer.patch_classification(row["object_id"], {
+                "is_screenshot": kind == KIND_SCREENSHOT,
+                "image_kind": kind,
+                "image_kind_basis": f["kind_basis"],
+                "screenshot_decision": f.get("screenshot_decision", "unknown"),
+                "screenshot_app": f.get("screenshot_app", "unknown"),
+                "screenshot_app_confidence": f.get("screenshot_app_confidence", 0),
+                "screenshot_app_basis": f.get("screenshot_app_basis", ""),
+                "screenshot_classifier_version": version,
+                "screenshot_classifier_provider": f.get("screenshot_classifier_provider", ""),
+                "screenshot_classifier_status": f.get("screenshot_classifier_status", ""),
+            })
+            row["screenshot_classifier_version"] = version
+            row["screenshot_classifier_status"] = f.get("screenshot_classifier_status", "")
+            patched += 1
+        if patched:
+            _write_table(ledger_path, pa.Table.from_pylist(rows, schema=LEDGER_SCHEMA))
     else:
         facts = _read_rows(table_path(output_dir, "facts", sl.slice_id))
         ocr = _read_rows(table_path(output_dir, "ocr", sl.slice_id))
@@ -767,6 +986,8 @@ async def run_publish(
                     now,
                 )
             )
+            rows[-1]["screenshot_classifier_version"] = f.get("screenshot_classifier_version", "")
+            rows[-1]["screenshot_classifier_status"] = f.get("screenshot_classifier_status", "")
             if item.page:
                 pdf_sources[item.identity.split("#", 1)[0]] = object_id
             if beat is not None and n % 10 == 0:
@@ -818,6 +1039,7 @@ async def run_publish(
         "quarantined_files": retained["files"],
         "quarantined_bytes": retained["bytes"],
         "collection": getattr(writer, "collection", ""),
+        "classification_patched": patched,
     }
 
 
@@ -832,6 +1054,8 @@ def _ledger(
         "slice_id": sl.slice_id,
         "run_id": run_id,
         "published_at": now,
+        "screenshot_classifier_version": "",
+        "screenshot_classifier_status": "",
     }
 
 

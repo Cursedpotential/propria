@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-21",
+  "unit": "U03",
+  "base_commit": "7d9727a46b3ece1f3dbee31991f3942f636eb042",
+  "branch": "codex/wb-ai-master-20261020",
+  "worktree": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-ai-master-20261020",
+  "scope": "Portable cold-reader and supplied-observation comparator only",
+  "tests": {
+    "passed": 25,
+    "failed": 0,
+    "seconds": 1.648,
+    "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+    "jsonschema": "4.26.0",
+    "fixture_run": "modules/Probata/probata/.local/u03-verification/9455fae48f314e53b3d18c7da0ea1d7c",
+    "fresh_process_reopen": true,
+    "native_decoder_consolidation_tested": false,
+    "live_storage_tested": false
+  },
+  "lint": "passed",
+  "files": {
+    "modules/Probata/probata/server/analysis/portable_master/__init__.py": "7eb639c74c5e1bea170b08917337109e0f9dbf7f2a671e2019d28321aad0d9cc",
+    "modules/Probata/probata/server/analysis/portable_master/schema.json": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "modules/Probata/probata/server/analysis/portable_master/validation.py": "b85b77415c089d666767932fbe724f49d9fa922a8b45479f62626541c339a39b",
+    "modules/Probata/probata/server/analysis/portable_master/reopen.py": "55eb7aff220e45c5d2bb8251223b04406cb8e603442d272ba0e95c3e5dc21f70",
+    "modules/Probata/probata/tests/test_portable_master_reopen.py": "9d5ea25a8db7feea1574490d342f2dfbf38603c18283431c35644ac395f1f315"
+  },
+  "integrated": false,
+  "deployed": false,
+  "indexed": false,
+  "owner_accepted": false,
+  "quarantine_authorized": false,
+  "source_mutations": false
+}

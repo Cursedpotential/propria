@@ -1,3 +1,4 @@
+// Byline: Codex · GPT-5 · 2026-10-05 (single-case operating contract)
 // Byline: Claude Code · Opus 5 · 2026-09-21
 //
 // The batch-by-folder HTTP surface (owner 2026-09-20 23:52: "it gets batched
@@ -28,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/proffer"
 )
@@ -54,14 +56,16 @@ func (h *PreviewHTTPHandler) UseBatchWorkflow(client BatchWorkflowClient) error 
 }
 
 type batchStartRequest struct {
-	BatchID          string `json:"batch_id"`
-	MatterID         string `json:"matter_id"`
-	CourtCaseID      string `json:"court_case_id"`
-	FolderRef        string `json:"folder_ref"`
-	DeclaredFormat   string `json:"declared_format"`
-	ParserOptionsRef string `json:"parser_options_ref"`
-	SourceContextRef string `json:"source_context_ref"`
-	MaxInFlight      int    `json:"max_in_flight"`
+	OperatingMode    string   `json:"operating_mode"`
+	BatchID          string   `json:"batch_id"`
+	MatterID         string   `json:"matter_id"`
+	CourtCaseID      string   `json:"court_case_id"`
+	FolderRef        string   `json:"folder_ref"`
+	DeclaredFormat   string   `json:"declared_format"`
+	ParserOptionsRef string   `json:"parser_options_ref"`
+	SourceContextRef string   `json:"source_context_ref"`
+	MaxInFlight      int      `json:"max_in_flight"`
+	UnitRoots        []string `json:"unit_roots,omitempty"`
 	// Explicit D04 identity, passed to every item's run. Byline: Claude Code · Opus 5.5 · 2026-10-01
 	OwnerPersonID       string `json:"owner_person_id"`
 	PerspectivePersonID string `json:"perspective_person_id"`
@@ -71,7 +75,9 @@ type batchStartRequest struct {
 	AutoApproval string `json:"auto_approval"`
 }
 
-// startBatch validates the folder and starts one batch workflow.
+// startBatch validates a non-AI folder declaration and starts one legacy batch workflow.
+// Inputs: authorized folder, case, mode and declared format. Outputs: batch identifiers or refusal.
+// Effects: batch start on admission only; choose native context sources for recognized AI exports.
 func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) {
 	if h.batch == nil {
 		previewError(w, http.StatusServiceUnavailable, errors.New("batch import is not configured on this service"))
@@ -87,8 +93,25 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 		previewError(w, http.StatusBadRequest, errors.New("start-batch request is incomplete"))
 		return
 	}
+	if nativeAIFormat(req.DeclaredFormat) {
+		previewError(w, http.StatusConflict, errors.New("AI chat processing uses the native context source route (/reference-import/context/sources); no legacy batch workflow was created"))
+		return
+	}
 	if !batchIDPattern.MatchString(req.BatchID) {
 		previewError(w, http.StatusBadRequest, errors.New("batch_id must be 32-128 URL-safe characters"))
+		return
+	}
+	mode, err := caseidentity.ParseMode(req.OperatingMode)
+	if err != nil {
+		previewError(w, http.StatusUnprocessableEntity, err)
+		return
+	}
+	if err := caseidentity.RequireCanonicalWrite(mode); err != nil {
+		previewError(w, http.StatusConflict, err)
+		return
+	}
+	if !caseidentity.AdmittedIdentity(req.MatterID, req.CourtCaseID) {
+		previewError(w, http.StatusUnprocessableEntity, errors.New("batch must use the approved case identity"))
 		return
 	}
 	if _, err := uuid.Parse(req.MatterID); err != nil {
@@ -107,6 +130,17 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		previewError(w, http.StatusUnprocessableEntity, err)
 		return
+	}
+	unitRoots, err := proffer.CanonicalBatchUnitRoots(scheme, bucket, prefix, req.UnitRoots)
+	if err != nil {
+		previewError(w, http.StatusUnprocessableEntity, err)
+		return
+	}
+	for _, root := range unitRoots {
+		if _, _, _, err := validateAuthorizedFolderRef(root); err != nil {
+			previewError(w, http.StatusUnprocessableEntity, err)
+			return
+		}
 	}
 	if req.SourceContextRef != "" {
 		if _, err := uuid.Parse(req.SourceContextRef); err != nil {
@@ -131,8 +165,10 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 		maxInFlight = batchMaxInFlightFromEnv(os.Getenv("PROFFER_BATCH_MAX_IN_FLIGHT"))
 	}
 	in := proffer.BatchInput{
-		BatchID: req.BatchID, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID,
+		OperatingMode: string(mode),
+		BatchID:       req.BatchID, MatterID: req.MatterID, CourtCaseID: req.CourtCaseID,
 		Scheme: scheme, Bucket: bucket, Prefix: prefix,
+		UnitRoots:      unitRoots,
 		DeclaredFormat: req.DeclaredFormat, ParserOptionsRef: proffer.Ref(req.ParserOptionsRef),
 		SourceContextRef: proffer.Ref(req.SourceContextRef), MaxInFlight: maxInFlight,
 		OwnerPersonID: strings.TrimSpace(req.OwnerPersonID), PerspectivePersonID: strings.TrimSpace(req.PerspectivePersonID),

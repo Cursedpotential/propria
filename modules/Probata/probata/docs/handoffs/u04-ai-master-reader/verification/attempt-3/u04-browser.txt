@@ -1,0 +1,32 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   {
++     id: 'listitem',
++     nodes: [
++       [
++         '.space-y-1 > li'
++       ]
++     ]
++   }
++ ]
+- []
+
+    at file:///home/kasm-user/wb-u04-reader-20261021/smoke/ai-master-reader.browser.mjs:198:12
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    { id: 'listitem', nodes: [ [ '.space-y-1 > li' ] ] }
+  ],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.3

@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "base_url": "https://mcp.mitechconsult.com",
+  "auth_server_id": "320572d2bdd440f3ac61c8b64418d7b3",
+  "oauth": {
+    "authorization_servers": [
+      "https://auth.int.mitechconsult.com/application/o/propria-gateway/"
+    ],
+    "client_id": "3Ag5NHvDHdGfDPbERK-YnMKPUrhuwCTYS_WcqKbW3Xc",
+    "scopes_supported": [
+      "openid",
+      "profile",
+      "email",
+      "offline_access"
+    ]
+  },
+  "domains": {
+    "n8n": {
+      "name": "n8n workflows and automation",
+      "server_id": "c961807d29e24cd790987ff05d940e7c",
+      "path": "/n8n/mcp",
+      "native_count": 54,
+      "resource_root": "n8n",
+      "availability": "registered"
+    },
+    "docstore": {
+      "name": "Governed documentation, decisions and records",
+      "server_id": "87cc9de6ea614d6b9bb816061be4c172",
+      "path": "/docstore/mcp",
+      "native_count": 59,
+      "resource_root": "docstore",
+      "availability": "registered",
+      "tool_exposure": "full-native",
+      "priority": "vip",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available.",
+      "upstream_entry_tools": 5,
+      "operation_count": 58
+    },
+    "storage": {
+      "name": "Native database and file-store operations",
+      "server_id": "6410561ee8f2419abace082a972be3a4",
+      "path": "/storage/mcp",
+      "native_count": 28,
+      "resource_root": "storage",
+      "availability": "registered"
+    },
+    "platform": {
+      "name": "Propria platform and case tools",
+      "server_id": "dceeccf982dc45c39a5cd6fae8dc5dc7",
+      "path": "/platform/mcp",
+      "native_count": 44,
+      "resource_root": "platform",
+      "availability": "registered",
+      "presentation_filter": {
+        "enabled": true,
+        "exclude_prefixes": [
+          "family-court-"
+        ],
+        "activation_requires": "Authenticated court route resource/prompt and tool readback"
+      }
+    },
+    "court": {
+      "name": "Family Court",
+      "server_id": "0b85f64905be468ba477d75cb2a80323",
+      "path": "/court/mcp",
+      "native_count": 31,
+      "native_resources": 10,
+      "native_prompts": 2,
+      "resource_root": "family-library",
+      "availability": "registered",
+      "mobile_url": "https://family-court.tilapia-skilift.ts.net/",
+      "public_url": "https://family-court.int.mitechconsult.com/",
+      "native_resources_enabled": true,
+      "native_prompts_enabled": true,
+      "tool_exposure": "full-native",
+      "priority": "vip",
+      "description": "Family Court Toolkit: the existing hosted mobile court companion, complete native tools, skills, commands, resources and prompts, using the same case data and references."
+    },
+    "think": {
+      "name": "Individual Think methods, workflows and router",
+      "server_id": "0b1f3fa3a6604cc39189b852e6ef313f",
+      "path": "/think/mcp",
+      "native_count": 0,
+      "resource_root": "think",
+      "availability": "local-methodology"
+    },
+    "search": {
+      "name": "Federated search and recall",
+      "server_id": "5ed4b88921104386876ffbb3ba8fc326",
+      "path": "/search/mcp",
+      "native_count": 19,
+      "resource_root": "search",
+      "availability": "registered",
+      "tool_exposure": "full-native",
+      "priority": "vip",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes."
+    },
+    "admin": {
+      "name": "Platform administration and infrastructure",
+      "server_id": "84e9d0ed3b414858bd7336f7c89c5772",
+      "path": "/admin/mcp",
+      "native_count": 43,
+      "resource_root": "admin",
+      "availability": "registered",
+      "description": "Coolify and Docker administration with Tailscale connectivity context: discover hosted apps, servers, services, deployments, health, logs and guarded changes.",
+      "services": [
+        {
+          "name": "Coolify",
+          "access": "native administration tools"
+        },
+        {
+          "name": "Docker",
+          "access": "applications and services managed through Coolify"
+        },
+        {
+          "name": "Tailscale",
+          "access": "host and service connectivity context; direct Tailscale API controls are not registered"
+        }
+      ],
+      "keywords": [
+        "admin",
+        "infrastructure",
+        "Coolify",
+        "Docker",
+        "Tailscale",
+        "tailnet",
+        "applications",
+        "servers",
+        "services",
+        "deployments",
+        "health",
+        "logs"
+      ],
+      "managed_applications": [
+        "authentik",
+        "casebible-pg",
+        "coolify-mcp",
+        "data-neo4j",
+        "data-pg-files",
+        "data-weaviate-native-v1",
+        "devbox",
+        "exec-contextforge",
+        "exec-gateway",
+        "exec-sandbox",
+        "exec-tier",
+        "family-court-console",
+        "fileflows",
+        "infisical",
+        "intake-engine",
+        "legal-workspace",
+        "librechat",
+        "librechat-app-migration-20261015",
+        "librechat-mongo",
+        "librechat-mongo-migration-20261015",
+        "llm-probe",
+        "llm-probe-ui",
+        "memsearch-mcp",
+        "memsearch-milvus",
+        "metabase",
+        "octopoda",
+        "opencode-server",
+        "openlist",
+        "parser-activity-runtime",
+        "portkey",
+        "probata-tool-runtime",
+        "proffer-starter",
+        "proffer-starter-trial",
+        "proffer-worker",
+        "proffer-worker-trial",
+        "propria-docstore",
+        "propria-portal",
+        "propria-portal-trial",
+        "propria-tool-runner",
+        "retired-2026-10-02-exec-desktop",
+        "superindex",
+        "surreal-case",
+        "surreal-docs",
+        "temporal-stack",
+        "temporal-worker",
+        "temporal-worker-trial",
+        "tool-gateway",
+        "trial-coolify-mcp",
+        "trial-data-pg",
+        "trial-data-pg-v2",
+        "trial-propria-docstore",
+        "trial-surreal-docs",
+        "workbench",
+        "workbench-trial"
+      ]
+    }
+  }
+}

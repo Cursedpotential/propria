@@ -589,3 +589,27 @@ its end), `docs/handoffs/HANDOFF-2026-09-09-current-state.md` (replaces the prio
 forward work), and a staleness inventory under `docs/reviews/`. Existing files were not deleted;
 the owner removes them. Another session's staged set (`.review_hold/`, `.agents/blueprint/`) was
 left untouched; nothing was committed from this lane.
+
+## 2026-10-18 — Portkey/LibreChat model exposure and portal investigation
+
+> _Byline: ChatGPT · GPT-6 Astra · 2026-10-18; implementation by ChatGPT · GPT-6.1-Sol._
+
+The owner reported one `platform-chat` choice despite imported provider keys,
+four Gemini accounts, NVIDIA, and expected Claude/OpenCode routes; the Portkey
+portal destination also lacked the expected UI. Source confirms one fixed
+automatic route and a stateless gateway. The Claude listener remains explicitly
+reserved/unbuilt in the inspected deployment source.
+
+This lane owns only the LibreChat startup catalog generator/wrapper, its image
+and deployment comments, targeted tests, and the indexed
+[investigation record](handoffs/HANDOFF-2026-10-18-portkey-librechat-model-exposure.md).
+The repair derives separate manual account catalogs from existing materialized
+credentials and preserves the original automatic endpoint and MCP wiring.
+
+**Validation boundary:** source implementation and synthetic checks are not a
+deployment receipt. Desktop Commander reports `Cursed-WS` offline and advertised
+Propria infrastructure/memory tools return `Tool not found`. Public HTTP checks
+reach Authentik; authenticated UI, actual runtime credentials, model generations,
+and current mounted portal links remain unverified. No live service was changed.
+The historical public portal receipt was not edited. The unrelated
+`docs/reference/TWELVELABS-TOOLS.md` working-copy change remains outside this lane.

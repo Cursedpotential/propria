@@ -15,12 +15,13 @@ const view = read("../src/components/conversations/extractions-view.tsx");
 const hooks = read("../src/hooks/use-conversation-actions.ts");
 const list = read("../src/components/sbv/conversation-list.tsx");
 
-test("both starts post with an Idempotency-Key; every other call is a GET", () => {
+test("starts carry an Idempotency-Key and selection preflight is a read-only POST", () => {
   assert.match(client, /"Idempotency-Key": key/);
   assert.match(client, /\/api\/imported\/threads\/extract/);
   assert.match(client, /\/api\/imported\/threads\/send-to-surreal/);
   const posts = client.match(/method: "POST"/g) ?? [];
-  assert.equal(posts.length, 1, "one shared POST helper");
+  assert.equal(posts.length, 2, "one mutation helper and one bounded read-only selection preflight");
+  assert.match(client, /extraction-preflight/);
   assert.match(client, /extractions: \(threadId: string, signal\?: AbortSignal\) =>\s+request<ThreadExtractions>/);
   assert.match(hooks, /newIdempotencyKey\("extract"\)/);
   assert.match(hooks, /newIdempotencyKey\("send"\)/);
@@ -77,12 +78,13 @@ test("mobile: threads are checkable, and a conversation has Extractions, Extract
   assert.match(actions, /className="h-11/, "44px+ tap targets");
 });
 
-test("desktop: /conversations is routed and in the navigation, with the same actions", () => {
-  assert.match(read("../src/router.tsx"), /applicationRoute\("conversations", \(\) => import\("@\/app\/conversations\/page"\)\)/);
-  assert.match(read("../src/surfaces/primary/navigation.ts"), /href: "\/conversations"/);
-  const page = read("../src/app/conversations/page.tsx");
+test("desktop: Read retains conversation tools and legacy bookmarks", () => {
+  assert.match(read("../src/router.tsx"), /legacyRoute\("conversations"\)/);
+  assert.match(read("../src/surfaces/primary/navigation.ts"), /href: "\/read"/);
+  const page = read("../src/components/read/read-conversation.tsx");
   assert.match(page, /<ConversationToolbar threadId=\{threadId\} placement="desktop" \/>/);
-  assert.match(page, /<ExtractionsView threadId=\{threadId\} \/>/);
+  assert.match(read("../src/components/read/read-context.tsx"), /<ExtractionsView threadId=\{threadId\} \/>/);
+  assert.match(read("../src/components/read/unit-workspace.tsx"), /<SelectableConversations items=\{items\} placement="desktop" \/>/);
 });
 
 test("only message conversations are offered: the ids are the Imported view's threads, never an AI chat", () => {

@@ -1,0 +1,2 @@
+# Retain exact downloaded donor bytes for hash verification on every platform.
+upstream/*.txt -text

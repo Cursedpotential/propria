@@ -91,7 +91,11 @@ func TestHandlerCandidatesSelectOneSignatureHandlerWithoutDecoderAlternative(t *
 	require.Len(t, structured, 1)
 	require.Equal(t, "duckdb", string(structured[0].ExecutionPath))
 
-	for _, detected := range []string{"pdf", "docx", "archive", "json", "text", "binary"} {
+	text := handlerCandidatesForDetectedFormat("text", decoder)
+	require.Len(t, text, 1)
+	require.Equal(t, "duckdb", string(text[0].ExecutionPath), "unclaimed text is a plain document (owner 2026-10-15)")
+
+	for _, detected := range []string{"pdf", "docx", "archive", "json", "binary"} {
 		candidates := handlerCandidatesForDetectedFormat(detected, decoder)
 		require.Len(t, candidates, 1, detected)
 		require.Equal(t, decoder.ParserID, candidates[0].HandlerID, detected)
@@ -101,6 +105,9 @@ func TestHandlerCandidatesSelectOneSignatureHandlerWithoutDecoderAlternative(t *
 	}
 }
 
+// TestHandlerDetectedFormatConstraintCoversEveryDetectorOutput checks fresh-bootstrap admission.
+// Input: mounted schema snapshot. Output: exact allowed-format assertions. Side effects: none.
+// Use for detector format additions, independently of live database delta scripts.
 func TestHandlerDetectedFormatConstraintCoversEveryDetectorOutput(t *testing.T) {
 	snapshot, err := os.ReadFile(filepath.Join("..", "..", "..", "sql", "bootstrap", "schema_snapshot_20260907.sql"))
 	require.NoError(t, err)
@@ -116,6 +123,7 @@ func TestHandlerDetectedFormatConstraintCoversEveryDetectorOutput(t *testing.T) 
 		"pdf", "docx", "archive", "callsbackuprestore_xml", "xml", "ndjson", "json", "csv", "text", "binary",
 		"facebook_messenger_json",                          // d1cb113a's detector output; missing from the CHECK until 2026-10-02 (Claude Code · Opus 5.5)
 		"facebook_messenger_html", "generic_html_document", // HTML detectors (Claude Code · Sonnet · 2026-10-02)
+		"imessage_html", "claude_ai_export_json",
 	}
 	for _, format := range expected {
 		require.Contains(t, constraint, "'"+format+"'::text", format)

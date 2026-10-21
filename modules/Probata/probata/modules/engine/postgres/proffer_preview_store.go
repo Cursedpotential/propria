@@ -1,3 +1,4 @@
+// Byline: Codex · GPT-5 · 2026-10-05 (single-case operating contract)
 // Byline: Codex · GPT-5.6 · 2026-08-29 (durable Proffer preview projection store)
 package postgres
 
@@ -18,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/runtimeapi/previewmodel"
@@ -167,6 +169,12 @@ func (s *ProfferPreviewStore) previewAttachmentQuery(ctx context.Context, rawGen
 // run ever to reach publish_preview (live 2026-09-20).
 
 func (s *ProfferPreviewStore) PublishWorkflowPreview(ctx context.Context, request proffer.PreviewPublicationRequest) (previewmodel.Binding, error) {
+	if err := caseidentity.RequireCanonicalWrite(caseidentity.Mode(request.OperatingMode)); err != nil {
+		return previewmodel.Binding{}, err
+	}
+	if !caseidentity.AdmittedIdentity(request.MatterID, request.CourtCaseID) {
+		return previewmodel.Binding{}, errors.New("preview write requires the approved case identity")
+	}
 	binding, err := s.bindingByRequest(ctx, request.RequestID)
 	if err != nil {
 		return previewmodel.Binding{}, err
@@ -373,6 +381,16 @@ func NewProfferPreviewStore(db DB, entropy io.Reader) (*ProfferPreviewStore, err
 }
 
 func (s *ProfferPreviewStore) Create(ctx context.Context, binding previewmodel.Binding) (previewmodel.Binding, error) {
+	if err := caseidentity.RequireCanonicalWrite(caseidentity.Mode(binding.OperatingMode)); err != nil {
+		return previewmodel.Binding{}, err
+	}
+	if binding.MatterID == nil || binding.CourtCaseID == nil || !caseidentity.AdmittedIdentity(binding.MatterID.String(), binding.CourtCaseID.String()) {
+		return previewmodel.Binding{}, errors.New("preview binding requires the approved case identity")
+	}
+	detail, err := json.Marshal(map[string]string{"operating_mode": binding.OperatingMode, "matter_id": binding.MatterID.String(), "court_case_id": binding.CourtCaseID.String()})
+	if err != nil {
+		return previewmodel.Binding{}, err
+	}
 	if strings.TrimSpace(binding.RequestID) == "" || strings.TrimSpace(string(binding.SourceRef)) == "" || strings.TrimSpace(binding.WorkflowID) == "" || strings.TrimSpace(binding.RunID) == "" || strings.TrimSpace(string(binding.ParserOptionsRef)) == "" {
 		return previewmodel.Binding{}, errors.New("postgres Proffer preview binding is incomplete")
 	}
@@ -403,8 +421,8 @@ func (s *ProfferPreviewStore) Create(ctx context.Context, binding previewmodel.B
 		if result.RowsAffected() == 1 {
 			_, err = tx.Exec(ctx, `
 				INSERT INTO context.proffer_preview_event
-				    (preview_handle, event_id, event_type, occurred_at, phase)
-				VALUES ($1, 0, 'phase_changed', $2, 'starting')`, binding.Handle, s.clock())
+				    (preview_handle, event_id, event_type, occurred_at, phase, detail)
+				VALUES ($1, 0, 'phase_changed', $2, 'starting', $3)`, binding.Handle, s.clock(), string(detail))
 			if err != nil {
 				rollback()
 				return previewmodel.Binding{}, fmt.Errorf("insert initial preview event: %w", err)
@@ -427,7 +445,14 @@ func (s *ProfferPreviewStore) Create(ctx context.Context, binding previewmodel.B
 			if existing.SourceRef != binding.SourceRef || existing.WorkflowID != binding.WorkflowID || existing.RunID != binding.RunID || existing.ParserOptionsRef != binding.ParserOptionsRef {
 				return previewmodel.Binding{}, errors.New("request_id is already bound to different Proffer coordinates")
 			}
-			return existing, nil
+			recovered, readErr := s.Binding(ctx, existing.Handle)
+			if readErr != nil {
+				return previewmodel.Binding{}, readErr
+			}
+			if recovered.OperatingMode != binding.OperatingMode {
+				return previewmodel.Binding{}, errors.New("request_id has an unknown or different durable operating_mode")
+			}
+			return recovered, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return previewmodel.Binding{}, fmt.Errorf("resolve preview binding conflict: %w", err)
@@ -439,13 +464,15 @@ func (s *ProfferPreviewStore) Create(ctx context.Context, binding previewmodel.B
 func (s *ProfferPreviewStore) Binding(ctx context.Context, handle string) (previewmodel.Binding, error) {
 	var binding previewmodel.Binding
 	var sourceVersion, rawGeneration, normalizedGeneration *uuid.UUID
+	var modeDetail string
 	err := s.db.QueryRow(ctx, `
 		SELECT binding.preview_handle, binding.request_id, binding.source_ref,
 		       binding.workflow_id, binding.run_id,
 		       COALESCE(decision.selection_ref, ''),
 		       COALESCE(decision.parser_options_ref, binding.parser_options_ref),
 		       COALESCE(snapshot.source_version_id, version.id), snapshot.raw_generation_id,
-		       snapshot.normalized_generation_id, binding.created_at, version.matter_id
+		       snapshot.normalized_generation_id, binding.created_at, version.matter_id, version.court_case_id,
+ COALESCE((SELECT detail FROM context.proffer_preview_event WHERE preview_handle=binding.preview_handle AND (event_id=0 OR (event_type='receipt_recorded' AND phase='operating_mode_repair')) ORDER BY event_id DESC LIMIT 1), '')
 		FROM context.proffer_preview_binding binding
 		LEFT JOIN context.source_version version ON version.workflow_id = binding.workflow_id
 		LEFT JOIN LATERAL (
@@ -463,7 +490,7 @@ func (s *ProfferPreviewStore) Binding(ctx context.Context, handle string) (previ
 		WHERE binding.preview_handle = $1`, handle).Scan(
 		&binding.Handle, &binding.RequestID, &binding.SourceRef, &binding.WorkflowID, &binding.RunID,
 		&binding.SelectionRef, &binding.ParserOptionsRef, &sourceVersion, &rawGeneration, &normalizedGeneration,
-		&binding.CreatedAt, &binding.MatterID)
+		&binding.CreatedAt, &binding.MatterID, &binding.CourtCaseID, &modeDetail)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return previewmodel.Binding{}, previewmodel.ErrNotFound
 	}
@@ -473,6 +500,8 @@ func (s *ProfferPreviewStore) Binding(ctx context.Context, handle string) (previ
 	if sourceVersion != nil {
 		binding.SourceVersionID = *sourceVersion
 	}
+	binding.OperatingMode = recordedOperatingMode(modeDetail)
+	applyBindingAdmission(&binding, modeDetail)
 	if rawGeneration != nil {
 		binding.RawGenerationID = *rawGeneration
 	}
@@ -480,6 +509,65 @@ func (s *ProfferPreviewStore) Binding(ctx context.Context, handle string) (previ
 		binding.NormalizedGenerationID = *normalizedGeneration
 	}
 	return binding, nil
+}
+
+// recordedOperatingMode reads explicit initial admission or attributed repair receipt mode.
+// Inputs: initial event detail. Outputs: canonical mode or unknown.
+// Side effects: none. Never default old records or infer mode from identity.
+func recordedOperatingMode(detail string) string {
+	var receipt struct {
+		Mode string `json:"operating_mode"`
+	}
+	if json.Unmarshal([]byte(detail), &receipt) != nil {
+		return ""
+	}
+	if receipt.Mode != string(caseidentity.ModeDev) && receipt.Mode != string(caseidentity.ModeLive) {
+		return ""
+	}
+	return receipt.Mode
+}
+
+// applyBindingAdmission recovers the atomically persisted approved scope even
+// before source registration finishes. It never derives operating mode from IDs.
+// Source-row disagreement invalidates the receipt; missing historical scope is
+// not silently repaired from the caller's current selection.
+func applyBindingAdmission(binding *previewmodel.Binding, detail string) {
+	// Receipt policy replaces any caller-populated mode, never the reverse.
+	binding.OperatingMode = recordedOperatingMode(detail)
+	var receipt struct {
+		ReceiptType   string `json:"receipt_type"`
+		SourceVersion string `json:"source_version_ref"`
+		Mode          string `json:"operating_mode"`
+		Matter        string `json:"matter_id"`
+		Court         string `json:"court_case_id"`
+	}
+	if json.Unmarshal([]byte(detail), &receipt) != nil || !caseidentity.AdmittedIdentity(receipt.Matter, receipt.Court) {
+		binding.OperatingMode = ""
+		return
+	}
+	if receipt.ReceiptType == "operating_mode_repair" && (binding.SourceVersionID == uuid.Nil || binding.SourceVersionID.String() != receipt.SourceVersion) {
+		binding.OperatingMode = ""
+		return
+	}
+	matter, err := uuid.Parse(receipt.Matter)
+	if err != nil {
+		binding.OperatingMode = ""
+		return
+	}
+	court, err := uuid.Parse(receipt.Court)
+	if err != nil {
+		binding.OperatingMode = ""
+		return
+	}
+	if binding.MatterID != nil && *binding.MatterID != matter {
+		binding.OperatingMode = ""
+		return
+	}
+	if binding.CourtCaseID != nil && *binding.CourtCaseID != court {
+		binding.OperatingMode = ""
+		return
+	}
+	binding.MatterID, binding.CourtCaseID = &matter, &court
 }
 
 // BindingsBySourceRef returns the most recent bindings for one exact source
@@ -541,7 +629,8 @@ func (s *ProfferPreviewStore) ListBindings(ctx context.Context, cursor *previewm
 	rows, err := s.db.Query(ctx, `
 		SELECT binding.preview_handle, binding.request_id, binding.source_ref,
 		       binding.workflow_id, binding.run_id, binding.parser_options_ref,
-		       version.id, binding.created_at, version.matter_id
+		       version.id, binding.created_at, version.matter_id, version.court_case_id,
+ COALESCE((SELECT detail FROM context.proffer_preview_event WHERE preview_handle=binding.preview_handle AND (event_id=0 OR (event_type='receipt_recorded' AND phase='operating_mode_repair')) ORDER BY event_id DESC LIMIT 1), '')
 		FROM context.proffer_preview_binding binding
 		LEFT JOIN context.source_version version ON version.workflow_id = binding.workflow_id
 		WHERE NOT $1::boolean OR (binding.created_at, binding.preview_handle) < ($2::timestamptz, $3::text)
@@ -555,14 +644,17 @@ func (s *ProfferPreviewStore) ListBindings(ctx context.Context, cursor *previewm
 	for rows.Next() {
 		var binding previewmodel.Binding
 		var sourceVersion *uuid.UUID
+		var modeDetail string
 		if err := rows.Scan(&binding.Handle, &binding.RequestID, &binding.SourceRef,
 			&binding.WorkflowID, &binding.RunID, &binding.ParserOptionsRef,
-			&sourceVersion, &binding.CreatedAt, &binding.MatterID); err != nil {
+			&sourceVersion, &binding.CreatedAt, &binding.MatterID, &binding.CourtCaseID, &modeDetail); err != nil {
 			return previewmodel.BindingPage{}, fmt.Errorf("scan preview binding: %w", err)
 		}
 		if sourceVersion != nil {
 			binding.SourceVersionID = *sourceVersion
 		}
+		binding.OperatingMode = recordedOperatingMode(modeDetail)
+		applyBindingAdmission(&binding, modeDetail)
 		page.Bindings = append(page.Bindings, binding)
 	}
 	if err := rows.Err(); err != nil {
@@ -587,8 +679,8 @@ func (s *ProfferPreviewStore) OperationStages(ctx context.Context, handle string
 		                CASE WHEN receipt.status = 'failed' THEN 'activity failed' ELSE '' END),
 		       receipt.attempt, receipt.started_at, receipt.completed_at
 		FROM context.proffer_preview_binding binding
-		JOIN context.source_version version ON version.workflow_id = binding.workflow_id
-		JOIN context.activity_execution execution ON execution.source_version_id = version.id
+		JOIN context.source_version version ON version.workflow_id IN (binding.request_id, binding.workflow_id)
+		JOIN context.activity_execution execution ON execution.source_version_id = version.id AND execution.workflow_id IN (binding.request_id, binding.workflow_id)
 		JOIN LATERAL (
 			SELECT candidate.* FROM context.activity_receipt candidate
 			WHERE candidate.activity_execution_id = execution.id
@@ -620,6 +712,9 @@ func (s *ProfferPreviewStore) OperationStages(ctx context.Context, handle string
 	return stages, nil
 }
 
+// Snapshot reads a published preview or an exact, read-only upstream artifact correlation.
+// Inputs: opaque handle. Outputs: validated pins and existing receipts, without inventing approval evidence.
+// Effects: SELECT only; choose for inspection even if downstream AI preparation failed.
 func (s *ProfferPreviewStore) Snapshot(ctx context.Context, handle string) (previewmodel.Snapshot, error) {
 	var snapshot previewmodel.Snapshot
 	var seq int64
@@ -640,10 +735,25 @@ func (s *ProfferPreviewStore) Snapshot(ctx context.Context, handle string) (prev
 		&snapshot.Correlation.NormalizedGenerationID, &parserID, &parserVersion,
 		&parserDigest, &snapshot.PreviewDigest, &snapshot.Reason)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, bindingErr := s.Binding(ctx, handle); errors.Is(bindingErr, previewmodel.ErrNotFound) {
-			return previewmodel.Snapshot{}, bindingErr
+		results, resolveErr := s.ResolveOperationResults(ctx, handle)
+		if resolveErr != nil {
+			return previewmodel.Snapshot{}, resolveErr
 		}
-		return previewmodel.Snapshot{}, previewmodel.ErrNotReady
+		if results.Status != "available" {
+			return previewmodel.Snapshot{}, fmt.Errorf("%w: %s", previewmodel.ErrNotReady, results.Reason)
+		}
+		snapshot.PreviewHandle, snapshot.Phase = handle, "artifacts_available"
+		snapshot.Correlation.RequestID = ""
+		binding, bindErr := s.Binding(ctx, handle)
+		if bindErr != nil {
+			return previewmodel.Snapshot{}, bindErr
+		}
+		snapshot.Correlation.RequestID = binding.RequestID
+		snapshot.Correlation.SourceVersionID = results.SourceVersionID
+		snapshot.Correlation.RawGenerationID = results.RawGenerationID
+		snapshot.Correlation.NormalizedGenerationID = results.NormalizedGenerationID
+		snapshot.Results, snapshot.Receipts = &results, []previewmodel.Receipt{}
+		return snapshot, nil
 	}
 	if err != nil {
 		return previewmodel.Snapshot{}, fmt.Errorf("read preview snapshot: %w", err)
@@ -671,6 +781,15 @@ func (s *ProfferPreviewStore) Snapshot(ctx context.Context, handle string) (prev
 	if err := rows.Err(); err != nil {
 		return previewmodel.Snapshot{}, fmt.Errorf("iterate preview receipts: %w", err)
 	}
+	rows.Close()
+	results, resolveErr := s.ResolveOperationResults(ctx, handle)
+	if resolveErr != nil {
+		return previewmodel.Snapshot{}, resolveErr
+	}
+	if results.Status != "available" {
+		return previewmodel.Snapshot{}, fmt.Errorf("%w: %s", previewmodel.ErrNotReady, results.Reason)
+	}
+	snapshot.Results = &results
 	return snapshot, nil
 }
 
@@ -928,6 +1047,13 @@ func (s *ProfferPreviewStore) EventsAfter(ctx context.Context, handle string, af
 }
 
 func (s *ProfferPreviewStore) RecordDecision(ctx context.Context, handle string, approved bool, reason, actor string, selection, options proffer.Ref) error {
+	binding, admissionErr := s.Binding(ctx, handle)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	if admissionErr := caseidentity.RequireCanonicalWrite(caseidentity.Mode(binding.OperatingMode)); admissionErr != nil {
+		return admissionErr
+	}
 	if strings.TrimSpace(actor) == "" || strings.TrimSpace(string(selection)) == "" || strings.TrimSpace(string(options)) == "" {
 		return errors.New("durable preview decision requires actor, selection, and options refs")
 	}
@@ -1049,6 +1175,13 @@ func (s *ProfferPreviewStore) RecordDecision(ctx context.Context, handle string,
 // It is the intended projection-activity entrypoint and is never browser-facing;
 // wiring that activity is a separately owned orchestration change.
 func (s *ProfferPreviewStore) PublishProjection(ctx context.Context, handle string, snapshot previewmodel.Snapshot, participants []previewmodel.Participant, messages []previewmodel.Message, events []previewmodel.Event) error {
+	binding, admissionErr := s.Binding(ctx, handle)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	if admissionErr := caseidentity.RequireCanonicalWrite(caseidentity.Mode(binding.OperatingMode)); admissionErr != nil {
+		return admissionErr
+	}
 	if err := previewmodel.Validate(handle, snapshot, participants, messages); err != nil {
 		return err
 	}

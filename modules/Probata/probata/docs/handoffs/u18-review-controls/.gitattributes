@@ -1,0 +1,2 @@
+# Verification output is retained verbatim, including upstream whitespace.
+*.log -text -whitespace

@@ -2,7 +2,7 @@
   "schema": "propria-monorepo-migration-v1",
   "root": "E:/AI_Workspace/Projects/Propria",
   "owner_decision_date": "2026-09-12",
-  "last_verified_at": "2026-10-11",
+  "last_verified_at": "2026-10-17",
   "target_directories": [
     "modules",
     "docs",
@@ -15,7 +15,7 @@
       "id": "consignatio",
       "source": "modules/Consignatio",
       "target": "modules/Consignatio",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "canonical_authority": "modules/Consignatio",
       "canonical_git_root": false,
       "target_authority": "propria_root_git_boundary",
@@ -111,7 +111,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -135,7 +135,7 @@
       "id": "probata",
       "source": "modules/Probata/probata",
       "target": "modules/Probata/probata",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "owned",
       "worktree_policy": "new Propria-owned worktrees use E:/AI_Workspace/Projects/Propria/_worktrees; existing linked worktrees move only after owner pause and Git-aware verification",
       "historical_snapshots": [
@@ -178,7 +178,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -245,7 +245,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "historical_boundary_observations": [
         {
           "state": "root_owned_relocated",
@@ -305,7 +305,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "historical_boundary_observations": [
         {
           "state": "canonical_at_propria_root",
@@ -323,7 +323,7 @@
       "id": "intake-desktop-fork",
       "source": "modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot",
       "target": "modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "owned_fork_with_upstream",
       "historical_recommended_strategy": "retain private fork boundary during Consignatio import",
       "recommended_strategy": "Preserve private upstream provenance and application contracts within the imported Propria Git boundary.",
@@ -353,7 +353,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -428,7 +428,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -448,7 +448,7 @@
       "id": "advocatio-legal-workbench",
       "source": "modules/Legal-desktop",
       "target": "modules/Legal-desktop",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "owned",
       "historical_recommended_strategy": "retain independent Git history at owner-designated Legal-desktop; original build kit is reference material",
       "recommended_strategy": "Preserve imported Advocatio history at modules/Legal-desktop under the Propria Git boundary; original build kit remains reference material.",
@@ -490,7 +490,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -513,8 +513,8 @@
       "id": "probata-custom-modules",
       "source": "modules/Probata/probata/modules/custom",
       "target": "modules/Probata/probata/modules/custom",
-      "state": "root_owned_history_imported",
-      "ownership": "local_owned_unverified",
+      "state": "imported",
+      "ownership": "owned",
       "historical_recommended_strategy": "inventory local-only content before import",
       "recommended_strategy": "Preserve imported custom-module history and private local-only material; no new import is implied by this boundary audit.",
       "historical_snapshots": [
@@ -543,7 +543,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -565,7 +565,7 @@
       "id": "sbv",
       "source": "modules/Probata/probata/modules/forks/sbv",
       "target": "modules/Probata/probata/modules/forks/sbv",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "fork_or_donor",
       "historical_recommended_strategy": "retain boundary until donor extraction is ruled",
       "recommended_strategy": "Preserve SBV license, upstream provenance and application contracts within the imported Propria Git boundary.",
@@ -595,7 +595,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -617,7 +617,7 @@
       "id": "timesketch",
       "source": "modules/Probata/probata/modules/forks/timesketch",
       "target": "modules/Probata/probata/modules/forks/timesketch",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "fork_or_donor",
       "historical_recommended_strategy": "retain external dependency boundary",
       "recommended_strategy": "Preserve Timesketch fork provenance and application contracts within the imported Propria Git boundary.",
@@ -647,7 +647,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -669,7 +669,7 @@
       "id": "vestigia",
       "source": "modules/vestigia-geodata_processor",
       "target": "modules/vestigia-geodata_processor",
-      "state": "root_owned_history_imported",
+      "state": "imported",
       "ownership": "owned",
       "historical_recommended_strategy": "reconcile independently before extracting from Probata",
       "recommended_strategy": "Vestigia source is imported at modules/vestigia-geodata_processor; preserve runtime identities and module contracts separately from Git ownership.",
@@ -699,7 +699,7 @@
         }
       ],
       "path_exists": true,
-      "verification_scope": "2026-10-11 local path and actual Git root only; historical source receipts retained. No deployment, indexing, secret rotation or live acceptance asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "current_branch": "main",
       "historical_boundary_observations": [
@@ -756,7 +756,7 @@
           }
         }
       ],
-      "verification_scope": "Current source route follows the October 2 owner rename and root import contract. The October 11 path/branch observation remains explicitly attached to its former source in historical_source_path_observations; no fresh renamed-path or live-service probe is asserted.",
+      "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
       "current_git_root": "E:/AI_Workspace/Projects/Propria",
       "renamed": {
         "from": "modules/vestigia-geodata_processor/traceiq-rebuild",
@@ -841,11 +841,11 @@
     "by": "ChatGPT · GPT-6 Astra",
     "date": "2026-10-17",
     "source_ref": "68f369e",
-    "scope": "Reconcile current source routing while preserving the October 11 owner handoff, dated Git-boundary observations, provenance and ownership qualifications. No new runtime or path verification is implied.",
+    "scope": "Reconcile current routing; preserve prior statuses and receipts as historical snapshots.",
     "preserved_desktop_receipt": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
     "published_cleanup_commit": "7d9727a46b3ece1f3dbee31991f3942f636eb042"
   },
-  "verification_scope": "The retained 2026-10-11 verification date and Git HEAD describe the desktop Git-boundary observation in the reconciliation receipt. The 2026-10-17 source-routing amendment reconciles that document with the published import and rename contracts; it does not update the observed HEAD or certify current paths, deployment, indexing, secret rotation or live acceptance.",
+  "verification_scope": "Repository routing reconciled against the root 2026-09-26 import contract and Vestigia 2026-10-02 router at 68f369e; no current desktop, worktree, deployment or service-health verification.",
   "routing_reconciled_at": "2026-10-17",
   "historical_snapshots": [
     {

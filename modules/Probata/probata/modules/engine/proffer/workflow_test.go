@@ -1,9 +1,11 @@
+// Byline: Codex · GPT-5 · 2026-10-05 (single-case operating contract)
 package proffer
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/humancontext"
 	"reflect"
 	"strings"
 	"sync"
@@ -60,10 +62,10 @@ func rejectHold(env *testsuite.TestWorkflowEnvironment, reason string) {
 }
 
 func testInput() WorkflowInput {
-	return WorkflowInput{
+	return WorkflowInput{OperatingMode: "LIVE",
 		RequestID:        "req-1",
-		MatterID:         "11111111-1111-1111-1111-111111111111",
-		CourtCaseID:      "22222222-2222-2222-2222-222222222222",
+		MatterID:         "01a0f751-e07b-75cc-9ad5-63ad9449a8ba",
+		CourtCaseID:      "01a0f751-e07b-76a1-a738-eb3e3aa3e68c",
 		SourceRef:        "acquisition-ref",
 		DeclaredFormat:   "whatsapp_export_json",
 		ParserOptionsRef: "parser-opts-ref",
@@ -1026,8 +1028,10 @@ func TestNotApplicableByteCoverageRefReachesVerification(t *testing.T) {
 	}
 }
 
-// TestWireTypesCarryOnlyCompactReferences is a structural proof, not a
-// behavioral one: it walks every exported field of every wire type by
+// TestWireTypesCarryOnlyCompactReferences verifies that workflow wire types contain only explicitly admitted compact metadata.
+// Inputs: exported wire fields inspected by reflection. Outputs: structural assertions.
+// Effects: no I/O or workflow execution. Choose for payload-boundary enforcement rather than behavioral stage tests.
+// It walks every exported field of every wire type by
 // reflection and fails if any field's type is anything other than Ref,
 // Status, ActivityName, a plain string tag, or a small collection of those.
 // This is what "only compact refs cross stage boundaries" actually means at
@@ -1047,30 +1051,75 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 	// numeric field on any wire type and any struct-element slice; restored
 	// 2026-09-21 · Claude Code · Opus 5).
 	//
-	// 1. countBearing: ONLY a derivation summary may hold a number or a
-	//    boolean — record counts, byte counts, a chunk index, a reuse flag. A
-	//    count cannot hold a file, a record or a metadata payload, and no
-	//    other wire type in this package is allowed one at all, so a numeric
-	//    field appearing on StageRequest or WorkflowInput still fails here.
+	// 1. countBearing: ONLY named derivation/context summaries and the explicit
+	//    context resource budget may hold counts or flags. A numeric field added
+	//    directly to StageRequest or WorkflowInput remains disallowed except
+	//    the exact package-membership count admitted by checkField below.
 	// 2. nestable: the ONLY struct types a wire type may embed, point at, or
 	//    hold a slice of. Anything else — including a new local struct — is a
 	//    failure until it is added here deliberately.
 	countBearing := map[reflect.Type]bool{
-		reflect.TypeOf(DeriveResult{}):    true,
-		reflect.TypeOf(DerivedChunkRef{}): true,
+		// Native source coordinates and receipts contain only refs, bounded counts and status.
+		reflect.TypeOf(humancontext.Source{}): true,
+		reflect.TypeOf(humancontext.Result{}): true,
+		reflect.TypeOf(HumanContextSummary{}): true,
+		// These context types contain resource ceilings, counts and status flags only.
+		reflect.TypeOf(ContextResourceBounds{}): true,
+		reflect.TypeOf(ContextSummary{}):        true,
+		reflect.TypeOf(ContextCandidateStage{}): true,
+		reflect.TypeOf(ContextReviewResult{}):   true,
+		reflect.TypeOf(ContextPackageResult{}):  true,
+		// AI summary holds bounded counts and retained references; no conversation/candidate payloads.
+		reflect.TypeOf(AIContentSummary{}): true,
+		reflect.TypeOf(DeriveResult{}):     true,
+		reflect.TypeOf(DerivedChunkRef{}):  true,
 	}
 	compactKind := map[reflect.Kind]bool{
 		reflect.Bool: true, reflect.Int: true, reflect.Int64: true, reflect.Uint64: true,
 	}
 	nestable := map[reflect.Type]bool{
-		reflect.TypeOf(AutoApprovalCheck{}): true,
-		reflect.TypeOf(StageResult{}):       true,
-		reflect.TypeOf(DeriveResult{}):      true,
-		reflect.TypeOf(DerivedChunkRef{}):   true,
+		// Native source coordinates and receipts contain only refs, bounded counts and status.
+		reflect.TypeOf(humancontext.Source{}): true,
+		reflect.TypeOf(humancontext.Result{}): true,
+		reflect.TypeOf(HumanContextSummary{}): true,
+		// Recurse through the exact native-context reference/status contracts.
+		reflect.TypeOf(ContextResourceBounds{}):       true,
+		reflect.TypeOf(ContextSummary{}):              true,
+		reflect.TypeOf(ContextCandidateStage{}):       true,
+		reflect.TypeOf(ContextReviewResult{}):         true,
+		reflect.TypeOf(ContextPackageResult{}):        true,
+		reflect.TypeOf(ContextVerifiedReviewSource{}): true,
+		reflect.TypeOf(ContextReviewSource{}):         true,
+		reflect.TypeOf(AIContentSummary{}):            true,
+		reflect.TypeOf(AutoApprovalCheck{}):           true,
+		reflect.TypeOf(StageResult{}):                 true,
+		reflect.TypeOf(DeriveResult{}):                true,
+		reflect.TypeOf(DerivedChunkRef{}):             true,
 	}
 
 	var checkStruct func(t *testing.T, rt reflect.Type)
 	checkField := func(t *testing.T, owner reflect.Type, name string, ft reflect.Type) {
+		// Frozen package membership contributes one compact count, never member bodies.
+		// Admit only this exact field; other workflow integers remain disallowed.
+		if owner == reflect.TypeOf(WorkflowInput{}) && name == "UnitMemberCount" && ft.Kind() == reflect.Int {
+			return
+		}
+		// This single flag is verified control metadata from a receipt-bearing Activity, never source text or identities.
+		// Retain the general compact-reference contract; unrelated bools and other payload fields remain disallowed.
+		if owner == reflect.TypeOf(StageResult{}) && name == "AIChatSource" && ft.Kind() == reflect.Bool {
+			return
+		}
+		// Optional provider versions preserve unknown versus empty; only these
+		// exact VersionID fields may point to a scalar, never arbitrary pointers.
+		if name == "VersionID" && ft == reflect.TypeOf((*string)(nil)) &&
+			(owner == reflect.TypeOf(AIContentSummary{}) || owner == reflect.TypeOf(ContextReviewSource{})) {
+			return
+		}
+		// These are staged identity references, not candidate bodies. Other
+		// string slices still fail the general collection rule below.
+		if owner == reflect.TypeOf(ContextReviewResult{}) && name == "CandidateIDs" && ft == reflect.TypeOf([]string{}) {
+			return
+		}
 		switch ft.Kind() {
 		case reflect.Map:
 			if ft.Key().Kind() != reflect.String || !allowedScalar[ft.Elem()] {
@@ -1101,7 +1150,7 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 			if countBearing[owner] && compactKind[ft.Kind()] {
 				return
 			}
-			t.Errorf("%s.%s has disallowed type %s; wire types may only carry Ref/Status/ActivityName/string fields, and only a derivation summary may carry counts", owner.Name(), name, ft)
+			t.Errorf("%s.%s has disallowed type %s; wire types may only carry Ref/Status/ActivityName/string fields, and only named derivation/context metadata may carry counts", owner.Name(), name, ft)
 		}
 	}
 	checkStruct = func(t *testing.T, rt reflect.Type) {
@@ -1112,7 +1161,7 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 	}
 
 	for _, wireType := range []reflect.Type{
-		reflect.TypeOf(WorkflowInput{}),
+		reflect.TypeOf(WorkflowInput{OperatingMode: "LIVE"}),
 		reflect.TypeOf(StageRequest{}),
 		reflect.TypeOf(StageResult{}),
 		reflect.TypeOf(WorkflowResult{}),

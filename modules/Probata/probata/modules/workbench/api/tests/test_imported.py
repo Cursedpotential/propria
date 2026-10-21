@@ -5,7 +5,7 @@ Byline: Claude Code · Sonnet · 2026-10-02
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from app.repo import imported_pg as pg
@@ -28,6 +28,7 @@ PEOPLE = [
 def _fresh(monkeypatch):
     service._cache.clear()
     monkeypatch.setattr(service.settings, "proffer_real_matter_id", MATTER)
+    monkeypatch.setattr(service.settings, "proffer_matter_id", MATTER)
     monkeypatch.setattr(pg, "people", lambda: PEOPLE)
 
 
@@ -46,7 +47,7 @@ def test_opaque_ids_round_trip_and_reject_garbage():
 
 
 def test_cursor_rejects_a_forged_value():
-    ts = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    ts = datetime(2026, 1, 1, tzinfo=UTC)
     cursor = service._cursor_encode(ts, "01a0fd2b-02bd-78ea-874e-dc97c6edd63b")
     assert service._cursor_decode(cursor) == (ts.isoformat(), "01a0fd2b-02bd-78ea-874e-dc97c6edd63b")
     with pytest.raises(service.ImportedError):
@@ -60,7 +61,9 @@ def test_export_description_names_format_device_and_owner():
     calls = service.describe_export(KEY.replace("messaging/sms-backup-restore", "telephony/sms-backup-restore-calls"), people)
     assert calls["format"] == "Calls"
     fb = service.describe_export("b2://salem-data/consignatio/casevault/SourceCorpus/messaging/facebook-messenger/meta-1/katrinakinzel_1/message_1.json", people)
-    assert (fb["format"], fb["owner"], fb["device"]) == ("Facebook", "Katrina", None)
+    # Owner rule 2026-10-15: the thread folder names the OTHER person; an account export
+    # with no device number is the case owner's, never inferred from a name in the path.
+    assert (fb["format"], fb["owner"], fb["device"]) == ("Facebook", "Matt", None)
 
 
 def test_participants_mark_the_users_own_side():
@@ -97,7 +100,7 @@ def test_a_versions_own_status_prefers_the_publish_receipt_and_never_guesses_wit
 
 
 def _version(i, key, *, raw=1, norm=1, approved=False, published=False, ordinal=1, msgs=None, calls=0, source=None):
-    ts = datetime(2026, 10, 2, 12, i, tzinfo=timezone.utc)
+    ts = datetime(2026, 10, 2, 12, i, tzinfo=UTC)
     return {"id": f"v{i}", "source_key": key, "export_key": key.split(".derived/")[0], "acquired_at": ts, "version_ordinal": ordinal,
             "published": published, "raw_n": raw, "norm_n": norm, "msgs": norm if msgs is None else msgs, "calls": calls,
             "first_at": ts, "last_at": ts, "approved": approved, "rejected": False}
@@ -205,7 +208,7 @@ def test_number_status_tells_named_placeholder_and_unknown_apart():
 
 
 def test_number_records_show_each_message_and_call_with_its_source_and_thread(monkeypatch):
-    ts = datetime(2026, 5, 1, 12, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 5, 1, 12, 0, tzinfo=UTC)
     base = {"source_key": KEY + ".derived/threads/8102595720.0001.ndjson", "export_key": KEY, "conv": "8102595720", "certainty": "exact",
             "projection_kind": None, "has_attachments": False, "attachment_count": 0, "source_version_id": "v1"}
     rows = [
@@ -232,3 +235,37 @@ def test_number_records_show_each_message_and_call_with_its_source_and_thread(mo
     assert message["source"]["file_name"] == "8102595720.0001.ndjson" and message["source"]["casevault_key"].startswith("SourceCorpus/messaging/")
     assert message["source"]["thread_id"] and message["source"]["device"] == "(810) 268-9630"
     assert TestClient(_app()).get("/api/imported/number-records", params={"number": "34428"}).status_code == 422
+
+
+def test_reading_calls_never_replaces_the_summary_function(monkeypatch):
+    """Regression (owner UX test 2026-10-15): calls() assigned its call totals to
+    the facade attribute `imported.summary`, replacing summary(); every later
+    GET /api/imported/summary then raised "'dict' object is not callable"."""
+    import asyncio
+
+    from app.service import imported_sources
+
+    monkeypatch.setattr(pg, "call_log_has_rows", lambda: False)
+    monkeypatch.setattr(pg, "calls_normalized", lambda *args, **kwargs: [])
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    last = datetime(2025, 7, 4, tzinfo=UTC)
+    monkeypatch.setattr(pg, "calls_summary", lambda matter: {"total": 0, "first_at": first, "last_at": last})
+
+    page = asyncio.run(service.calls(cursor=None, limit=5))
+    assert page["summary"]["first_at"] == service._iso(first)
+    assert service.summary is imported_sources.summary
+    assert callable(service.summary)
+
+
+def test_source_owner_follows_the_device_number_rule():
+    """Owner rule 2026-10-15: Katrina's number -> hers; otherwise mine; screenshots decided per item."""
+    people = service._People(PEOPLE)
+    fb = "b2://salem-data/consignatio/casevault/SourceCorpus/messaging/facebook-messenger/meta-2025-08-18/katrinakinzel_1614217831996100/message_3.json"
+    assert service.describe_export(fb, people)["owner"] == "Matt", "a thread folder named after Katrina is not her export"
+    assert service.describe_export(KEY, people)["owner"] == "Katrina"
+    unknown_device = "b2://salem-data/consignatio/casevault/SourceCorpus/messaging/sms-backup-restore/2485550199/sms-2024-01-01.xml"
+    assert service.describe_export(unknown_device, people)["owner"] == "Matt"
+    placeholder_device = "b2://salem-data/consignatio/casevault/SourceCorpus/messaging/sms-backup-restore/3135550101/sms-2024-01-01.xml"
+    assert service.describe_export(placeholder_device, people)["owner"] == "Matt", "an unconfirmed placeholder does not own a device"
+    shot = "b2://salem-data/consignatio/casevault/SourceCorpus/screenshots/Screenshot_20250601.png"
+    assert service.describe_export(shot, people)["owner"] is None

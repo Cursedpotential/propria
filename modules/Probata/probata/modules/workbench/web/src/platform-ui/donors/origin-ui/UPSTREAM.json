@@ -1,0 +1,29 @@
+{
+  "status": "vendored subset used by review workspace controls",
+  "files": [
+    {
+      "adaptation": "Retain async boolean clipboard contract; add cancellation, timer cleanup and visible error state.",
+      "upstreamSha256": "355c44cdaed01bfd799c6dfd1df8d4c627a5d3b51c9f662485810dc952f63ea5",
+      "adaptedFile": "use-copy.ts",
+      "upstreamPath": "apps/origin/hooks/use-copy.ts"
+    },
+    {
+      "adaptation": "Use existing utility import/v3 library; increase divider pointer/focus target; preserve donor API.",
+      "upstreamSha256": "28ecf7d831fbef683633a2d80b9a28574816587e70e5add8aea5d58ceded207d",
+      "adaptedFile": "resizable.tsx",
+      "upstreamPath": "apps/origin/registry/default/ui/resizable.tsx"
+    },
+    {
+      "adaptation": "Use existing utility import; bound width/height to viewport and respect reduced motion.",
+      "upstreamSha256": "fd1a248fea8579671378a99caf11f34d8048034dddb30428ae7875847543259e",
+      "adaptedFile": "popover.tsx",
+      "upstreamPath": "apps/origin/registry/default/ui/popover.tsx"
+    }
+  ],
+  "licensePath": "apps/origin/LICENSE.md",
+  "copiedAt": "2026-10-21",
+  "repository": "https://github.com/cosscom/ui",
+  "revision": "7e7381e23c0f0d0da11b222eb5ec210fbd045a0c",
+  "licenseSha256": "4fe705509418993f1ad677f91108c2df676228d7b0a758b42ebe79e8b5ad5a4b",
+  "license": "MIT"
+}

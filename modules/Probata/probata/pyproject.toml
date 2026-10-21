@@ -17,6 +17,8 @@ dependencies = [
   "fastapi[standard]",
   "mcp",
   "openai",
+  "boto3==1.43.98",
+  "botocore==1.43.98",
   # agno 2.8.0 stopped bundling per-provider model SDKs as transitive deps
   # (they were transitive under 2.6.13, satisfied implicitly). server/core/
   # settings.py's provider-priority chain (ADR-0008) imports agno.models.*
@@ -76,6 +78,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Read-only context composition; no indexing extras or default model-provider integration.
+# Byline: Codex · GPT-6.1-Sol · 2026-10-06. Install on the existing runtime before wiring its read port.
+retrieval = ["llama-index-core==0.14.25", "langgraph==1.2.14"]
 # sqlparse: declared here because it wasn't declared anywhere (pytest collection
 # audit, 2026-09-26). tests/test_00NN_*.py and friends `import sqlparse`
 # unconditionally to tokenize migration SQL; with it absent, collection raised

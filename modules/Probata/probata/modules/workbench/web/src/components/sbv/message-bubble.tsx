@@ -10,8 +10,10 @@
 // deep-linked message ring and audio-full-width special case were carried over.
 // Byline: Claude Code · Opus 5 · 2026-09-20
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-03 (long bodies fold behind "Show more")
+// Byline: ChatGPT · 2026-10-18 (original-media slot, preserving derived previews)
 "use client";
 
+import type { ReactNode } from "react";
 import { NumberIdentity } from "@/components/identity/number-status";
 import { AttachmentPreview } from "@/components/sbv/attachment-preview";
 import { BUBBLE_TEXT_LIMIT, CollapsibleText } from "@/components/sbv/collapsible-text";
@@ -27,9 +29,15 @@ interface MessageBubbleProps {
   showSenderLabel: boolean;
   highlighted?: boolean;
   onOpenAttachment?: (attachmentId: string) => void;
+  /** Source-linked original-media renderer supplied by the selected-unit reader. */
+  attachmentsContent?: ReactNode;
 }
 
-export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment }: MessageBubbleProps) {
+/** Render the SBV message with existing derived media or a source-linked original slot.
+ * Inputs: retained message, viewing mode and optional attachment UI. Output: bubble.
+ * Effects: child read-only previews; no parsing, reimport or source modification.
+ */
+export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment, attachmentsContent }: MessageBubbleProps) {
   const { message, direction } = row;
   const isSent = direction === "out";
   const hasAudioAttachment = message.attachments.some((item) => item.media_type?.startsWith("audio/"));
@@ -68,19 +76,17 @@ export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highl
               ))}
             </div>
           )}
+          {attachmentsContent}
+          {message.native_record && row.attachmentCount > 0 && <p className="mt-2 text-xs">{row.attachmentCount} native parts · decoded media not materialized. See original attributes and ranges in Table view.</p>}
           {!isSent && (
             <div className="mt-1" data-testid="message-bubble-identity">
               <NumberIdentity value={row.senderAddress ?? row.senderName} context="a text message" />
             </div>
           )}
-          <div
-            className={cn(
-              "mt-1 flex items-center gap-1 text-[11px]",
-              isSent ? "text-primary-foreground/70" : "text-muted-foreground",
-            )}
-          >
+          <div className={cn("mt-1 flex items-center gap-1 text-[11px]", isSent ? "text-primary-foreground/70" : "text-muted-foreground")}>
             <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
             <span className="font-mono opacity-70">#{message.ordinal}</span>
+            {direction === "unknown" && <span>Direction unavailable</span>}
           </div>
         </div>
       </div>

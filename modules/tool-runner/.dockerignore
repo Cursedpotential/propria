@@ -1,0 +1,6 @@
+__pycache__
+.env
+.venv
+test_*
+*.md
+!family-library/**/*.md

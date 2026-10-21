@@ -45,6 +45,10 @@ func main() {
 	}
 }
 
+// run composes the existing authenticated starter with raw and native-human source viewing.
+// Inputs: service environment, mounted credentials and shared platform/Temporal connections.
+// Outputs: a running HTTP service or startup error. Effects: connections and listener only; requests own workflow starts.
+// Choose for the established starter process; parsing and indexing stay in separate registered Activities.
 func run() error {
 	cfg, err := platformtemporal.LoadConfig()
 	if err != nil {
@@ -123,6 +127,20 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	rawPreviewHandler, err := runtimeapi.NewSourceReadPreviewHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if err != nil {
+		return err
+	}
+	rawPreviewMux := http.NewServeMux()
+	rawPreviewMux.Handle("POST /reference-import/source-preview", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("GET /reference-import/source-preview/", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("POST /reference-import/source-preview/", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("/", routes)
+	routes = rawPreviewMux
+	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if err != nil {
+		return err
+	}
 	sourceContextStore, err := platformpostgres.NewSourceContextStore(pool)
 	if err != nil {
 		return err
@@ -182,11 +200,61 @@ func run() error {
 	}
 	// Conversation extraction and the Surreal send (Workbench: Extract and Send to Surreal).
 	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	conversationRoutes, err := conversationExtractionHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	conversationRoutes, err := conversationExtractionHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if err != nil {
 		return err
 	}
 	if routes, err = mountConversationExtractionRoutes(routes, conversationRoutes); err != nil {
+		return err
+	}
+	// Source-pinned atomic tool actions share this Temporal client and queue.
+	// Inputs: existing service token and actor-bound action routes. Output: mounted API.
+	// Effects: route registration only; choose for operator-started tool actions.
+	atomicToolRoutes, err := atomicToolHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if err != nil {
+		return err
+	}
+	if routes, err = mountAtomicToolRoutes(routes, atomicToolRoutes); err != nil {
+		return err
+	}
+	// Approved context reads share the starter client, queue and service token.
+	// Inputs: actor-bound query and status routes. Output: mounted API.
+	// Effects: route registration only; choose for revision-pinned graph queries.
+	approvedQueryRoutes, err := approvedGraphQueryHandler(c, cfg.TemporalTaskQueue, serviceTokenFile, pool)
+	if err != nil {
+		return err
+	}
+	if routes, err = mountApprovedGraphQueryRoutes(routes, approvedQueryRoutes); err != nil {
+		return err
+	}
+	// Walks reuse this client, queue and service token; Go owns chronological sequencing.
+	// Inputs: approved scope/cutoffs and actor-bound status. Outputs: mounted exact walk routes.
+	// Effects: route registration only; choose beside existing graph reads.
+	walkRoutes, err := approvedWalkHandler(c, cfg.TemporalTaskQueue, serviceTokenFile, pool)
+	if err != nil {
+		return err
+	}
+	if routes, err = mountApprovedWalkRoutes(routes, walkRoutes); err != nil {
+		return err
+	}
+	// Projection choices share the existing analytical identity and service token.
+	// Inputs: guarded listing handler; output: mounted exact GET route.
+	// Effects: configuration reads/route registration; choose before query selection.
+	projectionRoutes, err := approvedGraphProjectionsHandler(serviceTokenFile, pool)
+	if err != nil {
+		return err
+	}
+	if routes, err = mountApprovedGraphProjectionsRoutes(routes, projectionRoutes); err != nil {
+		return err
+	}
+	// Context-first intake reuses this Go starter's Temporal client, queue and service token.
+	// Inputs: native source pointer and actor-bound polling. Output: mounted API.
+	// Effects: route registration only; choose for context-v1 before legacy preview gates.
+	contextRoutes, err := contextSourceHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if err != nil {
+		return err
+	}
+	if routes, err = mountContextSourceRoutes(routes, contextRoutes); err != nil {
 		return err
 	}
 	// Case identity: the Workbench Case page reads and edits registry, the one
@@ -210,6 +278,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Byline: Codex · GPT-6 · 2026-10-11. Optional downstream discovery remains independently configured.
+	discoveryRoutes, recoverDiscovery := optionalDiscoveryHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if routes, err = mountDiscoveryRoutes(routes, discoveryRoutes); err != nil {
+		return err
+	}
 	// Tailnet-only listener (owner directive 2026-09-07; D-134). With the
 	// rollout flag on, the starter's only socket belongs to its own Tailscale
 	// identity: no host bind, no published docker port, no Traefik router. The
@@ -230,6 +303,9 @@ func run() error {
 
 	shutdownContext, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if recoverDiscovery != nil {
+		go recoverDiscovery(shutdownContext)
+	}
 	serveErrors := make(chan error, 1)
 	go func() {
 		slog.Info("proffer starter listening",

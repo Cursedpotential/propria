@@ -66,3 +66,34 @@ Byline: Codex · GPT-6 · 2026-10-11.
 
 Routing reconciliation: ChatGPT · GPT-6 Astra · 2026-10-17; preserves the current
 owner handoffs and applies the published architecture-reference correction.
+
+## Current checkout routing — single repository since 2026-09-26
+
+Propria is one Git repository. The product and application-fork histories were
+imported with `git subtree` on 2026-09-26; their retired child Git directories
+are historical preservation copies. Every route below commits at
+`E:/AI_Workspace/Projects/Propria`. Read the root `AGENTS.md` current routing
+table for the complete list, including SBV, Timesketch, custom modules, Xplorer
+and the source-only build crew.
+
+| Product | Current path | Commit boundary |
+|---|---|---|
+| Indicia Probata | `modules/Probata/probata/` | Propria root repository |
+| Consignatio / Intake | `modules/Consignatio/` | Propria root repository |
+| Advocatio legal workdesk | `modules/Legal-desktop/` | Propria root repository |
+| Vestigia | `modules/vestigia-geodata_processor/` | Propria root repository |
+| Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | Propria root repository |
+| Family Court Workbench | `modules/FL-MCP/` | Propria root repository |
+
+Read the selected module's local instructions and verify its Git root before
+staging. The existing `docs/` junctions and source registry remain the Docstore
+routing surface. `docs/.docstore/` contains private credentials and database
+state, never publishable source.
+
+Shared development tools `memsearch`, `claude-context` and `cocoindex-code`
+remain outside this monorepo under `E:/AI_Workspace/plugins/forks/`. The root
+`AGENTS.md` records deployment source routing and its explicit exceptions.
+
+_Routing amendment: ChatGPT · GPT-6 Astra · 2026-10-17. Authority: root
+`AGENTS.md` (2026-09-26 import contract) and
+`modules/vestigia-geodata_processor/AGENTS.md` (2026-10-02), read at `68f369e`._

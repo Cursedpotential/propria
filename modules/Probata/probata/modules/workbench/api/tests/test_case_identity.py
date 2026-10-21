@@ -1,14 +1,17 @@
 """Case page BFF: registry pass-through with actor + key, catalog counts labeled by store.
 
 Byline: Claude Code · Opus 5.5 · 2026-10-01; editable identifiers 2026-10-02
+Byline amendment: Codex · GPT-6.1-Sol · 2026-10-05 — retain the authoritative court-parent correlation.
 """
 
 from __future__ import annotations
 
 import httpx
 import pytest
+from app.config import settings
 from app.repo import case_identity_catalog as catalog
 from app.runtime import case_identity as runtime
+from app.runtime import operating_mode
 from app.service import proffer
 from app.service.proffer_errors import ProfferError
 from fastapi import FastAPI, Request
@@ -31,11 +34,11 @@ def _app(actor: bool = True) -> FastAPI:
     return app
 
 
-def _view(mode: str = "REAL") -> dict:
+def _view(mode: str = "LIVE") -> dict:
     return {
         "mode": mode,
         "matter": {"id": "01a0f751-e07b-75cc-9ad5-63ad9449a8ba", "title": "Salem v Kinzel"},
-        "court_case": {"id": "01a0f751-e07b-76a1-a738-eb3e3aa3e68c", "caption": "Matthew S. Salem v Katrina Kinzel"},
+        "court_case": {"id": "01a0f751-e07b-76a1-a738-eb3e3aa3e68c", "matter_id": "01a0f751-e07b-75cc-9ad5-63ad9449a8ba", "caption": "Matthew S. Salem v Katrina Kinzel"},
         "people": [
             {
                 "id": MATT,
@@ -69,6 +72,11 @@ class _Engine:
 
 @pytest.fixture
 def engine(monkeypatch):
+    monkeypatch.setattr(settings, "proffer_matter_id", _view()["matter"]["id"])
+    monkeypatch.setattr(settings, "proffer_court_case_id", _view()["court_case"]["id"])
+    async def verified_scope(_mode):
+        return None
+    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
     stub = _Engine()
     monkeypatch.setattr(proffer, "_request", stub.request)
     return stub
@@ -94,10 +102,10 @@ def catalog_calls(monkeypatch):
 
 def test_read_merges_registry_and_catalog_with_store_labels(engine, catalog_calls) -> None:
     engine.answers[("GET", "/case-identity")] = (200, _view())
-    response = TestClient(_app()).get("/api/case-identity", params={"mode": "REAL"})
+    response = TestClient(_app()).get("/api/case-identity", params={"mode": "LIVE"})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert engine.calls[0]["params"] == {"mode": "REAL"}
+    assert engine.calls[0]["params"] == {"mode": "LIVE"}
     assert body["count_store"] == "probata"
     assert body["catalog"]["store"] == "casebible" and body["catalog"]["available"] is True
     assert body["catalog"]["counts"][0]["events"] == 23032
@@ -108,8 +116,8 @@ def test_read_merges_registry_and_catalog_with_store_labels(engine, catalog_call
 
 
 def test_read_rejects_an_engine_answer_for_another_mode(engine, catalog_calls) -> None:
-    engine.answers[("GET", "/case-identity")] = (200, _view("TEST"))
-    response = TestClient(_app()).get("/api/case-identity", params={"mode": "REAL"})
+    engine.answers[("GET", "/case-identity")] = (200, _view("DEV"))
+    response = TestClient(_app()).get("/api/case-identity", params={"mode": "LIVE"})
     assert response.status_code == 502
 
 
@@ -121,7 +129,7 @@ def test_read_survives_an_unavailable_catalog(engine, monkeypatch) -> None:
         raise catalog.CatalogError("Pre-ingest catalog query unavailable or timed out")
 
     monkeypatch.setattr(catalog, "counts", broken)
-    body = TestClient(_app()).get("/api/case-identity", params={"mode": "REAL"}).json()
+    body = TestClient(_app()).get("/api/case-identity", params={"mode": "LIVE"}).json()
     assert body["catalog"]["available"] is False
     assert body["people"][0]["display_name"] == "Matthew S. Salem"
 
@@ -169,10 +177,10 @@ def test_writes_need_an_actor_and_a_key(engine) -> None:
 def test_engine_errors_keep_their_status(engine) -> None:
     engine.answers[("POST", "/case-identity/header")] = (409, "the record changed since it was read")
     response = TestClient(_app()).post(
-        "/api/case-identity/header", params={"mode": "REAL"}, json={"target": "matter"}, headers={"Idempotency-Key": "k"}
+        "/api/case-identity/header", params={"mode": "LIVE"}, json={"target": "matter"}, headers={"Idempotency-Key": "k"}
     )
     assert response.status_code == 409
-    assert engine.calls[0]["params"] == {"mode": "REAL"}
+    assert engine.calls[0]["params"] == {"mode": "LIVE"}
 
 
 def test_person_edit_path_is_a_uuid(engine) -> None:
@@ -220,3 +228,35 @@ def test_placeholders_and_merge_pass_through_with_actor_and_key(engine) -> None:
     assert [call["json"] for call in engine.calls] == [batch, merge]
     assert client.post("/api/case-identity/people/not-a-uuid/merge", json=merge, headers={"Idempotency-Key": "m2"}).status_code == 422
     assert TestClient(_app(actor=False)).post("/api/case-identity/placeholders", json=batch, headers={"Idempotency-Key": "p2"}).status_code == 401
+
+
+def test_catalog_events_page_uses_the_ordered_index_and_keeps_nulls_last(monkeypatch) -> None:
+    """Regression (owner UX test 2026-10-15): NULLS LAST ordering defeated the
+    (norm_phone, event_ts_utc DESC) index and timed out for large identifiers."""
+    from datetime import UTC, datetime
+
+    calls: list[tuple[str, tuple]] = []
+    dated = [{"dedup_key": f"d{i}", "event_ts_utc": datetime(2025, 1, 10 - i, tzinfo=UTC)} for i in range(2)]
+    undated = [{"dedup_key": "n0", "event_ts_utc": None}]
+
+    def fake_query(sql: str, params: tuple):
+        calls.append((sql, params))
+        return list(dated) if "IS NOT NULL" in sql else list(undated)
+
+    monkeypatch.setattr(catalog.intake_discovery, "_query", fake_query)
+    page = catalog.events("kevin tinnin", "sender", limit=5)
+    assert all("NULLS LAST" not in sql for sql, _ in calls)
+    assert "ORDER BY event_ts_utc DESC LIMIT" in calls[0][0]
+    assert [row["dedup_key"] for row in page["items"]] == ["d0", "d1", "n0"]
+    assert page["has_more"] is False
+
+    calls.clear()
+    full = [{"dedup_key": f"d{i}", "event_ts_utc": datetime(2025, 1, 20 - i, tzinfo=UTC)} for i in range(6)]
+    monkeypatch.setattr(catalog.intake_discovery, "_query", lambda sql, params: calls.append((sql, params)) or list(full))
+    page = catalog.events("kevin tinnin", "sender", limit=5)
+    assert len(calls) == 1, "a full first page never reads untimestamped rows"
+    assert page["has_more"] is True and page["next_before"] == full[4]["event_ts_utc"].isoformat()
+
+    calls.clear()
+    catalog.events("kevin tinnin", "sender", before=page["next_before"], limit=5)
+    assert "event_ts_utc < %s::timestamptz" in calls[0][0] and "IS NULL" not in calls[0][0]

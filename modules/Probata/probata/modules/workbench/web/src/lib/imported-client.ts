@@ -2,6 +2,7 @@
 // Client for the mobile Imported view (/api/imported/*). Read-only: every call here is a GET.
 // The Review decision on a preview stays on the existing Review client (decideProffer).
 import { ApiError } from "@/lib/api-client";
+import type { ImportedUnit, UnitMessagePage, UnitRecord } from "./unit-workspace-types";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
@@ -30,6 +31,32 @@ export interface ImportedSource {
   split: { total: number; done: number; failed: number; in_progress: number } | null;
   /** Failed attempts on files that later published (or are still open); detail only. */
   failed_attempts: number;
+}
+
+
+/** Each entry is an exact recorded source version, not an inferred duplicate. */
+export interface ImportedSourceVersion {
+  source_version_id: string;
+  source_key: string;
+  export_key: string;
+  relation: "export_root" | "same_recorded_export";
+  version_ordinal: number;
+  acquired_at: string | null;
+  published: boolean;
+  approved: boolean;
+  rejected: boolean;
+  raw: number;
+  normalized: number;
+  messages: number;
+  calls: number;
+}
+export interface ImportedSourceHistory {
+  source_id: string;
+  export_key: string;
+  items: ImportedSourceVersion[];
+  total: number;
+  next_offset: number | null;
+  relation_basis: "exact_recorded_export_key";
 }
 
 export interface SourcesPage {
@@ -138,6 +165,13 @@ export interface ImportedMessage {
   body: string;
   sender: Participant;
   outgoing: boolean;
+  attribution?: {
+    raw_sender: string | null; raw_recipients: string[]; raw_participants: Record<string, unknown>[];
+    direction: "sent" | "received" | "unknown"; source_owner: string | null;
+    source_owner_basis: string; acquisition_basis: string; authorship_kind: string;
+    basis: string; status: string; scope: string; source_version_id: string | null;
+    generation_id: string | null; record_ordinal: number | null; preview_handle: string | null;
+  };
   party: "first_party" | "third_party" | null;
   attachments: number;
   certainty: string | null;
@@ -172,16 +206,28 @@ export interface CallsPage {
 }
 
 export interface SearchHit {
+  corpus?: string | null;
+  source_kind?: string | null;
+  source_format?: string | null;
+  record_kind?: string | null;
   id: string;
+  collection?: string;
+  object_id?: string | null;
   body: string;
   sender: string;
   at: string | null;
   score: number;
   thread_id: string | null;
+  /** Inputs: chunk citation coordinates. Output: native source-reader resolution; no message identity is inferred. */
+  origin_system?: string | null;
+  preview_handle?: string | null;
+  source_version_ref?: string | null;
+  source_version_id?: string | null;
+  source_version_ids?: string[];
   source: string | null;
   format: string | null;
   device: string | null;
-  /** A chunk of a conversation (opens its thread at the first message) or a call-log file (opens nothing). */
+  /** Inputs: indexed chunk kind. Output: legacy conversation/call presentation; native navigation uses source coordinates above. */
   kind?: "conversation" | "call_log";
   message_count?: number | null;
 }
@@ -234,9 +280,22 @@ async function getJson<T>(path: string, params: Record<string, string | number |
 }
 
 export const importedApi = {
+  /** Read server-resolved unit membership, not a filename grouping performed in the UI. */
+  unit: (sourceId: string, threadId?: string | null, signal?: AbortSignal) =>
+    getJson<ImportedUnit>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit`, { thread_id: threadId }, signal),
+  /** Search all selected generation records before keyset pagination. Read-only. */
+  unitMessages: (sourceId: string, params: { threadId?: string | null; memberId?: string | null; q?: string; cursor?: string | null }, signal?: AbortSignal) =>
+    getJson<UnitMessagePage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/messages`, {
+      thread_id: params.threadId, member_id: params.memberId, q: params.q, cursor: params.cursor, limit: 50,
+    }, signal),
+  /** Inspect the actual stored current or historical normalized record within this unit. */
+  unitRecord: (sourceId: string, recordId: string, signal?: AbortSignal) =>
+    getJson<UnitRecord>(`/api/imported/sources/${encodeURIComponent(sourceId)}/unit/records/${encodeURIComponent(recordId)}`, {}, signal),
   summary: (signal?: AbortSignal) => getJson<ImportedSummary>("/api/imported/summary", {}, signal),
-  sources: (offset: number, format?: string, signal?: AbortSignal) =>
-    getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format }, signal),
+  sources: (offset: number, format?: string, signal?: AbortSignal, filters?: { q?: string; status?: string; owner?: string }) =>
+    getJson<SourcesPage>("/api/imported/sources", { limit: 20, offset, format, ...filters }, signal),
+  sourceHistory: (sourceId: string, offset: number, signal?: AbortSignal) =>
+    getJson<ImportedSourceHistory>(`/api/imported/sources/${encodeURIComponent(sourceId)}/history`, { limit: 30, offset }, signal),
   threads: (sourceId: string, offset: number, signal?: AbortSignal) =>
     getJson<ThreadsPage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/threads`, { limit: 25, offset }, signal),
   messages: (threadId: string, params: { cursor?: string | null; around?: string | null }, signal?: AbortSignal) =>
@@ -244,7 +303,7 @@ export const importedApi = {
       limit: 40, direction: "before", cursor: params.cursor, around: params.around,
     }, signal),
   calls: (cursor: string | null, signal?: AbortSignal) => getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
-  search: (q: string, offset: number, signal?: AbortSignal) => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset }, signal),
+  search: (q: string, offset: number, signal?: AbortSignal, corpus?: "human") => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset, corpus }, signal),
   identity: (signal?: AbortSignal) => getJson<{ people: KnownPerson[] }>("/api/imported/identity", {}, signal),
   unknownNumbers: (offset: number, q?: string, kind?: string, signal?: AbortSignal) =>
     getJson<{ items: UnknownNumber[]; total: number; next_offset: number | null }>("/api/imported/unknown-numbers", { limit: 30, offset, q, kind }, signal),

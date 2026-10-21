@@ -34,6 +34,9 @@ x-superindex-env: &superindex-env
   INTAKE_LOCK_DIR: /var/lib/superindex/state/.source-locks
   INTAKE_SPOOL_DIR: /var/lib/superindex/spool
   TMPDIR: /var/lib/superindex/spool
+  # Mutable user caches and DuckDB extensions persist on the attached data disk.
+  HOME: /home/superindex
+  XDG_CACHE_HOME: /var/lib/superindex/state/cache
 
   # Source: the catalog, never a re-walk (owner 2026-09-16). The query reads raw_duck.superindex_source_current,
   # a view over bucket_objects_current (casebible/tools/superindex_source_current_20261003.sql).
@@ -62,6 +65,7 @@ x-superindex-env: &superindex-env
   # Add `legal` to INTAKE_VECTOR_SLOTS and set INTAKE_VECTOR_LEGAL_MODEL (+ _DIMENSIONS, _BASE_URL, _KEY_SECRET,
   # _STYLE) once the legal embedder is chosen; nothing else changes.
   NVIDIA_API_KEY: ${NVIDIA_API_KEY}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
   NIM_BASE_URL: ${NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}
   NIM_EMBED_MODEL: ${NIM_EMBED_MODEL:-nvidia/nemotron-3-embed-1b}
   NIM_EMBED_DIMENSIONS: ${NIM_EMBED_DIMENSIONS:-2048}
@@ -93,6 +97,8 @@ x-superindex-env: &superindex-env
   #   INTAKE_IMAGES_CLIP=1 adds Weaviate's in-database CLIP vector (needs the multi2vec-clip container, see
   #          Probata deploy/data-weaviate-native-v1.yaml); INTAKE_IMAGES_PHOTO_TIER=clip_first gives photos CLIP only.
   INTAKE_IMAGE_STAGE: ${INTAKE_IMAGE_STAGE:-off}
+  # Fail closed unless automatic image work has an explicit provider/bucket/folder scope.
+  INTAKE_IMAGES_ALLOWED_PREFIXES_JSON: ${INTAKE_IMAGES_ALLOWED_PREFIXES_JSON:-[]}
   INTAKE_IMAGES_WEAVIATE_URL: ${INTAKE_IMAGES_WEAVIATE_URL:-}
   INTAKE_IMAGES_COLLECTION: ${INTAKE_IMAGES_COLLECTION:-IntakeImageV1}
   INTAKE_IMAGES_SLOTS: ${INTAKE_IMAGES_SLOTS:-image_maxsim,image_single}
@@ -103,6 +109,14 @@ x-superindex-env: &superindex-env
   INTAKE_IMAGES_CLIP: ${INTAKE_IMAGES_CLIP:-0}
   INTAKE_IMAGES_PHOTO_TIER: ${INTAKE_IMAGES_PHOTO_TIER:-all}
   INTAKE_IMAGES_OCR_ENGINE: ${INTAKE_IMAGES_OCR_ENGINE:-tesseract}
+  # Optional hosted visual classifier. Off until bounded acceptance is verified. Explicitly
+  # select NIM or OpenRouter Decisions; there is no automatic provider fallback. Both require
+  # two hash-checked derived references under the output lake and cap calls at five per slice.
+  INTAKE_IMAGES_SCREENSHOT_CLASSIFIER: ${INTAKE_IMAGES_SCREENSHOT_CLASSIFIER:-off}
+  INTAKE_IMAGES_SCREENSHOT_PROVIDER: ${INTAKE_IMAGES_SCREENSHOT_PROVIDER:-nvidia-nim}
+  INTAKE_IMAGES_SCREENSHOT_MODEL: ${INTAKE_IMAGES_SCREENSHOT_MODEL:-}
+  INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS: ${INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS:-5}
+  INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST: ${INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST:-}
   INTAKE_IMAGES_SLICE_FILES: ${INTAKE_IMAGES_SLICE_FILES:-40}
   INTAKE_IMAGES_SLICE_BYTES: ${INTAKE_IMAGES_SLICE_BYTES:-268435456}
   INTAKE_IMAGES_MAX_FILE_BYTES: ${INTAKE_IMAGES_MAX_FILE_BYTES:-26214400}
@@ -120,6 +134,7 @@ x-superindex-volumes: &superindex-volumes
   - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
   - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
   - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool
+  - /data/consignatio/volumes/superindex/home:/home/superindex
   # Read-only credential documents, Probata's convention.
   - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
 

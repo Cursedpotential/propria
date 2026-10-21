@@ -1,14 +1,14 @@
-# Proffer starter â€” separate Coolify application on ovh-files.
-# Watch paths â€” see deploy/WATCH-PATHS.md for the exact value to paste into
+# Proffer starter — separate Coolify application on ovh-files.
+# Watch paths — see deploy/WATCH-PATHS.md for the exact value to paste into
 # Coolify. As of the vendored-build repair (2026-09-02):
 #   modules/engine/**, deploy/docker/proffer-starter/**,
 #   deploy/proffer-starter.yaml
 # The upload ingress and worker share this host-backed source-object root.
 # Prepare it with ownership 10001:10001 and mode 0750 before deployment.
-# Byline: Codex Â· GPT-5.6-Sol Â· 2026-08-30 (durable preview and source-context API)
-# Byline: Codex Â· GPT-5.6-Terra Â· 2026-08-30 (rotatable n8n runtime-file auth)
-# Byline: Claude Code Â· Sonnet 5 Â· 2026-09-02 (BUILD LANE D1: hermetic vendored
-# build post-restructure â€” build context set to repo root so
+# Byline: Codex · GPT-5.6-Sol · 2026-08-30 (durable preview and source-context API)
+# Byline: Codex · GPT-5.6-Terra · 2026-08-30 (rotatable n8n runtime-file auth)
+# Byline: Claude Code · Sonnet 5 · 2026-09-02 (BUILD LANE D1: hermetic vendored
+# build post-restructure — build context set to repo root so
 # deploy/docker/proffer-starter/Dockerfile's `COPY modules/engine/`
 # resolves; dockerfile path made explicit and repo-root-relative)
 
@@ -24,6 +24,15 @@ services:
     # direct-peer authorization check.
     network_mode: host
     environment:
+      # Byline: Codex · GPT-6 · 2026-10-11. Optional discovery; enable after live qualification.
+      ADAPTIVE_DISCOVERY_ENABLED: ${ADAPTIVE_DISCOVERY_ENABLED:-false}
+      ADAPTIVE_DISCOVERY_ROOT: /data/proffer/derive-scratch/ai-content/analysis/discovery
+      ADAPTIVE_DISCOVERY_DATASETS_JSON: ${ADAPTIVE_DISCOVERY_DATASETS_JSON:-}
+      ADAPTIVE_DISCOVERY_MODEL_CONFIG_JSON: ${ADAPTIVE_DISCOVERY_MODEL_CONFIG_JSON:-}
+      ADAPTIVE_DISCOVERY_SURREAL_URL: ${ADAPTIVE_DISCOVERY_SURREAL_URL:-}
+      ADAPTIVE_DISCOVERY_SURREAL_NAMESPACE: ${ADAPTIVE_DISCOVERY_SURREAL_NAMESPACE:-}
+      ADAPTIVE_DISCOVERY_SURREAL_DATABASE: ${ADAPTIVE_DISCOVERY_SURREAL_DATABASE:-}
+      ADAPTIVE_DISCOVERY_SURREAL_TOKEN_FILE: ${ADAPTIVE_DISCOVERY_SURREAL_TOKEN_FILE:-}
       # Storage providers are configuration, not code (owner 2026-09-20). Any S3-compatible
       # store: scheme -> credential file. Switching provider = a credential file + these two
       # values, identical in every Proffer/Workbench service. The first root is the default.
@@ -32,10 +41,17 @@ services:
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/consignatio/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
       # Repair builder (2026-09-26): the starter validates repair plans (destination_resolves), so it
       # needs the same object stores and derived roots as the worker - identical values in both.
-      # Literal on purpose: Compose ends a ${VAR:-default} at the first '}'. Byline: Claude Code Â· Opus 5.5 Â· 2026-09-26
+      # Literal on purpose: Compose ends a ${VAR:-default} at the first '}'. Byline: Claude Code · Opus 5.5 · 2026-09-26
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
       DERIVED_ROOTS_JSON: ''
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
+      AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
+      ANALYSIS_SURREAL_URL: http://100.91.190.107:8471
+      ANALYSIS_SURREAL_NAMESPACE: fct
+      ANALYSIS_SURREAL_DATABASE: analysis
+      ANALYSIS_SURREAL_AUTH_LEVEL: database
+      ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
+      ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
@@ -52,7 +68,7 @@ services:
       # act after host prep. Removal condition (D-127): delete the flag and the
       # legacy branch once every service serves from tsnet.
       # After the flip the starter is reached at
-      # https://proffer-starter.tilapia-skilift.ts.net â€” callers
+      # https://proffer-starter.tilapia-skilift.ts.net — callers
       # (N8N_PROFFER_* workflows, the Workbench's PROFFER_STARTER_URL) must be
       # repointed there in the SAME step.
       TSNET_LISTENER_ENABLED: ${PROFFER_STARTER_TSNET_LISTENER_ENABLED:-false}
@@ -62,15 +78,25 @@ services:
       TSNET_STATE_DIR: /data/tsnet
       TSNET_AUTHKEY_FILE: /run/secrets/tsnet-authkey
       SOURCE_OBJECT_DIR: /data/proffer/source-objects
+      # Native viewer reads completed external bundles; extraction runs in the Go worker.
+      HUMAN_CONTEXT_ROOT: /data/proffer/derive-scratch/human-context
       PROFFER_UPLOAD_MAX_BYTES: ${PROFFER_UPLOAD_MAX_BYTES:?set}
       N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:?set}
       N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:?set}
       N8N_PROFFER_AUTH_VALUE_FILE: /run/secrets/n8n-proffer-auth
       PROFFER_PREVIEW_CURSOR_KEY_FILE: /run/secrets/proffer-preview-cursor-key
       PROFFER_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
+      # Byline: Codex · GPT-5 · 2026-10-07. Shared service admission for reads AND writes.
+      # Empty = tailnet only. Set the measured internal Docker/VPS network inventory in Coolify:
+      # comma-separated canonical private IPv4 CIDRs, /16 or narrower. No RFC1918 blankets.
+      # Mounted-token routes still require the Proffer token; upload/object and legacy Temporal
+      # HTTP keep their existing network-only contract. Actor/idempotency, case binding and DEV
+      # write fences remain in force where applicable. Forwarded headers grant no admission.
+      # Invalid configuration denies all shared-service requests; network changes require redeploy.
+      PROFFER_INTERNAL_SERVICE_CIDRS: ${PROFFER_INTERNAL_SERVICE_CIDRS:-}
       # Byline: Codex, GPT-6, 2026-10-04. Dedicated proposal validation dispatch from the probata Docker network.
       TOOLKIT_VALIDATION_TOKEN_FILE: /run/secrets/toolkit-validation-token
-      TOOLKIT_VALIDATION_SERVICE_CIDRS: "172.25.0.0/16"
+      TOOLKIT_VALIDATION_SERVICE_CIDRS: ${TOOLKIT_VALIDATION_SERVICE_CIDRS:-172.25.0.0/16}
       # Byline: Codex, GPT-6, 2026-10-05. Read-only original reader and idempotent outbox dispatch on this starter.
       TOOLKIT_LIBRARY_SYNC_BACKEND_URL: ${TOOLKIT_LIBRARY_SYNC_BACKEND_URL:-}
       TOOLKIT_LIBRARY_SYNC_TOKEN_FILE: /run/secrets/toolkit-library-sync-token
@@ -78,13 +104,33 @@ services:
       TOOLKIT_LIBRARY_SYNC_B2_BUCKET: salem-data
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
       TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: consignatio/casevault/KnowledgeBase/legal/
-      TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS: "172.25.0.0/16"
+      TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS: ${TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS:-172.25.0.0/16}
       # How many items of one folder batch may run at once. One at a time is
       # the owner's instruction (2026-09-20 23:52) and the fallback for any
       # unreadable or out-of-range value; a request may ask for fewer or more
-      # up to 16. Byline: Claude Code Â· Opus 5 Â· 2026-09-21
+      # up to 16. Byline: Claude Code · Opus 5 · 2026-09-21
       PROFFER_BATCH_MAX_IN_FLIGHT: ${PROFFER_BATCH_MAX_IN_FLIGHT:-1}
     volumes:
+      # Short-form :ro is preserved by the managed compose renderer.
+      - /data/probata/volumes/proffer/derive-scratch/human-context:/data/proffer/derive-scratch/human-context:ro
+      - type: bind
+        source: /data/probata/volumes/proffer/derive-scratch/ai-content
+        target: /data/proffer/derive-scratch/ai-content
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-user
+        target: /run/secrets/analysis-surreal-user
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-password
+        target: /run/secrets/analysis-surreal-password
+        read_only: true
+        bind:
+          create_host_path: false
       - /data/probata/secrets/family-court/library-sync-token:/run/secrets/toolkit-library-sync-token:ro
       - /data/probata/volumes/proffer/source-objects:/data/proffer/source-objects
       # tsnet node state. MUST be persistent or the service re-registers as a
