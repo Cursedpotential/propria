@@ -136,7 +136,7 @@ def test_retained_retry_uses_saved_bytes_without_source(request_params, monkeypa
     assert decoded["records"] == 1
 
 
-@pytest.mark.parametrize("failure", ["transport", "count", "nan", "dimension"])
+@pytest.mark.parametrize("failure", ["transport", "count", "nan", "dimension", "zero"])
 def test_embedding_failure_is_retryable_and_not_cached(request_params, failure):
     params = request_params
     prepared(params)
@@ -150,6 +150,8 @@ def test_embedding_failure_is_retryable_and_not_cached(request_params, failure):
                 return vectors[:-1]
             if failure == "nan":
                 vectors[0][0] = float("nan")
+            elif failure == "zero":
+                vectors[0] = [0.0] * 2048
             else:
                 vectors[0] = [0.0]
             return vectors
@@ -242,7 +244,7 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
             sent.append(json)
             return SimpleNamespace(
                 status_code=200,
-                json=lambda: {"data": [{"index": index, "embedding": [float(index)] * 2048} for index in indices]},
+                json=lambda: {"data": [{"index": index, "embedding": [float(index + 1)] * 2048} for index in indices]},
             )
 
     monkeypatch.setattr(
@@ -257,7 +259,7 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
     adapter = context._embedder()
     if indices == [1, 0]:
         result = adapter.embed(texts)
-        assert result[0][0] == 0 and result[1][0] == 1
+        assert result[0][0] == 1 and result[1][0] == 2
     else:
         with pytest.raises(RuntimeError, match="indices"):
             adapter.embed(texts)
@@ -285,3 +287,86 @@ def test_interrupted_atomic_retention_retries_without_poisoned_reference(request
     result = advance(params, "retain")
     assert result["status"] == "complete"
     assert context._path(params, "body.raw").read_bytes() == Path(attempts[0]).read_bytes()
+
+
+def test_new_temporal_run_reuses_stable_request_generation(request_params, monkeypatch):
+    """Reuse every successful stage across runs; inputs one request, output identical refs/objects, no second provider call."""
+    params = request_params
+    store = Store()
+    first = [
+        advance(params, "retain"),
+        advance(params, "decode"),
+        advance(params, "chunk", neural=Neural()),
+        advance(params, "embed", embedder=Embedder()),
+        advance(params, "publish", store=store),
+        advance(params, "verify", store=store),
+    ]
+    original = deepcopy(store.objects)
+    rerun = {
+        **params,
+        "temporal_run_id": "replacement-temporal-run",
+        "workflow_id": "replacement-workflow",
+        "temporal_activity_id": "replacement-activity",
+    }
+
+    def unavailable(*args):
+        raise AssertionError("successful generation must be reused without another source/model call")
+
+    monkeypatch.setattr(context, "_source_bytes", unavailable)
+    second = [
+        advance(rerun, "retain"),
+        advance(rerun, "decode"),
+        advance(rerun, "chunk", neural=SimpleNamespace(chunk=unavailable)),
+        advance(rerun, "embed", embedder=SimpleNamespace(embed=unavailable)),
+        advance(rerun, "publish", store=store),
+        advance(rerun, "verify", store=store),
+    ]
+    assert [item["bundle_ref"] for item in first] == [item["bundle_ref"] for item in second]
+    assert [item["body_ref"] for item in first] == [item["body_ref"] for item in second]
+    assert store.objects == original
+    assert first[0]["attempt"]["temporal_run_id"] == "synthetic-run"
+    assert second[0]["attempt"]["temporal_run_id"] == "replacement-temporal-run"
+    assert second[0]["attempt"]["temporal_activity_id"] == "replacement-activity"
+    for obj in store.objects.values():
+        provenance = json.loads(obj["properties"]["provenance"][0])
+        assert "temporal_run_id" not in provenance and "workflow_id" not in provenance
+        assert obj["properties"]["ingest_run_id"] == params["request_id"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"request_id": "distinct-account-request"},
+        {"source_version_id": "22e38553-31bf-48bf-a640-133419552562"},
+        {"attribution": "ai_derived"},
+        {"title": "Distinct account title"},
+    ],
+)
+def test_distinct_generation_never_merges_accounts(request_params, change):
+    """Keep changed identity in separate storage and objects; inputs changed coordinates, output disjoint IDs, effects test stores."""
+    first_params = request_params
+    second_params = {**first_params, **change}
+    assert context._path(first_params, "body.raw") != context._path(second_params, "body.raw")
+    store = Store()
+    for params in (first_params, second_params):
+        prepared(params)
+        advance(params, "embed", embedder=Embedder())
+        advance(params, "publish", store=store)
+    first_objects, _ = context._objects(first_params, store)
+    second_objects, _ = context._objects(second_params, store)
+    assert {item["id"] for item in first_objects}.isdisjoint(item["id"] for item in second_objects)
+    assert len(store.objects) == len(first_objects) + len(second_objects)
+
+
+def test_chunker_configuration_changes_generation(request_params, monkeypatch):
+    """Keep different partition configurations isolated; input version change, output new storage scope, no model effects."""
+    original = context._path(request_params, "body.raw")
+    monkeypatch.setattr(context, "_chunker_id", lambda: "synthetic-updated-chunk-config")
+    assert context._path(request_params, "body.raw") != original
+
+
+def test_zero_vector_readback_cannot_verify():
+    """Reject zero readback even within numeric tolerance; input tiny nonzero expected vector, output false, no effects."""
+    expected = {"properties": {"record_kind": "document"}, "vectors": {"text_nim": [1e-10] * 2048}}
+    actual = {"properties": expected["properties"], "vectors": {"text_nim": [0.0] * 2048}}
+    assert not context._matches(actual, expected)

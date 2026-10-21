@@ -75,12 +75,22 @@ def _root():
     return root.resolve()
 
 
+def _chunker_id():
+    """Identify the exact document partition configuration; output version text, effects package metadata read only."""
+    from server.context_chunks.chunker import chunker_version
+
+    return (
+        f"{VERSION}|neural_text_spans|{chunker_version('neural_distilbert', overlap=0)}"
+        "|document_maxchars=7000|offset=unicode_codepoint"
+    )
+
+
 def _path(params, stage):
-    """Locate retry-stable document stage storage from source and run; no I/O."""
-    run = params.get("temporal_run_id") or params.get("request_id")
-    if not isinstance(run, str) or not run or len(run) > 300:
-        raise ContextInvalid("bounded run or request identity is required")
-    scope = uuid5(NAMESPACE_URL, json.dumps([VERSION, identity(params), run], sort_keys=True))
+    """Locate generation storage from source, request and chunker config; output path, no source or model I/O."""
+    request_id = params.get("request_id")
+    if not isinstance(request_id, str) or not request_id or len(request_id) > 300:
+        raise ContextInvalid("bounded request identity is required")
+    scope = uuid5(NAMESPACE_URL, json.dumps([VERSION, identity(params), request_id, _chunker_id()], sort_keys=True))
     return _root() / str(scope) / stage
 
 
@@ -125,16 +135,24 @@ def _save(params, stage, **fields):
         _path(params, stage + ".json"),
         json.dumps(bundle, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8"),
     )
-    return _receipt(ref, bundle)
+    return _receipt(ref, bundle, params)
 
 
-def _receipt(ref, bundle):
-    """Return reference-only Temporal metadata from a bundle, without side effects."""
+def _receipt(ref, bundle, params):
+    """Return stable references plus current Temporal attempt metadata; inputs bundle/request, no side effects."""
+    attempt = {}
+    for key in ("request_id", "workflow_id", "temporal_run_id", "temporal_activity_id"):
+        value = params.get(key)
+        if value is not None and (not isinstance(value, str) or len(value) > 300):
+            raise ContextInvalid(f"{key} must be bounded text")
+        if value:
+            attempt[key] = value
     return {
         "contract_version": VERSION,
         "stage": bundle["stage"],
         "status": "complete",
         "bundle_ref": ref,
+        "attempt": attempt,
         **{key: bundle[key] for key in ("body_ref", "model_id", "chunker_id") if key in bundle},
         **bundle.get("counts", {}),
     }
@@ -173,7 +191,7 @@ def _read(params, stage, ref=None):
 def _cached(params, stage):
     """Read an existing stage receipt when present; inputs request/stage, output optional receipt, effects read."""
     path = _path(params, stage + ".json")
-    return _receipt(path.as_uri(), _read(params, stage, path.as_uri())) if path.exists() else None
+    return _receipt(path.as_uri(), _read(params, stage, path.as_uri()), params) if path.exists() else None
 
 
 def _source_bytes(params):
@@ -282,7 +300,7 @@ def chunk(params, *, neural=None):
     cached = _cached(params, "prepared")
     if cached:
         return cached
-    from server.context_chunks.chunker import chunker_version, neural_text_spans
+    from server.context_chunks.chunker import neural_text_spans
 
     text = decoded["text"]
     spans = neural_text_spans(text, max_chars=7000, neural=neural)
@@ -313,16 +331,13 @@ def chunk(params, *, neural=None):
         decoded_ref=params["decoded_ref"],
         body_ref=decoded["body_ref"],
         chunks=chunks,
-        chunker_id=(
-            f"{VERSION}|neural_text_spans|{chunker_version('neural_distilbert', overlap=0)}"
-            "|document_maxchars=7000|offset=unicode_codepoint"
-        ),
+        chunker_id=_chunker_id(),
         counts={"records": 1, "chunks": len(chunks)},
     )
 
 
 def _vectors(vectors, count):
-    """Validate ordered complete finite vectors; inputs vectors/count, output none, no side effects."""
+    """Validate ordered complete finite nonzero vectors; inputs vectors/count, output none, no side effects."""
     if (
         not isinstance(vectors, list)
         or len(vectors) != count
@@ -333,6 +348,7 @@ def _vectors(vectors, count):
                 isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
                 for value in vector
             )
+            or not any(value != 0 for value in vector)
             for vector in vectors
         )
     ):
@@ -430,7 +446,15 @@ def _objects(params, store):
     objects = []
     for index, passage in enumerate(prepared["chunks"]):
         key = json.dumps(
-            [VERSION, source, prepared["chunker_id"], passage["start"], passage["end"], store.collection],
+            [
+                VERSION,
+                source,
+                params["request_id"],
+                prepared["chunker_id"],
+                passage["start"],
+                passage["end"],
+                store.collection,
+            ],
             sort_keys=True,
         )
         provenance = {
@@ -438,8 +462,7 @@ def _objects(params, store):
             **{key: value for key, value in passage.items() if key != "text"},
             "body_ref": prepared["body_ref"],
             "prepared_ref": params["prepared_ref"],
-            "workflow_id": params.get("workflow_id"),
-            "temporal_run_id": params.get("temporal_run_id"),
+            "request_id": params["request_id"],
         }
         properties = {
             "body": passage["text"],
@@ -449,7 +472,7 @@ def _objects(params, store):
             "record_kind": "document",
             "origin_system": "probata",
             "extractor": VERSION,
-            "ingest_run_id": str(params.get("temporal_run_id") or params.get("request_id")),
+            "ingest_run_id": params["request_id"],
             "embed_model": embedded["model_id"],
             "provenance": [json.dumps(provenance, ensure_ascii=False, sort_keys=True)],
         }
@@ -473,6 +496,7 @@ def _matches(actual, expected):
     return (
         isinstance(actual_vector, list)
         and len(actual_vector) == 2048
+        and any(value != 0 for value in actual_vector)
         and all(
             isinstance(a, (float, int))
             and not isinstance(a, bool)

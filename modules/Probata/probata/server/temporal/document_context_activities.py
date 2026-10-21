@@ -37,6 +37,8 @@ class DocumentContextParams:
     max_source_bytes: int = 33554432
     max_text_bytes: int = 2097152
     max_chunks: int = 256
+    max_records: int = 1024
+    max_model_calls: int = 512
 
 
 def _run(stage: str, params: DocumentContextParams) -> dict[str, Any]:

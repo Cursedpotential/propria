@@ -47,3 +47,14 @@ def test_only_invalid_input_is_nonretryable(monkeypatch):
     monkeypatch.setattr(document_context, "embed", unavailable)
     with pytest.raises(RuntimeError, match="temporarily unavailable"):
         activities.document_context_embed_activity(activities.DocumentContextParams())
+
+
+def test_dataclass_converter_accepts_go_shared_bounds():
+    """Accept Go shared request bounds explicitly; input JSON-compatible fields, output typed request, no effects."""
+    from temporalio.converter import value_to_type
+
+    result = value_to_type(
+        activities.DocumentContextParams,
+        {"contract_version": "document-context-v1", "max_records": 1024, "max_model_calls": 512},
+    )
+    assert result.max_records == 1024 and result.max_model_calls == 512
