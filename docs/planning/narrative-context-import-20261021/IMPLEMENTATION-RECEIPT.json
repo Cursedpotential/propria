@@ -1,0 +1,28 @@
+{
+  "observed_at": "2026-10-21T12:35:04.2288267Z",
+  "branch": "codex/narrative-context-20261021",
+  "code_commit": "7f12d8a33",
+  "foundation_commits": [
+    "004dc099e",
+    "3eb4f4825"
+  ],
+  "status": "backend implemented and tested; production acceptance incomplete",
+  "docstore_record": "document:cqn2quezkaswt8ii2rbw",
+  "python_tests_passed": 44,
+  "workbench_tests_passed": 29,
+  "go_test_packages": [
+    "proffer",
+    "runtimeapi",
+    "stagegraph"
+  ],
+  "installed_chonkie_version": "1.7.0",
+  "embedding_model": "nvidia/nemotron-3-embed-1b",
+  "embedding_dimensions": 2048,
+  "integrated_test_seconds": 32.26,
+  "integrated_publication_sink": "isolated file adapter",
+  "production_temporal_execution_verified": false,
+  "production_deployed": false,
+  "real_case_documents_retried": 0,
+  "terminal_partial_resume_implemented": false,
+  "implementation_document_sha256": "347310b827c2acd7f2a34c9a959ac066025c93d7a49cdee7d4da3aab80c1e964"
+}
