@@ -1,0 +1,25 @@
+{
+  "request_id": "operation-1",
+  "source": {
+    "closure": "conversation-1",
+    "generation": 1,
+    "manifest_bytes": 2328,
+    "manifest_sha256": "ee8acc19663e0673cd6dd90f01490ae7c92cb8a4c63efcd1f6adb5e9c19c7f81",
+    "master_id": "master:synthetic"
+  },
+  "operating_mode": "LIVE",
+  "extractor": "semantica",
+  "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+  "tool_revision": "e3280cc8f4dd78b1e861b1e833f812cb338227d47254457ccf907f4d3fa6142b",
+  "status": "success",
+  "result_ref": "file:///home/kasm-user/wb-u01-final-20261021/modules/Probata/probata/.local/u01-verification/d36efcb108af45f08759ffb7b42e659c/test_real_direct_activity_roundtrip_reader_and_grounding/results/retained_extraction/81ed3f1aaef0dfab3401b4b3f42ab3854d87d076e9032d09fab42b2ba651a8e5.json",
+  "receipt_ref": "file:///home/kasm-user/wb-u01-final-20261021/modules/Probata/probata/.local/u01-verification/d36efcb108af45f08759ffb7b42e659c/test_real_direct_activity_roundtrip_reader_and_grounding/results/retained_extraction/81ed3f1aaef0dfab3401b4b3f42ab3854d87d076e9032d09fab42b2ba651a8e5.json",
+  "result_sha256": "1e32a8afcdd3cc435ae9566317c83de25b0a12aa1ed12696578114b07b0382cc",
+  "result_bytes": 2268,
+  "entities": 2,
+  "events": 0,
+  "failed": 0,
+  "processed": 2,
+  "selected": 2,
+  "unsupported": 0
+}

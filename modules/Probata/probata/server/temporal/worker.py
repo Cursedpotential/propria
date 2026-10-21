@@ -58,6 +58,7 @@ from server.temporal.discovery_registration import optional_discovery_activities
 from server.temporal.entity_event_activities import (
     extract_entities_events_langextract_activity,
     extract_entities_events_semantica_activity,
+    extract_retained_semantica_activity,
 )
 from server.temporal.html_tool_activities import HTML_TOOL_ACTIVITIES
 from server.temporal.n8n_activities import n8n_webhook_activity
@@ -119,6 +120,7 @@ async def main() -> None:
                 # library (Claude Code · Sonnet 5.5 · 2026-10-02).
                 extract_entities_events_semantica_activity,
                 extract_entities_events_langextract_activity,
+                extract_retained_semantica_activity,
             ],
             activity_executor=executor,
         )

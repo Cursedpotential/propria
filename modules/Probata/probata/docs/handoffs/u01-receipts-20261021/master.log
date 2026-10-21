@@ -1,0 +1,30 @@
+test_ai_evidence_downgrade_rejected (test_portable_master_reopen.PortableMasterTests.test_ai_evidence_downgrade_rejected) ... ok
+test_bool_to_integer_change_detected (test_portable_master_reopen.PortableMasterTests.test_bool_to_integer_change_detected) ... ok
+test_budget_enforced (test_portable_master_reopen.PortableMasterTests.test_budget_enforced) ... ok
+test_complete_cold_reopen_and_exact_comparison (test_portable_master_reopen.PortableMasterTests.test_complete_cold_reopen_and_exact_comparison) ... ok
+test_component_pointer_checks_occurrence_metadata (test_portable_master_reopen.PortableMasterTests.test_component_pointer_checks_occurrence_metadata) ... ok
+test_duplicate_json_key_rejected (test_portable_master_reopen.PortableMasterTests.test_duplicate_json_key_rejected) ... ok
+test_duplicate_observation_rejected (test_portable_master_reopen.PortableMasterTests.test_duplicate_observation_rejected) ... ok
+test_equal_text_positions_remain_separate (test_portable_master_reopen.PortableMasterTests.test_equal_text_positions_remain_separate) ... ok
+test_external_object_is_not_silently_fetched (test_portable_master_reopen.PortableMasterTests.test_external_object_is_not_silently_fetched) ... ok
+test_fresh_process_needs_no_exports_or_databases (test_portable_master_reopen.PortableMasterTests.test_fresh_process_needs_no_exports_or_databases) ... ok
+test_missing_attachment_rejected_without_deletion (test_portable_master_reopen.PortableMasterTests.test_missing_attachment_rejected_without_deletion) ... ok
+test_missing_manifest_pin_rejected (test_portable_master_reopen.PortableMasterTests.test_missing_manifest_pin_rejected) ... ok
+test_missing_occurrence_link_detected (test_portable_master_reopen.PortableMasterTests.test_missing_occurrence_link_detected) ... ok
+test_native_tool_field_loss_detected (test_portable_master_reopen.PortableMasterTests.test_native_tool_field_loss_detected) ... ok
+test_opaque_material_does_not_pass (test_portable_master_reopen.PortableMasterTests.test_opaque_material_does_not_pass) ... ok
+test_overflowing_json_number_rejected (test_portable_master_reopen.PortableMasterTests.test_overflowing_json_number_rejected) ... ok
+test_parent_cycle_rejected (test_portable_master_reopen.PortableMasterTests.test_parent_cycle_rejected) ... ok
+test_paths_cannot_escape_closure (test_portable_master_reopen.PortableMasterTests.test_paths_cannot_escape_closure) ... ok
+test_record_budget_enforced (test_portable_master_reopen.PortableMasterTests.test_record_budget_enforced) ... ok
+test_repeat_read_is_identical_and_readonly (test_portable_master_reopen.PortableMasterTests.test_repeat_read_is_identical_and_readonly) ... ok
+test_same_counts_and_rehashed_content_do_not_hide_loss (test_portable_master_reopen.PortableMasterTests.test_same_counts_and_rehashed_content_do_not_hide_loss) ... ok
+test_stale_manifest_pin_rejected (test_portable_master_reopen.PortableMasterTests.test_stale_manifest_pin_rejected) ... ok
+test_tampered_attachment_rejected (test_portable_master_reopen.PortableMasterTests.test_tampered_attachment_rejected) ... ok
+test_unknown_inventory_component_cannot_be_omitted (test_portable_master_reopen.PortableMasterTests.test_unknown_inventory_component_cannot_be_omitted) ... ok
+test_whole_zip_cannot_qualify_from_one_conversation (test_portable_master_reopen.PortableMasterTests.test_whole_zip_cannot_qualify_from_one_conversation) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.675s
+
+OK
