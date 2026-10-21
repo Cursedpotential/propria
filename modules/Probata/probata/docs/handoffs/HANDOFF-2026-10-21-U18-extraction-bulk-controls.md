@@ -144,3 +144,26 @@ cover only shared controls. This increment does not satisfy native social
 rendering, chunk preview or vector exploration. Do not report registered,
 pattern-inspired or fixture-only donors as adopted app code. Preserve peer
 ownership and use the exact app sources for subsequent adaptation work.
+
+## Recovered AI chunking implementation (2026-10-21)
+
+The owner's correction is scan/tag, then split, then Chonkie chunking; Neural
+remains only a task-specific option. The existing replacement is preserved in
+`d7062f6665c48454175411aedd1b71f4eff2ce23`, worktree `ai-segment-20261016`.
+It tags exchange boundaries/domain/topic and uses Chonkie SentenceChunker plus
+OverlapRefinery within each segment. The tagger sees bounded leading excerpts,
+not every source character; exact full source slices remain in the chunk output.
+
+Main `521922667` lacks `ai_context_segments.py` and still calls
+`neural_text_spans` in AI preparation. All three pre-existing files touched by
+the recovered commit match its parent exactly. The complete five-file patch
+passes `git apply --check` against main; no patch was applied by this lane.
+The existing Go/Temporal prepare Activity already reaches that Python caller.
+Its Neural docstring is also stale. Historical replay ordering remains distinct
+from the versioned decode/work-products/prepare/embed/publish/verify path.
+
+Exact paths, hashes, contracts and verification boundaries are recorded in
+`u18-extraction-bulk-controls/CHONKIE-RECOVERY-TRACE.json` and communicated to the
+parent for U09 integration. This recovery does not establish current test,
+deployment or product acceptance. Parent owns shared instruction corrections
+and integration; U18 has not edited U09/U04 source or replaced the chunker.
