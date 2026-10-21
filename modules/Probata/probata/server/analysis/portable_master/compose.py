@@ -137,7 +137,7 @@ def compose(exports: list[NativeExport], *, created_at: str, previous: MasterDra
             unit["branch_id"] = identity("branch", master_id, node_id)
             native = unit["extensions"]["propria.native"]
             parent = native.get("parent") if isinstance(native, dict) else None
-            candidates = by_node.get(parent, [])
+            candidates = by_node.get(parent, []) if isinstance(parent, str) else []
             unit["extensions"]["propria.parents"] = candidates
             if len(candidates) == 1 and candidates[0] != uid:
                 unit["parent_id"] = candidates[0]

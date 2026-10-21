@@ -95,7 +95,8 @@ def decode(source: dict, raw: bytes) -> list[NativeExport]:
                     component["text"] = content
                 elif isinstance(content, dict) and isinstance(content.get("parts"), list):
                     component["text"] = "\n".join(p for p in content["parts"] if isinstance(p, str))
-                component["role"] = str((message.get("author") or {}).get("role") or "unknown")
+                author = message.get("author")
+                component["role"] = str(author.get("role") or "unknown") if isinstance(author, dict) else "unknown"
             components.append(component)
         results.append(NativeExport(source, native_id, locator, components, issues))
     return results
@@ -182,6 +183,7 @@ def verify_export(master, source_id: str, raw: bytes, format_id: str, conversati
         expected = inventory_json(raw)
         if conversation_locator:
             expected = {k: v for k, v in expected.items() if k.startswith(conversation_locator + "/")}
+            values = {k: v for k, v in values.items() if k.startswith(conversation_locator + "/")}
         if not expected or set(expected) != set(values):
             errors.append("independent native inventory membership differs")
         import json
