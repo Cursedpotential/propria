@@ -12,10 +12,10 @@ if (process.platform === "win32" || !process.env.SMOKE_BROWSER) {
   throw new Error("U04 browser checks require an explicitly configured VPS browser; Windows is prohibited.");
 }
 const root = resolve("storybook-static");
-const receiptRoot = resolve("u04-receipts");
+const receiptRoot = resolve(process.env.U04_RECEIPTS_DIR || "u04-receipts");
 await mkdir(receiptRoot, { recursive: true });
-await mkdir("to_be_deleted", { recursive: true });
-const profile = await mkdtemp(resolve("to_be_deleted/u04-browser-"));
+await mkdir("test-browser-profiles", { recursive: true });
+const profile = await mkdtemp(resolve("test-browser-profiles/u04-browser-"));
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const server = createServer(async (request, response) => {
   try {
@@ -114,6 +114,17 @@ async function screenshot(name) {
 const results = [];
 const require = createRequire(import.meta.url);
 const axeSource = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
+/** Serialize with Storybook's own accessibility addon; only its explicit busy error is retried. */
+async function accessibilityCheck() {
+  const deadline = Date.now() + 15000;
+  while (true) {
+    try { return await evaluate(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })), incomplete: r.incomplete.map(v => v.id) }))`); }
+    catch (error) {
+      if (!String(error).includes("Axe is already running") || Date.now() >= deadline) throw error;
+      await new Promise(done => setTimeout(done, 100));
+    }
+  }
+}
 /** Activate a rendered button with a real Enter keystroke. */
 async function activate(text) {
   await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent.trim() === ${JSON.stringify(text)}).focus()`);
@@ -174,9 +185,9 @@ try {
     // Whole generated work opens from the same master even with failed extraction.
     await tab("Files");
     await activate("complete-work.txt");
-    await waitFor(`document.querySelector('[data-testid="complete-work"]')`);
-    assert.equal(await evaluate(`document.querySelector('[data-testid="complete-work"]').textContent.endsWith('END OF COMPLETE WORK')`), true);
-    assert.ok(await evaluate(`document.querySelector('[data-testid="complete-work"]').textContent.length`) > 15000);
+    await waitFor(`document.querySelector('[aria-label="File inspection"] pre')?.textContent.endsWith('END OF COMPLETE WORK')`);
+    assert.equal(await evaluate(`document.querySelector('[aria-label="File inspection"] pre').textContent.endsWith('END OF COMPLETE WORK')`), true);
+    assert.ok(await evaluate(`document.querySelector('[aria-label="File inspection"] pre').textContent.length`) > 15000);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     await screenshot("complete-work-" + width + ".png");
     await activate("Back to reading position");
@@ -197,10 +208,86 @@ try {
     await tab("Original");
     assert.equal(await evaluate(`document.querySelector('select').value`), "branch:alternative");
     await evaluate(`${axeSource}\ntrue;`);
-    const accessibility = await evaluate(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })), incomplete: r.incomplete.map(v => v.id) }))`);
+    const accessibility = await accessibilityCheck();
     assert.deepEqual(accessibility.violations, []);
     results.push({ width, rawTurns: true, branchAncestors: true, repeatedTurnsRetained: true, completeWork: true, unsupportedSegment: true, missingFile: true, sourcePin: true, purgedOriginalHonesty: true, focusReturn: true, partialResults: true, accessibility });
   }
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-opening--source-and-return&viewMode=story` }, session);
+    await waitFor(`document.querySelector('#source-draft')`);
+    await evaluate(`document.querySelector('#source-draft').focus()`);
+    await command("Input.insertText", { text: "preserved " }, session);
+    const draft = await evaluate(`document.querySelector('#source-draft').value`);
+    await activate("Open retained source");
+    await waitFor(`document.activeElement.closest('[data-master-unit]')?.dataset.masterUnit === 'unit:2'`);
+    assert.equal(await evaluate(`document.querySelector('select').value`), "ready");
+    assert.equal(await evaluate(`document.querySelector('[data-testid="ai-master-reader"] select').value`), "branch:alternative");
+    assert.equal(await evaluate(`document.querySelectorAll('article').length`), 2);
+    assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+    assert.equal(await evaluate(`document.querySelector("[data-source-match]").textContent`), "Tool result");
+    await evaluate(`${axeSource}\ntrue;`);
+    const hostAccessibility = await accessibilityCheck();
+    assert.deepEqual(hostAccessibility.violations, []);
+    results.push({ width, hostAccessibility });
+    await screenshot("opened-generation-" + width + ".png");
+    await activate("Source reference");
+    await waitFor(`document.querySelector('[aria-label="Exact source reference"]')`);
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Exact source reference"] input').value`), JSON.stringify({ ...{ master_id: "master:synthetic", generation: 1 }, unit_id: "unit:2", branch_id: "branch:alternative" }));
+    await key("Escape", "Escape", 27);
+    await tab("Results");
+    assert.equal(await evaluate(`document.body.textContent.includes('Extraction results are not connected')`), true);
+    await activate("Back to results");
+    await waitFor(`!document.querySelector('[data-testid="ai-master-reader"]')`);
+    assert.equal(await evaluate(`document.activeElement.textContent`), "Open retained source");
+    assert.equal(await evaluate(`document.querySelector('#source-draft').value`), draft);
+    for (const [mode, message] of [["stale", "does not match"], ["unsupported", "requires a portable"], ["retry", "interrupted"]]) {
+      await evaluate(`document.querySelector('#read-mode').value = '${mode}'; document.querySelector('#read-mode').dispatchEvent(new Event('change', { bubbles: true }))`);
+      await activate("Open retained source");
+      await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('${message}')`);
+      assert.equal(await evaluate(`Boolean(document.querySelector('[data-testid="ai-master-reader"]'))`), false);
+      if (mode === "retry") {
+        await activate("Retry opening");
+        await waitFor(`document.activeElement.closest('[data-master-unit]')?.dataset.masterUnit === 'unit:2'`);
+      }
+      await activate("Back to results");
+      await waitFor(`document.activeElement.textContent === 'Open retained source'`);
+    }
+    results.push({ width, u03RecordProjection: true, exactGenerationAndBranch: true, wrongGenerationRejected: true, unsupportedVersionRejected: true, readRetry: true, searchDraftAndFocusReturn: true });
+  }
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-opening--generation-race&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[data-testid="race-state"]')`);
+  await activate("Open generation 2");
+  await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')?.textContent.includes('generation 2')`);
+  await activate("Deliver older response");
+  await waitFor(`document.querySelector('[data-testid="race-state"]').textContent.includes('Old response returned')`);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="race-state"]').textContent.includes('Old request cancelled')`), true);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="ai-master-reader"]').textContent.includes('generation 2')`), true);
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-opening--later-page&viewMode=story` }, session);
+  await waitFor(`document.activeElement.dataset.masterUnit === 'large:60'`);
+  assert.equal(await evaluate(`document.querySelectorAll('article').length`), 5);
+  assert.equal(await evaluate(`document.querySelector('nav[aria-label="Conversation pages"]').textContent.includes('61–65 of 65')`), true);
+  results.push({ cancelledOldRead: true, lateResponseCannotReplaceGeneration: true, exactUnitBeyondFirstPage: true });
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-opening--unicode-source&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[data-source-match]')?.textContent === 'café'`);
+  assert.ok(await evaluate(`document.querySelector('[data-master-unit="unit:2"]').textContent.includes('FULL END')`));
+  assert.ok(await evaluate(`document.querySelector('[data-master-unit="unit:2"]').textContent.length > 16000`));
+  results.push({ unicodeCodepointHighlight: true, fullTextNotTruncatedByMatch: true });
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-opening--partial-context&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+  assert.equal(await evaluate(`document.querySelectorAll('article').length`), 2);
+  assert.equal(await evaluate(`document.body.textContent.includes('Attachment read issue: asset:shared: missing bytes')`), true);
+  assert.equal(await evaluate(`document.body.textContent.includes('records/partial.jsonl: unavailable')`), true);
+  results.push({ directU03ContextShape: true, missingAssetAndShardIssuesVisible: true, availableRawTextRemainsReadable: true });
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-retained-text-preview--read-retry&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('read interrupted')`);
+  await activate("Retry file read");
+  await waitFor(`document.querySelector('[data-testid="retained-text-preview"] pre')?.textContent.includes('legitimate retained file')`);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="retained-text-preview"] pre').textContent`), '{"code":102,"message":"legitimate retained file"}');
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-retained-text-preview--unknown-encoding&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('known text encoding')`);
+  assert.equal(await evaluate(`Boolean(document.querySelector('[data-testid="retained-text-preview"] pre'))`), false);
+  results.push({ ragflowActualTextViewer: true, byteReadRetry: true, legitimateJsonNeverTreatedAsServiceError: true, unknownEncodingVisible: true });
   await story("no-extraction");
   await tab("Results");
   await waitFor(`document.body.textContent.includes('Extraction results are not connected')`);

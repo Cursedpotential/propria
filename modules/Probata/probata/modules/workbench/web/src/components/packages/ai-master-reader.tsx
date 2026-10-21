@@ -1,6 +1,10 @@
 // Byline: Codex · GPT-6 · 2026-10-21.
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { ReviewSourceReference } from "@/platform-ui/review-workspace-controls";
+import { masterLocation } from "@/lib/ai-master-reader-loader";
+import { resolveMasterSource, type AiMasterSource } from "@/lib/ai-master-search";
+import { TxtPreviewer } from "@/platform-ui/donors/ragflow/txt-preview";
 import {
   ReviewReadingSurface, ReviewResultTabs, ReviewSourceHeader, ReviewResultNotice,
 } from "@/platform-ui/review-controls";
@@ -12,6 +16,10 @@ import {
 
 export interface AiMasterReaderProps {
   package: AiMasterPackage;
+  /** Exact host-mapped location only; indexed turn ranges are not native unit identities. */
+  initialLocation?: MasterUnitPin;
+  /** U09's exact, validated content-block span; Unicode offsets are codepoints. */
+  initialSource?: AiMasterSource;
   /** U01 supplies the selected-tool controls/results; absence never prevents raw reading. */
   results?: ReactNode;
   /** Reader-local slots, not new U09/U10 transport contracts. Hosts adapt their owned APIs. */
@@ -19,6 +27,17 @@ export interface AiMasterReaderProps {
   renderFindInMessages?: (unit: MasterUnit, pin: MasterUnitPin) => ReactNode;
   renderSource?: (source: MasterSourceRef, pin: MasterPin) => ReactNode;
   renderAsset?: (asset: MasterAsset, pin: MasterPin) => ReactNode;
+  /** Authorized exact retained asset read; text uses the adapted RAGFlow viewer. */
+  readAssetBytes?: (asset: MasterAsset, pin: MasterPin, signal: AbortSignal) => Promise<Blob>;
+}
+
+/** Bind one stored text asset to RAGFlow's retained-byte preview without guessing an endpoint.
+ * Inputs: exact asset/master pin and host-owned read callback. Output: whole text or read error.
+ * Effects: supplied abortable read only. Use for text assets; media stays in the SBV/native slot.
+ */
+function MasterTextAsset({ asset, pin, read }: { asset: MasterAsset; pin: MasterPin; read: NonNullable<AiMasterReaderProps["readAssetBytes"]> }) {
+  const load = useCallback((signal: AbortSignal) => read(asset, pin, signal), [asset, pin, read]);
+  return <TxtPreviewer resourceKey={JSON.stringify([pin, asset.id])} load={load} />;
 }
 
 type Inspection = { kind: "tool"; callId: string } | { kind: "source"; ref: MasterSourceRef } | { kind: "asset"; asset: MasterAsset };
@@ -36,19 +55,33 @@ export function AiMasterReader(props: AiMasterReaderProps) {
   if (manifest.schema_version !== "0.1.0" || manifest.classification !== "ai_context") {
     return <ReviewResultNotice state="error" message="This reader requires a portable AI context master, version 0.1.0." />;
   }
-  return <MasterReaderSession key={JSON.stringify([manifest.master_id, manifest.generation])} {...props} />;
+  let location = props.initialLocation;
+  try {
+    if (location) masterLocation(props.package, location);
+    if (props.initialSource) {
+      const resolved = resolveMasterSource(props.package, props.initialSource);
+      if (location && (location.unit_id !== resolved.pin.unit_id || location.branch_id !== resolved.pin.branch_id)) {
+        throw new Error("The requested turn and phrase locations disagree.");
+      }
+      location = resolved.pin;
+    }
+  } catch (error) {
+    return <ReviewResultNotice state="error" message={(error as Error).message} />;
+  }
+  return <MasterReaderSession key={JSON.stringify([manifest.master_id, manifest.generation, location, props.initialSource])} {...props} initialLocation={location} />;
 }
 
 /** Compose one immutable-generation reading session; changing its pin resets local navigation.
  * Inputs/outputs: AiMasterReader props. Effects: local focus and scroll restoration only.
  * Use through AiMasterReader to prevent carrying selection into another master generation.
  */
-function MasterReaderSession({ package: data, results, renderReview, renderFindInMessages, renderSource, renderAsset }: AiMasterReaderProps) {
+function MasterReaderSession({ package: data, initialLocation, initialSource, results, renderReview, renderFindInMessages, renderSource, renderAsset, readAssetBytes }: AiMasterReaderProps) {
   const { manifest } = data;
   const pin: MasterPin = { master_id: manifest.master_id, generation: manifest.generation };
   const [tab, setTab] = useState("original");
-  const [branch, setBranch] = useState("");
-  const [page, setPage] = useState(0);
+  const [branch, setBranch] = useState(initialLocation?.branch_id ?? "");
+  const [page, setPage] = useState(() => initialLocation
+    ? Math.floor(masterBranch(data.units, initialLocation.branch_id ?? "").units.findIndex(unit => unit.id === initialLocation.unit_id) / PAGE_SIZE) : 0);
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -58,6 +91,23 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
   const branches = useMemo(() => masterBranches(data.units), [data.units]);
   const visible = branchView.units.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const issues = [...(data.readIssues ?? []), ...branchView.issues];
+  const targetUnitId = initialLocation?.unit_id;
+
+  useLayoutEffect(() => {
+    if (!targetUnitId) return;
+    const unit = [...(root.current?.querySelectorAll<HTMLElement>("[data-master-unit]") ?? [])]
+      .find(element => element.dataset.masterUnit === targetUnitId);
+    const target = unit?.querySelector<HTMLElement>("[data-source-match]") ?? unit;
+    target?.focus({ preventScroll: true });
+    if (target && viewport.current) viewport.current.scrollTop += target.getBoundingClientRect().top - viewport.current.getBoundingClientRect().top;
+  }, [targetUnitId]);
+
+  const textBlock = (text: string, unit: MasterUnit, blockIndex: number) => {
+    if (!initialSource || initialSource.unit_id !== unit.id || initialSource.block_index !== blockIndex
+        || initialSource.coordinate_system !== "unicode_codepoints") return text;
+    const points = Array.from(text);
+    return <>{points.slice(0, initialSource.char_start!).join("")}<mark tabIndex={-1} data-source-match className="bg-primary/15 text-foreground focus-visible:outline-2 focus-visible:outline-ring">{points.slice(initialSource.char_start!, initialSource.char_end!).join("")}</mark>{points.slice(initialSource.char_end!).join("")}</>;
+  };
 
   useLayoutEffect(() => {
     if (inspection) {
@@ -102,7 +152,7 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
     {issues.length > 0 && <div role="status"><ul className="space-y-1 text-sm text-muted-foreground">{issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul></div>}
     {!visible.length && <ReviewResultNotice state="empty" message="No retained turns are loaded for this branch. Extraction is not required to read retained turns." />}
     {visible.map((unit, index) => <article key={index + page * PAGE_SIZE} tabIndex={-1}
-      aria-label={unit.id} className="space-y-3 border-b border-border pb-6">
+      aria-label={unit.id} data-master-unit={unit.id} className="space-y-3 border-b border-border pb-6 focus-visible:outline-2 focus-visible:outline-ring">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">{manifest.actors.find(actor => actor.id === unit.actor_id)?.labels.join(" / ") || unit.native_role || unit.kind}</h3>
         <span className="text-xs text-muted-foreground">{unit.native_role} · {unit.branch_id ?? "Branch unspecified"}</span>
@@ -110,9 +160,9 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
       {unit.status === "unresolved" && <p role="status" className="text-sm">This retained segment is unresolved.</p>}
       {unit.content.map((block, blockIndex) => <div key={blockIndex}>
         {block.type === "text" && typeof block.text === "string"
-          ? <p className={textClass}>{block.text}</p>
+          ? <p className={textClass}>{textBlock(block.text, unit, blockIndex)}</p>
           : block.type === "structured"
-            ? <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded bg-muted p-3 text-sm">{JSON.stringify(block.value, null, 2)}</pre>
+            ? <pre tabIndex={-1} data-source-match={initialSource?.unit_id === unit.id && initialSource.block_index === blockIndex ? true : undefined} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded bg-muted p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring">{JSON.stringify(block.value, null, 2)}</pre>
             : block.type === "asset" && typeof block.asset_id === "string"
               ? openAsset(block.asset_id, "unit:" + unit.id + ":" + blockIndex, typeof block.caption === "string" ? block.caption : undefined)
               : <div role="status"><p className="text-sm">Unsupported segment; retained fields:</p><pre className={textClass}>{JSON.stringify(block, null, 2)}</pre></div>}
@@ -164,6 +214,7 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
       {!data.inventory.some(item => item.source_ref.source_id === source.id) && <p className="text-sm">Input inventory not loaded for this export.</p>}
     </section>)}
     <details><summary className="min-h-11 cursor-pointer py-3">Complete manifest and verification fields</summary><pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs">{JSON.stringify(manifest, null, 2)}</pre></details>
+    <details><summary className="min-h-11 cursor-pointer py-3">Retained relationships and annotations</summary><pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs">{JSON.stringify({ relations: data.relations ?? [], annotations: data.annotations ?? [] }, null, 2)}</pre></details>
   </div>;
 
   let inspector: ReactNode = null;
@@ -187,7 +238,10 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
       <h3 className="font-semibold">{inspection.asset.occurrences[0]?.original_name ?? inspection.asset.id}</h3>
       {inspection.asset.status === "unresolved"
         ? <p role="status">{inspection.asset.unresolved_reason}</p>
-        : renderAsset ? renderAsset(inspection.asset, pin) : <p role="status">File byte opening is not connected in this host.</p>}
+        : renderAsset ? renderAsset(inspection.asset, pin)
+          : readAssetBytes && (inspection.asset.media_type.startsWith("text/") || inspection.asset.media_type === "application/json")
+            ? <MasterTextAsset asset={inspection.asset} pin={pin} read={readAssetBytes} />
+            : <p role="status">File byte opening is not connected in this host.</p>}
       <details><summary className="min-h-11 cursor-pointer py-3">File identity and occurrences</summary><pre className={textClass}>{JSON.stringify(inspection.asset, null, 2)}</pre></details>
     </section>;
   }
@@ -195,7 +249,7 @@ function MasterReaderSession({ package: data, results, renderReview, renderFindI
   return <div ref={root} data-testid="ai-master-reader">
     <ReviewReadingSurface header={<ReviewSourceHeader title={manifest.title}
       summary={"AI context · generation " + manifest.generation + " · " + data.units.length + " retained units"}
-      status={{ label: "Context only" }} />}>
+      status={{ label: "Context only" }} actions={<ReviewSourceReference reference={JSON.stringify(initialLocation ?? pin)} />} />}>
       {inspection && <Button className="m-4 min-h-11" variant="outline" onClick={() => { pendingReturn.current = true; setInspection(null); }}>Back to reading position</Button>}
       <div ref={viewport} className="max-h-[75dvh] overflow-y-auto [overflow-wrap:anywhere]">
         {inspection && inspector}

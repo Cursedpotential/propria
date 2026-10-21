@@ -1,0 +1,135 @@
+{
+  "verified_at": "2026-10-21T11:56:44.462Z",
+  "state": "bounded donor adoption and reader integration passed; full U04/production assembly remains open",
+  "base_checkpoint": "6bae00542",
+  "host": "ovh-files / devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857",
+  "directory": "/home/kasm-user/wb-u04-reader-20261021",
+  "commands": [
+    "npm run lint",
+    "npm run smoke (includes npm run build)",
+    "npm run build-storybook",
+    "U04_RECEIPTS_DIR=increment-3/browser SMOKE_BROWSER=/opt/google/chrome/chrome node smoke/ai-master-reader.browser.mjs"
+  ],
+  "lint": {
+    "errors": 0,
+    "existingWarnings": 25
+  },
+  "smoke": {
+    "total": 233,
+    "passed": 228,
+    "failed": 0,
+    "skipped": 5
+  },
+  "storybook": "passed",
+  "browser": [
+    {
+      "width": 390,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "hostAccessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "width": 390,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "width": 1440,
+      "hostAccessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "width": 1440,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "cancelledOldRead": true,
+      "lateResponseCannotReplaceGeneration": true,
+      "exactUnitBeyondFirstPage": true
+    },
+    {
+      "unicodeCodepointHighlight": true,
+      "fullTextNotTruncatedByMatch": true
+    },
+    {
+      "directU03ContextShape": true,
+      "missingAssetAndShardIssuesVisible": true,
+      "availableRawTextRemainsReadable": true
+    },
+    {
+      "ragflowActualTextViewer": true,
+      "byteReadRetry": true,
+      "legitimateJsonNeverTreatedAsServiceError": true,
+      "unknownEncodingVisible": true
+    },
+    {
+      "noExtractionRequired": true,
+      "emptyState": true
+    }
+  ],
+  "nonGetRequests": 0,
+  "sourceFilesMatched": 13,
+  "donor": {
+    "repository": "infiniflow/ragflow",
+    "revision": "bcbfc676f32168aa16ee9f25231231d31d70b69c",
+    "license": "Apache-2.0",
+    "runtime": "AiMasterReader.readAssetBytes -> TxtPreviewer -> decodeBlobText"
+  },
+  "remaining": [
+    "production master and asset read transport",
+    "U01 Go dispatch/three retained extractor adapters/Run retry APIs",
+    "U10 persistent marks and save/reopen",
+    "legacy indexed-range mapping and production search assembly",
+    "real-source/live product acceptance and coordinated deployment"
+  ]
+}

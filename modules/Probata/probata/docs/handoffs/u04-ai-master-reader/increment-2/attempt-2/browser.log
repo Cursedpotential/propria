@@ -1,0 +1,65 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "width": 390,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "width": 1440,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "noExtractionRequired": true,
+      "emptyState": true
+    }
+  ]
+}

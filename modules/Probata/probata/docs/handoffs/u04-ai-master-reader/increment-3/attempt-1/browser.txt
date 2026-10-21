@@ -1,0 +1,9 @@
+file:///home/kasm-user/wb-u04-reader-20261021/smoke/ai-master-reader.browser.mjs:93
+  throw new Error(`Condition not met: ${expression}`);
+        ^
+
+Error: Condition not met: document.querySelector('pre')?.textContent.includes('legitimate retained file')
+    at waitFor (file:///home/kasm-user/wb-u04-reader-20261021/smoke/ai-master-reader.browser.mjs:93:9)
+    at async file:///home/kasm-user/wb-u04-reader-20261021/smoke/ai-master-reader.browser.mjs:285:3
+
+Node.js v22.23.3

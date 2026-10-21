@@ -1,0 +1,138 @@
+{
+  "u03": {
+    "commit": "5577b2eedc21e4c5a0e4c12c54870b706004017b",
+    "fixtureOrigin": "2e83c9346322a90589058872741d6a5fab0be58c",
+    "use": "Actual load_context plus independent strict reopen equality on the same U03 synthetic closure; only owned runtime copies used on VPS."
+  },
+  "u09": {
+    "state": "Working snapshot; final peer commit pending at capture",
+    "files": {
+      "modules/Probata/probata/modules/workbench/web/src/lib/ai-master-search.ts": {
+        "same_as_peer": true,
+        "sha256": "745cbffcbed44c2c85e7a44ad2ef2aae909f19d94542564c58caac291ba40dd2"
+      },
+      "modules/Probata/probata/modules/workbench/web/smoke/ai-master-search.test.mjs": {
+        "same_as_peer": true,
+        "sha256": "a0b1492d4c5a9c96c7aa3c8c04565c7c2be3e137fbcb06984c10cba4d73ee95b"
+      },
+      "modules/Probata/probata/modules/workbench/web/src/lib/fixtures/u09-portable-master.json": {
+        "same_as_peer": true,
+        "sha256": "9b7b6f8f657e9d3c794d0b8032d0c32463ceec179cffe6c720105bd5c004d698"
+      }
+    },
+    "first_pass_resolver_sha256": "5433a2e123c03ef304ce97b26cabc4480d53255e375f81e3de1ea836a64ea5e7"
+  },
+  "u18": {
+    "commit": "cd3c5080a",
+    "paths": [
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/.gitattributes",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/LICENSE.md",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/UPSTREAM.json",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/popover.tsx",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/resizable.tsx",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/popover.tsx.txt",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/resizable.tsx.txt",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/use-copy.ts.txt",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/use-copy.ts",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/.gitattributes",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/LICENSE.md",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/UPSTREAM.json",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/button-group.tsx",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/empty.tsx",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/upstream/button-group.tsx.txt",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/upstream/empty.tsx.txt",
+      "modules/Probata/probata/modules/workbench/web/src/platform-ui/review-workspace-controls.tsx"
+    ],
+    "files": [
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/.gitattributes",
+        "sha256": "c0d32ce749a8c4dedf92d577bc166d492dfba7394ca0b55c7b303561f9c7b2be",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/LICENSE.md",
+        "sha256": "4fe705509418993f1ad677f91108c2df676228d7b0a758b42ebe79e8b5ad5a4b",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/UPSTREAM.json",
+        "sha256": "4d6850baa06b9029417fdb61e70536322e7af9a88e73a6394ec8195893d3efe8",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/popover.tsx",
+        "sha256": "67bca1d0c096436a3b7864ef8c2c442d0fbad6f58b7c68695270ef8c3a6c0727",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/resizable.tsx",
+        "sha256": "bc8d17692afff8df22ffbaca7229342e6719282a72ee779992e97fb20fbf9fcb",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/popover.tsx.txt",
+        "sha256": "fd1a248fea8579671378a99caf11f34d8048034dddb30428ae7875847543259e",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/resizable.tsx.txt",
+        "sha256": "28ecf7d831fbef683633a2d80b9a28574816587e70e5add8aea5d58ceded207d",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/upstream/use-copy.ts.txt",
+        "sha256": "355c44cdaed01bfd799c6dfd1df8d4c627a5d3b51c9f662485810dc952f63ea5",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/origin-ui/use-copy.ts",
+        "sha256": "6df1ba3bbe2feaa28033ec568b35875f3e856caa54100a7638ff8387fb5d26e4",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/.gitattributes",
+        "sha256": "c0d32ce749a8c4dedf92d577bc166d492dfba7394ca0b55c7b303561f9c7b2be",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/LICENSE.md",
+        "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/UPSTREAM.json",
+        "sha256": "c73b0f074d9867aaa97132300625caaa2d8937b9bb4a5378fd25b67657892b49",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/button-group.tsx",
+        "sha256": "e8a3de4d94c590aad00b802e0150ff9371e06b1c64befe141a6512a3b95b0230",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/empty.tsx",
+        "sha256": "20f225876803c6b20137b9df6f8c23be794ac0d0553cb2be62d9fbe5b841fde9",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/upstream/button-group.tsx.txt",
+        "sha256": "d956eb461686e7492743af73c469d31417bb58251ec6aeb72b073ff7b787b247",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/donors/shadcn/upstream/empty.tsx.txt",
+        "sha256": "05c419160ac0226973f6f00d7d8865dc46645a75ea0697138992cdbc736efec4",
+        "unchanged": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/workbench/web/src/platform-ui/review-workspace-controls.tsx",
+        "sha256": "abdd8c2fe5a4c2555cc8749ddaec21a246bd253eb1c95271423c36ca685792c7",
+        "unchanged": true
+      }
+    ]
+  },
+  "u01": {
+    "commit": "0e4dce4817b4d49fde83b7c9b4b572aa85a08fc2",
+    "use": "Read exact request/result/receipt handoff. Semantica only; no production dispatch or endpoint invented."
+  }
+}

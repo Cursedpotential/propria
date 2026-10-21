@@ -168,3 +168,59 @@ Run the existing four web gates and then
 on the authorized VPS to reproduce. Never run the browser harness on Windows.
 
 Raw tool logs retain their original trailing whitespace and terminal blank lines. Source/document/JSON diff checks pass; the full raw-log diff reports only those preserved formatting bytes.
+
+## Second increment reservation — 21 October retry
+
+Own ai-master-reader-host.tsx, ai-master-reader-loader.ts, focused tests/stories and existing reader/model changes for exact generation loading and native-unit opening. Reuse unchanged U18 source-reference composition and its Origin/shadcn dependencies from cd3c5080a. U03 reopen returns manifest/records/asset_bytes; no HTTP route exists in its current handoff. U09 indexed ranges have no master mapping yet. U01 execution handoff remains unfinished. No guessed routes, provider execution or saved review state will be added.
+
+Design: Matthew returns from topic results to exact retained turns. Reading remains dominant; source reference and return controls are secondary. Existing paper/card/ink/muted tokens, restrained borders, current typeface, 16/24 reading text and 4px spacing continue unchanged.
+
+U09 published portable-ai-source/v1 and resolveMasterSource during this increment. Reuse its ai-master-search.ts unchanged (working snapshot initially; final source hash/commit to be reconciled). Reader owns only opening/highlighting and return. Legacy ai-topic-source/v1 remains unmapped and is not upgraded by assumption.
+
+## Second increment implementation and exact usage
+
+AiMasterReaderHost accepts pin { master_id, generation }, a U03-compatible load(pin, AbortSignal) returning manifest plus records, optional U09 source: AiMasterSource, and onReturn. The caller owns its authorized read transport and keeps the originating results mounted; no HTTP route is invented. Pass source only for portable-ai-source/v1. Legacy ai-topic-source/v1 requires its own authoritative mapping and is not converted here.
+
+The U09 resolver validates source contribution links, unit, branch, generation, block and Unicode codepoint quote. The reader opens the correct branch/page and highlights the exact text without truncating the retained work. Direct unit opening remains supported. Late reads are cancelled and ignored after session replacement. Missing/unsupported/wrong-generation responses expose retry; no replacement generation is silently opened. U18 source-reference controls are used unchanged. Relationships and annotations from U03 records remain visible in details; this adds no mark writer.
+
+The read host does not certify completeness, parse exports, run extractors, or promote evidence. The first increment's partial-extraction/raw-reader and missing/unsupported-file scenarios remain in the browser regression. The SBV attachment implementation remains intact; its current proffer handle/media-hash route is not relabeled as an AI master asset route. Stored asset transport remains an owned integration dependency.
+
+U01's completed local handoff advertises retained Semantica only, with Go workflow dispatch and cross-worker production retention still pending. It does not supply an HTTP Run/retry route or retained adapters for the other two tools. Independently selectable three-tool execution controls therefore remain unconnected rather than dispatching unsupported requests. U10 still owns attributed persistence.
+
+Verification is in progress; final receipt below supersedes this state when recorded.
+
+### Final peer-contract reconciliation
+
+Parent supplied completed U03 5577b2eedc21e4c5a0e4c12c54870b706004017b and U01 0e4dce4817b4d49fde83b7c9b4b572aa85a08fc2 before checkpoint. Both exact handoffs were read. The loader now directly accepts U03 files.load_context's manifest/units/inventory/coverage/readIssues shape as its normal read contract, as well as the optional ReopenedMaster manifest/records projection. Missing assets/shards remain explicit read issues while available text renders. Tests exercise the actual new load_context against an intentionally incomplete synthetic attachment closure; no source asset is deleted to construct it.
+
+U03 ai-master-locator/v1 has native_component precision, and its branch/unit IDs can be derived. This reader preserves supplied retained identities; it does not label them provider-issued, turn indexed ranges into mappings, or treat native-component pointers as phrase spans. Exact phrase highlighting uses U09 portable-ai-source/v1 after its content/quote checks. Markdown and phrase character coordinates are Unicode codepoints.
+
+Source-reference copy currently preserves the exact master/generation/unit/branch pin; full contribution and native fields remain in source details. It is not a production share URL. The host must supply authorized read transport and restore its own result-page scroll/focus when returning. The fixture verifies preserved draft and focus; the existing reader regression verifies exact inner reading-scroll return.
+
+### Second increment final verification
+
+All final gates passed on ovh-files: lint zero errors/25 existing warnings; TypeScript/Vite build; smoke 230 total, 225 pass, zero fail, five expected skips; Storybook; the extended 390px/1440px browser journey. Exact U03 cold projection equality and load_context partial-asset readability passed. All 31 web source/test/donor files and the U03 runtime bundle matched independently after transfer. New host accessibility checks have zero violations and zero incomplete checks; the earlier partial-master story still has its separately reported incomplete color-contrast check. Phone and desktop opened-source screenshots were visually inspected. See increment-2/VERIFICATION.json and raw logs.
+
+This completes the second bounded reader integration increment. Production transport/routing, three-tool Run/retry, U10 persistence, real-source/live acceptance and deployment remain open. No production endpoint, asset path, canonical write, provider execution, indexing, push/merge, deletion or host lifecycle action was invented or performed.
+
+## Third increment reservation: actual RAGFlow text viewer
+
+After checkpoint 6bae00542, reserve web/src/platform-ui/donors/ragflow/**, source stories and focused encoding/browser checks. Adapt the actual Apache-2.0 text preview plus decoder from infiniflow/ragflow bcbfc676f32168aa16ee9f25231231d31d70b69c into the existing complete-work slot. The full multi-format dispatcher and document URL hooks require RAGFlow document/dataset authentication and PDF/spreadsheet coordinates; those are not portable AI pins and are not imported. TxtPreviewer is compatible with a caller-owned byte-read callback. Keep SBV media rendering and framework choices intact.
+
+### Coordinator corrections retained
+
+Owner direction relayed by the parent during this turn requires actual donor source adoption and eventual coordinated product deployment. The new RAGFlow TxtPreviewer/decoder fork fulfils bounded code reuse in the complete-work slot; the full dataset/chunk service is not claimed adopted. Upstream bcbfc676f32168aa16ee9f25231231d31d70b69c, Apache-2.0, exact originals and adaptation record are retained. Parent coordinates deployment; this branch does not independently deploy.
+
+The current stage sequence is scan/tag -> split -> Chonkie chunking, with neural processing task-specific. This reader neither selects a chunker nor asserts a universal NeuralChunker stage. U18 ReviewExtractionCoverage/ReviewBulkMarkChoices at 33360b15d remain available to the execution/mutation owners; adding disconnected controls here would not establish their underlying capability.
+
+### Actual donor runtime composition
+
+AiMasterReader now accepts readAssetBytes(asset, masterPin, AbortSignal). For stored text/* and application/json assets, the default file inspector invokes the adapted RAGFlow TxtPreviewer. The existing renderAsset override continues to host SBV/native media. This is runtime integration, not a story-only import. The synthetic story supplies complete Blob bytes through that exact runtime path. No production object endpoint or credentials are assumed.
+
+The first donor run passed lint/build/smoke/Storybook and rendered a legitimate JSON file after retry, but its browser assertion selected Storybook’s hidden pre element. The final harness scopes assertions to the donor viewer, and the full required gates are rerun for the runtime composition. Earlier browser failure evidence remains in increment-3/attempt-1.
+
+### Third increment final verification
+
+Actual RAGFlow text viewer/decoder source is now forked, adapted and imported by the reader runtime. Final VPS lint has zero errors/25 existing warnings; TypeScript/Vite build and Storybook passed; smoke has 233 total, 228 pass, zero failures and five expected skips. Extended browser journeys passed at 390px/1440px, with full created-work bytes, retry, legitimate JSON and unsupported-encoding checks. All 13 changed source/test/donor files match the VPS-tested bytes. Existing U03/U09 navigation, partial-context, Unicode and cancellation regressions remain passing. No non-GET browser requests occurred in these synthetic journeys. Exact upstream/license/source hashes and failed-attempt records are retained under increment-3 and donors/ragflow.
+
+Source and handwritten-document whitespace checks pass; preserved raw test logs retain original terminal whitespace. These completed increments do not make U04 ready for whole-product assembly: production read transport, U01 execution, U10 persistence, full search/page assembly and representative live acceptance remain explicit dependencies. Parent coordinates deployment; this task made no independent deployment.

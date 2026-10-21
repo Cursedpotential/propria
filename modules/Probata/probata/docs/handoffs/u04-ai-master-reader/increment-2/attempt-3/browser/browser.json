@@ -1,0 +1,448 @@
+{
+  "scope": "Synthetic portable master and read-only adapter journey; no writer or live API integration",
+  "results": [
+    {
+      "width": 390,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "width": 1440,
+      "u03RecordProjection": true,
+      "exactGenerationAndBranch": true,
+      "wrongGenerationRejected": true,
+      "unsupportedVersionRejected": true,
+      "readRetry": true,
+      "searchDraftAndFocusReturn": true
+    },
+    {
+      "noExtractionRequired": true,
+      "emptyState": true
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-reader--partial-master&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader.stories-CBFGBTxN.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/favicon.ico"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/axe-BLuwzq_g.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-reader--partial-master&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader.stories-CBFGBTxN.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/axe-BLuwzq_g.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-opening--source-and-return&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-host.stories-CJJPK7dO.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/axe-BLuwzq_g.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-opening--source-and-return&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-host.stories-CJJPK7dO.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/axe-BLuwzq_g.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-reader--no-extraction&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader.stories-CBFGBTxN.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/iframe.html?id=packages-ai-master-reader--empty&viewMode=story"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/vite-inject-mocker-entry.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-fGmivXkw.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/rolldown-runtime-DkW27tQK.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/preload-helper-wdlQj8DP.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-5GYAEUAU-BGgO7bU4.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/chunk-IMSF75WX-CGYlPTyG.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Coodz2Bl.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/iframe-Dok4QAz3.css"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/index.json"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader.stories-CBFGBTxN.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/ai-master-reader-CSWJ6Tem.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/separator-zLQxdYLu.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-dom-BzLmuioT.js"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:36285/assets/react-18-_VvW8MMu.js"
+    }
+  ],
+  "profileRetained": "/home/kasm-user/wb-u04-reader-20261021/test-browser-profiles/u04-browser-VS6Xjh"
+}
