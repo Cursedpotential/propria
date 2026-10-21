@@ -1,0 +1,23 @@
+{
+  "status": "vendored subset used by review workspace controls",
+  "files": [
+    {
+      "adaptation": "Replace generated style markers and utility import; use existing Separator and installed Radix selectors; keep joined-edge API.",
+      "upstreamSha256": "d956eb461686e7492743af73c469d31417bb58251ec6aeb72b073ff7b787b247",
+      "adaptedFile": "button-group.tsx",
+      "upstreamPath": "apps/v4/registry/bases/radix/ui/button-group.tsx"
+    },
+    {
+      "adaptation": "Replace generated style markers with existing spacing/token classes; preserve compositional slots and correct paragraph element.",
+      "upstreamSha256": "05c419160ac0226973f6f00d7d8865dc46645a75ea0697138992cdbc736efec4",
+      "adaptedFile": "empty.tsx",
+      "upstreamPath": "apps/v4/registry/bases/radix/ui/empty.tsx"
+    }
+  ],
+  "licensePath": "LICENSE.md",
+  "copiedAt": "2026-10-21",
+  "repository": "https://github.com/shadcn-ui/ui",
+  "revision": "ba1503c64472b82256d9de95e2e62c5901a38e8b",
+  "licenseSha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
+  "license": "MIT"
+}

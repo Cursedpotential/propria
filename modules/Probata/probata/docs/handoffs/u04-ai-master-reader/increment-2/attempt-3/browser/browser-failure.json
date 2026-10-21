@@ -1,0 +1,54 @@
+{
+  "error": "Error: {\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":13,\"columnNumber\":94412,\"scriptId\":\"23\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Axe is already running. Use `await axe.run()` to wait for the previous run to finish before starting a new run.\\n    at Hi (http://127.0.0.1:45525/assets/axe-BLuwzq_g.js:8:12643)\\n    at Object.Aj [as run] (http://127.0.0.1:45525/assets/axe-BLuwzq_g.js:14:93437)\\n    at <anonymous>:1:5\",\"objectId\":\"1841087701593379888.6.2\"}}",
+  "page": {
+    "text": "Synthetic source-opening integration\n\nActual U03 portable records; controlled transport. No provider execution or saved marks.\n\nBack to results\nSynthetic complementary conversation\n\nAI context · generation 1 · 4 retained units\n\nContext only\nSource reference\nOriginal\nResults\nFiles\nPeople\nProperties\nBranch\nAll branches\nbranch:alternative\nuser\nuser · Branch unspecified\n\nAgain\n\nSource links and native fields\nassistant\nassistant · branch:alternative\n\nTool result\n\nOpen tool activity: tool-1\nSource links and native fields\nPrevious turns\n1–2 of 2 retained units\nNext turns",
+    "focused": "<mark tabindex=\"-1\" data-source-match=\"true\" class=\"bg-primary/15 text-foreground focus-visible:outline-2 focus-visible:outline-ring\">Tool result</mark>"
+  },
+  "browserErrors": [
+    "Authorization required, but no authorization protocol specified\n\n",
+    "[408103:408103:1021/073510.139332:ERROR:ui/gl/angle_platform_impl.cc:34] DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\nERR: DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\n[408103:408103:1021/073510.139959:ERROR:ui/gl/angle_platform_impl.cc:34] Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\nERR: Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\n",
+    "[408103:408103:1021/073510.140814:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Critical) eglInitialize: Not initialized.\n[408103:408103:1021/073510.143771:ERROR:ui/gl/gl_display.cc:630] eglInitialize SwANGLE failed with error EGL_NOT_INITIALIZED\n[408103:408103:1021/073510.143936:ERROR:ui/gl/gl_display.cc:665] Initialization of all (1) EGL display types failed.\n[408103:408103:1021/073510.144026:ERROR:ui/ozone/common/gl_ozone_egl.cc:26] GLDisplayEGL::Initialize failed.\nAuthorization required, but no authorization protocol specified\n\n[408103:408103:1021/073510.144942:ERROR:ui/gl/angle_platform_impl.cc:34] DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\nERR: DisplayVkXcb.cpp:59 (initialize): xcb_connect() failed, error 1\n[408103:408103:1021/073510.145089:ERROR:ui/gl/angle_platform_impl.cc:34] Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\nERR: Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\n[408103:408103:1021/073510.145218:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Critical) eglInitialize: Not initialized.\n[408103:408103:1021/073510.145304:ERROR:ui/gl/gl_display.cc:630] eglInitialize SwANGLE failed with error EGL_NOT_INITIALIZED\n[408103:408103:1021/073510.145376:ERROR:ui/gl/gl_display.cc:665] Initialization of all (1) EGL display types failed.\n[408103:408103:1021/073510.145435:ERROR:ui/ozone/common/gl_ozone_egl.cc:26] GLDisplayEGL::Initialize failed.\n",
+    "[408103:408103:1021/073510.149692:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n",
+    "[407950:407974:1021/073513.388719:ERROR:google_apis/gcm/engine/registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\n"
+  ],
+  "results": [
+    {
+      "width": 390,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "rawTurns": true,
+      "branchAncestors": true,
+      "repeatedTurnsRetained": true,
+      "completeWork": true,
+      "unsupportedSegment": true,
+      "missingFile": true,
+      "sourcePin": true,
+      "purgedOriginalHonesty": true,
+      "focusReturn": true,
+      "partialResults": true,
+      "accessibility": {
+        "violations": [],
+        "incomplete": [
+          "color-contrast"
+        ]
+      }
+    }
+  ]
+}

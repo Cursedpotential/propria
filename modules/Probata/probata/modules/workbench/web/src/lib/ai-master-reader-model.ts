@@ -51,6 +51,9 @@ export interface AiMasterPackage {
   coverage: Array<NativeFields & { inventory_id: string; disposition: string; explanation: string; targets: Array<{ type: string; id: string }> }>;
   /** Loader-supplied omissions, including unread shards; never inferred from extraction state. */
   readIssues?: string[];
+  /** Retained U03 record families, available in details without inventing review state. */
+  relations?: NativeFields[];
+  annotations?: NativeFields[];
 }
 export interface MasterPin { master_id: string; generation: number }
 export interface MasterUnitPin extends MasterPin { unit_id: string; branch_id?: string }
@@ -82,6 +85,7 @@ export function masterBranch(units: readonly MasterUnit[], branch: string): { un
     let unit: MasterUnit | undefined = root;
     while (unit) {
       if (visited.has(unit.id)) { issues.push("Parent cycle at " + unit.id); break; }
+      if (selected.has(unit.id)) break;
       visited.add(unit.id);
       selected.add(unit.id);
       if (!unit.parent_id) break;
