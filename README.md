@@ -1,22 +1,36 @@
 # Propria
 
-Propria is the umbrella monorepo for the owner’s evidence, legal, investigation,
-vault, filesystem-recovery, and shared application infrastructure.
-
-The target source layout is:
+Propria is the owner's integrated evidence, legal, investigation, vault, filesystem-recovery
+and application platform. Imported application source shares one Git repository at
+`E:/AI_Workspace/Projects/Propria`; module responsibilities and runtime stores remain distinct.
 
 ```text
 Propria/
-├── projects/    owned applications and product modules
-├── resources/   shared contracts, libraries, controlled vendors and references
-├── docs/        cross-product decisions, architecture and migration receipts
-├── AGENTS.md    repository and safety contract
-└── CLAUDE.md    Claude entrypoint that imports the repository contract
+├── modules/          Probata, Consignatio/Intake, Advocatio, Vestigia and Family Court
+├── design-contract/ shared surface contracts
+├── docs/             cross-product decisions, handoffs and receipts
+├── scripts/          shared source
+├── plugins/          application integration source
+├── AGENTS.md         current repository and agent contract
+└── AGENT_MEMORY.md   progressive context router
 ```
 
-The repository is in a staged migration. Existing `Consignatio/`, `Probata/`,
-and nested Git repositories remain authoritative sources until each is imported,
-verified, and marked complete in
-[`docs/monorepo-migration-manifest.json`](docs/monorepo-migration-manifest.json).
-Do not add corpus bytes, databases, secrets, generated indexes, caches, or runtime
-state to Git.
+Read the [product and architecture reference](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md) for what the app is and its implemented features.
+
+The application histories were imported on 2026-09-26. The
+[migration manifest](docs/monorepo-migration-manifest.json) records current routing;
+the [import decision](docs/decisions/2026-09-26-monorepo-import.md) retains the dated
+history. The [October 17 architecture reconciliation](docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md)
+documents corrected storage and execution roles. Shared development-tool forks
+`memsearch`, `claude-context` and `cocoindex-code` remain separately owned under
+`E:/AI_Workspace/plugins/forks/`.
+
+For active work, start with [AGENTS.md](AGENTS.md), the [current reconciliation handoff](docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md) and its [write-ownership ledger](docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md), then the selected module's guidance.
+
+Current Docstore operation and acceptance are in [the original OVH return handoff](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md).
+
+Original sources, private case content and runtime state remain outside published Git source. Formal evidence promotion remains an explicit owner action.
+
+_Byline: Codex · GPT-6 · 2026-10-11; product reference and current owner contracts._
+
+_Routing reconciliation: ChatGPT · GPT-6 Astra · 2026-10-17; current owner handoffs retained._

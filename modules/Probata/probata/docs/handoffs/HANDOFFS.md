@@ -5,7 +5,16 @@
 > **Historical note:** the original task units are preserved below for provenance, but are
 > superseded for forward work by the dated R0–R14 packets in this index.
 
-## Current handoff set
+## Current routing — 2026-10-11
+
+Read [Propria reconciliation and active owners](../../../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md)
+for Case Vault, Sources/native Intake, AI-source placement, legal adoption, toolkit/mobile,
+Vestigia and stopped Context_Files work. The custody-analysis packet is
+[the October 7 execution handoff](../../../../../docs/planning/custody-analysis-20261007/ORCHESTRATOR-EXECUTION-HANDOFF.md).
+Its live-state observations are dated; reverify before rollout. These links route context,
+not resumption, deployment or evidence-promotion authority.
+
+## Historical R0–R14 handoff set — packet dates govern
 
 | Lane | Current packet | Status at packet | Boundary |
 |---|---|---|---|

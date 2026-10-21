@@ -4,11 +4,15 @@
 
 **Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
 
-See [CCC / Intake / Docstore boundaries](../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
+See [CCC / Intake / Docstore boundaries](../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
-`E:\AI_Workspace\Projects\Propria\Consignatio` is an independent product repository inside the
-`E:\AI_Workspace` repository router. Product code, documentation, tests, and
-ordinary commits belong to this child repository, never to the parent router.
+`E:/AI_Workspace/Projects/Propria/modules/Consignatio` is an imported application
+module of the Propria monorepo. Its current Git root is
+`E:/AI_Workspace/Projects/Propria`, verified 2026-10-11. Read the root handoff at
+`../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md` for active Case Vault/package,
+catalog-recovery and shared-placement owners. This routing correction does not authorize
+moving source bytes or resuming stopped processing.
+
 
 ## Safety
 
@@ -29,7 +33,8 @@ ordinary commits belong to this child repository, never to the parent router.
 - Never stage evidence bytes, databases, generated indexes, exports, credentials,
   or machine-local configuration.
 - Before staging or committing, run `git rev-parse --show-toplevel` from the target
-  path and confirm it resolves to `E:/AI_Workspace/Projects/Propria/Consignatio`.
+  path and confirm it resolves to the owning Propria checkout (canonical root
+  `E:/AI_Workspace/Projects/Propria`).
 - Stage only explicit, reviewed paths. Never use `git add .` or `git add -A`.
 - Never initiate host reboot, restart, shutdown, sleep, hibernation or logoff.
 - Do not hydrate cloud placeholders, scan a corpus, start recurring workers or
@@ -73,22 +78,16 @@ changing its contracts or interface. Keep the browser UI usable independently of
 the Tauri host; privileged filesystem and process operations must pass through
 explicit, least-privilege native commands.
 
-## Child repositories
+## Xplorer provenance and source ownership
 
-`Intake/xplorer-copilot-buildkit/` holds two independent Git roots, ignored by this repository
-(`.gitignore`, ignore-only, no gitlink). Commit inside the child, never here.
+The application fork at `Intake/xplorer-copilot-buildkit/xplorer-copilot/` and the
+build-kit source are imported under the Propria root. Preserve their license, upstream
+provenance, local contracts and historical private-source records in `REPOSITORIES.md`.
+Their former child-remotes/branch instructions are historical, not current push targets.
+Check `git rev-parse --show-toplevel` from the selected path before staging. Never mirror
+all archival branches; excluded private corpus history remains excluded.
 
-| Child | Path | Remote | Rule |
-|---|---|---|---|
-| Xplorer copilot build kit | `Intake/xplorer-copilot-buildkit/xplorer-copilot-buildkit/` | `Cursedpotential/xplorer-copilot-buildkit` (private) | own `CLAUDE.md`; push to `origin` only |
-| Xplorer fork (`xplorer-copilot`) | `Intake/xplorer-copilot-buildkit/xplorer-copilot/` | `private` = `Cursedpotential/Intake-desktop`; public `origin` and `upstream` are fetch-only | push Intake work to `private` only; active branch `feat/acp-copilot` |
 
-Private source publication is documented in `REPOSITORIES.md`. Never push all
-branches or mirror this repository: local archival branches contain imported
-corpus history intentionally excluded from GitHub. `repair-tool-kit-codex/` is
-a linked local worktree, not an independent repository; preserve its branch.
-
-> _Byline amendment: Claude Code · Fable 5.1 · 2026-09-09 — added Child repositories section for the Xplorer copilot kit and fork._
 
 ## Execution direction
 

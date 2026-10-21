@@ -4,7 +4,7 @@
 
 **Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
 
-See [CCC / Intake / Docstore boundaries](../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
+See [CCC / Intake / Docstore boundaries](../../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
 Inherits `../AGENTS.md`. Read `AGENT_MEMORY.md` for task-specific context.
 
@@ -28,12 +28,13 @@ the organizing index. Deduplication never grants deletion authority.
 - Xplorer is the immediate native file-manager implementation under
   `xplorer-copilot-buildkit/xplorer-copilot/`. Build and verify that desktop;
   the imported metadata review UI is phase two, not its replacement.
-  Preserve the independent repository boundary, license and provenance.
+  Preserve the application boundary, license and provenance; its source is imported
+  into the Propria monorepo. Check actual Git ownership before staging.
 - The filesystem CocoIndex app and its dedicated Surreal filesystem graph are
   separate from downstream evidence indexing/analysis and its database. Indexes
   assist ordinary browsing and organization; they are not approval prerequisites.
 - Run frontend commands here, not at the Vault root. Keep tests scoped to this
-  application's source so they do not recurse into independent child projects.
+  application's source so they do not recurse into sibling build-kit/vendor projects.
 - Do not use `ccc` as this application's launch/index command. Keep instance
   identifiers, ports, state and worker limits explicit and isolated.
 

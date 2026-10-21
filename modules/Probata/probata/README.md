@@ -7,7 +7,7 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-09-25 — infrastructure line: glm-5.1 banned, NVIDIA NIM `moonshotai/kimi-k3` primary._
 
 **Indicia Probata** ("proven signs"; short form `probata`) is a pro se family-law
-evidence, analysis, and legal-strategy platform, part of the **propria** umbrella
+evidence-record product for custody, parsing, normalization and provenance, part of the **propria** umbrella
 (D-137). ~~This repository was previously referred to as the Temporal Evidence and
 Agent Experience Platform / ~~Agno-MCP-Platform~~ probata~~ **(renamed D-138, 2026-09-05)**. The
 current backend runs through an **Agno 2.8.7 / AgentOS adapter**; the accepted target
@@ -15,7 +15,14 @@ is a **framework-neutral platform API and custom Workbench**. Agno remains avail
 during the strangler migration and is not yet retired. AG2 is a bounded coordination
 candidate, not the approved replacement.
 
-> **Start here:** [`docs/PROJECT_CANON.md`](docs/PROJECT_CANON.md) — the durable source of
+> **Product and features:** [Propria product and architecture](../../../docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md).
+>
+> **Current handoff (2026-10-11):**
+> [Propria reconciliation and lane owners](../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md).
+> The runtime/roadmap descriptions below include dated migration context. Verify the selected
+> branch, service and journey before treating them as current deployment facts.
+>
+> **Project background:** [`docs/PROJECT_CANON.md`](docs/PROJECT_CANON.md) — the durable source of
 > truth (vision, decisions, roadmap, access, gotchas). Orientation for agents:
 > [`AGENTS.md`](AGENTS.md). Current document map: [`docs/INDEX.md`](docs/INDEX.md).
 > Decisions: [`docs/adr/`](docs/adr/). Active plan:
@@ -110,17 +117,20 @@ preference, and it reaches into the schema: ADR-0059 forbids inventing the owner
 participant in an acquired third-party conversation. Do not put words in anyone's mouth.
 The system does not get to narrate its user either.
 
-## The three-part arc
-1. **Evidence** — custody (sha256 + manifest) → parse → normalize → store → court-ready export,
+## Responsibilities across the Propria umbrella
+
+These are product roles; the current implemented feature list is linked above.
+
+1. **Indicia Probata — evidence** — custody (sha256 + manifest) → parse → normalize → store → court-ready export,
    over a polyglot tool mesh (named workflows per evidence type + composable atomic tools).
-2. **Analysis** — multi-pass psychological/abuse analysis over a **bitemporal** graph; the
+2. **Indagatio Veri — analysis** — multi-pass psychological/abuse analysis over a **bitemporal** graph; the
    delta between the contemporaneous read and full-disclosure read is the abuse made legible.
-3. **AI Legal Team** — agents (ported from the owner's Gemini Gems personas) that turn the
+3. **Advocatio — legal workbench** — agents (ported from the owner's Gemini Gems personas) that turn the
    processed evidence + knowledge base into strategy, motions, and filings.
 
-## Current runtime and accepted target
+## Historical runtime comparison — migration background
 
-| Concern | Current | Accepted target |
+| Concern | Recorded implementation | Recorded target |
 |---|---|---|
 | Runtime | Agno/AgentOS adapter and existing agent teams | Framework-neutral contracts with adapter-by-adapter cutover |
 | Product UI | Custom Next.js/FastAPI Workbench, expanding locally | Workbench is the primary product; no AgentOS clone |
@@ -129,7 +139,7 @@ The system does not get to narrate its user either.
 | Memory | Existing Graphiti reads/writes are incomplete | PostgreSQL belief-event authority with per-run Graphiti projection |
 | Models/workspace | Portkey plus existing OpenCode Copilot integration | Request-scoped provider routes plus persistent OpenCode control and isolated jobs |
 
-Current infrastructure includes PostgreSQL 18 (pg_duckdb + pgvector + PostGIS, dual
+The older infrastructure description retained here includes PostgreSQL 18 (pg_duckdb + pgvector + PostGIS, dual
 evidence/analysis schema) · Neo4j + Graphiti (bitemporal temporal graph) · Portkey model
 gateway (~~Ollama Cloud primary, NVIDIA embed/rerank/backup~~ **corrected 2026-09-25: NVIDIA
 NIM `moonshotai/kimi-k3` primary, NVIDIA also embed/rerank; glm-5.1 banned by the owner, Ollama

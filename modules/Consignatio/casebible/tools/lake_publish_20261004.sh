@@ -35,7 +35,9 @@
 set -uo pipefail
 
 DATE=${LAKE_GENERATION:?LAKE_GENERATION must identify the publication}
-TAG=lake-publish-20261004
+TAG=${LAKE_TAG:-lake-publish-20261004}
+LEDGER_TABLE=${LEDGER_TABLE:-lake_publish_20261004}
+[[ "$TAG" =~ ^[a-zA-Z0-9_-]+$ && "$LEDGER_TABLE" =~ ^[a-z0-9_]+$ ]] || { echo 'invalid publication tag/ledger' >&2; exit 2; }
 PGC=${PGC:?PGC must identify the live catalog container}                       # casebible-pg18 (Coolify data-pg-files)
 WORK=${WORK:-/data/consignatio/$TAG}
 OUT=$WORK/$DATE                                           # exactly the B2 layout of the dated folder
@@ -319,9 +321,9 @@ do_finalize() {
   if ! grep -qvE '^[A-Za-z0-9_.]+,[0-9]+,[0-9]+,[A-Za-z0-9_./-]+,[0-9a-f]{64},[0-9T:Z-]+,[a-z0-9_]+,[a-z]+$' <(tail -n +2 "$WORK/manifest_catalog.csv"); then
     { cat "$SQLFILE"
       echo "BEGIN;"
-      tail -n +2 "$WORK/manifest_catalog.csv" | awk -F, -v q="'" '{printf "INSERT INTO raw_duck.lake_publish_20261004 (table_name, rows, parquet_bytes, b2_key, sha256, published_at, status, object_kind) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);\n", q $1 q, $2, $3, q $4 q, q $5 q, q $6 q, q $7 q, q $8 q}'
+      tail -n +2 "$WORK/manifest_catalog.csv" | awk -F, -v q="'" -v ledger="$LEDGER_TABLE" '{printf "INSERT INTO raw_duck.%s (table_name, rows, parquet_bytes, b2_key, sha256, published_at, status, object_kind) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);\n", ledger, q $1 q, $2, $3, q $4 q, q $5 q, q $6 q, q $7 q, q $8 q}'
       echo "COMMIT;"
-      echo "SELECT 'catalog_rows|' || count(*) || '|' || sum(parquet_bytes) FROM raw_duck.lake_publish_20261004;"
+      echo "SELECT 'catalog_rows|' || count(*) || '|' || sum(parquet_bytes) FROM raw_duck.$LEDGER_TABLE;"
     } > "$WORK/manifest_load.sql"
     pg < "$WORK/manifest_load.sql" | tee "$LOGD/manifest_load.out" || fails=$((fails + 1))
   else
@@ -329,8 +331,20 @@ do_finalize() {
   fi
   # Advance the mutable discovery pointer only after manifest readback and ledger admission.
   [ "$fails" -eq 0 ] || { phase_end finalize "$fails"; return; }
+  # Retain the exact previously verified pointer for recovery if the write/readback cannot finish.
+  rclone cat "$REMOTE/LATEST" > "$WORK/LATEST.before" || { say 'FAIL cannot retain previous LATEST'; phase_end finalize 1; return; }
   rclone copyto "$WORK/LATEST" "$REMOTE/LATEST" -v --log-file "$LOGD/rclone-finalize.log" || fails=$((fails + 1))
   [ "$(rclone cat "$REMOTE/LATEST")" = "$DATE" ] || { say "FAIL LATEST readback"; fails=$((fails + 1)); }
+  if [ "$fails" -ne 0 ]; then
+    if rclone copyto "$WORK/LATEST.before" "$REMOTE/LATEST" --log-file "$LOGD/rclone-pointer-recovery.log" &&
+       rclone cat "$REMOTE/LATEST" > "$WORK/LATEST.recovery-readback" &&
+       cmp -s "$WORK/LATEST.before" "$WORK/LATEST.recovery-readback"; then
+      say 'previous LATEST restored and verified after pointer failure'
+    else
+      say 'FAIL pointer recovery unverified; inspect retained LATEST artifacts'
+      : > "$MARK/pointer_recovery_unknown"
+    fi
+  fi
   phase_end finalize "$fails"
 }
 

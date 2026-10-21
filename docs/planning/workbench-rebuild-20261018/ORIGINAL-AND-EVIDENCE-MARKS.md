@@ -2,6 +2,8 @@
 
 Byline: Codex, 18 October 2026. Authority: the owner's 11:34 EDT message in chat `01a13a49-2627-7e40-809e-7d71d43177b6`. Add two quick review marks to the current rebuild plan. This document changes the plan only; it does not mark any real item or implement a control.
 
+The [later AI export clarification](AI-EXPORT-CONSOLIDATION.md) makes Known original optional and secondary for AI chats. The goal is complete content assembled from complementary copies, with verified duplicates collapsed; selecting an original is never a prerequisite or automatic tie-breaker. The control remains available as source metadata and for other source types.
+
 ## Two simple controls
 
 | Checkbox | Plain-English meaning | What is saved |

@@ -2,7 +2,7 @@
 title: "Custom plugins and tools"
 type: tool-reference
 status: SOURCE_VERIFIED
-date: 2026-10-04
+date: 2026-10-06
 generated_by: "Codex / GPT-6"
 revision: 1
 tags: [propria, tools, wiki]
@@ -10,7 +10,7 @@ tags: [propria, tools, wiki]
 
 # Custom plugins and tools
 
-> _Byline: Codex · GPT-6 · 2026-10-04 — generated from the cited sources._
+> _Byline: Codex · GPT-6 Luna · 2026-10-06 — generated from the cited sources._
 
 30 plugin sources inspected: 30 marketplace registrations and 0 additional direct manifests.
 
@@ -26,7 +26,13 @@ tags: [propria, tools, wiki]
 
 Declared surfaces: 350 skills, 124 slash commands, 25 agents, 63 local MCP declarations, 201 Python helpers/CLI candidates and 2 launcher/entry-point declarations.
 
-Live registries returned 55 gateway tools, 10 virtual servers and 212 ContextForge tools. These counts overlap local declarations and must not be added into a unique-tool total.
+Live registries returned 55 gateway tools, 10 virtual servers and 215 ContextForge tools. These counts overlap local declarations and must not be added into a unique-tool total.
+
+## Consignatio source declarations
+
+The bounded Consignatio source scan found 0 MCP tools, 39 Temporal Activities, 9 Temporal Workflows, 71 Python human-callable CLI candidates, and 0 unresolved Temporal names. Full docstring contracts, signatures, source lines and file hashes are in `assets/tool-inventory.json`; CLI candidates are also in `assets/human-commands.csv`.
+
+Scanned only `modules/Consignatio/casebible/tools` and `modules/Consignatio/Intake/backend/src/casebible_index`; declarations are discovered statically and are not execution or deployment proof.
 
 | Plugin | Version | Skills | Slash commands | MCP declarations | CLI entries |
 |---|---|---:|---:|---:|---:|
@@ -69,7 +75,7 @@ Live registries returned 55 gateway tools, 10 virtual servers and 212 ContextFor
 
 Generated descriptions come from source docstrings/metadata or existing registries. Update those sources first, then regenerate. Missing docstrings and absent input contracts remain explicit findings.
 
-Source generator: [generate_wiki_inventory.py:1](<E:/AI_Workspace/Projects/Propria/modules/Consignatio/casebible/tools/generate_wiki_inventory.py:1>) · SHA-256 `3387006202bd60a86b7cd543d0c7cea1dd61f8d0dd4b7d72c44d80ecb4f7beb7`
+Source generator: [generate_wiki_inventory.py:1](<E:/AI_Workspace/Projects/Propria/modules/Consignatio/casebible/tools/generate_wiki_inventory.py:1>) · SHA-256 `1a3252ca05da4211593b60a0a2a38c049a0cc2c0de8496e8cd7326f46d7bf511`
 
 ```powershell
 python "E:/AI_Workspace/Projects/Propria/modules/Consignatio/casebible/tools/generate_wiki_inventory.py" --output "<wiki-output-folder>" --live

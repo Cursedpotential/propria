@@ -20,6 +20,8 @@ Authority: the owner's explicit clarification and instruction to record it on 20
 | Intake | Explore, search, reconstruct and organize files with a human and agent | Multifaceted CocoIndex application, Weaviate advanced search, SurrealDB filesystem/atomic-unit relationships, multiple tools/libraries and patterns from nearly all CocoIndex examples |
 | Docstore | Search, recall, record and govern documentation for the entire Propria monorepo | Probata-hosted CocoIndex + SurrealDB service; universal documentation tools, resources, notes, decisions, revision history, flags and Surrealist/Studio graph access |
 
+Owner clarification, 2026-10-11: case and corpus search covers case/corpus material only. Docstore documentation and development search remain separate and must not be mixed into those indexes or results. Rich category/type/source controls and hybrid vector/full-text/BM25 retrieval are a new requirement sent to the Workbench surface owner and Case Vault owner; they are not declared implemented here.
+
 ## Docstore's universal scope
 
 Probata currently hosts Docstore, but Docstore is not limited to Probata's product
@@ -74,7 +76,9 @@ No integration role or connection is assigned by this note. Before an applicatio
 
 Owner follow-up: when Dragonfly or another shared stack resource becomes applicable to a concrete feature, notify the owner with the proposed use and inspect the relevant other task's latest updates for **current approved use** before integrating. Availability is not role approval. Do not infer approval from an old plan or another agent's proposal. If the owning task cannot be identified or its current approval is unclear, ask the owner rather than guessing. This is an on-demand coordination check, not a background monitor.
 
-The owner-approved [shared result presentation and document revision contract](RESULT-PRESENTATION-CONTRACT.md) applies to Docs, Case Bible, Intake and all future applications: compact context-efficient results with preserved provenance/diagnostics, full-detail drill-down, and separate current-index, revision-history, human-flag and approval responsibilities.
+The owner-approved shared result presentation and document revision contract applies to Docs, Case Bible, Intake and all future applications: compact context-efficient results with preserved provenance/diagnostics, full-detail drill-down, and separate current-index, revision-history, human-flag and approval responsibilities.
+
+The original contract file was removed during the 2026-09-20 routing reconciliation. Its exact source remains in Git at commit `5e07abb71996b19896fb91e45f7487b26e12071f`, path `RESULT-PRESENTATION-CONTRACT.md`; its delivery checkboxes describe that historical source state. Use current feature and acceptance references for implementation status.
 
 The [Propria shared surface design contract](SURFACE-DESIGN-CONTRACT.md) aligns owner-facing semantics,
 context, typography, accessibility and visual tokens without merging application runtimes or authority.
@@ -90,8 +94,8 @@ Intake's filesystem relationship graph is also separate from downstream evidence
 
 ## Current source locations
 
-- Intake: Consignatio/Intake; backend: Consignatio/Intake/backend.
-- Docstore pipeline: Probata/probata/scripts/docstore; plugin source: Probata/probata/plugins/docstore.
+- Intake: `modules/Consignatio/Intake`; backend: `modules/Consignatio/Intake/backend`.
+- Docstore pipeline: `modules/Probata/probata/scripts/docstore`; plugin source: `modules/Probata/probata/plugins/docstore`.
 - CCC: each initialized codebase's own index; not either product's ingestion command.
 
 Historical plans and receipts remain historical. Apply this clarification when interpreting conflicting scope language; continue using verification receipts to determine actual implementation status.

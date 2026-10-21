@@ -1,118 +1,68 @@
 ---
 scope: E:/AI_Workspace/Projects/Propria
 status: current
-verified_at: 2026-09-20
-superseded_by: null
+verified_at: 2026-10-11
 authority:
-  - Projects/Propria/AGENTS.md
-  - Projects/Propria/docs/monorepo-migration-manifest.json
-  - Projects/Propria/modules/Probata/probata/AGENTS.md
-  - Projects/Propria/modules/Consignatio/AGENTS.md
-watches:
-  - Projects/Propria/docs/monorepo-migration-manifest.json
-  - Projects/Propria/docs/docstore-source-registry.json
+  - AGENTS.md
+  - docs/monorepo-migration-manifest.json
+  - docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md
 contains_secrets: false
 ---
 
 # Propria Memory Router
 
-## Current checkout routing — verified 2026-09-20
+For product scope and implemented features, read [the concise product reference](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md).
 
-This dated routing supersedes historical placement text below. Propria owns the
-root governance, `modules/FL-MCP/`, and the preserved shared `scripts/` and
-`plugins/` source. The other product repositories retain independent histories:
+For current Docstore routing and acceptance, read [the original OVH return handoff](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md). The five reconciliation documents remain dated records; current owner handoffs govern active lanes.
 
-| Product | Current path | Commit boundary |
+The [October 17 architecture reference reconciliation](docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md)
+and [Probata canon](modules/Probata/probata/docs/PROJECT_CANON.md) record the current
+storage, execution and context-processing boundaries. They reconcile existing
+owner decisions; newer scoped owner instructions and acceptance receipts retain
+their authority. This routing amendment does not certify runtime health.
+
+Read root `AGENTS.md`, the current reconciliation handoff and the latest scoped owner
+conversation before searching. Select the relevant module and descend through its
+`AGENTS.md` / `AGENT_MEMORY.md`; exact-file context is loaded only for owned paths.
+
+## Current routes — verified 2026-10-11
+
+| Work | Module / source | Git boundary |
 |---|---|---|
-| Indicia Probata | `modules/Probata/probata/` | Independent repository |
-| Consignatio / Intake | `modules/Consignatio/` | Independent repository |
-| Advocatio legal workdesk | `modules/Legal-desktop/` | Independent repository; `master` |
-| Vestigia | `modules/vestigia-geodata_processor/` | Independent outer repository |
-| Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | Monorepo folder since the 2026-09-26 import; renamed 2026-10-02 |
-| Family Court Workbench | `modules/FL-MCP/` | Propria root repository |
+| Indicia Probata / Sources / Proffer / Workbench | `modules/Probata/probata/` | Propria root |
+| Case Vault / Case Bible / Intake | `modules/Consignatio/` | Propria root |
+| Advocatio legal workdesk | `modules/Legal-desktop/` | Propria root |
+| Vestigia / former TraceIQ Rebuild | `modules/vestigia-geodata_processor/vestigia/` | Propria root |
+| Mobile Family Court / shared toolkit | `modules/FL-MCP/`, Probata console and Advocatio contracts | Propria root |
+| Active chat owners and status | `docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md` | Documentation snapshot |
 
-Read the selected module's local instructions and verify its Git root before
-staging. The existing `docs/` junctions and source registry remain the Docstore
-routing surface. `docs/.docstore/` contains private credentials and database
-state, never publishable source.
+Run `git rev-parse --show-toplevel` from the actual target before staging; linked worktrees
+report their own checkout path while sharing the monorepo history. Use explicit paths and
+preserve unrelated dirty work. External development-tool forks remain outside this repository.
 
-Root `scripts/` and `plugins/` preserve moved source, including edits. This is a
-source preservation cutover only: Probata's deployment-owned copies remain in
-its repository, and may contain newer integrated work. Do not overwrite either
-copy or repoint deployment/installed plugins until their differences and build
-contexts are reconciled. See `docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md`.
+The shared development tools `memsearch`, `claude-context` and `cocoindex-code`
+remain separately owned under `E:/AI_Workspace/plugins/forks/`. The root routing
+table includes the imported application forks and source-only build crew.
 
+`docs/` junctions and `docs/docstore-source-registry.json` declare seven Docstore identities;
+source path resolution is not indexing or Windows-delivery proof. Use supported hosted tools,
+read related updates before writes and retain exact revision/hash readback. CCC, Docstore,
+filesystem Intake, analytical stores and formal evidence retain distinct state and authority.
 
-<!-- Updated by: Codex | Date: 2026-09-12 | Rev: 2 | Platform: Codex / win32 | Changes: record monorepo-root transition | Context: explicit owner correction -->
+The [CCC / Intake / Docstore boundary contract](SYSTEM-BOUNDARIES.md) governs their
+separate indexing, tracking, configuration and target ownership. Private
+`docs/.docstore/` credentials and runtime state are not publishable source.
 
-## Historical repository topology decision — 2026-09-12
+Context_Files remains stopped. Plans for Case Vault placement, native AI processing and
+AI-to-legal adoption must be read with their own status and owner. Raw AI chats may use the
+authorized direct Weaviate route; PostgreSQL remains canonical for selected application/fact
+records and evidence where applicable. Searchability does not imply acceptance or promotion.
 
-Propria is now the intended monorepo root. The target top-level source layout is
-`projects/` plus `resources/`; runtime/data material stays outside versioned source.
-~~Consignatio remains the canonical independent Git repository at `Consignatio/`;
-the tracked `projects/consignatio/` tree is a duplicate imported overlay awaiting
-reconciliation. Probata and other nested Git roots retain their current boundaries
-until an independently verified import is recorded in the migration manifest.~~ **Corrected 2026-09-18 (Claude Code · Opus 5; owner: Propria is the project, no separate `projects/` home):** the 09-12 `projects/consignatio` overlay is quarantined in `Consignatio/to_be_deleted/2026-09-17-projects-consignatio-overlay-from-2026-09-12/`; Consignatio stays at `Propria/Consignatio/` (a same-day move into `projects/` was reversed).
+Historical path and pre-import instructions are preserved in Git and local originals at
+`.reconciliation/documentation-20261011/`; they are not current execution directions.
+See dated migration decisions rather than recreating a retired child repository.
 
-This decision supersedes the prior statement that Propria is only a router. It
-does not erase the old repository histories or authorize a dirty in-place move.
+Byline: Codex · GPT-6 · 2026-10-11.
 
-<!-- Updated by: Codex | Date: 2026-09-12 | Rev: 1 | Platform: Codex / win32 | Changes: record three-system boundary | Context: explicit owner clarification -->
-
-**Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
-
-See [CCC / Intake / Docstore boundaries](SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
-
-## Historical transitional routing — verified 2026-09-13
-
-This section supersedes historical paths and representation claims below.
-
-- Vault and Intake: `Consignatio/AGENTS.md`, `Consignatio/AGENT_MEMORY.md`.
-  This independent Git repository is canonical. ~~`projects/consignatio/` is a
-  duplicate overlay pending reconciliation and must not be treated as authority.~~ **Corrected 2026-09-18 (Claude Code · Opus 5; owner: Propria is the project, no separate `projects/` home):** the 09-12 `projects/consignatio` overlay is quarantined in `Consignatio/to_be_deleted/2026-09-17-projects-consignatio-overlay-from-2026-09-12/`; Consignatio stays at `Propria/Consignatio/` (a same-day move into `projects/` was reversed).
-- Probata: `Probata/probata/AGENTS.md`, `Probata/probata/AGENT_MEMORY.md`.
-- Advocatio legal workdesk: Legal-desktop/AGENTS.md and Legal-desktop/AGENT_MEMORY.md.
-  Owner-designated independent canonical repository; original material is resources/build-kit/.
-- Other Probata modules: descend through Probata's own current router.
-- Root governance and migration changes belong to the Propria root repository.
-- Follow each lane's exact manifest state. Imported lanes commit from this root;
-  source lanes remain in their child repository; a pending cutover keeps its
-  protected source available for reconciliation.
-
-Do not start all products or load their memories together. Do not infer current
-Git representation from the target layout; check the migration manifest and
-`git rev-parse --show-toplevel` before staging.
-
-> _Byline: Codex · GPT-5 · 2026-08-27; repository reconciliation refreshed 2026-08-29._
-
-## Vertical load order
-
-1. Read this workspace `AGENTS.md` and `AGENT_MEMORY.md`.
-2. Select exactly one active project for the task.
-3. Descend through that project's `AGENTS.md` and `AGENT_MEMORY.md` hierarchy.
-4. Load exact-file `.agent-memory/<filename>.md` only for files actually in scope.
-
-This load order describes the configured live workspace. If a child file is absent after cloning the
-parent, consult `../REPOSITORY_BOUNDARIES.md`; do not manufacture a replacement or treat an empty
-gitlink directory as the product source.
-
-## Project router
-
-| Work | Descend into | Commit from |
-|---|---|---|
-| Evidence, custody, ingestion, parsing, analysis, platform operations — **Indicia Probata** | `Probata/probata/` | `Probata/probata/` |
-| Strategy, legal research, drafting, review, release preparation — **advocatio** | `Legal-desktop/` | independent Git root at Legal-desktop/ |
-| Vault, corpus preparation, search and Intake desktop | `Consignatio/` | independent canonical Git root at `Consignatio/` (~~duplicate overlay at `projects/consignatio/`~~ quarantined 2026-09-18) |
-| Root governance and migration records | this directory | this Propria Git root with an explicit path allowlist |
-
-Never let an opened chat directory decide the commit root. Before staging, run
-`git rev-parse --show-toplevel`, compare it with the target project's declared boundary above, and
-stage only explicit paths owned by that project. A parent gitlink changing because a child is dirty
-is not authorization to stage or commit the gitlink.
-
-The current transitional representation is recorded in
-`docs/monorepo-migration-manifest.json`. Do not use the retired
-`the-platform-workspace` tree to resolve current paths.
-
-The Evidence Platform is canonical for evidence. Legal Workspace consumes accepted
-`LegalSourcePackage` data and never becomes a second writable evidence store.
+Routing reconciliation: ChatGPT · GPT-6 Astra · 2026-10-17; preserves the current
+owner handoffs and applies the published architecture-reference correction.

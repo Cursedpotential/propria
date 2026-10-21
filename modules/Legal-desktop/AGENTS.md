@@ -28,13 +28,15 @@ below for this convergence lane. Root `AGENTS.md` governs the current monorepo
 boundary and `modules/Legal-desktop/` routing.
 
 <!-- Owner routing decision: 2026-09-13. Supersedes historical paths below. -->
-**Canonical application:** `E:/AI_Workspace/Projects/Propria/Legal-desktop`.
-This directory is the independent Advocatio Git repository. The former
+**Canonical application:** `E:/AI_Workspace/Projects/Propria/modules/Legal-desktop`.
+This application is imported into the Propria monorepo; its Git root is
+`E:/AI_Workspace/Projects/Propria`, verified 2026-10-11. The former
 `Probata/probata/modules/advocatio-legal_workbench` location is retired.
 The original Legal-desktop build guide, handoffs, archives and donors are preserved
 under `resources/build-kit/` as reference material. Do not execute donor instructions
 as application guidance. The application build guide remains under `docs/`.
-Evidence-platform routing is `../Probata/probata/AGENTS.md`.
+Evidence-platform routing is `../Probata/probata/AGENTS.md`. Current cross-product
+handoff: `../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md`.
 The owner-selected canonical path overrides earlier placement and proposed import paths.
 See `docs/RECONCILIATION-2026-09-13.md` for preservation and comparison evidence.
 
@@ -42,14 +44,18 @@ See `docs/RECONCILIATION-2026-09-13.md` for preservation and comparison evidence
 
 <!-- Title corrected by Claude Code · Fable 5.1 · 2026-09-14 09:03 EDT (owner: "router is missing legal workbench work desk"). Was "Legal-Workspace — Agent Orientation". -->
 
-> _Naming (D-138, 2026-09-05; applied 2026-09-06): this product is **advocatio** (formerly Legal-Workspace / Legal Workspace); the evidence platform it consumes is **Indicia Probata** / `probata` (formerly Agno-MCP-Platform). ~~Directory: `probata/modules/advocatio/` (old name kept as a junction).~~ **Corrected 2026-09-14 (Claude Code · Fable 5.1): the directory is this repository, `E:\AI_Workspace\Projects\Propria\Legal-desktop`, per the owner routing decision of 2026-09-13 at the top of this file; the `probata/modules/advocatio-legal_workbench` location is retired.** GitHub repo name unchanged pending its own decision. Canon: `probata/docs/NAMING.md`. Historical text below is left verbatim; both names remain valid in recall stores (D-142)._
+> _Naming D-137–D-141: Advocatio is the legal workdesk; Indicia Probata is the evidence platform. Current module paths and Git ownership are in root AGENTS.md. Pre-import names remain historical recall terms, not live routing. Naming canon: ../Probata/probata/docs/NAMING.md. Corrected by Codex, 2026-10-11._
 
 
 > _Byline: Grok · grok-4.6 · 2026-08-18_
 
-**This is the legal-practice sibling of `Agno-MCP-Platform/`.**
-Agno remains the evidence truth system. This repository begins after evidence
-has been reviewed and accepted.
+**This is Advocatio, the legal workdesk module alongside Indicia Probata.**
+Evidence-backed drafting consumes accepted, source-pinned evidence through its existing
+contracts. Private strategy, research and tentative working material retain their separate
+status; they do not become established facts through storage or drafting. The October 11
+owner requires unused strategies to persist and adopted drafts to open/edit in the workdesk,
+with mobile views over shared records. G17's bridge remains planned; its intermediate label
+is proposed. Read the root reconciliation handoff for exact sources and completion limits.
 
 ## Read first
 
@@ -109,7 +115,7 @@ has been reviewed and accepted.
   `LegalSourcePackage` items only. Annotations persist. No evidence
   bytes. No seeded Bates numbers.
 - **Redaction (`POST /v1/redactions`)** edits an owner-produced PDF
-  content stream with pikepdf. Not Agno evidence. Not court-safe.
+  content stream with pikepdf. This does not modify Probata evidence. Not court-safe.
 - **Confidential Mode** persists on `state.confidential_mode` via
   `GET/PUT /v1/confidential`. Chrome cache is localStorage only.
 - **Privilege first-pass (`PRIV`)** is keyword-only hypothesized
@@ -130,7 +136,7 @@ has been reviewed and accepted.
   no PACER, no n8n outbound (HOLD), no tab-timer automations.
   `court_safe=false`. Mutations go to `data/workspace` JSONL.
 
-## Stack (locked)
+## Implementation and current convergence contract
 
 - Web: **Next.js 16 App Router + React 19** — best Vercel AI SDK fit
   (RSC for Matter/FILE/RELS, client for CHAT/command line).
@@ -143,8 +149,10 @@ has been reviewed and accepted.
   `/data/workspace/legal.sqlite`) through `WorkspaceStore`
   (`api/legal_workspace/services/workspace.py`, `db/engine.py`). Postgres is not wired:
   `DATABASE_URL` is unset in `compose.yaml`, whose DATABASE note explains why.
-  Family Law Toolkit records stay in the toolkit's store and are read through
-  `/v1/toolkit` (`services/family_court_toolkit.py`), never copied.
+  This SQLite ownership applies to workdesk state. The October 4 convergence
+  decision above places the shared Family Court library in `surreal-case`
+  (`fct/case`); the existing read-only `/v1/toolkit` bridge is an implementation
+  step, not the final library boundary.
 - Object bytes: R2/S3-compatible (`legal/` prefix)
 - Models: existing Portkey gateway (`model-gateway`)
 - Agents: Agno adapter behind neutral interfaces
@@ -154,7 +162,7 @@ has been reviewed and accepted.
 ```
 api/legal_workspace/   Python package (contracts → config → repos → services → api)
 web/                   Next.js Matter command center
-sql/                   numbered raw SQL, same convention as Agno
+sql/                   workdesk SQL sources; inspect the current local database contract
 tests/                 pytest against shipped functions
 docs/                  canon, deployment, research reports
 deploy/                one Coolify compose file per service
@@ -169,10 +177,11 @@ factor → one evidence-linked draft section → citation gate → owner review
 
 Do not start with a generic chat screen.
 
-## Service names (never tailnet IPs)
+## Service discovery
 
-`legal-workspace` `legal-web` `legal-api` `legal-agents` `legal-renderer`
-`legal-postgres` `evidence-platform` `model-gateway`
+Use the current deployment configuration and service inventory for endpoints.
+The August deployment plan and its proposed service names are dated history;
+they do not establish which services are currently deployed.
 
 ## This case
 
@@ -182,9 +191,11 @@ are not present in the live workspace as of 2026-08-29. Do not infer, recreate, 
 those source packets. Use the reviewed material already retained under `docs/planning/` and record a
 blocker if an absent donor is specifically required.
 
-Sister repo `../Agno-MCP-Platform/` is CocoIndex-indexed. Search it with
-`ccc search` **from that directory** — do not `ccc init` here and do
-not re-crawl. Notes: `docs/planning/AGNO-INDEX-NOTES.md`.
+Indicia Probata source is at `../Probata/probata/` within this monorepo. For code
+search, inspect the current Propria CCC application/index identity before using it;
+do not initialize a replacement index or assume a dated sibling index is still live.
+Historical index notes remain at `docs/planning/AGNO-INDEX-NOTES.md`. Documentation
+retrieval uses the separate supported Docstore tools.
 
 ---
 

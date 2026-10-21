@@ -2,9 +2,9 @@
 title: Code wiki index
 type: moc
 status: source-verified
-date: 2026-10-04
+date: 2026-10-06
 byline: Codex / GPT-6
-revision: 1
+revision: 2
 ---
 
 # Code/wiki/
@@ -39,3 +39,10 @@ Not KnowledgeBase/docs. A surfaced repo file is not automatically a writable sec
 - [[Code/wiki/docstore-operations|Docstore operation contracts]]
 
 Existing top-level domains and capitalization remain authoritative; use Recovered/ for recovery material. This publication adds documentation only under Code/wiki/.
+
+
+## Inventory and preservation — October 6, 2026
+
+- [[Code/wiki/receipts/corpus-inventory-preservation-20261006|Verified inventory, preservation receipts, and remaining checks]]
+
+The catalog guide names the actual published lake generation and its observation dates. The custom tool inventory is generated from source docstrings, including registered Temporal Activities and workflows and available terminal entry points.

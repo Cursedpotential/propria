@@ -1,76 +1,53 @@
 {
-  "date": "2026-10-18T15:40:53.107060+00:00",
+  "current_scope": "Module-first dispatch and five-chat limit",
   "overall_passed": true,
   "checks": [
     {
-      "check": "Existing ACCEPTANCE.csv rows retained exactly",
+      "check": "Nineteen unique build units",
       "passed": true,
       "details": null
     },
     {
-      "check": "Existing COMPLAINT-RESOLUTION.csv rows retained exactly",
+      "check": "All 126 donor/reference rows assigned exactly once",
       "passed": true,
       "details": null
     },
     {
-      "check": "44 unique complete acceptance IDs",
+      "check": "Every unit has a saved brief",
       "passed": true,
       "details": null
     },
     {
-      "check": "31 history and 22 owner requirements remain open",
+      "check": "Batch sizes 5/5/5/4, no omitted or duplicated units",
       "passed": true,
       "details": null
     },
     {
-      "check": "Current document links resolve",
+      "check": "Exactly five verified created chats; fourteen queued",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "A01-A56 and 57 requirement rows retained",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "Shared conversation contract has U01 sole ownership",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "127 prior manifest entries preserved in place or exact snapshots",
       "passed": true,
       "details": []
     },
     {
-      "check": "Prior package content preserved in place or exact revision snapshots",
+      "check": "Independent Docstore exact-body readback",
       "passed": true,
-      "details": {
-        "verified": 80,
-        "mismatches": []
-      }
-    },
-    {
-      "check": "REBUILD-PLAN.md carries independent original/evidence marks and lifecycle",
-      "passed": true,
-      "details": null
-    },
-    {
-      "check": "HANDOFF-CURRENT.md carries independent original/evidence marks and lifecycle",
-      "passed": true,
-      "details": null
-    },
-    {
-      "check": "ORIGINAL-AND-EVIDENCE-MARKS.md carries independent original/evidence marks and lifecycle",
-      "passed": true,
-      "details": null
-    },
-    {
-      "check": "Current hosted handoff independent exact readback recorded",
-      "passed": true,
-      "details": {
-        "record_id": "document:ziz9n3o0g85u45wwyvav",
-        "search_indexing_verified": false
-      }
-    },
-    {
-      "check": "Prior hosted body preserved against its receipt",
-      "passed": true,
-      "details": null
+      "details": "document:r8tw36djs1zce7c28j6g; indexing unverified"
     }
   ],
-  "scope": "Documentation addition, preserved package integrity and current hosted handoff readback only; no product tests, processing, deployment or new browser acceptance",
-  "prior_validation": "revisions/20261018-before-original-evidence-marks/VALIDATION.json",
-  "prior_checks_not_rerun": "Earlier source runtime/reference inspections remain dated evidence; preservation checks above do not refresh their live state",
-  "no_application_code_changed": true,
-  "no_case_data_changed": true,
-  "git_commit_and_push_performed": false,
-  "current_acceptance_scenarios": 44,
-  "current_requirement_rows": 53,
-  "manifest_note": "Root manifest excludes only itself; file contents are verified after generation"
+  "historical_portable_master_validation": "revisions/20261021-before-batch-limit/VALIDATION.json",
+  "product_acceptance": "Open; no live product gate closed by dispatch"
 }

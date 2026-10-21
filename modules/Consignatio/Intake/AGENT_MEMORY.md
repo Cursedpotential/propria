@@ -4,11 +4,12 @@
 
 **Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
 
-See [CCC / Intake / Docstore boundaries](../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
+See [CCC / Intake / Docstore boundaries](../../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
 | Task | Read |
 |---|---|
-| Resume after 2026-09-11 model/usage handoff | `docs/HANDOFF-2026-09-11-INTAKE-NATIVE-AND-INDEX.md` — native desktop running; Weaviate8082 settled, old8081 retired; exact next live proof |
+| Current placement integration | `../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md` — source commits, native branch and live journey are separate; follow the current owning chat |
+| Historical 2026-09-11 model/usage handoff | `docs/HANDOFF-2026-09-11-INTAKE-NATIVE-AND-INDEX.md` — dated observations; reverify endpoints and native runtime before claiming live state |
 | Start development, commands, module boundaries | `docs/DEVELOPMENT.md` |
 | Immediate file-manager work and native bootstrap | `docs/XPLORER-FIRST-2026-09-11.md`; native fork's local instructions |
 | Settled filesystem graph vs evidence separation | `docs/DEVELOPMENT.md`, section "Filesystem index and graph"; original cookbook row `meeting_notes_to_surrealdb_graph` in the system-design HTML |
