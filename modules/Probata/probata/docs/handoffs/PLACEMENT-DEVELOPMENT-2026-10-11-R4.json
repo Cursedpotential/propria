@@ -1,0 +1,502 @@
+{
+  "schema_version": "ordinary-source-placement-development/v1",
+  "receipt_revision": 4,
+  "created_utc": "2026-10-11T08:24:28.691Z",
+  "development_thread": "01a12983-e4c1-7cb3-934b-f3247e6225e6",
+  "scope": "G01-G07 Sources preparation and retained-upload preview only; partial development coverage, no live closure",
+  "worktree": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011",
+  "branch": "codex/probata-placement-g01-g07-20261011",
+  "previous_code_commit": "fd0118e3f6e903305fbbb0321b88d89bd7a55ca9",
+  "code_commit": "d4163d3c1ac9191d708d8b9ff8949e41b4e056b7",
+  "authority": {
+    "frozen_handoff_sha256": "29f5050637375f24d7fa646d5a67ede6d8bef328c5aef673c60a0976dec75897",
+    "frozen_input_checks": [
+      {
+        "path": "DISCUSSION-DECISIONS.md",
+        "bytes": 14958,
+        "sha256": "552417bea4583c6f8503892c8699717d53d7b9bbd9caa87fbc9f66caaf052644",
+        "actual_bytes": 14958,
+        "actual_sha256": "552417bea4583c6f8503892c8699717d53d7b9bbd9caa87fbc9f66caaf052644",
+        "matched": true
+      },
+      {
+        "path": "GAP-REGISTER.json",
+        "bytes": 23915,
+        "sha256": "a6748b668fe9b9cd26168a389af623fac0b667aec6926c35af1739b8bcfe960f",
+        "actual_bytes": 23915,
+        "actual_sha256": "a6748b668fe9b9cd26168a389af623fac0b667aec6926c35af1739b8bcfe960f",
+        "matched": true
+      },
+      {
+        "path": "ACCEPTANCE-TESTS.json",
+        "bytes": 26773,
+        "sha256": "76c9c9840cd9dc2c89838170208ce53bfef0eaccc1666e1c41d81997b5ee26e6",
+        "actual_bytes": 26773,
+        "actual_sha256": "76c9c9840cd9dc2c89838170208ce53bfef0eaccc1666e1c41d81997b5ee26e6",
+        "matched": true
+      },
+      {
+        "path": "PHASES.md",
+        "bytes": 22623,
+        "sha256": "603f61a477cf6b4c1ec2ac56ec1c3226fbfee6ff0f845e990db53234b73c3b49",
+        "actual_bytes": 22623,
+        "actual_sha256": "603f61a477cf6b4c1ec2ac56ec1c3226fbfee6ff0f845e990db53234b73c3b49",
+        "matched": true
+      },
+      {
+        "path": "GOTCHAS.md",
+        "bytes": 10830,
+        "sha256": "013bdae65358dbc3de8cbb221600157ccb3dc27202306757c16a58ce147d3387",
+        "actual_bytes": 10830,
+        "actual_sha256": "013bdae65358dbc3de8cbb221600157ccb3dc27202306757c16a58ce147d3387",
+        "matched": true
+      },
+      {
+        "path": "SOURCE-EVIDENCE.json",
+        "bytes": 29907,
+        "sha256": "64fac67654f50c6f9d4cf3d16ed69f14672c68509e63efcd95ee2aff889d7ace",
+        "actual_bytes": 29907,
+        "actual_sha256": "64fac67654f50c6f9d4cf3d16ed69f14672c68509e63efcd95ee2aff889d7ace",
+        "matched": true
+      },
+      {
+        "path": "CASE-VAULT-COORDINATION.json",
+        "bytes": 5572,
+        "sha256": "5e553290e9aec2ad7de393046338ef52b1046a2525674ee61645fb3193ab97e0",
+        "actual_bytes": 5572,
+        "actual_sha256": "5e553290e9aec2ad7de393046338ef52b1046a2525674ee61645fb3193ab97e0",
+        "matched": true
+      },
+      {
+        "path": "VERIFICATION-RECEIPT.json",
+        "bytes": 7119,
+        "sha256": "cf242c1bdaf5d3ba2f4a6843691f35902c5403bb14ead88fd2ee8ee315620a81",
+        "actual_bytes": 7119,
+        "actual_sha256": "cf242c1bdaf5d3ba2f4a6843691f35902c5403bb14ead88fd2ee8ee315620a81",
+        "matched": true
+      }
+    ],
+    "case_vault_package": "1.1.1",
+    "case_vault_zip_sha256": "0600edd27011cdf8b878b198ddba2fa376c9e88754f430f315a7905684c8f518",
+    "derived_envelope": "1.1.0",
+    "categories": "unchanged exact thirteen"
+  },
+  "changed_source_files": [
+    {
+      "path": "modules/Probata/probata/modules/engine/acquisition/upload_remote.go",
+      "bytes": 5675,
+      "sha256": "b3bacb738cccd60dac4a2c1d5c6934fd9d544e757319aeef27b4858709e63ef7"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/acquisition/upload_remote_test.go",
+      "bytes": 8992,
+      "sha256": "ad936c007476d810a6d1107fd04ef29dc40dac92bbcf47c81d19caf43a8a5989"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/upload_ingress.go",
+      "bytes": 2630,
+      "sha256": "a5a79563e99e43cbd029f70733f8f703aee10572befd84f628b44348ae69478c"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/proffer_upload.py",
+      "bytes": 5075,
+      "sha256": "026bf3f8416dd551a52906310d46885e3805e727d66e64e7895a22fd7e4bc15c"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/upload_inspection.py",
+      "bytes": 10519,
+      "sha256": "531ad4d121a2226a4c6085bec14b2dc53d274b42a518aa17af8ff20e68130ea7"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/placement_tests/test_upload_inspection.py",
+      "bytes": 7353,
+      "sha256": "60438410a404c1d5f9d09dc55059a973328048cb037b98ef2543cbfe8c9bd6b6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/placement-preparation.test.mjs",
+      "bytes": 4544,
+      "sha256": "695ad849625241fb4da4947e44b680a4f75fcdb25716ade282b5cc1a7159f4fe"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/retained-upload.component.test.tsx",
+      "bytes": 3558,
+      "sha256": "d47ca7b207a96e6baf8c826ba8766abd618b1a7fa0c20e4b7b3e19f546dff94a"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-preparation.component.test.tsx",
+      "bytes": 9008,
+      "sha256": "7f9c02cf2f8ae0bf6e892fb534a4016b6a1883d6c6c17ba05f3ba13714d70ad2"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/upload-inspection.test.mjs",
+      "bytes": 4679,
+      "sha256": "12f6f245bd147f9781f58e3090aeb1fac6789f91478a6fdbcee322026f736c95"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/source-placement-panel.tsx",
+      "bytes": 36216,
+      "sha256": "a236fba6d3dfbdd7d03455b90430ef1054239b65c93b3c2c1f39c4462f471163"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/sources-screen.tsx",
+      "bytes": 28443,
+      "sha256": "1ee285a532eb7768ddfbd485f9d145e551ac44cb734c9de414b772728377afc3"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/upload-inspection.tsx",
+      "bytes": 4332,
+      "sha256": "46f0b87659ba6dbe5ac5be2edd1faa8a31dca5d17c1f29ca70e4393d5385c322"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/placement-preparation.ts",
+      "bytes": 8184,
+      "sha256": "ede05f0b6c43c61d2c5e1bf2593301f42ed30d7902380cb789faa6e05fa06768"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/upload-inspection.ts",
+      "bytes": 6210,
+      "sha256": "b1ef04e5a6c217e0896f489d4ea7de4229c1fb2b55b6d58e8e2c4515b67879cb"
+    }
+  ],
+  "preserved_receipts": [
+    {
+      "path": "PLACEMENT-DEVELOPMENT-2026-10-11-R2.json",
+      "bytes": 27213,
+      "sha256": "391e36f605f075136632bbe512a1e46e15722cffa4cb4cbcb137062617e233ce"
+    },
+    {
+      "path": "PLACEMENT-DEVELOPMENT-2026-10-11-R3.json",
+      "bytes": 21923,
+      "sha256": "676dc56ac5c4cd0f54a5bfe7c0fa9d0de0abddc72b186034420eb642d898849e"
+    },
+    {
+      "path": "PLACEMENT-DEVELOPMENT-2026-10-11.json",
+      "bytes": 24975,
+      "sha256": "91716b43d1f3983484155f4c639231d5b8429d92ba13c71408fecaa01a47389f"
+    },
+    {
+      "path": "PLACEMENT-DOCSTORE-READBACK-2026-10-11-R2.json",
+      "bytes": 978,
+      "sha256": "7b123561fdfb57e13b545e4f950e7f7e076720b679a559bdfd46b39412ccfe2a"
+    },
+    {
+      "path": "PLACEMENT-DOCSTORE-READBACK-2026-10-11-R3.json",
+      "bytes": 1359,
+      "sha256": "b68598483414497387c84c1a8d26c746d64e914f8ff8023fc7a023a949003dcb"
+    },
+    {
+      "path": "PLACEMENT-DOCSTORE-READBACK-2026-10-11.json",
+      "bytes": 1152,
+      "sha256": "e35a52ad1ac327eba28a4ad0821e88cbf8b581121474d37fceab724a8697847b"
+    }
+  ],
+  "implementation": [
+    "Retained-upload HEAD metadata and GET/Range through existing protected sealed-object route; no automatic rehash or processing.",
+    "Same-origin BFF uses mounted auth, fixed paths, no redirects/proxies, finite timeouts, exact ETag/length/range and cancellation closure; safe media types and inert text.",
+    "Saved upload locator reopens server bytes after reload; it does not restore acquisition identity or placement authority.",
+    "Structured native-member table with explicit missing-slot association and extra-member creation; required members preserved; received input pins cannot be replaced as missing.",
+    "Nested blocker actions, original/planned/final exact comparison, CAS saves, same-operation recovery, URL context retention and stale response generations.",
+    "Fresh admission cleared on edits/outage; last-read receipt remains labelled stale."
+  ],
+  "validation": {
+    "parent_integrated_bff": {
+      "passed": 39,
+      "failed": 0,
+      "command": "E cached Python -m pytest -c placement_tests/pytest.ini placement_tests -q",
+      "effects": "Mocked upstream transport and synthetic unit records only"
+    },
+    "parent_react_components": {
+      "passed": 8,
+      "files": 2,
+      "failed": 0,
+      "coverage": [
+        "missing slot retains ID/path/required and other members; explicit CAS save",
+        "DEV guards before upload/write",
+        "nested collision actions",
+        "late linked-unit read cannot replace newer selection",
+        "server-returned registered unit saved in resume query",
+        "retained bytes/range read with zero processing writes",
+        "metadata mismatch blocks body read",
+        "failed fresh reopen removes content access and explicit retry restores it"
+      ],
+      "harness": "E:/AI_Workspace/.intake-dev/placement-ui-r4-20261011/component.vitest.config.mts",
+      "runtime": "existing Vitest2.1.9, jsdom, React19.2.4; product build uses Workbench React19.2.3",
+      "browser": false
+    },
+    "parent_go_read_checks": {
+      "passed": [
+        "TestUploadObjectHandlerServesHeadRangeAndDigestPreconditions",
+        "TestUploadObjectHandlerRejectsSymlinkAlias"
+      ],
+      "skipped": 0,
+      "uncached": true,
+      "fixture_root": "E:/AI_Workspace/.intake-dev/placement-ui-r4-20261011/landing-upload-fixtures",
+      "fixtures_preserved": true
+    },
+    "worker_go_packages": {
+      "result": "passed by worker before parent fixture-preservation correction",
+      "command": "go test ./acquisition ./temporal/cmd/starter",
+      "parent_rerun": "two focused read/alias checks only; full 619-test R2 suite not repeated"
+    },
+    "helper_checks": {
+      "passed": 13,
+      "placement_preparation": 5,
+      "upload_inspection": 8,
+      "included_in_browser_free_smoke": true
+    },
+    "browser_free_smoke": {
+      "passed": 166,
+      "skipped": 4,
+      "failed": 0,
+      "total": 170,
+      "skip_reason": "desktop browser ban; SMOKE_BROWSER empty"
+    },
+    "typescript": "passed after final navigation fix",
+    "changed_file_lint": "passed after final navigation fix",
+    "production_web_build": "passed after final navigation fix, --emptyOutDir false",
+    "storybook": "passed; separate generated E directory; compilation proof only",
+    "full_project_lint": {
+      "result": "failed",
+      "errors": 1,
+      "warnings": 24,
+      "existing_error": "src/components/read/context-search.tsx:29 setState in effect",
+      "unchanged_source": true
+    },
+    "rust_full_application_checks": {
+      "result": "incomplete: bounded checks stopped during dependency compilation",
+      "receipt": "E:/AI_Workspace/.intake-dev/placement-transport-20261011/r4-validation-receipt.json",
+      "receipt_sha256": "ef39a4dfb8361a677ec4775d05372578a8ed8142402473665019547f70eccf35",
+      "details": {
+        "createdAt": "2026-10-11T08:15:21.246Z",
+        "head": "883ef87a0fcff813d7e6fcc8c1ad37a5ab83016e",
+        "worktreeClean": true,
+        "scope": "offline dependency-cache unblock and bounded locked Cargo checks only",
+        "copy": {
+          "lockedUnion": 824,
+          "archivesCopied": 568,
+          "bytesCopied": 105224564,
+          "sourceArchivesAvailable": 613,
+          "verifiedInDestination": 613,
+          "missingInSourceAndDestination": 211,
+          "mismatches": 0,
+          "checksumManifest": "E:/AI_Workspace/.intake-dev/placement-transport-20261011/r4-checksum-copy-manifest.json"
+        },
+        "checks": [
+          {
+            "name": "native",
+            "command": "cargo-task.cmd check --offline --locked --manifest-path modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot/apps/src-tauri/Cargo.toml --lib",
+            "log": "E:/AI_Workspace/.intake-dev/placement-transport-20261011/r4-native-check.log",
+            "status": "stopped after bounded interval while compiling dependencies; incomplete; no missing dependency or compiler diagnostic observed"
+          },
+          {
+            "name": "hosted",
+            "command": "cargo-task.cmd check --offline --locked --manifest-path modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot/apps/intake-engine/Cargo.toml --bin intake-engine",
+            "log": "E:/AI_Workspace/.intake-dev/placement-transport-20261011/r4-hosted-check.log",
+            "status": "stopped after bounded interval while compiling dependencies; incomplete; no missing dependency or compiler diagnostic observed"
+          }
+        ],
+        "constraints": {
+          "downloads": false,
+          "networkCalls": false,
+          "sourceEdits": false,
+          "gitChanges": false,
+          "liveServices": false
+        },
+        "sha256": {
+          "r4-dependency-inventory.json": {
+            "sha256": "035d67dcdc567529864b489c27ff3393d29840eb88c3876a70fce0b8f876c9e8",
+            "bytes": 12298
+          },
+          "r4-source-cache-feasibility.json": {
+            "sha256": "a43f92b92458973cd8446be362091ec9d6ccf375802dbd6502cf7d946bd2a259",
+            "bytes": 12391
+          },
+          "r4-inventory-receipt.json": {
+            "sha256": "b95b7def5977897853aa6de5712bb8ff48728deb8961c42c45e9bb5686f725f3",
+            "bytes": 1430
+          },
+          "r4-checksum-copy-manifest.json": {
+            "sha256": "4c9839514be1ab35d4b721ede0976923f9fb0ba0c795864ed49ae90ac0dfcb02",
+            "bytes": 217524
+          },
+          "r4-native-check.log": {
+            "sha256": "4109317cc32584bd7e5614532750dbd058fc99f5af1c3c327fecaf76be40900a",
+            "bytes": 6537
+          },
+          "r4-hosted-check.log": {
+            "sha256": "5fbb0b92df06128357a5a9f985d7c9451367788e5358a03cbcd1bf17de6b7cee",
+            "bytes": 7592
+          }
+        },
+        "cargoLocks": {
+          "src-tauri/Cargo.lock": {
+            "sha256": "4a04ddf48e6a9db5a381d0d3c7199dda78d360aa29fe5b796469b07d4a163565",
+            "bytes": 206937
+          },
+          "intake-engine/Cargo.lock": {
+            "sha256": "1db4dc417982f48d28859060c63481a44819e864bd116423b48dc79031faed3c",
+            "bytes": 140776
+          }
+        }
+      }
+    },
+    "logs": [
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/bff-placement-tests.log",
+        "bytes": 101,
+        "sha256": "62fdca392af133393465e2dc939c9900d0e8b1de2baca5b28270789ba9aa9336"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/browser-free-smoke.log",
+        "bytes": 15477,
+        "sha256": "a26a4e7a5a02adea2dd7b38b1e482c6b4c4838e755e3cb749365814051e266b7"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/changed-lint.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/final-changed-lint.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/final-production-build.log",
+        "bytes": 7419,
+        "sha256": "0c3e6538c685013c06c120e97bc00e69e30b16017fb56b52f6f2c3e7f1b69fd1"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/final-typecheck.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/final-web-checks.json",
+        "bytes": 746,
+        "sha256": "498b75cb02cd8895cd68dd0f861d497508712a801ee2d646e7dc4a24ba2fb9a2"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/full-lint-final.log",
+        "bytes": 8835,
+        "sha256": "ecf047ae38640ed656f8299af2043a758b47194556e259c27d929eef50a4af41"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/full-lint.log",
+        "bytes": 8835,
+        "sha256": "ecf047ae38640ed656f8299af2043a758b47194556e259c27d929eef50a4af41"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/go-retained-alias.log",
+        "bytes": 359,
+        "sha256": "d51014ab2948f6c73a34a72ee24afd8493ec1583f10d29b47b8ee92833570f2a"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/go-retained-read.log",
+        "bytes": 395,
+        "sha256": "ae1a668f7990bf2a1d63966bede028b84aa71b7d224ee61c0d2a732e2c00494d"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/production-build.log",
+        "bytes": 7736,
+        "sha256": "f5f31e0778608258d6ee9a26c70729dbddc73ed79c2021a36a88cd3c38c8b5c9"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/sources-components-initial-runtime-mismatch.log",
+        "bytes": 6458,
+        "sha256": "6cee1cee4e538df1a2ad67462a8ae2fb882f913242031fcb55c258948ecd8207"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/sources-components.log",
+        "bytes": 453,
+        "sha256": "7b879040287bd4990c73ca5fcb5d795c67525437337644dcbd8940b7665fc90c"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/storybook-final.log",
+        "bytes": 6661,
+        "sha256": "e5389a6bd34a50de366767905c559320e090b366e990a1d0d1f2fff5515c26bb"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/storybook.log",
+        "bytes": 893,
+        "sha256": "f6047d80bc997484ab969c3137a389149eb2ab60b00a202e4be628e0885925f5"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/typecheck.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "E:/AI_Workspace/Projects/Propria/_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/tests/_reports/placement-20261011-r4/web-checks.json",
+        "bytes": 1380,
+        "sha256": "987567aa8f0bd4a3a5ecd27c0b314e9fc6eedd213d8758ded2df03139169ab51"
+      }
+    ],
+    "setup_corrections": [
+      "Initial component harness loaded two React instances; inlining the query adapter and using one existing runtime fixed the harness; final eight tests passed.",
+      "Initial Storybook executable path was obsolete; corrected to the package bin entry, then build passed."
+    ]
+  },
+  "delegation": {
+    "mechanical_workers": [
+      "rust_cache_check",
+      "sources_resolution_ui",
+      "landing_inspection"
+    ],
+    "model": "gpt-6-luna",
+    "parent_role": "architecture, integration, direct readback and final verification"
+  },
+  "deviation": {
+    "command": "uv run --project . pytest -q placement_tests/test_upload_inspection.py",
+    "worker": "landing_inspection",
+    "interrupted": true,
+    "explicit_E_cache_temp_env_set": false,
+    "observed_download_attempts": [
+      "anthropic 1.9MiB",
+      "openai 2.1MiB",
+      "agno 4.1MiB",
+      "tree-sitter-language-pack 2.2MiB",
+      "pydantic-core 2.1MiB",
+      "numpy 12.1MiB"
+    ],
+    "observed_completion_lines": [
+      "tree-sitter-language-pack",
+      "pydantic-core"
+    ],
+    "total_downloaded_bytes": "unknown; display sizes do not establish totals",
+    "cache_target": "not captured; E-only cache writes cannot be claimed for this invocation",
+    "partial_venv": "E:/AI_Workspace/Projects/Propria/_worktrees/landing-inspection-r4-20261011/modules/Probata/probata/.venv",
+    "partial_venv_preserved": true,
+    "evidence": "worker tool transcript and explicit parent readback; no separate raw log retained",
+    "subsequent_tests": "direct existing cached Python, explicit E TEMP/TMP/PYTHONPYCACHEPREFIX; no resolving"
+  },
+  "reference_correction": {
+    "previous_handoff": "R3 receipt reference incorrectly said 9dbb4a4e3ba787006a819d9e53d7d4a8f896ffc3fd279e7e0fc4e9290be6616a",
+    "actual_unchanged_R3_receipt_sha256": "676dc56ac5c4cd0f54a5bfe7c0fa9d0de0abddc72b186034420eb642d898849e",
+    "correction": "current R4 handoff corrects reference; R3 receipt and sidecars unchanged"
+  },
+  "preflight": {
+    "docstore_related_updates": "four known tables complete literal match query, zero matches; not proof of external completeness",
+    "docstore_reconcile_query": "governed adapter unavailable; six-store preflight not claimed clean",
+    "current_handoff": "exact R3 Docstore generation3 read back before edit",
+    "planning": "latest accepted planning thread read; later G08-G10 and deferred classification/provider work do not expand frozen batch"
+  },
+  "remaining": [
+    "Disposable PostgreSQL execution, role/constraint/concurrency proof and live provider/workflow journey remain unverified.",
+    "Full native/hosted Rust application checks remain incomplete; cached dependencies preserved.",
+    "Sources recorded legacy parent/member navigation, verified acquisition-to-unit mappings and semantic quality comparison remain partial.",
+    "Complete linked cross-client journeys, native AI v1 compatibility, wider processing lineage/gates, multipart, governed uncertain-write reconciliation and relocation remain open."
+  ],
+  "operational_limits": {
+    "live_catalog_B2_mutations": false,
+    "application_stack_database_model_start": false,
+    "deployment": false,
+    "push_or_main_merge": false,
+    "schedules": false,
+    "evidence_promotion": false,
+    "host_lifecycle": false,
+    "original_source_movement": false,
+    "new_test_fixtures_preserved": true,
+    "dependency_download_exception": "see deviation"
+  }
+}

@@ -13,6 +13,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.service.source_inspection import preview_source
+from app.types.source_inspection import SourcePreviewResponse
+from app.types.matter_mode import MatterMode
 from app.runtime.operating_mode import OperatingMode
 from app.service.proffer import ProfferError
 from app.service.source_context import create_source_context, run_source_context

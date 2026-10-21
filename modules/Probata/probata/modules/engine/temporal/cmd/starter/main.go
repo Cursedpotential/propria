@@ -27,6 +27,7 @@ import (
 
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
+	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 	"github.com/Cursedpotential/probata/engine/tsnetlisten"
 )
@@ -95,7 +96,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	uploadIngress, err := newUploadIngress()
+	acquisitionKey, err := readRuntimeSecret(previewServiceTokenFileEnv, defaultPreviewServiceTokenFile)
+	if err != nil {
+		return err
+	}
+	uploadIngress, err := newUploadIngressWithSigningKey(acquisitionKey)
 	if err != nil {
 		return err
 	}
@@ -148,6 +153,14 @@ func run() error {
 	previewHandler, err := runtimeapi.NewPreviewHTTPHandler(starter, previewStore, repairStore, handlerSelectionStore, cursorKey, serviceTokenFile, sourceContextStore)
 	if err != nil {
 		return err
+	}
+	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(context.Background())
+	if err != nil {
+		return err
+	}
+	defer closePlacement()
+	if placementService != nil {
+		previewHandler.UseSourcePlacement(placementService)
 	}
 	// Batch-by-folder intake shares this service's Temporal client and task
 	// queue. Byline: Claude Code · Opus 5 · 2026-09-21
@@ -281,6 +294,9 @@ func run() error {
 	// Byline: Codex · GPT-6 · 2026-10-11. Optional downstream discovery remains independently configured.
 	discoveryRoutes, recoverDiscovery := optionalDiscoveryHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if routes, err = mountDiscoveryRoutes(routes, discoveryRoutes); err != nil {
+		if routes, err = mountSourcePlacementRoutes(routes, placementService, serviceTokenFile, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
+			return err
+		}
 		return err
 	}
 	// Tailnet-only listener (owner directive 2026-09-07; D-134). With the

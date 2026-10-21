@@ -121,6 +121,25 @@ def atomic_units(*, unit_type: str | None = None, after_id: int = -1, limit: int
             "notice": "Atomic-unit membership is recorded catalog metadata. Current vault object links require reconciliation before bulk intake."}
 
 
+def atomic_unit(unit_id: int) -> dict:
+    """Read one recorded atomic unit by its catalog ID.
+
+    Inputs: nonnegative legacy catalog unit ID. Output: its recorded metadata, or a 404
+    DiscoveryError when absent. Effects: one bounded read of raw_duck.atomic_units.
+    Pick this exact lookup for a saved catalog-unit link; use atomic_units for browsing.
+    """
+    if unit_id < 0:
+        raise DiscoveryError("Invalid atomic unit", 422)
+    rows = _query("""SELECT unit_id, unit_type, source, export_root, service, unit_root,
+        member_count, total_bytes, members_without_sha1, parent_unit_id
+        FROM raw_duck.atomic_units WHERE unit_id = %s LIMIT 1""", (unit_id,))
+    if not rows:
+        raise DiscoveryError("Recorded atomic unit not found", 404)
+    return {"backend": "casebible_atomic_units", **rows[0],
+            "coverage": "historical_catalog", "source_links_verified": False,
+            "notice": "Recorded unit metadata is historical catalog context; current source links are unverified."}
+
+
 def units_for_roots(roots: list[str]) -> dict:
     """Units whose unit_root or export_root is one of these exact prefixes.
 
@@ -154,12 +173,14 @@ def units_for_member_keys(keys: list[str]) -> dict:
     wanted = [value for value in keys if value][:400]
     if not wanted:
         return {"backend": "casebible_atomic_units", "items": []}
-    rows = _query("""SELECT c.vault_key AS key, m.unit_id, u.unit_type, u.unit_root
+    rows = _query("""SELECT c.vault_key AS key, m.unit_id, u.unit_type, u.unit_root,
+            u.parent_unit_id
         FROM raw_duck.atomic_unit_members m
         JOIN raw_duck.intake_catalog_fs_20260917 c ON c.b2_key_recorded = m.key
         JOIN raw_duck.atomic_units u ON u.unit_id = m.unit_id
-        WHERE c.vault_key = ANY(%s) LIMIT 800""", (wanted,))
-    return {"backend": "casebible_atomic_units", "items": rows, "source_links_verified": False}
+        WHERE c.vault_key = ANY(%s) LIMIT 801""", (wanted,))
+    return {"backend": "casebible_atomic_units", "items": rows[:800],
+            "items_truncated": len(rows) > 800, "source_links_verified": False}
 
 
 def units_under_prefix(prefix: str) -> dict:
@@ -238,10 +259,42 @@ def catalog_companions(vault_key: str, stem: str, *, limit: int = 50) -> dict:
 
 
 def atomic_members(unit_id: int, limit: int = 100, cursor: str | None = None) -> dict:
+    """Page raw recorded members and bounded explicit joins to current catalog keys.
+
+    Inputs: legacy unit ID, page size and cursor bound to that unit/table. Output:
+    raw member keys, recorded parent ID, and up to 20 joined vault-key candidates per
+    member with truncation state. Effects: read-only catalog queries. Pick this for
+    native member navigation; candidates are unverified occurrences, never source proof.
+    """
+    if unit_id < 0:
+        raise DiscoveryError("Invalid atomic unit", 422)
+    if limit < 1 or limit > 200:
+        raise DiscoveryError("Invalid atomic-unit member page size", 422)
     binding = {"unit_id": unit_id, "table": "raw_duck.atomic_unit_members"}
     last = cursor_decode(cursor, binding)
-    rows = _query("SELECT unit_id, key FROM raw_duck.atomic_unit_members WHERE unit_id = %s AND key > %s ORDER BY key LIMIT %s", (unit_id, last, limit + 1))
-    return {"backend": "casebible_atomic_units", "items": rows[:limit],
+    rows = _query("""SELECT members.unit_id, members.key, units.parent_unit_id,
+            COALESCE(links.vault_keys, ARRAY[]::text[]) AS current_vault_keys,
+            COALESCE(links.links_truncated, FALSE) AS current_links_truncated
+        FROM (
+            SELECT unit_id, key FROM raw_duck.atomic_unit_members
+            WHERE unit_id = %s AND key > %s ORDER BY key LIMIT %s
+        ) AS members
+        LEFT JOIN raw_duck.atomic_units AS units ON units.unit_id = members.unit_id
+        LEFT JOIN LATERAL (
+            SELECT array_agg(candidates.vault_key ORDER BY candidates.vault_key) AS vault_keys,
+                count(*) > 20 AS links_truncated
+            FROM (
+                SELECT DISTINCT c.vault_key
+                FROM raw_duck.intake_catalog_fs_20260917 AS c
+                WHERE c.b2_key_recorded = members.key AND c.vault_key IS NOT NULL
+                ORDER BY c.vault_key LIMIT 21
+            ) AS candidates
+        ) AS links ON TRUE
+        ORDER BY members.key""", (unit_id, last, limit + 1))
+    page = rows[:limit]
+    for row in page:
+        row["current_vault_keys"] = list(row.get("current_vault_keys") or [])[:20]
+    return {"backend": "casebible_atomic_units", "items": page,
             "has_more": len(rows) > limit, "source_links_verified": False,
-            "next_cursor": cursor_encode(rows[limit - 1]["key"], binding) if len(rows) > limit else None,
-            "notice": "Recorded keys are historical references, not verified intake source references."}
+            "next_cursor": cursor_encode(page[-1]["key"], binding) if len(rows) > limit else None,
+            "notice": "Raw member keys are historical references. Joined vault keys are unverified current catalog occurrences, not verified intake source references."}

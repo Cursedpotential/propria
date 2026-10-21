@@ -341,6 +341,7 @@ fn main() {
             ai::check_ollama_status,
             xplorer::filesystem_index::filesystem_index_search,
             xplorer::intake_name_search::intake_search_names,
+            xplorer::intake_placement::intake_placement_request,
             ai::chat_with_ai,
             ai::analyze_file_with_ai,
             ai::get_file_help,

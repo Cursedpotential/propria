@@ -1401,6 +1401,14 @@ export function listDiscoveryUnits(unitType: string, afterId = -1, signal?: Abor
   const query = new URLSearchParams({ unit_type: unitType, after_id: String(afterId), limit: "100" });
   return apiFetch<import("./discovery-types").DiscoveryUnits>(`/api/intake/discovery/units?${query}`, { signal });
 }
+/** Read one exact catalog unit by stable numeric identity. Inputs: positive unit ID and abort signal.
+ * Output: recorded unit detail. Effects: read-only request; choose when following a catalog link.
+ */
+export function getDiscoveryUnit(unitId: number, signal?: AbortSignal) {
+  if (!Number.isSafeInteger(unitId) || unitId <= 0) throw new Error("Catalog unit ID must be a positive integer.");
+  return apiFetch<import("./discovery-types").DiscoveryUnitDetail>(`/api/intake/discovery/units/${unitId}`, { signal });
+}
+
 export function getDiscoveryUnitMembers(unitId: number, signal?: AbortSignal, cursor?: string) {
   const query = new URLSearchParams({ limit: "100" });
   if (cursor) query.set("cursor", cursor);
@@ -1585,6 +1593,7 @@ export async function lookupCatalogUnits(roots: string[], keys: string[], signal
   return {
     units: [...units.values()],
     members: pages.flatMap((page) => page.members),
+    members_truncated: pages.some((page) => page.members_truncated),
     backend: pages[0].backend,
     source_links_verified: pages.every((page) => page.source_links_verified),
   };

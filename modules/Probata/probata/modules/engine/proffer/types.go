@@ -18,6 +18,9 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/placement"
+
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -134,6 +137,9 @@ type WorkflowInput struct {
 	// Inputs: existing version UUID and optional original digest. Outputs: registration lineage only; no chat content.
 	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
 	SourceSHA256              string `json:"source_sha256,omitempty"`
+	// PlacementProof pins an explicitly selected member for optional ordinary-source processing.
+	// Inputs: exact receipt/member references; outputs: bounded admission input. Effects: none until explicit proof is supplied.
+	PlacementProof *placement.AdmissionRequest `json:"placement_proof,omitempty"`
 	// OperatingMode records explicit operating context in durable workflow history.
 	OperatingMode string
 	// RequestID is the client-supplied idempotency key. Callers are expected

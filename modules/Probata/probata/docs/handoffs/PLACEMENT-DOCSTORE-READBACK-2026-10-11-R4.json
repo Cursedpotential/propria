@@ -1,0 +1,20 @@
+{
+  "schema_version": "placement-docstore-readback/v1",
+  "receipt_revision": 4,
+  "verified_utc": "2026-10-11T08:25:47.010Z",
+  "document_id": "docstore_document:8280e7491ccbd8efb339623ceea89924e7166ff9af93dd9185594d8e66cf29db",
+  "generation": 4,
+  "revision_id": "docstore_revision:8280e7491ccbd8efb339623ceea89924e7166ff9af93dd9185594d8e66cf29db_4",
+  "source_path": "docs/probata/handoffs/HANDOFF-2026-10-11-ordinary-source-placement-development.md",
+  "local_handoff_sha256": "a11f13632b02e8a7f3943b01a41639797dc661693983ad62729d228772c27a2f",
+  "docstore_current_hash": "a11f13632b02e8a7f3943b01a41639797dc661693983ad62729d228772c27a2f",
+  "docstore_raw_sha256": "a11f13632b02e8a7f3943b01a41639797dc661693983ad62729d228772c27a2f",
+  "exact_body_match": true,
+  "body_bytes": 30267,
+  "paired_receipt_sha256": "3239a4432cbaebbc80ad3b76a7f1f5272b203bb687ecffbedc60ee9a52239dde",
+  "code_commit": "d4163d3c1ac9191d708d8b9ff8949e41b4e056b7",
+  "approved_revision": null,
+  "indexing_triggered": false,
+  "search_projection_updated": false,
+  "limits": "This readback confirms exact governed document revision; it does not approve, index, deploy, or establish live placement completion."
+}

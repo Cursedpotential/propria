@@ -955,6 +955,8 @@ export interface MatterDetail extends Matter {
 }
 
 export interface ProfferUploadResponse {
+  acquisition_id?: string | null;
+  validation_ref?: string | null;
   acquisition_ref: string;
   matter_mode: MatterMode;
   sha256: string;
@@ -1127,6 +1129,8 @@ export interface ProfferRunSourceContext {
 }
 
 export interface ProfferStartRequest {
+  /** Optional receipt-bound proof for explicit package/member processing. */
+  placement_proof?: import("@/lib/placement-client").PlacementProof;
   /** Existing registry owner and explicitly source-bound device/export perspective; never inferred from login. */
   owner_person_id?: string | null;
   perspective_person_id?: string | null;
@@ -2149,7 +2153,8 @@ export interface CatalogUnitLookup {
     members_without_sha1: number;
     parent_unit_id: number | null;
   }>;
-  members: Array<{ key: string; unit_id: number; unit_type: string; unit_root: string }>;
+  members: Array<{ key: string; unit_id: number; unit_type: string; unit_root: string; parent_unit_id?: number | null }>;
+  members_truncated?: boolean;
   backend: string;
   source_links_verified: boolean;
 }

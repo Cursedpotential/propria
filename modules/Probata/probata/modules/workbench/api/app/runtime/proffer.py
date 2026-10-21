@@ -19,6 +19,7 @@ from app.runtime.proffer_media import router as _media_router
 from app.runtime.proffer_search_params import MessageSearchFilter
 from app.runtime.proffer_upload import router as _upload_router
 from app.runtime.source_message_preview import router as _source_preview_router
+from app.runtime.placement import router as _placement_router
 from app.service.proffer import (
     ProfferError,
     browse_sources,
@@ -71,6 +72,7 @@ router.include_router(_decoded_router)  # GET /decoded/*: SBV output before an i
 router.include_router(_events_router)  # GET .../events: see app/runtime/proffer_events.py
 router.include_router(_cancel_router)  # POST .../cancel: see app/runtime/proffer_cancel.py
 router.include_router(_upload_router)  # POST /upload, /staged/{id}/acquisition: see app/runtime/proffer_upload.py
+router.include_router(_placement_router)
 
 
 def _translate(error: ProfferError) -> HTTPException:

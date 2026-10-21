@@ -20,6 +20,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -1078,23 +1079,14 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 		reflect.Bool: true, reflect.Int: true, reflect.Int64: true, reflect.Uint64: true,
 	}
 	nestable := map[reflect.Type]bool{
-		// Native source coordinates and receipts contain only refs, bounded counts and status.
-		reflect.TypeOf(humancontext.Source{}): true,
-		reflect.TypeOf(humancontext.Result{}): true,
-		reflect.TypeOf(HumanContextSummary{}): true,
-		// Recurse through the exact native-context reference/status contracts.
-		reflect.TypeOf(ContextResourceBounds{}):       true,
-		reflect.TypeOf(ContextSummary{}):              true,
-		reflect.TypeOf(ContextCandidateStage{}):       true,
-		reflect.TypeOf(ContextReviewResult{}):         true,
-		reflect.TypeOf(ContextPackageResult{}):        true,
-		reflect.TypeOf(ContextVerifiedReviewSource{}): true,
-		reflect.TypeOf(ContextReviewSource{}):         true,
-		reflect.TypeOf(AIContentSummary{}):            true,
-		reflect.TypeOf(AutoApprovalCheck{}):           true,
-		reflect.TypeOf(StageResult{}):                 true,
-		reflect.TypeOf(DeriveResult{}):                true,
-		reflect.TypeOf(DerivedChunkRef{}):             true,
+		reflect.TypeOf(placement.AdmissionRequest{}): true,
+		reflect.TypeOf(humancontext.Source{}):        true,
+		reflect.TypeOf(humancontext.Result{}):        true,
+		reflect.TypeOf(HumanContextSummary{}):        true,
+		reflect.TypeOf(ContextResourceBounds{}):      true, reflect.TypeOf(ContextSummary{}): true,
+		reflect.TypeOf(ContextCandidateStage{}): true, reflect.TypeOf(ContextReviewResult{}): true,
+		reflect.TypeOf(ContextPackageResult{}): true, reflect.TypeOf(ContextVerifiedReviewSource{}): true,
+		reflect.TypeOf(ContextReviewSource{}): true,
 	}
 
 	var checkStruct func(t *testing.T, rt reflect.Type)
@@ -1102,6 +1094,10 @@ func TestWireTypesCarryOnlyCompactReferences(t *testing.T) {
 		// Frozen package membership contributes one compact count, never member bodies.
 		// Admit only this exact field; other workflow integers remain disallowed.
 		if owner == reflect.TypeOf(WorkflowInput{}) && name == "UnitMemberCount" && ft.Kind() == reflect.Int {
+			return
+		}
+		// Exact placement carries a revision counter and bounded member refs, never member bodies.
+		if owner == reflect.TypeOf(placement.AdmissionRequest{}) && ((name == "MemberRevision" && ft.Kind() == reflect.Uint64) || (name == "MemberIDs" && ft == reflect.TypeOf([]string{}))) {
 			return
 		}
 		// This single flag is verified control metadata from a receipt-bearing Activity, never source text or identities.

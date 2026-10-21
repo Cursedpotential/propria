@@ -58,6 +58,8 @@ export interface FileSelection {
   object: ProfferSourceObject;
   state: SourceState;
   memberOfUnit: string | null;
+  memberOfUnits?: CatalogUnitLookup["members"];
+  memberOfUnitsTruncated?: boolean;
 }
 
 export type SourceSelection = FolderSelection | FileSelection | null;
@@ -101,6 +103,7 @@ export function SourceMetadataPanel({
   selectedFolderCount,
   batch,
   canonicalHomeOffered,
+  onOpenCatalogUnit,
 }: {
   selection: SourceSelection;
   inspection: ProfferSourcePreview | null;
@@ -123,6 +126,7 @@ export function SourceMetadataPanel({
   selectedFolderCount: number;
   batch: ProfferBatchStatus | null;
   canonicalHomeOffered: boolean;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   return (
     <aside className="flex h-full min-h-0 flex-col border-l bg-card" aria-label="Selected source details">
@@ -140,6 +144,7 @@ export function SourceMetadataPanel({
           selectedFolderCount={selectedFolderCount}
           batch={batch}
           canonicalHomeOffered={canonicalHomeOffered}
+          onOpenCatalogUnit={onOpenCatalogUnit}
         />
       ) : (
         <FileDetail
@@ -154,6 +159,7 @@ export function SourceMetadataPanel({
           provenance={provenance}
           provenanceMissing={provenanceMissing}
           handlerOverride={handlerOverride}
+          onOpenCatalogUnit={onOpenCatalogUnit}
           onHandlerOverrideChange={onHandlerOverrideChange}
         />
       )}
@@ -183,6 +189,7 @@ function FolderDetail({
   selectedFolderCount: number;
   batch: ProfferBatchStatus | null;
   canonicalHomeOffered: boolean;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   const unit = selection.unit;
   const takeout = unitProposal?.takeout_sets ?? [];
@@ -220,6 +227,7 @@ function FolderDetail({
             <Field label="Members without a recorded fingerprint" value={unit.members_without_sha1.toLocaleString()} />
             <Field label="Parent unit" value={unit.parent_unit_id ? String(unit.parent_unit_id) : "none"} />
             <Field label="Recorded root" value={unit.unit_root} mono />
+          <Button size="sm" variant="link" className="h-auto p-0" onClick={() => onOpenCatalogUnit(unit.unit_id)}>Open recorded unit {unit.unit_id}</Button>
           </details>
         </dl>
       )}
@@ -265,6 +273,11 @@ function FolderDetail({
         )}
       </section>
 
+      <section className="border-b px-3 py-3" aria-label="Shared source placement">
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Shared source placement</p>
+        <p className="mt-1 text-xs">Legacy folder marks are hints; exact boundary, category and membership are managed separately in the shared placement editor.</p>
+        <a className="mt-1 inline-block text-xs text-primary underline" href="#source-placement">Open placement editor</a>
+      </section>
       {batch && <BatchProgress batch={batch} />}
     </div>
   );
@@ -311,6 +324,7 @@ function FileDetail({
   provenanceMissing,
   handlerOverride,
   onHandlerOverrideChange,
+  onOpenCatalogUnit,
 }: {
   selection: FileSelection;
   inspection: ProfferSourcePreview | null;
@@ -324,6 +338,7 @@ function FileDetail({
   provenanceMissing: boolean;
   handlerOverride: string;
   onHandlerOverrideChange: (value: string) => void;
+  onOpenCatalogUnit: (unitId: number) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const object = selection.object;
@@ -419,6 +434,16 @@ function FileDetail({
         <Field label="Object key" value={object.key} mono />
         <Field label="Source reference" value={object.source_ref} mono />
       </dl>
+
+      {((selection.memberOfUnits?.length ?? 0) > 0) && <section className="border-b px-3 py-3" aria-label="Recorded catalog memberships">
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Recorded catalog memberships</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">Historical key joins do not establish current placement.</p>
+        <ul className="mt-2 space-y-1">{selection.memberOfUnits?.map((member, index) => <li key={`${member.unit_id}:${member.key}:${index}`} className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span>Unit {member.unit_id} · {member.unit_type.replaceAll("_", " ")}</span>
+          <Button size="sm" variant="link" className="h-auto p-0" onClick={() => onOpenCatalogUnit(member.unit_id)}>Open recorded unit</Button>
+        </li>)}</ul>
+        {selection.memberOfUnitsTruncated && <p role="status" className="mt-1 text-[10px]">The lookup reached its relation limit; more recorded links may be omitted.</p>}
+      </section>}
 
       {inspectionError && (
         <div className="border-b px-3 py-2 text-[11px] text-[#8f302a] dark:text-[#ffb5ae]" role="alert">

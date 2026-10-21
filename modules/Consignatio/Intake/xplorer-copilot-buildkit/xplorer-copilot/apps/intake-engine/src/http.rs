@@ -75,8 +75,13 @@ fn text(status: StatusCode, msg: impl Into<String>) -> Response {
 async fn command(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if !placement_body_fits(&name, body.len()) {
+        return text(StatusCode::PAYLOAD_TOO_LARGE, "Placement request exceeds 1 MiB");
+    }
     if let Some(reason) = engine.browser_unavailable.get(name.as_str()) {
         return text(
             StatusCode::NOT_IMPLEMENTED,
@@ -94,12 +99,19 @@ async fn command(
             Err(e) => return text(StatusCode::BAD_REQUEST, format!("invalid JSON body: {e}")),
         }
     };
+    if name == "intake_placement_request" && !placement_mode_matches(&args, &query, &headers) {
+        return text(StatusCode::CONFLICT, r#"{"code":"operating_mode_mismatch","message":"Placement operating mode query/header/DTO mismatch","status":409}"#);
+    }
     let started = std::time::Instant::now();
     let eng = engine.clone();
     let cmd = name.clone();
     let bounded_analysis = name == "analyze_directory";
     let mut task = CommandTask { handle: tokio::spawn(async move {
-        crate::routing::confine_args(&eng, &args).map_err(|e| (403, e))?;
+        // Placement's path is a strict service route, validated by the shared
+        // bridge, rather than a filesystem path under the storage mount.
+        if command_uses_filesystem_args(&cmd) {
+            crate::routing::confine_args(&eng, &args).map_err(|e| (403, e))?;
+        }
         if let Some(out) = crate::routing::engine_command(&eng, &cmd, &args).await {
             return out;
         }
@@ -151,6 +163,87 @@ async fn command(
                 format!("{name} failed inside the engine: {join}"),
             )
         }
+    }
+}
+
+/// Keep filesystem confinement for every command except the exact placement route.
+/// Input: command name. Output: whether filesystem arguments need confinement.
+/// Effects: none; placement instead validates its full DTO before service dispatch.
+fn command_uses_filesystem_args(name: &str) -> bool {
+    name != "intake_placement_request"
+}
+
+/// Bound placement DTO bytes before JSON parsing while preserving other command limits.
+/// Inputs: command name and received byte count. Output: acceptance. Effects: none.
+fn placement_body_fits(name: &str, bytes: usize) -> bool {
+    name != "intake_placement_request" || bytes <= xplorer::intake_placement::MAX_REQUEST_BYTES
+}
+
+/// Require optional query/header operating policy to agree with the placement DTO.
+/// Inputs: outer DTO, query and headers. Output: agreement. Effects: none; backend
+/// body.mode is deliberately untouched because it describes placement behavior.
+fn placement_mode_matches(
+    args: &Map<String, Value>,
+    query: &std::collections::HashMap<String, String>,
+    headers: &HeaderMap,
+) -> bool {
+    let dto = args.get("mode").and_then(Value::as_str);
+    let query_mode = query.get("mode").map(String::as_str);
+    let header_mode = headers.get("X-Propria-Operating-Mode");
+    query_mode.is_none_or(|mode| Some(mode) == dto)
+        && header_mode.is_none_or(|mode| mode.to_str().ok().is_some_and(|mode| Some(mode) == dto))
+}
+
+#[cfg(test)]
+mod placement_dispatch_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_exact_placement_command_bypasses_mount_path_checks() {
+        assert!(!command_uses_filesystem_args("intake_placement_request"));
+        for command in [
+            "read_directory",
+            "copy",
+            "intake_placement_request_extra",
+            "unknown",
+            "",
+        ] {
+            assert!(command_uses_filesystem_args(command));
+        }
+    }
+
+    #[test]
+    fn placement_payload_limit_is_checked_before_argument_decoding() {
+        let max = xplorer::intake_placement::MAX_REQUEST_BYTES;
+        assert!(placement_body_fits("intake_placement_request", max));
+        assert!(!placement_body_fits("intake_placement_request", max + 1));
+        assert!(placement_body_fits("read_directory", max + 1));
+    }
+
+    #[test]
+    fn operating_mode_does_not_reinterpret_placement_body_mode() {
+        let args = serde_json::json!({"mode":"LIVE", "body":{"mode":"retain"}});
+        let mut query = std::collections::HashMap::from([("mode".into(), "LIVE".into())]);
+        let mut headers = HeaderMap::new();
+        headers.insert("X-Propria-Operating-Mode", HeaderValue::from_static("LIVE"));
+        assert!(placement_mode_matches(
+            args.as_object().unwrap(),
+            &query,
+            &headers
+        ));
+        query.insert("mode".into(), "DEV".into());
+        assert!(!placement_mode_matches(
+            args.as_object().unwrap(),
+            &query,
+            &headers
+        ));
+        query.clear();
+        headers.insert("X-Propria-Operating-Mode", HeaderValue::from_static("DEV"));
+        assert!(!placement_mode_matches(
+            args.as_object().unwrap(),
+            &query,
+            &headers
+        ));
     }
 }
 

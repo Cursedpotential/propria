@@ -31,10 +31,12 @@ import (
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/parser"
+	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
+	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -63,7 +65,10 @@ type Registrations struct {
 	// ContextSource records discoverable native source identity before any parser runs.
 	// Inputs: the existing platform registration store. Outputs: one named Activity.
 	// Effects: registration write only; choose for context-v1, not legacy retention.
-	ContextSource         activities.ContextSourceRegistrationActivities
+	ContextSource activities.ContextSourceRegistrationActivities
+	// SourcePlacement is the optional ordinary-source catalog/provider authority.
+	// Inputs: configured shared service; outputs: explicit placement/admission Activities. Effects: no work until invoked.
+	SourcePlacement       *placement.Service
 	Lifecycle             activities.SourceLifecycleActivities
 	FilesystemObservation activities.SourceObservationActivities
 	InventoryObservation  activities.SourceObservationActivities
@@ -217,6 +222,7 @@ func RegisterAll(registrar interface {
 	if registrations.PreviewAdmissionRepair != nil {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})
 	}
+	RegisterSourcePlacement(registrar, registrations.SourcePlacement)
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
 	// The new context branch uses a separate registration body outside legacy case admission.
 	// Inputs: context-v1 source coordinates. Outputs: durable version and receipt refs.
@@ -535,6 +541,12 @@ func Run(ctx context.Context, cfg Config) error {
 		registrations.ToolkitBindings = &group
 	}
 
+	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(ctx)
+	if err != nil {
+		return err
+	}
+	defer closePlacement()
+	registrations.SourcePlacement = placementService
 	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, workerOptions(cfg))
 	RegisterAll(temporalWorker, registrations)
 	RegisterExtraction(temporalWorker, registrations.Extraction)

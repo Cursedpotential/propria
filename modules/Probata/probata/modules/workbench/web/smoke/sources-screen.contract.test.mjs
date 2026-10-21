@@ -62,14 +62,19 @@ test("state marks come from server facts, never from a file name", () => {
   assert.doesNotMatch(body, /\.name|extension|endsWith/);
 });
 
-test("units are marked on folders and members, and the catalog stays read-only", () => {
+test("legacy catalog marks stay distinct from shared placement and stable unit navigation", () => {
   assert.match(client, /\/api\/intake\/discovery\/unit-lookup/);
+  assert.match(client, /function getDiscoveryUnit\(/);
   assert.match(tree, /unitRoots\.get/);
   assert.match(grid, /unitMark/);
-  assert.match(panel, /catalog unit/);
-  assert.match(panel, /part of/);
-  assert.match(panel, /Mark as unit/);
-  assert.match(panel, /catalog(&apos;|')s own unit tables stay read-only/);
+  assert.match(screen, /SourcePlacementPanel/);
+  assert.match(screen, /CatalogUnitPanel/);
+  assert.match(panel, /Shared source placement/);
+  assert.match(panel, /Recorded catalog memberships/);
+  assert.match(panel, /Open recorded unit/);
+  assert.match(screen, /async function markUnit/);
+  assert.match(screen, /markFolderUnits\(/);
+  assert.match(screen, /recordSourceUnitMark\(/);
   assert.match(client, /\/api\/sources\/unit-marks/);
 });
 
@@ -111,12 +116,25 @@ test("Process is one button and never auto-starts, and no sort or mark gates it"
   assert.equal(isDisabled({ matter: null }), true, "legacy processing requires its actual matter");
   assert.equal(isDisabled({ primaryCourtCase: null }), true, "legacy processing requires its actual court case");
   assert.equal(isDisabled({ hasNativeProcessTarget: true, matter: null, primaryCourtCase: null }), false, "native context processing permits optional case references");
+  assert.equal(isDisabled({ placementSelection: null }), false, "context processing is not globally blocked by placement state");
   // No sorting/marking state is supplied: any added dependency also fails evaluation.
   assert.match(screen, /processSelection\(\[entry\], startProffer/);
   assert.match(screen, /submitHumanSource\(/);
   assert.match(screen, /startProfferBatch\(/);
+  assert.match(screen, /Process verified placement members/);
+  assert.match(screen, /placement_proof: proof/);
+  assert.equal((screen.match(/id="ai-chat-provider"/g) ?? []).length, 1, "one provider selector for ChatGPT, Claude and Gemini");
   assert.match(client, /\/api\/proffer\/start-batch/);
   assert.match(client, /\/api\/proffer\/batches\//);
+});
+
+test("upload to landing is separate from processing and can be reopened by locator", () => {
+  const upload = screen.slice(screen.indexOf("async function uploadToLanding()"), screen.indexOf("async function processVerifiedPlacementMembers()"));
+  assert.match(upload, /uploadProfferSource/);
+  assert.match(upload, /withUploadLocator/);
+  assert.doesNotMatch(upload, /processSelection|startHumanContextSource|startAIContextSource|startProffer\(/);
+  assert.match(screen, /<UploadInspectionPanel/);
+  assert.match(screen, /available independently of context ingestion/i);
 });
 
 test("the Test / Live switch is shown once, in the top bar", () => {

@@ -134,7 +134,11 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 		}
 		return WorkflowResult{}, errors.New("context-first import requires the versioned workflow path")
 	}
-
+	if in.PlacementProof != nil {
+		if err := requireSourcePlacementWorkflow(ctx, in); err != nil {
+			return WorkflowResult{}, fmt.Errorf("proffer: exact source placement admission: %w", err)
+		}
+	}
 	// A missing version marker identifies old history, not LIVE authorization.
 	// Replay preserves its historical commands; Activity admission rejects unknown pending writes.
 	if workflow.GetVersion(ctx, operatingContextChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {

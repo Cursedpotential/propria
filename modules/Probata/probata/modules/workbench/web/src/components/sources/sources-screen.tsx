@@ -22,6 +22,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
+import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
+import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
+import { UploadInspectionPanel } from "@/components/sources/upload-inspection";
+import { uploadLocatorFromSearch, withUploadLocator } from "@/lib/upload-inspection";
+import { catalogUnitIdFromSearch, withCatalogOccurrence, withCatalogUnit } from "@/lib/catalog-unit-navigation";
+import { receiptProof, placedSourceRef } from "@/lib/placement-client";
 import { HumanProcessStatus } from "@/components/sources/human-process-status";
 import { humanContextAttribution, isSMSContextSource, type HumanContextProgress, type HumanContextSourceRequest } from "@/lib/human-context";
 import { mergeSourcePages, sourceContinuation } from "@/components/sources/source-pages";
@@ -51,7 +57,7 @@ import {
   listSourceUnitMarks,
   lookupCatalogUnits,
   proposeSourceUnit,
-  recordSourceUnitMark,
+    recordSourceUnitMark,
   startProffer,
   startHumanContextSource,
   startAIContextSource,
@@ -84,10 +90,15 @@ function SourcesScreenMode() {
   const { matter, primaryCourtCase, mode } = useFixedCase();
   const searchParams = useBrowserSearchParams();
   const router = useRouter();
+  const onPlacementContextChange = useCallback((search: string) => { void router.navigate({ href: `/sources?${search}`, replace: true }); }, [router]);
+  const onOpenCatalogUnit = useCallback((unitId: number | null) => { void router.navigate({ href: `/sources?${withCatalogUnit(searchParams.toString(), unitId)}` }); }, [router, searchParams]);
+  const onCatalogOccurrenceOpen = useCallback((vaultKey: string) => { setSelectedRef(null); setSelectedFolder(null); setPlacementSelection(null); void router.navigate({ href: `/sources?${withCatalogOccurrence(searchParams.toString(), vaultKey)}` }); }, [router, searchParams]);
 
   const rootId = searchParams.get("root") ?? "";
   const prefix = searchParams.get("prefix") ?? "";
   const linkedFile = searchParams.get("file") ?? "";
+  const hasCatalogUnit = searchParams.has("catalog_unit");
+  const catalogUnitId = catalogUnitIdFromSearch(searchParams.toString());
   const linkedScope = searchParams.has("prefix");
   const navigationKey = JSON.stringify([mode, rootId, linkedScope ? prefix : null, linkedFile]);
   const [restored, setRestored] = useState(() => restoreSourceNavigation(navigationKey));
@@ -130,6 +141,9 @@ function SourcesScreenMode() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
   const localUploads = useRef(new Map<string, ProfferUploadResponse>());
+  const [landing, setLanding] = useState<UploadedLanding | null>(null);
+  const [placementSelection, setPlacementSelection] = useState<PlacementSelection | null>(null);
+  const uploadLocator = landing ? { sha256: landing.receipt.sha256, byte_length: landing.receipt.byte_length, name: landing.name } : uploadLocatorFromSearch(new URLSearchParams(searchParams.toString()));
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   // --- reads ---------------------------------------------------------------
@@ -346,6 +360,8 @@ function SourcesScreenMode() {
           object: selectedObject,
           state: sourceState(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id),
           memberOfUnit: memberUnits.get(selectedObject.key) ?? null,
+          memberOfUnits: unitsQuery.data?.members.filter((member) => member.key === selectedObject.key) ?? [],
+          memberOfUnitsTruncated: Boolean(unitsQuery.data?.members_truncated),
         }
       : null;
 
@@ -586,6 +602,52 @@ function SourcesScreenMode() {
     }
   }
 
+  /** Upload the selected local file into inspectable landing retention only.
+   * Inputs: selected File and operating mode. Output: landing receipt and durable locator.
+   * Effects: upload only; never starts context processing or legacy Proffer.
+   */
+  async function uploadToLanding() {
+    if (!localSource || processBusy.current || processing) return;
+    if (mode === "DEV") { setProcessError("DEV mode does not retain canonical uploads. Switch to LIVE to upload."); return; }
+    processBusy.current = true; setProcessing(true); setProcessError(null);
+    try {
+      const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
+      localUploads.current.set(localSource.requestId, sealed);
+      setLanding({ receipt: sealed, name: localSource.file.name, selectionId: localSource.requestId });
+      const query = withUploadLocator(new URLSearchParams(searchParams.toString()), { sha256: sealed.sha256, byte_length: sealed.byte_length, name: localSource.file.name });
+      void router.navigate({ href: `/sources?${query.toString()}` });
+      setProcessMessage("Upload retained and inspectable below. No processing has started.");
+    } catch (error) { setProcessError(errorText(error)); }
+    finally { processBusy.current = false; setProcessing(false); setUploadProgress(null); }
+  }
+
+  /** Explicitly process members of a fresh completed placement receipt.
+   * This is a package/member Proffer action, separate from the context-first Process routes.
+   * Inputs: exact receipt-backed selection. Effects: one idempotent request per member.
+   */
+  async function processVerifiedPlacementMembers() {
+    if (!placementSelection || !matter || !primaryCourtCase || processBusy.current) return;
+    processBusy.current = true; setProcessing(true); setProcessError(null); setProcessMessage(null);
+    try {
+      const entries = placementSelection.members.map((member) => {
+        const sourceRef = placedSourceRef(member);
+        const proof = receiptProof(placementSelection.receipt, [member.member_id]);
+        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, proof, handlerOverride]);
+        let entry = submissions.current.get(key);
+        if (!entry) {
+          entry = { request: { request_id: `proffer-${matter.id}-${crypto.randomUUID()}`, source_ref: sourceRef, placement_proof: proof, declared_format: handlerOverride || detectedFormat(member.location.key), parser_options_ref: "pending-handler-selection/v1", matter_id: matter.id, court_case_id: primaryCourtCase.id, matter_mode: mode } };
+          submissions.current.set(key, entry);
+        }
+        return entry;
+      });
+      const result = await processSelection(entries, startProffer, (entry) => { setActivityHref(`/activity?${new URLSearchParams({ preview_handle: entry.response!.preview_handle, mode })}`); });
+      setProcessMessage(`${result.accepted} of ${entries.length} receipt-verified placement members submitted.`);
+      if (result.error) setProcessError(`${result.error} Retry retains accepted members and resends only unfinished requests.`);
+      void runsQuery.refetch();
+    } catch (error) { setProcessError(errorText(error)); }
+    finally { processBusy.current = false; setProcessing(false); }
+  }
+
   /** Register a version-pinned AI export in Context through the Go engine.
    * Inputs: explicit provider, selected B2 object and metadata HEAD version.
    * Output: Temporal execution IDs and status. Effect: one idempotent Go start;
@@ -614,6 +676,10 @@ function SourcesScreenMode() {
     }
   }
 
+  /** Record a folder unit mark for the selected folders in the active source root.
+   * Inputs: explicit confirmation from the folder mark control. Output: saved marks and per-folder errors.
+   * Effects: writes source-unit marks through the existing governed API.
+   */
   async function markUnit(confirm: boolean) {
     if (!selectedFolders.size || !activeRootId || !activeRootRef) return;
     setMarkPending(true);
@@ -666,6 +732,7 @@ function SourcesScreenMode() {
             event.target.value = "";
           }} />
         <Button size="sm" variant="outline" disabled={processing} onClick={() => fileInput.current?.click()}><Upload className="h-3.5 w-3.5" /> Add file</Button>
+        {localSource && <Button size="sm" variant="outline" disabled={processing} onClick={() => void uploadToLanding()}>{uploadProgress !== null ? `Uploading ${uploadProgress}%` : "Upload to landing"}</Button>}
         {needsPerspective && !showContentSearch && (
           <label className="flex items-center gap-2 text-[11px]">
             Whose phone/export?
@@ -689,6 +756,7 @@ function SourcesScreenMode() {
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
         </Button>
+        {placementSelection && <Button size="sm" variant="outline" disabled={processing || !matter || !primaryCourtCase} onClick={() => void processVerifiedPlacementMembers()}>Process verified placement members ({placementSelection.members.length})</Button>}
         <span className="text-[11px] text-muted-foreground">
           {hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
         </span>
@@ -750,31 +818,14 @@ function SourcesScreenMode() {
           )}
           </details>
         )}
-        {selectedObject && !selectedFolder && !localSource && selectedFiles.length === 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-l pl-2 text-[11px]">
-            <label htmlFor="ai-chat-provider">AI chat export</label>
-            <select id="ai-chat-provider" aria-label="AI chat provider" className="rounded border bg-background px-2 py-1"
-              value={aiProvider} onChange={(event) => { setAIProvider(event.target.value as "" | "chatgpt" | "claude"); setAIError(null); setAIWorkflow(null); }}>
-              <option value="">Choose provider</option>
-              <option value="chatgpt">ChatGPT</option>
-              <option value="claude">Claude</option>
-            </select>
-            {aiProvider && (
-              <Button size="sm" variant="outline" disabled={aiPending || !sourceVersionQuery.data || sourceVersionQuery.isFetching}
-                onClick={() => void addAIChatToContext()}>
-                {aiPending ? "Starting…" : "Add AI chat to context"}
-              </Button>
-            )}
-            {aiProvider && sourceVersionQuery.isFetching && <span>Checking B2 version…</span>}
-            {aiProvider && sourceVersionQuery.error && <span role="alert">{errorText(sourceVersionQuery.error)}</span>}
-            {aiError && <span role="alert">{aiError}</span>}
-            {aiWorkflow?.source_ref === selectedObject.source_ref && (
-              <span role="status">Workflow {aiWorkflow.workflow_id}: {String(aiStatusQuery.data?.status ?? "submitted")}
-                {aiStatusQuery.error ? ` (${errorText(aiStatusQuery.error)})` : ""}</span>
-            )}
-          </div>
-        )}
       </div>
+
+      <details id="source-placement" className="border-b bg-card px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium">Source boundary, category and permanent placement</summary>
+        <p className="mt-1 text-[11px] text-muted-foreground">Placement and catalog organization are available independently of context ingestion.</p>
+        <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} contextSearch={searchParams.toString()} onContextChange={onPlacementContextChange} />
+      </details>
+      {uploadLocator && <UploadInspectionPanel locator={uploadLocator} mode={mode} onClose={() => { setLanding(null); void router.navigate({ href: `/sources?${withUploadLocator(new URLSearchParams(searchParams.toString()), null).toString()}` }); }} />}
 
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
@@ -870,7 +921,12 @@ function SourcesScreenMode() {
         </Panel>
         <PanelResizeHandle className="w-1 bg-border hover:bg-primary" />
         <Panel defaultSize={26} minSize={18}>
-          <SourceMetadataPanel
+          {hasCatalogUnit ? <CatalogUnitPanel
+            unitId={catalogUnitId}
+            contextSearch={searchParams.toString()}
+            onNavigateUnit={onOpenCatalogUnit}
+            onOpenCurrentKey={onCatalogOccurrenceOpen}
+          /> : <SourceMetadataPanel
             selection={selection}
             inspection={inspectionQuery.data ?? null}
             inspectionLoading={inspectionQuery.isFetching}
@@ -892,7 +948,8 @@ function SourcesScreenMode() {
             markError={markError}
             batch={batchQuery.data ?? null}
             canonicalHomeOffered
-          />
+            onOpenCatalogUnit={onOpenCatalogUnit}
+          />}
         </Panel>
       </PanelGroup>
     </div>

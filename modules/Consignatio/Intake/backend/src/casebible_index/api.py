@@ -40,6 +40,7 @@ from .search import (
 )
 from .secrets import get_secret
 from .snapshots import newest_snapshot
+from .shared_placement import router as placement_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -110,6 +111,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
         description="Review-only semantic search over derived Parquet artifacts.",
     )
+    api.include_router(placement_router)
 
     @api.get("/health")
     def health() -> dict[str, object]:

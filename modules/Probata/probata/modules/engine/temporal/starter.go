@@ -73,6 +73,11 @@ func (s *temporalStarter) Start(ctx context.Context, in proffer.WorkflowInput) (
 	if strings.TrimSpace(in.RequestID) == "" {
 		return "", "", errors.New("temporal: request_id is required to start the workflow")
 	}
+	if in.PlacementProof != nil {
+		if err := proffer.ValidatePlacementProofShape(in); err != nil {
+			return "", "", err
+		}
+	}
 	run, err := s.client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:        in.RequestID,
 		TaskQueue: s.taskQueue,

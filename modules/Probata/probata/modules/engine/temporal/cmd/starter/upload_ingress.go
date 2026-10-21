@@ -21,14 +21,21 @@ const (
 // configuration. The root is deliberately SOURCE_OBJECT_DIR: the worker and
 // starter must resolve the same content-addressed object store.
 func newUploadIngress() (*acquisition.UploadIngress, error) {
+	return newUploadIngressWithSigningKey(nil)
+}
+
+// newUploadIngressWithSigningKey binds sealed uploads to server-minted acquisition identities.
+// Inputs: mounted receipt signing key and existing upload configuration; outputs: ingress. Effects: seal-root preparation only.
+func newUploadIngressWithSigningKey(key []byte) (*acquisition.UploadIngress, error) {
 	root := strings.TrimSpace(os.Getenv("SOURCE_OBJECT_DIR"))
 	maxBytes, err := positiveEnvInt64(uploadMaxBytesEnv)
 	if err != nil {
 		return nil, err
 	}
 	ingress, err := acquisition.NewUploadIngress(acquisition.UploadIngressConfig{
-		Root:     root,
-		MaxBytes: maxBytes,
+		Root:       root,
+		SigningKey: key,
+		MaxBytes:   maxBytes,
 	})
 	if err != nil {
 		return nil, err
@@ -67,6 +74,7 @@ func starterRoutes(existing http.Handler, ingress *acquisition.UploadIngress) (h
 	mux.Handle("POST "+uploadIngressPath, ingress)
 	// D-132: a gateway on another host resolves upload:// by fetching the sealed object here.
 	mux.Handle("GET "+acquisition.UploadObjectPathPrefix+"{sha256}", objects)
+	mux.Handle("HEAD "+acquisition.UploadObjectPathPrefix+"{sha256}", objects)
 	mux.Handle("/", existing)
 	return mux, nil
 }

@@ -23,7 +23,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 
@@ -31,6 +30,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/objectstores"
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 )
 
@@ -126,7 +126,7 @@ func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) 
 		previewError(w, http.StatusUnprocessableEntity, errors.New("max_in_flight must be between 0 and 16"))
 		return
 	}
-	scheme, bucket, prefix, err := validateAuthorizedFolderRef(req.FolderRef)
+	_, _, _, err = validateAuthorizedFolderRef(req.FolderRef)
 	if err != nil {
 		previewError(w, http.StatusUnprocessableEntity, err)
 		return

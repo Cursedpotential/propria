@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from urllib.parse import urlencode
 
+from app.types.source_inspection import SourcePreviewResponse
 from app.repo.object_store_client import (
     get_source_root,
     head_source_object,

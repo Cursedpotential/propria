@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/servicepeer"
 )
@@ -102,12 +103,13 @@ func (h *StarterHTTPHandler) withAuth(next http.HandlerFunc) http.HandlerFunc {
 // not-yet-retained acquisition reference), not a partially-observed
 // mid-pipeline state.
 type startRequest struct {
-	RequestID        string `json:"request_id"`
-	MatterID         string `json:"matter_id"`
-	CourtCaseID      string `json:"court_case_id"`
-	SourceRef        string `json:"source_ref"`
-	DeclaredFormat   string `json:"declared_format"`
-	ParserOptionsRef string `json:"parser_options_ref"`
+	PlacementProof   *placement.AdmissionRequest `json:"placement_proof"`
+	RequestID        string                      `json:"request_id"`
+	MatterID         string                      `json:"matter_id"`
+	CourtCaseID      string                      `json:"court_case_id"`
+	SourceRef        string                      `json:"source_ref"`
+	DeclaredFormat   string                      `json:"declared_format"`
+	ParserOptionsRef string                      `json:"parser_options_ref"`
 	// Explicit D04 identity; both optional, UUID-shaped when present.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
 	OwnerPersonID       string `json:"owner_person_id,omitempty"`
@@ -131,6 +133,7 @@ func (h *StarterHTTPHandler) handleStart(w http.ResponseWriter, r *http.Request)
 	}
 
 	in := proffer.WorkflowInput{
+		PlacementProof:      req.PlacementProof,
 		RequestID:           req.RequestID,
 		MatterID:            req.MatterID,
 		CourtCaseID:         req.CourtCaseID,
@@ -166,6 +169,12 @@ func validateStartRequest(req startRequest) error {
 	}
 	if _, err := uuid.Parse(strings.TrimSpace(req.CourtCaseID)); err != nil {
 		return errors.New("start request requires a valid court_case_id UUID")
+	}
+	if req.PlacementProof != nil {
+		in := proffer.WorkflowInput{SourceRef: proffer.Ref(req.SourceRef), PlacementProof: req.PlacementProof}
+		if err := proffer.ValidatePlacementProofShape(in); err != nil {
+			return err
+		}
 	}
 	for name, value := range map[string]string{"owner_person_id": req.OwnerPersonID, "perspective_person_id": req.PerspectivePersonID} {
 		if strings.TrimSpace(value) == "" {

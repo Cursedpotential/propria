@@ -3,7 +3,6 @@
 package runtimeapi
 
 import (
-	cryptorand "crypto/rand"
 	"bytes"
 	"context"
 	cryptorand "crypto/rand"
@@ -24,6 +23,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/runtimeapi/previewmodel"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
@@ -831,4 +831,19 @@ func TestOperationFilterReturnsPartialPageWithinScanBudget(t *testing.T) {
 	require.Len(t, page.Items, 1)
 	require.Equal(t, proffer.OperationFailed, page.Items[0].Lifecycle)
 	require.Nil(t, page.NextCursor)
+}
+
+// previewAdmissionFixture returns explicit synthetic final-home proof for preview regression scenarios.
+// Inputs: pinned request; outputs: the selected fixture member; effects: none.
+type previewAdmissionFixture struct{}
+
+func (previewAdmissionFixture) Admit(_ context.Context, in placement.AdmissionRequest) (placement.Admission, error) {
+	return placement.Admission{Receipt: placement.Receipt{ReceiptID: in.ReceiptID, UnitID: in.UnitID, ContentVersion: in.ContentVersion, MemberRevision: in.MemberRevision}, Members: []placement.MemberResult{{MemberID: "fixture-member", Location: placement.Location{Provider: "b2", Bucket: "fixture", Key: "SourceCorpus/documents/unit/source.xml", VersionID: "fixture-version"}, Verified: true}}}, nil
+}
+
+func admitPreviewFixture(t *testing.T, h *PreviewHTTPHandler) {
+	t.Helper()
+	t.Setenv("SOURCE_ROOTS_JSON", `[{"id":"fixture","label":"Fixture","url":"b2://fixture/SourceCorpus/"}]`)
+	t.Setenv("OBJECT_STORES_JSON", `{"b2":"/run/secrets/synthetic-unused.json"}`)
+	h.UseSourcePlacement(previewAdmissionFixture{})
 }

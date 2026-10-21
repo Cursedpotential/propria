@@ -31,6 +31,14 @@ def configured_b2_root(monkeypatch):
     monkeypatch.setattr(proffer_sources, "SOURCE_ROOTS", roots)
 
 
+def test_personal_source_listing_needs_no_case_configuration(monkeypatch):
+    """Browse personal sources without invoking case enrollment or scope configuration."""
+    monkeypatch.setattr(proffer_sources, "configured_matter_id", lambda *_: pytest.fail("personal browsing must not require case scope"))
+    monkeypatch.setattr(proffer_sources, "list_source_objects", lambda **_: {"Contents": [], "CommonPrefixes": [], "IsTruncated": False})
+    result = proffer_sources.browse_sources(mode="LIVE", root_id="b2-vault")
+    assert result.objects == [] and result.active_root_id == "b2-vault"
+
+
 def test_browser_lists_selected_root_with_delimiter_and_file_details(monkeypatch) -> None:
     captured = {}
 
