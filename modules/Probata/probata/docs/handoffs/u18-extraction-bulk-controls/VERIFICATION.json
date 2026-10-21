@@ -1,0 +1,94 @@
+{
+  "date": "2026-10-21",
+  "base": "cd3c5080a3b88e8154c4a6da849b478c5815abda",
+  "host": "ovh-files devbox",
+  "directory": "/home/kasm-user/wb-u18-coverage-bulk-20261021",
+  "lint": {
+    "existingWarnings": 25,
+    "errors": 0,
+    "exitCode": 0
+  },
+  "build": {
+    "exitCode": 0
+  },
+  "smoke": {
+    "pass": 211,
+    "fail": 0,
+    "skip": 4
+  },
+  "storybook": {
+    "exitCode": 0
+  },
+  "browser": {
+    "preAccessibilityCorrection": "u18-checks/before-region-fix",
+    "priorFailuresRetained": [
+      "u18-checks/attempt-1",
+      "u18-checks/attempt-2"
+    ],
+    "exitCode": 0,
+    "widths": [
+      390,
+      1440
+    ],
+    "newChecks": [
+      {
+        "increment": "extraction-bulk",
+        "width": 390,
+        "independentToolPanels": true,
+        "coverageUnknownPreserved": true,
+        "failedToolDoesNotBlockOriginal": true,
+        "independentLeaveSetClear": true,
+        "disabledSetSkippedByKeyboard": true,
+        "clearStillAvailable": true,
+        "previewInvalidatedOnEdit": true,
+        "overflow": false,
+        "accessibility": {
+          "violations": [],
+          "incomplete": [
+            {
+              "id": "color-contrast",
+              "nodes": [
+                {
+                  "target": [
+                    "p[role=\"alert\"]"
+                  ],
+                  "summary": "Fix any of the following:\n  Element's background color could not be determined because it partially overlaps other elements"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "increment": "extraction-bulk",
+        "width": 1440,
+        "independentToolPanels": true,
+        "coverageUnknownPreserved": true,
+        "failedToolDoesNotBlockOriginal": true,
+        "independentLeaveSetClear": true,
+        "disabledSetSkippedByKeyboard": true,
+        "clearStillAvailable": true,
+        "previewInvalidatedOnEdit": true,
+        "overflow": false,
+        "accessibility": {
+          "violations": [],
+          "incomplete": []
+        }
+      }
+    ],
+    "receipt": "u18-browser/browser.json"
+  },
+  "testedSourceSha256": {
+    "src/platform-ui/donors/origin-ui/accordion.tsx": "ec7d9c86981a194bd3905cb2a9af3d05374c4ca7f9c23c83d92c6b463b3e9f8a",
+    "src/platform-ui/donors/origin-ui/radio-group.tsx": "d05b3bb240fdd4799080d9795c1086c15017847bad2bac69034664dbf149f2d3",
+    "src/platform-ui/review-extraction-controls.tsx": "a07f001b1d3f22969a53b78978062d6024aac894c1edfa5dd2640efe2951d792",
+    "src/platform-ui/review-extraction-controls.stories.tsx": "37ff318b0bb92dd56070f7dc2c61a294700a1b93b6731ab5ea4c943c27c4dc95",
+    "smoke/review-controls.browser.mjs": "611ca0870de52fdb984cb7fb492b6545db08b622dd118928fc8e32c06531983c"
+  },
+  "sourceHashesMatched": true,
+  "productIntegrated": false,
+  "deployed": false,
+  "indexed": false,
+  "ownerAccepted": false,
+  "backendWrites": false
+}
