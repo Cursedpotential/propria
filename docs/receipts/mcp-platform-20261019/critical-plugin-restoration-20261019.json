@@ -1,0 +1,16 @@
+{
+  "at_utc": "2026-10-19T22:50:26.678940+00:00",
+  "server_id": "320572d2bdd440f3ac61c8b64418d7b3",
+  "owner_correction": "Host the existing plugins and make installation simple; only Think was requested to be restructured. Coolify and Docstore are critical and should not be retired.",
+  "tools_before": 10,
+  "coolify_tools_restored": 43,
+  "docstore_tools_restored": 5,
+  "writers_executed": 0,
+  "native_definitions_changed": false,
+  "services_or_data_changed": false,
+  "other_plugins_restored": false,
+  "applied": true,
+  "tools_after": 49,
+  "protected_settings_verified": true,
+  "all_original_native_definitions_verified": true
+}
