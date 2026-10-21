@@ -12,7 +12,7 @@ if (process.platform === "win32" || !process.env.SMOKE_BROWSER) {
   throw new Error("U18 browser checks require an explicitly configured VPS browser; Windows is prohibited.");
 }
 const root = resolve("storybook-static");
-const receiptRoot = resolve("u18-receipts");
+const receiptRoot = resolve(process.env.U18_RECEIPT_DIR || "u18-receipts");
 await mkdir(receiptRoot, { recursive: true });
 await mkdir("to_be_deleted", { recursive: true });
 const profile = await mkdtemp(resolve("to_be_deleted/u18-browser-"));
@@ -182,6 +182,96 @@ try {
   await story("ready");
   await evaluate(`document.documentElement.classList.add('dark')`);
   await screenshot("source-dark-1440.png");
+  // The continuation exercises actual copied donor code, using the same browser harness.
+  const fixtureOrigin = `http://127.0.0.1:${server.address().port}`;
+  await command("Browser.grantPermissions", { origin: fixtureOrigin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    await command("Page.navigate", { url: `${fixtureOrigin}/iframe.html?id=platform-review-workspace-donors--compare&viewMode=story` }, session);
+    await command("Page.bringToFront", {}, session);
+    await waitFor(`document.querySelector('h2')?.textContent === 'Compare the proposed planting dates'`);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    assert.equal(await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Add question').disabled`), true);
+    await evaluate(`document.querySelector('[role="checkbox"]').focus()`);
+    await key(" ", "Space", 32);
+    await waitFor(`document.querySelector('[role="checkbox"]').getAttribute('aria-checked') === 'true'`);
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Add question').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.body.textContent.includes('Add question requested for one exact fixture source. Not saved.')`);
+    await evaluate(`document.querySelector('#comparison-draft').focus()`);
+    await command("Input.insertText", { text: "Which account anchors next Saturday?" }, session);
+    await waitFor(`document.querySelector('#comparison-draft').value === 'Which account anchors next Saturday?'`);
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Source reference').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.querySelector('[role="dialog"][aria-label="Exact source reference"]')`);
+    const copyButton = `[...document.querySelectorAll('button')].find(e => e.textContent === 'Copy reference')`;
+    await evaluate(`${copyButton}.focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.body.textContent.includes('Reference copied.')`);
+    assert.equal(await evaluate("navigator.clipboard.readText()"), "fixture://garden/master/generation-3/branches/main/turns/1");
+    await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('Fixture permission denied', 'NotAllowedError')) }); ${copyButton}.focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('Could not copy.')`);
+    assert.equal(await evaluate(`document.body.textContent.includes('Reference copied.')`), false);
+    await screenshot(`source-reference-error-${width}.png`);
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Open source').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.body.textContent.includes('Exact source open requested (fixture only).')`);
+    await key("Escape", "Escape", 27);
+    await waitFor(`!document.querySelector('[role="dialog"]') && document.activeElement.textContent === 'Source reference'`);
+    if (width === 390) {
+      assert.equal(await evaluate(`document.querySelector('[data-slot="resizable-handle"]') === null`), true);
+      assert.ok(await evaluate(`document.querySelector('section[aria-label="Conversation account"]').getBoundingClientRect().width >= 340`), "phone comparison uses full readable width");
+      await evaluate(`document.querySelector('[role="tab"]').focus()`);
+      await key("ArrowRight", "ArrowRight", 39);
+      await waitFor(`document.activeElement.textContent === 'Delivery account'`);
+      await key("Enter", "Enter", 13);
+      await waitFor(`document.querySelector('[role="tab"][aria-selected="true"]').textContent === 'Delivery account'`);
+      await key("ArrowLeft", "ArrowLeft", 37);
+      await waitFor(`document.activeElement.textContent === 'Conversation account'`);
+      await key("Enter", "Enter", 13);
+      await waitFor(`document.querySelector('[role="tab"][aria-selected="true"]').textContent === 'Conversation account'`);
+    } else {
+      const handle = `document.querySelector('[data-slot="resizable-handle"]')`;
+      const before = await evaluate(`${handle}.getAttribute('aria-valuenow')`);
+      await evaluate(`${handle}.focus()`);
+      await key("ArrowRight", "ArrowRight", 39);
+      await waitFor(`${handle}.getAttribute('aria-valuenow') !== ${JSON.stringify(before)}`);
+    }
+    await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Inspect attachment').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.querySelector('[role="dialog"]') && document.querySelector('[data-testid="attachment-payload-missing"]')`);
+    await evaluate(`document.querySelector('[aria-label="Inspected content"]').scrollTop = 10000`);
+    const inspector = await evaluate(`(() => { const d = document.querySelector('[role="dialog"]'); const footer = [...d.querySelectorAll('button')].find(e => e.textContent === 'Close inspection').getBoundingClientRect(); const b = d.querySelector('[aria-label="Inspected content"]'); return { scrollHeight: b.scrollHeight, height: b.clientHeight, scrollTop: b.scrollTop, footerBottom: footer.bottom, footerTop: footer.top, viewport: innerHeight }; })()`);
+    assert.ok(inspector.scrollHeight > inspector.height && inspector.scrollTop > 0);
+    assert.ok(inspector.footerTop >= 0 && inspector.footerBottom <= inspector.viewport, "donor footer remains visible while body scrolls");
+    await screenshot(`inspection-${width}.png`);
+    await key("Escape", "Escape", 27);
+    await waitFor(`!document.querySelector('[role="dialog"]') && document.activeElement.textContent === 'Inspect attachment'`);
+    assert.equal(await evaluate(`document.querySelector('#comparison-draft').value`), "Which account anchors next Saturday?");
+    assert.equal(await evaluate(`document.querySelector('[role="checkbox"]').getAttribute('aria-checked')`), "true");
+    await screenshot(`workspace-${width}.png`);
+    await evaluate(`${axeSource}\ntrue;`);
+    const accessibility = await evaluate(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })), incomplete: r.incomplete.map(v => v.id) }))`);
+    assert.deepEqual(accessibility.violations, []);
+    if (width === 390) {
+      await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+      await waitFor(`document.querySelector('[data-slot="resizable-handle"]')`);
+      assert.equal(await evaluate(`document.querySelector('#comparison-draft').value`), "Which account anchors next Saturday?");
+      assert.equal(await evaluate(`document.querySelector('[role="checkbox"]').getAttribute('aria-checked')`), "true");
+      await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+      await waitFor(`document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Conversation account'`);
+      assert.equal(await evaluate(`document.querySelector('#comparison-draft').value`), "Which account anchors next Saturday?");
+    }
+    results.push({ continuation: true, width, clipboardExact: true, clipboardDenial: true, selectionActions: true, responsiveComparison: true, resizeKeyboard: width === 1440, inspector, sbvAttachmentReused: true, focusReturn: true, parentDraftRetained: true, viewportChangeRetainsParentState: width === 390, accessibility });
+  }
+  await command("Page.navigate", { url: `${fixtureOrigin}/iframe.html?id=platform-review-workspace-donors--no-comparison&viewMode=story` }, session);
+  await waitFor(`document.querySelector('#empty-comparison-title')`);
+  await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent === 'Choose another source').focus()`);
+  await key("Enter", "Enter", 13);
+  await waitFor(`document.body.textContent.includes('Source chooser requested (fixture only).')`);
+  await screenshot("empty-comparison.png");
+  results.push({ donorEmptyRecovery: true });
   await writeFile(join(receiptRoot, "browser.json"), JSON.stringify({ scope: "Synthetic Storybook controls only; no persistence or product integration", results, profileRetained: profile }, null, 2));
   console.log(JSON.stringify({ passed: true, results }, null, 2));
 } catch (error) {
