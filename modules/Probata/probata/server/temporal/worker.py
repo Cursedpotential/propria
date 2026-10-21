@@ -56,6 +56,7 @@ from server.temporal.chunk_backfill_activities import (
 )
 from server.temporal.classification_workflow import ClassificationBatchPipeline
 from server.temporal.discovery_registration import optional_discovery_activities
+from server.temporal.document_context_activities import DOCUMENT_CONTEXT_ACTIVITIES
 from server.temporal.entity_event_activities import (
     extract_entities_events_langextract_activity,
     extract_entities_events_semantica_activity,
@@ -110,6 +111,7 @@ async def main() -> None:
                 # Context-only AI source stages; historical names stay registered
                 # for Temporal replay while new requests use ai-context-v1.
                 *AI_CONTEXT_ACTIVITIES,
+                *DOCUMENT_CONTEXT_ACTIVITIES,
                 *AI_CONTEXT_GRAPH_ACTIVITIES,
                 # One reference-only reasoning step; Go owns walk sequencing and final validation.
                 *APPROVED_WALK_ACTIVITIES,
