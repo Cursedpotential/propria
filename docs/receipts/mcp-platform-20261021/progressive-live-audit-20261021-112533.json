@@ -1,0 +1,2269 @@
+{
+  "started_at_utc": "2026-10-21T11:22:13.340777+00:00",
+  "domains": [
+    {
+      "domain": "platform",
+      "path": "/platform/mcp",
+      "errors": [],
+      "upfront_tools": 5,
+      "upfront_schema_characters": 2540,
+      "discoverable_tools": 13,
+      "names": [
+        "advocatio-case-claim-gaps",
+        "advocatio-case-claims",
+        "advocatio-convert-office-document-to-pdf",
+        "advocatio-create-case-claim",
+        "advocatio-ocr-image",
+        "advocatio-open-probata-legal-response",
+        "advocatio-order-images-by-original-time",
+        "advocatio-plan-claim-followup",
+        "advocatio-read-file-metadata",
+        "advocatio-scrub-pdf-metadata",
+        "atomic-tools-atomic-tools",
+        "llm-probes-results-summary",
+        "llm-probes-tracked-models"
+      ],
+      "vip_native_list_coverage": null,
+      "inspected": [
+        {
+          "name": "advocatio-case-claim-gaps",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-case-claims",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-convert-office-document-to-pdf",
+          "schema_sha256": "64fbf61ca9ece4edd25fe68bdc50e8225bdac4842b4dffa646224d857e812093",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-create-case-claim",
+          "schema_sha256": "08bcbc8e05f18c66443d731531de21f1a810d36c440609f0de023da07bf817fb",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-ocr-image",
+          "schema_sha256": "64d5f9f82e07bc110bcfa070f73446633a9d67c0f8995ed5ec8c99c1dc5249cc",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-open-probata-legal-response",
+          "schema_sha256": "f46c72b1cc79f68dab8ae8cd9b7e354172ea181bd7154cbb160646851fcbb8fc",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-order-images-by-original-time",
+          "schema_sha256": "95b70765c151e84faaecc0409fa33806543fe8a4dc514614ee5173f8216a9e8f",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-plan-claim-followup",
+          "schema_sha256": "29de5f0710efe636fab671a8b96709ca017ac70d30272973644b039f91132006",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-read-file-metadata",
+          "schema_sha256": "56830d71b8587cff54189b4e538dc26f382171f7d5de958529c3d82ac8f50e80",
+          "read_only": false
+        },
+        {
+          "name": "advocatio-scrub-pdf-metadata",
+          "schema_sha256": "64fbf61ca9ece4edd25fe68bdc50e8225bdac4842b4dffa646224d857e812093",
+          "read_only": false
+        },
+        {
+          "name": "atomic-tools-atomic-tools",
+          "schema_sha256": "757b131770bfafdfc5214a1a8f0b6e5eef94d7393091ac03edc680e8df122c98",
+          "read_only": false
+        },
+        {
+          "name": "llm-probes-results-summary",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "llm-probes-tracked-models",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "llm-probes-tracked-models",
+        "passed": true,
+        "response_sha256": "ae232ccb329dc17add893ffabb84466df17fd899b277c1969f7b474d046378a3",
+        "backend_ok": null
+      }
+    },
+    {
+      "domain": "search",
+      "path": "/search/mcp",
+      "errors": [],
+      "upfront_tools": 24,
+      "upfront_schema_characters": 28648,
+      "discoverable_tools": 19,
+      "names": [
+        "cloudflare-docs-migrate-pages-to-workers-guide",
+        "cloudflare-docs-search-cloudflare-documentation",
+        "context7-query-docs",
+        "context7-resolve-library-id",
+        "docstore-get",
+        "docstore-search",
+        "glide-docs-getpage",
+        "glide-docs-searchdocumentation",
+        "glide-docs-sendfeedback",
+        "memsearch-expand",
+        "memsearch-recall",
+        "memsearch-search",
+        "memsearch-status",
+        "n8n-docs-getpage",
+        "n8n-docs-searchdocumentation",
+        "n8n-docs-sendfeedback",
+        "superindex-chunks-search",
+        "superindex-filesystem-search",
+        "superindex-images-search"
+      ],
+      "vip_native_list_coverage": true,
+      "inspected": [
+        {
+          "name": "cloudflare-docs-migrate-pages-to-workers-guide",
+          "schema_sha256": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "read_only": true
+        },
+        {
+          "name": "cloudflare-docs-search-cloudflare-documentation",
+          "schema_sha256": "e31d79affd315385776b80806c03bfc7988472adb80a800bdd93f0aff7778b00",
+          "read_only": true
+        },
+        {
+          "name": "context7-query-docs",
+          "schema_sha256": "7ffc0d4d16c4e523d8896166f46ade8f04410619db8f0eee1ccdcb483377c05d",
+          "read_only": true
+        },
+        {
+          "name": "context7-resolve-library-id",
+          "schema_sha256": "bd25135fd377ef95d145c96597cfdca2ab72514573c930d360021ecd17a4ba31",
+          "read_only": true
+        },
+        {
+          "name": "docstore-get",
+          "schema_sha256": "9ff3ee43b110dfd4590c0174ccf9146e9cb3e38fa9a4bf49ba5904c7a292d352",
+          "read_only": true
+        },
+        {
+          "name": "docstore-search",
+          "schema_sha256": "360add52116535560b93dd6a5e469e2d0750d7309167f0a1d2d76fd8c634472f",
+          "read_only": true
+        },
+        {
+          "name": "glide-docs-getpage",
+          "schema_sha256": "2fadf3903266c68bf29592cb7dc959ddafb808d7103536fa64570c2fcfb00688",
+          "read_only": true
+        },
+        {
+          "name": "glide-docs-searchdocumentation",
+          "schema_sha256": "b592ecc51795b1d159f83deda3c946e49f0cd672f708c4e04a0ba355c309b5b5",
+          "read_only": true
+        },
+        {
+          "name": "glide-docs-sendfeedback",
+          "schema_sha256": "d487d96c147a55f1841ef3bd8519b662db7807cff194be221a22b6e958ec271b",
+          "read_only": false
+        },
+        {
+          "name": "memsearch-expand",
+          "schema_sha256": "638113151f2f4c0950dd1a392fbac7e540b30bab102e42814baedcc044977c54",
+          "read_only": true
+        },
+        {
+          "name": "memsearch-recall",
+          "schema_sha256": "87696a56d1546a0cb7f47981e172ba3d64f7b6b2d96e6fae338bace19950543e",
+          "read_only": true
+        },
+        {
+          "name": "memsearch-search",
+          "schema_sha256": "90a707aeed375845e68eb4fe1b5db9aebf5caf90e74d2c6d794e4ba67933d209",
+          "read_only": true
+        },
+        {
+          "name": "memsearch-status",
+          "schema_sha256": "8cbc071f2b5605df5c258628cd200726d85b2cca8c2c9781e7d23f16deaa13c2",
+          "read_only": true
+        },
+        {
+          "name": "n8n-docs-getpage",
+          "schema_sha256": "2fadf3903266c68bf29592cb7dc959ddafb808d7103536fa64570c2fcfb00688",
+          "read_only": true
+        },
+        {
+          "name": "n8n-docs-searchdocumentation",
+          "schema_sha256": "b592ecc51795b1d159f83deda3c946e49f0cd672f708c4e04a0ba355c309b5b5",
+          "read_only": true
+        },
+        {
+          "name": "n8n-docs-sendfeedback",
+          "schema_sha256": "6d8fefa410f07493b51f9912ba4aa77c2b36a667b098f391f966fb8ddd37e2a0",
+          "read_only": false
+        },
+        {
+          "name": "superindex-chunks-search",
+          "schema_sha256": "7be7a9e11d997c555e0da2ce41b7c14de312af9d91cb0d12909082dc5e572062",
+          "read_only": true
+        },
+        {
+          "name": "superindex-filesystem-search",
+          "schema_sha256": "dee5ccd0e9d5916ad68d3579882021ed3b9bbed268c07af55c28eac9ed6f3696",
+          "read_only": true
+        },
+        {
+          "name": "superindex-images-search",
+          "schema_sha256": "19d11f60ad1147ed5d68347f44454ac22449c745e57159d0d6935663a49728d5",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "memsearch-status",
+        "passed": true,
+        "response_sha256": "2529abdfd63495b3f858012af094e19b9b385b9da653ec129e01a4329940cfd5",
+        "backend_ok": true
+      }
+    },
+    {
+      "domain": "court",
+      "path": "/court/mcp",
+      "errors": [],
+      "upfront_tools": 36,
+      "upfront_schema_characters": 33406,
+      "discoverable_tools": 31,
+      "names": [
+        "family-court-audit-sources",
+        "family-court-build-chronology",
+        "family-court-calculate-planning-date",
+        "family-court-case-docket",
+        "family-court-case-eval",
+        "family-court-case-evidence-log",
+        "family-court-case-export",
+        "family-court-case-factor-map",
+        "family-court-case-facts",
+        "family-court-case-graph",
+        "family-court-case-import",
+        "family-court-case-memo",
+        "family-court-case-put",
+        "family-court-case-query",
+        "family-court-case-record",
+        "family-court-case-reference",
+        "family-court-case-search",
+        "family-court-case-source",
+        "family-court-case-status",
+        "family-court-case-summary",
+        "family-court-case-timeline",
+        "family-court-court-language-review",
+        "family-court-get-checklist",
+        "family-court-get-packet-plan",
+        "family-court-library-propose",
+        "family-court-library-publish",
+        "family-court-library-validate",
+        "family-court-open-dashboard",
+        "family-court-route-issue",
+        "family-court-search-guide",
+        "family-court-survival-guide"
+      ],
+      "vip_native_list_coverage": true,
+      "inspected": [
+        {
+          "name": "family-court-audit-sources",
+          "schema_sha256": "9c8b04646f3b7acd7980f0d078ac6e1f6b3c911b7078b1fe406281e86b25bbac",
+          "read_only": true
+        },
+        {
+          "name": "family-court-build-chronology",
+          "schema_sha256": "795be56cd9f27173df1022cad2fd2f0f9b3510ecc1b6a8f043fe00a6f3cf3813",
+          "read_only": true
+        },
+        {
+          "name": "family-court-calculate-planning-date",
+          "schema_sha256": "a34c90fa71bd5c0e9b66b7251c710d6860462865c535ff17078d5d49cb1cffa6",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-docket",
+          "schema_sha256": "d67b977559348fdfe7cdc840f350fa19e150031b4344c86fd46a4f14b0691cd5",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-eval",
+          "schema_sha256": "4e42e49be4045ec581b0b6689c4eb1d10802b33a94ac69c9c6b6160f492b45a7",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-evidence-log",
+          "schema_sha256": "a459184ac9a7610a3572c7c5659a4003052ab03e6de7e7f505a1b122c7d854c7",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-export",
+          "schema_sha256": "bb4287525becbbf9d55f3b2e033c73cda6898c8e5fc5485aaf2fdc138f0e6744",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-factor-map",
+          "schema_sha256": "7a014b717a77aac971ea0ab5c0ff47bb13e6cae7ef9442d9dedb15ce36381b15",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-facts",
+          "schema_sha256": "7a014b717a77aac971ea0ab5c0ff47bb13e6cae7ef9442d9dedb15ce36381b15",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-graph",
+          "schema_sha256": "997a043af12d49de384a535785519a9314f7fba283d7b77df16164d8ba36dbfd",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-import",
+          "schema_sha256": "d91c13652b840923c0542eea721aede6812946d7c0f9218bad4cfd66875f2e49",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-memo",
+          "schema_sha256": "28c7a1d281ec2880cc989350026385d195d446a33b4f5f6d56451db587da8de3",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-put",
+          "schema_sha256": "12da10560a486c09c8b77ed029284f4b32a6fdf9c04dddc73a0f589a3c8474a2",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-query",
+          "schema_sha256": "86cff2db652ace83b7d4ac10ebc1c0a019e048cb145923437db127661397797e",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-record",
+          "schema_sha256": "defc18d5e3b2c474f4ec5afb5eff779affc33fb264af2084b17110355259f259",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-reference",
+          "schema_sha256": "a41498f612878faffa548e4283b94b30efc6c137870dd7ae1e4e6c5caa70c260",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-search",
+          "schema_sha256": "013890b1b11f4d3408119021b25a0999752d36d627369b402375e7ee94d8356f",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-source",
+          "schema_sha256": "defc18d5e3b2c474f4ec5afb5eff779affc33fb264af2084b17110355259f259",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-status",
+          "schema_sha256": "3efb983475747d47a280484cb9da32a4a50dea6e3565f85cb6d08491ed9bec62",
+          "read_only": false
+        },
+        {
+          "name": "family-court-case-summary",
+          "schema_sha256": "7a014b717a77aac971ea0ab5c0ff47bb13e6cae7ef9442d9dedb15ce36381b15",
+          "read_only": true
+        },
+        {
+          "name": "family-court-case-timeline",
+          "schema_sha256": "e39d6013a5764f95c34e09f56f79347c3f62601bcbb300ba9edea51dbac3b7d2",
+          "read_only": true
+        },
+        {
+          "name": "family-court-court-language-review",
+          "schema_sha256": "f934563711102dcd1206083e92ec39d748f4bb9ce39ab14e0d2a9367734cd43b",
+          "read_only": true
+        },
+        {
+          "name": "family-court-get-checklist",
+          "schema_sha256": "ae7668c8d2eafbc109fef7d4b8e2d6d6937c457bd889f2d0529a61fd65b6a36b",
+          "read_only": true
+        },
+        {
+          "name": "family-court-get-packet-plan",
+          "schema_sha256": "4a3f7b4fe32176eb97ff6154f27a3edd12fa49fc0c6993875c2616da28bb577e",
+          "read_only": true
+        },
+        {
+          "name": "family-court-library-propose",
+          "schema_sha256": "d623dd9d551e4d4ba5cc61e76c6210391c79a5a160074218c03e4bc6e371674b",
+          "read_only": false
+        },
+        {
+          "name": "family-court-library-publish",
+          "schema_sha256": "35c39e44a250e1fe1a4b97b295fe94e4c23ceb15f2fa9bec9d87e7b52d748ac4",
+          "read_only": false
+        },
+        {
+          "name": "family-court-library-validate",
+          "schema_sha256": "35c39e44a250e1fe1a4b97b295fe94e4c23ceb15f2fa9bec9d87e7b52d748ac4",
+          "read_only": false
+        },
+        {
+          "name": "family-court-open-dashboard",
+          "schema_sha256": "7a014b717a77aac971ea0ab5c0ff47bb13e6cae7ef9442d9dedb15ce36381b15",
+          "read_only": true
+        },
+        {
+          "name": "family-court-route-issue",
+          "schema_sha256": "04138e599886202095b64e4c0f442bb84d85ff43830e594e112aad476ed4ebd2",
+          "read_only": true
+        },
+        {
+          "name": "family-court-search-guide",
+          "schema_sha256": "2ab08d1cc885223a0e91153adac4c0617d89a0e75252c6bda7825dcb72b0e410",
+          "read_only": true
+        },
+        {
+          "name": "family-court-survival-guide",
+          "schema_sha256": "83912bdc6f73ef03db66f6ec9fe7874d3bd4356b359e969d8587cef72f065a15",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "family-court-open-dashboard",
+        "passed": true,
+        "response_sha256": "52509cdd6ce6be54c1562bf94bffc2c7d85a08c441d678fe11a823c0b065bb6b",
+        "backend_ok": null
+      },
+      "resources": 243,
+      "prompts": 2,
+      "library_counts": {
+        "skills": 37,
+        "commands": 7,
+        "agents": 9
+      }
+    },
+    {
+      "domain": "storage",
+      "path": "/storage/mcp",
+      "errors": [],
+      "upfront_tools": 5,
+      "upfront_schema_characters": 2540,
+      "discoverable_tools": 28,
+      "names": [
+        "docs-create",
+        "docs-delete",
+        "docs-gql",
+        "docs-graphql",
+        "docs-info",
+        "docs-insert",
+        "docs-list",
+        "docs-query",
+        "docs-relate",
+        "docs-run",
+        "docs-select",
+        "docs-update",
+        "docs-upsert",
+        "docs-use",
+        "mem-create",
+        "mem-delete",
+        "mem-gql",
+        "mem-graphql",
+        "mem-info",
+        "mem-insert",
+        "mem-list",
+        "mem-query",
+        "mem-relate",
+        "mem-run",
+        "mem-select",
+        "mem-update",
+        "mem-upsert",
+        "mem-use"
+      ],
+      "vip_native_list_coverage": null,
+      "inspected": [
+        {
+          "name": "docs-create",
+          "schema_sha256": "be7a15352bbc271c99b6c2de183213aa155307ad2ba721b9f6565f89a30a309d",
+          "read_only": false
+        },
+        {
+          "name": "docs-delete",
+          "schema_sha256": "dac11abc6b56154993fc56880d8cd98bd3fc041acf1fd96ce87ba6f8555b9f93",
+          "read_only": false
+        },
+        {
+          "name": "docs-gql",
+          "schema_sha256": "2ea904870dc3db0d2d6c609fdd2017a50148eca143090c3764a28c3152a4fde4",
+          "read_only": true
+        },
+        {
+          "name": "docs-graphql",
+          "schema_sha256": "ca3a58b23926e087d73e4111a13a1870863dbd051feeb8d43e79f0c92fe69191",
+          "read_only": false
+        },
+        {
+          "name": "docs-info",
+          "schema_sha256": "d678db94e81ae752ac83d1a65f3c30433c24e977746b035baf2e2a6db064e916",
+          "read_only": true
+        },
+        {
+          "name": "docs-insert",
+          "schema_sha256": "aadc1d0d71e8372eaf9a41bd71a16eaa6145fc2bc18e267944ab2e9026f283d9",
+          "read_only": false
+        },
+        {
+          "name": "docs-list",
+          "schema_sha256": "07f44879aab188b78d7a3be84313fb479db8d5f1f90faec25e4b82ab0e938f1f",
+          "read_only": true
+        },
+        {
+          "name": "docs-query",
+          "schema_sha256": "647a95e942473a1fa1cbf55108b478530d6ace0b5360ba5687c1f391b9d47e92",
+          "read_only": false
+        },
+        {
+          "name": "docs-relate",
+          "schema_sha256": "d50dc1096ff5f864306ff2bb934061605e724639ab2ed5cc6ca5ead4bb69acaa",
+          "read_only": false
+        },
+        {
+          "name": "docs-run",
+          "schema_sha256": "2e2e102f0538efefec3b3395e02a6f099c4dc9b8b6f59eb50ebff0a174417398",
+          "read_only": false
+        },
+        {
+          "name": "docs-select",
+          "schema_sha256": "aabbfb47703249a1b5f9c6725851f1ceac91b68aca0436f0453d0a7015d59eac",
+          "read_only": true
+        },
+        {
+          "name": "docs-update",
+          "schema_sha256": "86829c83a6d1d359eae4bd527689a945fdbeb631047c89cadacc7bca7a11a897",
+          "read_only": false
+        },
+        {
+          "name": "docs-upsert",
+          "schema_sha256": "6cbefaa983979d5fe44d3929d8d3a7b5ea79833e67698d28da6659096f2fc60a",
+          "read_only": false
+        },
+        {
+          "name": "docs-use",
+          "schema_sha256": "7a3e2e381df3b163315ac168a1eea6596c7a5f2f9e04731225d9187fd538d398",
+          "read_only": false
+        },
+        {
+          "name": "mem-create",
+          "schema_sha256": "be7a15352bbc271c99b6c2de183213aa155307ad2ba721b9f6565f89a30a309d",
+          "read_only": false
+        },
+        {
+          "name": "mem-delete",
+          "schema_sha256": "dac11abc6b56154993fc56880d8cd98bd3fc041acf1fd96ce87ba6f8555b9f93",
+          "read_only": false
+        },
+        {
+          "name": "mem-gql",
+          "schema_sha256": "2ea904870dc3db0d2d6c609fdd2017a50148eca143090c3764a28c3152a4fde4",
+          "read_only": true
+        },
+        {
+          "name": "mem-graphql",
+          "schema_sha256": "ca3a58b23926e087d73e4111a13a1870863dbd051feeb8d43e79f0c92fe69191",
+          "read_only": false
+        },
+        {
+          "name": "mem-info",
+          "schema_sha256": "d678db94e81ae752ac83d1a65f3c30433c24e977746b035baf2e2a6db064e916",
+          "read_only": true
+        },
+        {
+          "name": "mem-insert",
+          "schema_sha256": "aadc1d0d71e8372eaf9a41bd71a16eaa6145fc2bc18e267944ab2e9026f283d9",
+          "read_only": false
+        },
+        {
+          "name": "mem-list",
+          "schema_sha256": "07f44879aab188b78d7a3be84313fb479db8d5f1f90faec25e4b82ab0e938f1f",
+          "read_only": true
+        },
+        {
+          "name": "mem-query",
+          "schema_sha256": "647a95e942473a1fa1cbf55108b478530d6ace0b5360ba5687c1f391b9d47e92",
+          "read_only": false
+        },
+        {
+          "name": "mem-relate",
+          "schema_sha256": "d50dc1096ff5f864306ff2bb934061605e724639ab2ed5cc6ca5ead4bb69acaa",
+          "read_only": false
+        },
+        {
+          "name": "mem-run",
+          "schema_sha256": "2e2e102f0538efefec3b3395e02a6f099c4dc9b8b6f59eb50ebff0a174417398",
+          "read_only": false
+        },
+        {
+          "name": "mem-select",
+          "schema_sha256": "aabbfb47703249a1b5f9c6725851f1ceac91b68aca0436f0453d0a7015d59eac",
+          "read_only": true
+        },
+        {
+          "name": "mem-update",
+          "schema_sha256": "86829c83a6d1d359eae4bd527689a945fdbeb631047c89cadacc7bca7a11a897",
+          "read_only": false
+        },
+        {
+          "name": "mem-upsert",
+          "schema_sha256": "6cbefaa983979d5fe44d3929d8d3a7b5ea79833e67698d28da6659096f2fc60a",
+          "read_only": false
+        },
+        {
+          "name": "mem-use",
+          "schema_sha256": "7a3e2e381df3b163315ac168a1eea6596c7a5f2f9e04731225d9187fd538d398",
+          "read_only": false
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "docs-info",
+        "passed": true,
+        "response_sha256": "759c01dde46435df0abe0389218885f972624c17be1dcaa94d5921938d6ab613",
+        "backend_ok": null
+      }
+    },
+    {
+      "domain": "admin",
+      "path": "/admin/mcp",
+      "errors": [],
+      "upfront_tools": 5,
+      "upfront_schema_characters": 11080,
+      "discoverable_tools": 43,
+      "names": [
+        "coolify-write-cancel-deployment",
+        "coolify-write-check-port-collision",
+        "coolify-write-coolify-api",
+        "coolify-write-create-application",
+        "coolify-write-create-database",
+        "coolify-write-create-project",
+        "coolify-write-create-service",
+        "coolify-write-delete-application",
+        "coolify-write-delete-application-env",
+        "coolify-write-delete-database",
+        "coolify-write-delete-project",
+        "coolify-write-delete-service",
+        "coolify-write-deploy-application",
+        "coolify-write-get-application",
+        "coolify-write-get-application-logs",
+        "coolify-write-get-database",
+        "coolify-write-get-deployment",
+        "coolify-write-get-infrastructure-overview",
+        "coolify-write-get-server",
+        "coolify-write-get-service",
+        "coolify-write-get-service-env",
+        "coolify-write-github-app-webhook",
+        "coolify-write-list-application-envs",
+        "coolify-write-list-applications",
+        "coolify-write-list-databases",
+        "coolify-write-list-deployments",
+        "coolify-write-list-deployments-for-app",
+        "coolify-write-list-projects",
+        "coolify-write-list-servers",
+        "coolify-write-list-services",
+        "coolify-write-restart-application",
+        "coolify-write-restart-database",
+        "coolify-write-restart-service",
+        "coolify-write-set-service-image",
+        "coolify-write-start-application",
+        "coolify-write-start-database",
+        "coolify-write-start-service",
+        "coolify-write-stop-application",
+        "coolify-write-stop-database",
+        "coolify-write-stop-service",
+        "coolify-write-update-application",
+        "coolify-write-update-project",
+        "coolify-write-upsert-application-envs"
+      ],
+      "vip_native_list_coverage": null,
+      "inspected": [
+        {
+          "name": "coolify-write-cancel-deployment",
+          "schema_sha256": "7520ee09ca2e2cd38d7b387d85ad994e84d9aa040f6307c843a333ac7c11b7aa",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-check-port-collision",
+          "schema_sha256": "38b9fc5a40c4584c4b5d33e114b1d2643e2b9cd1026603e2b216008951136cda",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-coolify-api",
+          "schema_sha256": "6bd50053c1109041eb47bfb6e7304206dc162d07469e6397ea13733db27fa39b",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-create-application",
+          "schema_sha256": "6a299ab86ab90d6e0627046abc73c4f24f2b45f64d40684d4df86b99c093c227",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-create-database",
+          "schema_sha256": "f6bbad55fe3cdf0b158da8d81c98c49700c72ac5ec5c2f1ddce39af956d45df6",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-create-project",
+          "schema_sha256": "04b9d67a5851923e540f463b67019817490e575716d9d959927c828ba58599d0",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-create-service",
+          "schema_sha256": "7ec540cad676b92b4f6ad020d02015e6e571385ca92735bdc23148e73f495dae",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-delete-application",
+          "schema_sha256": "5c51d3c8c5ae68b2ac4b9cf713559781bd01093343df6d30e248b655d8b409d2",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-delete-application-env",
+          "schema_sha256": "0195d735d83fb4882afb771875511262173aee25f31b8f7c394771d13401b89b",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-delete-database",
+          "schema_sha256": "d6af855bfd57a09b8f670e3b9a96691452409289730df23a3852d2069b143536",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-delete-project",
+          "schema_sha256": "63fbcda106757db55159834f4a1f1ce7bda122d10b0afb6478836442d8529ab4",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-delete-service",
+          "schema_sha256": "73864f2a516d49a34cd72ef20e9c248fc9216b12813e9a0094f2a0eb7d772cfa",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-deploy-application",
+          "schema_sha256": "cfa1e34fe81e4faffd703a01a5a57343f1213b86cee877a56933964150c1b2a2",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-get-application",
+          "schema_sha256": "942ad64bd6904f790faaf34290223db83c7faf31b199888ab89b557ee5aa86b9",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-application-logs",
+          "schema_sha256": "a6291cf74729c4be6a0c9d42c16f728746309450aff1e278b6f708deb92c94d1",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-database",
+          "schema_sha256": "85aebb9538619d530300ee59c19e788c948450fdbbb1bb721a3cd34a55e25aab",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-deployment",
+          "schema_sha256": "33964a2e7b1eb3f0631150bc325eab0ec3655e9631603780d2732da10bb07f23",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-infrastructure-overview",
+          "schema_sha256": "0071736c55ae08d7f72dab5629fc345d0a356c0299149fda748e1813f8de8bcf",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-server",
+          "schema_sha256": "3e2f6a2df586d376bf09978e82f702a8aa6a1de48584e0045a26481f07ef0624",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-service",
+          "schema_sha256": "d1905c95388d0f64f2ec546d15f2481e177b5ddd9598a6cdda89f8765931bb8a",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-get-service-env",
+          "schema_sha256": "3697a91e023b019b1c4e135fe8ff3783465f02a72e73cca8323e116a248a46fb",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-github-app-webhook",
+          "schema_sha256": "c54ac42750e1b3bcc9ed58f3bf3852bc420e3f2b1281971c6c227a13d5aef9f9",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-application-envs",
+          "schema_sha256": "1956136b4027b75d357a63a796aecdcfdabf55fbc5a03d296a9ecdedcca1dbc9",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-applications",
+          "schema_sha256": "9c15437a9075a77acc09b0f3af9ff7f6c3dc2ac063d92ac495688a73f7fe5377",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-databases",
+          "schema_sha256": "9e0fe1cb0164feb20bd83ddce43eef79ec2eb44e0a672116a31933c66c7d4b03",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-deployments",
+          "schema_sha256": "2cbfd113935835d300811a301ba855094eba5e924d0b99f6fc1408362cdc9660",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-deployments-for-app",
+          "schema_sha256": "3bc26a194927dbc794a9bdaa170697ce3d9e3e16e312c926f2c9fde2cad3bfea",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-projects",
+          "schema_sha256": "367a79054290d32945030de3452c23fc3d6326501ee2afd73149259ca707ee9b",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-servers",
+          "schema_sha256": "19b5413f63df060592a3416c1e816f538e58766a2d4b683e1fe047a5d77928d2",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-list-services",
+          "schema_sha256": "ea1a2f69ff087a1aa3d65003c888d45490560136c6ae06b5b1ad57743da3f831",
+          "read_only": true
+        },
+        {
+          "name": "coolify-write-restart-application",
+          "schema_sha256": "f54313cca6299778944ad4babb6d08267af67fca27fba84778885cd7efb5f54f",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-restart-database",
+          "schema_sha256": "a5600bf1d6180ca809983c197747800d6782cbebece832f07a26c55272220f3d",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-restart-service",
+          "schema_sha256": "7fcc2b5816cf489ab4b74f8f6a739c3d331f283b8f308507809ea06aa0470ba3",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-set-service-image",
+          "schema_sha256": "4ed85481f79c74c1d464d37e9e7073822f7a8d381c14f525b61730fd0db12a24",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-start-application",
+          "schema_sha256": "e5e5fa34cae24e8dac568f2be4f1796251aef226c0cac00968c3ad6d4320974d",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-start-database",
+          "schema_sha256": "82c2ac179a6072d3a97b845d9b2c09c24170ed69e1d6fe20bdb73ccf562629c7",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-start-service",
+          "schema_sha256": "c793966bcb33224012ba37fc016d4a081c4a514c5228b5b1c509b8db55150b01",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-stop-application",
+          "schema_sha256": "9779a9c17b27c3a08e25ba8d36607993dbfc18d084522ec24c3b9170c966598d",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-stop-database",
+          "schema_sha256": "f6b2b1892ace4f5b808a857dd931be5bd5dc975d9192f5929ae8b3e9e4ea669c",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-stop-service",
+          "schema_sha256": "1b6ba6d2599a4f61cba6fb384f7e59f3efb471498ebe4ff167978e9f6b034202",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-update-application",
+          "schema_sha256": "973f8ed489031fe0bc30120c0f23df5af2925898fdfb4db47b529aa91b265406",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-update-project",
+          "schema_sha256": "cf43bf8034c94d02ce371f8087b5bc26f78742039451f74d72a70393a2bbcb2e",
+          "read_only": false
+        },
+        {
+          "name": "coolify-write-upsert-application-envs",
+          "schema_sha256": "03c3eb0df8b7d58e164a4497c513f34d1dd8d87268cdbad586a430a06fadf908",
+          "read_only": false
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "coolify-write-get-infrastructure-overview",
+        "passed": true,
+        "response_sha256": "bfd241e4fc34b189d773a6d77474bfd26755905c0b1f7f47dbafe028a80f169d",
+        "backend_ok": null
+      },
+      "application_words_in_all_helpers": true
+    },
+    {
+      "domain": "n8n",
+      "path": "/n8n/mcp",
+      "errors": [],
+      "upfront_tools": 5,
+      "upfront_schema_characters": 2540,
+      "discoverable_tools": 54,
+      "names": [
+        "n8n-add-data-table-column",
+        "n8n-add-data-table-rows",
+        "n8n-archive-workflow",
+        "n8n-call-agent",
+        "n8n-create-agent",
+        "n8n-create-data-table",
+        "n8n-create-folder",
+        "n8n-create-workflow-from-code",
+        "n8n-delete-agent",
+        "n8n-delete-data-table-column",
+        "n8n-discover-agent-assets",
+        "n8n-execute-workflow",
+        "n8n-explore-node-resources",
+        "n8n-get-agent",
+        "n8n-get-agent-builder-reference",
+        "n8n-get-data-table-rows",
+        "n8n-get-node-types",
+        "n8n-get-workflow-best-practices",
+        "n8n-get-workflow-details",
+        "n8n-get-workflow-execution",
+        "n8n-get-workflow-history",
+        "n8n-get-workflow-sdk-reference",
+        "n8n-get-workflow-version",
+        "n8n-get-workflow-versions-diff",
+        "n8n-list-agent-versions",
+        "n8n-list-credentials",
+        "n8n-list-n8n-connect-services",
+        "n8n-list-workflow-tags",
+        "n8n-move-workflows-to-folder",
+        "n8n-mutate-agent",
+        "n8n-prepare-workflow-pin-data",
+        "n8n-publish-agent",
+        "n8n-publish-workflow",
+        "n8n-rename-data-table",
+        "n8n-rename-data-table-column",
+        "n8n-restore-workflow-version",
+        "n8n-revert-agent",
+        "n8n-search-agents",
+        "n8n-search-data-tables",
+        "n8n-search-folders",
+        "n8n-search-nodes",
+        "n8n-search-projects",
+        "n8n-search-workflow-executions",
+        "n8n-search-workflows",
+        "n8n-test-workflow",
+        "n8n-unpublish-agent",
+        "n8n-unpublish-workflow",
+        "n8n-update-agent-integration",
+        "n8n-update-folder",
+        "n8n-update-workflow",
+        "n8n-validate-agent",
+        "n8n-validate-node-config",
+        "n8n-validate-workflow",
+        "n8n-verify-agent-mcp-server"
+      ],
+      "vip_native_list_coverage": null,
+      "inspected": [
+        {
+          "name": "n8n-add-data-table-column",
+          "schema_sha256": "bb5424b3bec1c501a349072763aa605017bd66ca2e937e31f7b94bab95b9d4e7",
+          "read_only": false
+        },
+        {
+          "name": "n8n-add-data-table-rows",
+          "schema_sha256": "205c87eb845f5002985630e4d5b3832d04b725e3d19ac797deca9e03809ee289",
+          "read_only": false
+        },
+        {
+          "name": "n8n-archive-workflow",
+          "schema_sha256": "9f4b360851418b0d0f3d71208a2465cd36c801cc3d452311c14d238720d0cdcf",
+          "read_only": false
+        },
+        {
+          "name": "n8n-call-agent",
+          "schema_sha256": "51b4510564f83426a7c25d85e7c2e05967dbd5c485df8f73c82adcdde789bd54",
+          "read_only": false
+        },
+        {
+          "name": "n8n-create-agent",
+          "schema_sha256": "1bbc53ce549d358bfc49e9e1e909dbc53f2747f0e44484b1d74fef41bc5db129",
+          "read_only": false
+        },
+        {
+          "name": "n8n-create-data-table",
+          "schema_sha256": "ef7300880c525846270ecc8805bd76d673b4b75c4a3d6805ff0fb415da439b99",
+          "read_only": false
+        },
+        {
+          "name": "n8n-create-folder",
+          "schema_sha256": "432d9b2fe8c118251c78a908df88d80872dffbbc9862be891423db82b3c61978",
+          "read_only": false
+        },
+        {
+          "name": "n8n-create-workflow-from-code",
+          "schema_sha256": "407a63238fb54d464b0e4864e22f16d896b7a61d15c920de16b4f17fea50227c",
+          "read_only": false
+        },
+        {
+          "name": "n8n-delete-agent",
+          "schema_sha256": "07ef368d316a52c495198ac6c4ff116f1ee0736c3412352e80898f4757c08bae",
+          "read_only": false
+        },
+        {
+          "name": "n8n-delete-data-table-column",
+          "schema_sha256": "a2a1cd863334b811d39a74e8b89d8a80f7997a586834587d32bc380894cff24b",
+          "read_only": false
+        },
+        {
+          "name": "n8n-discover-agent-assets",
+          "schema_sha256": "ebf49ffd8056b291cdc9fb654aa4b066d18f9dcb80b970685c44459c357d736d",
+          "read_only": true
+        },
+        {
+          "name": "n8n-execute-workflow",
+          "schema_sha256": "3fb148bab7614f93a578884cf1a28178e1d59d76f832c4fcebc0ead3687dcde9",
+          "read_only": false
+        },
+        {
+          "name": "n8n-explore-node-resources",
+          "schema_sha256": "cd90904c752125cebe71c31b6c15e80239025b8fd4d127dc7c53f24ad5709649",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-agent",
+          "schema_sha256": "2a1aa4c452acc61600076ba7bc0531fa063581c1da6b9d59892c6298086d361c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-agent-builder-reference",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-data-table-rows",
+          "schema_sha256": "6e5539a9d877242eee305d6f223c4b8a378a2c5d5724bda5bdcc95d585522862",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-node-types",
+          "schema_sha256": "9a618407c1e5d1f715ac79c6d5cfaf1cd638173384b0f4a85476d0935968cd36",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-best-practices",
+          "schema_sha256": "3b19d2e9994cabaaaf38c8726376918d20b3d72685a553aa81a5711ff32683a9",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-details",
+          "schema_sha256": "11f0b4f10da97a8ef1ba33c8d284f86700d32cc7b05c104312817d96878e996c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-execution",
+          "schema_sha256": "8799c71c917e1709fe2ef08952e9e3367febbdd651e47ff8e7850c10815dc991",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-history",
+          "schema_sha256": "2defbdca4d0c0e3c742a54d1a092c987782895094afb7b339fdbd28fb626446c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-sdk-reference",
+          "schema_sha256": "9cf6fffea6a78e1c0f4bc01d87891af0292dd1f3b8a17481e9ff9c2915c3bcaa",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-version",
+          "schema_sha256": "8a0a3da1fdbd9f4ca44f39836d6dfb38f38f27e5b960c6e572f602ec3bdc8a98",
+          "read_only": true
+        },
+        {
+          "name": "n8n-get-workflow-versions-diff",
+          "schema_sha256": "f953a0e74601fafbcabae820ccd604afa1626261a8ac22fb025d6926bbe3ed32",
+          "read_only": true
+        },
+        {
+          "name": "n8n-list-agent-versions",
+          "schema_sha256": "b3690c883d9703a97d6bfc407a7994c768bf6820a3602a5fe727e0750d9ee61c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-list-credentials",
+          "schema_sha256": "08eac2fa31038e7268c8aadc18b943526895be076ee18bb9533509acf3abf75c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-list-n8n-connect-services",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "n8n-list-workflow-tags",
+          "schema_sha256": "61517ddd49384c558ef883988edb1a89abab059797886d7586b7bb2f7ab2cfcb",
+          "read_only": true
+        },
+        {
+          "name": "n8n-move-workflows-to-folder",
+          "schema_sha256": "569cd851dbca814bf0b631f6f9a6ad41b049816956b77fe03223eae8f60a0314",
+          "read_only": false
+        },
+        {
+          "name": "n8n-mutate-agent",
+          "schema_sha256": "23e8e145353e19e21a422a78b5bf2a4f6bea39e5e2bcbf7dcb119c98f095372a",
+          "read_only": false
+        },
+        {
+          "name": "n8n-prepare-workflow-pin-data",
+          "schema_sha256": "1e6de72cc194ecf4730778e524435014436d9b835fdd15c7ba2e8ef017cef951",
+          "read_only": true
+        },
+        {
+          "name": "n8n-publish-agent",
+          "schema_sha256": "f4e7e6661bee3ea95c28a0ed3417e6530956fcf72b729e47cdbbbef086db62a4",
+          "read_only": false
+        },
+        {
+          "name": "n8n-publish-workflow",
+          "schema_sha256": "0df0eb8d4d0c0940bde97d3e2e3af5f9a184ed492dd98a23581bc72c8a17dba4",
+          "read_only": false
+        },
+        {
+          "name": "n8n-rename-data-table",
+          "schema_sha256": "4b1bec743d9050f007bfcbf955b3c2dbd00df9e84e4cdc6164ffc541fa8bfed9",
+          "read_only": false
+        },
+        {
+          "name": "n8n-rename-data-table-column",
+          "schema_sha256": "ae60ef398c875286189dc6bf6148fb68f82456241e0c98ed2c1d0b0353c88245",
+          "read_only": false
+        },
+        {
+          "name": "n8n-restore-workflow-version",
+          "schema_sha256": "9d16fcc20bdb09c8bf8b8afe73c158077fbc794888bb4b16092c4297df7db6eb",
+          "read_only": false
+        },
+        {
+          "name": "n8n-revert-agent",
+          "schema_sha256": "127c8d49632472418ce670b66388104b6a53661ee9e81d242de2f3fea14f1cd4",
+          "read_only": false
+        },
+        {
+          "name": "n8n-search-agents",
+          "schema_sha256": "9190f5b471bb8d17cb3cc24687e8ed748cd399075c1667bd6037a2df4b62b4a6",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-data-tables",
+          "schema_sha256": "e7abe3031f2ff6e77a6d2c5ff51a39d9708713eb3f9c33b28a4962f7a8b2f93d",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-folders",
+          "schema_sha256": "a2089febca80183fc4061b6b165e1733da618a2ef370c2b3986a6a6e10251936",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-nodes",
+          "schema_sha256": "0ec9883c95e422cad329fe96268a0770ea325fe5ff2904352e35f691a41d0083",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-projects",
+          "schema_sha256": "6dc14e277c94ce9d93b35e69b496ef4ae7aa0da41f4cf76de1e11ba14667fd3c",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-workflow-executions",
+          "schema_sha256": "c4916d1c5aef0e27829b1c63ed90535c9e536e12b16f718ca8109b4abd0c21ca",
+          "read_only": true
+        },
+        {
+          "name": "n8n-search-workflows",
+          "schema_sha256": "dd06a3fbb314580526c13a55a4cd4de659dc109788a6cccd5feb43626028befb",
+          "read_only": true
+        },
+        {
+          "name": "n8n-test-workflow",
+          "schema_sha256": "40811f4cf59e037d138e3083c74c66dfaf16e87c0b536aeae999094e9ee058c3",
+          "read_only": false
+        },
+        {
+          "name": "n8n-unpublish-agent",
+          "schema_sha256": "07ef368d316a52c495198ac6c4ff116f1ee0736c3412352e80898f4757c08bae",
+          "read_only": false
+        },
+        {
+          "name": "n8n-unpublish-workflow",
+          "schema_sha256": "cc4142a9a5e7c283600ea6f34b6da198d618a2e05de7173f013986ad895a8a1a",
+          "read_only": false
+        },
+        {
+          "name": "n8n-update-agent-integration",
+          "schema_sha256": "e5b3bee666459e058cb55951c5f3ae696f3c43842d875d45fd7c32af0068b33c",
+          "read_only": false
+        },
+        {
+          "name": "n8n-update-folder",
+          "schema_sha256": "3744bae49fc020fe90f0a773d78b64d3336292971cfb9b3dc8b6be494aa1bb49",
+          "read_only": false
+        },
+        {
+          "name": "n8n-update-workflow",
+          "schema_sha256": "50528d1b14b10ccd6006178a4c4936518816052df2f42b63d88875da27b66b34",
+          "read_only": false
+        },
+        {
+          "name": "n8n-validate-agent",
+          "schema_sha256": "07ef368d316a52c495198ac6c4ff116f1ee0736c3412352e80898f4757c08bae",
+          "read_only": true
+        },
+        {
+          "name": "n8n-validate-node-config",
+          "schema_sha256": "a0e3f840e39f5e879efd96fe4abc2a1a4e52df614e8b4913ffc616388db8580e",
+          "read_only": true
+        },
+        {
+          "name": "n8n-validate-workflow",
+          "schema_sha256": "b3ef50e903be984d27c41283b81327cb16d0fe953c745fcfc9741f20f1aa0803",
+          "read_only": true
+        },
+        {
+          "name": "n8n-verify-agent-mcp-server",
+          "schema_sha256": "361b2960e7bf8c4e9a82d38dec911dc39a676e792cbf89ed8da488e8eaaa1a0d",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "n8n-search-workflows",
+        "passed": true,
+        "response_sha256": "34e8f26c6a5a2918af38f3b0453b138c5729178a321af89d3682410232ce69c0",
+        "backend_ok": null
+      }
+    },
+    {
+      "domain": "docstore",
+      "path": "/docstore/mcp",
+      "errors": [],
+      "upfront_tools": 64,
+      "upfront_schema_characters": 58200,
+      "discoverable_tools": 59,
+      "names": [
+        "coco-docstore-search",
+        "docstore-adr",
+        "docstore-approve-revision",
+        "docstore-attribution-verify",
+        "docstore-cancel-run",
+        "docstore-capabilities",
+        "docstore-capture-revision",
+        "docstore-cdc-runs",
+        "docstore-compact",
+        "docstore-context-pack",
+        "docstore-diagnostics",
+        "docstore-flags",
+        "docstore-get",
+        "docstore-graph",
+        "docstore-graph-entity-upsert",
+        "docstore-graph-path",
+        "docstore-graph-query",
+        "docstore-graph-query-preview",
+        "docstore-graph-relate",
+        "docstore-graph-schema",
+        "docstore-handoff-write",
+        "docstore-health",
+        "docstore-index-execute",
+        "docstore-index-full",
+        "docstore-index-plan",
+        "docstore-index-selected",
+        "docstore-knowledge-graph",
+        "docstore-memory-recall",
+        "docstore-memory-remember",
+        "docstore-pipeline-identity",
+        "docstore-project-source",
+        "docstore-project-sources",
+        "docstore-query",
+        "docstore-reconcile-packet",
+        "docstore-reconcile-query",
+        "docstore-reconcile-repair",
+        "docstore-reconcile-validate",
+        "docstore-related-updates",
+        "docstore-retraction-plan",
+        "docstore-revision-state",
+        "docstore-run-cancel",
+        "docstore-run-current",
+        "docstore-run-get",
+        "docstore-run-list",
+        "docstore-run-status",
+        "docstore-search",
+        "docstore-selected-update-plan",
+        "docstore-set-flags",
+        "docstore-source-apply",
+        "docstore-source-plan",
+        "docstore-source-read",
+        "docstore-stats",
+        "docstore-surrealist",
+        "docstore-surrealql-read",
+        "docstore-upgrade-apply",
+        "docstore-upgrade-plan",
+        "docstore-upgrade-status",
+        "docstore-upgrade-verify",
+        "docstore-verify-index"
+      ],
+      "vip_native_list_coverage": true,
+      "inspected": [
+        {
+          "name": "coco-docstore-search",
+          "schema_sha256": "360add52116535560b93dd6a5e469e2d0750d7309167f0a1d2d76fd8c634472f",
+          "read_only": true
+        },
+        {
+          "name": "docstore-adr",
+          "schema_sha256": "4c8c08073952f4c50d3daadc7581943f11fa19cd69f09df2c89b31d4215eafd2",
+          "read_only": false
+        },
+        {
+          "name": "docstore-approve-revision",
+          "schema_sha256": "d85a386e0e26c3d1aec9415c3f34ff6f4ec1da4999e06bf5cdc8054d0a4f287c",
+          "read_only": false
+        },
+        {
+          "name": "docstore-attribution-verify",
+          "schema_sha256": "c45347014c53e711e260a5ba193f3b95c81d7687a899f2dd1ebd209ad716383e",
+          "read_only": true
+        },
+        {
+          "name": "docstore-cancel-run",
+          "schema_sha256": "f33353ec279b543cfdcb41428c2e51d6dedb11a92c8d585f0c0a255877d04772",
+          "read_only": false
+        },
+        {
+          "name": "docstore-capabilities",
+          "schema_sha256": "cb7bb38c9cec55590d934417fc8432ee4365f19bc3d9ad3a780ce088fc605570",
+          "read_only": true
+        },
+        {
+          "name": "docstore-capture-revision",
+          "schema_sha256": "deeb617eab82f93e44cae30f5c5132a902debea75c64ae7a2765fab01cceaedf",
+          "read_only": false
+        },
+        {
+          "name": "docstore-cdc-runs",
+          "schema_sha256": "6ae2a24f014b3835f5e9b01cb80ed6a75c9caf9f5062c1aa44f8291fe3918510",
+          "read_only": true
+        },
+        {
+          "name": "docstore-compact",
+          "schema_sha256": "25612b2943a8cdb3a49dd27bdcad064bde9aec9bd8cee212cccb610fa5cb3ecf",
+          "read_only": true
+        },
+        {
+          "name": "docstore-context-pack",
+          "schema_sha256": "9a8e785a61e0b08a4bdd6277279100ab3a95c053d85b25ff5094d835f465a0ae",
+          "read_only": true
+        },
+        {
+          "name": "docstore-diagnostics",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-flags",
+          "schema_sha256": "bd1a7bf6b36748e8c6c62bf88d98dd7f36fe953dab5547622aaef9b748908bdd",
+          "read_only": true
+        },
+        {
+          "name": "docstore-get",
+          "schema_sha256": "9ff3ee43b110dfd4590c0174ccf9146e9cb3e38fa9a4bf49ba5904c7a292d352",
+          "read_only": true
+        },
+        {
+          "name": "docstore-graph",
+          "schema_sha256": "9ff3ee43b110dfd4590c0174ccf9146e9cb3e38fa9a4bf49ba5904c7a292d352",
+          "read_only": true
+        },
+        {
+          "name": "docstore-graph-entity-upsert",
+          "schema_sha256": "18d8d1ef20734744cf3de79de74cc37c8d7f98900152cc9ca1aba36b3a630671",
+          "read_only": false
+        },
+        {
+          "name": "docstore-graph-path",
+          "schema_sha256": "1a83507560cf04b464b8d38bec0ae7c2c76e4eabfe77779408cbaf539a8d5306",
+          "read_only": true
+        },
+        {
+          "name": "docstore-graph-query",
+          "schema_sha256": "bd4cd882b67a3c5b72254d3cacb993867a7b823eb3c9acc7bb47f4ca27566fc8",
+          "read_only": true
+        },
+        {
+          "name": "docstore-graph-query-preview",
+          "schema_sha256": "bd4cd882b67a3c5b72254d3cacb993867a7b823eb3c9acc7bb47f4ca27566fc8",
+          "read_only": true
+        },
+        {
+          "name": "docstore-graph-relate",
+          "schema_sha256": "2808419805db3c30fabb720dc399d9175a74769d96696074deb75e026ed073be",
+          "read_only": false
+        },
+        {
+          "name": "docstore-graph-schema",
+          "schema_sha256": "c45347014c53e711e260a5ba193f3b95c81d7687a899f2dd1ebd209ad716383e",
+          "read_only": true
+        },
+        {
+          "name": "docstore-handoff-write",
+          "schema_sha256": "83aabdc17584488a2164a8e9b210060b68ac7c7b0db6597fd5c128bffb5f4cda",
+          "read_only": false
+        },
+        {
+          "name": "docstore-health",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-index-execute",
+          "schema_sha256": "6b13f20dc72d7edfec49ddec8b359be98c707dbfd22e62e693a933e65a11b7b7",
+          "read_only": false
+        },
+        {
+          "name": "docstore-index-full",
+          "schema_sha256": "8b106e4af977eaadc52e68a9071616807eebc39e7cf7411b0cc2cf445dbe5adb",
+          "read_only": false
+        },
+        {
+          "name": "docstore-index-plan",
+          "schema_sha256": "04870a6ecb6dafb144860426f86e8ce617fa460ed9224f77951f238c17b633ed",
+          "read_only": true
+        },
+        {
+          "name": "docstore-index-selected",
+          "schema_sha256": "ac2ecd2ff7c6cde4a86137912822c7885cd36625df26320610c8c6a707ea4ab2",
+          "read_only": false
+        },
+        {
+          "name": "docstore-knowledge-graph",
+          "schema_sha256": "249502f5a6553a3ae32ab71104503c078ddf74afee17c84e903f2bce3945caef",
+          "read_only": true
+        },
+        {
+          "name": "docstore-memory-recall",
+          "schema_sha256": "0d3b30ef2080e22342be5647ddc4f6b6d269a90c15096f57b74a8e4a2844dab1",
+          "read_only": true
+        },
+        {
+          "name": "docstore-memory-remember",
+          "schema_sha256": "43006a7af49fe244b7b88c292d63ee82da6b7519fb3a83767e9181730def6227",
+          "read_only": false
+        },
+        {
+          "name": "docstore-pipeline-identity",
+          "schema_sha256": "c45347014c53e711e260a5ba193f3b95c81d7687a899f2dd1ebd209ad716383e",
+          "read_only": true
+        },
+        {
+          "name": "docstore-project-source",
+          "schema_sha256": "bf7f9192978f1785b0939d890a89c3b562db9125d34cb44f988d990e2bbc509c",
+          "read_only": true
+        },
+        {
+          "name": "docstore-project-sources",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-query",
+          "schema_sha256": "9c5bf1f3d5a342927cc7056408684bc5b63f566b3135f19916e316f6a071f704",
+          "read_only": false
+        },
+        {
+          "name": "docstore-reconcile-packet",
+          "schema_sha256": "a2ff37f45c3a4a61355a9d16c77da72e951795a1e43e437cb45396201f0ccf5f",
+          "read_only": false
+        },
+        {
+          "name": "docstore-reconcile-query",
+          "schema_sha256": "a2ff37f45c3a4a61355a9d16c77da72e951795a1e43e437cb45396201f0ccf5f",
+          "read_only": true
+        },
+        {
+          "name": "docstore-reconcile-repair",
+          "schema_sha256": "a2ff37f45c3a4a61355a9d16c77da72e951795a1e43e437cb45396201f0ccf5f",
+          "read_only": false
+        },
+        {
+          "name": "docstore-reconcile-validate",
+          "schema_sha256": "a2ff37f45c3a4a61355a9d16c77da72e951795a1e43e437cb45396201f0ccf5f",
+          "read_only": true
+        },
+        {
+          "name": "docstore-related-updates",
+          "schema_sha256": "d63015471346e2f72f96ef04ffe7a1518332184e16962c9a2be11bbec088e633",
+          "read_only": true
+        },
+        {
+          "name": "docstore-retraction-plan",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-revision-state",
+          "schema_sha256": "19a2c174926b20189a0c641edbab862b12357774a019eb658bf84cf847fef255",
+          "read_only": true
+        },
+        {
+          "name": "docstore-run-cancel",
+          "schema_sha256": "f33353ec279b543cfdcb41428c2e51d6dedb11a92c8d585f0c0a255877d04772",
+          "read_only": false
+        },
+        {
+          "name": "docstore-run-current",
+          "schema_sha256": "c45347014c53e711e260a5ba193f3b95c81d7687a899f2dd1ebd209ad716383e",
+          "read_only": true
+        },
+        {
+          "name": "docstore-run-get",
+          "schema_sha256": "f33353ec279b543cfdcb41428c2e51d6dedb11a92c8d585f0c0a255877d04772",
+          "read_only": true
+        },
+        {
+          "name": "docstore-run-list",
+          "schema_sha256": "eb4f3bb5c17c9dd71b60ab2ed97de428c2a7b88b476050b9eeea9a5d0e423cf2",
+          "read_only": true
+        },
+        {
+          "name": "docstore-run-status",
+          "schema_sha256": "bf93260b8a9ac5360cc4da6569c72a0677fced046c635f5360cbe66fb3214daa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-search",
+          "schema_sha256": "360add52116535560b93dd6a5e469e2d0750d7309167f0a1d2d76fd8c634472f",
+          "read_only": true
+        },
+        {
+          "name": "docstore-selected-update-plan",
+          "schema_sha256": "4d0a831c0669507da0f3c7d6b0d82c268dbc0d6556122dfa8f225f6677db0346",
+          "read_only": true
+        },
+        {
+          "name": "docstore-set-flags",
+          "schema_sha256": "a0550477cf93edc885331ce434447de49b25ccd69959f6987e1d87ec4a1515f4",
+          "read_only": false
+        },
+        {
+          "name": "docstore-source-apply",
+          "schema_sha256": "4fecdfd54a629229917d05eee072b44e480b286e0a3b3d291d911ca08b745d7d",
+          "read_only": false
+        },
+        {
+          "name": "docstore-source-plan",
+          "schema_sha256": "1217d6a835d7f731bb9bbbb5fb0d2936653081e9b7bb3c73ba23892fd5b7b0f6",
+          "read_only": true
+        },
+        {
+          "name": "docstore-source-read",
+          "schema_sha256": "c51424483c1cad8cb9b71b7bd4f7b9a5a05aa90b0c0ef81cf3f43fe5d919ec04",
+          "read_only": true
+        },
+        {
+          "name": "docstore-stats",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-surrealist",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-surrealql-read",
+          "schema_sha256": "10798ac8d2df2a3150d204e10be2e4fb12cc89650fb68e3a6d3b4b38e1914e26",
+          "read_only": true
+        },
+        {
+          "name": "docstore-upgrade-apply",
+          "schema_sha256": "2f6be4814752898d2965e65495785f2150d2787ed1608b4fc8f3f8ba98c0f75c",
+          "read_only": false
+        },
+        {
+          "name": "docstore-upgrade-plan",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-upgrade-status",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-upgrade-verify",
+          "schema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+          "read_only": true
+        },
+        {
+          "name": "docstore-verify-index",
+          "schema_sha256": "04870a6ecb6dafb144860426f86e8ce617fa460ed9224f77951f238c17b633ed",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "docstore-health",
+        "passed": true,
+        "response_sha256": "3afa435a49b0dae92419796e5f6f7548531fcf2e9a6f83570aff11c79dcac4c2",
+        "backend_ok": true
+      }
+    },
+    {
+      "domain": "think",
+      "path": "/think/mcp",
+      "errors": [],
+      "upfront_tools": 5,
+      "upfront_schema_characters": 2540,
+      "discoverable_tools": 101,
+      "names": [
+        "think--anchoring",
+        "think--availability-heuristic",
+        "think--calibration",
+        "think--causal-loop-diagrams",
+        "think--chestertons-fence",
+        "think--compound-interest",
+        "think--confirmation-bias",
+        "think--current-reality-tree",
+        "think--debias",
+        "think--decide",
+        "think--diagnose",
+        "think--dunning-kruger-effect",
+        "think--eisenhower-matrix",
+        "think--fault-tree-analysis",
+        "think--fishbone-diagram",
+        "think--forecast",
+        "think--fundamental-attribution-error",
+        "think--good-strategy-bad-strategy",
+        "think--goodharts-law",
+        "think--graph-thinking",
+        "think--halo-effect",
+        "think--hanlons-razor",
+        "think--hindsight-bias",
+        "think--hitchens-razor",
+        "think--humes-guillotine",
+        "think--incentives",
+        "think--incentives-model",
+        "think--mechanism-design",
+        "think--monte-carlo-simulation",
+        "think--nash-equilibrium",
+        "think--outside-view-inside-view",
+        "think--pest-analysis",
+        "think--pest-analysis-critical",
+        "think--pest-analysis-execute",
+        "think--pest-analysis-strategy",
+        "think--pest-analysis-synthesis",
+        "think--playing-to-win",
+        "think--poppers-falsifiability",
+        "think--porters-five-forces",
+        "think--principal-agent-problem",
+        "think--prisoners-dilemma",
+        "think--reason",
+        "think--reflex",
+        "think--rice-prioritization",
+        "think--sagan-standard",
+        "think--schelling-fence",
+        "think--sensitivity-analysis",
+        "think--strategy",
+        "think--sunk-cost-fallacy",
+        "think--superforecasting",
+        "think--systems",
+        "think--tetlocks-10-commandments",
+        "think--thinking-archetypes",
+        "think--thinking-bayesian",
+        "think--thinking-bounded-rationality",
+        "think--thinking-circle-of-competence",
+        "think--thinking-cynefin",
+        "think--thinking-debiasing",
+        "think--thinking-dual-process",
+        "think--thinking-effectuation",
+        "think--thinking-feedback-loops",
+        "think--thinking-fermi-estimation",
+        "think--thinking-first-principles",
+        "think--thinking-five-whys-plus",
+        "think--thinking-in-bets",
+        "think--thinking-inversion",
+        "think--thinking-jobs-to-be-done",
+        "think--thinking-kepner-tregoe",
+        "think--thinking-leverage-points",
+        "think--thinking-lindy-effect",
+        "think--thinking-map-territory",
+        "think--thinking-margin-of-safety",
+        "think--thinking-model-router",
+        "think--thinking-occams-razor",
+        "think--thinking-ooda",
+        "think--thinking-opportunity-cost",
+        "think--thinking-pre-mortem",
+        "think--thinking-probabilistic",
+        "think--thinking-red-team",
+        "think--thinking-regret-minimization",
+        "think--thinking-reversibility",
+        "think--thinking-scientific-method",
+        "think--thinking-second-order",
+        "think--thinking-socratic",
+        "think--thinking-steel-manning",
+        "think--thinking-systems",
+        "think--thinking-theory-of-constraints",
+        "think--thinking-thought-experiment",
+        "think--thinking-triz",
+        "think--thinking-via-negativa",
+        "think--three-horizons-framework",
+        "think--time-value-of-money",
+        "think--tit-for-tat",
+        "think--wisdom-of-crowds-aggregation",
+        "think--workflow-debias",
+        "think--workflow-debug",
+        "think--workflow-decide",
+        "think--workflow-evaluate",
+        "think--workflow-plan",
+        "think--workflow-verify-claim",
+        "think--workflows"
+      ],
+      "vip_native_list_coverage": null,
+      "inspected": [
+        {
+          "name": "think--anchoring",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--availability-heuristic",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--calibration",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--causal-loop-diagrams",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--chestertons-fence",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--compound-interest",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--confirmation-bias",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--current-reality-tree",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--debias",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--decide",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--diagnose",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--dunning-kruger-effect",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--eisenhower-matrix",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--fault-tree-analysis",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--fishbone-diagram",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--forecast",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--fundamental-attribution-error",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--good-strategy-bad-strategy",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--goodharts-law",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--graph-thinking",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--halo-effect",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--hanlons-razor",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--hindsight-bias",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--hitchens-razor",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--humes-guillotine",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--incentives",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--incentives-model",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--mechanism-design",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--monte-carlo-simulation",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--nash-equilibrium",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--outside-view-inside-view",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--pest-analysis",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--pest-analysis-critical",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--pest-analysis-execute",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--pest-analysis-strategy",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--pest-analysis-synthesis",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--playing-to-win",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--poppers-falsifiability",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--porters-five-forces",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--principal-agent-problem",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--prisoners-dilemma",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--reason",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--reflex",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--rice-prioritization",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--sagan-standard",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--schelling-fence",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--sensitivity-analysis",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--strategy",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--sunk-cost-fallacy",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--superforecasting",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--systems",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--tetlocks-10-commandments",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-archetypes",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-bayesian",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-bounded-rationality",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-circle-of-competence",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-cynefin",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-debiasing",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-dual-process",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-effectuation",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-feedback-loops",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-fermi-estimation",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-first-principles",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-five-whys-plus",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-in-bets",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-inversion",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-jobs-to-be-done",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-kepner-tregoe",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-leverage-points",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-lindy-effect",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-map-territory",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-margin-of-safety",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-model-router",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-occams-razor",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-ooda",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-opportunity-cost",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-pre-mortem",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-probabilistic",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-red-team",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-regret-minimization",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-reversibility",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-scientific-method",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-second-order",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-socratic",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-steel-manning",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-systems",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-theory-of-constraints",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-thought-experiment",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-triz",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--thinking-via-negativa",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--three-horizons-framework",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--time-value-of-money",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--tit-for-tat",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--wisdom-of-crowds-aggregation",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-debias",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-debug",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-decide",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-evaluate",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-plan",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflow-verify-claim",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        },
+        {
+          "name": "think--workflows",
+          "schema_sha256": "d794ec09bb67769783abbe02049e09a6c99121a45b1c9f782cc81ec1b96a69e5",
+          "read_only": true
+        }
+      ],
+      "registry_schema_mismatches": [],
+      "read_probe": {
+        "name": "think--thinking-first-principles",
+        "passed": true,
+        "response_sha256": "6871bb7e3e075bdc8e9a96e3c8e670673dcc7beabb926d4daa698ebaa1761eae",
+        "backend_ok": null
+      }
+    }
+  ],
+  "mutations_executed": false,
+  "interactive_client_signins_verified": false,
+  "fallback_tools": 130,
+  "fallback_exact_original_names": true,
+  "unique_focused_catalog": 346,
+  "original_without_focused_replacement": [],
+  "root_helpers": 6,
+  "finished_at_utc": "2026-10-21T11:25:33.893759+00:00"
+}
