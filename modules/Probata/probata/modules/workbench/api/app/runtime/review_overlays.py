@@ -20,6 +20,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
+from app.runtime.bulk_review import router as bulk_review_router
 from app.runtime.operating_mode import OperatingMode
 from app.service.context_review import read_context_review, write_context_review, write_foreshadowing
 from app.service.proffer import ProfferError
@@ -29,6 +30,9 @@ from app.types.proffer import ProfferDecisionActor
 from app.types.source_metadata import MetadataCorrectionReceipt, MetadataCorrectionRequest, MetadataScreenResponse
 
 router = APIRouter(prefix="/api/proffer", tags=["proffer"])
+
+# U10 composes its own routes here; native writer integration remains independent.
+router.include_router(bulk_review_router)
 
 PreviewHandle = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{32,128}$")]
 MessageID = Annotated[
