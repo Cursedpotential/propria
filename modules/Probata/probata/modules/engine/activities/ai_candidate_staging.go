@@ -55,6 +55,7 @@ type AICandidateStageResult struct {
 	HeldUnclassified int                  `json:"held_unclassified"`
 	HeldManifest     int                  `json:"held_manifest"`
 	HeldDuplicate    int                  `json:"held_duplicate"`
+	HeldExternal     int                  `json:"held_external,omitempty"`
 }
 
 // AICandidateStagingActivities binds a server-owned derived root and pending-only review store.

@@ -22,11 +22,13 @@ const maxBytes = 32 << 20
 // Inputs: native producer source identity. Outputs: typed metadata. Effects: none.
 // Pick for equality checks against context.source registration, not as a custody object.
 type Identity struct {
-	SourceRef         string  `json:"source_ref"`
-	ProviderVersionID *string `json:"provider_version_id"`
-	PackageRef        *string `json:"package_ref"`
-	SourceFormat      string  `json:"source_format"`
-	SourceSHA256      string  `json:"source_sha256,omitempty"`
+	SourceRef                 string  `json:"source_ref"`
+	ProviderVersionID         *string `json:"provider_version_id"`
+	PackageRef                *string `json:"package_ref"`
+	SourceFormat              string  `json:"source_format"`
+	SourceSHA256              string  `json:"source_sha256,omitempty"`
+	SourceVersionID           string  `json:"source_version_id,omitempty"`
+	HistoricalSourceVersionID string  `json:"historical_source_version_id,omitempty"`
 }
 
 // Prepared identifies a copied exact original and its first-party source hash.

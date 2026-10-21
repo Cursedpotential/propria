@@ -62,6 +62,9 @@ func (a AICandidateStagingActivities) stageAIContextCandidateBundle(ctx context.
 	if prepared.Source.SourceRef != in.Source.SourceRef || !sameAIVersion(prepared.Source.ProviderVersionID, in.Source.VersionID) || (in.Source.SourceSHA256 != "" && in.Source.SourceSHA256 != prepared.OriginalSHA256) {
 		return AICandidateStageResult{}, errors.New("native context prepared original differs from registered source request")
 	}
+	if prepared.Source.SourceVersionID != "" && prepared.Source.SourceVersionID != in.Source.SourceVersionID {
+		return AICandidateStageResult{}, errors.New("native prepared registered version differs")
+	}
 	in.Source.SourceSHA256 = prepared.OriginalSHA256
 	in.Source.PreparedRef = in.PreparedRef
 	raw, candidatePath, err := aicontextsource.ReadFile(in.BundleRef, "candidates.json")
@@ -97,23 +100,23 @@ func (a AICandidateStagingActivities) stageAIContextCandidateBundle(ctx context.
 	if err := json.Unmarshal(raw, &bundle); err != nil {
 		return AICandidateStageResult{}, fmt.Errorf("native context candidates: %w", err)
 	}
-	if bundle.ContractVersion != "ai-context-v1" || bundle.Stage != "candidates" || bundle.PreparedRef != in.PreparedRef || bundle.Source.SourceRef != prepared.Source.SourceRef || !sameAIVersion(bundle.Source.ProviderVersionID, prepared.Source.ProviderVersionID) || !sameAIVersion(bundle.Source.PackageRef, prepared.Source.PackageRef) || bundle.Source.SourceFormat != prepared.Source.SourceFormat || bundle.Source.SourceSHA256 != prepared.Source.SourceSHA256 || len(bundle.Candidates) > 500 {
+	if bundle.ContractVersion != "ai-context-v1" || bundle.Stage != "candidates" || bundle.PreparedRef != in.PreparedRef || bundle.Source.SourceRef != prepared.Source.SourceRef || !sameAIVersion(bundle.Source.ProviderVersionID, prepared.Source.ProviderVersionID) || !sameAIVersion(bundle.Source.PackageRef, prepared.Source.PackageRef) || bundle.Source.SourceFormat != prepared.Source.SourceFormat || bundle.Source.SourceSHA256 != prepared.Source.SourceSHA256 || bundle.Source.SourceVersionID != prepared.Source.SourceVersionID || bundle.Source.HistoricalSourceVersionID != prepared.Source.HistoricalSourceVersionID || len(bundle.Candidates) > 500 {
 		return AICandidateStageResult{}, errors.New("native context candidate bundle does not match prepared source")
 	}
 	result := AICandidateStageResult{Source: &in.Source, BundleRef: in.BundleRef, BundleSHA256: bundleHash, Candidates: len(bundle.Candidates)}
 	rows := make([]service.AICandidate, 0, len(bundle.Candidates))
 	seen := map[[32]byte]bool{}
 	for _, item := range bundle.Candidates {
-		if item.Status != "unreviewed_context_candidate" || item.Confidence == nil || len(item.Occurrences) == 0 {
-			result.HeldUnclassified++
+		if (item.Kind != "entity" && item.Kind != "event") || (item.Kind == "event" && item.OccurredAt == nil) {
+			n := len(item.Occurrences)
+			if n == 0 {
+				n = 1
+			}
+			result.HeldExternal += n
 			continue
 		}
-		domain := "ai_chat_content"
-		if item.Kind == "strategy" || item.Kind == "history" {
-			domain = "ai_chat_account"
-		}
-		if item.Kind != "entity" && item.Kind != "event" && item.Kind != "fact" && item.Kind != "strategy" && item.Kind != "history" {
-			result.HeldUnclassified += len(item.Occurrences)
+		if item.Status != "unreviewed_context_candidate" || item.Confidence == nil || len(item.Occurrences) == 0 {
+			result.HeldUnclassified++
 			continue
 		}
 		for _, occ := range item.Occurrences {
@@ -126,8 +129,8 @@ func (a AICandidateStagingActivities) stageAIContextCandidateBundle(ctx context.
 			}
 			row := service.AICandidate{AISourcePin: in.Source, NativeJSONPointer: occ.NativeJSONPointer,
 				SourceSpan: service.AISourceSpan{Start: occ.Start, End: occ.End, SHA256: spanSHA}, SpanUnit: occ.Unit,
-				Kind: item.Kind, ReportedKind: item.Kind, ReviewDomain: domain, Name: item.Name, EntityType: item.EntityType, EventType: item.EventType,
-				Predicate: item.Predicate, Statement: item.Statement, EvidenceQuote: item.Quote, OccurredAt: item.OccurredAt, SourceAvailableFrom: occ.SourceAvailableFrom, Confidence: *item.Confidence}
+				Kind: item.Kind, ReportedKind: item.Kind, ReviewDomain: "ai_chat_content", Name: item.Name, EntityType: item.EntityType, EventType: item.EventType,
+				Predicate: item.Predicate, Statement: item.Statement, EvidenceQuote: item.Quote, EvidenceBundleRef: in.BundleRef, EvidenceBundleSHA256: bundleHash, OccurredAt: item.OccurredAt, SourceAvailableFrom: occ.SourceAvailableFrom, Confidence: *item.Confidence}
 			if err := service.ValidateAICandidate(row); err != nil {
 				result.HeldUnclassified++
 				continue

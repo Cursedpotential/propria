@@ -130,6 +130,10 @@ type WorkflowInput struct {
 	// ProviderVersionID and SourceKind retain native source identity before parsing.
 	ProviderVersionID string `json:"provider_version_id,omitempty"`
 	SourceKind        string `json:"source_kind,omitempty"`
+	// HistoricalSourceVersionID binds an explicit recovery to a verified immutable predecessor.
+	// Inputs: existing version UUID and optional original digest. Outputs: registration lineage only; no chat content.
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
 	// OperatingMode records explicit operating context in durable workflow history.
 	OperatingMode string
 	// RequestID is the client-supplied idempotency key. Callers are expected
@@ -155,6 +159,11 @@ type WorkflowInput struct {
 	// SourceContextRef points to the append-only, actor-bound operator
 	// assertion receipt. Metadata values never enter Temporal history.
 	SourceContextRef Ref
+	// Unit provenance refers to original package membership, independently of the nonmessaging PackageRef contract.
+	UnitRootRef        Ref    `json:",omitempty"`
+	UnitManifestRef    Ref    `json:",omitempty"`
+	UnitManifestSHA256 string `json:",omitempty"`
+	UnitMemberCount    int    `json:",omitempty"`
 	// The context-chunk fields enable the D-158 non-messaging context path.
 	// Empty fields preserve the established messaging path. The flat wire
 	// shape deliberately uses only Refs and bounded strings.

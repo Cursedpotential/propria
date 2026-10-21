@@ -41,21 +41,24 @@ type AISourceSpan struct {
 // Effects: none until StageAICandidates persists it. Choose fact for accounts without a known event time.
 type AICandidate struct {
 	AISourcePin
-	NativeJSONPointer   string       `json:"native_json_pointer"`
-	SourceSpan          AISourceSpan `json:"source_span"`
-	SpanUnit            string       `json:"span_unit"`
-	Kind                string       `json:"kind"`
-	ReportedKind        string       `json:"reported_kind"`
-	ReviewDomain        string       `json:"review_domain"`
-	Name                string       `json:"name,omitempty"`
-	EntityType          string       `json:"entity_type,omitempty"`
-	EventType           string       `json:"event_type,omitempty"`
-	Predicate           string       `json:"predicate,omitempty"`
-	Statement           string       `json:"statement,omitempty"`
-	EvidenceQuote       string       `json:"evidence_quote,omitempty"`
-	OccurredAt          *time.Time   `json:"occurred_at"`
-	SourceAvailableFrom *time.Time   `json:"source_available_from,omitempty"`
-	Confidence          float64      `json:"confidence"`
+	NativeJSONPointer string       `json:"native_json_pointer"`
+	SourceSpan        AISourceSpan `json:"source_span"`
+	SpanUnit          string       `json:"span_unit"`
+	Kind              string       `json:"kind"`
+	ReportedKind      string       `json:"reported_kind"`
+	ReviewDomain      string       `json:"review_domain"`
+	Name              string       `json:"name,omitempty"`
+	EntityType        string       `json:"entity_type,omitempty"`
+	EventType         string       `json:"event_type,omitempty"`
+	Predicate         string       `json:"predicate,omitempty"`
+	Statement         string       `json:"statement,omitempty"`
+	EvidenceQuote     string       `json:"evidence_quote,omitempty"`
+	// External evidence pins preserve quote verification without persisting literal native chat spans.
+	EvidenceBundleRef    string     `json:"evidence_bundle_ref,omitempty"`
+	EvidenceBundleSHA256 string     `json:"evidence_bundle_sha256,omitempty"`
+	OccurredAt           *time.Time `json:"occurred_at"`
+	SourceAvailableFrom  *time.Time `json:"source_available_from,omitempty"`
+	Confidence           float64    `json:"confidence"`
 }
 
 // AIReviewRow is the bounded row exposed to the owner for an explicit decision.
@@ -113,6 +116,9 @@ func ValidateAICandidate(c AICandidate) error {
 	}
 	if len(c.EvidenceQuote) == 0 || len(c.EvidenceQuote) > 1000 {
 		return errors.New("evidence_quote must be 1-1000 bytes")
+	}
+	if c.EvidenceBundleRef != "" && (len(c.EvidenceBundleRef) > 4096 || !strings.HasPrefix(c.EvidenceBundleRef, "file://") || strings.ContainsAny(c.EvidenceBundleRef, "\x00\r\n") || !isSHA256(c.EvidenceBundleSHA256)) {
+		return errors.New("external evidence requires a bounded local bundle reference and SHA256")
 	}
 	if math.IsNaN(c.Confidence) || math.IsInf(c.Confidence, 0) || c.Confidence < 0 || c.Confidence > 1 {
 		return errors.New("confidence must be between zero and one")

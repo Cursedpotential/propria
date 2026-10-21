@@ -27,6 +27,9 @@ func verifyAIContextSource(ctx context.Context, db DB, pin service.AISourcePin) 
 	if prepared.Source.SourceRef != pin.SourceRef || prepared.OriginalSHA256 != pin.SourceSHA256 || !sameVersionID(prepared.Source.ProviderVersionID, pin.VersionID) {
 		return "", service.ErrInvalid{Err: errors.New("native context prepared source pin differs")}
 	}
+	if prepared.Source.SourceVersionID != "" && prepared.Source.SourceVersionID != pin.SourceVersionID {
+		return "", service.ErrInvalid{Err: errors.New("native prepared registered version differs")}
+	}
 	var sourceRef, format, provider, metadataRef, packageRef, metadataFormat string
 	var noObject bool
 	var registrations int
@@ -57,6 +60,14 @@ ORDER BY metadata.generated_at DESC LIMIT 2`, pin.SourceVersionID, authoritative
 	if registrations != 1 || !noObject || sourceRef != pin.SourceRef || metadataRef != sourceRef || provider != expectedProvider || packageRef != expectedPackage || format != prepared.Source.SourceFormat || metadataFormat != format {
 		return "", service.ErrInvalid{Err: errors.New("native context source/version/format differs from registration")}
 	}
+	if prepared.Source.SourceVersionID != "" {
+		var lineageMatches bool
+		if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM context.source_metadata WHERE source_version_id=$1::uuid AND extractor_id='context-source-registration' AND COALESCE(metadata->>'historical_source_version_id','')=$2 AND COALESCE(metadata->>'source_sha256','')=$3)`, pin.SourceVersionID, prepared.Source.HistoricalSourceVersionID, prepared.Source.SourceSHA256).Scan(&lineageMatches); err != nil {
+			return "", err
+		} else if !lineageMatches {
+			return "", service.ErrInvalid{Err: errors.New("native prepared historical lineage differs from verified registration")}
+		}
+	}
 	switch format {
 	case sourceformat.ChatGPTMarkdown, sourceformat.ClaudeMarkdown, sourceformat.GeminiMarkdown, "chatgpt", "claude", sourceformat.ClaudeAIExportJSON, "chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json", "claude_conversations_json":
 	default:
@@ -76,6 +87,23 @@ func (s *EntityExtractionStore) verifyAIContextEvidence(ctx context.Context, pin
 	_, original, err := aicontextsource.ReadPrepared(pin.PreparedRef)
 	if err != nil {
 		return service.ErrInvalid{Err: err}
+	}
+	verifiedBundles := map[string]string{}
+	for _, candidate := range candidates {
+		if candidate.EvidenceBundleRef == "" || !aicontextsource.ValidDigest(candidate.EvidenceBundleSHA256) {
+			return service.ErrInvalid{Err: errors.New("native candidate lacks external evidence bundle")}
+		}
+		if prior, ok := verifiedBundles[candidate.EvidenceBundleRef]; ok {
+			if prior != candidate.EvidenceBundleSHA256 {
+				return service.ErrInvalid{Err: errors.New("native evidence bundle digest changes within batch")}
+			}
+			continue
+		}
+		raw, _, err := aicontextsource.ReadFile(candidate.EvidenceBundleRef, "candidates.json")
+		if err != nil || aicontextsource.Hash(raw) != candidate.EvidenceBundleSHA256 {
+			return service.ErrInvalid{Err: errors.New("native evidence bundle reference or digest differs")}
+		}
+		verifiedBundles[candidate.EvidenceBundleRef] = candidate.EvidenceBundleSHA256
 	}
 	var document any
 	switch format {

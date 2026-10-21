@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Cursedpotential/probata/engine/aicontextsource"
 	"github.com/Cursedpotential/probata/engine/caseidentity"
 	"github.com/Cursedpotential/probata/engine/extraction/entities"
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
@@ -118,6 +119,9 @@ func (s *EntityExtractionStore) StageAICandidates(ctx context.Context, previewHa
 	}
 	pin := candidates[0].AISourcePin
 	for _, candidate := range candidates {
+		if candidate.SourceRef != "" && ((candidate.Kind != "entity" && candidate.Kind != "event") || (candidate.Kind == "event" && candidate.OccurredAt == nil)) {
+			return nil, service.ErrInvalid{Err: errors.New("native PostgreSQL staging admits only extracted entities and dated events; other candidates remain external")}
+		}
 		if err := service.ValidateAICandidate(candidate); err != nil {
 			return nil, service.ErrInvalid{Err: err}
 		}
@@ -176,6 +180,10 @@ FROM working.extraction_run WHERE id=$1::uuid FOR UPDATE`, runID).Scan(&persiste
 	for _, candidate := range candidates {
 		originalKind := candidate.Kind
 		candidate = aiCandidateForStaging(candidate)
+		candidate, err = aiCandidateForPersistence(candidate)
+		if err != nil {
+			return nil, err
+		}
 		attrs := map[string]any{"candidate": candidate, "reported_kind": originalKind,
 			"source_raw_table": "context.source_version", "source_raw_id": pin.SourceVersionID,
 			"review_domain": candidate.ReviewDomain, "graph_promotion": "held", "projection_scope": "none"}
@@ -232,6 +240,26 @@ func sameVersionID(a, b *string) bool {
 		return a == nil && b == nil
 	}
 	return *a == *b
+}
+
+// aiCandidateForPersistence removes verified native chat excerpts while retaining typed derivatives and exact external evidence pins.
+// Inputs: already-validated and externally verified candidate. Outputs: PostgreSQL-safe projection or missing-reference refusal.
+// Effects: none; choose after quote verification and before attrs, fact columns and content digests are persisted.
+func aiCandidateForPersistence(candidate service.AICandidate) (service.AICandidate, error) {
+	if candidate.SourceRef != "" {
+		if candidate.EvidenceBundleRef == "" || !aicontextsource.ValidDigest(candidate.EvidenceBundleSHA256) {
+			return candidate, service.ErrInvalid{Err: errors.New("native candidate requires an external quote bundle and exact digest")}
+		}
+		candidate.EvidenceQuote = ""
+		if candidate.Kind == "entity" {
+			candidate.Statement, candidate.Predicate, candidate.EventType = "", "", ""
+			candidate.OccurredAt = nil
+		}
+		if candidate.Kind == "event" {
+			candidate.Name, candidate.EntityType, candidate.Predicate = "", "", ""
+		}
+	}
+	return candidate, nil
 }
 
 // sameAIRunDigest permits exact retry and rejects a reused run ID with a changed request.
@@ -529,6 +557,7 @@ func verifyAINativeClock(document any, format string, candidate service.AICandid
 // ListAICandidates reads retained-source proposal rows across the existing entity/event/fact review tables.
 // Inputs: source version UUID and result limit. Outputs: bounded pending and decided proposal views.
 // Effects: read-only. Choose for AI review, never normalized-message review.
+// Native quotes are hydrated only in this response from digest-verified external evidence; saved candidate digests remain unchanged.
 func (s *EntityExtractionStore) ListAICandidates(ctx context.Context, sourceVersionID, afterID string, limit int) ([]service.AIReviewRow, error) {
 	if limit < 1 || limit > 500 {
 		limit = 500
@@ -543,9 +572,14 @@ func (s *EntityExtractionStore) ListAICandidates(ctx context.Context, sourceVers
 	}
 	defer rows.Close()
 	out := make([]service.AIReviewRow, 0)
+	evidence := newNativeCandidateReadPage()
 	for rows.Next() {
 		var row service.AIReviewRow
 		if err := rows.Scan(&row.ID, &row.Kind, &row.ReportedKind, &row.ReviewDomain, &row.ReviewState, &row.ContentSHA256, &row.DecisionID, &row.Candidate, &row.ReviewDecision); err != nil {
+			return nil, err
+		}
+		row, err = evidence.hydrate(sourceVersionID, row)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, row)

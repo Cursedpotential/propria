@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/activities"
+	"github.com/Cursedpotential/probata/engine/aicontextsource"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -37,16 +38,18 @@ func NewContextSourceRegistrationStore(db DB) (*ContextSourceRegistrationStore, 
 }
 
 type contextRegistrationMetadata struct {
-	RequestID         string `json:"request_id"`
-	WorkflowID        string `json:"workflow_id"`
-	SourceRef         string `json:"source_ref"`
-	ProviderVersionID string `json:"provider_version_id"`
-	PackageRef        string `json:"package_ref"`
-	SourceKind        string `json:"source_kind"`
-	DeclaredFormat    string `json:"declared_format"`
-	MatterID          string `json:"matter_id"`
-	CourtCaseID       string `json:"court_case_id"`
-	ClockBasis        string `json:"clock_basis"`
+	RequestID                 string `json:"request_id"`
+	WorkflowID                string `json:"workflow_id"`
+	SourceRef                 string `json:"source_ref"`
+	ProviderVersionID         string `json:"provider_version_id"`
+	PackageRef                string `json:"package_ref"`
+	SourceKind                string `json:"source_kind"`
+	DeclaredFormat            string `json:"declared_format"`
+	MatterID                  string `json:"matter_id"`
+	CourtCaseID               string `json:"court_case_id"`
+	ClockBasis                string `json:"clock_basis"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
 }
 
 // RegisterContextSource creates or recovers one source version, success receipt and native coordinates.
@@ -67,7 +70,8 @@ func (s *ContextSourceRegistrationStore) RegisterContextSource(ctx context.Conte
 		ProviderVersionID: req.ProviderVersionID, PackageRef: req.PackageRef,
 		SourceKind: req.SourceKind, DeclaredFormat: req.DeclaredFormat,
 		MatterID: req.MatterID, CourtCaseID: req.CourtCaseID,
-		ClockBasis: "technical_registration_only_not_owner_knowledge",
+		ClockBasis:                "technical_registration_only_not_owner_knowledge",
+		HistoricalSourceVersionID: req.HistoricalSourceVersionID, SourceSHA256: req.SourceSHA256,
 	})
 	if err != nil {
 		return activities.ContextSourceRegistrationResult{}, fmt.Errorf("encode context registration metadata: %w", err)
@@ -84,6 +88,9 @@ func (s *ContextSourceRegistrationStore) RegisterContextSource(ctx context.Conte
 			_ = tx.Rollback(cleanupCtx)
 		}
 	}()
+	if err := verifyHistoricalContextSource(ctx, tx, req); err != nil {
+		return activities.ContextSourceRegistrationResult{}, err
+	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO context.source (source_key, provenance_class)
 		VALUES ($1, 'unknown') ON CONFLICT (source_key) DO NOTHING`, req.SourceRef); err != nil {
@@ -154,7 +161,7 @@ func (s *ContextSourceRegistrationStore) RegisterContextSource(ctx context.Conte
 			return activities.ContextSourceRegistrationResult{}, fmt.Errorf("commit recovered context registration: %w", err)
 		}
 		committed = true
-		return activities.ContextSourceRegistrationResult{SourceVersionRef: string(resultRef), ReceiptRef: string(receiptRef), Status: "registered"}, nil
+		return activities.ContextSourceRegistrationResult{SourceVersionRef: string(resultRef), ReceiptRef: string(receiptRef), Status: "registered", HistoricalSourceVersionID: req.HistoricalSourceVersionID, SourceSHA256: req.SourceSHA256}, nil
 	}
 	receiptID, err := insertSuccessReceipt(ctx, tx, executionID, 1, "source_version", versionID.String(), now)
 	if err != nil {
@@ -172,13 +179,21 @@ func (s *ContextSourceRegistrationStore) RegisterContextSource(ctx context.Conte
 		return activities.ContextSourceRegistrationResult{}, fmt.Errorf("commit context source registration: %w", err)
 	}
 	committed = true
-	return activities.ContextSourceRegistrationResult{SourceVersionRef: versionID.String(), ReceiptRef: receiptID.String(), Status: "registered"}, nil
+	return activities.ContextSourceRegistrationResult{SourceVersionRef: versionID.String(), ReceiptRef: receiptID.String(), Status: "registered", HistoricalSourceVersionID: req.HistoricalSourceVersionID, SourceSHA256: req.SourceSHA256}, nil
 }
 
 // normalizeContextRegistration checks pointer and metadata bounds without parsing source bytes.
 // Inputs: existing contract values. Output: validated value or error. Effects: none.
 // Choose at this adapter boundary rather than reading or changing source content.
 func normalizeContextRegistration(req activities.ContextSourceRegistrationRequest) (activities.ContextSourceRegistrationRequest, error) {
+	if req.HistoricalSourceVersionID != "" {
+		if _, err := uuid.Parse(req.HistoricalSourceVersionID); err != nil || !aicontextsource.ValidDigest(req.SourceSHA256) {
+			return req, errors.New("historical context lineage requires version UUID and original SHA256")
+		}
+	}
+	if req.SourceSHA256 != "" && !aicontextsource.ValidDigest(req.SourceSHA256) {
+		return req, errors.New("context source SHA256 is invalid")
+	}
 	for name, value := range map[string]string{
 		"request_id": req.RequestID, "workflow_id": req.WorkflowID,
 		"source_ref": req.SourceRef,

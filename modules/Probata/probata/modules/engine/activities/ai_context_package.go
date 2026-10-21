@@ -38,10 +38,13 @@ type AIContextPackageActivities struct {
 }
 
 type aiContextPackageSource struct {
-	SourceRef         string `json:"source_ref"`
-	ProviderVersionID string `json:"provider_version_id"`
-	PackageRef        string `json:"package_ref"`
-	SourceFormat      string `json:"source_format"`
+	SourceRef                 string `json:"source_ref"`
+	ProviderVersionID         string `json:"provider_version_id"`
+	PackageRef                string `json:"package_ref"`
+	SourceFormat              string `json:"source_format"`
+	SourceVersionID           string `json:"source_version_id,omitempty"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
 }
 type aiContextPackageBundle struct {
 	ContractVersion string                 `json:"contract_version"`
@@ -50,6 +53,7 @@ type aiContextPackageBundle struct {
 	OriginalRef     string                 `json:"original_ref"`
 	OriginalSHA256  string                 `json:"original_sha256"`
 	PreparedRef     string                 `json:"prepared_ref"`
+	DecodedRef      string                 `json:"decoded_ref,omitempty"`
 	WorkProducts    []struct {
 		FileRef string `json:"file_ref"`
 		Content string `json:"content"`
@@ -138,7 +142,7 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 		m.Members = append(m.Members, member)
 		return b, nil
 	}
-	stages := []struct{ ref, name, stage string }{{in.PreparedRef, "prepared.json", "prepared"}, {in.WorkProductsRef, "work_products.json", "work_products"}, {in.CandidatesRef, "candidates.json", "candidates"}, {in.EmbeddingsRef, "embedded.json", "embedded"}, {in.PublicationRef, "published.json", "published"}, {in.VerificationRef, "verified.json", "verified"}}
+	stages := []struct{ ref, name, stage string }{{in.DecodedRef, "decoded.json", "decoded"}, {in.PreparedRef, "prepared.json", "prepared"}, {in.WorkProductsRef, "work_products.json", "work_products"}, {in.CandidatesRef, "candidates.json", "candidates"}, {in.EmbeddingsRef, "embedded.json", "embedded"}, {in.PublicationRef, "published.json", "published"}, {in.VerificationRef, "verified.json", "verified"}}
 	var prepared, works aiContextPackageBundle
 	for _, s := range stages {
 		if s.ref == "" {
@@ -152,6 +156,9 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 		if e = json.Unmarshal(b, &bundle); e != nil || bundle.ContractVersion != "ai-context-v1" || bundle.Stage != s.stage || bundle.Source.SourceRef != in.SourceRef || bundle.Source.ProviderVersionID != in.ProviderVersionID || bundle.Source.PackageRef != in.PackageRef || bundle.Source.SourceFormat != in.SourceFormat {
 			return m, "", errors.New("package bundle source/stage differs from registered request")
 		}
+		if in.DecodedRef != "" && (bundle.Source.SourceVersionID != in.SourceVersionRef || bundle.Source.HistoricalSourceVersionID != in.HistoricalSourceVersionID || bundle.Source.SourceSHA256 != in.SourceSHA256) {
+			return m, "", errors.New("atomic package bundle registered lineage differs")
+		}
 		if s.stage == "prepared" {
 			prepared = bundle
 		}
@@ -159,7 +166,7 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 			works = bundle
 		}
 	}
-	if works.PreparedRef != in.PreparedRef {
+	if (in.DecodedRef == "" && works.PreparedRef != in.PreparedRef) || (in.DecodedRef != "" && (works.DecodedRef != in.DecodedRef || prepared.DecodedRef != in.DecodedRef)) {
 		return m, "", errors.New("work-products predecessor differs")
 	}
 	original := "original.json"
