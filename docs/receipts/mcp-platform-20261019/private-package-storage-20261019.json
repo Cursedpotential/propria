@@ -1,0 +1,21 @@
+{
+  "host": "ovh-files",
+  "host_path": "/data/probata/volumes/docstore-worker/private-artifacts/workbench-rebuild-20261018-311f331691870c49/package.tar",
+  "container_path": "/data/state/private-artifacts/workbench-rebuild-20261018-311f331691870c49/package.tar",
+  "archive_sha256": "ed3ebcdb38e02eb6cc800889d2ec2bc6ff9ec19a09669e7ab60eb1a167d121b4",
+  "archive_bytes": 10219520,
+  "members_verified": 91,
+  "manifest_sha256": "311f331691870c49c3999ce7ecf73d0b2d60b27d878ed14f0f2979e59d63a6f3",
+  "directory_mode": "0700",
+  "archive_mode": "0400",
+  "public_url": null,
+  "automatic_source_indexing": false,
+  "storage": "existing Docstore persistent state volume",
+  "retrieval": "authenticated tailnet SSH by authorized administrator; no public attachment API is claimed",
+  "verified_at_utc": "2026-10-19T22:54:08.226960+00:00",
+  "all_local_originals_preserved": true,
+  "desktop_archive_created": false,
+  "source_local_commit": "31d74c3bea78087ba6a2c2dd64e676b92fe48aca",
+  "indexed_private_binary_content": false,
+  "docstore_catalog_record_pending": true
+}

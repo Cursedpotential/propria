@@ -1,0 +1,25 @@
+{
+  "verified_at_utc": "2026-10-19T22:48:37.645114+00:00",
+  "server_id": "320572d2bdd440f3ac61c8b64418d7b3",
+  "reason": "Actual connected-client read calls returned Tool not found after premature retirement",
+  "tools_before": 1,
+  "read_only_names_to_restore": [
+    "coolify-write-get-infrastructure-overview",
+    "coolify-write-list-applications",
+    "coolify-write-list-databases",
+    "coolify-write-list-projects",
+    "coolify-write-list-servers",
+    "coolify-write-list-services",
+    "docstore-capabilities",
+    "docstore-get",
+    "docstore-search"
+  ],
+  "writers_added": 0,
+  "generic_query_tools_added": 0,
+  "applied": true,
+  "protected_settings_sha256": "c1460e40916c3ef7210f5f4f24c0b28ab251366d424f138389db727c95291a61",
+  "new_services_created": false,
+  "tools_after": 10,
+  "protected_settings_verified": true,
+  "original_read_routes_schemas_and_auth_verified": true
+}
