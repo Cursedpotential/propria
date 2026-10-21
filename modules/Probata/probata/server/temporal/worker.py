@@ -62,6 +62,7 @@ from server.temporal.entity_event_activities import (
 )
 from server.temporal.html_tool_activities import HTML_TOOL_ACTIVITIES
 from server.temporal.n8n_activities import n8n_webhook_activity
+from server.temporal.portable_ai_activities import PORTABLE_AI_ACTIVITIES
 from server.temporal.timeline_activities import build_timeline_generation_activity
 from server.temporal.workflows import ChatTranscriptIngest, P0DurabilityProbe
 
@@ -100,6 +101,7 @@ async def main() -> None:
                 # Six independent AI content operations, external retained payloads.
                 # Codex / GPT-6.1-Sol / 2026-10-06.
                 *AI_CONTENT_ACTIVITIES,
+                *PORTABLE_AI_ACTIVITIES,
                 *AI_CONTEXT_GRAPH_ACTIVITIES,
                 custody_activity,
                 parse_activity,

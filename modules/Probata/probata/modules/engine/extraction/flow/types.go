@@ -169,6 +169,8 @@ type Progress struct {
 	Receipts []SendReceipt `json:"receipts,omitempty"`
 	// RetainedResults contains only compact receipts; full pages remain in retained storage.
 	RetainedResults []RetainedPageResult `json:"retained_results,omitempty"`
+	// PortableResults retains independent scan/tag, split and chunk receipts; full text stays in files.
+	PortableResults []PortableAIReceipt `json:"portable_results,omitempty"`
 }
 
 func (p *Progress) set(step string, status, detail string, counts map[string]int) {

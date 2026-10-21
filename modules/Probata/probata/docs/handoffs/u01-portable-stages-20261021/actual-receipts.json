@@ -1,0 +1,70 @@
+[
+  {
+    "receipt": {
+      "contract_version": "portable-ai-context/v1",
+      "stage": "scan_tag",
+      "bundle_ref": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/outputs/portable/34499528-84bc-56c4-9d15-3a6627114488/scan_tag.json",
+      "master_ref": {
+        "generation": 1,
+        "master_id": "master:synthetic",
+        "uri": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/masters/package"
+      },
+      "request_id": "synthetic-stages",
+      "status": "partial",
+      "counts": {
+        "records": 4,
+        "segment_model_calls": 0,
+        "segment_windows": 2,
+        "topic_segments": 0,
+        "untagged_segments": 0
+      },
+      "coverage": {
+        "assistant_excerpt_chars": 400,
+        "full_body_scan": false,
+        "user_excerpt_chars": 600,
+        "window_exchanges": 40
+      }
+    },
+    "bytes": 2685,
+    "sha256": "7bef09cf27c394acfbfc325f5ee6f8bcff5f192a96ab3ee76b2c7957886c2c73"
+  },
+  {
+    "receipt": {
+      "contract_version": "portable-ai-context/v1",
+      "stage": "split",
+      "bundle_ref": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/outputs/portable/34499528-84bc-56c4-9d15-3a6627114488/split.json",
+      "master_ref": {
+        "generation": 1,
+        "master_id": "master:synthetic",
+        "uri": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/masters/package"
+      },
+      "request_id": "synthetic-stages",
+      "status": "partial",
+      "counts": {
+        "segments": 2
+      }
+    },
+    "bytes": 3997,
+    "sha256": "7d428298f323afd5aac97d4c14399b1813fe34c1b6fdb7456a1880765af6396f"
+  },
+  {
+    "receipt": {
+      "contract_version": "portable-ai-context/v1",
+      "stage": "chunk",
+      "bundle_ref": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/outputs/portable/34499528-84bc-56c4-9d15-3a6627114488/chunk.json",
+      "master_ref": {
+        "generation": 1,
+        "master_id": "master:synthetic",
+        "uri": "file:///home/kasm-user/wb-u01-portable-20261021/modules/Probata/probata/.local/u01-portable/adfe919f55f3408b939c2db77a66743f/masters/package"
+      },
+      "request_id": "synthetic-stages",
+      "status": "partial",
+      "counts": {
+        "chunks": 2,
+        "segments": 2
+      }
+    },
+    "bytes": 7019,
+    "sha256": "39fda9b6c377c6f03142c89d95e86f4db01d553a299ac0bdcb9b14a5db6bfdbe"
+  }
+]

@@ -19,6 +19,7 @@ import (
 
 // RegisterConversationWorkflows installs the conversation-level workflows under their exact names.
 func RegisterConversationWorkflows(registrar WorkflowRegistrar) {
+	registrar.RegisterWorkflowWithOptions(PortableAIContextWorkflow, workflowOptions(PortableAIWorkflowName))
 	registrar.RegisterWorkflowWithOptions(ExtractionRequestWorkflow, workflowOptions(RequestWorkflowName))
 	registrar.RegisterWorkflowWithOptions(ExternalExtractionWorkflow, workflowOptions(ExternalWorkflowName))
 	registrar.RegisterWorkflowWithOptions(SendToSurrealWorkflow, workflowOptions(SendWorkflowName))
