@@ -45,6 +45,13 @@ services:
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
       DERIVED_ROOTS_JSON: ''
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
+      AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
+      ANALYSIS_SURREAL_URL: http://100.91.190.107:8471
+      ANALYSIS_SURREAL_NAMESPACE: fct
+      ANALYSIS_SURREAL_DATABASE: analysis
+      ANALYSIS_SURREAL_AUTH_LEVEL: database
+      ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
+      ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
@@ -106,6 +113,24 @@ services:
     volumes:
       # Short-form :ro is preserved by the managed compose renderer.
       - /data/probata/volumes/proffer/derive-scratch/human-context:/data/proffer/derive-scratch/human-context:ro
+      - type: bind
+        source: /data/probata/volumes/proffer/derive-scratch/ai-content
+        target: /data/proffer/derive-scratch/ai-content
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-user
+        target: /run/secrets/analysis-surreal-user
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-graph/analysis-surreal-password
+        target: /run/secrets/analysis-surreal-password
+        read_only: true
+        bind:
+          create_host_path: false
       - /data/probata/secrets/family-court/library-sync-token:/run/secrets/toolkit-library-sync-token:ro
       - /data/probata/volumes/proffer/source-objects:/data/proffer/source-objects
       # tsnet node state. MUST be persistent or the service re-registers as a

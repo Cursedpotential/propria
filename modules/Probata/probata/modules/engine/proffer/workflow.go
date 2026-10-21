@@ -104,10 +104,24 @@ func fingerprintVocabularyFor(ctx workflow.Context) fingerprintVocabulary {
 	}
 }
 
-// ProfferWorkflow selects the tagged context-first path or preserves the established legacy stage graph.
-// Inputs: source coordinates, caller identity and optional context contract. Outputs: reference-only workflow result.
-// Effects: named Temporal Activities in the worker; choose context-v1 for source processing without legacy case admission.
-func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResult, error) {
+// ProfferWorkflow selects the versioned context-first path or the historical stage graph.
+// Inputs: source pointer, request identity and an optional explicit context-v1 contract.
+// Outputs: compact registered-context or legacy Proffer result. Effects: named Temporal Activities.
+// Choose the tagged branch for source discovery and parsing before case/custody gates;
+// untagged histories keep their recorded 26-stage commands and approval behavior.
+func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowResult, err error) {
+	// The operator-facing failure reason is the error that ended the run.
+	// Many paths `return r.result(""), err` without recording err, and
+	// result() could only guess from the last stage result -- which surfaced a
+	// harmless not_applicable note ("source has no applicable source-level
+	// metadata") when recommend_handler_activity had actually failed (owner UX
+	// test 2026-10-15). Query state only; no workflow command changes.
+	var r *run
+	defer func() {
+		if err != nil && r != nil {
+			r.recordFailureReason(err)
+		}
+	}()
 	if in.ContextContract != "" && in.ContextContract != ContextContractVersion {
 		return WorkflowResult{}, errors.New("unknown context import contract")
 	}
@@ -131,7 +145,7 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResult, er
 		}
 	}
 	contextChunkingInput := in.contextChunkingInput()
-	r := &run{
+	r = &run{
 		operatingMode: in.OperatingMode,
 		requestID:     in.RequestID,
 		matterID:      in.MatterID,
@@ -253,6 +267,18 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResult, er
 	contextSourceFingerprintRef := fanOut[fingerprint.source]
 	containerManifestRef := fanOut[stagegraph.InventoryContainer]
 	metadataManifestRef := fanOut[stagegraph.ExtractEmbeddedMetadata]
+	// Native AI exports are read from the retained original. They do not create
+	// normalized message IDs or a synthetic raw generation. The Python reader
+	// checks the actual source shape and custody pin before producing a bundle.
+	// GetVersion preserves the parser commands of histories recorded earlier.
+	if in.DeclaredFormat == "chatgpt_official_json" && workflow.GetVersion(ctx, aiContentNativeSourceChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		r.aiContent, err = r.execAIContentWithSource(ctx, "", "", activeOriginalRef)
+		if err != nil {
+			r.operation.Reason = err.Error()
+			return r.result(""), err
+		}
+		return r.nativeAIContentResult(), nil
+	}
 	structuredELTRoute := workflow.GetVersion(ctx, structuredELTRouteChangeID, workflow.DefaultVersion, structuredELTRouteVersion)
 	activeFormat := in.DeclaredFormat
 	useStructuredELT := structuredELTRoute != workflow.DefaultVersion && structuredELTEligible(in.DeclaredFormat)
@@ -1497,6 +1523,26 @@ func (r *run) branch(ctx workflow.Context, fn func(workflow.Context) (Ref, error
 
 // result builds the terminal WorkflowResult from everything recorded so
 // far. publicationRef is empty on any non-success path.
+// recordFailureReason makes the error that ended a failed run its
+// operator-facing reason. Cancelled and rerun-required runs keep their own.
+func (r *run) recordFailureReason(err error) {
+	if err == nil || r.operation.Lifecycle != OperationFailed {
+		return
+	}
+	r.operation.Reason = err.Error()
+}
+
+// lastFailedStageReason is the reason of the most recent stage that actually
+// failed. A not_applicable or successful stage never stands in for a failure.
+func lastFailedStageReason(results []StageResult) string {
+	for index := len(results) - 1; index >= 0; index-- {
+		if results[index].Status == StatusFailed && results[index].Reason != "" {
+			return results[index].Reason
+		}
+	}
+	return ""
+}
+
 func (r *run) result(publicationRef Ref) WorkflowResult {
 	status := StatusSuccess
 	r.operation.ActiveStages = []ActivityName{}
@@ -1512,8 +1558,8 @@ func (r *run) result(publicationRef Ref) WorkflowResult {
 		} else if r.operation.Lifecycle != OperationRerunRequired {
 			r.operation.Lifecycle = OperationFailed
 		}
-		if r.operation.Reason == "" && len(r.results) > 0 {
-			r.operation.Reason = r.results[len(r.results)-1].Reason
+		if r.operation.Reason == "" {
+			r.operation.Reason = lastFailedStageReason(r.results)
 		}
 	} else {
 		r.operation.Lifecycle = OperationCompleted
@@ -1566,6 +1612,18 @@ func (r *run) deriveResult(derived DeriveResult) WorkflowResult {
 		Stages:           r.results,
 		Derived:          &derived,
 	}
+}
+
+// nativeAIContentResult completes a retained-source AI branch without claiming a canonical generation publication.
+// Inputs: the six verified AI bundle references on run. Outputs: source and derived-content receipts.
+// Effects: marks the operation complete. Choose only after native content readback succeeded.
+func (r *run) nativeAIContentResult() WorkflowResult {
+	r.operation.ActiveStages = []ActivityName{}
+	r.operation.CurrentStage, r.operation.Wait = "", ""
+	r.operation.Terminal = true
+	r.operation.Lifecycle = OperationCompleted
+	r.operation.Reason = ""
+	return WorkflowResult{SourceVersionRef: r.sourceVersionRef, Status: StatusSuccess, Stages: r.results, AIContent: r.aiContent}
 }
 
 func (r *run) awaiting(lifecycle OperationLifecycle, wait OperationWait) {

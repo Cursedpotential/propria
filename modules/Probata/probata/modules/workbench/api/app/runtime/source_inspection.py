@@ -19,6 +19,7 @@ from app.service.source_context import create_source_context, run_source_context
 from app.service.source_inspection import (
     SourceInspectionError,
     inspect_source,
+    read_source_version,
     open_source_content,
     preview_source,
     read_source_version,

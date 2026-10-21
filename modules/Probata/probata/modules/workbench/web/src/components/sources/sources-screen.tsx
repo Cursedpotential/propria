@@ -18,7 +18,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { AlertTriangle, Loader2, Play, Upload, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
@@ -222,6 +222,20 @@ function SourcesScreenMode() {
     enabled: Boolean(aiWorkflow),
     retry: false,
     refetchInterval: (query) => query.state.data && !["complete", "partial", "needs_parser", "failed"].includes(String(query.state.data.status)) ? 3000 : false,
+  });
+
+  const sourceVersionQuery = useQuery({
+    queryKey: ["sources", "provider-version", activeRootId, selectedObject?.source_ref, selectedObject?.etag],
+    queryFn: ({ signal }) => getProfferSourceVersion(selectedObject!, activeRootId, signal),
+    enabled: Boolean(aiProvider && selectedObject && activeRootId),
+    retry: false,
+  });
+
+  const aiStatusQuery = useQuery({
+    queryKey: ["sources", "ai-context", aiWorkflow?.workflow_id],
+    queryFn: () => getAIContextSourceStatus(aiWorkflow!.workflow_id),
+    enabled: Boolean(aiWorkflow),
+    retry: false,
   });
 
   const inspectionQuery = useQuery({
@@ -749,6 +763,30 @@ function SourcesScreenMode() {
           </div>
           )}
           </details>
+        )}
+        {selectedObject && !selectedFolder && !localSource && selectedFiles.length === 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-l pl-2 text-[11px]">
+            <label htmlFor="ai-chat-provider">AI chat export</label>
+            <select id="ai-chat-provider" aria-label="AI chat provider" className="rounded border bg-background px-2 py-1"
+              value={aiProvider} onChange={(event) => { setAIProvider(event.target.value as "" | "chatgpt" | "claude"); setAIError(null); setAIWorkflow(null); }}>
+              <option value="">Choose provider</option>
+              <option value="chatgpt">ChatGPT</option>
+              <option value="claude">Claude</option>
+            </select>
+            {aiProvider && (
+              <Button size="sm" variant="outline" disabled={aiPending || !sourceVersionQuery.data || sourceVersionQuery.isFetching}
+                onClick={() => void addAIChatToContext()}>
+                {aiPending ? "Starting…" : "Add AI chat to context"}
+              </Button>
+            )}
+            {aiProvider && sourceVersionQuery.isFetching && <span>Checking B2 version…</span>}
+            {aiProvider && sourceVersionQuery.error && <span role="alert">{errorText(sourceVersionQuery.error)}</span>}
+            {aiError && <span role="alert">{aiError}</span>}
+            {aiWorkflow?.source_ref === selectedObject.source_ref && (
+              <span role="status">Workflow {aiWorkflow.workflow_id}: {String(aiStatusQuery.data?.status ?? "submitted")}
+                {aiStatusQuery.error ? ` (${errorText(aiStatusQuery.error)})` : ""}</span>
+            )}
+          </div>
         )}
       </div>
 
