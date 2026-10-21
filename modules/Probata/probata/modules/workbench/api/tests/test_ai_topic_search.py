@@ -1,0 +1,198 @@
+"""Controlled U09 readback tests; fake Weaviate transport, no case writes or PG AI bodies."""
+
+from __future__ import annotations
+
+import copy
+import json
+
+import pytest
+from app.runtime import imported as runtime
+from app.service import ai_topic_search as search
+from app.service import imported
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+MATTER = "11111111-1111-4111-8111-111111111111"
+VERSION = "22222222-2222-4222-8222-222222222222"
+ROW = {
+    "matter_id": MATTER,
+    "source_version_id": VERSION,
+    "record_kind": "ai_chat_chunk",
+    "text": "Owner: phrase from a retained conversation\nAssistant: preserved reply",
+    "service": "chatgpt",
+    "conversation_id": "native-conversation-a",
+    "conversation_title": "Synthetic conversation",
+    "first_turn": 0,
+    "last_turn": 2,
+    "conversation_digest": "index-generation-a",
+    "source_key": "b2://synthetic/export.json",
+    "source_sha256": "a" * 64,
+    "topics": ["history"],
+    "_additional": {"id": "chunk-a", "score": "1.2"},
+}
+
+
+@pytest.fixture
+def harness(monkeypatch):
+    monkeypatch.setattr(imported, "live_matter", lambda: MATTER)
+
+    def no_pg(*args, **kwargs):
+        raise AssertionError("AI topic search must not read PG bodies or identity mapping")
+
+    monkeypatch.setattr(imported.pg, "versions_to_threads", no_pg)
+    monkeypatch.setattr(imported, "_people", no_pg)
+    state = {"rows": [copy.deepcopy(ROW)], "sent": [], "status": 200, "errors": None}
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, json):
+            state["sent"].append((url, json))
+
+            class Response:
+                status_code = state["status"]
+
+                def json(self):
+                    return {
+                        "data": {"Get": {search.settings.ai_topic_weaviate_class: state["rows"]}},
+                        "errors": state["errors"],
+                    }
+
+            return Response()
+
+    monkeypatch.setattr(search.httpx, "AsyncClient", Client)
+    app = FastAPI()
+    app.include_router(runtime.router)
+    return TestClient(app), state
+
+
+def test_direct_ai_read_preserves_index_range_without_fabricated_master(harness):
+    client, state = harness
+    response = client.get(
+        "/api/imported/ai-topics/search", params={"q": "phrase", "service": "chatgpt", "source_version_id": VERSION}
+    )
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["locator"]["first_turn"] == 0
+    assert item["locator"]["source_version_id"] == VERSION
+    assert item["locator"]["master_generation"] is None
+    assert item["locator"]["branch_id"] is None
+    assert item["locator"]["exact_match_turn"] is None
+    assert item["locator"]["promotion_policy"] == "forbidden"
+    query = state["sent"][0][1]["query"]
+    assert "AiChatChunks20261002" in query and "bm25:" in query
+    for field in ("matter_id", "record_kind", "service", "source_version_id"):
+        assert f'path:["{field}"]' in query
+    assert "normalized_generation_id" not in query
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"matter_id": "another-case"},
+        {"record_kind": "conversation_chunk"},
+        {"service": "claude"},
+        {"source_version_id": "other-version"},
+    ],
+)
+def test_scope_is_checked_after_provider_response(harness, change):
+    client, state = harness
+    state["rows"][0].update(change)
+    response = client.get(
+        "/api/imported/ai-topics/search", params={"q": "phrase", "service": "chatgpt", "source_version_id": VERSION}
+    )
+    assert response.status_code == 503 and "items" not in response.json()
+
+
+def test_repeated_turns_keep_identity_but_same_object_is_only_shown_once(harness):
+    client, state = harness
+    other = copy.deepcopy(ROW)
+    other.update(first_turn=4, last_turn=6, _additional={"id": "chunk-b", "score": "1"})
+    state["rows"] = [ROW, ROW, other]
+    items = client.get("/api/imported/ai-topics/search", params={"q": "phrase", "limit": 3}).json()["items"]
+    assert [item["object_id"] for item in items] == ["chunk-a", "chunk-b"]
+    assert items[0]["body"] == items[1]["body"]
+
+
+def test_missing_range_remains_searchable_without_claiming_openable(harness):
+    client, state = harness
+    state["rows"][0]["first_turn"] = None
+    item = client.get("/api/imported/ai-topics/search", params={"q": "phrase"}).json()["items"][0]
+    assert "retained conversation" in item["body"] and item["locator"] is None
+    assert item["open_unavailable_reason"]
+
+
+def test_cursor_binds_query_filters_case_collection_and_page_size(harness):
+    client, state = harness
+    state["rows"] = [ROW, ROW]
+    page = client.get("/api/imported/ai-topics/search", params={"q": "phrase", "limit": 1}).json()
+    cursor = page["next_cursor"]
+    assert cursor
+    state["rows"] = []
+    assert (
+        client.get("/api/imported/ai-topics/search", params={"q": "phrase", "limit": 1, "cursor": cursor}).status_code
+        == 200
+    )
+    assert "offset:1" in state["sent"][-1][1]["query"]
+    count = len(state["sent"])
+    for values in ({"q": "changed"}, {"q": "phrase", "service": "claude"}, {"q": "phrase", "limit": 2}):
+        assert (
+            client.get("/api/imported/ai-topics/search", params={"limit": 1, "cursor": cursor, **values}).status_code
+            == 422
+        )
+    assert len(state["sent"]) == count
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"q": " "},
+        {"q": "a", "limit": 51},
+        {"q": "a", "service": "invented"},
+        {"q": "a", "cursor": "broken"},
+        {"q": "a" * 201},
+    ],
+)
+def test_bad_requests_do_not_reach_provider(harness, params):
+    client, state = harness
+    assert client.get("/api/imported/ai-topics/search", params=params).status_code == 422
+    assert not state["sent"]
+
+
+def test_provider_failure_is_safe_and_retryable(harness):
+    client, state = harness
+    state["errors"] = [{"message": "private upstream diagnostic"}]
+    response = client.get("/api/imported/ai-topics/search", params={"q": "phrase"})
+    assert response.status_code == 503 and "private" not in response.text
+    state["errors"] = None
+    assert client.get("/api/imported/ai-topics/search", params={"q": "phrase"}).status_code == 200
+
+
+def test_keyword_is_encoded_as_data(harness):
+    client, state = harness
+    query = 'phrase"}) { dangerous'
+    assert client.get("/api/imported/ai-topics/search", params={"q": query}).status_code == 200
+    assert f"query:{json.dumps(query)}" in state["sent"][0][1]["query"]
+
+
+def test_human_handoff_rejects_ai_corpus_and_prefilters_before_ranking(harness):
+    client, state = harness
+    # Shared httpx recording transport returns the configured human collection here.
+    monkey_collection = search.settings.ai_topic_weaviate_class
+    search.settings.ai_topic_weaviate_class = search.settings.imported_weaviate_class
+    try:
+        state["rows"] = [
+            {**ROW, "origin_system": "probata-native-context", "corpus": "native_ai_context", "record_kind": "ai_chat"}
+        ]
+        response = client.get("/api/imported/search", params={"q": "phrase", "corpus": "human"})
+        assert response.status_code == 503
+        assert "native_human_context" in state["sent"][0][1]["query"]
+    finally:
+        search.settings.ai_topic_weaviate_class = monkey_collection

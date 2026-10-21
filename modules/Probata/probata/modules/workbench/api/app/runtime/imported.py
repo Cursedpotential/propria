@@ -24,6 +24,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
+from app.service import ai_topic_search
 from app.service import imported as service
 
 from app.runtime.imported_units import router as unit_router
@@ -125,9 +126,41 @@ async def search_endpoint(
     q: Annotated[str, Query(min_length=1, max_length=200)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
+    corpus: Annotated[Literal["all", "human"], Query()] = "all",
 ):
+    """Search indexed conversations, optionally restricted to independent human sources.
+
+    Inputs: keyword, page and corpus. Output: cited snippets and source links.
+    Effects: bounded read-only search. Use ai-topics/search for retained AI topics;
+    human scope excludes AI-derived passages before ranking and checks readback.
+    """
     try:
+        if corpus == "human":
+            return await service.search(q, limit=limit, offset=offset, human_only=True)
         return await service.search(q, limit=limit, offset=offset)
+    except service.ImportedError as error:
+        raise _translate(error) from None
+
+
+@router.get("/ai-topics/search")
+async def ai_topic_search_endpoint(
+    q: Annotated[str, Query(min_length=1, max_length=200)],
+    service_filter: Annotated[Literal["chatgpt", "claude", "gemini", "perplexity", "chat_memo"] | None,
+                              Query(alias="service")] = None,
+    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    cursor: Annotated[str | None, Query(max_length=4096)] = None,
+):
+    """Return read-only AI topic snippets and index-native source ranges.
+
+    Inputs: keyword, optional service/version filters and bounded continuation.
+    Outputs: one page or an explicit unavailable response. Effects: one Weaviate
+    read, no PG body access or processing. Choose human /search for independent
+    messages; this route cannot establish exact master/branch correspondence.
+    """
+    try:
+        return await ai_topic_search.search(q, service=service_filter, source_version_id=source_version_id,
+                                          limit=limit, cursor=cursor)
     except service.ImportedError as error:
         raise _translate(error) from None
 

@@ -35,7 +35,7 @@ def _names_label(names: list[str]) -> str:
     return ", ".join(unique[:3]) + (f" +{len(unique) - 3}" if len(unique) > 3 else "")
 
 
-async def search(query: str, *, limit: int, offset: int) -> dict[str, Any]:
+async def search(query: str, *, limit: int, offset: int, human_only: bool = False) -> dict[str, Any]:
     """Search the conversation chunks (and the call-log files) of the live case.
 
     One hit is a chunk: a run of consecutive messages that the Proffer chunker kept together, each line one message.
@@ -45,6 +45,8 @@ async def search(query: str, *, limit: int, offset: int) -> dict[str, Any]:
     version and known original locator alongside the display preview. Reads
     Weaviate and PostgreSQL without writes. Use this for ingested conversations,
     not catalog discovery. Provenance amendment: Codex · 2026-10-06.
+    Optional human_only prefilters confirmed native human corpus and legacy human
+    message/call kinds before ranking, with independent readback validation.
     """
     text = " ".join(query.split())[:200]
     if not text:
@@ -57,11 +59,21 @@ async def search(query: str, *, limit: int, offset: int) -> dict[str, Any]:
         matter = None
     native_filter = '{path: ["origin_system"], operator: Equal, valueText: "probata-native-context"}'
     scope = '{operator: Or, operands: [{path: ["matter_id"], operator: Equal, valueText: ' + json.dumps(matter) + '}, ' + native_filter + ']}' if matter else native_filter
+    if human_only:
+        native_human = ('{operator:And,operands:[' + native_filter + ','
+                        '{path:["corpus"],operator:Equal,valueText:"native_human_context"},'
+                        '{path:["record_kind"],operator:NotEqual,valueText:"ai_chat"}]}')
+        legacy_human = ('{operator:And,operands:['
+                        '{path:["matter_id"],operator:Equal,valueText:' + json.dumps(matter) + '},'
+                        '{operator:Or,operands:['
+                        '{path:["record_kind"],operator:Equal,valueText:"conversation_chunk"},'
+                        '{path:["record_kind"],operator:Equal,valueText:"call_log_file"}]}]}')
+        scope = '{operator:Or,operands:[' + legacy_human + ',' + native_human + ']}' if matter else native_human
     graph = (
         "{ Get { %s(limit: %d, offset: %d, "
         "hybrid: {query: %s, alpha: 0, properties: [\"text\"]}, "
         "where: %s) "
-        "{ text origin_system corpus participant_names start_at first_message_id source_version_ids source_version_id record_kind "
+        "{ text matter_id origin_system corpus participant_names start_at first_message_id source_version_ids source_version_id record_kind "
         "message_count _additional { id score } } } }"
     ) % (imported.settings.imported_weaviate_class, limit + 1, offset, json.dumps(text), scope)
     try:
@@ -71,6 +83,13 @@ async def search(query: str, *, limit: int, offset: int) -> dict[str, Any]:
         if response.status_code >= 400 or payload.get("errors"):
             raise ValueError("search rejected")
         hits = payload["data"]["Get"][imported.settings.imported_weaviate_class] or []
+        if human_only:
+            for hit in hits:
+                native = hit.get("origin_system") == "probata-native-context"
+                valid = (hit.get("corpus") == "native_human_context" and hit.get("record_kind") != "ai_chat") if native else (
+                    bool(matter) and hit.get("matter_id") == matter and hit.get("record_kind") in {"conversation_chunk", "call_log_file"})
+                if not valid:
+                    raise ValueError("Human search returned another corpus")
     except (imported.httpx.HTTPError, ValueError, KeyError, TypeError):
         raise imported.ImportedError("Message search is unavailable right now") from None
     more = len(hits) > limit

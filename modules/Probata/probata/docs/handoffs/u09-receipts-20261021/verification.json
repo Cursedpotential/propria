@@ -1,0 +1,94 @@
+{
+  "byline": "Codex; 2026-10-21",
+  "base_commit": "7d9727a46b3ece1f3dbee31991f3942f636eb042",
+  "branch": "codex/wb-context-search-20261020",
+  "scope": "read-only AI topic search and inspection, first increment",
+  "checks": {
+    "api": {
+      "final_formatted_source_rerun": "21 passed, 1 deprecation warning in 2.40s",
+      "failed": 0,
+      "passed": 21,
+      "scope": "isolated uv pytest --noconftest, fake provider transport"
+    },
+    "lint": {
+      "exit_code": 0,
+      "errors": 0,
+      "existing_warnings": 25
+    },
+    "production_build": "passed",
+    "storybook": "passed",
+    "smoke": {
+      "skipped": 6,
+      "failed": 0,
+      "passed": 211
+    },
+    "browser": {
+      "widths": [
+        1280,
+        390
+      ],
+      "failed": 0,
+      "host": "ovh-files devbox",
+      "passed": 2,
+      "target": "built SPA with synthetic APIs"
+    },
+    "ruff": "New files, route and settings pass; pre-existing UP031 remains in legacy imported_search",
+    "whitespace": "Source/handoff diffs pass. Raw logs retain emitted whitespace: build/smoke trailing spaces and lint/Storybook final blank lines."
+  },
+  "states": {
+    "real_corpus_indexed": false,
+    "integrated_with_u03": false,
+    "integrated_with_u04": false,
+    "deployed": false,
+    "live_index_acceptance": false,
+    "implemented_increment": true,
+    "complete_u09": false,
+    "owner_accepted": false
+  },
+  "files": [
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/config/settings.py",
+      "sha256": "1ecff424e1aa862e6c339f72a48a6dd85a11144f2aba02d91553f446960e70dd"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/runtime/imported.py",
+      "sha256": "c72f37e8a09b79e00fe2f8f75700fce0c6fba4413f8b982d1a04f4a0517c4ea2"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/imported_search.py",
+      "sha256": "f02da34407d71470085ca33272a2a35faf1c3141b5c33c0bd08530fb89841fc0"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/app/service/ai_topic_search.py",
+      "sha256": "0270d335934b127ab514b989c6e36a2b7bc69cba0d2709a13acbc2d3781209f9"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_ai_topic_search.py",
+      "sha256": "f47ae9d29f70ec84dedf432970a35f9dcfc831479422752b23dbedb155c9ec31"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/ai-topic-search-client.ts",
+      "sha256": "5b19afc283204ad6c472c57194219f4022285bc804e902d4d3f42bfdb77c754c"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/imported-client.ts",
+      "sha256": "6ce74d35963868af4615660ad6d5389796d3a14bad104fa3636235c8c41a532f"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/mobile/ai-topic-search.tsx",
+      "sha256": "873be624e1b112b8fa6e49cd1820f8c42333b55c7035fbcc4c3de10260685f75"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/mobile/ai-topic-search.stories.tsx",
+      "sha256": "dbeca3bcde47ed6d6c790954f621498c83f202c62290f972a69ba67d3bce2d09"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/mobile/search-view.tsx",
+      "sha256": "9b8f05ef4110ab05b9f9d624cbee6c74c129077e1f134a4c77cd864051d8642b"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/ai-topic-search.smoke.test.mjs",
+      "sha256": "9a6201658fe7bdaee7859a75ef5ccfb420abb065e1fac8562d98b52062879db1"
+    }
+  ]
+}
