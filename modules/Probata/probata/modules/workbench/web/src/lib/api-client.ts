@@ -1391,7 +1391,11 @@ export function getDiscoveryUnitMembers(unitId: number, signal?: AbortSignal, cu
 // Byline: Claude Code · Opus 5 · 2026-09-22. Sources screen: folder batches,
 // decode-state marks, catalog units and provenance, hand-marked units.
 
-/** Start one durable batch over one folder (engine POST /reference-import/start-batch). */
+/** Start one durable folder batch or a batch of separately preserved selected units.
+ * Inputs: actual case/mode, common folder and optional exact unit roots. Output:
+ * confirmed batch ID. Effects: existing engine start; choose unit_roots so package
+ * attachments remain members of their unit rather than independent processing jobs.
+ */
 export function startProfferBatch(payload: ProfferBatchStartRequest) {
   const query = new URLSearchParams({ mode: payload.matter_mode });
   return apiFetch<ProfferBatchStartResponse>(`/api/proffer/start-batch?${query.toString()}`, {
@@ -1577,7 +1581,12 @@ export function listSourceUnitMarks(signal?: AbortSignal) {
   return apiFetch<SourceUnitMarkList>("/api/sources/unit-marks", { signal });
 }
 
+/** Mark a folder inside one configured source location.
+ * Inputs: root ID, relative folder and explicit mark choice. Output: scoped mark.
+ * Effects: saves a Workbench mark; choose for folder marking without changing originals.
+ */
 export function recordSourceUnitMark(payload: {
+  root_id: string;
   unit_root: string;
   unit_type: SourceUnitKind;
   label?: string;

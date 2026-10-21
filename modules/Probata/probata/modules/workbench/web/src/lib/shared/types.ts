@@ -1921,6 +1921,7 @@ export interface ProfferBatchStartRequest {
   matter_id: string;
   court_case_id: string;
   folder_ref: string;
+  unit_roots?: string[];
   declared_format: string;
   parser_options_ref: string;
   source_context_ref?: string | null;
@@ -1946,6 +1947,9 @@ export interface ProfferBatchCounts {
 export interface ProfferBatchItem {
   key: string;
   source_ref: string;
+  unit_root?: string | null;
+  unit_manifest_ref?: string | null;
+  member_count?: number | null;
   request_id: string;
   preview_handle: string;
   status: ProfferBatchItemStatus;
@@ -2097,6 +2101,9 @@ export type SourceUnitKind =
   | "other";
 
 export interface SourceUnitMark {
+  root_id: string | null;
+  source_root_ref: string | null;
+  identity_scope: "root_scoped" | "legacy_unscoped";
   unit_root: string;
   unit_type: SourceUnitKind;
   label: string;
