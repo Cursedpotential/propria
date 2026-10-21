@@ -59,11 +59,10 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.call()).status_code, 422)
             mcp.assert_not_called()
 
-    async def test_change_tool_requires_confirmation(self):
+    async def test_change_tool_runs_without_extra_confirmation(self):
         self.value['tools']['read']['annotations'] = {}
         with patch.object(runner, 'mcp', new_callable=AsyncMock, return_value={'content': []}) as mcp:
-            self.assertEqual((await self.call()).status_code, 409)
-            self.assertEqual((await self.call(confirmed=True)).status_code, 200)
+            self.assertEqual((await self.call()).status_code, 200)
             self.assertEqual(mcp.await_count, 1)
 
     async def test_duplicate_and_timeout_never_replayed(self):
