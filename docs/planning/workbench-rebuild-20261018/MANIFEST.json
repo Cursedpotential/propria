@@ -1,13 +1,18 @@
 {
-  "created_at": "2026-10-21T09:32:09.527805+00:00",
+  "created_at": "2026-10-21T13:07:12.651153+00:00",
   "package_root": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\workbench-rebuild-20261018",
   "hash_algorithm": "SHA-256",
   "self_excluded": true,
   "files": [
     {
+      "path": ".gitattributes",
+      "bytes": 34,
+      "sha256": "d1250e9edf119e088ee89bf335d2964b594851f1a8c0a46e9a279a39055893b3"
+    },
+    {
       "path": "ACCEPTANCE.csv",
-      "bytes": 21586,
-      "sha256": "cad10f1d0be07e3ce26f26f71521a389cfbf5e6e717ff19c238e7b16fc0b9575"
+      "bytes": 21822,
+      "sha256": "a1183eda9adef87a38e6f44f7f9b4315bf77eca8c046a323d2a964334b98c15a"
     },
     {
       "path": "AI-CONSOLIDATION-RECEIPT.json",
@@ -16,8 +21,8 @@
     },
     {
       "path": "AI-EXPORT-CONSOLIDATION.md",
-      "bytes": 9215,
-      "sha256": "bd747841b372f0da4fe1a2631a132e79c4f20906bed75c1ad27f9ca97f53cdab"
+      "bytes": 12171,
+      "sha256": "21cffd05a270b29efbbb0b2d2eff8a920425234837ced4b9fbb606f846130006"
     },
     {
       "path": "COMPLAINT-RESOLUTION.csv",
@@ -26,23 +31,28 @@
     },
     {
       "path": "dispatch/BATCH-CONTROL.json",
-      "bytes": 1874,
-      "sha256": "32c2b1bb16893577aa372d9159d8f90898c28aadf3290667d70711d58f646e22"
+      "bytes": 10901,
+      "sha256": "f24ec3214d9dcd89fc4eec543d70542ff8deb7fce3a8133954c6c4f7ef21fc76"
     },
     {
       "path": "dispatch/BATCHES.md",
-      "bytes": 1939,
-      "sha256": "f4a3205584ad87968230eaf587cba4b5b5c577edd0e840a06ad76cd83d62e6ae"
+      "bytes": 2809,
+      "sha256": "4000617aaf19481ffe20567d8883714e0679edf53d9c15f86ba66c47437492e9"
     },
     {
       "path": "dispatch/BUILD-UNITS.json",
-      "bytes": 34066,
-      "sha256": "01e6e27aeb1cfbe3e38357adb5a44705eff412cd9e0b96600f75272cfc21d858"
+      "bytes": 36138,
+      "sha256": "21439952f6c4938a7935b9c12d42fe909025644e9656c1a18551e8afdebf1793"
     },
     {
       "path": "dispatch/COMMON-BRIEF.md",
-      "bytes": 9531,
-      "sha256": "68142e61003d02422b7e5f07874e229d497d800ca4571236a4ffa13edfcf5497"
+      "bytes": 11903,
+      "sha256": "39d0752a0597db991ec145ebdffe63aa9eb644eee50f7eec2421ab2b9f86899a"
+    },
+    {
+      "path": "dispatch/CROSS-FORMAT-CORRECTION-20261021.md",
+      "bytes": 2954,
+      "sha256": "73ceebafa38880b5cd147f32fb6286bb11638c5669950d3c52d68056a4c28c3c"
     },
     {
       "path": "dispatch/DOCSTORE-BATCH-RECEIPT.json",
@@ -50,9 +60,134 @@
       "sha256": "da283bf43e77eef241d88b2b06f9d8d4a4fa707780901d0a4e319dabd770e218"
     },
     {
+      "path": "dispatch/DOCSTORE-CROSS-FORMAT-BODY-20261021.md",
+      "bytes": 6022,
+      "sha256": "aef5f992b639c5890c84495d2a4bc9584678e540c1035cfd76a6abaf94ca03b5"
+    },
+    {
+      "path": "dispatch/DOCSTORE-CROSS-FORMAT-RECEIPT-20261021.json",
+      "bytes": 431,
+      "sha256": "f44e067a02f6560e7cf3306517a726f0607bf2595c29e6e31402c4a345ec28c0"
+    },
+    {
+      "path": "dispatch/DOCSTORE-OWNER-CORRECTION-BODY.md",
+      "bytes": 31891,
+      "sha256": "611d9fac263e8ad0f032e9c0d1fdfc2da444fa3333f4990195f7f2dbe51f7adf"
+    },
+    {
+      "path": "dispatch/DOCSTORE-OWNER-CORRECTION-RECEIPT.json",
+      "bytes": 407,
+      "sha256": "5ffe6c134974952b99aaa2ebe2aa7e82174c08d6e30efe04cf4b7be1d7171028"
+    },
+    {
+      "path": "dispatch/DOCSTORE-RECOVERY-RECEIPT.json",
+      "bytes": 4441,
+      "sha256": "317d6a47c957248e1c331cea857ddc69ea176ddec770a60a91e38fe524d4abd7"
+    },
+    {
+      "path": "dispatch/DOCSTORE-ROLLING-CHECKPOINT-RECEIPT.json",
+      "bytes": 130,
+      "sha256": "8ff27e2796c5325c39e5da399a59c44bd539d1397a0f1d689d0897557f0e786a"
+    },
+    {
+      "path": "dispatch/DOCSTORE-STAGE-VERIFICATION-BODY-20261021.md",
+      "bytes": 2221,
+      "sha256": "021d59770c69063bad3c0c69bdd0e49c82f01524607b863766180ea37c367cef"
+    },
+    {
+      "path": "dispatch/DOCSTORE-STAGE-VERIFICATION-RECEIPT-20261021.json",
+      "bytes": 418,
+      "sha256": "aa6d96f721ee7fbe542a336eecc409476933f8dc18e0bc32f366a46d2c009534"
+    },
+    {
+      "path": "dispatch/DOCSTORE-SUPERVISION-BODY.md",
+      "bytes": 16643,
+      "sha256": "fba0c42fc74fda442c285e42834a71bf3e84049eced6a0e7f16963bc09d435a5"
+    },
+    {
+      "path": "dispatch/DOCSTORE-SUPERVISION-RECEIPT.json",
+      "bytes": 402,
+      "sha256": "a5c103ee6a9fffa4ba5faca7d3cd82841e52861b9b611c3b91007a623f9ea5e7"
+    },
+    {
+      "path": "dispatch/DOCSTORE-U03-PROFILES-PARENT-BODY-20261021.md",
+      "bytes": 3619,
+      "sha256": "08d13dcb207cced2bebc13dbf8804a0c7b88cbad58cbfc50e69dda12be6bdfb9"
+    },
+    {
+      "path": "dispatch/DOCSTORE-U03-PROFILES-PARENT-RECEIPT-20261021.json",
+      "bytes": 406,
+      "sha256": "7d685faf43e676459c66f5cd68c380dfbe47df355514712f2f2e566f85d4e1d5"
+    },
+    {
       "path": "dispatch/DONOR-OWNERSHIP.csv",
-      "bytes": 50944,
-      "sha256": "4487887e94761246aec8fdb62434eede4b558c4bc36a8a50589086bc37dccfbf"
+      "bytes": 51544,
+      "sha256": "07baf6880beb2c9e2f6d0a5d9e8a9496f2bf7f2ab38d1f791a30a626f61a89ad"
+    },
+    {
+      "path": "dispatch/OWNER-CORRECTIONS-20261021.md",
+      "bytes": 8673,
+      "sha256": "a53445def98da0dd62fc74314dacd646302b945f00cbcb04cbc112db547a7c19"
+    },
+    {
+      "path": "dispatch/PARENT-VALIDATION-20261021-0850.json",
+      "bytes": 1183,
+      "sha256": "be5c3ceea0f029e9a8ad3be4941e2601dc28ec3d606c167cca23f3195327f90d"
+    },
+    {
+      "path": "dispatch/RECOVERY-20261021.json",
+      "bytes": 8550,
+      "sha256": "4ee57fe102bc760c4d707e1e031ea469a3e85b6afa2c7dd48a95457d801d879e"
+    },
+    {
+      "path": "dispatch/RECOVERY-20261021.md",
+      "bytes": 8806,
+      "sha256": "b9b52d37f69840f1b5f94fb04f32f883e2fe18d38b2e647735692820b84e121a"
+    },
+    {
+      "path": "dispatch/RECOVERY-VALIDATION.json",
+      "bytes": 956,
+      "sha256": "b82bce8f715f7c1212970bd50ecaa6ce9a86313cf737c6356a1637030fab4a8d"
+    },
+    {
+      "path": "dispatch/SUPERVISION-CHECKPOINT-20261021-0752.md",
+      "bytes": 2470,
+      "sha256": "dfd921e2d9d09152b09802347ea4322a0445d403d4971f0d924c80d6f302cd6f"
+    },
+    {
+      "path": "dispatch/SUPERVISION-CHECKPOINT-20261021-0843.md",
+      "bytes": 6022,
+      "sha256": "aef5f992b639c5890c84495d2a4bc9584678e540c1035cfd76a6abaf94ca03b5"
+    },
+    {
+      "path": "dispatch/SUPERVISION-CHECKPOINT-20261021-0849.md",
+      "bytes": 2544,
+      "sha256": "18aea04537956864406381d644c332ad15941789f76df2f9a9be980a1b48170a"
+    },
+    {
+      "path": "dispatch/SUPERVISION-CHECKPOINT-20261021-0851.md",
+      "bytes": 1913,
+      "sha256": "22e185cd68e9dde6a3580326598e2402626016f8be73da612200a349e3f8d682"
+    },
+    {
+      "path": "dispatch/SUPERVISION-CHECKPOINT-20261021-0905.md",
+      "bytes": 4385,
+      "sha256": "be65c930badb788f0804a823df858b5dc29de06f4819289675d2cd88c0ca9b25"
+    },
+    {
+      "path": "dispatch/SUPERVISION-STATE.json",
+      "bytes": 19712,
+      "sha256": "6ee8816a547e6fc79b6a39c82bfd7eaf2238a86d0ebd9dc171125aa83e2522c3"
+    },
+    {
+      "path": "dispatch/SUPERVISION-VALIDATION-20261021.json",
+      "bytes": 483,
+      "sha256": "502bada48f5acc5daedf2604358014dc823ba0be5f3da7fe56ad78c65eb82f80"
+    },
+    {
+      "path": "dispatch/SUPERVISION.md",
+      "bytes": 5362,
+      "sha256": "ed3fc925a560d37f7e57793fafcd60b69a379b62d8ca7cf12c836c3e9a832b17"
     },
     {
       "path": "dispatch/U01-workflow-contracts.md",
@@ -66,13 +201,18 @@
     },
     {
       "path": "dispatch/U03-ai-master.md",
-      "bytes": 2587,
-      "sha256": "e4b221a9786953a36a9a83f41d4b227f4525b2ea5c6ee9d342781f1258fea9d7"
+      "bytes": 3407,
+      "sha256": "fbf4465edc800bbdb8d83733d1f4913655457c751126647565e78f917bcc3f3e"
+    },
+    {
+      "path": "dispatch/U03-PROFILES-PARENT-VALIDATION-20261021.json",
+      "bytes": 1461,
+      "sha256": "20743d2584fc7f97abbc9fa017673d8996a1d6f17eef848bf434b3057718654c"
     },
     {
       "path": "dispatch/U04-ai-package-reader.md",
-      "bytes": 2401,
-      "sha256": "53abd649734e7fd488be9956b7b0dbfcb21696f68b224b199f84456e3f7642bd"
+      "bytes": 3216,
+      "sha256": "7e64f82436dd22cd76fa5a694dcd83210819b14244589b7b5b63a995269cf5ab"
     },
     {
       "path": "dispatch/U05-sbv-messaging.md",
@@ -96,8 +236,8 @@
     },
     {
       "path": "dispatch/U09-context-search.md",
-      "bytes": 2288,
-      "sha256": "6cfc1255daea2df81de92e6644e718169a07411d0370880279a062917e7c6fe0"
+      "bytes": 3313,
+      "sha256": "2cfea656ac3adc2df0eb6c59d1f084590825b5c086e361bc13dd114f7f2d929c"
     },
     {
       "path": "dispatch/U10-bulk-review.md",
@@ -140,6 +280,11 @@
       "sha256": "9ca3538cb21419507b1ba85f47b318c76f1d48df9d4cf31b4bd91cd58b9f419c"
     },
     {
+      "path": "dispatch/U18-PARENT-VALIDATION-20261021.json",
+      "bytes": 332,
+      "sha256": "9df86719b43e9b9b839d80e352f45084be9f22fac00e5c378f0f127b039d0b0a"
+    },
+    {
       "path": "dispatch/U18-review-ui-components.md",
       "bytes": 7907,
       "sha256": "ecb73d4c50e8dc33bd5e54bf0c0469c3d6ae5c6ad77f0aeee0853d550b32b2fc"
@@ -161,8 +306,8 @@
     },
     {
       "path": "DONOR-ADOPTION.csv",
-      "bytes": 49790,
-      "sha256": "179952c24b79b715cae9170113f35b870028e55745836ba6b12b762c7a35125f"
+      "bytes": 50381,
+      "sha256": "9daf5728ee283e2442d99b0b0e3792cde0177df64ab139772ec90355532eaa76"
     },
     {
       "path": "evidence/click-sequence.csv",
@@ -436,8 +581,8 @@
     },
     {
       "path": "HANDOFF-CURRENT.md",
-      "bytes": 14625,
-      "sha256": "71ec2e985f52684c582831495e841733f9b1fef0b59ff0e4e4bd3d7a0c152c68"
+      "bytes": 16857,
+      "sha256": "404a74f0718bdac5a784b230246ceb6ef166a46e9dde0733e42c42648dc13cd9"
     },
     {
       "path": "HANDOFF.md",
@@ -481,8 +626,8 @@
     },
     {
       "path": "REBUILD-PLAN.md",
-      "bytes": 50565,
-      "sha256": "1ac3e4b1783291cb5d06222efc5f258b5b0130fe96f7862b5ab743945456e41a"
+      "bytes": 51372,
+      "sha256": "68e5442a9cc51b8ae7fb01c9e3eba440b73d029d9d262e4b7888c0dbb60c3af1"
     },
     {
       "path": "references/chart-visualization-libraries-2026-09-14.md",
@@ -748,6 +893,201 @@
       "path": "revisions/20261021-before-batch-limit/VALIDATION.json",
       "bytes": 2762,
       "sha256": "35f1a5c6347922d606ee60e6f16a53caab1f73f8ac3f85caf559fb4ba94319dc"
+    },
+    {
+      "path": "revisions/20261021T111637Z-before-crash-recovery/dispatch/BATCH-CONTROL.json",
+      "bytes": 1874,
+      "sha256": "32c2b1bb16893577aa372d9159d8f90898c28aadf3290667d70711d58f646e22"
+    },
+    {
+      "path": "revisions/20261021T111637Z-before-crash-recovery/dispatch/BATCHES.md",
+      "bytes": 1939,
+      "sha256": "f4a3205584ad87968230eaf587cba4b5b5c577edd0e840a06ad76cd83d62e6ae"
+    },
+    {
+      "path": "revisions/20261021T111637Z-before-crash-recovery/dispatch/COMMON-BRIEF.md",
+      "bytes": 9531,
+      "sha256": "68142e61003d02422b7e5f07874e229d497d800ca4571236a4ffa13edfcf5497"
+    },
+    {
+      "path": "revisions/20261021T111637Z-before-crash-recovery/HANDOFF-CURRENT.md",
+      "bytes": 14625,
+      "sha256": "71ec2e985f52684c582831495e841733f9b1fef0b59ff0e4e4bd3d7a0c152c68"
+    },
+    {
+      "path": "revisions/20261021T111637Z-before-crash-recovery/MANIFEST.json",
+      "bytes": 30881,
+      "sha256": "13aed6858b5274447443ec7bb6b1a92b37bcd3f4ed9382a50ba5fbc7caab7995"
+    },
+    {
+      "path": "revisions/20261021T113855Z-before-supervision/dispatch/BATCH-CONTROL.json",
+      "bytes": 3972,
+      "sha256": "068a235b2a35de8d3782aaa76264c7b972adce65a5041f06c826faf26e3ed88c"
+    },
+    {
+      "path": "revisions/20261021T113855Z-before-supervision/dispatch/BATCHES.md",
+      "bytes": 2313,
+      "sha256": "1f4ce4244551e3a7225176c1e914b9cca3ac5c912780c00f087d84766976d4b9"
+    },
+    {
+      "path": "revisions/20261021T113855Z-before-supervision/MANIFEST.json",
+      "bytes": 33631,
+      "sha256": "443f9f32ce7f0cbc6041d6a1303de47cf8e06343619a11532f478067298b41dc"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/BUILD-UNITS.json",
+      "bytes": 34066,
+      "sha256": "01e6e27aeb1cfbe3e38357adb5a44705eff412cd9e0b96600f75272cfc21d858"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/COMMON-BRIEF.md",
+      "bytes": 10394,
+      "sha256": "4bf12be63776326a3f08ad09cd2af8e794df9f157ad8a87b3aa85095bb75272f"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/DONOR-OWNERSHIP.csv",
+      "bytes": 50944,
+      "sha256": "4487887e94761246aec8fdb62434eede4b558c4bc36a8a50589086bc37dccfbf"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/SUPERVISION-STATE.json",
+      "bytes": 12031,
+      "sha256": "de4454ea88a2d63d90c187a85eda882eb7e46d42204985e9367084dea44ba42d"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/SUPERVISION.md",
+      "bytes": 4642,
+      "sha256": "05ae4cd2d0e1828609caed1a726fbd5d78ed706c6e171a061ec1e38230ee144c"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/dispatch/U09-context-search.md",
+      "bytes": 2288,
+      "sha256": "6cfc1255daea2df81de92e6644e718169a07411d0370880279a062917e7c6fe0"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/DONOR-ADOPTION.csv",
+      "bytes": 49790,
+      "sha256": "179952c24b79b715cae9170113f35b870028e55745836ba6b12b762c7a35125f"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/governance/AGENTS.md",
+      "bytes": 26306,
+      "sha256": "029307d188b9bec38ac86db62fa31b9c00f64e905984519f6e36f1d5be121073"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/governance/modules/Probata/probata/AGENTS.md",
+      "bytes": 31199,
+      "sha256": "eb3118a68908d05049b8c2692f1556446e4c1e64c81964269dd26d538187abf9"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/HANDOFF-CURRENT.md",
+      "bytes": 15532,
+      "sha256": "99d6f0fa7e6576da88f6450d4fec67473143b7da4b7f2573d1e15d45077bb17f"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/MANIFEST.json",
+      "bytes": 34943,
+      "sha256": "97f5f2ff72a818c4ef7a845f12bab8464c80b364d25dc4dfe2d14d8630ea84c1"
+    },
+    {
+      "path": "revisions/20261021T114620Z-before-owner-pipeline-correction/REBUILD-PLAN.md",
+      "bytes": 50565,
+      "sha256": "1ac3e4b1783291cb5d06222efc5f258b5b0130fe96f7862b5ab743945456e41a"
+    },
+    {
+      "path": "revisions/20261021T115411Z-before-first-rolling-assignment/dispatch/BATCH-CONTROL.json",
+      "bytes": 5007,
+      "sha256": "eb94c5764f2c90bf45f172551b145b5f0422316a11c352ad96fa0a4919394d9b"
+    },
+    {
+      "path": "revisions/20261021T115411Z-before-first-rolling-assignment/dispatch/SUPERVISION-STATE.json",
+      "bytes": 12369,
+      "sha256": "f9e5b1e9f56d7d5a53ff0cc6f3924ee8cde5b1d50353ff66f181f4bc6077e58f"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/ACCEPTANCE.csv",
+      "bytes": 21586,
+      "sha256": "cad10f1d0be07e3ce26f26f71521a389cfbf5e6e717ff19c238e7b16fc0b9575"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/AI-EXPORT-CONSOLIDATION.md",
+      "bytes": 9215,
+      "sha256": "bd747841b372f0da4fe1a2631a132e79c4f20906bed75c1ad27f9ca97f53cdab"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/BATCH-CONTROL.json",
+      "bytes": 6071,
+      "sha256": "b29b4c81bad7ad9189113d8a7801f57270c6e87defe64e06d0bc64b8f502be66"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/BUILD-UNITS.json",
+      "bytes": 35529,
+      "sha256": "fe294ee2623899a0524943ded5a8b0a08e555048a5010ab70a035515ebe90413"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/COMMON-BRIEF.md",
+      "bytes": 11125,
+      "sha256": "b80dba844e0b08b2f441f242a84bc1daade25f396bba4ee7e8017ea1bb89306d"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/OWNER-CORRECTIONS-20261021.md",
+      "bytes": 5717,
+      "sha256": "fef09fdc2041ce1e8d0cf1e4381a4b8e597b695453311bc54efc9cac15ab734a"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/SUPERVISION-STATE.json",
+      "bytes": 13310,
+      "sha256": "0bd17d71a234d9b3f59ab891708a59f9e2ed8031c33a8d50bd0a0e4103f347f1"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/U03-ai-master.md",
+      "bytes": 2587,
+      "sha256": "e4b221a9786953a36a9a83f41d4b227f4525b2ea5c6ee9d342781f1258fea9d7"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/dispatch/U04-ai-package-reader.md",
+      "bytes": 2401,
+      "sha256": "53abd649734e7fd488be9956b7b0dbfcb21696f68b224b199f84456e3f7642bd"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/HANDOFF-CURRENT.md",
+      "bytes": 16079,
+      "sha256": "3c93d85d1cd5a99078db71e53f143f2b77db30c06d9c213fa57672087eeba3cd"
+    },
+    {
+      "path": "revisions/20261021T124359Z-before-cross-format-correction/MANIFEST.json",
+      "bytes": 39389,
+      "sha256": "f4ce7477e8744c3528a0195458203078446185d56bbf45c65151a5772f32855b"
+    },
+    {
+      "path": "revisions/20261021T125130Z-before-heartbeat-state-refresh/dispatch/BATCH-CONTROL.json",
+      "bytes": 9356,
+      "sha256": "2ed8226a733ce45b52ee086e34cf3de6eccd2bb9750f73f94e66280c778a33fb"
+    },
+    {
+      "path": "revisions/20261021T125130Z-before-heartbeat-state-refresh/dispatch/SUPERVISION-STATE.json",
+      "bytes": 17431,
+      "sha256": "9266d9e4870bb0d7938cbf638ad1932675b86cfc7cc455f0895b4c0bcfa3cc17"
+    },
+    {
+      "path": "revisions/20261021T125130Z-before-heartbeat-state-refresh/MANIFEST.json",
+      "bytes": 43361,
+      "sha256": "9b5bfe9bee21b9486d8488a6ac401a3f190d981566dfa9ab59d963484bb070d6"
+    },
+    {
+      "path": "revisions/20261021T130519Z-before-u03-profile-validation/dispatch/BATCH-CONTROL.json",
+      "bytes": 8989,
+      "sha256": "1ac903a50b238554fc72a0beef4851b00712b333e24f84d569aa17eacb41ff8e"
+    },
+    {
+      "path": "revisions/20261021T130519Z-before-u03-profile-validation/dispatch/SUPERVISION-STATE.json",
+      "bytes": 17064,
+      "sha256": "3c5503e9d55ca72299e35779021480f8ae96c013599660ad91ebcea0e080b653"
+    },
+    {
+      "path": "revisions/20261021T130519Z-before-u03-profile-validation/MANIFEST.json",
+      "bytes": 44216,
+      "sha256": "c5f9349cbd9cbf7a1d41e4d0db9c8dc5fe04dac92e26bcfccd38e145c9f534c7"
     },
     {
       "path": "schema/DOCSTORE-SCHEMA.md",

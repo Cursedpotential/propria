@@ -30,8 +30,12 @@ qualifying actual messages, documents, media, or other primary material can
 later be considered for a separate owner-directed evidence promotion.
 
 The Go engine orchestrates ingestion through Temporal Activities on a server.
-Python Chonkie NeuralChunker can execute as one AI-chat Activity; n8n can handle
-peripheral image or notification steps without controlling admission or source
+AI-chat processing scans and tags, then splits, then chunks using Chonkie; neural
+chunking is task-specific where justified, not the general default. Preserve
+separate bounded Activity contracts for these operations. This owner correction
+was independently verified on 2026-10-21; see the root planning package's
+dispatch/OWNER-CORRECTIONS-20261021.md. n8n can handle peripheral image or
+notification steps without controlling admission or source
 state. Preserve source IDs, versions, conversation boundaries and navigable
 locators, but do not require a hash or evidence/custody receipt for context.
 Uncertain type, date, relevance or extraction becomes context metadata for

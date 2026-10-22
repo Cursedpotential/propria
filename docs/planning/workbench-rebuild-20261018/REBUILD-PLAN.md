@@ -258,3 +258,7 @@ Planning completion means these contracts, source pointers, priorities, donor de
 ## Dispatch correction - 21 October 2026
 
 The owner limited module execution to five active chats at a time. The 19 build briefs and all 126 donor/reference assignments are saved; five chats exist and 14 remain queued. Current batch membership, exact chat IDs, errors and next-group gates are in [the batch plan](dispatch/BATCHES.md), [control receipt](dispatch/BATCH-CONTROL.json) and [module register](MODULE-DELIVERY.csv). The current scope is module-first execution, with all 56 acceptance scenarios and 57 requirement rows still requiring actual product proof. This dispatch record is not deployment or live acceptance. No additional UI framework is selected; preserve TanStack, Storybook, Glide Data Grid and the existing stack, and fork/adapt compatible donor code before writing equivalent functionality.
+
+## Latest owner correction - 21 October 2026
+
+See [OWNER-CORRECTIONS-20261021.md](dispatch/OWNER-CORRECTIONS-20261021.md) for independently verified owner messages. Scan/tag -> split -> Chonkie chunking supersedes blanket NeuralChunker defaults. Actual app-donor adoption, integration, parent-coordinated deployment and live verification are the required outcome. D127 regl-scatterplot restores an omitted visual-map candidate; the current donor register has 127 rows. Preserve source/license/fit verification and all other owner boundaries.

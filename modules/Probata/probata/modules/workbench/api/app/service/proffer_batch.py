@@ -99,6 +99,13 @@ async def start_batch(
     payload = _mode_payload(
         _json_payload(response, "start-batch response"), "start-batch response", mode
     )
+    started = _validated(ProfferBatchStartResponse, payload, "start-batch response")
+    if started.batch_id != request.batch_id:
+        raise ProfferError("the engine returned a different batch id", 502)
+    # A successful POST is not enough: independently read back the durable
+    # operation and fixed case scope before returning the browser handle.
+    await batch_status(started.batch_id, mode=mode)
+    return started
 
 
 async def batch_status(batch_id: str, *, mode: MatterMode) -> ProfferBatchStatus:

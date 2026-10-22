@@ -74,7 +74,7 @@ test("legacy catalog marks stay distinct from shared placement and stable unit n
   assert.match(panel, /Open recorded unit/);
   assert.match(screen, /async function markUnit/);
   assert.match(screen, /markFolderUnits\(/);
-  assert.match(screen, /recordSourceUnitMark\(/);
+  assert.match(screen, /markFolderUnits\([^;]+, recordSourceUnitMark\)/);
   assert.match(client, /\/api\/sources\/unit-marks/);
 });
 

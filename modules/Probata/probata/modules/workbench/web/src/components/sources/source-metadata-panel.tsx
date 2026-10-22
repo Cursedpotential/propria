@@ -178,6 +178,7 @@ function FolderDetail({
   selectedFolderCount,
   batch,
   canonicalHomeOffered,
+  onOpenCatalogUnit,
 }: {
   selection: FolderSelection;
   unitProposal: SourceUnitProposal | null;

@@ -21,7 +21,6 @@ func TestCommittedMessagesStartTheDefaultExtractionAsAChild(t *testing.T) {
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
 	collected := &autoExtractionInputs{}
-	mockAutoExtractionChild(env, collected)
 	mockAllStagesSucceed(env)
 	mockFirstPartyContextCollecting(env, nil, collected)
 	order := newOrderRecorder(env)

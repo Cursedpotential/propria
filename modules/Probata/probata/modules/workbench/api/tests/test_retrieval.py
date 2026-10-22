@@ -29,7 +29,7 @@ def test_search_retains_partial_status_and_all_citations(client, monkeypatch):
     assert result.status_code == 200 and result.json() == reply
     args, kwargs = seen[0]
     assert args == ("POST", "/v1/context/retrieve")
-    assert kwargs["json"]["legs"] == ["intake", "proffer", "ai"]
+    assert kwargs["json"]["legs"] == ["intake", "proffer"]
     assert kwargs["json"]["scope"] == {}
 
 
@@ -82,7 +82,7 @@ def test_navigation_failure_keeps_results_with_explicit_unavailable_state(monkey
     assert result["items"][0]["navigation"] == {"status": "unavailable", "sources": []}
 
 
-def test_ai_search_uses_recorded_workflow_and_never_pg_chat_lookup(client, monkeypatch):
+def test_ai_navigation_uses_recorded_workflow_and_never_pg_chat_lookup(monkeypatch):
     """Keep native AI excerpts in search and open only their actual recorded workflow.
 
     Inputs: synthetic native hit. Outputs: citation-preserving result and review link.
@@ -94,12 +94,21 @@ def test_ai_search_uses_recorded_workflow_and_never_pg_chat_lookup(client, monke
                     "source_kind": "ai_chat", "source_ref": "b2://fixture/export.json",
                     "workflow_id": "context-source:fixture", "conversation_title": "Synthetic chat"}}
     reply = {"status": "success", "items": [{"legs": ["ai", "proffer"], "text": "synthetic", "citation": citation}], "legs": []}
-    monkeypatch.setattr(service, "spine_json", lambda *_args, **_kwargs: reply)
-    response = client.post("/api/retrieval/search", json={"request_id": "ai-test", "query": "synthetic", "legs": ["ai"]})
-    assert response.status_code == 200
-    item = response.json()["items"][0]
+    item = service._attach_ai_locations(service._attach_read_locations(reply))["items"][0]
     assert item["citation"] == citation and item["text"] == "synthetic"
     assert item["navigation"]["sources"][0]["href"] == "/read?context_workflow=context-source%3Afixture"
+
+
+def test_combined_search_routes_native_ai_to_its_separate_reader(client, monkeypatch):
+    """Reject legacy AI legs before any combined search or PostgreSQL lookup.
+
+    Inputs: a synthetic legacy AI request. Outputs: HTTP 422. Effects: none;
+    native topic search is covered by test_ai_topic_search with its own router.
+    """
+    monkeypatch.setattr(service, "spine_json", lambda *_args, **_kwargs: pytest.fail("legacy AI leg reached combined search"))
+    monkeypatch.setattr(service.imported.pg, "versions_to_threads", lambda *_args: pytest.fail("AI chat reached PG conversation lookup"))
+    response = client.post("/api/retrieval/search", json={"request_id": "ai-test", "query": "synthetic", "legs": ["ai"]})
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize("workflow", ["", "https://untrusted/", "../human-thread", "x" * 161])

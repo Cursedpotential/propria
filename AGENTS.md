@@ -44,8 +44,10 @@ reason to withhold the source from context/search. Keep the older evidence code
 intact for the later phase; do not invoke it during context ingestion.
 
 The Go engine owns ingestion orchestration through Temporal; each processing
-operation is an Activity on the server. Chonkie NeuralChunker is the AI-chat
-topic splitter. n8n may coordinate peripheral image or notification work, but
+operation is an Activity on the server. The current AI-chat sequence is scan and
+tag, then split, then chunk using Chonkie. Neural chunking is task-specific where
+justified, not the general default (owner correction independently verified
+2026-10-21; see docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md). n8n may coordinate peripheral image or notification work, but
 is not the ingestion authority or a prerequisite. This section supersedes
 older hash-first, custody-first, evidence-first and approval-before-context
 instructions throughout this repository. It records the owner's rule, not a

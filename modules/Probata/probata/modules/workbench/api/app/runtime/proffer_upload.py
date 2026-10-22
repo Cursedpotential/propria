@@ -23,7 +23,7 @@ def _translate(error: ProfferError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-@router.post("/upload", response_model=ProfferUploadResponse, status_code=201)
+@router.post("/upload", response_model=ProfferUploadResponse, response_model_exclude_none=True, status_code=201)
 async def upload_endpoint(request: Request, mode: Annotated[MatterMode, Query()] = "LIVE"):
     """Retain original upload bytes without case scope; inputs: stream/policy; output: receipt; effects: landing upload only."""
     if mode == "DEV":
@@ -112,7 +112,7 @@ async def upload_content_endpoint(
     )
 
 
-@router.post("/staged/{staged_id}/acquisition", response_model=ProfferUploadResponse, status_code=201)
+@router.post("/staged/{staged_id}/acquisition", response_model=ProfferUploadResponse, response_model_exclude_none=True, status_code=201)
 async def staged_acquisition_endpoint(
     staged_id: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")],
     mode: Annotated[MatterMode, Query()] = "LIVE",
