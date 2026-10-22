@@ -1,0 +1,58 @@
+{
+  "checked_at": "2026-10-21T12:44:43.403871+00:00",
+  "service_uuid": "f6kiic6d1upammgioqqz2q3h",
+  "checks": {
+    "proffer-evidence": {
+      "mounts_equal": true,
+      "health": "healthy",
+      "restart_count": 0,
+      "image_id": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+      "user": "10001:10001",
+      "process_status": {
+        "expected_children": 2,
+        "health_url": null,
+        "children": [
+          {
+            "role": "evidence",
+            "pid": 8
+          },
+          {
+            "role": "proffer",
+            "pid": 9
+          }
+        ]
+      },
+      "evidence_shell_expanded_environment_verified": true
+    },
+    "superindex": {
+      "mounts_equal": true,
+      "health": "healthy",
+      "restart_count": 0,
+      "image_id": "sha256:ac48a27a6eda31427de65bf2fc21c1dcea2fe4174faa4774be4e9578d7c6206e",
+      "user": "10001:999",
+      "process_status": {
+        "expected_children": 2,
+        "health_url": "http://127.0.0.1:8765/health",
+        "children": [
+          {
+            "role": "api",
+            "pid": 7
+          },
+          {
+            "role": "worker",
+            "pid": 8
+          }
+        ]
+      }
+    }
+  },
+  "old_containers_active": [],
+  "open_workflow_run_ids_equal": true,
+  "open_workflow_count": 8,
+  "superindex_health": {
+    "status": 200,
+    "body": "{\"status\":\"ok\",\"snapshot\":\"/var/lib/superindex/output/snapshots/20261015T180324.596352Z-1a01ae79/active_documents.parquet\",\"source_bytes_mutable\":false,\"authority\":\"derived review projection\"}"
+  },
+  "temporary_port_closed": true,
+  "receipt_source": "finish-check-20261021T124353Z.json"
+}

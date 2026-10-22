@@ -1,0 +1,135 @@
+{
+  "services": {
+    "proffer-evidence": {
+      "image": "local/proffer-evidence-consolidated:20261020",
+      "pull_policy": "never",
+      "user": "10001:10001",
+      "init": true,
+      "restart": "unless-stopped",
+      "stop_grace_period": "5m",
+      "working_dir": "/app",
+      "command": [
+        "/opt/worker-consolidation/supervise.py"
+      ],
+      "entrypoint": [
+        "python"
+      ],
+      "volumes": [
+        "/data/probata/volumes/proffer/source-objects:/data/proffer/source-objects:rw",
+        "/data/probata/secrets/ai-content-providers:/run/secrets/ai-content:rw",
+        "/data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro",
+        "/data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro",
+        "/data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro",
+        "/data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro",
+        "/data/probata/volumes/proffer/derive-scratch/ai-content:/data/proffer/derive-scratch/ai-content:rw",
+        "/data/probata/volumes/proffer/derive-scratch/human-context:/data/proffer/derive-scratch/human-context:rw",
+        "/data/probata/volumes/proffer/derive-scratch:/data/proffer/derive-scratch:rw",
+        "/data/probata/volumes/proffer/inventory-manifests:/data/proffer/inventory-manifests:rw",
+        "/data/probata/volumes/proffer/library-validation:/data/proffer/library-validation:rw",
+        "/data/probata/volumes/proffer/normalized-bundles:/data/proffer/normalized-bundles:rw",
+        "/data/probata/volumes/proffer/parser-bundles:/data/proffer/parser-bundles:rw",
+        "/data/probata/secrets/family-court/casebible-recovery-database-url:/run/secrets/ai-context-catalog-database-url:ro",
+        "/data/probata/secrets/analysis-graph/analysis-surreal-password:/run/secrets/analysis-surreal-password:ro",
+        "/data/probata/secrets/analysis-graph/analysis-surreal-user:/run/secrets/analysis-surreal-user:ro",
+        "/data/probata/secrets/family-court/case-mcp-token:/run/secrets/case-mcp-token:ro",
+        "/data/probata/secrets/family-court/casebible-recovery-database-url:/run/secrets/casebible-recovery-database-url:ro",
+        "/data/probata/secrets/casebible-toolkit-working-database-url:/run/secrets/casebible-toolkit-working-database-url:ro",
+        "/data/probata/secrets/family-court/currency-approval-key:/run/secrets/currency-approval-key:ro",
+        "/data/probata/secrets/family-court/currency-review-password:/run/secrets/currency-review-password:ro",
+        "/data/probata/secrets/family-court/currency-review-user:/run/secrets/currency-review-user:ro",
+        "/data/probata/secrets/family-court/currency-signing-key:/run/secrets/currency-signing-key:ro",
+        "/data/probata/secrets/intake-engine/metabase-ro:/run/secrets/intake-catalog-readonly:ro",
+        "/data/probata/secrets/n8n/proffer-auth:/run/secrets/n8n-proffer-auth:ro",
+        "/data/probata/secrets/surreal-case/password:/run/secrets/surreal-case-password:ro",
+        "/data/probata/secrets/surreal-case/user:/run/secrets/surreal-case-user:ro",
+        "/data/probata/secrets/tool-gateway/service-token:/run/secrets/tool-gateway-service-token:ro",
+        "/data/probata/secrets/family-court/library-sync-token:/run/secrets/toolkit-library-sync-token:ro",
+        "/data/probata/secrets/family-court/validation-signing-key:/run/secrets/validation-signing-key:ro",
+        "/data/probata/secrets/family-court/validator-password:/run/secrets/validator-password:ro",
+        "/data/probata/secrets/family-court/validator-user:/run/secrets/validator-user:ro",
+        "/data/probata/config/worker-consolidation-20261020/proffer-evidence:/run/worker-processes:ro",
+        "/data/probata/config/worker-consolidation-20261020/supervise.py:/opt/worker-consolidation/supervise.py:ro"
+      ],
+      "networks": [
+        "coolify",
+        "d24bb9eoo47qtw9eq1xc6u64",
+        "probata",
+        "zjutdbcnru2waxu9uiyptqjb"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "/opt/worker-consolidation/supervise.py",
+          "--health"
+        ],
+        "interval": "20s",
+        "timeout": "8s",
+        "retries": 3,
+        "start_period": "30s"
+      }
+    },
+    "superindex": {
+      "image": "local/preserved-superindex:20261020",
+      "pull_policy": "never",
+      "user": "10001:999",
+      "init": true,
+      "restart": "unless-stopped",
+      "stop_grace_period": "5m",
+      "working_dir": "/app",
+      "command": [
+        "/opt/worker-consolidation/supervise.py"
+      ],
+      "entrypoint": [
+        "python"
+      ],
+      "volumes": [
+        "/data/consignatio/volumes/superindex/home:/home/superindex:rw",
+        "/data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro",
+        "/data/consignatio/volumes/superindex/output:/var/lib/superindex/output:rw",
+        "/data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool:rw",
+        "/data/consignatio/volumes/superindex/state:/var/lib/superindex/state:rw",
+        "/data/probata/config/worker-consolidation-20261020/superindex:/run/worker-processes:ro",
+        "/data/probata/config/worker-consolidation-20261020/supervise.py:/opt/worker-consolidation/supervise.py:ro"
+      ],
+      "networks": [
+        "f12skzwshwp85b1k4lbgm0pp"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "python",
+          "/opt/worker-consolidation/supervise.py",
+          "--health"
+        ],
+        "interval": "20s",
+        "timeout": "8s",
+        "retries": 3,
+        "start_period": "30s"
+      },
+      "ports": [
+        "100.91.190.107:8765:8765"
+      ],
+      "mem_limit": "4608m",
+      "memswap_limit": "4608m",
+      "cpus": 3
+    }
+  },
+  "networks": {
+    "coolify": {
+      "external": true
+    },
+    "d24bb9eoo47qtw9eq1xc6u64": {
+      "external": true
+    },
+    "probata": {
+      "external": true
+    },
+    "zjutdbcnru2waxu9uiyptqjb": {
+      "external": true
+    },
+    "f12skzwshwp85b1k4lbgm0pp": {
+      "external": true
+    }
+  }
+}
