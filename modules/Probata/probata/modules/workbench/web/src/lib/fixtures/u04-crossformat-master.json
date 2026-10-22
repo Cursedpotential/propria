@@ -1,0 +1,4147 @@
+{
+  "loaded": {
+    "manifest": {
+      "actors": [],
+      "assets": [
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 31,
+            "value": "f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11"
+          },
+          "id": "asset:f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+          "media_type": "text/plain",
+          "occurrences": [
+            {
+              "native_media_type": "text/plain",
+              "original_name": "generated.txt",
+              "role": "attachment",
+              "source_ref": {
+                "locator": "dom:role/5/file",
+                "source_id": "source:html"
+              }
+            },
+            {
+              "native_media_type": "text/plain",
+              "original_name": "download.txt",
+              "role": "attachment",
+              "source_ref": {
+                "locator": "chars:0:0/file",
+                "source_id": "source:markdown"
+              }
+            }
+          ],
+          "path": "assets/f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+          "status": "stored"
+        }
+      ],
+      "classification": "ai_context",
+      "created_at": "2026-10-21T17:00:00Z",
+      "extensions": {
+        "propria.associations": [
+          {
+            "anchors": [
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:611963a878055b9699c3a657b683e77d",
+                "incoming_unit_id": "unit:af6dc4f124d35aca863912a19eb006a3"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+                "incoming_unit_id": "unit:1b21125ccd2f5291a91bc5433afd5181"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+                "incoming_unit_id": "unit:bf45e014933751b99c011b6bc5ff6a88"
+              }
+            ],
+            "basis": "ordered exact context",
+            "matched_units": 5,
+            "source_version_id": "source:html",
+            "status": "associated",
+            "unmatched_units": 2
+          },
+          {
+            "anchors": [
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:611963a878055b9699c3a657b683e77d",
+                "incoming_unit_id": "unit:e9c066ffa0f9523b80bc9c8e2e856a99"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+                "incoming_unit_id": "unit:df3d2b65d41f51ed94f25cd5df06c1bf"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+                "incoming_unit_id": "unit:690ff00abbb75fafb5cb2ca8bfeb6e7a"
+              }
+            ],
+            "basis": "ordered exact context",
+            "matched_units": 5,
+            "source_version_id": "source:markdown",
+            "status": "associated",
+            "unmatched_units": 2
+          },
+          {
+            "anchors": [
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:611963a878055b9699c3a657b683e77d",
+                "incoming_unit_id": "unit:884a5b1238b0533a86bf1db4b683da62"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+                "incoming_unit_id": "unit:cb5b76e7c80f54cda0ec27a24c2502cc"
+              },
+              {
+                "basis": "unique exact role/text in consistent order",
+                "existing_unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+                "incoming_unit_id": "unit:8597714adf2d5d57be98b4374039dc62"
+              }
+            ],
+            "basis": "ordered exact context",
+            "matched_units": 5,
+            "source_version_id": "source:print",
+            "status": "associated",
+            "unmatched_units": 3
+          }
+        ],
+        "propria.composition": {
+          "identity": [
+            "chatgpt",
+            "account-a",
+            "native-conversation"
+          ],
+          "issues": [
+            "HTML DOM preserves parsed nodes, not lexical wrapper bytes; original remains retained",
+            "role Markdown has no native IDs; ordered-context association is separate",
+            "page text requires source binary and extraction provenance; no inferred chat identity"
+          ],
+          "version": "0.1"
+        },
+        "propria.locators": [
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/@metadata",
+            "native_node_id": null,
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:8df6b7f49273507296990e6a89de27b5"
+          },
+          {
+            "branch_id": "branch:b6df290b8a535cc0afc8d68553fa2249",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/root",
+            "native_node_id": "root",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:26284048eca35623a339c42e47553b5d"
+          },
+          {
+            "branch_id": "branch:4c9ccd0b6e025780a27aeacf1798a403",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/node-0",
+            "native_node_id": "node-0",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+          },
+          {
+            "branch_id": "branch:63afd53e63a85c1a953ad4421b6228cc",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/node-1",
+            "native_node_id": "node-1",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+          },
+          {
+            "branch_id": "branch:642d1e7fc9135b9481aa94dd0302e20a",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/node-2",
+            "native_node_id": "node-2",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+          },
+          {
+            "branch_id": "branch:249f029159cd5bc7b22e99996787bdc2",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/node-3",
+            "native_node_id": "node-3",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+          },
+          {
+            "branch_id": "branch:07666e9a676f532f8fa0bfef989e9e9b",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/node-4",
+            "native_node_id": "node-4",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+          },
+          {
+            "branch_id": "branch:7a63ac5ac7a75a19b459eea32e2d575e",
+            "contract": "ai-master-locator/v1",
+            "conversation_id": "native-conversation",
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/mapping/tool",
+            "native_node_id": "tool",
+            "native_value_pointer": "/extensions/propria.native",
+            "precision": "native_component",
+            "source_version_id": "source:native",
+            "unit_id": "unit:03f0bbe4abc7502fa7bd5147dd1eb1eb"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:document",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:c3fdf617011b5227b09ea18863f90971"
+          },
+          {
+            "branch_id": "branch:4c9ccd0b6e025780a27aeacf1798a403",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/0",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+          },
+          {
+            "branch_id": "branch:63afd53e63a85c1a953ad4421b6228cc",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/1",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+          },
+          {
+            "branch_id": "branch:642d1e7fc9135b9481aa94dd0302e20a",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/2",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+          },
+          {
+            "branch_id": "branch:249f029159cd5bc7b22e99996787bdc2",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/3",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+          },
+          {
+            "branch_id": "branch:07666e9a676f532f8fa0bfef989e9e9b",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/4",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "dom:role/5",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:html",
+            "unit_id": "unit:48b2c0f8c15452e1bacf1bd604e156c2"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:0:22",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:010e97cd611855d4b92ab78d785f18ef"
+          },
+          {
+            "branch_id": "branch:4c9ccd0b6e025780a27aeacf1798a403",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:22:75",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+          },
+          {
+            "branch_id": "branch:63afd53e63a85c1a953ad4421b6228cc",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:75:91",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+          },
+          {
+            "branch_id": "branch:642d1e7fc9135b9481aa94dd0302e20a",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:91:138",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+          },
+          {
+            "branch_id": "branch:249f029159cd5bc7b22e99996787bdc2",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:138:154",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+          },
+          {
+            "branch_id": "branch:07666e9a676f532f8fa0bfef989e9e9b",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:154:209",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "chars:209:271",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:markdown",
+            "unit_id": "unit:20eaec96c7ca517e92f98efd268afd80"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/@metadata",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:dbd4f9c5363e52eca795c324831339b0"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/@metadata",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:aa6108109f05556da751603cc96228d3"
+          },
+          {
+            "branch_id": "branch:4c9ccd0b6e025780a27aeacf1798a403",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:0:52",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+          },
+          {
+            "branch_id": "branch:63afd53e63a85c1a953ad4421b6228cc",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:52:68",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+          },
+          {
+            "branch_id": "branch:642d1e7fc9135b9481aa94dd0302e20a",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:68:114",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+          },
+          {
+            "branch_id": "branch:249f029159cd5bc7b22e99996787bdc2",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:114:130",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+          },
+          {
+            "branch_id": "branch:07666e9a676f532f8fa0bfef989e9e9b",
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:130:185",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+          },
+          {
+            "branch_id": null,
+            "contract": "ai-master-locator/v2",
+            "conversation_id": null,
+            "generation": 2,
+            "master_id": "master:fc001200020a5510847023261ba1cb8d",
+            "native_locator": "/pages/0/text/chars:185:253",
+            "native_node_id": null,
+            "native_resolver": "source-native-value/v1",
+            "native_value_pointer": "/extensions/propria.contributions",
+            "precision": "native_component",
+            "source_version_id": "source:print",
+            "unit_id": "unit:715adf00aeda584a82be0cf1dff00fb5"
+          }
+        ],
+        "propria.source_sequences": [
+          [
+            "unit:611963a878055b9699c3a657b683e77d",
+            "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "unit:86e856f036705f6187d8689600f34bd0",
+            "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "unit:48b2c0f8c15452e1bacf1bd604e156c2"
+          ],
+          [
+            "unit:611963a878055b9699c3a657b683e77d",
+            "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "unit:86e856f036705f6187d8689600f34bd0",
+            "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "unit:20eaec96c7ca517e92f98efd268afd80"
+          ],
+          [
+            "unit:611963a878055b9699c3a657b683e77d",
+            "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "unit:86e856f036705f6187d8689600f34bd0",
+            "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "unit:715adf00aeda584a82be0cf1dff00fb5"
+          ]
+        ]
+      },
+      "formal_evidence": "not_admitted",
+      "generation": 2,
+      "master_id": "master:fc001200020a5510847023261ba1cb8d",
+      "profiles": [
+        "propria.chatgpt-native:0.1",
+        "propria.cross-format:0.1"
+      ],
+      "quarantine": {
+        "policy": "redundant_ai_exports_only",
+        "source_ids": [
+          "source:native",
+          "source:html",
+          "source:markdown",
+          "source:print"
+        ],
+        "state": "blocked"
+      },
+      "record_sets": [
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 540,
+            "value": "f21f322108fa79d275eb9930921ecdc4852411c0b83c5b952cf724b0e88e4557"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/f21f322108fa79d275eb9930921ecdc4852411c0b83c5b952cf724b0e88e4557.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 2041,
+            "value": "cd527fde37cc894bb38144f9d6ca84e2f2d80fa19da183bd74e556b42d4598e4"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/cd527fde37cc894bb38144f9d6ca84e2f2d80fa19da183bd74e556b42d4598e4.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 613,
+            "value": "148dd7449b809db34bba54ba7644b08df674090e7f63be77f58a6af04e692ba2"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/148dd7449b809db34bba54ba7644b08df674090e7f63be77f58a6af04e692ba2.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 587,
+            "value": "6d1ec7419d5afd9ccb1d81d71a32eb07fdc0f0613a6363c96debba3cae3e8c4c"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/6d1ec7419d5afd9ccb1d81d71a32eb07fdc0f0613a6363c96debba3cae3e8c4c.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 587,
+            "value": "03ef1cc8b110f815b245c9a89fbabef089bec574353497ddbad3373e613ed642"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/03ef1cc8b110f815b245c9a89fbabef089bec574353497ddbad3373e613ed642.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 508,
+            "value": "2eea2f77c3bc3fb69a64f40cc3620fc86ebfcd04e2b6836c6244f5cc6cf9a6b7"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/2eea2f77c3bc3fb69a64f40cc3620fc86ebfcd04e2b6836c6244f5cc6cf9a6b7.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 1970,
+            "value": "fa44e0e18a29447282d386e9bcd6a33af931f150c70cb6aec28f3accc7f44c1b"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/fa44e0e18a29447282d386e9bcd6a33af931f150c70cb6aec28f3accc7f44c1b.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 1913,
+            "value": "7740284f371dccaf5b5fcd1759927e5cee16582d9c514e7fe8528de0be74bbc2"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/7740284f371dccaf5b5fcd1759927e5cee16582d9c514e7fe8528de0be74bbc2.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 1966,
+            "value": "b764b874c9a7f59aef83ca802dd922eec7c2df781c2dbc653f0ab6d1c1e29411"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/b764b874c9a7f59aef83ca802dd922eec7c2df781c2dbc653f0ab6d1c1e29411.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 1921,
+            "value": "847c50434c1aacb9a6e4dda70ba14a50873cb9deeb64c6180f3a7f30b9d02361"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/847c50434c1aacb9a6e4dda70ba14a50873cb9deeb64c6180f3a7f30b9d02361.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 2003,
+            "value": "98e11189e3f17f98a7a815b934ec3f5a06082ed96506253c0c46f8a4589b69ed"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/98e11189e3f17f98a7a815b934ec3f5a06082ed96506253c0c46f8a4589b69ed.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 681,
+            "value": "568ba4e31fb38df2cebc7f5e4f41d4e8fb33bf923732eb354b26aa3d67e411e9"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/568ba4e31fb38df2cebc7f5e4f41d4e8fb33bf923732eb354b26aa3d67e411e9.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 1029,
+            "value": "3599f98e56b728d4ddabcaa3f546fc28e638deae486c8fe8d27cb674270053d9"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/3599f98e56b728d4ddabcaa3f546fc28e638deae486c8fe8d27cb674270053d9.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 886,
+            "value": "2f5fe995717ddc36697be42c3ca36038bef4bf6d72bea2dcad011edccc988575"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/2f5fe995717ddc36697be42c3ca36038bef4bf6d72bea2dcad011edccc988575.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 787,
+            "value": "80c9458b4f82daa304e811aa4b4574e6059716033858758e3ae01c27440859e6"
+          },
+          "format": "jsonl",
+          "kind": "units",
+          "path": "records/80c9458b4f82daa304e811aa4b4574e6059716033858758e3ae01c27440859e6.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 224,
+            "value": "730134ff1cdd1d2b5284a5a8299b57fb5ca50094767c7df5c950d8f56e611ea9"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/730134ff1cdd1d2b5284a5a8299b57fb5ca50094767c7df5c950d8f56e611ea9.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 215,
+            "value": "5636cb6f10c8a904e55b2cbfe82b2b7232f53d5af071b5ea5f96136a07f568f7"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/5636cb6f10c8a904e55b2cbfe82b2b7232f53d5af071b5ea5f96136a07f568f7.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "b0fdf493b3ca748733868be6f8d8c0a375b808ae6ef43f2a914ba44c33fec75a"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/b0fdf493b3ca748733868be6f8d8c0a375b808ae6ef43f2a914ba44c33fec75a.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "a66e16c983d428f6ec516fa39059b22c5c99bde8cc39231b4af943f54286eb24"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/a66e16c983d428f6ec516fa39059b22c5c99bde8cc39231b4af943f54286eb24.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "91df53e2c1c49978102b04cb4d874ab295a20d4551b4193e91dce708446cddeb"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/91df53e2c1c49978102b04cb4d874ab295a20d4551b4193e91dce708446cddeb.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "b9e75c0c0b84622db2f039f27d81ac32f6e4d345c8271e6462c5c2fa5a5f8d5b"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/b9e75c0c0b84622db2f039f27d81ac32f6e4d345c8271e6462c5c2fa5a5f8d5b.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "5f4b9eddefe8eca4ca63ed4332780a0ca14aea1c8e81d3ea5905563b8433ad29"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/5f4b9eddefe8eca4ca63ed4332780a0ca14aea1c8e81d3ea5905563b8433ad29.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 215,
+            "value": "dfbe0c410072639cf699a356513b2f7b019f49157826ada00bb42c6148e61fdd"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/dfbe0c410072639cf699a356513b2f7b019f49157826ada00bb42c6148e61fdd.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 218,
+            "value": "6b9c8a4cad690726d49802489609d6a572f15896518742187773914db5c940d6"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/6b9c8a4cad690726d49802489609d6a572f15896518742187773914db5c940d6.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "c736cd64640f8aa2481b3c467e11674c2775c029be01fdcd92435acef94c16b4"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/c736cd64640f8aa2481b3c467e11674c2775c029be01fdcd92435acef94c16b4.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "3c860b4b2159cd9f7d5557e4d32656b937ad1c4b7fd5ef1d6501345b171a06c7"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/3c860b4b2159cd9f7d5557e4d32656b937ad1c4b7fd5ef1d6501345b171a06c7.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "798b8cbdc4f2fa81302d8081b8d61e161c27e12feddf9bb1cb133cef80d3e8e0"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/798b8cbdc4f2fa81302d8081b8d61e161c27e12feddf9bb1cb133cef80d3e8e0.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "ddc8f8b12eac50b91bb70628a3eea9d952da61e1a124a206caa847a792422150"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/ddc8f8b12eac50b91bb70628a3eea9d952da61e1a124a206caa847a792422150.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "f04edf752213eb5b855cf40ac61d8ca76b969555536fd6c98dd8e76327821ed8"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/f04edf752213eb5b855cf40ac61d8ca76b969555536fd6c98dd8e76327821ed8.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 213,
+            "value": "560cc5699aa82f447294a249c4e4a3d021ff014d1576b80b1a920bdedca9f878"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/560cc5699aa82f447294a249c4e4a3d021ff014d1576b80b1a920bdedca9f878.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 201,
+            "value": "a06374bb2a81c0436912d60a05c09387d432487a90380e972439741e3f78c478"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/a06374bb2a81c0436912d60a05c09387d432487a90380e972439741e3f78c478.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 220,
+            "value": "39ab3e9c3f7dd99060a23ad7079938cbc3446a8c0b3569823651a9f93925f6fe"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/39ab3e9c3f7dd99060a23ad7079938cbc3446a8c0b3569823651a9f93925f6fe.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 218,
+            "value": "fc135d74778fce2b7936f3d6290be5e9a03db35e3d67bb8af8137d337397f720"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/fc135d74778fce2b7936f3d6290be5e9a03db35e3d67bb8af8137d337397f720.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 218,
+            "value": "9ff94ca98dda4ab896c56520574905ea105a96d2dc15a936244f579e2c2492b7"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/9ff94ca98dda4ab896c56520574905ea105a96d2dc15a936244f579e2c2492b7.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 219,
+            "value": "f87dd35c5ff96746899de46d3138006a8ab42e01300fd878bcb155d26ff7f373"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/f87dd35c5ff96746899de46d3138006a8ab42e01300fd878bcb155d26ff7f373.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 220,
+            "value": "704b21db744a9ea57da5162be919a460629621a0412fab3d9e3d42b1ad019316"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/704b21db744a9ea57da5162be919a460629621a0412fab3d9e3d42b1ad019316.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 220,
+            "value": "34eb489ef93901a513fb76fb828b4ddfbbbac9b3f64a3ab490c3be6f086e63cb"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/34eb489ef93901a513fb76fb828b4ddfbbbac9b3f64a3ab490c3be6f086e63cb.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 220,
+            "value": "7befe33026dd035d8b0c09e0fe04a181a2984c6e0ad6c526b43a5a4f0a0c95e3"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/7befe33026dd035d8b0c09e0fe04a181a2984c6e0ad6c526b43a5a4f0a0c95e3.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 204,
+            "value": "af66b359b5759c147bc38c793415e2e870f003f3044523696ece0da80cb0a15b"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/af66b359b5759c147bc38c793415e2e870f003f3044523696ece0da80cb0a15b.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 217,
+            "value": "e59692dfca0df8be313469514103b6c29c4a5456d5baab3d063af08b7d74e30b"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/e59692dfca0df8be313469514103b6c29c4a5456d5baab3d063af08b7d74e30b.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 223,
+            "value": "a325033864cc594b92cd72c4e0eb3387e0545391e61a2644a07f679eb17f5747"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/a325033864cc594b92cd72c4e0eb3387e0545391e61a2644a07f679eb17f5747.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 228,
+            "value": "3edb938fec9fc64b32754248d7228d7238d3aaf2b2442aa1221c6ebcde1f39ac"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/3edb938fec9fc64b32754248d7228d7238d3aaf2b2442aa1221c6ebcde1f39ac.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 229,
+            "value": "dba24b0b9148e0c0685c356c4c8f9833c03681d1dfd362b1f7ee274a7c991480"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/dba24b0b9148e0c0685c356c4c8f9833c03681d1dfd362b1f7ee274a7c991480.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 230,
+            "value": "7a77900709cd31ec340d9de5cafc30e96ca832a5c49e9000772d1f2544504aaa"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/7a77900709cd31ec340d9de5cafc30e96ca832a5c49e9000772d1f2544504aaa.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 231,
+            "value": "ca4a51396c01aaaa9a493f2dda7b150530edb034d117659769d32d818021fe34"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/ca4a51396c01aaaa9a493f2dda7b150530edb034d117659769d32d818021fe34.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 231,
+            "value": "d0ba7b82f1768cef4e90d3e92126b6bb8535ac4afc1f4af2d2cf2ea872e59f7c"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/d0ba7b82f1768cef4e90d3e92126b6bb8535ac4afc1f4af2d2cf2ea872e59f7c.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 231,
+            "value": "02cf1f2d3d6e7ad461e29444fa1b09d329fbb8eb3e51e32f4298963816b9dfed"
+          },
+          "format": "jsonl",
+          "kind": "inventory",
+          "path": "records/02cf1f2d3d6e7ad461e29444fa1b09d329fbb8eb3e51e32f4298963816b9dfed.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "8b3e3709ae09e85f38d05fa6102b214b1f1d8d3600cd517bdfdafe2452835db5"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/8b3e3709ae09e85f38d05fa6102b214b1f1d8d3600cd517bdfdafe2452835db5.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "8b915aeb06cc86779a89f341a4f35ac1760f82ecc12282141c9a7062a04f3165"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/8b915aeb06cc86779a89f341a4f35ac1760f82ecc12282141c9a7062a04f3165.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "35dab83c45a01723791b355924a17cd1514a442f197bfcf373cbaef8358a3146"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/35dab83c45a01723791b355924a17cd1514a442f197bfcf373cbaef8358a3146.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "bc5423b82b3ca61e9c2145d60ab4edd6ffd08e06c26c2ce4230f77c34fe5366d"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/bc5423b82b3ca61e9c2145d60ab4edd6ffd08e06c26c2ce4230f77c34fe5366d.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "07bfc387be1291f5dcf5f1f783ed7578609b9d420ede6c0cd80bcf7203762a8a"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/07bfc387be1291f5dcf5f1f783ed7578609b9d420ede6c0cd80bcf7203762a8a.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "af0fe62eb1743060b2dfe969bd35e85af96626f94a0704de62d7ef0a86417014"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/af0fe62eb1743060b2dfe969bd35e85af96626f94a0704de62d7ef0a86417014.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "aeeaf1b4e780184535df9f9e554f94429d681bd4b8d672954b76d46ad6f5b403"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/aeeaf1b4e780184535df9f9e554f94429d681bd4b8d672954b76d46ad6f5b403.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "1267ff13a50ad8bbad39b86ca3c40295b7c5fe63680d3c1a106fc2daacdb7599"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/1267ff13a50ad8bbad39b86ca3c40295b7c5fe63680d3c1a106fc2daacdb7599.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "004aa7fecfedb952fb2bf4b29ab6c96571dabc77e12a6d2d204d2a8e9f10679a"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/004aa7fecfedb952fb2bf4b29ab6c96571dabc77e12a6d2d204d2a8e9f10679a.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "93b6cdfe86f87d0cc77833539835b493db68bacdde4845d9c17f526b85bf718a"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/93b6cdfe86f87d0cc77833539835b493db68bacdde4845d9c17f526b85bf718a.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "ef238b2137352d50f6fece70f643b60ad5fc0e68d638ccdf80a27c8e25dbaa72"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/ef238b2137352d50f6fece70f643b60ad5fc0e68d638ccdf80a27c8e25dbaa72.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "a5f0374e3915a6be6a9b6cfb35825180303d3d0d18da85381a7976583cd9ff23"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/a5f0374e3915a6be6a9b6cfb35825180303d3d0d18da85381a7976583cd9ff23.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "35fa0f9e9fddf3f4c7ca527c399544128d8b6f501dd3e55973ede7a9fec7158d"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/35fa0f9e9fddf3f4c7ca527c399544128d8b6f501dd3e55973ede7a9fec7158d.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "e1bea989bb401f3711f58ae638c3758b54634db11d27ac45ae5c9ef041248978"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/e1bea989bb401f3711f58ae638c3758b54634db11d27ac45ae5c9ef041248978.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "c214cd667b9ebeb19350d5fa2b1ea04fdd194424bf76263f6dcb6b0d93f11242"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/c214cd667b9ebeb19350d5fa2b1ea04fdd194424bf76263f6dcb6b0d93f11242.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 271,
+            "value": "8d986c8e376d61c4a9fc370ee5e4ab0b2b90f97267dc33be16806ae7078afa43"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/8d986c8e376d61c4a9fc370ee5e4ab0b2b90f97267dc33be16806ae7078afa43.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "ab6a34b7c3fff231db4b8ab08beafc2917e1bfcbb0ab8e3a1dbe47a6b7b5fb47"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/ab6a34b7c3fff231db4b8ab08beafc2917e1bfcbb0ab8e3a1dbe47a6b7b5fb47.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "b893126196982acb88112bc90e40889d74d4ed135821bbaa76b9a1a99ef6f020"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/b893126196982acb88112bc90e40889d74d4ed135821bbaa76b9a1a99ef6f020.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "8c4a16b7426ca00ede95b9abfc75b1280e2b2600da648a2d4affba953f83ca51"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/8c4a16b7426ca00ede95b9abfc75b1280e2b2600da648a2d4affba953f83ca51.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "7826bbe5447e4fb8806923944da0071777c5404d5f5d533c15f5e375044435dc"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/7826bbe5447e4fb8806923944da0071777c5404d5f5d533c15f5e375044435dc.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "d558674eda22fd312a9279051abf39cab74deb9fdf9545719c0c3139075bb5a6"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/d558674eda22fd312a9279051abf39cab74deb9fdf9545719c0c3139075bb5a6.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "841498885c4d0fe4c020135876e85846666b3358815cc1c250ddfe0d6d78f384"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/841498885c4d0fe4c020135876e85846666b3358815cc1c250ddfe0d6d78f384.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "2573c42a66bdcca5d8a87ec0a5f568c87c7514ad858135f92fe7b405a792cea3"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/2573c42a66bdcca5d8a87ec0a5f568c87c7514ad858135f92fe7b405a792cea3.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 271,
+            "value": "f38ca7f41d4d8117c7fc9aecea2015272ebd5208bd3aafb00133203bf416ee9c"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/f38ca7f41d4d8117c7fc9aecea2015272ebd5208bd3aafb00133203bf416ee9c.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "9ca122119992e567bac69b7e77cf51eb03ca096a830e95b4913599f93a6697a3"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/9ca122119992e567bac69b7e77cf51eb03ca096a830e95b4913599f93a6697a3.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "357a074fa1bedc9fb7636c2b39b42db82a7e6b2fb257f62eb3d62baca9281d76"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/357a074fa1bedc9fb7636c2b39b42db82a7e6b2fb257f62eb3d62baca9281d76.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "efd1a3e7fdb1f3241ee71eb56fc644b6000c049e7c08d4f60d2e16d7d4731ec3"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/efd1a3e7fdb1f3241ee71eb56fc644b6000c049e7c08d4f60d2e16d7d4731ec3.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "0a4afae14c5d6cf9e9a3f9054daaf19595b8007cec8826862aadd91b1d7b72b5"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/0a4afae14c5d6cf9e9a3f9054daaf19595b8007cec8826862aadd91b1d7b72b5.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "d5ac803bdea0018b7ef9578ea065b715c4ed4138ee5c986b06ea40e4d4d0d390"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/d5ac803bdea0018b7ef9578ea065b715c4ed4138ee5c986b06ea40e4d4d0d390.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "2a5eb0d137a4d4fcc4fdd011e50abca7f31861fe80026fc3ec758a2d889737eb"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/2a5eb0d137a4d4fcc4fdd011e50abca7f31861fe80026fc3ec758a2d889737eb.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "688b4110379c1002c3a7115b3e08482c08822bb66b7876884ceec42c08e3012c"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/688b4110379c1002c3a7115b3e08482c08822bb66b7876884ceec42c08e3012c.jsonl",
+          "record_count": 1
+        },
+        {
+          "digest": {
+            "algorithm": "sha256",
+            "byte_length": 259,
+            "value": "782e28fe8b9a579877c7f0ef0adf1776938efe8d896887179428c159312d2c1a"
+          },
+          "format": "jsonl",
+          "kind": "coverage",
+          "path": "records/782e28fe8b9a579877c7f0ef0adf1776938efe8d896887179428c159312d2c1a.jsonl",
+          "record_count": 1
+        }
+      ],
+      "schema_version": "0.1.0",
+      "sources": [
+        {
+          "availability": "active",
+          "classification": "ai_context",
+          "format": "chatgpt-official-json",
+          "id": "source:native",
+          "kind": "ai_export",
+          "native_ids": {
+            "account": "account-a"
+          },
+          "platform": "chatgpt"
+        },
+        {
+          "availability": "active",
+          "classification": "ai_context",
+          "format": "browser-role-html",
+          "id": "source:html",
+          "kind": "ai_export",
+          "native_ids": {
+            "account": "account-a"
+          },
+          "platform": "chatgpt"
+        },
+        {
+          "availability": "active",
+          "classification": "ai_context",
+          "format": "role-markdown",
+          "id": "source:markdown",
+          "kind": "ai_export",
+          "native_ids": {
+            "account": "account-a"
+          },
+          "platform": "chatgpt"
+        },
+        {
+          "availability": "active",
+          "classification": "ai_context",
+          "extensions": {
+            "propria.extraction": {
+              "original_locator": "fixture:print-page-1",
+              "representation": "print_text",
+              "tool": "synthetic-print-export",
+              "uncertainty": "unreviewed"
+            }
+          },
+          "format": "print-role-pages",
+          "id": "source:print",
+          "kind": "ai_export",
+          "native_ids": {
+            "account": "account-a"
+          },
+          "platform": "chatgpt"
+        }
+      ],
+      "state": "draft",
+      "title": "AI conversation",
+      "verification": {
+        "cold_reopen": {
+          "status": "pending"
+        },
+        "content_coverage": {
+          "status": "pending"
+        },
+        "input_inventory": {
+          "status": "pending"
+        }
+      }
+    },
+    "units": [
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": {
+              "id": "native-conversation",
+              "title": "Synthetic",
+              "unique_metadata": {
+                "keep": true
+              }
+            }
+          }
+        ],
+        "extensions": {
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": null
+          },
+          "propria.native": {
+            "id": "native-conversation",
+            "title": "Synthetic",
+            "unique_metadata": {
+              "keep": true
+            }
+          }
+        },
+        "id": "unit:8df6b7f49273507296990e6a89de27b5",
+        "kind": "conversation.metadata",
+        "order": 0,
+        "source_refs": [
+          {
+            "locator": "/@metadata",
+            "source_id": "source:native"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": {
+              "attrs": {},
+              "children": [
+                {
+                  "node_type": "Doctype",
+                  "text": "html"
+                },
+                {
+                  "attrs": {},
+                  "children": [
+                    {
+                      "attrs": {},
+                      "children": [
+                        {
+                          "attrs": {},
+                          "children": [
+                            {
+                              "node_type": "NavigableString",
+                              "text": "Plugin copy"
+                            }
+                          ],
+                          "tag": "title"
+                        },
+                        {
+                          "attrs": {
+                            "content": "fixture",
+                            "name": "exporter"
+                          },
+                          "children": [],
+                          "tag": "meta"
+                        }
+                      ],
+                      "tag": "head"
+                    },
+                    {
+                      "attrs": {},
+                      "children": [
+                        {
+                          "component_locator": "dom:role/0"
+                        },
+                        {
+                          "component_locator": "dom:role/1"
+                        },
+                        {
+                          "component_locator": "dom:role/2"
+                        },
+                        {
+                          "component_locator": "dom:role/3"
+                        },
+                        {
+                          "component_locator": "dom:role/4"
+                        },
+                        {
+                          "component_locator": "dom:role/5"
+                        },
+                        {
+                          "attrs": {
+                            "type": "application/json"
+                          },
+                          "children": [
+                            {
+                              "node_type": "Script",
+                              "text": "{\"unknown_native\":true}"
+                            }
+                          ],
+                          "tag": "script"
+                        },
+                        {
+                          "node_type": "Comment",
+                          "text": "retain comment"
+                        }
+                      ],
+                      "tag": "body"
+                    }
+                  ],
+                  "tag": "html"
+                }
+              ],
+              "tag": "[document]"
+            }
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "parsed_html_dom",
+              "source_ref": {
+                "locator": "dom:document",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {},
+                "children": [
+                  {
+                    "node_type": "Doctype",
+                    "text": "html"
+                  },
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "attrs": {},
+                        "children": [
+                          {
+                            "attrs": {},
+                            "children": [
+                              {
+                                "node_type": "NavigableString",
+                                "text": "Plugin copy"
+                              }
+                            ],
+                            "tag": "title"
+                          },
+                          {
+                            "attrs": {
+                              "content": "fixture",
+                              "name": "exporter"
+                            },
+                            "children": [],
+                            "tag": "meta"
+                          }
+                        ],
+                        "tag": "head"
+                      },
+                      {
+                        "attrs": {},
+                        "children": [
+                          {
+                            "component_locator": "dom:role/0"
+                          },
+                          {
+                            "component_locator": "dom:role/1"
+                          },
+                          {
+                            "component_locator": "dom:role/2"
+                          },
+                          {
+                            "component_locator": "dom:role/3"
+                          },
+                          {
+                            "component_locator": "dom:role/4"
+                          },
+                          {
+                            "component_locator": "dom:role/5"
+                          },
+                          {
+                            "attrs": {
+                              "type": "application/json"
+                            },
+                            "children": [
+                              {
+                                "node_type": "Script",
+                                "text": "{\"unknown_native\":true}"
+                              }
+                            ],
+                            "tag": "script"
+                          },
+                          {
+                            "node_type": "Comment",
+                            "text": "retain comment"
+                          }
+                        ],
+                        "tag": "body"
+                      }
+                    ],
+                    "tag": "html"
+                  }
+                ],
+                "tag": "[document]"
+              },
+              "text_slots": []
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "parsed_html_dom"
+        },
+        "id": "unit:c3fdf617011b5227b09ea18863f90971",
+        "kind": "export.metadata",
+        "order": 1,
+        "source_refs": [
+          {
+            "locator": "dom:document",
+            "source_id": "source:html"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": "# Browser plugin copy\n"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:0:22",
+                "source_id": "source:markdown"
+              },
+              "template": "# Browser plugin copy\n",
+              "text_slots": []
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "markdown_text"
+        },
+        "id": "unit:010e97cd611855d4b92ab78d785f18ef",
+        "kind": "export.fragment",
+        "native_role": "unknown",
+        "order": 2,
+        "source_refs": [
+          {
+            "locator": "chars:0:22",
+            "source_id": "source:markdown"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": {
+              "exporter": "synthetic-print"
+            }
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/@metadata",
+                "source_id": "source:print"
+              },
+              "template": {
+                "exporter": "synthetic-print"
+              },
+              "text_slots": []
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "print_text"
+        },
+        "id": "unit:dbd4f9c5363e52eca795c324831339b0",
+        "kind": "export.metadata",
+        "order": 3,
+        "source_refs": [
+          {
+            "locator": "/@metadata",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": {
+              "page": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/@metadata",
+                "source_id": "source:print"
+              },
+              "template": {
+                "page": 1,
+                "rotation": 0
+              },
+              "text_slots": []
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "print_text"
+        },
+        "id": "unit:aa6108109f05556da751603cc96228d3",
+        "kind": "page.metadata",
+        "order": 4,
+        "source_refs": [
+          {
+            "locator": "/pages/0/@metadata",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:b6df290b8a535cc0afc8d68553fa2249",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "application/json",
+            "type": "structured",
+            "value": {
+              "message": null,
+              "parent": null
+            }
+          }
+        ],
+        "extensions": {
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "root"
+          },
+          "propria.native": {
+            "message": null,
+            "parent": null
+          },
+          "propria.parents": []
+        },
+        "id": "unit:26284048eca35623a339c42e47553b5d",
+        "kind": "chat.node",
+        "order": 5,
+        "source_refs": [
+          {
+            "locator": "/mapping/root",
+            "source_id": "source:native"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:4c9ccd0b6e025780a27aeacf1798a403",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "Please prepare the complete project timeline.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/0",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "user"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 45,
+                      "start": 0,
+                      "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:22:75",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Human: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 45,
+                      "start": 0,
+                      "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            },
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:0:52",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "User: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 45,
+                      "start": 0,
+                      "unit_id": "unit:611963a878055b9699c3a657b683e77d"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "node-0"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "user"
+              },
+              "content": {
+                "parts": [
+                  "Please prepare the complete project timeline."
+                ]
+              },
+              "metadata": {
+                "native_field": 0
+              }
+            },
+            "parent": "root"
+          },
+          "propria.parents": [
+            "unit:26284048eca35623a339c42e47553b5d"
+          ]
+        },
+        "id": "unit:611963a878055b9699c3a657b683e77d",
+        "kind": "chat.node",
+        "native_role": "user",
+        "order": 6,
+        "parent_id": "unit:26284048eca35623a339c42e47553b5d",
+        "source_refs": [
+          {
+            "locator": "/mapping/node-0",
+            "source_id": "source:native"
+          },
+          {
+            "locator": "dom:role/0",
+            "source_id": "source:html"
+          },
+          {
+            "locator": "chars:22:75",
+            "source_id": "source:markdown"
+          },
+          {
+            "locator": "/pages/0/text/chars:0:52",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:63afd53e63a85c1a953ad4421b6228cc",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "Yes.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/1",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "assistant"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:75:91",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            },
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:52:68",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "node-1"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "assistant"
+              },
+              "content": {
+                "parts": [
+                  "Yes."
+                ]
+              },
+              "metadata": {
+                "native_field": 1
+              }
+            },
+            "parent": "node-0"
+          },
+          "propria.parents": [
+            "unit:611963a878055b9699c3a657b683e77d"
+          ]
+        },
+        "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+        "kind": "chat.node",
+        "native_role": "assistant",
+        "order": 7,
+        "parent_id": "unit:611963a878055b9699c3a657b683e77d",
+        "source_refs": [
+          {
+            "locator": "/mapping/node-1",
+            "source_id": "source:native"
+          },
+          {
+            "locator": "dom:role/1",
+            "source_id": "source:html"
+          },
+          {
+            "locator": "chars:75:91",
+            "source_id": "source:markdown"
+          },
+          {
+            "locator": "/pages/0/text/chars:52:68",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:642d1e7fc9135b9481aa94dd0302e20a",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "Include the source links and all dates.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/2",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "user"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 39,
+                      "start": 0,
+                      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:91:138",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Human: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 39,
+                      "start": 0,
+                      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            },
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:68:114",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "User: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 39,
+                      "start": 0,
+                      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "node-2"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "user"
+              },
+              "content": {
+                "parts": [
+                  "Include the source links and all dates."
+                ]
+              },
+              "metadata": {
+                "native_field": 2
+              }
+            },
+            "parent": "node-1"
+          },
+          "propria.parents": [
+            "unit:76e0a0efb6255b52be11c6de5c7c7b84"
+          ]
+        },
+        "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+        "kind": "chat.node",
+        "native_role": "user",
+        "order": 8,
+        "parent_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+        "source_refs": [
+          {
+            "locator": "/mapping/node-2",
+            "source_id": "source:native"
+          },
+          {
+            "locator": "dom:role/2",
+            "source_id": "source:html"
+          },
+          {
+            "locator": "chars:91:138",
+            "source_id": "source:markdown"
+          },
+          {
+            "locator": "/pages/0/text/chars:68:114",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:249f029159cd5bc7b22e99996787bdc2",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "Yes.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/3",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "assistant"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:138:154",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            },
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:114:130",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 4,
+                      "start": 0,
+                      "unit_id": "unit:86e856f036705f6187d8689600f34bd0"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "node-3"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "assistant"
+              },
+              "content": {
+                "parts": [
+                  "Yes."
+                ]
+              },
+              "metadata": {
+                "native_field": 3
+              }
+            },
+            "parent": "node-2"
+          },
+          "propria.parents": [
+            "unit:9c8bbfc3fb405f89a611e3dfb62d3446"
+          ]
+        },
+        "id": "unit:86e856f036705f6187d8689600f34bd0",
+        "kind": "chat.node",
+        "native_role": "assistant",
+        "order": 9,
+        "parent_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+        "source_refs": [
+          {
+            "locator": "/mapping/node-3",
+            "source_id": "source:native"
+          },
+          {
+            "locator": "dom:role/3",
+            "source_id": "source:html"
+          },
+          {
+            "locator": "chars:138:154",
+            "source_id": "source:markdown"
+          },
+          {
+            "locator": "/pages/0/text/chars:114:130",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:07666e9a676f532f8fa0bfef989e9e9b",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "Here is the timeline with source citations.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/4",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "assistant"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 43,
+                      "start": 0,
+                      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            },
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:154:209",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 43,
+                      "start": 0,
+                      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            },
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:130:185",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 43,
+                      "start": 0,
+                      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "node-4"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "assistant"
+              },
+              "content": {
+                "parts": [
+                  "Here is the timeline with source citations."
+                ]
+              },
+              "metadata": {
+                "native_field": 4
+              }
+            },
+            "parent": "node-3"
+          },
+          "propria.parents": [
+            "unit:86e856f036705f6187d8689600f34bd0"
+          ]
+        },
+        "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+        "kind": "chat.node",
+        "native_role": "assistant",
+        "order": 10,
+        "parent_id": "unit:86e856f036705f6187d8689600f34bd0",
+        "source_refs": [
+          {
+            "locator": "/mapping/node-4",
+            "source_id": "source:native"
+          },
+          {
+            "locator": "dom:role/4",
+            "source_id": "source:html"
+          },
+          {
+            "locator": "chars:154:209",
+            "source_id": "source:markdown"
+          },
+          {
+            "locator": "/pages/0/text/chars:130:185",
+            "source_id": "source:print"
+          }
+        ]
+      },
+      {
+        "branch_id": "branch:7a63ac5ac7a75a19b459eea32e2d575e",
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.coordinate": {
+            "conversation_id": "native-conversation",
+            "native_node_id": "tool"
+          },
+          "propria.native": {
+            "message": {
+              "author": {
+                "role": "tool"
+              },
+              "content": {
+                "parts": [
+                  {
+                    "tool_result": {
+                      "answer": 42,
+                      "file": "generated.txt"
+                    }
+                  }
+                ]
+              }
+            },
+            "parent": "node-4"
+          },
+          "propria.parents": [
+            "unit:5435d7a50a6359c8aa32557a7cb76f89"
+          ]
+        },
+        "id": "unit:03f0bbe4abc7502fa7bd5147dd1eb1eb",
+        "kind": "chat.node",
+        "native_role": "tool",
+        "order": 11,
+        "parent_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+        "source_refs": [
+          {
+            "locator": "/mapping/tool",
+            "source_id": "source:native"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "A browser-only note with a retained detail.",
+            "type": "text"
+          },
+          {
+            "asset_id": "asset:f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+            "role": "attachment",
+            "type": "asset"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "rendered_text",
+              "source_ref": {
+                "locator": "dom:role/5",
+                "source_id": "source:html"
+              },
+              "template": {
+                "attrs": {
+                  "data-extra": "kept",
+                  "data-message-author-role": "assistant"
+                },
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": null
+                      }
+                    ],
+                    "tag": "p"
+                  }
+                ],
+                "tag": "article"
+              },
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "content_index": 0,
+                      "end": 43,
+                      "start": 0,
+                      "unit_id": "unit:48b2c0f8c15452e1bacf1bd604e156c2"
+                    }
+                  ],
+                  "path": [
+                    "children",
+                    0,
+                    "children",
+                    0,
+                    "text"
+                  ]
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "rendered_text"
+        },
+        "id": "unit:48b2c0f8c15452e1bacf1bd604e156c2",
+        "kind": "chat.message",
+        "native_role": "assistant",
+        "order": 12,
+        "source_refs": [
+          {
+            "locator": "dom:role/5",
+            "source_id": "source:html"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "A Markdown-only observation with exact provenance.",
+            "type": "text"
+          },
+          {
+            "asset_id": "asset:f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+            "role": "attachment",
+            "type": "asset"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "markdown_text",
+              "source_ref": {
+                "locator": "chars:209:271",
+                "source_id": "source:markdown"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 50,
+                      "start": 0,
+                      "unit_id": "unit:20eaec96c7ca517e92f98efd268afd80"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "markdown_text"
+        },
+        "id": "unit:20eaec96c7ca517e92f98efd268afd80",
+        "kind": "chat.message",
+        "native_role": "assistant",
+        "order": 13,
+        "source_refs": [
+          {
+            "locator": "chars:209:271",
+            "source_id": "source:markdown"
+          }
+        ]
+      },
+      {
+        "classification": "ai_context",
+        "content": [
+          {
+            "media_type": "text/plain",
+            "text": "A print-only correction that was absent from the export.",
+            "type": "text"
+          }
+        ],
+        "extensions": {
+          "propria.contributions": [
+            {
+              "representation": "print_text",
+              "source_ref": {
+                "locator": "/pages/0/text/chars:185:253",
+                "source_id": "source:print"
+              },
+              "template": null,
+              "text_slots": [
+                {
+                  "parts": [
+                    {
+                      "literal": "Assistant: "
+                    },
+                    {
+                      "content_index": 0,
+                      "end": 56,
+                      "start": 0,
+                      "unit_id": "unit:715adf00aeda584a82be0cf1dff00fb5"
+                    },
+                    {
+                      "literal": "\n"
+                    }
+                  ],
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "propria.coordinate": {
+            "conversation_id": null,
+            "native_node_id": null
+          },
+          "propria.representation": "print_text"
+        },
+        "id": "unit:715adf00aeda584a82be0cf1dff00fb5",
+        "kind": "chat.message",
+        "native_role": "assistant",
+        "order": 14,
+        "source_refs": [
+          {
+            "locator": "/pages/0/text/chars:185:253",
+            "source_id": "source:print"
+          }
+        ]
+      }
+    ],
+    "inventory": [
+      {
+        "component_kind": "conversation.metadata",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:602dc12e43ac5bc0a8ae348259c2552c",
+        "source_ref": {
+          "locator": "/@metadata",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:25b715b3c2dd51be8b7af7abf3b0fc08",
+        "source_ref": {
+          "locator": "/mapping/root",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:a689a6d9355e5289988479375bb449ef",
+        "source_ref": {
+          "locator": "/mapping/node-0",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:76259938697659b7aab485db7ccdd247",
+        "source_ref": {
+          "locator": "/mapping/node-1",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:990eb632e2175a6f8b5dc617eed5da9f",
+        "source_ref": {
+          "locator": "/mapping/node-2",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:47f5d324a27f5499b1c52a07412df593",
+        "source_ref": {
+          "locator": "/mapping/node-3",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:995f1de3c09d501cb7121b8211448322",
+        "source_ref": {
+          "locator": "/mapping/node-4",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "chat.node",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:5b9ba7b79c9759c0abb8ffd7fc300eb7",
+        "source_ref": {
+          "locator": "/mapping/tool",
+          "source_id": "source:native"
+        }
+      },
+      {
+        "component_kind": "export.metadata",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:168f222ea9745f4ca29dac394a9d6df2",
+        "source_ref": {
+          "locator": "dom:document",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:9f8d1efb44ab50b8913777742f7c1468",
+        "source_ref": {
+          "locator": "dom:role/0",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:4a1514a64f42546f826aea3cf61e854f",
+        "source_ref": {
+          "locator": "dom:role/1",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:d10e7350ebe2503aae6e144b2dc17f8a",
+        "source_ref": {
+          "locator": "dom:role/2",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:39467fbfd9975723870b887d204bbf98",
+        "source_ref": {
+          "locator": "dom:role/3",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:e74125316bb75c0daf11361cbb8aabe8",
+        "source_ref": {
+          "locator": "dom:role/4",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:ed61719baaed5286a61c1eb3930ccf71",
+        "source_ref": {
+          "locator": "dom:role/5",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "attachment",
+        "expectation": "Exact bytes and native occurrence",
+        "id": "inventory:ada7a5fde7795462989457aad0a3dc45",
+        "source_ref": {
+          "locator": "dom:role/5/file",
+          "source_id": "source:html"
+        }
+      },
+      {
+        "component_kind": "export.fragment",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:0d07eb2b82265ad5954d6ff92022d579",
+        "source_ref": {
+          "locator": "chars:0:22",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:6695a33bc6bf5f9aa62576d03f488d93",
+        "source_ref": {
+          "locator": "chars:22:75",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:d86182998cae53b895d0a6a6d7e899e2",
+        "source_ref": {
+          "locator": "chars:75:91",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:42a4c896b7b7560790209f51b8bbbfef",
+        "source_ref": {
+          "locator": "chars:91:138",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:18c46af680f3550698107bfaed691216",
+        "source_ref": {
+          "locator": "chars:138:154",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:344bffb7413c50e5adf7b51b23a78496",
+        "source_ref": {
+          "locator": "chars:154:209",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:412781c50e265ec58108294ad2336154",
+        "source_ref": {
+          "locator": "chars:209:271",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "attachment",
+        "expectation": "Exact bytes and native occurrence",
+        "id": "inventory:7eb8b49e85865431a14e5a04922bf439",
+        "source_ref": {
+          "locator": "chars:0:0/file",
+          "source_id": "source:markdown"
+        }
+      },
+      {
+        "component_kind": "export.metadata",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:7dbe7e447f5b5357b38ebabe7f4bfe62",
+        "source_ref": {
+          "locator": "/@metadata",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "page.metadata",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:b0369100cfdd5bfd828f84203a5b462a",
+        "source_ref": {
+          "locator": "/pages/0/@metadata",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:54c686c3dfcb5335ba42d4257b9d6c7a",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:0:52",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:581dd833c8625f4a9f891afc6c08271c",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:52:68",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:ae48122962705822ba2f94027640e395",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:68:114",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:1cd1b872a00c5af3bfff44397cb78280",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:114:130",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:6de02d286ba355f095e77271020040f2",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:130:185",
+          "source_id": "source:print"
+        }
+      },
+      {
+        "component_kind": "chat.message",
+        "expectation": "Exact native component, including unknown fields",
+        "id": "inventory:150460b186c9568f81fa33c2f3d9de6e",
+        "source_ref": {
+          "locator": "/pages/0/text/chars:185:253",
+          "source_id": "source:print"
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:602dc12e43ac5bc0a8ae348259c2552c",
+        "targets": [
+          {
+            "id": "unit:8df6b7f49273507296990e6a89de27b5",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:25b715b3c2dd51be8b7af7abf3b0fc08",
+        "targets": [
+          {
+            "id": "unit:26284048eca35623a339c42e47553b5d",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:a689a6d9355e5289988479375bb449ef",
+        "targets": [
+          {
+            "id": "unit:611963a878055b9699c3a657b683e77d",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:76259938697659b7aab485db7ccdd247",
+        "targets": [
+          {
+            "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:990eb632e2175a6f8b5dc617eed5da9f",
+        "targets": [
+          {
+            "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:47f5d324a27f5499b1c52a07412df593",
+        "targets": [
+          {
+            "id": "unit:86e856f036705f6187d8689600f34bd0",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:995f1de3c09d501cb7121b8211448322",
+        "targets": [
+          {
+            "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:5b9ba7b79c9759c0abb8ffd7fc300eb7",
+        "targets": [
+          {
+            "id": "unit:03f0bbe4abc7502fa7bd5147dd1eb1eb",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:168f222ea9745f4ca29dac394a9d6df2",
+        "targets": [
+          {
+            "id": "unit:c3fdf617011b5227b09ea18863f90971",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:9f8d1efb44ab50b8913777742f7c1468",
+        "targets": [
+          {
+            "id": "unit:611963a878055b9699c3a657b683e77d",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:4a1514a64f42546f826aea3cf61e854f",
+        "targets": [
+          {
+            "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:d10e7350ebe2503aae6e144b2dc17f8a",
+        "targets": [
+          {
+            "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:39467fbfd9975723870b887d204bbf98",
+        "targets": [
+          {
+            "id": "unit:86e856f036705f6187d8689600f34bd0",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:e74125316bb75c0daf11361cbb8aabe8",
+        "targets": [
+          {
+            "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:ed61719baaed5286a61c1eb3930ccf71",
+        "targets": [
+          {
+            "id": "unit:48b2c0f8c15452e1bacf1bd604e156c2",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Attachment occurrence with independent byte check pending",
+        "inventory_id": "inventory:ada7a5fde7795462989457aad0a3dc45",
+        "targets": [
+          {
+            "id": "asset:f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+            "type": "asset"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:0d07eb2b82265ad5954d6ff92022d579",
+        "targets": [
+          {
+            "id": "unit:010e97cd611855d4b92ab78d785f18ef",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:6695a33bc6bf5f9aa62576d03f488d93",
+        "targets": [
+          {
+            "id": "unit:611963a878055b9699c3a657b683e77d",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:d86182998cae53b895d0a6a6d7e899e2",
+        "targets": [
+          {
+            "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:42a4c896b7b7560790209f51b8bbbfef",
+        "targets": [
+          {
+            "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:18c46af680f3550698107bfaed691216",
+        "targets": [
+          {
+            "id": "unit:86e856f036705f6187d8689600f34bd0",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:344bffb7413c50e5adf7b51b23a78496",
+        "targets": [
+          {
+            "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:412781c50e265ec58108294ad2336154",
+        "targets": [
+          {
+            "id": "unit:20eaec96c7ca517e92f98efd268afd80",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Attachment occurrence with independent byte check pending",
+        "inventory_id": "inventory:7eb8b49e85865431a14e5a04922bf439",
+        "targets": [
+          {
+            "id": "asset:f7602307ca0ecc72d4737197d78bb5b24abc709387cda816cd1b7e3640088e11",
+            "type": "asset"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:7dbe7e447f5b5357b38ebabe7f4bfe62",
+        "targets": [
+          {
+            "id": "unit:dbd4f9c5363e52eca795c324831339b0",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:b0369100cfdd5bfd828f84203a5b462a",
+        "targets": [
+          {
+            "id": "unit:aa6108109f05556da751603cc96228d3",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:54c686c3dfcb5335ba42d4257b9d6c7a",
+        "targets": [
+          {
+            "id": "unit:611963a878055b9699c3a657b683e77d",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:581dd833c8625f4a9f891afc6c08271c",
+        "targets": [
+          {
+            "id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:ae48122962705822ba2f94027640e395",
+        "targets": [
+          {
+            "id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:1cd1b872a00c5af3bfff44397cb78280",
+        "targets": [
+          {
+            "id": "unit:86e856f036705f6187d8689600f34bd0",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:6de02d286ba355f095e77271020040f2",
+        "targets": [
+          {
+            "id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+            "type": "unit"
+          }
+        ]
+      },
+      {
+        "disposition": "represented",
+        "explanation": "Exact native component retained under propria.native; independent check pending",
+        "inventory_id": "inventory:150460b186c9568f81fa33c2f3d9de6e",
+        "targets": [
+          {
+            "id": "unit:715adf00aeda584a82be0cf1dff00fb5",
+            "type": "unit"
+          }
+        ]
+      }
+    ],
+    "readIssues": [
+      "HTML DOM preserves parsed nodes, not lexical wrapper bytes; original remains retained",
+      "role Markdown has no native IDs; ordered-context association is separate",
+      "page text requires source binary and extraction provenance; no inferred chat identity"
+    ]
+  },
+  "expected": [
+    {
+      "ref": {
+        "locator": "/@metadata",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:8df6b7f49273507296990e6a89de27b5",
+      "value": {
+        "id": "native-conversation",
+        "title": "Synthetic",
+        "unique_metadata": {
+          "keep": true
+        }
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:document",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:c3fdf617011b5227b09ea18863f90971",
+      "value": {
+        "attrs": {},
+        "children": [
+          {
+            "node_type": "Doctype",
+            "text": "html"
+          },
+          {
+            "attrs": {},
+            "children": [
+              {
+                "attrs": {},
+                "children": [
+                  {
+                    "attrs": {},
+                    "children": [
+                      {
+                        "node_type": "NavigableString",
+                        "text": "Plugin copy"
+                      }
+                    ],
+                    "tag": "title"
+                  },
+                  {
+                    "attrs": {
+                      "content": "fixture",
+                      "name": "exporter"
+                    },
+                    "children": [],
+                    "tag": "meta"
+                  }
+                ],
+                "tag": "head"
+              },
+              {
+                "attrs": {},
+                "children": [
+                  {
+                    "component_locator": "dom:role/0"
+                  },
+                  {
+                    "component_locator": "dom:role/1"
+                  },
+                  {
+                    "component_locator": "dom:role/2"
+                  },
+                  {
+                    "component_locator": "dom:role/3"
+                  },
+                  {
+                    "component_locator": "dom:role/4"
+                  },
+                  {
+                    "component_locator": "dom:role/5"
+                  },
+                  {
+                    "attrs": {
+                      "type": "application/json"
+                    },
+                    "children": [
+                      {
+                        "node_type": "Script",
+                        "text": "{\"unknown_native\":true}"
+                      }
+                    ],
+                    "tag": "script"
+                  },
+                  {
+                    "node_type": "Comment",
+                    "text": "retain comment"
+                  }
+                ],
+                "tag": "body"
+              }
+            ],
+            "tag": "html"
+          }
+        ],
+        "tag": "[document]"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:0:22",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:010e97cd611855d4b92ab78d785f18ef",
+      "value": "# Browser plugin copy\n"
+    },
+    {
+      "ref": {
+        "locator": "/@metadata",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:dbd4f9c5363e52eca795c324831339b0",
+      "value": {
+        "exporter": "synthetic-print"
+      }
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/@metadata",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:aa6108109f05556da751603cc96228d3",
+      "value": {
+        "page": 1,
+        "rotation": 0
+      }
+    },
+    {
+      "ref": {
+        "locator": "/mapping/root",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:26284048eca35623a339c42e47553b5d",
+      "value": {
+        "message": null,
+        "parent": null
+      }
+    },
+    {
+      "ref": {
+        "locator": "/mapping/node-0",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:611963a878055b9699c3a657b683e77d",
+      "value": {
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "parts": [
+              "Please prepare the complete project timeline."
+            ]
+          },
+          "metadata": {
+            "native_field": 0
+          }
+        },
+        "parent": "root"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/0",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:611963a878055b9699c3a657b683e77d",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "user"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "Please prepare the complete project timeline."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:22:75",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:611963a878055b9699c3a657b683e77d",
+      "value": "Human: Please prepare the complete project timeline.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:0:52",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:611963a878055b9699c3a657b683e77d",
+      "value": "User: Please prepare the complete project timeline.\n"
+    },
+    {
+      "ref": {
+        "locator": "/mapping/node-1",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+      "value": {
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "parts": [
+              "Yes."
+            ]
+          },
+          "metadata": {
+            "native_field": 1
+          }
+        },
+        "parent": "node-0"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/1",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "assistant"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "Yes."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:75:91",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+      "value": "Assistant: Yes.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:52:68",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:76e0a0efb6255b52be11c6de5c7c7b84",
+      "value": "Assistant: Yes.\n"
+    },
+    {
+      "ref": {
+        "locator": "/mapping/node-2",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+      "value": {
+        "message": {
+          "author": {
+            "role": "user"
+          },
+          "content": {
+            "parts": [
+              "Include the source links and all dates."
+            ]
+          },
+          "metadata": {
+            "native_field": 2
+          }
+        },
+        "parent": "node-1"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/2",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "user"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "Include the source links and all dates."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:91:138",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+      "value": "Human: Include the source links and all dates.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:68:114",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:9c8bbfc3fb405f89a611e3dfb62d3446",
+      "value": "User: Include the source links and all dates.\n"
+    },
+    {
+      "ref": {
+        "locator": "/mapping/node-3",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:86e856f036705f6187d8689600f34bd0",
+      "value": {
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "parts": [
+              "Yes."
+            ]
+          },
+          "metadata": {
+            "native_field": 3
+          }
+        },
+        "parent": "node-2"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/3",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:86e856f036705f6187d8689600f34bd0",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "assistant"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "Yes."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:138:154",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:86e856f036705f6187d8689600f34bd0",
+      "value": "Assistant: Yes.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:114:130",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:86e856f036705f6187d8689600f34bd0",
+      "value": "Assistant: Yes.\n"
+    },
+    {
+      "ref": {
+        "locator": "/mapping/node-4",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+      "value": {
+        "message": {
+          "author": {
+            "role": "assistant"
+          },
+          "content": {
+            "parts": [
+              "Here is the timeline with source citations."
+            ]
+          },
+          "metadata": {
+            "native_field": 4
+          }
+        },
+        "parent": "node-3"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/4",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "assistant"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "Here is the timeline with source citations."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:154:209",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+      "value": "Assistant: Here is the timeline with source citations.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:130:185",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:5435d7a50a6359c8aa32557a7cb76f89",
+      "value": "Assistant: Here is the timeline with source citations.\n"
+    },
+    {
+      "ref": {
+        "locator": "/mapping/tool",
+        "source_id": "source:native"
+      },
+      "unit_id": "unit:03f0bbe4abc7502fa7bd5147dd1eb1eb",
+      "value": {
+        "message": {
+          "author": {
+            "role": "tool"
+          },
+          "content": {
+            "parts": [
+              {
+                "tool_result": {
+                  "answer": 42,
+                  "file": "generated.txt"
+                }
+              }
+            ]
+          }
+        },
+        "parent": "node-4"
+      }
+    },
+    {
+      "ref": {
+        "locator": "dom:role/5",
+        "source_id": "source:html"
+      },
+      "unit_id": "unit:48b2c0f8c15452e1bacf1bd604e156c2",
+      "value": {
+        "attrs": {
+          "data-extra": "kept",
+          "data-message-author-role": "assistant"
+        },
+        "children": [
+          {
+            "attrs": {},
+            "children": [
+              {
+                "node_type": "NavigableString",
+                "text": "A browser-only note with a retained detail."
+              }
+            ],
+            "tag": "p"
+          }
+        ],
+        "tag": "article"
+      }
+    },
+    {
+      "ref": {
+        "locator": "chars:209:271",
+        "source_id": "source:markdown"
+      },
+      "unit_id": "unit:20eaec96c7ca517e92f98efd268afd80",
+      "value": "Assistant: A Markdown-only observation with exact provenance.\n"
+    },
+    {
+      "ref": {
+        "locator": "/pages/0/text/chars:185:253",
+        "source_id": "source:print"
+      },
+      "unit_id": "unit:715adf00aeda584a82be0cf1dff00fb5",
+      "value": "Assistant: A print-only correction that was absent from the export.\n"
+    }
+  ]
+}

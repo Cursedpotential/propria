@@ -1,0 +1,1515 @@
+
+> workbench-web@0.1.0 smoke
+> npm run build && node --test --test-concurrency=1 smoke/*.test.mjs
+
+
+> workbench-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.2.2 building client environment for production...
+transforming...
+✓ 2537 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     1.26 kB │ gzip:   0.58 kB
+dist/assets/dist-CW5sRTxu.css                       8.07 kB │ gzip:   2.00 kB
+dist/assets/index-4k4MWzYW.css                    160.14 kB │ gzip:  26.66 kB
+dist/assets/types-CmJUGvmx.js                       0.12 kB │ gzip:   0.13 kB │ map:    73.00 kB
+dist/assets/circle-DosLmlP8.js                      0.16 kB │ gzip:   0.16 kB │ map:     0.75 kB
+dist/assets/plus-DTpbI49f.js                        0.18 kB │ gzip:   0.17 kB │ map:     0.81 kB
+dist/assets/calls-page-D6UFNpwn.js                  0.20 kB │ gzip:   0.18 kB │ map:     0.40 kB
+dist/assets/arrow-up-right-DeSh3H1c.js              0.20 kB │ gzip:   0.18 kB │ map:     0.87 kB
+dist/assets/review-page-DuTvh6IK.js                 0.20 kB │ gzip:   0.18 kB │ map:     0.42 kB
+dist/assets/sources-page-CBx4cpcA.js                0.21 kB │ gzip:   0.18 kB │ map:     0.41 kB
+dist/assets/play-AToiVA4h.js                        0.22 kB │ gzip:   0.20 kB │ map:     0.82 kB
+dist/assets/circle-x-BrYpUGtV.js                    0.24 kB │ gzip:   0.20 kB │ map:     0.97 kB
+dist/assets/copy-DiYVAjQK.js                        0.26 kB │ gzip:   0.23 kB │ map:     0.96 kB
+dist/assets/history-DvEW5sf7.js                     0.27 kB │ gzip:   0.22 kB │ map:     0.97 kB
+dist/assets/flag-Db1sKeOE.js                        0.28 kB │ gzip:   0.23 kB │ map:     0.88 kB
+dist/assets/eye-C3ocQZkI.js                         0.28 kB │ gzip:   0.23 kB │ map:     0.97 kB
+dist/assets/circle-alert-BQSL707D.js                0.28 kB │ gzip:   0.21 kB │ map:     1.12 kB
+dist/assets/source-page-DWHT3z_r.js                 0.29 kB │ gzip:   0.23 kB │ map:     0.66 kB
+dist/assets/thread-page-AjRU7hXz.js                 0.30 kB │ gzip:   0.24 kB │ map:     0.65 kB
+dist/assets/review-detail-page-CwOQQKbQ.js          0.30 kB │ gzip:   0.24 kB │ map:     0.67 kB
+dist/assets/unknown-page-1tHxlK13.js                0.40 kB │ gzip:   0.30 kB │ map:     0.80 kB
+dist/assets/read-location-CdpFdeZQ.js               0.44 kB │ gzip:   0.31 kB │ map:     2.73 kB
+dist/assets/jsx-runtime-4_WcyB3-.js                 0.47 kB │ gzip:   0.33 kB │ map:     1.92 kB
+dist/assets/page-DKcY-fU6.js                        0.52 kB │ gzip:   0.34 kB │ map:     1.11 kB
+dist/assets/page-CXnH32lf.js                        0.58 kB │ gzip:   0.39 kB │ map:     1.16 kB
+dist/assets/circle-dashed-D23OYFHQ.js               0.61 kB │ gzip:   0.32 kB │ map:     1.66 kB
+dist/assets/page-BJQqAAop.js                        0.75 kB │ gzip:   0.47 kB │ map:     1.38 kB
+dist/assets/card-BlCq0cIU.js                        1.03 kB │ gzip:   0.46 kB │ map:     3.11 kB
+dist/assets/useInfiniteQuery-e0oxOzi-.js            1.17 kB │ gzip:   0.51 kB │ map:     6.34 kB
+dist/assets/grid-theme-1RU88Wl9.js                  1.27 kB │ gzip:   0.63 kB │ map:     4.10 kB
+dist/assets/table-C0M3OjX6.js                       1.34 kB │ gzip:   0.55 kB │ map:     3.86 kB
+dist/assets/useMutation-D-ehkOYj.js                 2.42 kB │ gzip:   1.02 kB │ map:    16.14 kB
+dist/assets/cancel-run-section-BRZy3jt5.js          2.48 kB │ gzip:   1.13 kB │ map:     5.98 kB
+dist/assets/search-read-target-9JMV8OKd.js          2.60 kB │ gzip:   1.21 kB │ map:    12.67 kB
+dist/assets/unknown-numbers-list-mCrTM8VU.js        2.64 kB │ gzip:   1.34 kB │ map:     6.79 kB
+dist/assets/react-dom-CaNdDOAM.js                   3.58 kB │ gzip:   1.37 kB │ map:    12.21 kB
+dist/assets/data-grid-overlay-editor-BUqlnZmn.js    3.77 kB │ gzip:   1.85 kB │ map:    14.08 kB
+dist/assets/page-DqdS7c68.js                        3.93 kB │ gzip:   1.54 kB │ map:     8.77 kB
+dist/assets/mobile-ui-BGB4ic2U.js                   3.95 kB │ gzip:   1.62 kB │ map:    10.00 kB
+dist/assets/search-page-CeKtogSu.js                 4.15 kB │ gzip:   1.88 kB │ map:    10.74 kB
+dist/assets/page-BnzphcPU.js                        5.23 kB │ gzip:   2.03 kB │ map:    15.30 kB
+dist/assets/page-TZzIhxtv.js                        5.60 kB │ gzip:   2.28 kB │ map:    14.18 kB
+dist/assets/react-CONbqCpi.js                       8.10 kB │ gzip:   3.14 kB │ map:    27.19 kB
+dist/assets/review-views-BdQxH6jW.js                9.13 kB │ gzip:   3.03 kB │ map:    21.99 kB
+dist/assets/imported-views-D3p3OWz7.js              9.97 kB │ gzip:   3.59 kB │ map:    27.28 kB
+dist/assets/page-B831YySv.js                       11.57 kB │ gzip:   3.22 kB │ map:    30.70 kB
+dist/assets/identity-dialogs-BhBxTY8E.js           14.21 kB │ gzip:   4.82 kB │ map:    42.13 kB
+dist/assets/number-overlay-editor-B9y9sXVI.js      16.09 kB │ gzip:   6.11 kB │ map:    92.54 kB
+dist/assets/page-DVU2Os6_.js                       18.76 kB │ gzip:   5.97 kB │ map:    52.55 kB
+dist/assets/page-D_n9l66Y.js                       20.34 kB │ gzip:   6.38 kB │ map:    55.24 kB
+dist/assets/page-D5UFJ1dc.js                       22.04 kB │ gzip:   6.24 kB │ map:    57.68 kB
+dist/assets/useBaseQuery-BQcr4mVi.js               22.89 kB │ gzip:   7.65 kB │ map:   114.27 kB
+dist/assets/page-BSO_6lhn.js                       23.62 kB │ gzip:   6.75 kB │ map:    76.71 kB
+dist/assets/page-DcvxyOxp.js                       24.53 kB │ gzip:   6.23 kB │ map:    72.81 kB
+dist/assets/api-client-ClJ4GQC6.js                 25.97 kB │ gzip:   5.97 kB │ map:    97.22 kB
+dist/assets/knowledge-browser-BaSA7eIT.js          28.41 kB │ gzip:   7.60 kB │ map:    78.32 kB
+dist/assets/page-Col_iJxM.js                       30.87 kB │ gzip:   8.70 kB │ map:   100.49 kB
+dist/assets/utils-DGGd8ttu.js                      32.18 kB │ gzip:  10.77 kB │ map:   166.56 kB
+dist/assets/conversation-list-YHlxww_e.js          39.45 kB │ gzip:  12.03 kB │ map:   126.42 kB
+dist/assets/source-message-preview-Zo_Nsdm2.js     41.94 kB │ gzip:  14.02 kB │ map:   163.40 kB
+dist/assets/page-BwL6cXlr.js                       42.75 kB │ gzip:   9.91 kB │ map:   110.83 kB
+dist/assets/page-gVr7bIhJ.js                       55.50 kB │ gzip:  16.64 kB │ map:   170.97 kB
+dist/assets/calls-table-BBLRnTRE.js                64.00 kB │ gzip:  20.06 kB │ map:   249.65 kB
+dist/assets/page-BdgQ2vN4.js                      154.07 kB │ gzip:  40.11 kB │ map: 1,298.87 kB
+dist/assets/page-iJz9St0O.js                      297.33 kB │ gzip:  76.59 kB │ map:   895.73 kB
+dist/assets/dist-DofVnkjf.js                      300.59 kB │ gzip:  97.10 kB │ map: 1,155.49 kB
+dist/assets/index-CRz7KioY.js                     536.43 kB │ gzip: 162.86 kB │ map: 2,096.19 kB
+
+✓ built in 42.82s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[33m[PLUGIN_TIMINGS] [0mYour build spent 94% of 42.8s inside plugin hooks (40.3s).
+Measured inside the callback, so queue time is excluded and time the callback itself awaited is not:
+  - vite:build-import-analysis generateBundle (5%, 1.9s, 1 call)
+Those rows are 5% of the build; the rest of the 94% is below.
+Not measurable — 1 hook whose calls overlap, so elapsed time covers work other calls were doing. Profile with `node --cpu-prof`:
+  - vite:css transform (2 calls)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
+
+TAP version 13
+# Subtest: keeps the native Probata person UUID in the Advocatio return URL
+ok 1 - keeps the native Probata person UUID in the Advocatio return URL
+  ---
+  duration_ms: 2.582667
+  type: 'test'
+  ...
+# Subtest: rejects malformed identities and unsafe configured destinations
+ok 2 - rejects malformed identities and unsafe configured destinations
+  ---
+  duration_ms: 0.627384
+  type: 'test'
+  ...
+# Subtest: renders an external read-only anchor from the PersonCard's native person ID
+ok 3 - renders an external read-only anchor from the PersonCard's native person ID
+  ---
+  duration_ms: 0.794265
+  type: 'test'
+  ...
+# Subtest: actual U03 archive projection retains opaque package members without fabricating chat turns
+ok 4 - actual U03 archive projection retains opaque package members without fabricating chat turns
+  ---
+  duration_ms: 23.686689
+  type: 'test'
+  ...
+# Subtest: U03 projection preserves every record and native field without an original hash gate
+ok 5 - U03 projection preserves every record and native field without an original hash gate
+  ---
+  duration_ms: 0.900479
+  type: 'test'
+  ...
+# Subtest: wrong generations, unsupported schemas and evidence classification cannot render
+ok 6 - wrong generations, unsupported schemas and evidence classification cannot render
+  ---
+  duration_ms: 41.029293
+  type: 'test'
+  ...
+# Subtest: missing records and duplicate native identities fail visibly rather than appear complete
+ok 7 - missing records and duplicate native identities fail visibly rather than appear complete
+  ---
+  duration_ms: 1.045396
+  type: 'test'
+  ...
+# Subtest: mapped location verifies branch and generation without interpreting source ranges
+ok 8 - mapped location verifies branch and generation without interpreting source ranges
+  ---
+  duration_ms: 4.569445
+  type: 'test'
+  ...
+# Subtest: U03 load_context remains readable with missing assets and shards and preserves exact issues
+ok 9 - U03 load_context remains readable with missing assets and shards and preserves exact issues
+  ---
+  duration_ms: 0.857963
+  type: 'test'
+  ...
+# Subtest: alternative includes explicit ancestors, repeated text, and no sibling continuation
+ok 10 - alternative includes explicit ancestors, repeated text, and no sibling continuation
+  ---
+  duration_ms: 4.27976
+  type: 'test'
+  ...
+# Subtest: all branches retain tool arguments, unknown native payloads and unit order
+ok 11 - all branches retain tool arguments, unknown native payloads and unit order
+  ---
+  duration_ms: 0.897883
+  type: 'test'
+  ...
+# Subtest: missing ancestors, cycles, duplicates and missing order are reported without crashing
+ok 12 - missing ancestors, cycles, duplicates and missing order are reported without crashing
+  ---
+  duration_ms: 1.032503
+  type: 'test'
+  ...
+# Subtest: adapter pins use exact master generation and native unit/branch identity
+ok 13 - adapter pins use exact master generation and native unit/branch identity
+  ---
+  duration_ms: 0.330378
+  type: 'test'
+  ...
+# Subtest: fixture supplies a full document beyond common preview truncation and explicit coverage gaps
+ok 14 - fixture supplies a full document beyond common preview truncation and explicit coverage gaps
+  ---
+  duration_ms: 0.568703
+  type: 'test'
+  ...
+# Subtest: exact opening returns U04 pin plus complete U03 unit and native tool fields
+ok 15 - exact opening returns U04 pin plus complete U03 unit and native tool fields
+  ---
+  duration_ms: 4.818572
+  type: 'test'
+  ...
+# Subtest: current U03 native component rows remain separate from exact retained phrase coordinates
+ok 16 - current U03 native component rows remain separate from exact retained phrase coordinates
+  ---
+  duration_ms: 3.567605
+  type: 'test'
+  ...
+# Subtest: changed generation, branch, quote, block and native source mapping never open guessed content
+ok 17 - changed generation, branch, quote, block and native source mapping never open guessed content
+  ---
+  duration_ms: 1.158206
+  type: 'test'
+  ...
+# Subtest: codepoint mapping survives emoji before an exact phrase and returns the whole created work
+ok 18 - codepoint mapping survives emoji before an exact phrase and returns the whole created work
+  ---
+  duration_ms: 1.57893
+  type: 'test'
+  ...
+# Subtest: reader rejection propagates and a current package change after search is checked on open
+ok 19 - reader rejection propagates and a current package change after search is checked on open
+  ---
+  duration_ms: 1.602939
+  type: 'test'
+  ...
+# Subtest: actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data
+ok 20 - actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data # SKIP
+  ---
+  duration_ms: 0.2708
+  type: 'test'
+  ...
+# Subtest: Atomic Tools is a tab inside the unified intake window
+ok 21 - Atomic Tools is a tab inside the unified intake window
+  ---
+  duration_ms: 2.25675
+  type: 'test'
+  ...
+# Subtest: atomic execution has no browser direct-call fallback
+ok 22 - atomic execution has no browser direct-call fallback
+  ---
+  duration_ms: 0.581529
+  type: 'test'
+  ...
+# Subtest: the atomic surface carries intent and governed execution scope
+ok 23 - the atomic surface carries intent and governed execution scope
+  ---
+  duration_ms: 4.429102
+  type: 'test'
+  ...
+# Subtest: fresh upload sends the exact File with selected policy, credentials, MIME and progress
+ok 24 - fresh upload sends the exact File with selected policy, credentials, MIME and progress
+  ---
+  duration_ms: 1888.535022
+  type: 'test'
+  ...
+# Subtest: canonical receipt rejects scope, bytes, digest and retired locator contradictions
+ok 25 - canonical receipt rejects scope, bytes, digest and retired locator contradictions
+  ---
+  duration_ms: 1538.40192
+  type: 'test'
+  ...
+# Subtest: upload preserves bounded upstream errors and network/abort feedback
+ok 26 - upload preserves bounded upstream errors and network/abort feedback
+  ---
+  duration_ms: 1472.30366
+  type: 'test'
+  ...
+# Subtest: deprecated upload refuses locally before XHR, and actual form shows canonical receipt metadata
+ok 27 - deprecated upload refuses locally before XHR, and actual form shows canonical receipt metadata
+  ---
+  duration_ms: 152.115612
+  type: 'test'
+  ...
+# Subtest: the import source surface has one ordered six-checkpoint context rail
+ok 28 - the import source surface has one ordered six-checkpoint context rail
+  ---
+  duration_ms: 2.021088
+  type: 'test'
+  ...
+# Subtest: checkpoint copy is literal and Review remains gated
+ok 29 - checkpoint copy is literal and Review remains gated
+  ---
+  duration_ms: 0.595672
+  type: 'test'
+  ...
+# Subtest: the UI receipt contract uses raw source verification and never labels it custody
+ok 30 - the UI receipt contract uses raw source verification and never labels it custody
+  ---
+  duration_ms: 0.855109
+  type: 'test'
+  ...
+# Subtest: live checkpoint status consumes partial snapshots and the event stream refreshes them
+ok 31 - live checkpoint status consumes partial snapshots and the event stream refreshes them
+  ---
+  duration_ms: 0.48412
+  type: 'test'
+  ...
+# Subtest: HTTP 200 and Temporal COMPLETED preserve a failed business outcome and its exact stage errors
+ok 32 - HTTP 200 and Temporal COMPLETED preserve a failed business outcome and its exact stage errors
+  ---
+  duration_ms: 76.440617
+  type: 'test'
+  ...
+# Subtest: resolution alone, all failed stages, all skipped stages and missing requested stages cannot complete extraction
+ok 33 - resolution alone, all failed stages, all skipped stages and missing requested stages cannot complete extraction
+  ---
+  duration_ms: 0.687074
+  type: 'test'
+  ...
+# Subtest: partial requires actual requested successes, and completed requires every reported requested stage to succeed
+ok 34 - partial requires actual requested successes, and completed requires every reported requested stage to succeed
+  ---
+  duration_ms: 0.890681
+  type: 'test'
+  ...
+# Subtest: a failed extraction renders a failed headline, preserved errors and a working retry action beside successful resolution
+ok 35 - a failed extraction renders a failed headline, preserved errors and a working retry action beside successful resolution
+  ---
+  duration_ms: 627.959
+  type: 'test'
+  ...
+# Subtest: retry starts the saved conversations and chosen extractors after list selection was cleared
+ok 36 - retry starts the saved conversations and chosen extractors after list selection was cleared
+  ---
+  duration_ms: 106.755539
+  type: 'test'
+  ...
+# Subtest: single-conversation failed-extractor retry never selects successful, running or ambiguous stages
+ok 37 - single-conversation failed-extractor retry never selects successful, running or ambiguous stages
+  ---
+  duration_ms: 0.563084
+  type: 'test'
+  ...
+# Subtest: standalone and composed requests retain click identity on transport retries and poll real retry states
+ok 38 - standalone and composed requests retain click identity on transport retries and poll real retry states
+  ---
+  duration_ms: 80.481213
+  type: 'test'
+  ...
+# Subtest: actual child retry metadata survives the adapter and renders while successful siblings stay complete
+ok 39 - actual child retry metadata survives the adapter and renders while successful siblings stay complete
+  ---
+  duration_ms: 94.746185
+  type: 'test'
+  ...
+# Subtest: starts carry an Idempotency-Key and selection preflight is a read-only POST
+ok 40 - starts carry an Idempotency-Key and selection preflight is a read-only POST
+  ---
+  duration_ms: 3.473185
+  type: 'test'
+  ...
+# Subtest: the picker lists the engine's registry, multi-select, with the default pre-checked; no extractor id is hard-coded in the UI
+ok 41 - the picker lists the engine's registry, multi-select, with the default pre-checked; no extractor id is hard-coded in the UI
+  ---
+  duration_ms: 0.976862
+  type: 'test'
+  ...
+# Subtest: the Extractions view only reads and groups by extractor
+ok 42 - the Extractions view only reads and groups by extractor
+  ---
+  duration_ms: 0.540636
+  type: 'test'
+  ...
+# Subtest: the actions are built from the app's own components, not new UI
+ok 43 - the actions are built from the app's own components, not new UI
+  ---
+  duration_ms: 0.964058
+  type: 'test'
+  ...
+# Subtest: a conversation row's checkbox sits beside the link, so ticking it never opens the conversation
+ok 44 - a conversation row's checkbox sits beside the link, so ticking it never opens the conversation
+  ---
+  duration_ms: 0.33033
+  type: 'test'
+  ...
+# Subtest: mobile: threads are checkable, and a conversation has Extractions, Extract and Send to Surreal
+ok 45 - mobile: threads are checkable, and a conversation has Extractions, Extract and Send to Surreal
+  ---
+  duration_ms: 0.63416
+  type: 'test'
+  ...
+# Subtest: desktop: Read retains conversation tools and legacy bookmarks
+ok 46 - desktop: Read retains conversation tools and legacy bookmarks
+  ---
+  duration_ms: 1.264086
+  type: 'test'
+  ...
+# Subtest: only message conversations are offered: the ids are the Imported view's threads, never an AI chat
+ok 47 - only message conversations are offered: the ids are the Imported view's threads, never an AI chat
+  ---
+  duration_ms: 0.623801
+  type: 'test'
+  ...
+# Subtest: failed attempt stays visible through retry preflight and dispatch rejection, then joins the accepted retry chain
+ok 48 - failed attempt stays visible through retry preflight and dispatch rejection, then joins the accepted retry chain
+  ---
+  duration_ms: 893.035843
+  type: 'test'
+  ...
+# Subtest: new-run collects both conversation source contracts
+ok 49 - new-run collects both conversation source contracts
+  ---
+  duration_ms: 1.534388
+  type: 'test'
+  ...
+# Subtest: third-party approval uses governed entities and no reviewer text field
+ok 50 - third-party approval uses governed entities and no reviewer text field
+  ---
+  duration_ms: 0.484156
+  type: 'test'
+  ...
+# Subtest: Sources can open the existing donor reader by exact original source without processing
+ok 51 - Sources can open the existing donor reader by exact original source without processing
+  ---
+  duration_ms: 317.945013
+  type: 'test'
+  ...
+# Subtest: decoded reader keeps one message page and exposes explicit next navigation
+ok 52 - decoded reader keeps one message page and exposes explicit next navigation
+  ---
+  duration_ms: 582.716203
+  type: 'test'
+  ...
+# Subtest: raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+ok 53 - raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+  ---
+  duration_ms: 484.936167
+  type: 'test'
+  ...
+# Subtest: processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+ok 54 - processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+  ---
+  duration_ms: 513.979607
+  type: 'test'
+  ...
+# Subtest: fallback message reader discards previous bodies and rejects a cancelled stale page
+ok 55 - fallback message reader discards previous bodies and rejects a cancelled stale page
+  ---
+  duration_ms: 67.540846
+  type: 'test'
+  ...
+# Subtest: content reader retains one exact record/chunk page rather than accumulating payloads
+ok 56 - content reader retains one exact record/chunk page rather than accumulating payloads
+  ---
+  duration_ms: 125.164261
+  type: 'test'
+  ...
+# Subtest: indexed catalog is the default and unsupported content modes are disabled
+ok 57 - indexed catalog is the default and unsupported content modes are disabled
+  ---
+  duration_ms: 394.115457
+  type: 'test'
+  ...
+# Subtest: atomic unit options come from reported real unit types
+ok 58 - atomic unit options come from reported real unit types
+  ---
+  duration_ms: 3.507707
+  type: 'test'
+  ...
+# Subtest: equal names with separate original occurrence IDs are not collapsed
+ok 59 - equal names with separate original occurrence IDs are not collapsed
+  ---
+  duration_ms: 4.535287
+  type: 'test'
+  ...
+# Subtest: content hits cannot silently become intake selections
+ok 60 - content hits cannot silently become intake selections
+  ---
+  duration_ms: 3.528521
+  type: 'test'
+  ...
+# Subtest: changed scope aborts pending discovery, suppresses stale navigation, and duplicate submits cannot dispatch
+ok 61 - changed scope aborts pending discovery, suppresses stale navigation, and duplicate submits cannot dispatch
+  ---
+  duration_ms: 94.848573
+  type: 'test'
+  ...
+# Subtest: DEV forms disable mutations and even direct submit cannot dispatch
+ok 62 - DEV forms disable mutations and even direct submit cannot dispatch
+  ---
+  duration_ms: 5.918604
+  type: 'test'
+  ...
+# Subtest: feedback becomes saved only after receipt and uses the displayed run revision
+ok 63 - feedback becomes saved only after receipt and uses the displayed run revision
+  ---
+  duration_ms: 51.977438
+  type: 'test'
+  ...
+# Subtest: source navigation accepts genuine imported IDs and never links browser file/source URLs
+ok 64 - source navigation accepts genuine imported IDs and never links browser file/source URLs
+  ---
+  duration_ms: 2.516732
+  type: 'test'
+  ...
+# Subtest: behavior corrections and partial matches submit only selected current definitions, including none
+ok 65 - behavior corrections and partial matches submit only selected current definitions, including none
+  ---
+  duration_ms: 44.555773
+  type: 'test'
+  ...
+# Subtest: bounded coverage and failure stages remain visible without error stack content
+ok 66 - bounded coverage and failure stages remain visible without error stack content
+  ---
+  duration_ms: 4.208849
+  type: 'test'
+  ...
+# Subtest: polling follows actual engine states through scoring and rescore, then stops on terminal states
+ok 67 - polling follows actual engine states through scoring and rescore, then stops on terminal states
+  ---
+  duration_ms: 55.978039
+  type: 'test'
+  ...
+# Subtest: the panel proposes on Extract and commits only a validated set through the workflow
+ok 68 - the panel proposes on Extract and commits only a validated set through the workflow
+  ---
+  duration_ms: 3.204805
+  type: 'test'
+  ...
+# Subtest: every owner act goes through the BFF with an idempotency key
+ok 69 - every owner act goes through the BFF with an idempotency key
+  ---
+  duration_ms: 3.163191
+  type: 'test'
+  ...
+# Subtest: any message can be marked as an event worth recalling, and flags stay small
+ok 70 - any message can be marked as an event worth recalling, and flags stay small
+  ---
+  duration_ms: 51.964669
+  type: 'test'
+  ...
+# Subtest: unqueried or legacy unknown workload never renders numeric zero
+ok 71 - unqueried or legacy unknown workload never renders numeric zero
+  ---
+  duration_ms: 1.591489
+  type: 'test'
+  ...
+# Subtest: partial workload labels observed sizes and unknown remainder; queried zero stays zero
+ok 72 - partial workload labels observed sizes and unknown remainder; queried zero stays zero
+  ---
+  duration_ms: 22.43447
+  type: 'test'
+  ...
+# Subtest: SDK escaped numeric string keys retain the same graph identity
+ok 73 - SDK escaped numeric string keys retain the same graph identity
+  ---
+  duration_ms: 5.408271
+  type: 'test'
+  ...
+# Subtest: malformed records cannot become neighborhood queries
+ok 74 - malformed records cannot become neighborhood queries
+  ---
+  duration_ms: 0.429302
+  type: 'test'
+  ...
+# Subtest: legacy first-stage display is context verification without rewriting wire records
+ok 75 - legacy first-stage display is context verification without rewriting wire records
+  ---
+  duration_ms: 2.485379
+  type: 'test'
+  ...
+# Subtest: every historical ingest stage heading uses the shared display translation
+ok 76 - every historical ingest stage heading uses the shared display translation
+  ---
+  duration_ms: 6.140672
+  type: 'test'
+  ...
+# Subtest: ingest drawer does not invoke evidence-chain verification or claim a new check
+ok 77 - ingest drawer does not invoke evidence-chain verification or claim a new check
+  ---
+  duration_ms: 3.717204
+  type: 'test'
+  ...
+# Subtest: source browser is the default and local upload is secondary
+ok 78 - source browser is the default and local upload is secondary
+  ---
+  duration_ms: 1.563414
+  type: 'test'
+  ...
+# Subtest: browser API selects only server-allowlisted roots and never accepts bucket input
+ok 79 - browser API selects only server-allowlisted roots and never accepts bucket input
+  ---
+  duration_ms: 0.749776
+  type: 'test'
+  ...
+# Subtest: backing-source search and type filtering are server-scoped, not current-page filtering
+ok 80 - backing-source search and type filtering are server-scoped, not current-page filtering
+  ---
+  duration_ms: 0.598776
+  type: 'test'
+  ...
+# Subtest: source rows use one semantic native table without a one-off table framework
+ok 81 - source rows use one semantic native table without a one-off table framework
+  ---
+  duration_ms: 0.689437
+  type: 'test'
+  ...
+# Subtest: remote listings carry server-authored source identity and inspection never constructs it
+ok 82 - remote listings carry server-authored source identity and inspection never constructs it
+  ---
+  duration_ms: 0.599851
+  type: 'test'
+  ...
+# Subtest: semantic search is fixed to the native evidence lane
+ok 83 - semantic search is fixed to the native evidence lane
+  ---
+  duration_ms: 1.49353
+  type: 'test'
+  ...
+# Subtest: canonical catalog browsing retains all supported lanes independently
+ok 84 - canonical catalog browsing retains all supported lanes independently
+  ---
+  duration_ms: 0.463161
+  type: 'test'
+  ...
+# Subtest: long message bodies fold in the bubble and the detail pane, never rewritten
+ok 85 - long message bodies fold in the bubble and the detail pane, never rewritten
+  ---
+  duration_ms: 6.837699
+  type: 'test'
+  ...
+# Subtest: the table preview line is capped
+ok 86 - the table preview line is capped
+  ---
+  duration_ms: 1.939206
+  type: 'test'
+  ...
+# Subtest: an attachment-only message shows its attachment in the detail pane, and a served PDF opens
+ok 87 - an attachment-only message shows its attachment in the detail pane, and a served PDF opens
+  ---
+  duration_ms: 7.144318
+  type: 'test'
+  ...
+# Subtest: Matter-bound Knowledge promotes and reviews one exact custody record
+ok 88 - Matter-bound Knowledge promotes and reviews one exact custody record # SKIP browser smoke is opt-in: set SMOKE_BROWSER to a browser path (never on the owner's desktop)
+  ---
+  duration_ms: 1.658384
+  type: 'test'
+  ...
+# Subtest: New Run keeps historical staged SMS readable but requires re-upload
+ok 89 - New Run keeps historical staged SMS readable but requires re-upload # SKIP browser smoke is opt-in: set SMOKE_BROWSER to a browser path (never on the owner's desktop)
+  ---
+  duration_ms: 0.32312
+  type: 'test'
+  ...
+# Subtest: New Run streams fresh SMS and renders guided recovery
+ok 90 - New Run streams fresh SMS and renders guided recovery # SKIP browser smoke is opt-in: set SMOKE_BROWSER to a browser path (never on the owner's desktop)
+  ---
+  duration_ms: 0.266383
+  type: 'test'
+  ...
+# Subtest: Matter registry stays usable without issuing advanced evidence calls
+ok 91 - Matter registry stays usable without issuing advanced evidence calls # SKIP browser smoke is opt-in: set SMOKE_BROWSER to a browser path (never on the owner's desktop)
+  ---
+  duration_ms: 0.215242
+  type: 'test'
+  ...
+# Subtest: DEV and LIVE are explicit global modes, labelled Dev / Live
+ok 92 - DEV and LIVE are explicit global modes, labelled Dev / Live
+  ---
+  duration_ms: 2.06171
+  type: 'test'
+  ...
+# Subtest: mode switching clears matter scope and remounts every import or preview cache
+ok 93 - mode switching clears matter scope and remounts every import or preview cache
+  ---
+  duration_ms: 0.487656
+  type: 'test'
+  ...
+# Subtest: all import and preview boundaries carry and verify the active mode
+ok 94 - all import and preview boundaries carry and verify the active mode
+  ---
+  duration_ms: 0.587262
+  type: 'test'
+  ...
+# Subtest: a URL preview handle is accepted only for its matching mode
+ok 95 - a URL preview handle is accepted only for its matching mode
+  ---
+  duration_ms: 31.702755
+  type: 'test'
+  ...
+# Subtest: a direct LIVE preview deep link hydrates mode before resolving its handle
+ok 96 - a direct LIVE preview deep link hydrates mode before resolving its handle
+  ---
+  duration_ms: 0.919164
+  type: 'test'
+  ...
+# Subtest: the message browser offers grid, conversation and media, and counts missing payloads
+ok 97 - the message browser offers grid, conversation and media, and counts missing payloads
+  ---
+  duration_ms: 3.919202
+  type: 'test'
+  ...
+# Subtest: a missing payload is a flag on the attachment, a count on the row, and a kept slot in the media grid
+ok 98 - a missing payload is a flag on the attachment, a count on the row, and a kept slot in the media grid
+  ---
+  duration_ms: 3.580998
+  type: 'test'
+  ...
+# Subtest: the Imported client makes GET requests only
+ok 99 - the Imported client makes GET requests only
+  ---
+  duration_ms: 8.602949
+  type: 'test'
+  ...
+# Subtest: the only write on the mobile shell is the existing Review decision, with the desktop gate
+ok 100 - the only write on the mobile shell is the existing Review decision, with the desktop gate
+  ---
+  duration_ms: 3.286838
+  type: 'test'
+  ...
+# Subtest: the mobile shell is live-case only and never labels a mode TEST or REAL on screen
+ok 101 - the mobile shell is live-case only and never labels a mode TEST or REAL on screen
+  ---
+  duration_ms: 2.703228
+  type: 'test'
+  ...
+# Subtest: routes: /m is a sibling of the desktop shell with Imported, Calls, Search and Review
+ok 102 - routes: /m is a sibling of the desktop shell with Imported, Calls, Search and Review
+  ---
+  duration_ms: 1.974553
+  type: 'test'
+  ...
+# Subtest: phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic viewport height
+ok 103 - phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic viewport height
+  ---
+  duration_ms: 2.41244
+  type: 'test'
+  ...
+# Subtest: Who is this? writes only through the governed case-identity API, never a registry table or a second path
+ok 104 - Who is this? writes only through the governed case-identity API, never a registry table or a second path
+  ---
+  duration_ms: 2.975247
+  type: 'test'
+  ...
+# Subtest: the imported views are built on existing components, not new UI
+ok 105 - the imported views are built on existing components, not new UI
+  ---
+  duration_ms: 2.097325
+  type: 'test'
+  ...
+# Subtest: a split parent backup never reads failed or not finished
+ok 106 - a split parent backup never reads failed or not finished
+  ---
+  duration_ms: 3.750706
+  type: 'test'
+  ...
+# Subtest: Who is this? shows the source, offers one-tap own-number, a searchable picker and confirm, all through the governed calls
+ok 107 - Who is this? shows the source, offers one-tap own-number, a searchable picker and confirm, all through the governed calls
+  ---
+  duration_ms: 2.604169
+  type: 'test'
+  ...
+# Subtest: native origin alone never invents a human reader
+ok 108 - native origin alone never invents a human reader
+  ---
+  duration_ms: 2.429412
+  type: 'test'
+  ...
+# Subtest: authoritative human corpus and validated explicit handle retain the native reader
+ok 109 - authoritative human corpus and validated explicit handle retain the native reader
+  ---
+  duration_ms: 0.596917
+  type: 'test'
+  ...
+# Subtest: known AI refuses a conflicting human handle without guessing a different workflow
+ok 110 - known AI refuses a conflicting human handle without guessing a different workflow
+  ---
+  duration_ms: 0.485663
+  type: 'test'
+  ...
+# Subtest: standalone failure and retry recovery notify once per real attempt without inventing workflow success
+ok 111 - standalone failure and retry recovery notify once per real attempt without inventing workflow success
+  ---
+  duration_ms: 172.617009
+  type: 'test'
+  ...
+# Subtest: composed partial failure remains partial and preserves failure detail until actual recovery
+ok 112 - composed partial failure remains partial and preserves failure detail until actual recovery
+  ---
+  duration_ms: 33.804654
+  type: 'test'
+  ...
+# Subtest: starting without lifecycle evidence does not invent a running checkpoint
+ok 113 - starting without lifecycle evidence does not invent a running checkpoint
+  ---
+  duration_ms: 2.902555
+  type: 'test'
+  ...
+# Subtest: an explicit live checkpoint can run and a terminal lifecycle clears stale running state
+ok 114 - an explicit live checkpoint can run and a terminal lifecycle clears stale running state
+  ---
+  duration_ms: 0.763937
+  type: 'test'
+  ...
+# Subtest: upstream completion survives downstream failure and unavailable projection counts stay unknown
+ok 115 - upstream completion survives downstream failure and unavailable projection counts stay unknown
+  ---
+  duration_ms: 5.993704
+  type: 'test'
+  ...
+# Subtest: Activity presents the durable Proffer ledger rather than legacy Workbench runs
+ok 116 - Activity presents the durable Proffer ledger rather than legacy Workbench runs
+  ---
+  duration_ms: 2.415381
+  type: 'test'
+  ...
+# Subtest: the ledger uses the engine-backed operation list and detail projections
+ok 117 - the ledger uses the engine-backed operation list and detail projections
+  ---
+  duration_ms: 1.442165
+  type: 'test'
+  ...
+# Subtest: refresh merges the latest first page without dropping older loaded rows
+ok 118 - refresh merges the latest first page without dropping older loaded rows
+  ---
+  duration_ms: 2.494011
+  type: 'test'
+  ...
+# Subtest: filters and selected operation stay in the Activity URL
+ok 119 - filters and selected operation stay in the Activity URL
+  ---
+  duration_ms: 0.542283
+  type: 'test'
+  ...
+# Subtest: folder Activity reads durable server status and links each item to its exact attempt
+ok 120 - folder Activity reads durable server status and links each item to its exact attempt
+  ---
+  duration_ms: 0.548459
+  type: 'test'
+  ...
+# Subtest: cancellation appears only after the exact mode-scoped operator snapshot is confirmed
+ok 121 - cancellation appears only after the exact mode-scoped operator snapshot is confirmed
+  ---
+  duration_ms: 0.425203
+  type: 'test'
+  ...
+# Subtest: source labels and attempt links use filenames and canonical mode-scoped Read
+ok 122 - source labels and attempt links use filenames and canonical mode-scoped Read
+  ---
+  duration_ms: 1.229559
+  type: 'test'
+  ...
+# Subtest: invalid selected handles exit loading and older-page requests abort on unmount
+ok 123 - invalid selected handles exit loading and older-page requests abort on unmount
+  ---
+  duration_ms: 0.426004
+  type: 'test'
+  ...
+# Subtest: new exported Activity units carry bylines and interface documentation
+ok 124 - new exported Activity units carry bylines and interface documentation
+  ---
+  duration_ms: 0.829204
+  type: 'test'
+  ...
+# Subtest: the primary surface names the full Sources Activity Read workflow
+ok 125 - the primary surface names the full Sources Activity Read workflow
+  ---
+  duration_ms: 3.274555
+  type: 'test'
+  ...
+# Subtest: direct Review entry uses a resource list instead of manual opaque-handle plumbing
+ok 126 - direct Review entry uses a resource list instead of manual opaque-handle plumbing
+  ---
+  duration_ms: 0.87695
+  type: 'test'
+  ...
+# Subtest: the Review workspace exposes every required operator view
+ok 127 - the Review workspace exposes every required operator view
+  ---
+  duration_ms: 12.097617
+  type: 'test'
+  ...
+# Subtest: available source records, chunks, files, and lineage use returned API data
+ok 128 - available source records, chunks, files, and lineage use returned API data
+  ---
+  duration_ms: 30.212275
+  type: 'test'
+  ...
+# Subtest: entities come from the extraction panel; relationships and graph stay truthful and do not fabricate rows
+ok 129 - entities come from the extraction panel; relationships and graph stay truthful and do not fabricate rows
+  ---
+  duration_ms: 1.088254
+  type: 'test'
+  ...
+# Subtest: Neo4j is primary and SurrealDB is explicitly later and manual
+ok 130 - Neo4j is primary and SurrealDB is explicitly later and manual
+  ---
+  duration_ms: 0.466765
+  type: 'test'
+  ...
+# Subtest: attempt history limitations, warnings, events, and receipts remain visible
+ok 131 - attempt history limitations, warnings, events, and receipts remain visible
+  ---
+  duration_ms: 0.86184
+  type: 'test'
+  ...
+# Subtest: operator controls are server projected and approval is attempt-bound
+ok 132 - operator controls are server projected and approval is attempt-bound
+  ---
+  duration_ms: 0.598613
+  type: 'test'
+  ...
+# Subtest: later-review annotations stay reversible and preserve actor and attempt provenance
+ok 133 - later-review annotations stay reversible and preserve actor and attempt provenance
+  ---
+  duration_ms: 0.593932
+  type: 'test'
+  ...
+# Subtest: DuckDB tools remain governed under the Go-managed extraction overview
+ok 134 - DuckDB tools remain governed under the Go-managed extraction overview
+  ---
+  duration_ms: 2.057848
+  type: 'test'
+  ...
+# Subtest: visible Review copy stays within Context scope
+ok 135 - visible Review copy stays within Context scope
+  ---
+  duration_ms: 3.230118
+  type: 'test'
+  ...
+# Subtest: repair review is an explicit gate inside the unified intake window
+ok 136 - repair review is an explicit gate inside the unified intake window
+  ---
+  duration_ms: 6.04964
+  type: 'test'
+  ...
+# Subtest: clean assessments continue without an operator decision
+ok 137 - clean assessments continue without an operator decision
+  ---
+  duration_ms: 1.123698
+  type: 'test'
+  ...
+# Subtest: repair decision is typed, correlated, and carries no browser-authored tool payload
+ok 138 - repair decision is typed, correlated, and carries no browser-authored tool payload
+  ---
+  duration_ms: 0.968988
+  type: 'test'
+  ...
+# Subtest: the UI does not invent a derived repair choice absent from the assessment contract
+ok 139 - the UI does not invent a derived repair choice absent from the assessment contract
+  ---
+  duration_ms: 0.928513
+  type: 'test'
+  ...
+# Subtest: complete UTF-8 works preserve emoji, line endings and legitimate JSON error-shaped content
+ok 140 - complete UTF-8 works preserve emoji, line endings and legitimate JSON error-shaped content
+  ---
+  duration_ms: 2.581359
+  type: 'test'
+  ...
+# Subtest: RAGFlow BOM handling retains UTF-16 little and big endian text
+ok 141 - RAGFlow BOM handling retains UTF-16 little and big endian text
+  ---
+  duration_ms: 1.273135
+  type: 'test'
+  ...
+# Subtest: unknown bytes fail honestly; a caller-supplied legacy encoding is explicit
+ok 142 - unknown bytes fail honestly; a caller-supplied legacy encoding is explicit
+  ---
+  duration_ms: 4.167795
+  type: 'test'
+  ...
+# Subtest: a picked proposal becomes an editable step list that the plan numbers in order
+ok 143 - a picked proposal becomes an editable step list that the plan numbers in order
+  ---
+  duration_ms: 4.384319
+  type: 'test'
+  ...
+# Subtest: a plan is bounded to the engine's twelve steps
+ok 144 - a plan is bounded to the engine's twelve steps
+  ---
+  duration_ms: 0.329303
+  type: 'test'
+  ...
+# Subtest: an edit changes the plan key, so an old validation never vouches for a new plan
+ok 145 - an edit changes the plan key, so an old validation never vouches for a new plan
+  ---
+  duration_ms: 0.552712
+  type: 'test'
+  ...
+# Subtest: params are edited from params_schema and an emptied field falls back to the tool default
+ok 146 - params are edited from params_schema and an emptied field falls back to the tool default
+  ---
+  duration_ms: 0.7797
+  type: 'test'
+  ...
+# Subtest: no steps proposed opens the builder with one line; a clean file is not called unrepairable
+ok 147 - no steps proposed opens the builder with one line; a clean file is not called unrepairable
+  ---
+  duration_ms: 0.362861
+  type: 'test'
+  ...
+# Subtest: the repaired-run link is read from the run's own repair.reentry receipt
+ok 148 - the repaired-run link is read from the run's own repair.reentry receipt
+  ---
+  duration_ms: 0.863528
+  type: 'test'
+  ...
+# Subtest: a step summary is one short line of counts
+ok 149 - a step summary is one short line of counts
+  ---
+  duration_ms: 0.777098
+  type: 'test'
+  ...
+# Subtest: proposals show their rationale and steps; only a proposal with steps can be used
+ok 150 - proposals show their rationale and steps; only a proposal with steps can be used
+  ---
+  duration_ms: 91.443701
+  type: 'test'
+  ...
+# Subtest: when no proposal has steps the list says so in one line
+ok 151 - when no proposal has steps the list says so in one line
+  ---
+  duration_ms: 3.737147
+  type: 'test'
+  ...
+# Subtest: an empty plan shows the whole tool list; a plan's steps edit their params from the schema
+ok 152 - an empty plan shows the whole tool list; a plan's steps edit their params from the schema
+  ---
+  duration_ms: 37.604705
+  type: 'test'
+  ...
+# Subtest: validation shows every check inline as pass or fail with the engine's reason
+ok 153 - validation shows every check inline as pass or fail with the engine's reason
+  ---
+  duration_ms: 25.881609
+  type: 'test'
+  ...
+# Subtest: a run shows each step's status and receipt, then links its re-entered run
+ok 154 - a run shows each step's status and receipt, then links its re-entered run
+  ---
+  duration_ms: 28.631385
+  type: 'test'
+  ...
+# Subtest: a batch re-entry lists that batch's runs, each opening in Review once bound
+ok 155 - a batch re-entry lists that batch's runs, each opening in Review once bound
+  ---
+  duration_ms: 3.174102
+  type: 'test'
+  ...
+# Subtest: a repaired run reads 'Repaired → <new run>' as a link
+ok 156 - a repaired run reads 'Repaired → <new run>' as a link
+  ---
+  duration_ms: 1.216312
+  type: 'test'
+  ...
+# Subtest: the Review catalog shows one small flag for runs hidden because their mode is unknown
+ok 157 - the Review catalog shows one small flag for runs hidden because their mode is unknown
+  ---
+  duration_ms: 72.766806
+  type: 'test'
+  ...
+# Subtest: every repair call goes through the BFF with the Dev/Live mode and checks its echo
+ok 158 - every repair call goes through the BFF with the Dev/Live mode and checks its echo
+  ---
+  duration_ms: 0.912498
+  type: 'test'
+  ...
+# Subtest: the builder proposes, composes from the tool list, validates, runs and polls
+ok 159 - the builder proposes, composes from the tool list, validates, runs and polls
+  ---
+  duration_ms: 0.61113
+  type: 'test'
+  ...
+# Subtest: nothing renders for agent_available: no roadmap, no coming-soon, no placeholder
+ok 160 - nothing renders for agent_available: no roadmap, no coming-soon, no placeholder
+  ---
+  duration_ms: 0.452118
+  type: 'test'
+  ...
+# Subtest: the Actions panel's repair section hosts the builder and the repaired link, and keeps the gate
+ok 161 - the Actions panel's repair section hosts the builder and the repaired link, and keeps the gate
+  ---
+  duration_ms: 0.376299
+  type: 'test'
+  ...
+# Subtest: the Actions panel renders for every selected run, not only at a paused gate
+ok 162 - the Actions panel renders for every selected run, not only at a paused gate
+  ---
+  duration_ms: 2.866538
+  type: 'test'
+  ...
+# Subtest: context is read back per run and saved as an append-only supersession
+ok 163 - context is read back per run and saved as an append-only supersession
+  ---
+  duration_ms: 0.434949
+  type: 'test'
+  ...
+# Subtest: parser and repair choices answer the gate when paused, else seed a fresh run
+ok 164 - parser and repair choices answer the gate when paused, else seed a fresh run
+  ---
+  duration_ms: 0.451304
+  type: 'test'
+  ...
+# Subtest: the Test / Live switch is shown once; Review carries one small flag
+ok 165 - the Test / Live switch is shown once; Review carries one small flag
+  ---
+  duration_ms: 0.40072
+  type: 'test'
+  ...
+# Subtest: tab markers come from real row counts and More is a portal dropdown
+ok 166 - tab markers come from real row counts and More is a portal dropdown
+  ---
+  duration_ms: 0.303399
+  type: 'test'
+  ...
+# Subtest: a derive-only run reads its decoded conversation files on the Messages tab
+ok 167 - a derive-only run reads its decoded conversation files on the Messages tab
+  ---
+  duration_ms: 0.214176
+  type: 'test'
+  ...
+# Subtest: a run that has not finished can be cancelled from Review, with a required reason
+ok 168 - a run that has not finished can be cancelled from Review, with a required reason
+  ---
+  duration_ms: 0.537449
+  type: 'test'
+  ...
+# Subtest: the Review file name and every attachment open the full metadata screen
+ok 169 - the Review file name and every attachment open the full metadata screen
+  ---
+  duration_ms: 2.050667
+  type: 'test'
+  ...
+# Subtest: corrections are overlays: the recorded value stays, a correction is a new revision
+ok 170 - corrections are overlays: the recorded value stays, a correction is a new revision
+  ---
+  duration_ms: 0.639941
+  type: 'test'
+  ...
+# Subtest: unavailable data is one small flag, never a banner
+ok 171 - unavailable data is one small flag, never a banner
+  ---
+  duration_ms: 0.605786
+  type: 'test'
+  ...
+# Subtest: context review saves to / about / child / relevant; foreshadowing is a separate hindsight-only overlay
+ok 172 - context review saves to / about / child / relevant; foreshadowing is a separate hindsight-only overlay
+  ---
+  duration_ms: 0.737535
+  type: 'test'
+  ...
+# Subtest: SBV preview is native to the Workbench shell and platform contracts
+ok 173 - SBV preview is native to the Workbench shell and platform contracts
+  ---
+  duration_ms: 1.898175
+  type: 'test'
+  ...
+# Subtest: SBV preview does not revive legacy storage, auth, or ingest APIs
+ok 174 - SBV preview does not revive legacy storage, auth, or ingest APIs
+  ---
+  duration_ms: 1.118257
+  type: 'test'
+  ...
+# Subtest: Proffer preview never reuses workflow or run identifiers at legacy boundaries
+ok 175 - Proffer preview never reuses workflow or run identifiers at legacy boundaries
+  ---
+  duration_ms: 2.494228
+  type: 'test'
+  ...
+# Subtest: decisions are centralized behind correlated generic-record provenance gates
+ok 176 - decisions are centralized behind correlated generic-record provenance gates
+  ---
+  duration_ms: 0.807758
+  type: 'test'
+  ...
+# Subtest: the viewer renders modeled correlation, provenance, participant, attachment, and receipt fields
+ok 177 - the viewer renders modeled correlation, provenance, participant, attachment, and receipt fields
+  ---
+  duration_ms: 1.167971
+  type: 'test'
+  ...
+# Subtest: shell court selection uses the admitted ID, never foreign primary flags
+ok 178 - shell court selection uses the admitted ID, never foreign primary flags
+  ---
+  duration_ms: 1.756247
+  type: 'test'
+  ...
+# Subtest: omission is Live, aliases normalize only at input, unknown URL values reject
+ok 179 - omission is Live, aliases normalize only at input, unknown URL values reject
+  ---
+  duration_ms: 0.787876
+  type: 'test'
+  ...
+# Subtest: all Case write client methods carry selected canonical policy with actor-key boundary intact
+ok 180 - all Case write client methods carry selected canonical policy with actor-key boundary intact
+  ---
+  duration_ms: 146.754857
+  type: 'test'
+  ...
+# Subtest: mobile identity actions honor explicit URL Dev and reject unknown flags without a desktop provider
+ok 181 - mobile identity actions honor explicit URL Dev and reject unknown flags without a desktop provider
+  ---
+  duration_ms: 155.872695
+  type: 'test'
+  ...
+# Subtest: policy changes remount open Case dialogs and header uses current policy, never cached view.mode
+ok 182 - policy changes remount open Case dialogs and header uses current policy, never cached view.mode
+  ---
+  duration_ms: 4.635512
+  type: 'test'
+  ...
+# Subtest: image exposes loading, decoding error and deliberate retry of the identical original version
+ok 183 - image exposes loading, decoding error and deliberate retry of the identical original version
+  ---
+  duration_ms: 285.707279
+  type: 'test'
+  ...
+# Subtest: audio exposes loading, decoding error and deliberate retry of the identical original version
+ok 184 - audio exposes loading, decoding error and deliberate retry of the identical original version
+  ---
+  duration_ms: 37.636446
+  type: 'test'
+  ...
+# Subtest: video exposes loading, decoding error and deliberate retry of the identical original version
+ok 185 - video exposes loading, decoding error and deliberate retry of the identical original version
+  ---
+  duration_ms: 62.804139
+  type: 'test'
+  ...
+# Subtest: linked files resolve one recorded key rather than a duplicate basename in another folder
+ok 186 - linked files resolve one recorded key rather than a duplicate basename in another folder
+  ---
+  duration_ms: 1.767532
+  type: 'test'
+  ...
+# Subtest: fresh deep links browse the exact folder, while explicit Find file still searches the location
+ok 187 - fresh deep links browse the exact folder, while explicit Find file still searches the location
+  ---
+  duration_ms: 464.430377
+  type: 'test'
+  ...
+# Subtest: Back restores exact object metadata, version, checked targets and scroll within one route scope
+ok 188 - Back restores exact object metadata, version, checked targets and scroll within one route scope
+  ---
+  duration_ms: 4.726186
+  type: 'test'
+  ...
+# Subtest: Malformed session metadata cannot restore an unrelated selected object
+ok 189 - Malformed session metadata cannot restore an unrelated selected object
+  ---
+  duration_ms: 0.716433
+  type: 'test'
+  ...
+# Subtest: legacy start uses the supported encoded versionId locator without guessing an absent version
+ok 190 - legacy start uses the supported encoded versionId locator without guessing an absent version
+  ---
+  duration_ms: 2.536282
+  type: 'test'
+  ...
+# Subtest: Back keeps v1 pinned until an explicit listed-row selection requests v2 with fresh metadata
+ok 191 - Back keeps v1 pinned until an explicit listed-row selection requests v2 with fresh metadata
+  ---
+  duration_ms: 203.386697
+  type: 'test'
+  ...
+# Subtest: first page exposes the next token and the next page adds unique files
+ok 192 - first page exposes the next token and the next page adds unique files
+  ---
+  duration_ms: 9.841451
+  type: 'test'
+  ...
+# Subtest: terminal page has no next request
+ok 193 - terminal page has no next request
+  ---
+  duration_ms: 0.325808
+  type: 'test'
+  ...
+# Subtest: failed next page leaves its token available for a deliberate retry
+ok 194 - failed next page leaves its token available for a deliberate retry
+  ---
+  duration_ms: 0.907934
+  type: 'test'
+  ...
+# Subtest: repeated or missing continuation fails closed instead of looping
+ok 195 - repeated or missing continuation fails closed instead of looping
+  ---
+  duration_ms: 0.452496
+  type: 'test'
+  ...
+# Subtest: checked files expose the source perspective choice even while a folder remains selected
+ok 196 - checked files expose the source perspective choice even while a folder remains selected
+  ---
+  duration_ms: 158.173233
+  type: 'test'
+  ...
+# Subtest: owner comes from unique confirmed registry user, never first person or candidate
+ok 197 - owner comes from unique confirmed registry user, never first person or candidate
+  ---
+  duration_ms: 3.353973
+  type: 'test'
+  ...
+# Subtest: content search and unsupported media disarm processing before any source/version or starter call
+ok 198 - content search and unsupported media disarm processing before any source/version or starter call
+  ---
+  duration_ms: 585.830459
+  type: 'test'
+  ...
+# Subtest: explicit AI Process uses only native context and never falls back to legacy normalization
+ok 199 - explicit AI Process uses only native context and never falls back to legacy normalization
+  ---
+  duration_ms: 291.315714
+  type: 'test'
+  ...
+# Subtest: native start resolves the inspected immutable version and legacy start retains it in the supported locator
+ok 200 - native start resolves the inspected immutable version and legacy start retains it in the supported locator
+  ---
+  duration_ms: 198.845669
+  type: 'test'
+  ...
+# Subtest: native SMS Process forwards exact source version, registry owner and explicit perspective without legacy admission
+ok 201 - native SMS Process forwards exact source version, registry owner and explicit perspective without legacy admission
+  ---
+  duration_ms: 148.308058
+  type: 'test'
+  ...
+# Subtest: changing selected source, version, mode or membership invalidates a previous choice
+ok 202 - changing selected source, version, mode or membership invalidates a previous choice
+  ---
+  duration_ms: 140.801788
+  type: 'test'
+  ...
+# Subtest: legacy message processing still rejects missing or ambiguous confirmed owner before submission
+ok 203 - legacy message processing still rejects missing or ambiguous confirmed owner before submission
+  ---
+  duration_ms: 224.824792
+  type: 'test'
+  ...
+# Subtest: native SMS requires confirmed explicit perspective but never guesses an absent or ambiguous owner
+ok 204 - native SMS requires confirmed explicit perspective but never guesses an absent or ambiguous owner
+  ---
+  duration_ms: 233.832774
+  type: 'test'
+  ...
+# Subtest: explicit selection applies perspective only to the selected files, not another source
+ok 205 - explicit selection applies perspective only to the selected files, not another source
+  ---
+  duration_ms: 159.52371
+  type: 'test'
+  ...
+# Subtest: non-message sources keep normal Process without a perspective requirement
+ok 206 - non-message sources keep normal Process without a perspective requirement
+  ---
+  duration_ms: 0.572422
+  type: 'test'
+  ...
+# Subtest: legacy selected messages retain exact attribution, accepted receipts and failed-request identity on retry
+ok 207 - legacy selected messages retain exact attribution, accepted receipts and failed-request identity on retry
+  ---
+  duration_ms: 30.76905
+  type: 'test'
+  ...
+# Subtest: legacy Process requires a fixed case and rejects a stale explicit message perspective
+ok 208 - legacy Process requires a fixed case and rejects a stale explicit message perspective
+  ---
+  duration_ms: 202.305358
+  type: 'test'
+  ...
+# Subtest: local upload retry reuses acquisition but starts a new request when perspective changes
+ok 209 - local upload retry reuses acquisition but starts a new request when perspective changes
+  ---
+  duration_ms: 171.497916
+  type: 'test'
+  ...
+# Subtest: search is a submit form with an explicit button and accurate scope
+ok 210 - search is a submit form with an explicit button and accurate scope
+  ---
+  duration_ms: 154.803389
+  type: 'test'
+  ...
+# Subtest: busy searches announce waiting and do not present old results as new matches
+ok 211 - busy searches announce waiting and do not present old results as new matches
+  ---
+  duration_ms: 6.501138
+  type: 'test'
+  ...
+# Subtest: draft terms and filters keep applied results labeled and prevent stale pagination
+ok 212 - draft terms and filters keep applied results labeled and prevent stale pagination
+  ---
+  duration_ms: 12.462958
+  type: 'test'
+  ...
+# Subtest: page continuation is distinct from reaching a scan limit
+ok 213 - page continuation is distinct from reaching a scan limit
+  ---
+  duration_ms: 19.2707
+  type: 'test'
+  ...
+# Subtest: Enter/form submission applies once, while busy submission cannot queue another scan
+ok 214 - Enter/form submission applies once, while busy submission cannot queue another scan
+  ---
+  duration_ms: 4.470199
+  type: 'test'
+  ...
+# Subtest: current status joins exactly the inspected provider version and keeps path-only history separate
+ok 215 - current status joins exactly the inspected provider version and keeps path-only history separate
+  ---
+  duration_ms: 5.246918
+  type: 'test'
+  ...
+# Subtest: bare-path completion and decode manifests never imply that the selected version was processed
+ok 216 - bare-path completion and decode manifests never imply that the selected version was processed
+  ---
+  duration_ms: 0.628527
+  type: 'test'
+  ...
+# Subtest: version history rejects ambiguous selectors and preserves other object boundaries
+ok 217 - version history rejects ambiguous selectors and preserves other object boundaries
+  ---
+  duration_ms: 0.711984
+  type: 'test'
+  ...
+# Subtest: Sources is a route and the navigation entry; Intake bookmarks redirect
+ok 218 - Sources is a route and the navigation entry; Intake bookmarks redirect
+  ---
+  duration_ms: 46.105419
+  type: 'test'
+  ...
+# Subtest: the landing view is one viewport with three resizable regions
+ok 219 - the landing view is one viewport with three resizable regions
+  ---
+  duration_ms: 0.941777
+  type: 'test'
+  ...
+# Subtest: Glide stays confined to the one row adapter and keeps its pinned version
+ok 220 - Glide stays confined to the one row adapter and keeps its pinned version
+  ---
+  duration_ms: 0.464601
+  type: 'test'
+  ...
+# Subtest: state marks come from server facts, never from a file name
+ok 221 - state marks come from server facts, never from a file name
+  ---
+  duration_ms: 0.502737
+  type: 'test'
+  ...
+# Subtest: units are marked on folders and members, and the catalog stays read-only
+ok 222 - units are marked on folders and members, and the catalog stays read-only
+  ---
+  duration_ms: 0.754569
+  type: 'test'
+  ...
+# Subtest: Sources uses the shared content retrieval component beside its location filter
+ok 223 - Sources uses the shared content retrieval component beside its location filter
+  ---
+  duration_ms: 0.495249
+  type: 'test'
+  ...
+# Subtest: Process is one button and never auto-starts, and no sort or mark gates it
+ok 224 - Process is one button and never auto-starts, and no sort or mark gates it
+  ---
+  duration_ms: 242.989844
+  type: 'test'
+  ...
+# Subtest: the Test / Live switch is shown once, in the top bar
+ok 225 - the Test / Live switch is shown once, in the top bar
+  ---
+  duration_ms: 1.496549
+  type: 'test'
+  ...
+# Subtest: source inspection exposes the Source viewer, Metadata, and Parser tabs
+ok 226 - source inspection exposes the Source viewer, Metadata, and Parser tabs
+  ---
+  duration_ms: 1.326601
+  type: 'test'
+  ...
+# Subtest: local intake selects supported document extensions and declares them truthfully
+ok 227 - local intake selects supported document extensions and declares them truthfully
+  ---
+  duration_ms: 0.542435
+  type: 'test'
+  ...
+# Subtest: local images receive a bounded object URL preview that is always revoked
+ok 228 - local images receive a bounded object URL preview that is always revoked
+  ---
+  duration_ms: 0.343285
+  type: 'test'
+  ...
+# Subtest: remote sources open in a read-only viewer with source identity and checksum
+ok 229 - remote sources open in a read-only viewer with source identity and checksum
+  ---
+  duration_ms: 0.555944
+  type: 'test'
+  ...
+# Subtest: parser decision is content-signature-derived, explicit, bounded, and durably read back
+ok 230 - parser decision is content-signature-derived, explicit, bounded, and durably read back
+  ---
+  duration_ms: 0.648782
+  type: 'test'
+  ...
+# Subtest: execution receipt uses the attempt identity and preserves the context scope
+ok 231 - execution receipt uses the attempt identity and preserves the context scope
+  ---
+  duration_ms: 0.566703
+  type: 'test'
+  ...
+# Subtest: intake exposes no model or provider selector and no Timeline or Legal destination
+ok 232 - intake exposes no model or provider selector and no Timeline or Legal destination
+  ---
+  duration_ms: 1.439469
+  type: 'test'
+  ...
+# Subtest: legacy bookmarks retain exact opaque IDs, policy, search and fragment
+ok 233 - legacy bookmarks retain exact opaque IDs, policy, search and fragment
+  ---
+  duration_ms: 9.801161
+  type: 'test'
+  ...
+# Subtest: partial selection retry preserves accepted receipts and the failed request identity
+ok 234 - partial selection retry preserves accepted receipts and the failed request identity
+  ---
+  duration_ms: 4.695391
+  type: 'test'
+  ...
+# Subtest: repair attempt selection keeps the source, message and query to return to
+ok 235 - repair attempt selection keeps the source, message and query to return to
+  ---
+  duration_ms: 1.775866
+  type: 'test'
+  ...
+1..235
+# tests 235
+# suites 0
+# pass 230
+# fail 0
+# cancelled 0
+# skipped 5
+# todo 0
+# duration_ms 75935.991644

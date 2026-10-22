@@ -1,5 +1,8 @@
 // Byline: Codex · GPT-6 · 2026-10-06
+import type { ReactElement } from "react";
 import { AICandidateReview } from "@/components/review/ai-candidate-review";
+import { AiContextPackageWorkspace, type AiPackageReadBinding } from "@/components/packages/ai-context-package-workspace";
+import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
 import { ReadWorkspace } from "@/components/read/read-workspace";
 import { importedReadingHref, isProcessingPreview } from "@/components/read/read-location";
 import { ProfferPreviewClient } from "@/components/sbv/proffer-preview-client";
@@ -12,8 +15,17 @@ import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
  * Output: the Read workspace; effects: existing child queries and explicit preview actions.
  * Pick as /read and the destination of legacy review/preview redirects.
  */
-export default function ReadPage() {
+export default function ReadPage({ resolveAiPackage }: {
+  /** Retention owner supplies exact package-to-master reads; no production resolver exists yet. */
+  resolveAiPackage?: (handle: string) => AiPackageReadBinding | undefined;
+} = {}): ReactElement {
   const params = useBrowserSearchParams();
+  const selectedPackage = params.get("package");
+  if (selectedPackage) {
+    const binding = resolveAiPackage?.(selectedPackage);
+    return binding ? <AiContextPackageWorkspace handle={selectedPackage} binding={binding} />
+      : <ContextPackageWorkspace key={selectedPackage} handle={selectedPackage} />;
+  }
   const rawSource = params.get("raw_message_source");
   if (rawSource) {
     const bytes = Number(params.get("bytes"));

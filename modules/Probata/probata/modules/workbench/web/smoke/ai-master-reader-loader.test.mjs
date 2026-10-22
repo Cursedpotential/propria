@@ -9,6 +9,17 @@ const { loadedMaster, masterLocation } = await import("data:text/javascript;base
 const fixture = JSON.parse(await readFile(new URL("../src/lib/fixtures/u04-reopened-master.json", import.meta.url), "utf8"));
 const pin = { master_id: "master:synthetic", generation: 1 };
 
+test("actual U03 archive projection retains opaque package members without fabricating chat turns", async () => {
+  const archive = JSON.parse(await readFile(new URL("../src/lib/fixtures/u04-archive-master.json", import.meta.url), "utf8"));
+  const loaded = loadedMaster(archive.manifest, archive);
+  assert.equal(loaded.units.filter(unit => unit.kind === "archive.member").length, 5);
+  assert.equal(loaded.units.filter(unit => unit.kind === "archive.metadata").length, 1);
+  assert.equal(loaded.units.some(unit => unit.kind.startsWith("chat.")), false);
+  assert.deepEqual(loaded.manifest.assets, archive.manifest.assets);
+  assert.deepEqual(loaded.inventory, archive.inventory);
+  assert.deepEqual(loaded.coverage, archive.coverage);
+});
+
 test("U03 projection preserves every record and native field without an original hash gate", () => {
   const snapshot = JSON.stringify(fixture);
   const result = loadedMaster(pin, fixture);

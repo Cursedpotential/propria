@@ -35,6 +35,9 @@ export function MetadataFieldTable({
   correctable,
   pendingField,
   onSubmit,
+  onDirtyChange,
+  canCorrect,
+  valueTitle = "Recorded value (never changed)",
 }: {
   rows: FieldRow[];
   corrections: Map<string, MetadataCorrection[]>;
@@ -42,6 +45,12 @@ export function MetadataFieldTable({
   correctable: boolean;
   pendingField: string | null;
   onSubmit: (input: CorrectionSubmit) => Promise<boolean>;
+  /** Notify a containing workspace to guard navigation while this correction is open. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Limit package field controls to fields allowed by the advertised backend writer. */
+  canCorrect?: (row: FieldRow) => boolean;
+  /** Describe the displayed value when a package supplies its current reviewed overlay. */
+  valueTitle?: string;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState("");
@@ -51,6 +60,7 @@ export function MetadataFieldTable({
   if (!rows.length) return <p className="px-3 py-2 text-xs text-muted-foreground">No fields recorded.</p>;
 
   const startEdit = (row: FieldRow, current: MetadataCorrection | undefined) => {
+    onDirtyChange?.(true);
     setEditing(row.fieldKey);
     setDraftValue(formatValue(current?.action === "correct" ? current.corrected_value : row.value).replace(/^—$/, ""));
     setDraftReason("");
@@ -65,7 +75,7 @@ export function MetadataFieldTable({
       correctedValue: action === "correct" ? parseCorrectedValue(draftValue, row.value) : null,
       reason: draftReason.trim(),
     });
-    if (saved) setEditing(null);
+    if (saved) { setEditing(null); onDirtyChange?.(false); }
   };
 
   return (
@@ -82,7 +92,7 @@ export function MetadataFieldTable({
             <dt className="break-all font-mono text-[10px] text-muted-foreground">{row.label}</dt>
             <dd className="min-w-0 space-y-1">
               <p className="flex flex-wrap items-start gap-1.5">
-                <span className={active ? "break-all text-muted-foreground" : "break-all"} title="Recorded value (never changed)">{formatValue(row.value)}</span>
+                <span className={active ? "break-all text-muted-foreground" : "break-all"} title={valueTitle}>{formatValue(row.value)}</span>
                 {conflict && <SmallFlag title={conflict}>sidecar disagrees</SmallFlag>}
               </p>
               {active && (
@@ -104,7 +114,7 @@ export function MetadataFieldTable({
                         <Undo2 className="size-3.5" /> Withdraw
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditing(null)}>Cancel</Button>
+                    <Button size="sm" variant="ghost" className="h-7" disabled={pendingField === row.fieldKey} onClick={() => { setEditing(null); onDirtyChange?.(false); }}>Cancel</Button>
                   </span>
                 </div>
               )}
@@ -118,7 +128,7 @@ export function MetadataFieldTable({
                 </ol>
               )}
             </dd>
-            <span className="flex items-start gap-0.5">
+            <dd className="flex items-start gap-0.5">
               {history.length > 0 && (
                 <Button size="icon" variant="ghost" className="size-6" title="Correction history" aria-pressed={showHistory} onClick={() => setOpenHistory((previous) => {
                   const next = new Set(previous);
@@ -129,12 +139,12 @@ export function MetadataFieldTable({
                   <History className="size-3.5" />
                 </Button>
               )}
-              {correctable && !isEditing && (
+              {correctable && !isEditing && (!canCorrect || canCorrect(row)) && (
                 <Button size="icon" variant="ghost" className="size-6" title="Correct this value (the recorded value is kept)" onClick={() => startEdit(row, newest)}>
                   <Pencil className="size-3.5" />
                 </Button>
               )}
-            </span>
+            </dd>
           </div>
         );
       })}

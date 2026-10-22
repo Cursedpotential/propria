@@ -370,3 +370,46 @@ def test_zero_vector_readback_cannot_verify():
     expected = {"properties": {"record_kind": "document"}, "vectors": {"text_nim": [1e-10] * 2048}}
     actual = {"properties": expected["properties"], "vectors": {"text_nim": [0.0] * 2048}}
     assert not context._matches(actual, expected)
+
+
+def test_optional_source_hash_matches_exact_bytes_and_survives_identity(request_params):
+    """Check a supplied digest without requiring one; inputs source bytes, output retained identity/readback, effects temp files."""
+    import hashlib
+
+    params = request_params
+    raw = context._source_bytes(params)
+    unpinned_path = context._path(params, "body.raw")
+    params["source_sha256"] = hashlib.sha256(raw).hexdigest()
+    assert context._path(params, "body.raw") != unpinned_path
+    receipt = advance(params, "retain")
+    retained = context._read(params, "retained", receipt["bundle_ref"])
+    assert retained["source"]["source_sha256"] == params["source_sha256"]
+    assert context._body(params, retained) == raw
+    assert advance(params, "decode")["records"] == 1
+    assert advance(params, "retain")["bundle_ref"] == receipt["bundle_ref"]
+
+
+def test_optional_source_hash_mismatch_fails_before_stage_writes(request_params, monkeypatch):
+    """Reject mismatched supplied digests before retention; inputs mismatched source pin, output failure, no stage effects."""
+    params = {**request_params, "source_sha256": "0" * 64}
+    monkeypatch.setattr(context, "_write_bytes", lambda *_: pytest.fail("hash mismatch must not write"))
+    with pytest.raises(context.ContextInvalid, match="SHA256 differs"):
+        advance(params, "retain")
+    assert not context._root().exists()
+
+
+@pytest.mark.parametrize("digest", ["bad-digest", "A" * 64, 17, False])
+def test_optional_source_hash_syntax_is_validated(request_params, digest):
+    """Validate supplied digest syntax before I/O; input malformed pin, output permanent error, no effects."""
+    with pytest.raises(context.ContextInvalid, match="source_sha256"):
+        advance({**request_params, "source_sha256": digest}, "retain")
+    assert not context._root().exists()
+
+
+def test_absent_source_hash_remains_accepted_without_digest_identity(request_params):
+    """Accept absent or empty pins identically; inputs unpinned request, output retained source, effects temp files."""
+    params = request_params
+    assert "source_sha256" not in context.identity(params)
+    assert context.identity({**params, "source_sha256": ""}) == context.identity(params)
+    assert advance(params, "retain")["status"] == "complete"
+    assert advance(params, "decode")["records"] == 1

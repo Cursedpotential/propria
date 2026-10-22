@@ -1,0 +1,60 @@
+{
+  "revision": "f3f92aeff1d0ea323fd09cd751903365a27ce926",
+  "backendInspected": "5ccd35c25",
+  "portableArchive": "4d94327c38588cafac275b86420acdbc24536ece",
+  "imports": [
+    {
+      "path": "src/components/packages/context-package-workspace.tsx",
+      "upstreamSha256": "65937e9884ff0383965e9ae5fbcc714d862edc6cfe56879265e1554b94e88eb1"
+    },
+    {
+      "path": "src/components/packages/package-item-editor.tsx",
+      "upstreamSha256": "012ba6ea6be2bb4465168e0dc9a9b33e998669df8b805975ea623b8c2817b271"
+    },
+    {
+      "path": "src/components/packages/package-items-grid.tsx",
+      "upstreamSha256": "76dd2b5638add2360bad05bdbca335a244cf943656bf79a01cadc04df0f46bfe"
+    },
+    {
+      "path": "src/components/packages/package-relations.tsx",
+      "upstreamSha256": "4c1ec9dcc23bb444f1347be6070ef0825dc588902ae491f951b09edaef0d7819"
+    },
+    {
+      "path": "src/components/packages/package-retry.tsx",
+      "upstreamSha256": "08cba940584c007c9f32d5de49c3ce4861be95cb99b31f68f341286f914bbe51"
+    },
+    {
+      "path": "src/hooks/use-context-package.ts",
+      "upstreamSha256": "6085501c88cdc950321973feadb3de64c05ad99d1df0a3f94fbfb7927a602e31"
+    },
+    {
+      "path": "src/lib/context-package-client.ts",
+      "upstreamSha256": "7c9785b5129a569a3326d5144036a08b27802a9166be2d975116b370d8201134"
+    },
+    {
+      "path": "src/lib/context-package-review.ts",
+      "upstreamSha256": "d2d70f423c094b3d5ee46ca91d67152140229329caff3d49e653596728275cf2"
+    },
+    {
+      "path": "src/components/packages/package-content.tsx",
+      "upstreamSha256": "83980b0fab04b82434f040ffa1584c45834f0d6d9bd09a1e35498ca74511c7f3"
+    },
+    {
+      "path": "src/components/entities/entity-alias-label.tsx",
+      "upstreamSha256": "8b8df722332d423e2c8c65fccf02cb792817193773d9dd9f32a8f9b135e280d0"
+    },
+    {
+      "path": "src/components/metadata/metadata-field-table.tsx",
+      "upstreamSha256": "233fa1211f07d1c3cedcc8da6acf282ee1a5e593c437d5452ca3c07f06a25033"
+    }
+  ],
+  "peerDirtyFiles": "Observed only; no dirty source copied. Workspace composition and new source action slots are U04 edits; existing review persistence remains peer owned.",
+  "u09Revision": "3958189107988a9ac7500412187f201489e941ce",
+  "u09Imports": [
+    "src/lib/ai-master-search.ts",
+    "src/lib/fixtures/u09-portable-master.json",
+    "src/lib/fixtures/u09-native-master.json"
+  ],
+  "u09Tests": "Shared mapper cases retained; separate AiTopicResult component test stays U09-owned. Full upstream test bytes preserved in U09-UPSTREAM-TESTS.mjs.txt.",
+  "overlayTestRevision": "f3f92aeff1d0ea323fd09cd751903365a27ce926"
+}

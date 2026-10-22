@@ -1,0 +1,2 @@
+﻿{"app": "propria-tool-runner", "uuid": "bd12dh0rta210otkr98xlxuv", "branch": "codex/domain-mcp-selector-20261017", "status": "running:healthy", "base": "/modules/tool-runner", "compose": "/compose.yaml"}
+{"deployments": [{"message": "Application propria-tool-runner deployment queued.", "resource_uuid": "bd12dh0rta210otkr98xlxuv", "deployment_uuid": "hg4aes1k5l1npphajdvs7x4i"}]}

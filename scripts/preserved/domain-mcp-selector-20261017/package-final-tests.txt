@@ -1,0 +1,6 @@
+﻿Executing <Task finished name='Task-2' coro=<ProtocolTests.test_catalog_pagination() done, defined at C:\Users\matts\.codex\worktrees\domain-mcp-selector-20261017\modules\tool-runner\test_app.py:119> result=None created at C:\Users\matts\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py:101> took 0.565 seconds
+Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at C:\Users\matts\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_core\_tasks.py:275> cb=[TaskGroup._spawn.<locals>.task_done() at C:\Users\matts\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py:836] created at C:\Users\matts\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py:899> took 0.870 seconds
+----------------------------------------------------------------------
+Ran 30 tests in 2.445s
+System.Management.Automation.RemoteException
+OK

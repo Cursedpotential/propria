@@ -296,6 +296,91 @@ try {
   await story("empty");
   await waitFor(`document.body.textContent.includes('No retained turns are loaded')`);
   results.push({ noExtractionRequired: true, emptyState: true });
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-context-page--package-reader-return&viewMode=story` }, session);
+    await waitFor(`document.querySelector('[data-testid="package-item-editor"]')`);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await evaluate(`document.querySelector('[aria-label="Review reason"]').focus()`);
+    await command("Input.insertText", { text: "Preserved review draft" }, session);
+    await activate("Read this result in source");
+    await waitFor(`document.querySelector('[data-source-match]')?.textContent === 'Tool result'`);
+    assert.equal(await evaluate(`document.querySelector('[data-testid="context-package-workspace"]').closest('[hidden]') !== null`), true);
+    await screenshot(`package-source-${width}.png`);
+    await activate("Back to package results");
+    await waitFor(`document.activeElement.textContent === 'Read this result in source'`);
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Review reason"]').value`), "Preserved review draft");
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Selected item content"] h2').textContent`), "Synthetic exact result");
+    await screenshot(`package-results-${width}.png`);
+    await activate("Read retained source");
+    await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+    await activate("Back to package results");
+    await waitFor(`document.activeElement.textContent === 'Read retained source'`);
+    assert.equal(await evaluate(`document.querySelector('[aria-label="Review reason"]').value`), "Preserved review draft");
+    results.push({ width, actualReadPageComposition: true, exactResultSource: true, editorDraftAndSelectionPreserved: true, keyboardReturnAndReopen: true });
+
+    for (const scenario of ["results-unavailable", "retained-read-retry"]) {
+      await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-context-page--${scenario}&viewMode=story` }, session);
+      await waitFor(`[...document.querySelectorAll('button')].some(e => e.textContent === 'Read retained source')`);
+      if (scenario === "results-unavailable") await waitFor(`document.body.textContent.includes('Synthetic extraction results unavailable')`);
+      await activate("Read retained source");
+      if (scenario === "retained-read-retry") {
+        await waitFor(`document.querySelector('[role="alert"]')?.textContent.includes('retained read interrupted')`);
+        await activate("Retry opening");
+      }
+      await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+      assert.equal(await evaluate(`document.querySelectorAll('[data-master-unit]').length`), 4);
+      await activate("Back to package results");
+      await waitFor(`document.activeElement.textContent === 'Read retained source'`);
+    }
+    results.push({ width, rawIndependentOfExtractionFailure: true, packageReadRetry: true });
+  }
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-context-page--archive-package&viewMode=story` }, session);
+  await waitFor(`[...document.querySelectorAll('button')].some(e => e.textContent === 'Read retained source')`);
+  await activate("Read retained source");
+  await waitFor(`document.querySelector('[aria-label="Package pages"]')`);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-master-unit]').length`), 6);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="ai-master-reader"]').textContent.includes('Archive member; not a conversation turn')`), true);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="ai-master-reader"]').textContent.includes('opaque')`), true);
+  await tab("Properties");
+  assert.equal(await evaluate(`document.body.textContent.includes('Contribution comparison has not been supplied')`), true);
+  assert.equal(await evaluate(`document.querySelector('[data-testid="ai-master-reader"]').textContent.includes('Already included')`), false);
+  await screenshot("archive-contributions.png");
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-context-page--archive-missing-asset&viewMode=story` }, session);
+  await waitFor(`[...document.querySelectorAll('button')].some(e => e.textContent === 'Read retained source')`);
+  await activate("Read retained source");
+  await waitFor(`document.body.textContent.includes('Synthetic archive byte read unavailable')`);
+  await tab("Files");
+  await waitFor(`document.body.textContent.includes('Synthetic missing binding')`);
+  results.push({ u03ColdReadArchive: true, sixPackageUnitsRetained: true, opaqueMembersDistinctFromTurns: true, missingBindingVisible: true, noInferredContributionDecision: true });
+  const crossformat = JSON.parse(await readFile("src/lib/fixtures/u04-crossformat-master.json", "utf8"));
+  const nativeMapping = crossformat.loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2" && row.source_version_id === "source:html");
+  const expectedNative = crossformat.expected.find(row => row.ref.source_id === nativeMapping.source_version_id && row.ref.locator === nativeMapping.native_locator);
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    for (const scenario of ["cross-format", "missing-contribution"]) {
+      await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-native-source-contribution--${scenario}&viewMode=story` }, session);
+      await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+      await evaluate(`[...document.querySelectorAll('[data-master-unit]')].find(e => e.dataset.masterUnit === ${JSON.stringify(nativeMapping.unit_id)}).querySelector('details summary').focus()`);
+      await key("Enter", "Enter", 13);
+      await evaluate(`[...document.querySelectorAll('button[data-native-source-id]')].find(e => e.dataset.nativeSourceId === ${JSON.stringify(nativeMapping.source_version_id)} && e.dataset.nativeLocator === ${JSON.stringify(nativeMapping.native_locator)}).focus()`);
+      await key("Enter", "Enter", 13);
+      await waitFor(`document.querySelector('[aria-label="Source inspection"]')`);
+      if (scenario === "cross-format") {
+        assert.deepEqual(await evaluate(`JSON.parse(document.querySelector('[data-testid="native-source-value"]').textContent)`), expectedNative.value);
+        assert.equal(await evaluate(`document.querySelector('[aria-label="Retained source contribution"]').textContent.includes('rendered_text')`), true);
+        assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+        await screenshot(`native-v2-${width}.png`);
+      } else {
+        assert.equal(await evaluate(`Boolean(document.querySelector('[data-testid="native-source-value"]'))`), false);
+        assert.equal(await evaluate(`document.querySelector('[aria-label="Source inspection"]').textContent.includes('contribution is missing or ambiguous')`), true);
+      }
+      await activate("Back to reading position");
+      await waitFor(`document.activeElement.dataset.nativeSourceId === 'source:html'`);
+      assert.ok(await evaluate(`document.querySelectorAll('[data-master-unit]').length > 0`));
+    }
+    results.push({ width, nativeV2MatchesPythonValue: true, nativeAndRenderedCoordinatesRemainDistinct: true, missingV2NeverUsesPrimaryValue: true, rawContextSurvivesContributionFailure: true });
+  }
   assert.deepEqual(requests.filter(request => request.method !== "GET"), [], "opening and reading must not start processing");
   await writeFile(join(receiptRoot, "browser.json"), JSON.stringify({ scope: "Synthetic portable master and read-only adapter journey; no writer or live API integration", results, requests, profileRetained: profile }, null, 2));
   console.log(JSON.stringify({ passed: true, results }, null, 2));

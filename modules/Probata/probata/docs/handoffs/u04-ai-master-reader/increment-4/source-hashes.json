@@ -1,0 +1,98 @@
+[
+  {
+    "path": "src/components/entities/entity-alias-label.tsx",
+    "sha256": "8b8df722332d423e2c8c65fccf02cb792817193773d9dd9f32a8f9b135e280d0"
+  },
+  {
+    "path": "src/components/packages/ai-context-package-workspace.tsx",
+    "sha256": "8b83ac1a7c6c6d596ceed9fd0ea659eb5ef6ea5ff3a2b696c9950f419d98e970"
+  },
+  {
+    "path": "src/components/packages/context-package-workspace.tsx",
+    "sha256": "cce70e442f3bca4bacc3562ea7ac63eff7f277f6769bd17b7b8d57fa7235fc16"
+  },
+  {
+    "path": "src/components/packages/package-content.tsx",
+    "sha256": "83980b0fab04b82434f040ffa1584c45834f0d6d9bd09a1e35498ca74511c7f3"
+  },
+  {
+    "path": "src/components/packages/package-item-editor.tsx",
+    "sha256": "012ba6ea6be2bb4465168e0dc9a9b33e998669df8b805975ea623b8c2817b271"
+  },
+  {
+    "path": "src/components/packages/package-items-grid.tsx",
+    "sha256": "76dd2b5638add2360bad05bdbca335a244cf943656bf79a01cadc04df0f46bfe"
+  },
+  {
+    "path": "src/components/packages/package-relations.tsx",
+    "sha256": "4c1ec9dcc23bb444f1347be6070ef0825dc588902ae491f951b09edaef0d7819"
+  },
+  {
+    "path": "src/components/packages/package-retry.tsx",
+    "sha256": "08cba940584c007c9f32d5de49c3ce4861be95cb99b31f68f341286f914bbe51"
+  },
+  {
+    "path": "src/hooks/use-context-package.ts",
+    "sha256": "6085501c88cdc950321973feadb3de64c05ad99d1df0a3f94fbfb7927a602e31"
+  },
+  {
+    "path": "src/lib/context-package-client.ts",
+    "sha256": "7c9785b5129a569a3326d5144036a08b27802a9166be2d975116b370d8201134"
+  },
+  {
+    "path": "src/lib/context-package-review.ts",
+    "sha256": "d2d70f423c094b3d5ee46ca91d67152140229329caff3d49e653596728275cf2"
+  },
+  {
+    "path": "src/lib/fixtures/u04-archive-master.json",
+    "sha256": "fcbec649113c1db5eb8261fb7c8b9ef3f24c6a5b8cc27ca02b6c731cbda67e9f"
+  },
+  {
+    "path": "src/lib/fixtures/u09-native-master.json",
+    "sha256": "6f53186008e9978f9113c855cc9b0e381c1f7d27aabff9a4dfc9c52e9dfc8665"
+  },
+  {
+    "path": "src/surfaces/ai-context-package.stories.tsx",
+    "sha256": "c50f83db2236939ddd68578c84539b5765bc13cdbdc7e1de000744556dd84907"
+  },
+  {
+    "path": "smoke/ai-master-reader-loader.test.mjs",
+    "sha256": "5ed02067e9bb4767bce28f3309847c6fe224e9cb7296c1c6210cbc7b1d4316b4"
+  },
+  {
+    "path": "smoke/ai-master-reader.browser.mjs",
+    "sha256": "5ba06b98bc5598980850baef283f2dae3ed76cf7a2a68bed3b5ef69f92618ffd"
+  },
+  {
+    "path": "smoke/ai-master-search.test.mjs",
+    "sha256": "91878d0e52862a6137ca771475dbdf83711a1143d55cfb7a544aef4d90494990"
+  },
+  {
+    "path": "smoke/decoded-reader.contract.test.mjs",
+    "sha256": "c28fd8df73d3a4ae41d3c31f1baa60d016693067e5205c7cdd1fd71de11b2d3a"
+  },
+  {
+    "path": "smoke/review-overlays.contract.test.mjs",
+    "sha256": "9f3ed362b98bd2b51a43ceffac523349b63ffd34d8f4dfbeb19b275436af7845"
+  },
+  {
+    "path": "src/app/read/page.tsx",
+    "sha256": "4792af813f2c9e67e09cce7f4e4e8e1bd27bba7f5e521c5bfc8985c6e3b8c1e7"
+  },
+  {
+    "path": "src/components/metadata/metadata-field-table.tsx",
+    "sha256": "233fa1211f07d1c3cedcc8da6acf282ee1a5e593c437d5452ca3c07f06a25033"
+  },
+  {
+    "path": "src/components/packages/ai-master-reader.tsx",
+    "sha256": "c98c9f738c7ffaabb7119a5b8fd2d6cf75a9c62b98824193b39702298f0f0488"
+  },
+  {
+    "path": "src/lib/ai-master-search.ts",
+    "sha256": "088f560268cccc3f82c6c9e0fed628ad0fbea0f9227f3f82ddf71997a8d34871"
+  },
+  {
+    "path": "src/lib/fixtures/u09-portable-master.json",
+    "sha256": "62c646fd96452fa4900c31a1ad6144b1f645f46e3e1922dea5d2eedaa1ab17f4"
+  }
+]

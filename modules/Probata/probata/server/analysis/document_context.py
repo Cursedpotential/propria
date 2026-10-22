@@ -7,6 +7,7 @@ for narratives and documents; AI conversation decoding remains a separate lane.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -53,6 +54,11 @@ def identity(params):
         for key in ("source_ref", "provider_version_id", "source_version_id", "source_kind", "source_format", "title")
     }
     source["attribution"] = attribution
+    digest = params.get("source_sha256")
+    if digest not in (None, ""):
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ContextInvalid("source_sha256 must be an existing lowercase SHA256")
+        source["source_sha256"] = digest
     for key, value in source.items():
         if value is not None and (not isinstance(value, str) or len(value) > 4096):
             raise ContextInvalid(f"{key} must be bounded text")
@@ -260,6 +266,9 @@ def _body(params, retained):
     data = path.read_bytes()
     if len(data) != retained["byte_count"]:
         raise ContextInvalid("retained document byte count differs")
+    digest = identity(params).get("source_sha256")
+    if digest and hashlib.sha256(data).hexdigest() != digest:
+        raise ContextInvalid("retained document SHA256 differs")
     return data
 
 
@@ -270,6 +279,9 @@ def retain(params):
         _body(params, _read(params, "retained", cached["bundle_ref"]))
         return cached
     raw = _source_bytes(params)
+    digest = identity(params).get("source_sha256")
+    if digest and hashlib.sha256(raw).hexdigest() != digest:
+        raise ContextInvalid("document source SHA256 differs")
     body_ref = _write_bytes(_path(params, "body.raw"), raw)
     return _save(params, "retained", body_ref=body_ref, byte_count=len(raw), counts={"records": 0})
 

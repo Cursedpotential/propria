@@ -1,0 +1,152 @@
+{
+  "verified_at": "2026-10-17T17:00:58Z",
+  "checks": [
+    {
+      "path": "/runner/",
+      "http": 200
+    },
+    {
+      "path": "/runner/static/connections.js",
+      "http": 200
+    },
+    {
+      "path": "/runner/static/connections.css",
+      "http": 200
+    },
+    {
+      "domain": "n8n",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "docstore",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "storage",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "platform",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "think",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "search",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "admin",
+      "unauthenticated_http": 401,
+      "challenge": true,
+      "metadata_http": 200,
+      "resource_matches": true,
+      "authenticated_http": 200,
+      "initial_tools": 5,
+      "native_schemas_exposed": false
+    },
+    {
+      "domain": "hub",
+      "http": 200,
+      "initial_tools": 6
+    },
+    {
+      "check": "n8n_discovery",
+      "http": 200,
+      "processor": "duckdb",
+      "matches": 1,
+      "schemas_in_summary": false
+    },
+    {
+      "check": "real_n8n_read",
+      "http": 200,
+      "is_error": false,
+      "result_keys": [
+        "data",
+        "count"
+      ],
+      "contains_workflow_data": false
+    },
+    {
+      "check": "complete_human_backend",
+      "tools": 289,
+      "think_entries": 101,
+      "octopoda": 0,
+      "coverage": [
+        {
+          "domain": "n8n",
+          "state": "loaded",
+          "count": 54
+        },
+        {
+          "domain": "docstore",
+          "state": "loaded",
+          "count": 5
+        },
+        {
+          "domain": "storage",
+          "state": "loaded",
+          "count": 28
+        },
+        {
+          "domain": "platform",
+          "state": "loaded",
+          "count": 44
+        },
+        {
+          "domain": "think",
+          "state": "loaded",
+          "count": 101
+        },
+        {
+          "domain": "search",
+          "state": "loaded",
+          "count": 16
+        },
+        {
+          "domain": "admin",
+          "state": "loaded",
+          "count": 43
+        }
+      ]
+    }
+  ]
+}

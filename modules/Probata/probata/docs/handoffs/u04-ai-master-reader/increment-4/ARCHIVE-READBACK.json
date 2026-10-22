@@ -1,0 +1,19 @@
+{
+  "u03Revision": "4d94327c38588cafac275b86420acdbc24536ece",
+  "manifestPath": "/home/kasm-user/wb-u03-archive-verified-20261021/demonstration/store/masters/e3728ed494d054c9a3a8eacdbd0863fc/1/manifest.json",
+  "manifestSha256Verified": "5aab70b5ed5266ea7d7fd6125b1d6b37fb915fad2a91ad855d859946acdfb51a",
+  "fixtureSha256": "fcbec649113c1db5eb8261fb7c8b9ef3f24c6a5b8cc27ca02b6c731cbda67e9f",
+  "unitKinds": [
+    "archive.metadata",
+    "archive.member",
+    "archive.member",
+    "archive.member",
+    "archive.member",
+    "archive.member"
+  ],
+  "assets": 5,
+  "inventory": 11,
+  "coverage": 11,
+  "readIssues": [],
+  "scope": "Actual U03 load_context on its retained synthetic demonstration; no production reads or writes"
+}
