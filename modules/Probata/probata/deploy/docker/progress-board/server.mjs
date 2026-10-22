@@ -5,7 +5,7 @@
 // route, for the Homepage portal native-widget rework. Read-only additions;
 // no change to existing routes' behaviour.
 import http from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, open } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolve, extname, sep } from "node:path";
 import { createHash } from "node:crypto";
@@ -14,6 +14,8 @@ import {createProviderLimits} from './provider-limits.mjs';
 import { createRepairQueue } from "./repair-queue.mjs";
 import { createOpenListBridge, StorageError } from "./openlist-bridge.mjs";
 import { createCatalog } from "./pg-catalog.mjs";
+import { createLiveWork } from "./live-work.mjs";
+import { createStorageHealth } from "./storage-health.mjs";
 
 // Hosted Intake engine (Coolify app intake-engine on ovh-files, tailnet only).
 const INTAKE_ENGINE_URL = process.env.INTAKE_ENGINE_URL || "http://100.91.190.107:8790";
@@ -38,7 +40,11 @@ function applyCors(req, res) {
 }
 const HEALTH_HISTORY_MAX = 120; // ~1h at a 30s sample interval
 const healthHistory = [];
-function summarizeHealthSample(h) {
+/** Summarize endpoint observations without treating restricted or missing monitors as outages.
+ * Inputs: health snapshot. Outputs: mutually exclusive counts and latency percentiles.
+ * Effects: none. Choose this for summary responses and history so their totals reconcile.
+ */
+export function summarizeHealthSample(h) {
   const endpoints = Array.isArray(h.endpoints) ? h.endpoints : [];
   const latencies = endpoints
     .map((e) => e.latency_ms)
@@ -52,25 +58,39 @@ function summarizeHealthSample(h) {
     ["responding", "TCP open"].includes(e.state),
   ).length;
   const warn = endpoints.filter((e) =>
-    ["auth required", "redirect", "unexpected content"].includes(e.state),
+    ["redirect", "unexpected content"].includes(e.state),
   ).length;
-  const fail = endpoints.length - up - warn;
+  const auth_required = endpoints.filter(e => e.state === "auth required").length;
+  const monitor_denied = endpoints.filter(e => e.state === "monitor access denied").length;
+  const unconfigured = endpoints.filter(e => e.state === "not connected").length;
+  const fail = endpoints.length - up - warn - auth_required - monitor_denied - unconfigured;
   return {
     ts: h.generated_at,
     ok: up,
     warn,
     fail,
+    auth_required,
+    monitor_denied,
+    unconfigured,
     total: endpoints.length,
     p50_ms: pct(0.5),
     p95_ms: pct(0.95),
   };
 }
+/** Append one classified sample to the bounded in-memory health history.
+ * Inputs: snapshot, optional store and maximum length. Outputs: updated history.
+ * Effects: mutates only the supplied process-local ring. Choose for historical count charts.
+ */
 export function recordHealthHistory(h, store = healthHistory, max = HEALTH_HISTORY_MAX) {
   store.push(summarizeHealthSample(h));
   while (store.length > max) store.shift();
   return store;
 }
-function classifySurfaceState(state) {
+/** Classify a browser probe independently of its public health check.
+ * Inputs: raw probe state. Outputs: stable surface category. Effects: none.
+ * Choose this for browser access status; public reachability must never override it.
+ */
+export function classifySurfaceState(state) {
   if (["responding", "TCP open"].includes(state)) return "up";
   if (state === 'monitor access denied') return 'monitor_denied';
   if (state === "auth required") return "auth_required";
@@ -79,13 +99,25 @@ function classifySurfaceState(state) {
     return "degraded";
   return "down";
 }
+/** Read a bounded manual backlog with its actual file modification time.
+ * Inputs: server-side TODO file path. Outputs: compatible items, manual scope and source mtime.
+ * Effects: local stat/read only. Choose for /api/manual-backlog, never live execution status.
+ */
 export async function readTodoFeed(path) {
-  let text;
+  let text, sourceUpdatedAt, sourceFile;
   try {
-    text = await readFile(path, "utf8");
+    sourceFile = await open(path, "r");
+    const source = await sourceFile.stat();
+    if (!source.isFile() || source.size > 1024 * 1024) return { status: "unavailable", scope: "manual backlog", generated_at: null, source_updated_at: null, message: "Manual backlog exceeds the read limit.", items: [] };
+    sourceUpdatedAt = source.mtime.toISOString();
+    const buffer = Buffer.alloc(1024 * 1024 + 1);
+    let bytes = 0;
+    while (bytes < buffer.length) { const result = await sourceFile.read(buffer, bytes, buffer.length - bytes, null); if (!result.bytesRead) break; bytes += result.bytesRead; }
+    text = buffer.subarray(0, bytes).toString("utf8");
+    if (bytes > 1024 * 1024) return { status: "unavailable", scope: "manual backlog", generated_at: null, source_updated_at: sourceUpdatedAt, message: "Manual backlog exceeds the read limit.", items: [] };
   } catch {
-    return { status: "not-synced", message: "No synced copy of URGENT-TODO.md yet.", items: [] };
-  }
+    return { status: "not-synced", scope: "manual backlog", generated_at: null, source_updated_at: null, message: "Manual backlog is not available.", items: [] };
+  } finally { await sourceFile?.close().catch(() => {}); }
   const lines = text.split(/\r?\n/);
   let sectionDate = null;
   const items = [];
@@ -116,7 +148,51 @@ export async function readTodoFeed(path) {
     });
   }
   items.reverse(); // file is oldest-section-first; newest section last
-  return { status: "ok", message: null, items: items.slice(0, 60) };
+  return { status: "ok", scope: "manual backlog", generated_at: sourceUpdatedAt, source_updated_at: sourceUpdatedAt, message: null, items: items.slice(0, 60) };
+}
+
+/** Read server-only provider configuration without exposing credential paths to clients.
+ * Inputs: environment values, including optional LIVE_WORK_TEMPORAL_CLUSTERS_JSON original/trial allowlist.
+ * Outputs: bounded adapter configuration; invalid supplied Temporal JSON remains unconfigured. Effects: none.
+ * Choose at composition; URLs, token files and app allowlists never come from HTTP requests.
+ */
+export function liveWorkProvidersFromEnv(env = process.env) {
+  let apps = [];
+  const configuredApps = env.LIVE_WORK_COOLIFY_APPS_JSON;
+  if (typeof configuredApps === 'string' && configuredApps.length <= 16384) {
+    try { const value = JSON.parse(configuredApps); if (Array.isArray(value) && value.length <= 8) apps = value; } catch {}
+  }
+  let temporal;
+  const configuredClusters = env.LIVE_WORK_TEMPORAL_CLUSTERS_JSON;
+  if (configuredClusters !== undefined) {
+    temporal = {clusters: []};
+    if (typeof configuredClusters === 'string' && configuredClusters.length <= 16384) {
+      try { const value = JSON.parse(configuredClusters); if (Array.isArray(value) && value.length <= 2) temporal = {clusters: value}; } catch {}
+    }
+  }
+  return {
+    ...(temporal === undefined ? {} : {temporal}),
+    proffer: { baseUrl: env.LIVE_WORK_PROFFER_URL || 'http://100.91.190.107:8091', tokenFile: env.LIVE_WORK_PROFFER_TOKEN_FILE || env.PROFFER_SERVICE_TOKEN_FILE, activityUrl: env.LIVE_WORK_ACTIVITY_URL || 'https://workbench.tilapia-skilift.ts.net/activity' },
+    coolify: { baseUrl: env.LIVE_WORK_COOLIFY_API_URL, tokenFile: env.LIVE_WORK_COOLIFY_TOKEN_FILE, apps, pageSize: 1 },
+  };
+}
+
+/** Project sanitized live provider items into the existing ToDo widget shape.
+ * Inputs: a createLiveWork snapshot. Outputs: active-first items/area/summary plus unchanged native counts and provider health.
+ * Ordering uses lifecycle priority, newest real update/start/create clock, then original order for ties; no clocks are invented.
+ * Effects: none. Choose for /api/todo-feed; documented tasks remain at /api/manual-backlog.
+ */
+export function liveTodoFeed(value) {
+  const priority = new Map(['running', 'queued', 'waiting', 'rerun_required', 'failed', 'unknown', 'completed', 'cancelled'].map((state, index) => [state, index]));
+  const ordered = value.items.map((item, index) => {
+    const clocks = [item.updated_at, item.started_at, item.created_at].map(clock => Date.parse(clock)).filter(Number.isFinite);
+    return {item, index, priority: priority.get(item.state) ?? priority.get('unknown'), time: clocks.length ? Math.max(...clocks) : -Infinity};
+  }).sort((a, b) => a.priority - b.priority || (a.time === b.time ? a.index - b.index : a.time > b.time ? -1 : 1));
+  const items = ordered.map(({item}) => ({ ...item, area: ({proffer:'Proffer',coolify:'Coolify','temporal:original':'Temporal original','temporal:trial':'Temporal trial'})[item.provider] || 'Background work', age_days: null,
+    summary: [item.title, item.state.replaceAll('_', ' '), item.wait?.replaceAll('_', ' '), item.stage?.replaceAll('_', ' ')].filter(Boolean).join(' · ') }));
+  return { ...value, generated_at: value.observed_at, status: value.state === 'ready' ? 'ok' : value.state,
+    message: value.state === 'ready' ? null : 'Some live providers are unavailable or unconfigured; see provider health.',
+    items, item_count: items.length };
 }
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -318,15 +394,26 @@ export async function readSurfaces(path = resolve(root, "surfaces.json")) {
     return [];
   }
 }
+/** Create the existing board server with independently cached read-only health projections.
+ * Inputs: existing data/fetch configuration and optional health/live/storage readers for isolated tests.
+ * Outputs: an unstarted HTTP server. Effects: initializes existing adapters; no new listeners.
+ * Choose this for the board service; health routes neither authenticate users nor change access.
+ */
 export function createServer({
   config = configFromEnv(),
   fetcher = fetch,
   surfacesPath,
   todoPath = resolve(root, "data", "URGENT-TODO.md"),
   cacheMs = 10000,
+  healthReader = cachedHealth,
+  liveWorkReader,
+  storageHealthReader,
+  liveWorkProviders = liveWorkProvidersFromEnv(),
 } = {}) {
+  const liveWork = liveWorkReader || createLiveWork({providers: liveWorkProviders, fetcher}).read;
+  const storageHealth = storageHealthReader || createStorageHealth({baseUrl: process.env.STORAGE_HEALTH_OPENLIST_URL, token: process.env.OPENLIST_TOKEN, fetcher}).read;
   const usageLimits=createProviderLimits();
-  const repairQueue = createRepairQueue({readLimits:usageLimits.read,readTasks:async()=>{const value=await board();return [...value.tasks,...value.observations.filter(row=>row.kind==='task')];},readSurfaces: () => readSurfaces(surfacesPath), readHealth: cachedHealth});
+  const repairQueue = createRepairQueue({readLimits:usageLimits.read,readTasks:async()=>{const value=await board();return [...value.tasks,...value.observations.filter(row=>row.kind==='task')];},readSurfaces: () => readSurfaces(surfacesPath), readHealth: healthReader});
   const storage = createOpenListBridge({
     token: process.env.OPENLIST_TOKEN,
     fetchImpl: fetcher,
@@ -368,6 +455,19 @@ export function createServer({
       ? incomingPath.slice("/progress".length)
       : incomingPath;
     try {
+      // Serve sanitized provider metadata through the existing portal/tailnet access boundary.
+      // Inputs: GET only, no client provider coordinates. Outputs: cached metadata snapshots.
+      // Effects: upstream authenticated reads only. Choose these routes for live status, not actions.
+      if (['/api/live-work', '/api/storage-health', '/api/todo-feed', '/api/manual-backlog'].includes(path)) {
+        if (req.method !== 'GET') { res.writeHead(405, {Allow:'GET', 'Content-Type':'application/json'}); res.end(JSON.stringify({error:'method_not_allowed'})); return; }
+        let value;
+        if (path === '/api/storage-health') value = await storageHealth();
+        else if (path === '/api/manual-backlog') { const backlog = await readTodoFeed(todoPath); value = {...backlog, item_count:backlog.items.length}; }
+        else { const snapshot = await liveWork(); value = path === '/api/todo-feed' ? liveTodoFeed(snapshot) : snapshot; }
+        res.writeHead(200, {'Content-Type':'application/json'});
+        res.end(JSON.stringify(value));
+        return;
+      }
       if (path === "/api/repair-jobs") { await repairQueue(req, res); return; }
       // Byline: Claude Code · Opus 5 · 2026-09-17 — hosted Intake engine cutover (owner decision 9):
       // /intake/storage/api/* is a streaming reverse proxy to the intake-engine Coolify app on
@@ -478,7 +578,10 @@ export function createServer({
         return;
       }
       if (path === "/api/health-report") {
-        const value = await cachedHealth();
+        // Return bounded endpoint observations, preserving browser access and public health separately.
+        // Inputs: none. Outputs: cached status metadata; no response bodies or credentials.
+        // Effects: bounded probes when stale. Choose for detailed service reachability reports.
+        const value = await healthReader();
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(value));
         return;
@@ -586,8 +689,11 @@ export function createServer({
         return;
       }
       if (path === "/api/surfaces-summary") {
+        // Summarize browser access and separately observed public server reachability.
+        // Inputs: no query or credentials. Outputs: counts and original browser links/statuses.
+        // Effects: cached bounded probes/local registry read. Choose for surface widgets.
         const [health, surfaces] = await Promise.all([
-          cachedHealth(),
+          healthReader(),
           readSurfaces(surfacesPath),
         ]);
         const laneByName = new Map(surfaces.map((s) => [s.name, s.lane]));
@@ -603,6 +709,7 @@ export function createServer({
               state,
               raw_state: e.state,
               checked_at: e.checked_at,
+               public_reachability: e.public_reachability || null,
               // 2026-09-15 (Claude Code · Sonnet 5): dropped the leading
               // `${e.service} · ` — the dynamic-list widget already shows
               // `name` (== e.service) on the left of this row, so repeating
@@ -610,7 +717,7 @@ export function createServer({
               // (observed live: "SurrealDB Studio / Surrealist · down · not
               // connected"). Same fix as lane-rollups: no data lost, just no
               // longer duplicated.
-              summary: `${state} · ${e.state}`,
+               summary: `${state === 'monitor_denied' ? 'Monitor restricted' : state === 'auth_required' ? 'Sign-in required' : state} · ${e.public_reachability?.state === 'responding' ? 'Server reachable via public health check; protected access not verified' : e.state}`,
             };
           });
         const up = rows.filter((r) => r.state === "up").length;
@@ -637,7 +744,10 @@ export function createServer({
         return;
       }
       if (path === "/api/health-summary") {
-        const health = await cachedHealth();
+        // Return mutually exclusive endpoint counts with restricted/missing checks separated.
+        // Inputs: none. Outputs: compatible ok/warn/fail fields plus explicit access categories.
+        // Effects: cached bounded probes. Choose for global counts rather than browser-only counts.
+        const health = await healthReader();
         const endpoints = Array.isArray(health.endpoints) ? health.endpoints : [];
         const sample = summarizeHealthSample(health);
         const withLatency = endpoints.filter((e) => Number.isFinite(e.latency_ms));
@@ -660,6 +770,9 @@ export function createServer({
             ok: sample.ok,
             warn: sample.warn,
             fail: sample.fail,
+             auth_required: sample.auth_required,
+             monitor_denied: sample.monitor_denied,
+             unconfigured: sample.unconfigured,
             total: sample.total,
             p50_ms: sample.p50_ms,
             p95_ms: sample.p95_ms,
@@ -669,6 +782,9 @@ export function createServer({
         return;
       }
       if (path === "/api/health-history") {
+        // Return the bounded process-local history with the same categories as health-summary.
+        // Inputs: none. Outputs: timestamped count samples. Effects: none.
+        // Choose for trends; each sample describes monitor observations rather than user access.
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
@@ -712,18 +828,6 @@ export function createServer({
         });
         res.end(
           JSON.stringify({ generated_at: value.fetched_at, status: value.status, series }),
-        );
-        return;
-      }
-      if (path === "/api/todo-feed") {
-        const value = await readTodoFeed(todoPath);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            generated_at: new Date().toISOString(),
-            ...value,
-            item_count: value.items.length,
-          }),
         );
         return;
       }
