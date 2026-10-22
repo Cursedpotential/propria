@@ -32,7 +32,10 @@
 
 services:
   contextforge:
-    image: ghcr.io/ibm/mcp-context-forge:v1.0.4   # keep the "v" — bare "1.0.4" does not exist on ghcr
+    image: local/propria-contextforge:1.0.4-structured-20261021
+    build:
+      context: ./deploy/docker/contextforge
+      dockerfile: Dockerfile
     platform: linux/amd64
     container_name: contextforge
     restart: unless-stopped
