@@ -1,0 +1,116 @@
+
+> workbench-web@0.1.0 build-storybook
+> storybook build
+
+
+┌  Building storybook v10.5.10
+│
+◇  Cleaning outputDir: storybook-static
+│
+◇  Loading presets
+│
+◇  Building manager..
+│
+●  Building open services..
+│
+●  Building preview..
+│  Vite vite v8.2.2 building client environment for production...
+transforming...
+✓ 2127 modules transformed.
+rendering chunks...
+computing gzip size...
+│  Vite storybook-static/iframe.html
+│  19.40 kB │ gzip:   5.39 kB
+│  storybook-static/assets/category-strip-LANk5GlL.css
+│  2.43 kB │ gzip:   0.76 kB
+│  storybook-static/assets/iframe-Dhk5tPfg.css
+│  107.50 kB │ gzip:  18.77 kB
+│  storybook-static/assets/iframe-B2dUZ3lU.js
+│  0.04 kB │ gzip:   0.06 kB
+│  storybook-static/assets/components-ChNBY4Q7.js
+│  0.23 kB │ gzip:   0.19 kB
+│  storybook-static/assets/chunk-242VQQM5-bHL6qIJq.js
+│  0.24 kB │ gzip:   0.20 kB
+│  storybook-static/assets/formatter-L2YTDE3Q-CRGuSxAF.js
+│  0.30 kB │ gzip:   0.24 kB
+│  storybook-static/assets/chunk-QQBDHPVZ-DC5n6Pix.js
+│  0.32 kB │ gzip:   0.20 kB
+│  storybook-static/assets/react-BN-HueKe.js
+│  0.58 kB │ gzip:   0.35 kB
+│  storybook-static/assets/advanced-surface.stories-aP9v0RZu.js
+│  0.58 kB │ gzip:   0.38 kB
+│  storybook-static/assets/shim-DCAamBoC.js
+│  0.86 kB │ gzip:   0.46 kB
+│  storybook-static/assets/rolldown-runtime-DkW27tQK.js
+│  1.19 kB │ gzip:   0.67 kB
+│  storybook-static/assets/preload-helper-wdlQj8DP.js
+│  1.31 kB │ gzip:   0.74 kB
+│  storybook-static/assets/chunk-IMSF75WX-CGYlPTyG.js
+│  1.67 kB │ gzip:   0.91 kB
+│  storybook-static/assets/palette.stories-B7WL5KR-.js
+│  2.36 kB │ gzip:   1.14 kB
+│  storybook-static/assets/surfaces-DsD2rIGn.js
+│  2.99 kB │ gzip:   1.32 kB
+│  storybook-static/assets/chunk-DRQKCCAG-DvsmU7ha.js
+│  3.39 kB │ gzip:   1.41 kB
+│  storybook-static/assets/react-dom-CYg4eWMS.js
+│  3.58 kB │ gzip:   1.36 kB
+│  storybook-static/assets/chunk-5GYAEUAU-BGgO7bU4.js
+│  5.14 kB │ gzip:   1.93 kB
+│  storybook-static/assets/chunk-W22LQPXL-Cvhxf3EI.js
+│  22.71 kB │ gzip:   7.59 kB
+│  storybook-static/vite-inject-mocker-entry.js
+│  27.84 kB │ gzip:   9.66 kB
+│  storybook-static/assets/matchers-JIUQ3HVY-C789_MAK.js
+│  28.79 kB │ gzip:   9.68 kB
+│  storybook-static/assets/Color-6AOWCN3U-C1hmdL-6.js
+│  30.38 kB │ gzip:  11.49 kB
+│  storybook-static/assets/WithTooltip-CDUNV5IS-_jOZhGY8.js
+│  32.78 kB │ gzip:  11.50 kB
+│  storybook-static/assets/theming-4-7-Mle6.js
+│  55.40 kB │ gzip:  21.34 kB
+│  storybook-static/assets/syntaxhighlighter-QEQV7K2Y-7IaxaFbW.js
+│  75.92 kB │ gzip:  27.27 kB
+│  storybook-static/assets/category-strip.stories-CbmS7Om4.js
+│  166.33 kB │ gzip:  24.40 kB
+│  storybook-static/assets/react-18-BGdzxY3A.js
+│  179.10 kB │ gzip:  56.67 kB
+│  storybook-static/assets/primary-surface.stories-mrcXMJqr.js
+│  440.55 kB │ gzip: 130.70 kB
+│  storybook-static/assets/axe-BLuwzq_g.js
+│  579.13 kB │ gzip: 158.38 kB
+│  storybook-static/assets/DocsRenderer-JROSPFPF-BttjONRE.js
+│  757.80 kB │ gzip: 240.47 kB
+│  storybook-static/assets/iframe-CqUt3rxm.js
+│  1,133.41 kB │ gzip: 323.48 kB
+
+│
+▲  Vite [plugin builtin:vite-reporter]
+│  (!) Some chunks are larger than 500 kB after minification. Consider:
+│  - Using dynamic import() to code-split the application
+│  - Use build.rolldownOptions.output.codeSplitting to improve chunking:
+│  ]8;;https://rolldown.rs/reference/OutputOptions.codeSplittinghttps://rolldown.rs/reference/OutputOptions.codeSplitting]8;;
+│  - Adjust chunk size limit for this warning via
+│  build.chunkSizeWarningLimit.
+│  Vite ✓ built in 6.55s
+│
+▲  Vite [33m[PLUGIN_TIMINGS] [0mYour build spent 81% of 6.5s inside plugin hooks
+│  (5.3s).
+│  Measured inside the callback, so queue time is excluded and time the
+│  callback itself awaited is not:
+│  - vite:css transform (62%, 4.1s, 3 calls)
+│  - storybook:react-docgen-plugin transform (39%, 2.5s, 2127 calls)
+│  Those rows are 100% of the build; the rest of the 81% is below.
+│  Not measurable — 2 hooks whose calls overlap, so elapsed time covers
+│  work other calls were doing. Profile with `node --cpu-prof`:
+│  - plugin-csf transform (2127 calls)
+│  - vite:css-post renderChunk (29 calls)
+│  See ]8;;https://rolldown.rs/reference/InputOptions.checks#plugintimingshttps://rolldown.rs/reference/InputOptions.checks#plugintimings]8;;
+│  for more details.
+
+│
+◇  Output directory:
+│  /home/kasm-user/wb-u09-master-20261021/modules/Probata/probata/modules/workbench/web/storybook-static
+│
+└  Storybook build completed successfully
+

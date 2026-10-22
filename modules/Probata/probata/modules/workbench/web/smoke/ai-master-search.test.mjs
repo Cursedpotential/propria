@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const require = createRequire(import.meta.url);
 const cache = new Map();
@@ -32,6 +34,23 @@ test("exact opening returns U04 pin plus complete U03 unit and native tool field
   assert.deepEqual(JSON.parse(JSON.stringify(returned.pin)), { master_id: "master:synthetic", generation: 1, unit_id: "unit:2", branch_id: "branch:alternative" });
   assert.equal(returned.content_block.text, "Tool result");
   assert.equal(returned.unit.extensions["synthetic.native"].tool_result.code, 0);
+});
+
+test("current U03 native component rows remain separate from exact retained phrase coordinates", () => {
+  const current = JSON.parse(readFileSync(new URL("../src/lib/fixtures/u09-native-master.json", import.meta.url), "utf8"));
+  const unit = current.units.find(unit => unit.content[0]?.text === "Repeated" && unit.source_refs.length === 2);
+  const native = current.manifest.extensions["propria.locators"].filter(row => row.unit_id === unit.id);
+  const source = { ...locator, master_id: current.manifest.master_id, generation: current.manifest.generation,
+    unit_id: unit.id, branch_id: unit.branch_id, char_end: 8, quote: "Repeated", source_refs: unit.source_refs, native_components: native };
+  const opened = resolveMasterSource(current, source);
+  assert.equal(opened.native_components.length, 2);
+  assert.ok(opened.native_components.every(row => row.precision === "native_component"));
+  assert.equal(opened.quote, "Repeated");
+  assert.deepEqual(JSON.parse(JSON.stringify(opened.unit.extensions["propria.native"])), unit.extensions["propria.native"]);
+  assert.throws(() => resolveMasterSource(current, { ...source, native_components: [] }), /native component/);
+  const forged = structuredClone(native);
+  forged[0].source_version_id = "source:invented";
+  assert.throws(() => resolveMasterSource(current, { ...source, native_components: forged }), /native component/);
 });
 
 test("changed generation, branch, quote, block and native source mapping never open guessed content", async () => {
@@ -67,4 +86,27 @@ test("actual Python Weaviate mapping fixture resolves byte-for-byte equivalent s
   const open = createMasterSourceOpener(() => exchange.loaded, async () => {});
   const actual = await open(exchange.locator);
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), exchange.expected);
+});
+
+test("topic result exposes repeated matches without publishing each turn as a separate hit", () => {
+  const source = readFileSync(new URL("../src/components/mobile/ai-topic-search.tsx", import.meta.url), "utf8");
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const module = { exports: {} };
+  runInNewContext(code, { module, exports: module.exports, require: (id) => {
+    if (id === "@/components/ui/button") return { Button: ({ variant, ...props }) => React.createElement("button", props) };
+    if (id === "@/components/mobile/mobile-ui") return {};
+    if (id === "@/lib/ai-topic-search-client") return { searchAiTopics: () => { throw new Error("No query on render"); } };
+    return require(id);
+  } });
+  let opens = 0;
+  const repeated = fixture.units.slice(0, 2).map(unit => ({ ...locator, unit_id: unit.id, branch_id: null, quote: "Again", char_end: 5, source_refs: unit.source_refs }));
+  const html = renderToStaticMarkup(React.createElement(module.exports.AiTopicResult, {
+    hit: { object_id: "topic-a", title: "Repeated retained turns", body: "Again\nAgain", service: null, topics: [], locator: null, master_matches: repeated },
+    onOpenSource: async () => { opens++; }, onFindMessages() {},
+  }));
+  assert.match(html, /2 exact occurrences in this topic/);
+  assert.match(html, /Open exact retained turn/);
+  assert.match(html, /Open match 2/);
+  assert.equal((html.match(/<article/g) || []).length, 1);
+  assert.equal(opens, 0);
 });

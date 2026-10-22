@@ -1,5 +1,20 @@
 import { masterUnitPin, type AiMasterPackage, type MasterSourceRef, type MasterUnitPin } from "@/lib/ai-master-reader-model";
 
+/** U03's native component precision stays separate from retained-block phrase offsets. */
+export interface AiNativeComponent {
+  contract: "ai-master-locator/v1";
+  source_version_id: string;
+  native_locator: string;
+  master_id: string;
+  generation: number;
+  unit_id: string;
+  branch_id: string | null;
+  native_node_id: string | null;
+  conversation_id: string | null;
+  native_value_pointer: "/extensions/propria.native";
+  precision: "native_component";
+}
+
 /** Exact U03 portable-unit locator; absent branches remain null, never guessed. */
 export interface AiMasterSource {
   contract: "portable-ai-source/v1";
@@ -13,6 +28,7 @@ export interface AiMasterSource {
   char_end: number | null;
   quote: string | null;
   source_refs: MasterSourceRef[];
+  native_components?: AiNativeComponent[];
   origin: "ai";
   promotion_policy: "forbidden";
 }
@@ -23,6 +39,7 @@ export interface MasterSourceResult {
   content_block: AiMasterPackage["units"][number]["content"][number];
   quote: string | null;
   source_refs: MasterSourceRef[];
+  native_components: AiNativeComponent[];
 }
 
 function stable(value: unknown): string {
@@ -49,6 +66,17 @@ export function resolveMasterSource(loaded: Pick<AiMasterPackage, "manifest" | "
     throw new Error("The exact retained unit, branch or source mapping differs.");
   }
   const block = unit.content[source.block_index];
+  const extensions = loaded.manifest.extensions as Record<string, unknown> | undefined;
+  const rows = extensions?.["propria.locators"] ?? [];
+  if (!Array.isArray(rows)) throw new Error("The native component mapping is unavailable.");
+  const native = rows.filter(row => row?.unit_id === unit.id) as AiNativeComponent[];
+  if (native.some(row => row.contract !== "ai-master-locator/v1" || row.master_id !== source.master_id
+    || row.generation !== source.generation || row.branch_id !== source.branch_id
+    || row.precision !== "native_component" || row.native_value_pointer !== "/extensions/propria.native"
+    || !unit.source_refs.some(ref => ref.source_id === row.source_version_id && ref.locator === row.native_locator))
+    || stable(native) !== stable(source.native_components ?? [])) {
+    throw new Error("The exact native component source-version mapping differs.");
+  }
   if (!block) throw new Error("The retained source block is unavailable.");
   if (source.coordinate_system === "unicode_codepoints" && block.type === "text" && typeof block.text === "string") {
     const text = Array.from(block.text);
@@ -61,7 +89,7 @@ export function resolveMasterSource(loaded: Pick<AiMasterPackage, "manifest" | "
     && source.char_start === null && source.char_end === null && source.quote === null)) {
     throw new Error("The source coordinate mapping is unsupported.");
   }
-  return { pin: masterUnitPin(loaded.manifest, unit), unit, content_block: block, quote: source.quote, source_refs: unit.source_refs };
+  return { pin: masterUnitPin(loaded.manifest, unit), unit, content_block: block, quote: source.quote, source_refs: unit.source_refs, native_components: native };
 }
 
 /** Create the exact source-open callback without assuming a successful reader action.
