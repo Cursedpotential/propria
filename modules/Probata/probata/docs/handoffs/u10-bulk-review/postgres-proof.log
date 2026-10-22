@@ -1,0 +1,42 @@
+Installed 27 packages in 191ms
+Traceback (most recent call last):
+  File "/home/kasm-user/wb-u10-20261021/modules/Probata/probata/modules/workbench/api/tests/u10_live_proof.py", line 135, in <module>
+    asyncio.run(main())
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/home/kasm-user/wb-u10-20261021/modules/Probata/probata/modules/workbench/api/tests/u10_live_proof.py", line 86, in main
+    saved = await service.save_selection(request, actor, mode="LIVE")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/wb-u10-20261021/modules/Probata/probata/modules/workbench/api/app/service/bulk_review.py", line 110, in save_selection
+    existing = await run_in_threadpool(repo.overlays, *scope, str(body.anchor_version), item)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/.cache/uv/archive-v0/ZLkciIU4Jt6TX5Z9/lib/python3.12/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/.cache/uv/archive-v0/ZLkciIU4Jt6TX5Z9/lib/python3.12/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/.cache/uv/archive-v0/ZLkciIU4Jt6TX5Z9/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 2706, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/kasm-user/.cache/uv/archive-v0/ZLkciIU4Jt6TX5Z9/lib/python3.12/site-packages/anyio/_backends/_asyncio.py", line 1100, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/wb-u10-20261021/modules/Probata/probata/modules/workbench/api/app/repo/bulk_review.py", line 51, in overlays
+    return pg._query("""SELECT DISTINCT ON(c.field_key) c.field_key,c.correction_ref::text,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/wb-u10-20261021/modules/Probata/probata/modules/workbench/api/tests/u10_live_proof.py", line 62, in query
+    return connection.execute(statement, params).fetchall()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kasm-user/.cache/uv/archive-v0/ZLkciIU4Jt6TX5Z9/lib/python3.12/site-packages/psycopg/connection.py", line 304, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AmbiguousParameter: could not determine data type of parameter $4
+LINE 6:         (($4 IS NOT NULL AND c.field_key='package:'||$4)
+                  ^

@@ -1,0 +1,387 @@
+{
+  "database": "wb_u10_20261021_d6aa0b912e",
+  "writer_commit": "5ccd35c25f36565b9d4694fcc5a8a7054db8f9ad",
+  "saved_members": 22,
+  "matched_before_exclusions": 23,
+  "catalog_matches_after_change": 22,
+  "immutable_selection_reopened": true,
+  "mixed_mark_outcomes": [
+    "applied",
+    "applied",
+    "rejected",
+    "applied"
+  ],
+  "committed_response_loss_recovered": true,
+  "replay_revision": "01a15e81-3001-7658-9229-42dc1cd9ebff",
+  "stale_refused": true,
+  "zero_false_null_clear_distinct": true,
+  "marked_filter_count": 2,
+  "correction_rows": 10,
+  "rows": [
+    {
+      "field_key": "package:u10:selection:7c7d211f-3dab-475f-a864-5ff48c7e7de0",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "members": [
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/1",
+              "source_version_ref": "00000000-0000-0000-0000-000000000001"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/2",
+              "source_version_ref": "00000000-0000-0000-0000-000000000002"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/3",
+              "source_version_ref": "00000000-0000-0000-0000-000000000003"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/4",
+              "source_version_ref": "00000000-0000-0000-0000-000000000004"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/5",
+              "source_version_ref": "00000000-0000-0000-0000-000000000005"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/7",
+              "source_version_ref": "00000000-0000-0000-0000-000000000007"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/8",
+              "source_version_ref": "00000000-0000-0000-0000-000000000008"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/9",
+              "source_version_ref": "00000000-0000-0000-0000-000000000009"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/10",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000a"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/11",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000b"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/12",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000c"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/13",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000d"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/14",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000e"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/15",
+              "source_version_ref": "00000000-0000-0000-0000-00000000000f"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/16",
+              "source_version_ref": "00000000-0000-0000-0000-000000000010"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/17",
+              "source_version_ref": "00000000-0000-0000-0000-000000000011"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/18",
+              "source_version_ref": "00000000-0000-0000-0000-000000000012"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/19",
+              "source_version_ref": "00000000-0000-0000-0000-000000000013"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/20",
+              "source_version_ref": "00000000-0000-0000-0000-000000000014"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/21",
+              "source_version_ref": "00000000-0000-0000-0000-000000000015"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/22",
+              "source_version_ref": "00000000-0000-0000-0000-000000000016"
+            },
+            {
+              "scope": "source",
+              "locator": "$",
+              "source_ref": "fixture://u10/23",
+              "source_version_ref": "00000000-0000-0000-0000-000000000017"
+            }
+          ],
+          "request": {
+            "query": {
+              "marked": null,
+              "name_contains": "U10 fixture",
+              "declared_format": "",
+              "source_versions": null
+            },
+            "selection_id": "7c7d211f-3dab-475f-a864-5ff48c7e7de0",
+            "anchor_version": "00000000-0000-0000-0000-000000000001",
+            "excluded_versions": [
+              "00000000-0000-0000-0000-000000000006"
+            ]
+          },
+          "selection_id": "7c7d211f-3dab-475f-a864-5ff48c7e7de0",
+          "matched_count": 23,
+          "anchor_version": "00000000-0000-0000-0000-000000000001"
+        },
+        "item_id": "u10:selection:7c7d211f-3dab-475f-a864-5ff48c7e7de0",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/1",
+            "source_version_ref": "00000000-0000-0000-0000-000000000001"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:mark:hindsight",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": true,
+          "cleared": false
+        },
+        "item_id": "u10:mark:hindsight",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/1",
+            "source_version_ref": "00000000-0000-0000-0000-000000000001"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:mark:known_original",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": true,
+          "cleared": false
+        },
+        "item_id": "u10:mark:known_original",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/1",
+            "source_version_ref": "00000000-0000-0000-0000-000000000001"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:mark:send_to_surreal",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": true,
+          "cleared": false
+        },
+        "item_id": "u10:mark:send_to_surreal",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/1",
+            "source_version_ref": "00000000-0000-0000-0000-000000000001"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:mark:evidence_candidate",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": true,
+          "cleared": false
+        },
+        "item_id": "u10:mark:evidence_candidate",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:mark:hindsight",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": true,
+          "cleared": false
+        },
+        "item_id": "u10:mark:hindsight",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:metadata:score",
+      "revision": 1,
+      "corrected_value": {
+        "fields": {
+          "value": 0,
+          "cleared": false
+        },
+        "item_id": "u10:metadata:score",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:metadata:score",
+      "revision": 2,
+      "corrected_value": {
+        "fields": {
+          "value": false,
+          "cleared": false
+        },
+        "item_id": "u10:metadata:score",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:metadata:score",
+      "revision": 3,
+      "corrected_value": {
+        "fields": {
+          "value": null,
+          "cleared": false
+        },
+        "item_id": "u10:metadata:score",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    },
+    {
+      "field_key": "package:u10:metadata:score",
+      "revision": 4,
+      "corrected_value": {
+        "fields": {
+          "value": null,
+          "cleared": true
+        },
+        "item_id": "u10:metadata:score",
+        "operation": "metadata",
+        "source_refs": [
+          {
+            "scope": "source",
+            "locator": "$",
+            "source_ref": "fixture://u10/2",
+            "source_version_ref": "00000000-0000-0000-0000-000000000002"
+          }
+        ],
+        "review_state": "reviewed"
+      }
+    }
+  ],
+  "transport": "BFF -> subprocess bridge -> actual retained Go SourceMetadataStore -> isolated PostgreSQL",
+  "not_proven": [
+    "production HTTP authorization",
+    "deployed integration",
+    "passage/result locator resolution",
+    "owner acceptance"
+  ]
+}

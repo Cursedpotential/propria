@@ -1,0 +1,48 @@
+{
+  "unit": "U10",
+  "date": "2026-10-21",
+  "thread": "01a15e4c-f1f7-7dc0-af20-175022e08c22",
+  "baseline": "7d9727a46b3ece1f3dbee31991f3942f636eb042",
+  "initial_commit": "76a234401b49b94a1178108845adcc81fb113af9",
+  "scope": "Bounded source-level review increment",
+  "native_writer_commit": "5ccd35c25f36565b9d4694fcc5a8a7054db8f9ad",
+  "checks": {
+    "api_focused_passed": 21,
+    "ruff": "passed",
+    "frontend_lint_errors": 0,
+    "frontend_existing_warnings": 25,
+    "typescript_vite": "passed",
+    "storybook": "passed",
+    "existing_smoke_passed": 211,
+    "existing_smoke_skipped": 4,
+    "isolated_postgres": "passed via actual Go writer and test transport",
+    "browser": "passed at 390 and 1440 pixels on final Storybook build",
+    "axe_violations": 0,
+    "axe_incomplete": 0,
+    "legacy_regression": "30 passed, 1 failed with missing conftest case-scope fixture; incomplete gate"
+  },
+  "source_validation": {
+    "file_count": 34,
+    "raw_byte_matches": 22,
+    "lf_normalized_matches": 34,
+    "remaining_differences": "CRLF versus LF only",
+    "manifest": "source-manifest.json"
+  },
+  "db": "wb_u10_20261021_d6aa0b912e",
+  "db_correction_rows": 10,
+  "db_proof": "postgres-proof.json",
+  "donor_copies_byte_matching_u18": 22,
+  "browser_receipt": "browser-verified/browser.json",
+  "productIntegrated": false,
+  "deployed": false,
+  "sourceIndexed": false,
+  "ownerAccepted": false,
+  "remaining": [
+    "Native writer/schema integration and authenticated HTTP proof",
+    "Authoritative passage/result resolver from U04/U09",
+    "Metadata/note UI and broader origin adapter",
+    "U02/U04 host selection and reader integration",
+    "U01 durable scheduling",
+    "Parent release and live acceptance"
+  ]
+}
