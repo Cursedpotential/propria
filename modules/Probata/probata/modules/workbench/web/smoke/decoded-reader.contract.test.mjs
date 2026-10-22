@@ -26,6 +26,32 @@ function load(path, dependencies) {
 
 const Link = ({ href, children }) => React.createElement("a", { href }, children);
 
+test("category entry and explicit package links preserve the native human resource viewer", () => {
+  let params = new URLSearchParams();
+  const { default: ReadPage } = load("../src/app/read/page.tsx", {
+    "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
+    "@/components/packages/category-landing": { CategoryLanding: () => React.createElement("p", null, "Category headers") },
+    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: ({ handle }) => React.createElement("p", null, `Whole package ${handle}`) },
+    "@/components/sbv/human-context-preview": { HumanContextPreview: ({ handle }) => React.createElement("p", null, `Native viewer ${handle}`) },
+    "@/lib/human-context": { isHumanPreviewHandle: (handle) => handle.startsWith("human-") },
+    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
+    "@/components/read/read-workspace": { ReadWorkspace: () => null },
+    "@/components/read/read-location": { isProcessingPreview: () => false },
+    "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => null },
+    "@/components/sbv/decoded-source-viewer": { DecodedSourceViewer: () => null },
+    "@/components/sbv/source-message-preview": { SourceMessagePreview: () => null },
+    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => params },
+  });
+  const render = () => renderToStaticMarkup(React.createElement(ReadPage));
+  assert.match(render(), /Category headers/);
+  params = new URLSearchParams({ resource: "human-exact-version" });
+  assert.match(render(), /Native viewer human-exact-version/);
+  assert.doesNotMatch(render(), /Whole package/);
+  assert.match(render(), /package=human-exact-version/);
+  params = new URLSearchParams({ package: "human-exact-version" });
+  assert.match(render(), /Whole package human-exact-version/);
+});
+
 test("Sources can open the existing donor reader by exact original source without processing", () => {
   const source = "b2://salem-data/path with spaces/sms+original.xml";
   let supplied;
@@ -33,6 +59,11 @@ test("Sources can open the existing donor reader by exact original source withou
     "@/components/packages/ai-context-package-workspace": { AiContextPackageWorkspace: () => { throw new Error("wrong AI package route"); } },
     "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("wrong package route"); } },
     "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
+    "@/components/packages/category-landing": { CategoryLanding: () => { throw new Error("wrong landing"); } },
+    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("wrong package"); } },
+    "@/components/sbv/human-context-preview": { HumanContextPreview: () => null },
+    "@/lib/human-context": { isHumanPreviewHandle: () => false },
+    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
     "@/components/read/read-workspace": { ReadWorkspace: () => { throw new Error("wrong reader"); } },
     "@/components/read/read-location": { isProcessingPreview: () => { throw new Error("must not start a preview workflow"); } },
     "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => { throw new Error("must not process"); } },
@@ -135,6 +166,7 @@ test("processed message navigation replaces pages, preserves server filters and 
     "@/hooks/use-preview-messages": { MESSAGE_PAGE_SIZE: 200, usePreviewMessageRows: (pages) => ({ rows: pages?.[0].messages.map((message) => ({ message, missingPayloadCount: 0 })) ?? [], participants: new Map() }), usePreviewMessageTotals: (pages) => ({ totalMatches: pages?.[0].total_matches, totalMessages: pages?.[0].total_messages }) },
     "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/lib/api-client": { getProfferPreviewMessages: (...args) => calls.push(args) },
+    "@/lib/human-context": { isHumanPreviewHandle: () => false, humanMessagePage: (page) => page },
   });
   const render = () => { stateIndex = 0; buttons = []; return renderToStaticMarkup(React.createElement(MessageBrowser, { previewHandle: "exact-attempt", mode: "LIVE", packageProjection: null })); };
   render();
