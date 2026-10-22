@@ -87,13 +87,33 @@ class HumanContextSource(BaseModel):
     etag: str | None = Field(default=None, max_length=1024)
 
 
+class DocumentContextSource(BaseModel):
+    """Submit an attributed text document to the existing Go context orchestrator.
+
+    Inputs: durable source locator, optional version/title and attribution. Outputs:
+    bounded reference-only starter JSON. Effects: none; no original or evidence gate.
+    """
+
+    source_ref: str = Field(min_length=8, max_length=2048)
+    provider_version_id: str = Field(default="", max_length=512)
+    source_kind: Literal["narrative", "document", "ai_derived_document"]
+    declared_format: Literal["plain_text", "markdown"]
+    title: str = Field(default="", max_length=512)
+    attribution: Literal["unspecified", "owner_account", "ai_derived", "mixed"] = "unspecified"
+    matter_id: str = Field(default="", max_length=160)
+    court_case_id: str = Field(default="", max_length=160)
+    max_source_bytes: int | None = Field(default=None, ge=1, le=32 * 1024 * 1024)
+    max_text_bytes: int | None = Field(default=None, ge=1, le=2 * 1024 * 1024)
+    max_chunks: int | None = Field(default=None, ge=1, le=256)
+
+
 @router.post("/sources", status_code=202)
 async def submit_ai_context_source(
-    body: AIContextSource | HumanContextSource,
+    body: AIContextSource | HumanContextSource | DocumentContextSource,
     request: Request,
     idempotency_key: str = Header(alias="Idempotency-Key"),
 ) -> dict[str, str]:
-    """Start or join the Go context workflow for one version-pinned AI export.
+    """Start or join the Go context workflow for an explicitly typed source.
 
     Inputs: actor, key and original source/version/package refs. Output: real
     workflow/run IDs. Effect: Go Temporal start only; no direct Python reader.
@@ -148,6 +168,25 @@ async def ai_context_candidates(workflow_id: str, request: Request,
         return await ai_candidate_review.candidates(status, request, after_id)
     except ProfferError as error:
         raise HTTPException(error.status_code, error.detail) from None
+
+
+@router.get("/sources/workflows/{workflow_id}/document")
+async def context_document_text(workflow_id: str, request: Request) -> dict:
+    """Reopen complete retained narrative text through the actor-bound Go reader.
+
+    Inputs: returned workflow ID and verified actor. Outputs: source-version and
+    exact text; effects: Go read only, with no arbitrary file path accepted here.
+    """
+    if not workflow_id or len(workflow_id) > 160 or any(char in workflow_id for char in "/?#"):
+        raise HTTPException(status_code=404, detail="unknown context workflow")
+    try:
+        response = await proffer._request("GET", f"/reference-import/context/workflows/{workflow_id}/document", headers=_actor_headers(request))
+        payload = proffer._json_payload(response, "Context document text")
+    except ProfferError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from None
+    if not isinstance(payload, dict) or payload.get("workflow_id") != workflow_id or not isinstance(payload.get("text"), str):
+        raise HTTPException(status_code=502, detail="Go context reader returned invalid document")
+    return payload
 
 
 @router.post("/sources/workflows/{workflow_id}/candidates/decision")

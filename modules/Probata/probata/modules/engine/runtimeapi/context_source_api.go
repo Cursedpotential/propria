@@ -50,6 +50,7 @@ func (h *ContextSourceHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /reference-import/context/sources", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.start))
 	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.status))
+	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}/document", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.document))
 	return mux
 }
 
@@ -61,6 +62,8 @@ type contextSourceBody struct {
 	ProviderVersionID         string `json:"provider_version_id"`
 	PackageRef                string `json:"package_ref"`
 	SourceKind                string `json:"source_kind"`
+	Title                     string `json:"title,omitempty"`
+	Attribution               string `json:"attribution,omitempty"`
 	DeclaredFormat            string `json:"declared_format"`
 	MatterID                  string `json:"matter_id"`
 	CourtCaseID               string `json:"court_case_id"`
@@ -77,6 +80,13 @@ type contextSourceBody struct {
 // Inputs: decoded request. Output: error or nil. Effects: none.
 // Choose before scheduling the source registration Activity.
 func (b contextSourceBody) validate() error {
+	if b.DeclaredFormat == "plain_text" || b.DeclaredFormat == "markdown" {
+		if err := proffer.ValidateDocumentMetadata(b.SourceKind, b.Title, b.Attribution); err != nil {
+			return err
+		}
+	} else if b.Title != "" || b.Attribution != "" {
+		return errors.New("document metadata requires an explicit document format")
+	}
 	if err := b.ContextResourceBounds.Validate(); err != nil {
 		return err
 	}
@@ -134,6 +144,9 @@ func (h *ContextSourceHTTPHandler) start(w http.ResponseWriter, r *http.Request)
 	if body.HistoricalSourceVersionID != "" || body.SourceSHA256 != "" {
 		coordinates = append(coordinates, body.HistoricalSourceVersionID, body.SourceSHA256)
 	}
+	if body.DeclaredFormat == "plain_text" || body.DeclaredFormat == "markdown" {
+		coordinates = append(coordinates, proffer.DocumentContextContract, body.Title, body.Attribution)
+	}
 	var humanSource *humancontext.Source
 	if body.DeclaredFormat == "smsbackuprestore_xml" || body.OwnerPersonRef != "" || body.PerspectivePersonRef != "" ||
 		body.Perspective != "" || body.ByteLength != 0 || body.ETag != "" {
@@ -148,6 +161,8 @@ func (h *ContextSourceHTTPHandler) start(w http.ResponseWriter, r *http.Request)
 		ContextResourceBounds: body.ContextResourceBounds,
 		RequestID:             proffer.ContextWorkflowIDPrefix + flow.DeterministicID(append([]string{"context_source_ingest"}, coordinates...)...),
 		HumanSource:           humanSource,
+		DocumentTitle:         body.Title,
+		DocumentAttribution:   body.Attribution,
 		SourceRef:             proffer.Ref(body.SourceRef), ProviderVersionID: body.ProviderVersionID,
 		PackageRef: proffer.Ref(body.PackageRef), SourceKind: body.SourceKind,
 		HistoricalSourceVersionID: body.HistoricalSourceVersionID, SourceSHA256: body.SourceSHA256,
