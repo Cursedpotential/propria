@@ -1,0 +1,202 @@
+[
+  {
+    "path": "modules/Probata/probata/docs/handoffs/u01-portable-stages-20261021/dependency-pins.json",
+    "sha256": "6bcae524d5873bd546823cb0d280c920f0d87ca6ac0cf4fdb2f2eb67eb555997",
+    "bytes": 2905
+  },
+  {
+    "path": "modules/Probata/probata/modules/engine/extraction/flow/conversation_workflows.go",
+    "sha256": "db05a0a9752248397d0f6607fddf3b164fe075de7cd05a2455651b2adfffd6c8",
+    "bytes": 20929
+  },
+  {
+    "path": "modules/Probata/probata/modules/engine/extraction/flow/portable_ai.go",
+    "sha256": "f4c60e7b5fe0569671c9144132c3d41914759157360c429c22f6dbc9077139de",
+    "bytes": 10862
+  },
+  {
+    "path": "modules/Probata/probata/modules/engine/extraction/flow/portable_ai_test.go",
+    "sha256": "f689d7ec71202e051a6c3c81d03e1aa08f6f3a3b0cae9b3a1923e91c4131708b",
+    "bytes": 6534
+  },
+  {
+    "path": "modules/Probata/probata/modules/engine/extraction/flow/types.go",
+    "sha256": "d9b07cb66af31e741927c6ebd168801c385957f11567e495fea34d06e633d3ef",
+    "bytes": 9558
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_content.py",
+    "sha256": "b0e42cd93bb7a0fa131c66e5bc48a5a9495d1a68b4e49e32b869f6f1948c682d",
+    "bytes": 87931
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context.py",
+    "sha256": "f212e6777d9b499b2004a1018bc29426bcdb34e7d31e71ba1cfe3795f2009632",
+    "bytes": 84754
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context_native.py",
+    "sha256": "06c8f4b6513de6093f1bb786f6c82d02b82974ba01613af9a518487706a5d265",
+    "bytes": 9653
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context_segments.py",
+    "sha256": "1a1d4fbc6b9acff2b9d35c76d2403c96a85fbcc9f35f9fb7312bf22b93f9efa2",
+    "bytes": 31048
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/__init__.py",
+    "sha256": "727eace1635d4bc178768e652dcdb7c0c878bb09479895d74dd10587b2e10f55",
+    "bytes": 85
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/compose.py",
+    "sha256": "af46138d69822673a005ee6ae9dcd43adc07d61431bc3f005ed4d666980fe52a",
+    "bytes": 14435
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/files.py",
+    "sha256": "89d50709643394b60c1a852b1a8736cc06537fcfe45d30d7462567041e68bc33",
+    "bytes": 8321
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/native.py",
+    "sha256": "1a41d69b97c2ad6e722b765522ffa21cb8a5bdcf3b55de056e71676eef83ea38",
+    "bytes": 11166
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/reopen.py",
+    "sha256": "55eb7aff220e45c5d2bb8251223b04406cb8e603442d272ba0e95c3e5dc21f70",
+    "bytes": 15099
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/portable_master/validation.py",
+    "sha256": "0db56ea43c1d8a51dea3e6420f4f928da7d7e3ee75a2660ba678fbc91f9e9d7c",
+    "bytes": 8873
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/__init__.py",
+    "sha256": "bf401fc066aaa2ba3fef7b67f30bac5969a06efa15304d9e3e99d25f2d7916f5",
+    "bytes": 2292
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/chunker.py",
+    "sha256": "9897a1d953ce8292c0773f01e5c91885b32c2d181492c79e181b9f99d3406dfd",
+    "bytes": 10453
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/config.py",
+    "sha256": "fb4d56af998a79bdf4981bd00aeeeb36a4da793fbcf5f04c158feaceae842cda",
+    "bytes": 3395
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/db.py",
+    "sha256": "127a26ccc5b495016c28e491c33254ad8999cce8c62b1c5ab33c9f543720b515",
+    "bytes": 834
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/embed.py",
+    "sha256": "d8463f07164369af0b362739619d67c86e34b4e5868e38f7de48a34fe745e92f",
+    "bytes": 3599
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/generation.py",
+    "sha256": "e8857737677cc9f614396aa35d0b39f6a3375cdadf3923c4e5a15ffa1ce10fa5",
+    "bytes": 17891
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/ids.py",
+    "sha256": "c4b840a50b1cde15bcc062dba9a84338c98abd635c8f78057e11c170bc48e542",
+    "bytes": 3073
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/model.py",
+    "sha256": "80f8e31c4e04ba15a5e60c6051e6759663ddc95987a9553b0743c655285d0589",
+    "bytes": 3107
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/portable_ai.py",
+    "sha256": "c8e1fcc5199ff5c3d3134664c2cc4e6e35f77951779ad0c08a8c2aa8d84b4cb9",
+    "bytes": 25606
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/rechunk.py",
+    "sha256": "0d80681e4eeec6c1b4767bd9cb4fee75ae542ff9e27d3f0d875ea77af59cdeb1",
+    "bytes": 4983
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/remove_per_message.py",
+    "sha256": "a49e3acd950a51b42ea8dbcd1264ce64d2854f4b73f4f2bbf9156e1acd12f401",
+    "bytes": 6463
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/render.py",
+    "sha256": "2d1e6f7640a16402a113e0a84a1c596a4557152a8012df3d7fe084182da75c7c",
+    "bytes": 1381
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/service.py",
+    "sha256": "1405eab7de44e505b4ebbe09162bcdbddd8f8beb824871e3226f20cddbf81bc5",
+    "bytes": 13835
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/source.py",
+    "sha256": "0e4c1964b1ad4d6f7383889c77f16a846c4c8598f519054b26d4bb039acf88ba",
+    "bytes": 16408
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/start.py",
+    "sha256": "f4dfa158e6869551b848af5f8ab3035143d6e05a260253c9d87ed5a23f9b749e",
+    "bytes": 6358
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/store.py",
+    "sha256": "b5c335030c30d96c56118da19e64fe5433a095b9a3a0132f31dda8271a3c24b9",
+    "bytes": 14913
+  },
+  {
+    "path": "modules/Probata/probata/server/temporal/ai_content_activities.py",
+    "sha256": "db8f5c519683211fe2c935c364bee76363d2161169b407488a3d3b6ec2493400",
+    "bytes": 7836
+  },
+  {
+    "path": "modules/Probata/probata/server/temporal/portable_ai_activities.py",
+    "sha256": "30ea7d7bd7edfc82ddf1923c053bcaaac33188f9470af8946f2e5085b5293f77",
+    "bytes": 5304
+  },
+  {
+    "path": "modules/Probata/probata/server/temporal/worker.py",
+    "sha256": "03346c7844e25d73cadd3c9569b576930bcbbcaea298d83a04f171243556db94",
+    "bytes": 6153
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/assets/shared.txt",
+    "sha256": "6ed75fff35639eecf9c67966ded90b55d9cdcc5801b1d9393a958363ab70d609",
+    "bytes": 32
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/manifest.json",
+    "sha256": "77288f92a8496b0fbdc781afab3a16cc9ab11b1097720121a953bc51ae6ae129",
+    "bytes": 2328
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/coverage.jsonl",
+    "sha256": "8f2d7c2906cbc4cd7fb1f096a4aac3979df2ee5399054f0fdba44c6ea1bd0f8b",
+    "bytes": 1030
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/inventory.jsonl",
+    "sha256": "6c5e0e5efdb17dcfd4fe0323e20d685830de64ed0a7661480472b63b5bf5eb31",
+    "bytes": 1165
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/units.jsonl",
+    "sha256": "176ec596859115d2878408bb9bf906cb270d4ac6f1f23abca09c707021e781cd",
+    "bytes": 1570
+  },
+  {
+    "path": "modules/Probata/probata/tests/test_portable_ai_activities.py",
+    "sha256": "5d5b763e632073c13de5a0badc37d078189395f4c61ea16fb08e05c9d359e60f",
+    "bytes": 6201
+  }
+]

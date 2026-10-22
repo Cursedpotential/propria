@@ -478,3 +478,177 @@ def segment_chunks(records: list[dict[str, Any]], source: dict[str, Any], *, seg
                 chunk_index += 1
     return chunks, index, {**stats, "recipe": construction, "topic_segments": len(index),
                            "untagged_segments": sum(entry["status"] != "tagged" for entry in index)}
+
+# Separate scan/tag, split, and chunk stages from U01.
+# The combined segment_chunks path above stays the ai-context-v1 preparation path.
+# Grok Build · Grok 4.6 · 2026-10-22
+
+def scan_tag_records(
+    records: list[dict],
+    *,
+    segmenter: Any = None,
+    beat: Callable[[str], None] = lambda _: None,
+) -> dict:
+    """Tag exchange boundaries/domain/topic without splitting or chunking source text.
+
+    Inputs: bounded decoded records and explicit/configured segmenter. Outputs:
+    exchange plans, actual coverage recipe and call/failure statistics. Effects:
+    bounded configured model calls only. Pick for its own scan/tag Activity;
+    segmenter=False leaves windows explicitly untagged and calls no provider.
+    """
+    construction = recipe()
+    if segmenter is None:
+        segmenter = default_segmenter()
+    elif segmenter is False:
+        segmenter = None
+    if segmenter is not None and getattr(segmenter, "model_id", None):
+        construction["segment_model"] = segmenter.model_id
+    grouped = {}
+    for record in records:
+        grouped.setdefault(record["conversation_index"], []).append(record)
+    segmented, stats = segment_conversations(grouped, segmenter, beat)
+    return {
+        "segments": {str(ci): values for ci, values in segmented.items()},
+        "stats": stats,
+        "recipe": construction,
+        "coverage": {
+            "user_excerpt_chars": USER_EXCERPT_CHARS,
+            "assistant_excerpt_chars": ASSISTANT_EXCERPT_CHARS,
+            "window_exchanges": WINDOW_EXCHANGES,
+            "full_body_scan": False,
+        },
+    }
+
+
+def split_records(records: list[dict], source: dict, tagged: dict) -> list[dict]:
+    """Split complete record text at previously tagged exchange boundaries.
+
+    Inputs: original decoded records, source identity and retained scan/tag result.
+    Outputs: exact full segment text, offsets, native records and segment index.
+    Effects: none; no provider or Chonkie work. Pick as the separate split Activity.
+    """
+    grouped = {}
+    for record in records:
+        grouped.setdefault(record["conversation_index"], []).append(record)
+    result = []
+    for ci, members in grouped.items():
+        groups = exchanges(members)
+        offsets, cursor = [], 0
+        for record in members:
+            offsets.append([cursor, cursor + len(record["body"]), record])
+            cursor += len(record["body"]) + 2
+        full = "\n\n".join(record["body"] for record in members)
+        cursor_exchange = 0
+        for position, segment in enumerate(tagged["segments"][str(ci)]):
+            a, b = segment["first_exchange"], segment["last_exchange"]
+            if (
+                type(a) is not int
+                or type(b) is not int
+                or a != cursor_exchange
+                or not 0 <= a <= b < len(groups)
+            ):
+                raise SegmentReplyInvalid(
+                    "retained exchange plan does not partition the conversation"
+                )
+            cursor_exchange = b + 1
+            first, last = groups[a][0], groups[b][-1]
+            start, end = offsets[first][0], offsets[last][1]
+            sid = segment_id(
+                source,
+                ci,
+                members[first]["record_id"],
+                members[last]["record_id"],
+                tagged["recipe"],
+            )
+            entry = {
+                "segment_id": sid,
+                "conversation_index": ci,
+                "conversation_id": members[0]["conversation_id"],
+                "segment_index": position,
+                "first_exchange": a,
+                "last_exchange": b,
+                "first_record_id": members[first]["record_id"],
+                "last_record_id": members[last]["record_id"],
+                "text_start": start,
+                "text_end": end,
+                "domain": segment["domain"],
+                "secondary_domain": segment["secondary_domain"],
+                "topic": segment["topic"],
+                "status": segment["status"],
+                "window_start": segment["window_start"],
+            }
+            if segment.get("reason"):
+                entry["reason"] = segment["reason"]
+            result.append({"entry": entry, "text": full[start:end], "offsets": offsets})
+        if cursor_exchange != len(groups):
+            raise SegmentReplyInvalid("retained exchange plan omits source exchanges")
+    return result
+
+
+def chunk_split_records(splits: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Sentence-chunk already split segments using the recovered Chonkie construction.
+
+    Inputs: retained exact split plan. Outputs: chunks and index with verified
+    source slices, prefix context and embedding bounds. Effects: local Chonkie
+    computation only. Pick as the separate chunk Activity after split, never scan.
+    """
+    chunks, index, counters = [], [], {}
+    for split in splits:
+        entry, text, offsets = split["entry"], split["text"], split["offsets"]
+        if (
+            text
+            != "\n\n".join(record["body"] for _, _, record in offsets)[
+                entry["text_start"] : entry["text_end"]
+            ]
+        ):
+            raise SegmentReplyInvalid("retained split differs from original records")
+        spans = _sentence_spans(text)
+        contexts = _prefix_contexts(text, spans)
+        index.append({**entry, "chunks": len(spans)})
+        ci = entry["conversation_index"]
+        for position, ((a, b), context) in enumerate(zip(spans, contexts)):
+            start, end = entry["text_start"] + a, entry["text_start"] + b
+            pieces = []
+            for first, last, record in offsets:
+                left, right = max(start, first), min(end, last)
+                if left < right:
+                    pieces.append(
+                        {
+                            **{
+                                key: value
+                                for key, value in record.items()
+                                if key != "body"
+                            },
+                            "body_start": left - first,
+                            "body_end": right - first,
+                            "text": record["body"][left - first : right - first],
+                        }
+                    )
+            if not pieces:
+                continue
+            order = counters.get(ci, 0)
+            chunks.append(
+                {
+                    "conversation_index": ci,
+                    "conversation_id": entry["conversation_id"],
+                    "chunk_index": order,
+                    "text_start": start,
+                    "text_end": end,
+                    "text": text[a:b],
+                    "context_start": entry["text_start"] + context,
+                    "context": text[context:a],
+                    "segments": pieces,
+                    "segment_id": entry["segment_id"],
+                    "segment_index": entry["segment_index"],
+                    "segment_chunk_index": position,
+                    "segment_chunk_count": len(spans),
+                    "domain": entry["domain"],
+                    "secondary_domain": entry["secondary_domain"],
+                    "topic": entry["topic"],
+                    "segment_status": entry["status"],
+                }
+            )
+            counters[ci] = order + 1
+    return chunks, index
+
+

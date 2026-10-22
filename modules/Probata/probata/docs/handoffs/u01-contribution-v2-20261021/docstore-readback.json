@@ -1,0 +1,15 @@
+{
+  "document_key": "document:u01_portable_stages_contributions_20261021",
+  "document_id": "docstore_document:e500545e38c6f067751f5668b8c874c383227975b00e67eb80fb2b783f3ed99f",
+  "current_revision": "docstore_revision:e500545e38c6f067751f5668b8c874c383227975b00e67eb80fb2b783f3ed99f_1",
+  "generation": 1,
+  "sha256": "d78e0a93e4dad335a67681f3346ad0e1a47be8cafbab52cf9d524feb53259019",
+  "body_exact_match": true,
+  "body_characters": 16996,
+  "indexing_triggered": false,
+  "search_projection_updated": false,
+  "approval_status": "unapproved",
+  "code_commit": "28e670dd2ccdda4e5f1957696b80f7dc720f5e38",
+  "readback": "propria_docstore_get on returned docstore_document ID; revision ID and logical key returned INVALID_ARGUMENT",
+  "observed_at": "2026-10-21T13:12:35.864925010Z"
+}

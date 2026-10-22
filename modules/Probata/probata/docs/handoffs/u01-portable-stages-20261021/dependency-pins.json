@@ -1,0 +1,71 @@
+[
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context.py",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "f212e6777d9b499b2004a1018bc29426bcdb34e7d31e71ba1cfe3795f2009632",
+    "origin_main_exists": false,
+    "origin_main_same": false,
+    "integration": "new file in U01; U09 owns reconciliation with newer main; no main files overwritten",
+    "shared_checkout_head": "a9ea6be43936bdea9c75df32c8dca03f7dcb8286",
+    "shared_checkout_exists": true,
+    "shared_checkout_sha256": "473b68e202c332a13167b08f736df67a43a1cb86dc3b4f82fe7c856705a75b84"
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context_segments.py",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "1a1d4fbc6b9acff2b9d35c76d2403c96a85fbcc9f35f9fb7312bf22b93f9efa2",
+    "origin_main_exists": false,
+    "origin_main_same": false,
+    "integration": "new file in U01; U09 owns reconciliation with newer main; no main files overwritten",
+    "shared_checkout_head": "a9ea6be43936bdea9c75df32c8dca03f7dcb8286",
+    "shared_checkout_exists": false,
+    "shared_checkout_sha256": null
+  },
+  {
+    "path": "modules/Probata/probata/server/analysis/ai_context_native.py",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "06c8f4b6513de6093f1bb786f6c82d02b82974ba01613af9a518487706a5d265",
+    "origin_main_exists": false,
+    "origin_main_same": false,
+    "integration": "new file in U01; U09 owns reconciliation with newer main; no main files overwritten",
+    "shared_checkout_head": "a9ea6be43936bdea9c75df32c8dca03f7dcb8286",
+    "shared_checkout_exists": true,
+    "shared_checkout_sha256": "06c8f4b6513de6093f1bb786f6c82d02b82974ba01613af9a518487706a5d265"
+  },
+  {
+    "path": "modules/Probata/probata/server/context_chunks/portable_ai.py",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "c8e1fcc5199ff5c3d3134664c2cc4e6e35f77951779ad0c08a8c2aa8d84b4cb9",
+    "origin_main_exists": false,
+    "origin_main_same": false,
+    "integration": "new file in U01; U09 owns reconciliation with newer main; no main files overwritten",
+    "shared_checkout_head": "a9ea6be43936bdea9c75df32c8dca03f7dcb8286",
+    "shared_checkout_exists": false,
+    "shared_checkout_sha256": null
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/assets/shared.txt",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "6ed75fff35639eecf9c67966ded90b55d9cdcc5801b1d9393a958363ab70d609"
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/manifest.json",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "77288f92a8496b0fbdc781afab3a16cc9ab11b1097720121a953bc51ae6ae129"
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/coverage.jsonl",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "8f2d7c2906cbc4cd7fb1f096a4aac3979df2ee5399054f0fdba44c6ea1bd0f8b"
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/inventory.jsonl",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "6c5e0e5efdb17dcfd4fe0323e20d685830de64ed0a7661480472b63b5bf5eb31"
+  },
+  {
+    "path": "modules/Probata/probata/tests/fixtures/u09-portable-master/records/units.jsonl",
+    "source_commit": "3958189107988a9ac7500412187f201489e941ce",
+    "sha256": "176ec596859115d2878408bb9bf906cb270d4ac6f1f23abca09c707021e781cd"
+  }
+]

@@ -28,8 +28,34 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from server.analysis.retained_extraction_contracts import RetainedPageRequest
+
 SEMANTICA_ACTIVITY = "extract_entities_events_semantica_activity"
 LANGEXTRACT_ACTIVITY = "extract_entities_events_langextract_activity"
+RETAINED_SEMANTICA_ACTIVITY = "extract_retained_semantica_activity"
+
+@activity.defn(name=RETAINED_SEMANTICA_ACTIVITY)
+def extract_retained_semantica_activity(params: RetainedPageRequest) -> dict[str, Any]:
+    """Run one retained portable AI selection and return a persisted result reference.
+
+    Inputs: exact master digest/generation, unit IDs and operation identity.
+    Outputs: reference-only receipt with per-tool counts. Effects: bounded file
+    reads, model-free Semantica and immutable derived output; no database writes.
+    Choose over normalized-message Activities for portable AI units. Repeats
+    reconcile committed results before execution; invalid pins do not retry.
+    """
+    from server.analysis.ai_content import ContentInvalid
+    from server.analysis.portable_master.reopen import MasterInvalid
+    from server.analysis.retained_extraction import run_retained_page
+
+    if params.operating_mode != "LIVE":
+        raise ApplicationError("explicit LIVE mode is required; isolated DEV result storage is not implemented",
+                               type="RetainedOperatingModeUnsupported", non_retryable=True)
+    try:
+        return run_retained_page(params)
+    except (ContentInvalid, MasterInvalid):
+        raise ApplicationError("retained source or operation binding is invalid",
+                               type="RetainedExtractionInvalid", non_retryable=True) from None
 
 
 @dataclass

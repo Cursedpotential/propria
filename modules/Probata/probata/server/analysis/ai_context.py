@@ -1120,3 +1120,356 @@ def verify_publication(params: dict[str, Any], *, store: Any = None, beat: Calla
               "counts": {**published["counts"], "objects_verified": len(objects)}}
     ref = _write(_bundle_path(params, "verified"), bundle)
     return _receipt(ref, bundle)
+
+# Portable master stages from U01. Publication and ai-context-v1 above stay in place.
+# Grok Build · Grok 4.6 · 2026-10-22
+
+PORTABLE_VERSION = "portable-ai-context/v1"
+
+
+def _portable_identity(params: dict) -> dict:
+    """Validate exact portable request coordinates without source hashes or admission.
+
+    Inputs: portable contract, request_id and master_ref URI/master/generation.
+    Output: stable identity. Effects: none. Pick only for new staged requests;
+    historical ai-context-v1 identities and workflow history remain unchanged.
+    """
+    ref = params.get("master_ref")
+    if (
+        params.get("contract_version") != PORTABLE_VERSION
+        or not isinstance(ref, dict)
+        or not isinstance(ref.get("uri"), str)
+        or not isinstance(ref.get("master_id"), str)
+        or not ref["master_id"]
+        or type(ref.get("generation")) is not int
+        or ref["generation"] < 1
+        or not isinstance(params.get("request_id"), str)
+        or not 0 < len(params["request_id"]) <= 300
+    ):
+        raise ContextInvalid(
+            "an exact portable master reference and request identity are required"
+        )
+    parsed = urlsplit(ref["uri"])
+    if parsed.scheme != "file" or parsed.netloc or parsed.query or parsed.fragment:
+        raise ContextInvalid(
+            "portable processing requires a worker-materialized package URI"
+        )
+    return {
+        "request_id": params["request_id"],
+        "master_ref": {key: ref[key] for key in ("uri", "master_id", "generation")},
+    }
+
+
+def _portable_path(params: dict, stage: str) -> Path:
+    """Locate one new versioned stage without changing historical stage paths.
+
+    Inputs: portable identity and stage. Output: worker-local path. Effects: none.
+    Choose for per-Activity retention; only references leave the worker.
+    """
+    scope = str(
+        uuid5(NAMESPACE_URL, json.dumps(_portable_identity(params), sort_keys=True))
+    )
+    return _root() / "portable" / scope / (stage + ".json")
+
+
+def _portable_read(params: dict, stage: str) -> dict:
+    """Read the exact retained predecessor for one portable stage.
+
+    Inputs: request and stage_ref. Output: bounded worker data. Effects: one file
+    read. Pick before a stage; reject foreign/missing/changed operation references.
+    """
+    path = _portable_path(params, stage)
+    if (
+        params.get(stage + "_ref") != path.as_uri()
+        or path.is_symlink()
+        or not path.parent.resolve().is_relative_to(_root())
+        or not path.is_file()
+        or path.stat().st_size > MAX_BUNDLE_BYTES
+    ):
+        raise ContextInvalid(
+            "portable predecessor reference is unavailable or mismatched"
+        )
+    bundle = json.loads(path.read_bytes())
+    if (
+        bundle.get("contract_version") != PORTABLE_VERSION
+        or bundle.get("stage") != stage
+        or bundle.get("identity") != _portable_identity(params)
+    ):
+        raise ContextInvalid("portable predecessor identity differs")
+    return bundle
+
+
+def _portable_receipt(path: Path, bundle: dict) -> dict:
+    """Return only exact references, pins, coverage and counters from portable work.
+
+    Inputs: retained output. Output: Temporal-safe receipt. Effects: none. Use at
+    every stage boundary; never return records, prompts, source bodies or vectors.
+    """
+    return {
+        "contract_version": PORTABLE_VERSION,
+        "stage": bundle["stage"],
+        "bundle_ref": path.as_uri(),
+        **bundle["identity"],
+        "status": bundle["status"],
+        "counts": bundle["counts"],
+        **({"coverage": bundle["tagged"]["coverage"]} if "tagged" in bundle else {}),
+    }
+
+
+def _portable_save(
+    params: dict, stage: str, values: dict, *, counts: dict, partial: bool
+) -> dict:
+    """Retain one bounded immutable stage and return its compact receipt.
+
+    Inputs: worker result, counts and literal partial state. Output: receipt.
+    Effects: synced pending file plus exclusive hardlink using U03's atomic writer. Retry never
+    overwrites an earlier output; each stage remains independently inspectable.
+    """
+    path = _portable_path(params, stage)
+    bundle = {
+        "contract_version": PORTABLE_VERSION,
+        "stage": stage,
+        "identity": _portable_identity(params),
+        "status": "partial" if partial else "complete",
+        "counts": counts,
+        **values,
+    }
+    from server.analysis.portable_master.files import _retain
+
+    raw = json.dumps(
+        bundle,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    if (
+        len(raw) > MAX_BUNDLE_BYTES
+        or path.is_symlink()
+        or not path.parent.resolve().is_relative_to(_root())
+    ):
+        raise ContextInvalid(
+            "portable output exceeds bounds or escaped the context root"
+        )
+    _retain(path, raw)
+    return _portable_receipt(path, bundle)
+
+
+def _portable_loaded(params: dict) -> dict:
+    """Load available context through U03's tolerant materialized-package reader.
+
+    Inputs: pinned master_ref within AI_CONTEXT_MASTER_ROOT. Output: available
+    manifest/units and readIssues. Effects: bounded local reads. Missing attachment
+    or shard issues remain visible; strict integrity reopening is not invoked.
+    """
+    from server.analysis.portable_master.files import load_context
+
+    identity_value = _portable_identity(params)
+    allowed = os.environ.get("AI_CONTEXT_MASTER_ROOT", "")
+    if not allowed:
+        raise ContextInvalid(
+            "AI_CONTEXT_MASTER_ROOT must name the worker materialization root"
+        )
+    root = Path(allowed)
+    path = Path(unquote(urlsplit(identity_value["master_ref"]["uri"]).path))
+    if (
+        not root.is_absolute()
+        or root.is_symlink()
+        or not path.is_absolute()
+        or path.is_symlink()
+        or not path.resolve().is_relative_to(root.resolve())
+    ):
+        raise ContextInvalid(
+            "portable package is outside the configured materialization root"
+        )
+    for item in (path, *path.parents):
+        if item == root.parent:
+            break
+        if item.is_symlink():
+            raise ContextInvalid("portable package path contains a symlink")
+    loaded = load_context(path)
+    ref = identity_value["master_ref"]
+    if (
+        loaded["manifest"]["master_id"] != ref["master_id"]
+        or loaded["manifest"]["generation"] != ref["generation"]
+    ):
+        raise ContextInvalid("the requested portable generation is not materialized")
+    return loaded
+
+
+def _portable_records(loaded: dict) -> list[dict]:
+    """Project observed branch paths and exact portable blocks for exchange tagging.
+
+    Inputs: available U03 units. Output: bounded records with explicit unit/block
+    and projection-path identities. Effects: none. Parent ancestry supplies branch
+    context; an ancestor's own native branch pin remains separate from the path.
+    Unknown/unattached units retain their observed order without guessed alignment.
+    """
+    from server.context_chunks.portable_ai import canonical
+
+    units = loaded["units"]
+    lookup = {unit["id"]: unit for unit in units}
+    if len(lookup) != len(units):
+        raise ContextInvalid("duplicate portable unit identities")
+    parents = {unit.get("parent_id") for unit in units}
+    paths, included = [], set()
+    for leaf in units:
+        if not leaf.get("branch_id") or leaf["id"] in parents:
+            continue
+        path, seen, current = [], set(), leaf
+        while current:
+            if current["id"] in seen:
+                raise ContextInvalid("cyclic projected parent path")
+            seen.add(current["id"])
+            path.append(current)
+            current = lookup.get(current.get("parent_id"))
+        paths.append((leaf["branch_id"], list(reversed(path))))
+        included.update(seen)
+    remaining = [unit for unit in units if unit["id"] not in included]
+    if remaining:
+        paths.append(
+            (
+                None,
+                sorted(
+                    remaining, key=lambda unit: unit.get("order", units.index(unit))
+                ),
+            )
+        )
+    records = []
+    for ci, (branch, members) in enumerate(paths):
+        for unit in members:
+            for index, block in enumerate(unit["content"]):
+                if block["type"] == "asset":
+                    continue
+                body = (
+                    block["text"]
+                    if block["type"] == "text"
+                    else canonical(block["value"])
+                )
+                if not body:
+                    continue
+                records.append(
+                    {
+                        "record_id": canonical([branch, unit["id"], index]),
+                        "unit_id": unit["id"],
+                        "block_index": index,
+                        "projection_branch_id": branch,
+                        "conversation_index": ci,
+                        "conversation_id": loaded["manifest"]["master_id"],
+                        "role": unit.get("native_role", ""),
+                        "body": body,
+                    }
+                )
+    if (
+        len(records) > MAX_RECORDS
+        or sum(len(record["body"].encode("utf-8")) for record in records)
+        > MAX_TEXT_BYTES
+    ):
+        raise ContextInvalid(
+            "portable branch projection exceeds bounded record/text budget"
+        )
+    return records
+
+
+def portable_scan_tag(params: dict, *, segmenter: Any = None) -> dict:
+    """Retain topic/domain tagging over available portable branch exchanges.
+
+    Inputs: new portable request and configured/injected tagger. Output: compact
+    tagged_ref receipt with actual excerpt coverage. Effects: U03 reads, bounded
+    tagging calls and one retained file. Pick as a separate scan/tag Activity.
+    Original context stays readable independently of tagging outcome.
+    """
+    from server.analysis.ai_context_segments import scan_tag_records
+
+    path = _portable_path(params, "scan_tag")
+    if path.exists():
+        bundle = _portable_read({**params, "scan_tag_ref": path.as_uri()}, "scan_tag")
+        return _portable_receipt(path, bundle)
+    loaded = _portable_loaded(params)
+    records = _portable_records(loaded)
+    tagged = scan_tag_records(records, segmenter=segmenter)
+    return _portable_save(
+        params,
+        "scan_tag",
+        {"records": records, "tagged": tagged, "read_issues": loaded["readIssues"]},
+        counts={"records": len(records), **_segmentation_counts(tagged["stats"])},
+        partial=bool(loaded["readIssues"] or tagged["stats"]["untagged_windows"]),
+    )
+
+
+def portable_split(params: dict) -> dict:
+    """Retain exact text segments from the prior scan/tag exchange plan.
+
+    Inputs: scan_tag_ref. Output: split_ref receipt. Effects: bounded retained
+    reads/write only; no model, chunker or source hash. Pick as the split Activity.
+    Untagged windows remain usable with their literal unavailable-label status.
+    """
+    from server.analysis.ai_context_segments import split_records
+
+    before = _portable_read(params, "scan_tag")
+    path = _portable_path(params, "split")
+    if path.exists():
+        bundle = _portable_read({**params, "split_ref": path.as_uri()}, "split")
+        if bundle["scan_tag_ref"] != params["scan_tag_ref"]:
+            raise ContextInvalid("split predecessor changed")
+        return _portable_receipt(path, bundle)
+    source = {"master_id": params["master_ref"]["master_id"]}
+    splits = split_records(before["records"], source, before["tagged"])
+    return _portable_save(
+        params,
+        "split",
+        {
+            "scan_tag_ref": params["scan_tag_ref"],
+            "records": before["records"],
+            "splits": splits,
+            "recipe": before["tagged"]["recipe"],
+            "read_issues": before["read_issues"],
+        },
+        counts={"segments": len(splits)},
+        partial=before["status"] == "partial",
+    )
+
+
+def portable_chunk(params: dict) -> dict:
+    """Retain sentence chunks and exact U03 search mappings from the split stage.
+
+    Inputs: split_ref and exact master_ref. Output: chunk_ref receipt. Effects:
+    bounded U03/stage reads, local Chonkie computation and one retained plan file.
+    Pick as the chunk Activity; embedding and Weaviate publication stay separate.
+    """
+    from server.analysis.ai_context_segments import chunk_split_records
+    from server.context_chunks.portable_ai import from_segment_chunks
+
+    before = _portable_read(params, "split")
+    path = _portable_path(params, "chunk")
+    if path.exists():
+        bundle = _portable_read({**params, "chunk_ref": path.as_uri()}, "chunk")
+        if bundle["split_ref"] != params["split_ref"]:
+            raise ContextInvalid("chunk predecessor changed")
+        return _portable_receipt(path, bundle)
+    loaded = _portable_loaded(params)
+    chunks, index = chunk_split_records(before["splits"])
+    plan = from_segment_chunks(
+        loaded["manifest"],
+        loaded["units"],
+        before["records"],
+        chunks,
+        before["recipe"],
+        upstream_stage_refs={
+            "scan_tag": before["scan_tag_ref"],
+            "split": params["split_ref"],
+        },
+    )
+    return _portable_save(
+        params,
+        "chunk",
+        {
+            "split_ref": params["split_ref"],
+            "plan": plan,
+            "segments": index,
+            "read_issues": loaded["readIssues"],
+        },
+        counts={"chunks": len(chunks), "segments": len(index)},
+        partial=before["status"] == "partial"
+        or bool(loaded["readIssues"] or plan["issues"]),
+    )

@@ -1,0 +1,6 @@
+{"component_kind": "native-turn", "expectation": "Full retained unit including native fields", "id": "inventory:turn-0", "source_ref": {"locator": "/mapping/n0", "source_id": "source:native"}}
+{"component_kind": "native-turn", "expectation": "Full retained unit including native fields", "id": "inventory:turn-1", "source_ref": {"locator": "/mapping/n1", "source_id": "source:native"}}
+{"component_kind": "native-turn", "expectation": "Full retained unit including native fields", "id": "inventory:turn-2", "source_ref": {"locator": "/mapping/n2", "source_id": "source:native"}}
+{"component_kind": "native-turn", "expectation": "Full retained unit including native fields", "id": "inventory:turn-3", "source_ref": {"locator": "heading:Assistant:2", "source_id": "source:browser"}}
+{"component_kind": "attachment", "expectation": "Exact bytes, occurrence and source name", "id": "inventory:asset-0", "source_ref": {"locator": "/mapping/n2/files/0", "source_id": "source:native"}}
+{"component_kind": "attachment", "expectation": "Exact bytes, occurrence and source name", "id": "inventory:asset-1", "source_ref": {"locator": "link:1", "source_id": "source:browser"}}

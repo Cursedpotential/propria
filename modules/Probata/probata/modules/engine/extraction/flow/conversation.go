@@ -5,7 +5,8 @@
 // Workbench lists: one export file plus one conversation key, which the import
 // splits into one or more source versions (derived thread files), each with a
 // current normalized generation. Everything that crosses Temporal history is a
-// reference or a count; messages stay in PostgreSQL.
+// reference or a count. Normalized human messages stay in PostgreSQL; portable
+// AI bodies remain in their retained master/result files.
 //
 //	extraction_request_workflow   resolve -> per run and per chosen extractor -> report
 //	external_extraction_workflow  one external extractor over one run, a window at a time
@@ -39,6 +40,7 @@ const (
 	UpsertExtractionsActivity      = "upsert_extractions_to_surreal_activity"
 	VerifySurrealSendActivity      = "verify_surreal_send_activity"
 	SemanticaExtractActivity       = "extract_entities_events_semantica_activity"
+	RetainedSemanticaActivity      = "extract_retained_semantica_activity"
 	LangExtractExtractActivity     = "extract_entities_events_langextract_activity"
 	AutoExtractionWorkflowIDPrefix = "auto-extraction:"
 
@@ -82,6 +84,9 @@ type ExtractorSpec struct {
 	// Activity and TaskQueue are set for external extractors.
 	Activity  string `json:"-"`
 	TaskQueue string `json:"-"`
+	// RetainedActivity is nonempty only when a portable AI adapter exists.
+	// It does not imply the legacy normalized-message workflow schedules it.
+	RetainedActivity string `json:"retained_activity,omitempty"`
 	// CompareOnly extractors stage candidates that stay out of the Review
 	// proposals (and so out of any registry commit) until the owner picks them.
 	CompareOnly bool `json:"compare_only"`
@@ -107,6 +112,7 @@ var Registry = []ExtractorSpec{
 		Kind:         KindExternal,
 		RunExtractor: "semantica", Version: "1", RunExtractors: []string{"semantica"},
 		Activity: SemanticaExtractActivity, TaskQueue: PythonTaskQueue, CompareOnly: true,
+		RetainedActivity: RetainedSemanticaActivity,
 	},
 	{
 		ID: "langextract", Label: "LangExtract (kimi-k3)",
@@ -198,7 +204,9 @@ type ResolveResult struct {
 
 // RequestInput starts extraction_request_workflow. Conversations are resolved to
 // runs; Runs adds runs that are already known (the automatic start after a
-// Proffer commit knows its own run).
+// Proffer commit knows its own run). RetainedSources instead selects an explicit
+// portable AI path. Inputs/outputs: bounded refs and policy. Effects: none as data;
+// choose one source family per request, never normalize AI to satisfy the legacy path.
 type RequestInput struct {
 	OperatingMode string            `json:"operating_mode,omitempty"`
 	CourtCaseID   string            `json:"court_case_id,omitempty"`
@@ -209,14 +217,21 @@ type RequestInput struct {
 	// It is history metadata only and is never re-resolved by the workflow.
 	RequestedConversations []ConversationRef `json:"requested_conversations,omitempty"`
 	Runs                   []RunRef          `json:"runs,omitempty"`
-	Extractors             []string          `json:"extractors"`
-	Actor                  entities.Actor    `json:"actor"`
-	Auto                   bool              `json:"auto,omitempty"`
-	RequestedAt            time.Time         `json:"requested_at"`
+	// RetainedSources selects the separate portable AI path; never mixed with normalized runs.
+	RetainedSources []RetainedSelection `json:"retained_sources,omitempty"`
+	Extractors      []string            `json:"extractors"`
+	Actor           entities.Actor      `json:"actor"`
+	Auto            bool                `json:"auto,omitempty"`
+	RequestedAt     time.Time           `json:"requested_at"`
 }
 
-// Validate bounds a request.
+// Validate bounds the selected request family before execution.
+// Inputs: typed request; output: validation error; effects: none. Choose before
+// scheduling, keeping optional retained extraction separate from context intake.
 func (r RequestInput) Validate() error {
+	if len(r.RetainedSources) > 0 {
+		return validateRetainedRequest(r)
+	}
 	if strings.TrimSpace(r.RequestID) == "" {
 		return fmt.Errorf("request_id is required")
 	}
@@ -281,6 +296,51 @@ type ExternalPageRequest struct {
 	Extractor       string `json:"extractor"`
 	AfterOrdinal    int64  `json:"after_ordinal"`
 	Limit           int    `json:"limit"`
+}
+
+// RetainedSourceRef pins a materialized portable closure without any source text.
+// Inputs/outputs: trusted manifest coordinates; effects: none. Choose for AI
+// master adapters rather than a normalized PostgreSQL generation identifier.
+type RetainedSourceRef struct {
+	Closure        string `json:"closure"`
+	MasterID       string `json:"master_id"`
+	Generation     int    `json:"generation"`
+	ManifestSHA256 string `json:"manifest_sha256"`
+	ManifestBytes  int64  `json:"manifest_bytes"`
+}
+
+// RetainedPageRequest invokes one registered retained-source extractor.
+// Inputs/outputs: stable operation identity and exact selected units; effects:
+// none. Python validates the mirrored wire contract before any source reads.
+type RetainedPageRequest struct {
+	OperatingMode string            `json:"operating_mode"`
+	RequestID     string            `json:"request_id"`
+	Source        RetainedSourceRef `json:"source"`
+	Extractor     string            `json:"extractor"`
+	UnitIDs       []string          `json:"unit_ids"`
+}
+
+// RetainedPageResult reports a committed result without inline extraction text.
+// Inputs/outputs: attributed refs and truthful coverage; effects: none. Choose
+// for history and status; readers open ResultRef for per-unit outcomes/support.
+type RetainedPageResult struct {
+	OperatingMode    string            `json:"operating_mode"`
+	RequestID        string            `json:"request_id"`
+	Source           RetainedSourceRef `json:"source"`
+	Extractor        string            `json:"extractor"`
+	ExtractorVersion string            `json:"extractor_version"`
+	ToolRevision     string            `json:"tool_revision"`
+	Status           string            `json:"status"`
+	ResultRef        string            `json:"result_ref"`
+	ReceiptRef       string            `json:"receipt_ref"`
+	ResultSHA256     string            `json:"result_sha256"`
+	ResultBytes      int64             `json:"result_bytes"`
+	Selected         int               `json:"selected"`
+	Processed        int               `json:"processed"`
+	Unsupported      int               `json:"unsupported"`
+	Failed           int               `json:"failed"`
+	Entities         int               `json:"entities"`
+	Events           int               `json:"events"`
 }
 
 // StageExternalPage stages what an external extractor returned for one window.

@@ -1,0 +1,37 @@
+Installed 1 package in 1ms
+BLE001 Do not catch blind exception: `Exception`
+  --> server/temporal/portable_ai_activities.py:76:12
+   |
+74 |         raise ApplicationError("portable stage input or receipt is invalid",
+75 |                                type="PortableAIInvalid", non_retryable=True) from None
+76 |     except Exception:
+   |            ^^^^^^^^^
+77 |         # Third-party exceptions can contain source text or credentials.
+78 |         raise ApplicationError("portable stage failed; retry uses the same retained operation",
+   |
+
+SIM117 Use a single `with` statement with multiple contexts instead of nested `with` statements
+  --> tests/test_portable_ai_activities.py:95:9
+   |
+94 |       def test_unexpected_error_is_sanitized_and_retryable(self):
+95 | /         with patch.object(ai_context, 'portable_scan_tag', side_effect=RuntimeError('private body secret')):
+96 | |             with self.assertRaises(ApplicationError) as caught:
+   | |_______________________________________________________________^
+97 |                   acts.portable_ai_scan_tag_activity(self.params)
+98 |           self.assertNotIn('private body', str(caught.exception))
+   |
+help: Combine `with` statements
+
+SIM117 Use a single `with` statement with multiple contexts instead of nested `with` statements
+   --> tests/test_portable_ai_activities.py:102:9
+    |
+101 |       def test_unexpected_receipt_body_is_rejected(self):
+102 | /         with patch.object(ai_context, 'portable_scan_tag', return_value={'records': ['private body']}):
+103 | |             with self.assertRaises(ApplicationError) as caught:
+    | |_______________________________________________________________^
+104 |                   acts.portable_ai_scan_tag_activity(self.params)
+105 |           self.assertTrue(caught.exception.non_retryable)
+    |
+help: Combine `with` statements
+
+Found 3 errors.

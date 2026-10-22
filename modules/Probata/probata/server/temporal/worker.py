@@ -60,10 +60,12 @@ from server.temporal.document_context_activities import DOCUMENT_CONTEXT_ACTIVIT
 from server.temporal.entity_event_activities import (
     extract_entities_events_langextract_activity,
     extract_entities_events_semantica_activity,
+    extract_retained_semantica_activity,
 )
 from server.temporal.html_tool_activities import HTML_TOOL_ACTIVITIES
 from server.temporal.n8n_activities import n8n_webhook_activity
 from server.temporal.native_human_chunks import chunk_context_human_source_activity
+from server.temporal.portable_ai_activities import PORTABLE_AI_ACTIVITIES
 from server.temporal.timeline_activities import build_timeline_generation_activity
 from server.temporal.workflows import ChatTranscriptIngest, P0DurabilityProbe
 
@@ -112,6 +114,7 @@ async def main() -> None:
                 # for Temporal replay while new requests use ai-context-v1.
                 *AI_CONTEXT_ACTIVITIES,
                 *DOCUMENT_CONTEXT_ACTIVITIES,
+                *PORTABLE_AI_ACTIVITIES,
                 *AI_CONTEXT_GRAPH_ACTIVITIES,
                 # One reference-only reasoning step; Go owns walk sequencing and final validation.
                 *APPROVED_WALK_ACTIVITIES,
@@ -135,6 +138,7 @@ async def main() -> None:
                 # library (Claude Code · Sonnet 5.5 · 2026-10-02).
                 extract_entities_events_semantica_activity,
                 extract_entities_events_langextract_activity,
+                extract_retained_semantica_activity,
             ],
             activity_executor=executor,
             # Keep admitted Activities within the configured bounded executor;

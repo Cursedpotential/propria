@@ -1,0 +1,16 @@
+{
+  "extractor": "semantica",
+  "operating_mode": "LIVE",
+  "request_id": "operation-1",
+  "source": {
+    "closure": "conversation-1",
+    "generation": 1,
+    "manifest_bytes": 2328,
+    "manifest_sha256": "ee8acc19663e0673cd6dd90f01490ae7c92cb8a4c63efcd1f6adb5e9c19c7f81",
+    "master_id": "master:synthetic"
+  },
+  "unit_ids": [
+    "unit:0",
+    "unit:2"
+  ]
+}

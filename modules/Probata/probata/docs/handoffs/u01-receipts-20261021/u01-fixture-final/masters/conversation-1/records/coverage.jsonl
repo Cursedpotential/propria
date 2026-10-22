@@ -1,0 +1,6 @@
+{"disposition": "represented", "explanation": "Synthetic independently compared turn", "inventory_id": "inventory:turn-0", "targets": [{"id": "unit:0", "type": "unit"}]}
+{"disposition": "represented", "explanation": "Synthetic independently compared turn", "inventory_id": "inventory:turn-1", "targets": [{"id": "unit:1", "type": "unit"}]}
+{"disposition": "represented", "explanation": "Synthetic independently compared turn", "inventory_id": "inventory:turn-2", "targets": [{"id": "unit:2", "type": "unit"}]}
+{"disposition": "represented", "explanation": "Synthetic independently compared turn", "inventory_id": "inventory:turn-3", "targets": [{"id": "unit:3", "type": "unit"}]}
+{"disposition": "represented", "explanation": "Two source occurrences, one object", "inventory_id": "inventory:asset-0", "targets": [{"id": "asset:shared", "type": "asset"}]}
+{"disposition": "represented", "explanation": "Two source occurrences, one object", "inventory_id": "inventory:asset-1", "targets": [{"id": "asset:shared", "type": "asset"}]}
