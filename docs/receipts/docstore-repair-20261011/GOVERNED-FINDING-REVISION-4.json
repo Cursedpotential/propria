@@ -1,0 +1,75 @@
+{
+  "at": "2026-10-11T16:41:35.549Z",
+  "request": {
+    "flag": {
+      "subject": "note:propria_documentation_reconciliation_20261011",
+      "title": "Documentation delivery verified; terminal ADR enrichment repair in progress",
+      "summary": "As of 2026-10-11, all five frozen final reconciliation documents are source-delivered, exact mirrored/local readback verified, indexed and semantically enriched. Source generation f154b114f209484fb57885451e2e54ba preserved all5 replaced originals with live hash proof,1170 full sources,0 retractions. Full run349de60de43140f0bfdaf1bba4a8ce38 is TERMINAL DEGRADED (14:16:46Z),48 enrichments succeeded,5 older ADRs ValueError failed; source attribution1170/1170 has0 missing/unexpected/hash mismatch, but worker CDC=false. Do not treat the earlier running status as current. Source-preservation fixd2223b68 is deployed; response-shape retry fix14b5ce21d15de40b6e205e8e932833a9b8ac9841 is deployed healthy with matching actual code hashes,18focused tests and independent reviewPASS. A separately encountered busy-source-read500 is being mapped to409 using existing ADR route sibling without weakening locks. No combined retry started yet. Portable Windows client operational health and all5 exact normalized indexed bodies verified through child-scoped existing User credential and UTF8; no credential changes. Both custody originals exact mirror bodies/hashes independently match pinned local copies. Current owner steering planning source is queued for allowed governed delivery; private runtime handoff remains local/ignored and excluded from indexing by existing private/** boundary. Private locator docs/private/handoffs/custody-analysis-runtime-20261011.md SHA2567b61f4131ed4392bc76c91528b4a916f1bfe3b3a1a85452e06263b1d19b66891. Custody runtime and source-placement original-host migration remain with owning chats. G17 design accepted, implementation open; G13 proposed. Case Vault bounded source/best-copy verification completed read-only, exact lost-version identity and remaining recovery scope open. Context_Files remains stopped. Continuous updater and universal automatic Windows projection are not established by these receipts.",
+      "priority": "high",
+      "authority": "verified_finding",
+      "status": "active",
+      "domains": [
+        "docs",
+        "infra",
+        "probata"
+      ],
+      "source_ref": "docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; FIRST-RUN-TERMINAL.json; ENRICHMENT-DEPLOYMENT-VERIFIED.json; PORTABLE-FIVE-READBACK.json; CUSTODY-ORIGINALS-VERIFIED.json; PRIVATE-HANDOFF-DELIVERY-BOUNDARY.json; CONCURRENT-OWNER-RECHECK.json",
+      "rationale": "Supersede revision3 running observation with exact terminal result and verified narrow repair; keep source/index/enrichment/CDC/live acceptance distinct and preserve private/source owner boundaries.",
+      "actor": "Codex documentation reconciliation lead",
+      "expected_revision": 3
+    }
+  },
+  "write": {
+    "flag": {
+      "actor": "Codex documentation reconciliation lead",
+      "authority": "verified_finding",
+      "change_hash": "2cd476508c71404850be5698d9536309530b7e1d953d85e74c5336f27b37af2b",
+      "domains": [
+        "docs",
+        "infra",
+        "probata"
+      ],
+      "id": "docstore_flag:0a72a857e2068b9c73d32d9ba59fec5b1b5424e56bb2dba4e7b550bc56a738d5",
+      "priority": "high",
+      "rationale": "Supersede revision3 running observation with exact terminal result and verified narrow repair; keep source/index/enrichment/CDC/live acceptance distinct and preserve private/source owner boundaries.",
+      "revision": 4,
+      "source_ref": "docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; FIRST-RUN-TERMINAL.json; ENRICHMENT-DEPLOYMENT-VERIFIED.json; PORTABLE-FIVE-READBACK.json; CUSTODY-ORIGINALS-VERIFIED.json; PRIVATE-HANDOFF-DELIVERY-BOUNDARY.json; CONCURRENT-OWNER-RECHECK.json",
+      "status": "active",
+      "subject": "note:propria_documentation_reconciliation_20261011",
+      "summary": "As of 2026-10-11, all five frozen final reconciliation documents are source-delivered, exact mirrored/local readback verified, indexed and semantically enriched. Source generation f154b114f209484fb57885451e2e54ba preserved all5 replaced originals with live hash proof,1170 full sources,0 retractions. Full run349de60de43140f0bfdaf1bba4a8ce38 is TERMINAL DEGRADED (14:16:46Z),48 enrichments succeeded,5 older ADRs ValueError failed; source attribution1170/1170 has0 missing/unexpected/hash mismatch, but worker CDC=false. Do not treat the earlier running status as current. Source-preservation fixd2223b68 is deployed; response-shape retry fix14b5ce21d15de40b6e205e8e932833a9b8ac9841 is deployed healthy with matching actual code hashes,18focused tests and independent reviewPASS. A separately encountered busy-source-read500 is being mapped to409 using existing ADR route sibling without weakening locks. No combined retry started yet. Portable Windows client operational health and all5 exact normalized indexed bodies verified through child-scoped existing User credential and UTF8; no credential changes. Both custody originals exact mirror bodies/hashes independently match pinned local copies. Current owner steering planning source is queued for allowed governed delivery; private runtime handoff remains local/ignored and excluded from indexing by existing private/** boundary. Private locator docs/private/handoffs/custody-analysis-runtime-20261011.md SHA2567b61f4131ed4392bc76c91528b4a916f1bfe3b3a1a85452e06263b1d19b66891. Custody runtime and source-placement original-host migration remain with owning chats. G17 design accepted, implementation open; G13 proposed. Case Vault bounded source/best-copy verification completed read-only, exact lost-version identity and remaining recovery scope open. Context_Files remains stopped. Continuous updater and universal automatic Windows projection are not established by these receipts.",
+      "title": "Documentation delivery verified; terminal ADR enrichment repair in progress",
+      "updated_at": "2026-10-11T16:40:46.778904889Z"
+    },
+    "source_document_modified": false,
+    "indexing_triggered": false
+  },
+  "readback": {
+    "flags": [
+      {
+        "actor": "Codex documentation reconciliation lead",
+        "authority": "verified_finding",
+        "change_hash": "2cd476508c71404850be5698d9536309530b7e1d953d85e74c5336f27b37af2b",
+        "domains": [
+          "docs",
+          "infra",
+          "probata"
+        ],
+        "id": "docstore_flag:0a72a857e2068b9c73d32d9ba59fec5b1b5424e56bb2dba4e7b550bc56a738d5",
+        "priority": "high",
+        "rationale": "Supersede revision3 running observation with exact terminal result and verified narrow repair; keep source/index/enrichment/CDC/live acceptance distinct and preserve private/source owner boundaries.",
+        "revision": 4,
+        "source_ref": "docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; FIRST-RUN-TERMINAL.json; ENRICHMENT-DEPLOYMENT-VERIFIED.json; PORTABLE-FIVE-READBACK.json; CUSTODY-ORIGINALS-VERIFIED.json; PRIVATE-HANDOFF-DELIVERY-BOUNDARY.json; CONCURRENT-OWNER-RECHECK.json",
+        "status": "active",
+        "subject": "note:propria_documentation_reconciliation_20261011",
+        "summary": "As of 2026-10-11, all five frozen final reconciliation documents are source-delivered, exact mirrored/local readback verified, indexed and semantically enriched. Source generation f154b114f209484fb57885451e2e54ba preserved all5 replaced originals with live hash proof,1170 full sources,0 retractions. Full run349de60de43140f0bfdaf1bba4a8ce38 is TERMINAL DEGRADED (14:16:46Z),48 enrichments succeeded,5 older ADRs ValueError failed; source attribution1170/1170 has0 missing/unexpected/hash mismatch, but worker CDC=false. Do not treat the earlier running status as current. Source-preservation fixd2223b68 is deployed; response-shape retry fix14b5ce21d15de40b6e205e8e932833a9b8ac9841 is deployed healthy with matching actual code hashes,18focused tests and independent reviewPASS. A separately encountered busy-source-read500 is being mapped to409 using existing ADR route sibling without weakening locks. No combined retry started yet. Portable Windows client operational health and all5 exact normalized indexed bodies verified through child-scoped existing User credential and UTF8; no credential changes. Both custody originals exact mirror bodies/hashes independently match pinned local copies. Current owner steering planning source is queued for allowed governed delivery; private runtime handoff remains local/ignored and excluded from indexing by existing private/** boundary. Private locator docs/private/handoffs/custody-analysis-runtime-20261011.md SHA2567b61f4131ed4392bc76c91528b4a916f1bfe3b3a1a85452e06263b1d19b66891. Custody runtime and source-placement original-host migration remain with owning chats. G17 design accepted, implementation open; G13 proposed. Case Vault bounded source/best-copy verification completed read-only, exact lost-version identity and remaining recovery scope open. Context_Files remains stopped. Continuous updater and universal automatic Windows projection are not established by these receipts.",
+        "title": "Documentation delivery verified; terminal ADR enrichment repair in progress",
+        "updated_at": "2026-10-11T16:40:46.778904889Z"
+      }
+    ],
+    "truncated": false,
+    "priority": "high",
+    "status": "active",
+    "domain": "docs",
+    "authority_is_separate_from_priority": true
+  }
+}

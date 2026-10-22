@@ -1,0 +1,18 @@
+{
+  "at": "2026-10-11T17:06:51.438Z",
+  "actual_source_count": 1171,
+  "by_registered_root": {
+    "propria": 225,
+    "probata": 687,
+    "consignatio": 110,
+    "consignatio-intake": 32,
+    "advocatio": 91,
+    "vestigia": 23,
+    "family-court-workbench": 3
+  },
+  "all_seven_root_ids_declared": true,
+  "actual_coverage_source": "complete-files.json hashes plus exact approved steering",
+  "declarative_registry": "SOURCE-REGISTRY-AS-READ.json",
+  "registry_labels_are_not_actual_attribution": true,
+  "context_files": "stopped"
+}

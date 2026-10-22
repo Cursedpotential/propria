@@ -1,0 +1,116 @@
+{
+  "observed_at": "2026-10-11T19:07:21.906Z",
+  "connection": "ordinary canonical Windows client without manifest override",
+  "indexed_bodies": [
+    {
+      "record_id": "document:propria_docs_documentation_reconciliation_2026_10_11_md",
+      "source_path": "propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "source_key": "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "expected_index_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "returned_body_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "pass": true
+    },
+    {
+      "record_id": "document:propria_docs_documentation_reconciliation_ledger_2026_10_11_md",
+      "source_path": "propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "source_key": "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "expected_index_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "returned_body_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "pass": true
+    },
+    {
+      "record_id": "document:propria_docs_decisions_2026_09_26_monorepo_import_md",
+      "source_path": "propria/docs/decisions/2026-09-26-monorepo-import.md",
+      "source_key": "propria/decisions/2026-09-26-monorepo-import.md",
+      "expected_index_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "returned_body_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "pass": true
+    },
+    {
+      "record_id": "document:docs_project_canon_md",
+      "source_path": "docs/PROJECT_CANON.md",
+      "source_key": "probata/PROJECT_CANON.md",
+      "expected_index_sha256": "e45074c165ccf7124e015144ce88867d0035d3fe11124f41382f8b54666bd5e9",
+      "returned_body_sha256": "e45074c165ccf7124e015144ce88867d0035d3fe11124f41382f8b54666bd5e9",
+      "pass": true
+    },
+    {
+      "record_id": "document:docs_handoffs_handoffs_md",
+      "source_path": "docs/handoffs/HANDOFFS.md",
+      "source_key": "probata/handoffs/HANDOFFS.md",
+      "expected_index_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "returned_body_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "pass": true
+    },
+    {
+      "record_id": "document:propria_docs_propria_product_and_architecture_md",
+      "source_path": "propria/docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "source_key": "propria/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "expected_index_sha256": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "returned_body_sha256": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "pass": true
+    },
+    {
+      "record_id": "document:propria_docs_docstore_original_return_2026_10_11_md",
+      "source_path": "propria/docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md",
+      "source_key": "propria/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md",
+      "expected_index_sha256": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "returned_body_sha256": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "pass": true
+    }
+  ],
+  "source_bodies": [
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "expected": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "returned": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "body": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "pass": true
+    },
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "expected": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "returned": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "body": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "pass": true
+    },
+    {
+      "key": "propria/decisions/2026-09-26-monorepo-import.md",
+      "expected": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "returned": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "body": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "pass": true
+    },
+    {
+      "key": "probata/PROJECT_CANON.md",
+      "expected": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "returned": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "body": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "pass": true
+    },
+    {
+      "key": "probata/handoffs/HANDOFFS.md",
+      "expected": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "returned": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "body": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "pass": true
+    },
+    {
+      "key": "propria/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "expected": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "returned": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "body": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "pass": true
+    },
+    {
+      "key": "propria/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md",
+      "expected": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "returned": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "body": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "pass": true
+    }
+  ],
+  "missing": [],
+  "remaining": [],
+  "pass": true
+}

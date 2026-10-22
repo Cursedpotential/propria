@@ -1,0 +1,239 @@
+{
+  "at": "2026-10-11T16:57:41.972Z",
+  "registry": {
+    "schema": "propria-docstore-source-registry-v1",
+    "registry_path": "/app/docs/docstore-source-registry.json",
+    "monorepo_root": "/app",
+    "project_count": 7,
+    "active_count": 7,
+    "current_ingestion_count": 1,
+    "projects": [
+      {
+        "project_id": "propria",
+        "title": "Propria shared documentation (Propria/docs itself)",
+        "source_root": "/app/docs",
+        "source_root_relative": "docs",
+        "canonical_prefix": "propria/docs/",
+        "domains": [
+          "docs",
+          "infra"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "probata/**",
+          "consignatio/**",
+          "consignatio-intake/**",
+          "advocatio/**",
+          "vestigia/**",
+          "family-court/**",
+          ".docstore/**",
+          ".docstore-control/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "probata",
+        "title": "Indicia Probata",
+        "source_root": "/app/docs/probata",
+        "source_root_relative": "docs/probata",
+        "canonical_prefix": "docs/",
+        "domains": [
+          "probata",
+          "proffer",
+          "knowledge",
+          "memory",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "current-full-source",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "consignatio",
+        "title": "Consignatio",
+        "source_root": "/app/docs/consignatio",
+        "source_root_relative": "docs/consignatio",
+        "canonical_prefix": "consignatio/docs/",
+        "domains": [
+          "consignatio",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "consignatio-intake",
+        "title": "Consignatio Intake",
+        "source_root": "/app/docs/consignatio-intake",
+        "source_root_relative": "docs/consignatio-intake",
+        "canonical_prefix": "consignatio/Intake/docs/",
+        "domains": [
+          "consignatio",
+          "intake",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "advocatio",
+        "title": "Advocatio legal workbench (Legal-desktop)",
+        "source_root": "/app/docs/advocatio",
+        "source_root_relative": "docs/advocatio",
+        "canonical_prefix": "advocatio/docs/",
+        "domains": [
+          "advocatio",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "planning/original-context/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "vestigia",
+        "title": "Vestigia (formerly TraceIQ) rebuild",
+        "source_root": "/app/docs/vestigia",
+        "source_root_relative": "docs/vestigia",
+        "canonical_prefix": "vestigia/traceiq-rebuild/docs/",
+        "domains": [
+          "vestigia",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      },
+      {
+        "project_id": "family-court-workbench",
+        "title": "Family Court Workbench (FL-MCP)",
+        "source_root": "/app/docs/family-court",
+        "source_root_relative": "docs/family-court",
+        "canonical_prefix": "family-court-workbench/docs/",
+        "domains": [
+          "workbench",
+          "docs"
+        ],
+        "included_patterns": [
+          "**/*.md"
+        ],
+        "excluded_patterns": [
+          "private/**",
+          "**/to_be_deleted/**",
+          "**/.remember/**",
+          "**/.cnf/**",
+          "**/.codex/**",
+          "**/.agents/**"
+        ],
+        "registration_status": "active",
+        "ingestion_status": "pending-multi-root-cdc",
+        "required": true,
+        "index_kind": "docs",
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "source_exists": true
+      }
+    ],
+    "indexing_triggered": false,
+    "source_files_read": false
+  },
+  "note": "Declared ingestion metadata is not substituted for actual per-source attribution or worker CDC. Empty/held roots are not fabricated as populated."
+}

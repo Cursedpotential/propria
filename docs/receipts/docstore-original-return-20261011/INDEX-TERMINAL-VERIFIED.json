@@ -1,0 +1,77 @@
+{
+  "at": "2026-10-11T18:45:26.389Z",
+  "run": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "sync": "execution_finished",
+    "run_id": "dd4d172e622d4580bb7cf959ca3ecdca",
+    "at": "2026-10-11T18:43:27.121702+00:00",
+    "seconds": 447,
+    "source_scope": "full",
+    "requested_scope": "full",
+    "requested_paths": [],
+    "source_count": 1183,
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "projection_retirement": {
+      "dry_run": false,
+      "held_count": 0,
+      "held_paths": [],
+      "retired_count": 0,
+      "retired_paths": [],
+      "retraction_count": 0
+    },
+    "source_digest_before": "1d4334729c795cf792bc21f9d6bd519133975f8a0da1e342faf59270931dfc14",
+    "source_digest_after": "1d4334729c795cf792bc21f9d6bd519133975f8a0da1e342faf59270931dfc14",
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 225,
+      "failed_documents": [],
+      "methods": {
+        "remote-llm": 225
+      }
+    },
+    "adr_projection": {
+      "count": 100,
+      "indexed_count": 100
+    },
+    "cdc_verified": true,
+    "cdc_attribution": {
+      "expected_documents": 1183,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 1183,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    },
+    "valid_next_actions": [
+      "docstore_run_current",
+      "docstore_run_get",
+      "docstore_run_list"
+    ],
+    "override_supported": false
+  },
+  "pass": true
+}

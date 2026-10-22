@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-18",
+  "document_key": "note:worktree_completion_20261018",
+  "generation": 2,
+  "document_id": "docstore_document:304eedd8ae940467faf4735135bd5f3c246734441812bac7ee04de11e181e2c6",
+  "revision_id": "docstore_revision:304eedd8ae940467faf4735135bd5f3c246734441812bac7ee04de11e181e2c6_2",
+  "raw_sha256": "47800e05c49f7856e38a340f8e20df12351a46feab6bc8e8619b732eef96e10e",
+  "body_exact_readback": true,
+  "governed_capture_saved": true,
+  "governed_head_readback": true,
+  "source_plan_manifest": "EVIDENCE-MANIFEST-REFRESH-1105.json",
+  "source_plan_manifest_sha256": "f637876f7f0a64949a75f9f4991f89b7e4cbaab59356f7d91457322e00edba9e",
+  "prior_receipt": "DELIVERY-RECEIPT-GENERATION-1.json",
+  "concurrent_owner_change_incorporated": true,
+  "indexing_triggered": false,
+  "search_projection_updated": false,
+  "local_files_saved": true,
+  "git_commit": false,
+  "git_push": false,
+  "product_implementation": false,
+  "product_deployment": false,
+  "worktree_registrations_preserved": true
+}

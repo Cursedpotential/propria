@@ -1,0 +1,48 @@
+{
+  "unique_human_tools": 292,
+  "coverage": [
+    {
+      "domain": "n8n",
+      "state": "loaded",
+      "count": 54
+    },
+    {
+      "domain": "docstore",
+      "state": "loaded",
+      "count": 5
+    },
+    {
+      "domain": "storage",
+      "state": "loaded",
+      "count": 28
+    },
+    {
+      "domain": "platform",
+      "state": "loaded",
+      "count": 13
+    },
+    {
+      "domain": "court",
+      "state": "loaded",
+      "count": 31
+    },
+    {
+      "domain": "think",
+      "state": "loaded",
+      "count": 101
+    },
+    {
+      "domain": "search",
+      "state": "loaded",
+      "count": 19
+    },
+    {
+      "domain": "admin",
+      "state": "loaded",
+      "count": 43
+    }
+  ],
+  "family_tools": 31,
+  "coolify_tools": 43,
+  "think_processes": 101
+}

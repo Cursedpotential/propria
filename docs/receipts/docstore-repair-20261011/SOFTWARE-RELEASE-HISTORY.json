@@ -1,0 +1,25 @@
+{
+  "at": "2026-10-11T16:49:40.960Z",
+  "release_branch": "codex/docstore-source-quarantine-20261011",
+  "release_commit": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+  "commits": [
+    {
+      "id": "d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+      "purpose": "preserve originals on their registered mounted source roots"
+    },
+    {
+      "id": "14b5ce21d15de40b6e205e8e932833a9b8ac9841",
+      "purpose": "explicit arrays and sanitized retry feedback"
+    },
+    {
+      "id": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+      "purpose": "busy source operations return409"
+    }
+  ],
+  "shared_checkout_staged_by_this_lane": false,
+  "release_branch_merged_to_main": false,
+  "upstream_release_base": "e1cb96cbd09ddd07df8cad4dc44c843631e44e59",
+  "deployed_same_app": true,
+  "credentials_in_commit": false,
+  "corpus_or_database_in_commit": false
+}

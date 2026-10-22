@@ -1,0 +1,54 @@
+{
+  "kind": "sanitized-read-only-provider-diagnostic",
+  "byline": "Codex GPT-6, 2026-10-11",
+  "host": "100.84.202.29",
+  "container": "docstore-ifghtuybr3ccmwptdqjmh6v0-20261011T135150",
+  "source_path": "docs/adr/0020-multi-domain-knowledge-engine.md",
+  "source_sha256": "5bbeb36b9f6f65c317db1178eaafb47fa572835a677027860dec282c6b0d4b5d",
+  "implementation_sha256": "8337a4e3b2c42c0251821052bbdd71c95d00dfdd7123d7f90d3f06bc826b8e9b",
+  "method": "One call to the current container's knowledge.extract with an in-memory observer returning unmodified HTTP responses. Existing two-attempt budget, existing source and environment. No database connection, source writes or configuration changes.",
+  "attempts": [
+    {
+      "attempt": 1,
+      "http_status": 200,
+      "finish_reason": "stop",
+      "content_type": "str",
+      "content_chars": 1324,
+      "reasoning_field_present": true,
+      "reasoning_field_nonempty": false,
+      "usage": {"prompt_tokens": 778, "completion_tokens": 299, "total_tokens": 1077},
+      "reasoning_tokens": null,
+      "think_markup_in_content": false,
+      "markdown_fence_present": false,
+      "json_parse": "valid",
+      "top_level_type": "dict",
+      "shape": {"summary": "str", "classification": "str", "entities": "list", "statements": "str"},
+      "required_shape_valid": false
+    },
+    {
+      "attempt": 2,
+      "http_status": 200,
+      "finish_reason": "stop",
+      "content_type": "str",
+      "content_chars": 1351,
+      "reasoning_field_present": true,
+      "reasoning_field_nonempty": false,
+      "usage": {"prompt_tokens": 778, "completion_tokens": 326, "total_tokens": 1104},
+      "reasoning_tokens": null,
+      "think_markup_in_content": false,
+      "markdown_fence_present": false,
+      "json_parse": "valid",
+      "top_level_type": "dict",
+      "shape": {"summary": "str", "classification": "str", "entities": "list", "statements": "list"},
+      "required_shape_valid": true
+    }
+  ],
+  "extract_result": "accepted on existing second attempt",
+  "finding": "Intermittent scalar-statements response shape reproduced on first attempt. No truncation or reasoning-budget exhaustion observed in this diagnostic.",
+  "limitation": "The original five double-failures were not reproduced or individually classified. This receipt establishes the observed defect on one selected source only; it is not indexing or CDC acceptance.",
+  "official_references": [
+    "https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-nemotron-3.5-lightning.html",
+    "https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3-5-lightning-30b-a3b-infer"
+  ],
+  "privacy": "No credentials, source bodies, rejected output or full model outputs retained."
+}

@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-11T17:14:34.881Z",
+  "reviewer": "repair_code_review independent read-only strong pass",
+  "result": "PASS",
+  "checks": {
+    "actual_saved_portable_five_body_hashes_and_bytes": true,
+    "exact_documented_index_fold_against_raw_originals": true,
+    "actual_local_flag5_every_submitted_field_matches": true,
+    "governed_revision": 5,
+    "change_hash": "62fe6e72bf9dbbcfbc3d023fe951543631adfc107596356e517419fc91bd1f3d",
+    "current_guidance19_rehashed": true,
+    "backup_originals19_rehashed": true,
+    "drift": 0,
+    "steering_body_enrichment_search_rank1": true,
+    "terminal_fresh_CDC_predicate_pass": true,
+    "health_pending": 0,
+    "migration_history_preservation_and_owner_boundary": true
+  },
+  "unresolved_blockers": [],
+  "limits": "As-of trial-service proof; original-host migration acceptance remains owning chat responsibility; no claim of full repository suite or universal continuous projection.",
+  "context_files": "stopped"
+}

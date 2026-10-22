@@ -1,0 +1,101 @@
+{
+  "at": "2026-10-11T18:15:15.868Z",
+  "runtimes": [
+    {
+      "lane": "original",
+      "host": "100.91.190.107",
+      "resource": "ywo2qvc5catoa79zgdur5o2j",
+      "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261011T181158",
+      "image": "sha256:5ade137d5cb3eaec49270560017741595fddce07b373cbd94bac206b760ded32",
+      "health": "healthy",
+      "endpoints": {
+        "DOCSTORE_API_URL": "http://100.91.190.107:8072",
+        "DOCSTORE_MCP_URL": "https://ovh-files.tilapia-skilift.ts.net:8444/mcp",
+        "SURREAL_DOCS_URL": "ws://100.91.190.107:8472/rpc"
+      },
+      "hashes": {
+        "scripts/docstore/source_sync.py": "18326b560212b0ec4616b19b1a3ee98231e06bf3be88b14991e434253d0e2fcb",
+        "plugins/docstore/control/release_tools.py": "1b8f526dc0f7ca02cb5abb54006c956d0ba60cccb1718abf99a490b3e6ff6809",
+        "scripts/docstore/knowledge.py": "e1f8a336d01293d904b14d00dd455606ea490c6aad9ec2829e26d3d6369421d0",
+        "scripts/docstore/release_api.py": "a95c7c8fe363068cbc73009e5a96eab8c3bd0857e9fc05960477fef99ed9f442",
+        "scripts/docstore/source_preservation.py": "aef839aaf02707cffa5fd057d408b9d3069b513b6cce5d5b692721f783100dd2",
+        "scripts/docstore/adr.py": "690c322ce8ad0f6c08e25c0d3df65149f3d1b7400d893b559e5c602bd34341d9"
+      },
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/docstore-extras",
+          "destination": "/extras",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/volumes/docstore-sources",
+          "destination": "/app/docs",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/docstore-quarantine",
+          "destination": "/app/to_be_deleted",
+          "rw": true
+        },
+        {
+          "source": "/data/propria/releases/docstore-0.9.0/control-state",
+          "destination": "/data/control",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/docstore-worker",
+          "destination": "/data/state",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "lane": "trial",
+      "host": "100.84.202.29",
+      "resource": "ifghtuybr3ccmwptdqjmh6v0",
+      "container": "docstore-ifghtuybr3ccmwptdqjmh6v0-20261011T181350",
+      "image": "sha256:8203b6da3f94aa89c2032d7bec66cc83ccc9a6ee0ef71ef6e0657798a670db71",
+      "health": "healthy",
+      "endpoints": {
+        "DOCSTORE_API_URL": "http://127.0.0.1:8000",
+        "DOCSTORE_MCP_URL": "https://ovh-trial-data.tilapia-skilift.ts.net:8444/mcp",
+        "SURREAL_DOCS_URL": "ws://100.108.135.88:8472/rpc"
+      },
+      "hashes": {
+        "scripts/docstore/source_sync.py": "18326b560212b0ec4616b19b1a3ee98231e06bf3be88b14991e434253d0e2fcb",
+        "plugins/docstore/control/release_tools.py": "1b8f526dc0f7ca02cb5abb54006c956d0ba60cccb1718abf99a490b3e6ff6809",
+        "scripts/docstore/knowledge.py": "e1f8a336d01293d904b14d00dd455606ea490c6aad9ec2829e26d3d6369421d0",
+        "scripts/docstore/release_api.py": "a95c7c8fe363068cbc73009e5a96eab8c3bd0857e9fc05960477fef99ed9f442",
+        "scripts/docstore/source_preservation.py": "aef839aaf02707cffa5fd057d408b9d3069b513b6cce5d5b692721f783100dd2",
+        "scripts/docstore/adr.py": "690c322ce8ad0f6c08e25c0d3df65149f3d1b7400d893b559e5c602bd34341d9"
+      },
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/docstore-extras",
+          "destination": "/extras",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/volumes/docstore-sources",
+          "destination": "/app/docs",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/docstore-quarantine",
+          "destination": "/app/to_be_deleted",
+          "rw": true
+        },
+        {
+          "source": "/data/propria/releases/docstore-0.9.0/control-state",
+          "destination": "/data/control",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/docstore-worker",
+          "destination": "/data/state",
+          "rw": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "oauth_issuers_verified": 9,
+  "registration_survived_deployment": true,
+  "live_skill_search_verified": true,
+  "source_catalog_components": 230,
+  "authenticated_private_asset_hash_verified": true,
+  "family_platform_presentation_separate": true,
+  "coolify_public_read_verified": true,
+  "private_assets_require_authentication": true,
+  "family_resources": 243,
+  "mobile_store": "connected"
+}

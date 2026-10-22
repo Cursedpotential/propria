@@ -1,0 +1,26 @@
+{
+  "at": "2026-10-11T14:06:13.994Z",
+  "checks": [
+    {
+      "id": "document:propria_docs_planning_custody_analysis_20261007_sources_system_design_md",
+      "source_path": "propria/docs/planning/custody-analysis-20261007/sources/system-design.md",
+      "status": "unverified",
+      "source_sha256": "9b821f7dd616ac19205d89ea7fdf82c4cb5f109b609b4b6cf83425e04dd01197",
+      "index_body_equals_preserved_mirror_payload": true,
+      "local_manifest_hash_matches": true,
+      "mirror_direct_read_after_run_pending": true
+    },
+    {
+      "id": "document:propria_docs_planning_custody_analysis_20261007_sources_decision_register_md",
+      "source_path": "propria/docs/planning/custody-analysis-20261007/sources/decision-register.md",
+      "status": "unverified",
+      "source_sha256": "10cccf08ea4aa5c87f7647410363bd086cb4cd54952f89b47065bc166d0756fb",
+      "index_body_equals_preserved_mirror_payload": true,
+      "local_manifest_hash_matches": true,
+      "mirror_direct_read_after_run_pending": true
+    }
+  ],
+  "scope": "Original retained design source docs only; no custody-analysis application acceptance",
+  "full_attribution": "1170 expected/observed, no hash mismatch",
+  "context_files": "stopped"
+}

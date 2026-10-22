@@ -1,0 +1,166 @@
+{
+  "format": "compact-columns-v1",
+  "data": {
+    "retrieval": {
+      "indexer": "CocoIndex",
+      "query_embedding": "NVIDIA NIM",
+      "vector_store": "SurrealDB",
+      "namespace": "probata",
+      "database": "docs",
+      "ranking": "BM25+KNN RRF",
+      "duckdb_role": "result presentation/filtering only",
+      "secondary_vector_store": null
+    },
+    "critical_context": {
+      "active_in_domain": 0,
+      "relevant_shown": 0,
+      "flags": [],
+      "read_all": "docstore_flags(domain=...) lists every active critical flag in full",
+      "status": "active"
+    },
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "query": "Authorized Docstore repair final-source delivery d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+    "kind": "doc",
+    "results": {
+      "columns": [
+        "rank",
+        "score",
+        "title",
+        "type",
+        "status",
+        "path",
+        "via",
+        "snippet",
+        "id",
+        "provenance"
+      ],
+      "rows": [
+        [
+          1,
+          0.997,
+          "Propria documentation and agent handoff reconciliation — 2026-10-11",
+          "reference",
+          "unverified",
+          "propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+          "kw",
+          "## Authorized Docstore repair and final-source delivery The owner requested repair of source-apply HTTP 500 and portable authentication, delivery of five final documents, and independent indexing, CDC and local readback checks. The portal owner acknowledged this lane's Docstore ownership and deferred host/service migration until its receipt. Context_Files remains stopped. The exact HTTP 500 was Linux EXDEV at source_sync's attempt to rename a source from /app/docs into the separately mounted /app/to_be_deleted. New files had bypassed that backup path, explaining the initial partial apply. Reviewed commit d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4, based directly on deployed e1cb96cb, preserves replaced originals inside each registered source directory's own to_be_deleted/<generation>/<project>/<relative-path>. It checks symlinks, containment, directory types and device/mount identity before batch writes; hashes and original/backup locators accompany the receipt. Source sync and the ADR materializer share this helper. Historical quarantines and all seven source identities are retained.",
+          "document:propria_docs_documentation_reconciliation_2026_10_11_md",
+          {
+            "source": "docstore",
+            "record_id": "document:propria_docs_documentation_reconciliation_2026_10_11_md",
+            "path": "propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md"
+          }
+        ],
+        [
+          2,
+          0.333,
+          "Documentation reconciliation change ledger — 2026-10-11",
+          "reference",
+          "unverified",
+          "propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+          "kw+vec",
+          "| Owned paths / operation | Sole writer | State | |---|---|---| | Docstore source preservation, source_sync, ADR sibling and direct tests in isolated docstore-source-repair-20261011 worktree | source_quarantine_fix; parent integrates/releases | Reviewed and committed as d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4; parent owns supported deployment | | Portable client auth/config investigation in docstore-auth-repair-20261011; canonical plugin only by later explicit assignment | auth_failure_trace read-only; parent owns any config operation | Supported portable client authenticated using existing User token in bounded child process; no credential values recorded | | Five local final documents, ledger/report continuation and receipts; mirror apply/index/CDC | Documentation lead | Serialized delivery and exact readback | | Portal/service migration and original/trial routing | Existing source-placement/portal chat | Coordinating; Docstore cutover not dispatched here | All source writes preserve original bytes. Replacing a document is not evidence promotion. No retractions are requested for this delivery.",
+          "document:propria_docs_documentation_reconciliation_ledger_2026_10_11_md",
+          {
+            "source": "docstore",
+            "record_id": "document:propria_docs_documentation_reconciliation_ledger_2026_10_11_md",
+            "path": "propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md"
+          }
+        ],
+        [
+          3,
+          0.003,
+          "Custody-analysis delivery handoff",
+          "handoff",
+          "unverified",
+          "propria/docs/planning/custody-analysis-20261007/ORCHESTRATOR-EXECUTION-HANDOFF.md",
+          "kw+vec",
+          "- Investigate alleged gaslighting/deception through source-linked sequences and contradictions with contrary, qualifying, positive and missing context. Contradiction does not automatically establish intent, diagnosis or a legal conclusion. - Originals/custody/formal promotion authority stay with their existing systems. Findings are analytical. Only actual human per-item approval and verified external workflow receipts can establish formal completion. - Use existing authorized data now; smallest isolated boundary tests only. Do not insert fixtures into live case records. Attribute every addition to a generation/run and make withdrawal/invalidation and service rollback reviewable. - Every new tool/API/Activity/workflow needs first-sentence docstrings plus inputs, outputs, side effects, when-to-use. Catalogs generated from those docstrings. - Prefer Smart Explore structure, CCC semantic code, Super Index corpus, catalog source/version inventory, Docstore docs/decisions, memsearch history, Search plugin selected recall/conflicts. Bound outputs and record coverage/freshness/errors. Repair broken tools instead of accepting them as permanent blockers.",
+          "document:propria_docs_planning_custody_analysis_20261007_orchestrator_execution_handoff_md",
+          {
+            "source": "docstore",
+            "record_id": "document:propria_docs_planning_custody_analysis_20261007_orchestrator_execution_handoff_md",
+            "path": "propria/docs/planning/custody-analysis-20261007/ORCHESTRATOR-EXECUTION-HANDOFF.md"
+          }
+        ],
+        [
+          4,
+          0.002,
+          "Owner-source contract reconciliation — intake, context, search, and repair",
+          "review",
+          "unverified",
+          "reviews/2026-09-13-owner-source-contract-reconciliation.md",
+          "kw+vec",
+          "| `SurrealDB as a Governed Document Store and Agent Memory Layer.md` | `2298A39472D9F036F65AB4816B991CA2E107AE91C28E89589C8E932BC406B59B` | Governed Docstore and forced-retrieval research | | `xplorer-copilot-buildkit.zip` | `B10358E6EA3684E9D5B24D0C0BD3D33D4FB2CC108E4DF89FA09C74B1B6A34EBE` | Xplorer agent/copilot surface build kit | | `surreal-docstore.zip` | `9B71FF53115FDD5D1ED8B721929DC14511DECC63A7EEC4F06EE3CEAE22014892` | Original Docstore plugin/agent/schema build kit | | `repair_tool_kit_buildkit_v2.zip` | `F2A32904D98697ECA6B6A5DEB31D1B1BD388C5D84CC33F2871B759F3D7BD4D9A` | Original extraction and repair build kit | | `Merged_Output-20260908T233006Z-1-001.zip` | `9006009A45AACB5F06CE6C3E871B18806D64A5BD3E763269643688E9287F88FC` | Claude-produced entity/timeline/narrative graph-extraction sample and schema-coverage probe | | `md.md` | `8EF6CD0CECB3C0837A321FEB0BDF2D8C0C13982BD86EE7F659EECC859B1917D4` | Forensic-software-editor research input |",
+          "document:docs_reviews_2026_09_13_owner_source_contract_reconciliation_md",
+          {
+            "source": "docstore",
+            "record_id": "document:docs_reviews_2026_09_13_owner_source_contract_reconciliation_md",
+            "path": "reviews/2026-09-13-owner-source-contract-reconciliation.md"
+          }
+        ],
+        [
+          10,
+          0,
+          "Compact summaries — 2026-09-14",
+          "handoff",
+          "unverified",
+          "COMPACT-SUMMARY-2026-09-14.md",
+          "kw+vec",
+          "4. Errors and fixes: - My advo_register.py bypassed CocoIndex → owner: \"I don't see cocoindex in your code\" → discarded; pipeline path adopted. - Hand-registering my decision doc caused the first UNIQUE-hash failure → retracted; rule memorized. - Bounded error message hid DB text → print tail too. - NIM 503 image path → data-URI regex + embed guard. Slow \"embedding\" was this stall (litellm infinite retries). - Slug truncation collision → digest suffix. Emoji filename surrogate pair → fold path/title. Verifier fnmatch/CRLF/status defects → mirror flow, identity by id==slug. - Watch-path pushes cancelled runs (358a21d2) → push before runs, not during. - Hash-check miss: `read_text()` LF-normalized CRLF files → use bytes decode; six more collisions found and retracted. - cp1252 files → `decode_markdown`. ftfy re-introduced emoji → fold after normalize. Empty files share sha256('') → skip. - Stale overlay/junk rows (31) → retired via verifier retirement path.",
+          "document:docs_compact_summary_2026_09_14_md",
+          {
+            "source": "docstore",
+            "record_id": "document:docs_compact_summary_2026_09_14_md",
+            "path": "COMPACT-SUMMARY-2026-09-14.md"
+          }
+        ]
+      ],
+      "row_count": 5
+    },
+    "stats": {
+      "ms": 2723,
+      "search_ms": 2361,
+      "kw_docs": 83,
+      "vec_docs": 44,
+      "reranked": true,
+      "keyword_query": "Authorized Docstore repair final-source delivery d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+      "kw_mode": "any-term",
+      "rerank_note": null,
+      "reranker": "nim rerank-vl-1b-v2",
+      "packing": {
+        "engine": "duckdb",
+        "input_rows": 25,
+        "returned_rows": 5,
+        "omitted_rows": 20,
+        "context_bytes": 7874,
+        "budget_bytes": 8000,
+        "estimated_tokens": 1969,
+        "token_estimate_only": true
+      }
+    }
+  },
+  "omissions": [],
+  "rows_dropped": 0,
+  "instruction": "Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents."
+}

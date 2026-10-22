@@ -1,0 +1,85 @@
+{
+  "verified_at_utc": "2026-10-18T16:51:28Z",
+  "gateway_commit": "df08d3723",
+  "vip": [
+    {
+      "domain": "court",
+      "tools_listed": 36
+    },
+    {
+      "domain": "docstore",
+      "tools_listed": 64
+    },
+    {
+      "domain": "search",
+      "tools_listed": 24
+    },
+    {
+      "domain": "admin",
+      "tools_listed": 5
+    },
+    {
+      "domain": "n8n",
+      "tools_listed": 5
+    }
+  ],
+  "docstore_named_operations": 58,
+  "docstore_expanded_schema_parity": 54,
+  "named_docstore_reads_passed": 2,
+  "unapproved_named_write_denied": 409,
+  "portable_generated_frontmatter_verified": true,
+  "managed_apps_in_metadata": 54,
+  "existing_family_app": {
+    "native_tools": 31,
+    "resources": 243,
+    "prompts": 2,
+    "dashboard_read": true,
+    "store_connected": true,
+    "application_restructured": false
+  },
+  "human_unique_tools": 346,
+  "domain_coverage": [
+    {
+      "domain": "n8n",
+      "state": "loaded",
+      "count": 54
+    },
+    {
+      "domain": "docstore",
+      "state": "loaded",
+      "count": 59
+    },
+    {
+      "domain": "storage",
+      "state": "loaded",
+      "count": 28
+    },
+    {
+      "domain": "platform",
+      "state": "loaded",
+      "count": 13
+    },
+    {
+      "domain": "court",
+      "state": "loaded",
+      "count": 31
+    },
+    {
+      "domain": "think",
+      "state": "loaded",
+      "count": 101
+    },
+    {
+      "domain": "search",
+      "state": "loaded",
+      "count": 19
+    },
+    {
+      "domain": "admin",
+      "state": "loaded",
+      "count": 43
+    }
+  ],
+  "legacy_tool_count": 1,
+  "fresh_client_catalog_refresh_verified": false
+}

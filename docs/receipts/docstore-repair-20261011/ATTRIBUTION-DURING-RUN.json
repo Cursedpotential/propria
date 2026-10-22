@@ -1,0 +1,37 @@
+{
+  "app": "ProbataDocStore",
+  "environment": "probata-docstore",
+  "index_kind": "docs",
+  "contract": "propria-docstore-operations/v1",
+  "allowed_source_roots": [
+    "docs",
+    "docs/probata",
+    "docs/consignatio",
+    "docs/consignatio-intake",
+    "docs/advocatio",
+    "docs/vestigia",
+    "docs/family-court"
+  ],
+  "allowed_file_classes": [
+    "markdown"
+  ],
+  "rejected_file_classes": [
+    "source_code",
+    "configuration",
+    "test"
+  ],
+  "source_digest": "f7fa7c563823d71aedde82c8bc18f1514a008da8b2e5a15ed7474acff0382ddc",
+  "source_count": 1170,
+  "cdc_verified": true,
+  "cdc_attribution": {
+    "status": "verified",
+    "expected_documents": 1170,
+    "observed_documents": 1170,
+    "missing_count": 0,
+    "unexpected_count": 0,
+    "hash_mismatch_count": 0,
+    "missing_sample": [],
+    "unexpected_sample": [],
+    "hash_mismatch_sample": []
+  }
+}

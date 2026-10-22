@@ -1,0 +1,67 @@
+{
+  "at": "2026-10-11T17:13:50.660Z",
+  "parent": "documentation reconciliation lead",
+  "context_files": "stopped",
+  "ownership": "Parent exclusively wrote source_apply/index/governedfinding/receipts; worker software edits isolated; owning chats retained runtime/migration/CaseVault scope",
+  "completed": [
+    "19guidanceedits with originalbackups and0concurrentdrift",
+    "5frozenfinaldocs source/index/enrichment/localreadback verified",
+    "5replacedserveroriginals preserved with livehashproof",
+    "HTTP500 sourcepreservation fixed code deployed",
+    "canonicalportableclient authenticated viaexistingUsertoken childenv UTF8",
+    "strictsemanticshape retry repaired and pending0",
+    "actualworkerbusy409 verified",
+    "CDCterminal andfresh1171/1171exact attribution verified",
+    "allowedownersteering delivered; privatebody excluded",
+    "governedfindingrevision5 exactportablelocalreadback"
+  ],
+  "software": {
+    "branch": "codex/docstore-source-quarantine-20261011",
+    "pin": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+    "deployed": true,
+    "merged_main": false,
+    "unique_tests_passed": 216,
+    "scope": "Focused integrated suite, not whole-repository test suite"
+  },
+  "final_documents": [
+    {
+      "path": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a"
+    },
+    {
+      "path": "docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0"
+    },
+    {
+      "path": "docs/decisions/2026-09-26-monorepo-import.md",
+      "sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57"
+    },
+    {
+      "path": "modules/Probata/probata/docs/PROJECT_CANON.md",
+      "sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/HANDOFFS.md",
+      "sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683"
+    }
+  ],
+  "source_delivery": {
+    "first": "SOURCE-PLAN-APPLY.json",
+    "followup": "FOLLOWUP-SOURCE-APPLY.json",
+    "retractions": 0
+  },
+  "acceptance": "ACCEPTANCE.json",
+  "proof": "FOLLOWUP-TERMINAL-VERIFIED.json",
+  "client_readback": "FINAL-PORTABLE-FIVE-READBACK.json",
+  "governance": "GOVERNED-FINDING-REVISION-5.json",
+  "migration": "ORIGINAL-HOST-MIGRATION-HANDOFF.md",
+  "owner_ack": "MIGRATION-OWNER-ACKNOWLEDGEMENT.json",
+  "remaining": [
+    "Original-host migration and gateway routing remain with source-placement owner; this acceptance is verified on trial service.",
+    "Release branch codex/docstore-source-quarantine-20261011 pushed/deployed at5b45d125; deliberately not merged into dirty shared main.",
+    "Reconciliation document/guidance edits and operational receipts remain local unstaged.",
+    "Six declared registry ingestion labels remain pending despite verified seven-root source coverage.",
+    "Continuous unattended updater and universal automatic database-to-Windows projections not established.",
+    "Custody real-source acceptance, Workbench source-to-reader/search and Case Vault recovery remain separate active owner lanes."
+  ]
+}

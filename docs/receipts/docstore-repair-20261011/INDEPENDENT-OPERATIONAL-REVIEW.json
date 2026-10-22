@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-11T14:12:11.482Z",
+  "reviewer": "repair_code_review, read-only strong model",
+  "result": "PASS",
+  "scope": [
+    "Exact five-source delta and zero retractions",
+    "Original backup hashes against captured live output",
+    "Committed/deployed software identity and old-pin failed acceptance",
+    "Portable/indexed bodies independently verified using source _fold_non_bmp",
+    "Literal lifecycle status and governed revision3 readback",
+    "Frozen local file hashes and sizes",
+    "Attribution kept separate from pending terminal enrichment/CDC"
+  ],
+  "remaining": [
+    "Worker terminal result",
+    "Direct custody-original mirror readback after worker lock"
+  ],
+  "network_calls": false,
+  "edits": false
+}

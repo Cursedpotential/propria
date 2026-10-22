@@ -1,0 +1,713 @@
+{
+  "as_of": "2026-10-11T12:26:59.899Z",
+  "scope": "19 existing documentation/guidance files plus two new reports; read-only validation; no application tests rerun",
+  "originals_preserved": true,
+  "existing_files": 19,
+  "new_local_references": [
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\AGENTS.md",
+      "target": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\AGENTS.md",
+      "target": "docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\README.md",
+      "target": "AGENTS.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\AGENTS.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\README.md",
+      "target": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\AGENTS.md",
+      "target": "../../SYSTEM-BOUNDARIES.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\SYSTEM-BOUNDARIES.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\AGENT_MEMORY.md",
+      "target": "../../SYSTEM-BOUNDARIES.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\SYSTEM-BOUNDARIES.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\AGENTS.md",
+      "target": "../../../SYSTEM-BOUNDARIES.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\SYSTEM-BOUNDARIES.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\AGENT_MEMORY.md",
+      "target": "../../../SYSTEM-BOUNDARIES.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\SYSTEM-BOUNDARIES.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\README.md",
+      "target": "../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\PROJECT_CANON.md",
+      "target": "../../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\PROJECT_CANON.md",
+      "target": "adr/0056-surrealdb-governed-analytical-and-walk-memory-surface.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\adr\\0056-surrealdb-governed-analytical-and-walk-memory-surface.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\handoffs\\HANDOFFS.md",
+      "target": "../../../../../docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\handoffs\\HANDOFFS.md",
+      "target": "../../../../../docs/planning/custody-analysis-20261007/ORCHESTRATOR-EXECUTION-HANDOFF.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\custody-analysis-20261007\\ORCHESTRATOR-EXECUTION-HANDOFF.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "planning/custody-analysis-20261007/INDEX.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\custody-analysis-20261007\\INDEX.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/README.md",
+      "absolute": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/README.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/case-vault-organizer/references/taxonomy.md",
+      "absolute": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/case-vault-organizer/references/taxonomy.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/case-vault-organizer/references/best-copy-and-recovery-history.md",
+      "absolute": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/case-vault-organization-package-v1.2.2/case-vault-organizer/references/best-copy-and-recovery-history.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/catalog-pointer-repair-2026-10-11/REPAIR-REPORT.md",
+      "absolute": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an/outputs/catalog-pointer-repair-2026-10-11/REPAIR-REPORT.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/GAP-REGISTER.json",
+      "absolute": "E:/AI_Workspace/2026-10-11/referenced-chatgpt-conversation-this-is-an-2/outputs/probata-remediation-plan/GAP-REGISTER.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "planning/probata-remediation-01a1293c-20261011/G17-AI-WORK-PRODUCT-ADOPTION.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\probata-remediation-01a1293c-20261011\\G17-AI-WORK-PRODUCT-ADOPTION.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "planning/probata-remediation-01a1293c-20261011/G17-WORKING-MATERIAL-STRATEGY-MOBILE.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\probata-remediation-01a1293c-20261011\\G17-WORKING-MATERIAL-STRATEGY-MOBILE.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "../_worktrees/probata-placement-g01-g07-20261011/modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-11-ordinary-source-placement-development.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\probata-placement-g01-g07-20261011\\modules\\Probata\\probata\\docs\\handoffs\\HANDOFF-2026-10-11-ordinary-source-placement-development.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "planning/custody-analysis-20261007/ORCHESTRATOR-EXECUTION-HANDOFF.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\custody-analysis-20261007\\ORCHESTRATOR-EXECUTION-HANDOFF.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "planning/custody-analysis-20261007/INDEX.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\custody-analysis-20261007\\INDEX.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "../modules/vestigia-geodata_processor/vestigia/docs/plans/2026-10-02-continuation-plan.md",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\modules\\vestigia-geodata_processor\\vestigia\\docs\\plans\\2026-10-02-continuation-plan.md",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/SOURCE-DELIVERY-READBACK.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\SOURCE-DELIVERY-READBACK.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/GOVERNED-FINDING-REVISION-2.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\GOVERNED-FINDING-REVISION-2.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/FINAL-VERIFICATION.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\FINAL-VERIFICATION.json",
+      "exists": false,
+      "verification_receipt_pending": true
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/CONCURRENT-CHAT-RECHECK.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\CONCURRENT-CHAT-RECHECK.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/FINAL-VERIFICATION.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\FINAL-VERIFICATION.json",
+      "exists": false,
+      "verification_receipt_pending": true
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/SOURCE-DELIVERY-READBACK.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\SOURCE-DELIVERY-READBACK.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/GOVERNED-FINDING-REVISION-2.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\GOVERNED-FINDING-REVISION-2.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    },
+    {
+      "file": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "target": "receipts/documentation-reconciliation-20261011/CONCURRENT-CHAT-RECHECK.json",
+      "absolute": "E:\\AI_Workspace\\Projects\\Propria\\docs\\receipts\\documentation-reconciliation-20261011\\CONCURRENT-CHAT-RECHECK.json",
+      "exists": true,
+      "verification_receipt_pending": false
+    }
+  ],
+  "broken_new_references": [],
+  "introduced_control_characters": [],
+  "new_document_trailing_whitespace": [],
+  "manifest_json_valid": true,
+  "manifest_targets": [
+    {
+      "id": "consignatio",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "probata",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "family-court-workbench",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\FL-MCP",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "design-contract",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\design-contract",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "intake-desktop-fork",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\xplorer-copilot-buildkit\\xplorer-copilot",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "xplorer-copilot-buildkit",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\xplorer-copilot-buildkit\\xplorer-copilot-buildkit",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "advocatio-legal-workbench",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Legal-desktop",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "probata-custom-modules",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\modules\\custom",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "sbv",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\modules\\forks\\sbv",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "timesketch",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\modules\\forks\\timesketch",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "vestigia",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\vestigia-geodata_processor",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "traceiq-rebuild",
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\vestigia-geodata_processor\\vestigia",
+      "exists": true,
+      "declared_root": "E:/AI_Workspace/Projects/Propria",
+      "git": {
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "exit_code": 0,
+        "stdout": "E:/AI_Workspace/Projects/Propria\n",
+        "stderr": ""
+      }
+    }
+  ],
+  "git_checks": [
+    {
+      "args": [
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "stdout": "d151c2348f3b9d2fe95edd77a868ce7c0b1595a5\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "status",
+        "--short"
+      ],
+      "exit_code": 0,
+      "stdout": " M AGENTS.md\n M AGENT_MEMORY.md\n M README.md\n M docs/decisions/2026-09-26-monorepo-import.md\n M docs/monorepo-migration-manifest.json\n M modules/Consignatio/AGENTS.md\n M modules/Consignatio/AGENT_MEMORY.md\n M modules/Consignatio/Intake/AGENTS.md\n M modules/Consignatio/Intake/AGENT_MEMORY.md\n M modules/Consignatio/casebible/tools/bucket_objects_load.py\n D modules/Consignatio/casebible/tools/d_preservation_followthrough_20261006.py\n D modules/Consignatio/casebible/tools/d_preservation_transfer_20261006.py\n M modules/Consignatio/casebible/tools/generate_wiki_inventory.py\n M modules/Consignatio/casebible/tools/lake_publish_20261004.sh\n M modules/Consignatio/docs/CASE-BIBLE-CATALOG-GUIDE.md\n M modules/Consignatio/docs/COMPLETED-TODO.md\n M modules/Consignatio/docs/LOG.md\n M modules/Consignatio/docs/URGENT-TODO.md\n M modules/Consignatio/docs/wiki/INDEX.md\n M modules/Consignatio/docs/wiki/assets/human-commands.csv\n M modules/Consignatio/docs/wiki/assets/tool-inventory.json\n M modules/Consignatio/docs/wiki/catalog-guide.md\n M modules/Consignatio/docs/wiki/plugin-inventory.md\n M modules/Legal-desktop/AGENTS.md\n M modules/Legal-desktop/AGENT_MEMORY.md\n M modules/Probata/probata/AGENTS.md\n M modules/Probata/probata/AGENT_MEMORY.md\n M modules/Probata/probata/README.md\n D modules/Probata/probata/deploy/docker/family-court-console/src/mcp-app/src/generated-widgets.ts\n M modules/Probata/probata/deploy/docker/family-court-console/src/mcp-app/src/store.ts\n M modules/Probata/probata/deploy/docker/family-court-console/src/mcp-app/tests/store.test.mjs\n M modules/Probata/probata/deploy/portal.yaml\n M modules/Probata/probata/deploy/portal/shared/custom.js\n M modules/Probata/probata/deploy/portal/tailnet/services.yaml\n M modules/Probata/probata/docs/PROJECT_CANON.md\n M modules/Probata/probata/docs/handoffs/HANDOFFS.md\n M modules/Probata/probata/scripts/docstore/flow_docs.py\n M modules/Probata/probata/scripts/docstore/nim_input.py\n M modules/Probata/probata/scripts/docstore/recall.py\n M modules/Probata/probata/scripts/docstore/schema/096_revision_history.surql\n M modules/Probata/probata/scripts/docstore/upgrade.py\n D modules/vestigia-geodata_processor/vestigia/.serena/.gitignore\n D modules/vestigia-geodata_processor/vestigia/.serena/project.yml\n?? .anchor/\n?? .codex/\n?? docs/2026-10-02-Propria-current-state.md\n?? docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md\n?? docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md\n?? docs/planning/\n?? docs/receipts/documentation-reconciliation-20261011/\n?? modules/Consignatio/casebible/tools/ai_context_package_catalog_api.sql\n?? modules/Consignatio/casebible/tools/catalog_metadata_sql_temporal_20261006.py\n?? modules/Consignatio/casebible/tools/catalog_pointer_repair_20261011.py\n?? modules/Consignatio/casebible/tools/catalog_pointer_repair_aliases_20261011.sql\n?? modules/Consignatio/casebible/tools/catalog_pointer_repair_readback_20261011.sql\n?? modules/Consignatio/casebible/tools/catalog_pointer_repair_temporal_20261011.go\n?? modules/Consignatio/casebible/tools/catalog_pointer_repair_views_20261011.sql\n?? modules/Consignatio/casebible/tools/catalog_registry_classify_20261006.py\n?? modules/Consignatio/casebible/tools/catalog_registry_classify_20261006.sql\n?? modules/Consignatio/casebible/tools/catalog_registry_classify_20261006_final.sql\n?? modules/Consignatio/casebible/tools/catalog_registry_classify_20261006_followup.sql\n?? modules/Consignatio/casebible/tools/catalog_registry_classify_20261006_receipt.json\n?? modules/Consignatio/casebible/tools/catalog_trial_recovery_20261008.py\n?? modules/Consignatio/casebible/tools/d_drive_hash_compare_20261006.sql\n?? modules/Consignatio/casebible/tools/d_drive_hash_compare_20261006_readback.sql\n?? modules/Consignatio/casebible/tools/d_drive_vs_b2_20261002.sql\n?? modules/Consignatio/casebible/tools/damaged_file_report_20261007.py\n?? modules/Consignatio/casebible/tools/inventory-test-artifacts/\n?? modules/Consignatio/casebible/tools/inventory_refresh_20261006.compose.yaml\n?? modules/Consignatio/casebible/tools/inventory_refresh_20261006.py\n?? modules/Consignatio/casebible/tools/inventory_registry_refresh_v1.sql\n?? modules/Consignatio/casebible/tools/lake_publish_refresh_v1.sql\n?? modules/Consignatio/casebible/tools/quarantine_catalog_reconcile_20261006.py\n?? modules/Consignatio/casebible/tools/r2_hash_driver_20261002.py\n?? modules/Consignatio/casebible/tools/r2_hashledger_bulk_20261007.py\n?? modules/Consignatio/casebible/tools/r2_preservation_reconcile_20261006.py\n?? modules/Consignatio/casebible/tools/r2_retirement_discovery_20261007.sql\n?? modules/Consignatio/casebible/tools/r2_retirement_summarize_20261007.py\n?? modules/Consignatio/casebible/tools/recovery_browser_20261007.py\n?? modules/Consignatio/casebible/tools/recovery_progress_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_archive_alias_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_archive_filter_threads_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_archive_members_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_archive_runtime_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_archive_video_diagnostic_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_assess_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_assess_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_audit_20261005.py\n?? modules/Consignatio/casebible/tools/restoration_audit_temporal_20261005.go\n?? modules/Consignatio/casebible/tools/restoration_b2_history_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_binary_repair_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_binary_repair_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_compression_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_compression_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_d_zero_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_d_zero_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_d_zero_temporal_20261006_test.go\n?? modules/Consignatio/casebible/tools/restoration_f_zero_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_f_zero_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_f_zero_temporal_20261006_test.go\n?? modules/Consignatio/casebible/tools/restoration_followup_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_followup_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_takeout_fullhash_20261007.py\n?? modules/Consignatio/casebible/tools/restoration_zero_catalog_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_zero_catalog_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_zero_repair_20261006.py\n?? modules/Consignatio/casebible/tools/restoration_zero_repair_temporal_20261006.go\n?? modules/Consignatio/casebible/tools/restoration_zero_repair_temporal_20261007.py\n?? modules/Consignatio/casebible/tools/takeout_backlog_worker.py\n?? modules/Consignatio/casebible/tools/takeout_bundle_restore.py\n?? modules/Consignatio/casebible/tools/test_catalog_registry_classify_20261006.py\n?? modules/Consignatio/casebible/tools/test_d_preservation_whole_d_20261007.py\n?? modules/Consignatio/casebible/tools/test_generate_wiki_inventory.py\n?? modules/Consignatio/casebible/tools/test_inventory_publication_20261006.py\n?? modules/Consignatio/casebible/tools/test_inventory_refresh_20261006.py\n?? modules/Consignatio/casebible/tools/test_quarantine_catalog_reconcile_20261006.py\n?? modules/Consignatio/casebible/tools/test_r2_hashledger_bulk_20261007.py\n?? modules/Consignatio/casebible/tools/test_r2_preservation_reconcile_20261006.py\n?? modules/Consignatio/casebible/tools/test_restoration_archive_members_20261007.py\n?? modules/Consignatio/casebible/tools/test_restoration_binary_repair_20261006.py\n?? modules/Consignatio/casebible/tools/test_restoration_catalog_history_20261007.py\n?? modules/Consignatio/casebible/tools/test_restoration_d_zero_20261006.py\n?? modules/Consignatio/casebible/tools/test_restoration_f_zero_20261006.py\n?? modules/Consignatio/casebible/tools/test_restoration_takeout_fullhash_20261007.py\n?? modules/Consignatio/casebible/tools/test_restoration_zero_repair_20261006.py\n?? modules/Consignatio/casebible/tools/test_takeout_backlog_worker.py\n?? modules/Consignatio/casebible/tools/test_takeout_bundle_restore.py\n?? modules/Consignatio/docs/receipts/2026-10-04-b2-image-folder-plan.md\n?? modules/Consignatio/docs/receipts/2026-10-04-immich-b2-gallery-setup.md\n?? modules/Consignatio/docs/receipts/2026-10-05-minimal-original-metadata-restoration-plan.md\n?? modules/Consignatio/docs/receipts/2026-10-05-original-metadata-restoration-audit.md\n?? modules/Consignatio/docs/receipts/2026-10-06-corpus-inventory-preservation-repair.md\n?? modules/Consignatio/docs/receipts/2026-10-06-original-metadata-restoration-assessment.md\n?? modules/Consignatio/docs/receipts/2026-10-06-quarantine-catalog-reconciliation.md\n?? modules/Consignatio/docs/receipts/2026-10-06-zero-filled-recovery-candidate-audit.md\n?? modules/Consignatio/docs/receipts/2026-10-06-zero-filled-restoration.md\n?? modules/Consignatio/docs/receipts/2026-10-07-zero-filled-candidate-manifest.md\n?? modules/Consignatio/docs/receipts/2026-10-11-catalog-pointer-repair.md\n?? modules/Consignatio/docs/receipts/b2-history-20261007-run02/\n?? modules/Consignatio/docs/receipts/bulk-recovery-20261007/\n?? modules/Consignatio/docs/receipts/context-files-20261003/\n?? modules/Consignatio/docs/receipts/d-preservation-native-20261006/\n?? modules/Consignatio/docs/receipts/d-preservation-verify-synthetic/\n?? modules/Consignatio/docs/receipts/d-proof-investigation-20261006.md\n?? modules/Consignatio/docs/receipts/damage-report-20261007/\n?? modules/Consignatio/docs/receipts/drive-inventory-refresh-20261006/\n?? modules/Consignatio/docs/receipts/r2-retirement-discovery-20261007-run01/\n?? modules/Consignatio/docs/receipts/r2-retirement-discovery-20261007-run02/\n?? modules/Consignatio/docs/receipts/r2-retirement-discovery-20261007/\n?? modules/Consignatio/docs/receipts/recovery-browser-20261007/\n?? modules/Consignatio/docs/receipts/recovery-progress-20261007/\n?? modules/Consignatio/docs/receipts/user-data-preservation-20261007/\n?? modules/Consignatio/docs/receipts/wiki-index-before-20261006.md\n?? modules/Consignatio/docs/receipts/wiki-navigation-20261006.md\n?? modules/Consignatio/docs/receipts/wiki-publication-20261004/wiki.zip\n?? modules/Consignatio/docs/receipts/wiki-publication-20261006/\n?? modules/Consignatio/docs/receipts/zero-filled-restoration-20261006/\n?? modules/Consignatio/docs/wiki/receipts/\n?? modules/Probata/probata/deploy/proffer-starter-trial.yaml\n?? modules/Probata/probata/deploy/proffer-worker-trial.yaml\n?? modules/Probata/probata/modules/03_Evidence_Analysis.html\n?? modules/Probata/probata/modules/ConflictAnalysisApp/\n?? modules/Probata/probata/modules/engine/runtimeapi/approved_ai_decision_dispatch.go\n?? modules/Probata/probata/modules/engine/runtimeapi/approved_ai_decision_dispatch_test.go\n?? modules/Probata/probata/modules/engine/temporal/cmd/starter/approved_ai_decision_dispatch.go\n?? modules/Probata/probata/modules/engine/temporal/cmd/starter/approved_ai_decision_dispatch_test.go\n?? modules/Probata/probata/modules/forensic-data-refinery/\n?? modules/Probata/probata/scripts/docstore/context_sources.py\n?? modules/Probata/probata/scripts/docstore/contextual_retrieval.py\n?? modules/Probata/probata/scripts/docstore/proofs/contextual_memo_proof.py\n?? modules/Probata/probata/scripts/docstore/proofs/contextual_provider_proof.py\n?? modules/Probata/probata/scripts/docstore/schema/101_contextual_chunks.surql\n?? modules/Probata/probata/tests/release/test_contextual_retrieval.py\n?? modules/vestigia-geodata_processor/Documentation/\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "diff",
+        "--check",
+        "--",
+        "AGENTS.md",
+        "README.md",
+        "AGENT_MEMORY.md",
+        "modules/Probata/probata/AGENTS.md",
+        "modules/Probata/probata/AGENT_MEMORY.md",
+        "modules/Consignatio/AGENTS.md",
+        "modules/Consignatio/AGENT_MEMORY.md",
+        "modules/Consignatio/Intake/AGENTS.md",
+        "modules/Consignatio/Intake/AGENT_MEMORY.md",
+        "modules/Legal-desktop/AGENTS.md",
+        "modules/Legal-desktop/AGENT_MEMORY.md",
+        "modules/Probata/probata/README.md",
+        "modules/Probata/probata/docs/PROJECT_CANON.md",
+        "modules/Probata/probata/docs/handoffs/HANDOFFS.md",
+        "docs/decisions/2026-09-26-monorepo-import.md",
+        "docs/monorepo-migration-manifest.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "status",
+        "--short",
+        "--",
+        "AGENTS.md",
+        "README.md",
+        "AGENT_MEMORY.md",
+        "modules/Probata/probata/AGENTS.md",
+        "modules/Probata/probata/AGENT_MEMORY.md",
+        "modules/Consignatio/AGENTS.md",
+        "modules/Consignatio/AGENT_MEMORY.md",
+        "modules/Consignatio/Intake/AGENTS.md",
+        "modules/Consignatio/Intake/AGENT_MEMORY.md",
+        "modules/Legal-desktop/AGENTS.md",
+        "modules/Legal-desktop/AGENT_MEMORY.md",
+        "modules/Probata/probata/README.md",
+        "modules/Probata/probata/docs/PROJECT_CANON.md",
+        "modules/Probata/probata/docs/handoffs/HANDOFFS.md",
+        "docs/decisions/2026-09-26-monorepo-import.md",
+        "docs/monorepo-migration-manifest.json"
+      ],
+      "exit_code": 0,
+      "stdout": " M AGENTS.md\n M AGENT_MEMORY.md\n M README.md\n M docs/decisions/2026-09-26-monorepo-import.md\n M docs/monorepo-migration-manifest.json\n M modules/Consignatio/AGENTS.md\n M modules/Consignatio/AGENT_MEMORY.md\n M modules/Consignatio/Intake/AGENTS.md\n M modules/Consignatio/Intake/AGENT_MEMORY.md\n M modules/Legal-desktop/AGENTS.md\n M modules/Legal-desktop/AGENT_MEMORY.md\n M modules/Probata/probata/AGENTS.md\n M modules/Probata/probata/AGENT_MEMORY.md\n M modules/Probata/probata/README.md\n M modules/Probata/probata/docs/PROJECT_CANON.md\n M modules/Probata/probata/docs/handoffs/HANDOFFS.md\n",
+      "stderr": ""
+    }
+  ],
+  "head_unchanged": true,
+  "concurrent_status_receipt": "CONCURRENT-CHAT-RECHECK.json",
+  "stronger_review": "PASS after corrections; no substantive documentation blockers",
+  "docstore_source_delivery": "PARTIAL; five final local source versions pending after two HTTP500 responses",
+  "governed_finding_revision": 2,
+  "index_started": false,
+  "all_files": [
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\AGENTS.md",
+      "before_sha256": "3467233feaca0093a4ede83fb04c3e7080949ff360d8f1f71477d802f5bbeae0",
+      "after_sha256": "41163d7d2df9e2c29e17e8b5d9e8a77586e85bc3bb03ed1b294bc113cbcd3d97",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-0-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "6be3aa9a51bc46868a709a6bf8f61094406a2ea6b9f77b3dfeedd169a560ed33",
+      "preserved_original_sha256": "3467233feaca0093a4ede83fb04c3e7080949ff360d8f1f71477d802f5bbeae0",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\README.md",
+      "before_sha256": "6ad1047f94a27d227dbdb184b31836ded1eb7a718b74c99513f382a9ca62aae6",
+      "after_sha256": "e1b531d6f8a395be7d15f233909ca3e4fa8296e7d8e76a15f05e55849010c434",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-1-README.md",
+      "owner": "documentation lead",
+      "final_sha256": "e1b531d6f8a395be7d15f233909ca3e4fa8296e7d8e76a15f05e55849010c434",
+      "preserved_original_sha256": "6ad1047f94a27d227dbdb184b31836ded1eb7a718b74c99513f382a9ca62aae6",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\AGENT_MEMORY.md",
+      "before_sha256": "993c1a711f49e69160030863986c64df79148c96470c7b21f56a16ca70e8f7d5",
+      "after_sha256": "d649b6747e29ea8c83d24352219d7112aa51ae38b14d9a64fa2d64a13dc9552e",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-2-AGENT_MEMORY.md",
+      "owner": "documentation lead",
+      "final_sha256": "d649b6747e29ea8c83d24352219d7112aa51ae38b14d9a64fa2d64a13dc9552e",
+      "preserved_original_sha256": "993c1a711f49e69160030863986c64df79148c96470c7b21f56a16ca70e8f7d5",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\AGENTS.md",
+      "before_sha256": "6c47a8b1e15dfb3c455be49a8ccbe356fd01ac642219d88920652bf2ff656a88",
+      "after_sha256": "20a722d8becddf91385b11dacbd4a3b6a924af3cb6738deb471abce9087dc34c",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-3-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "20a722d8becddf91385b11dacbd4a3b6a924af3cb6738deb471abce9087dc34c",
+      "preserved_original_sha256": "6c47a8b1e15dfb3c455be49a8ccbe356fd01ac642219d88920652bf2ff656a88",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\AGENTS.md",
+      "before_sha256": "d9d147b677b79fc118de395d1e976f2480a7620d9d6144f83d8c1bf9b77fbcd9",
+      "after_sha256": "87808dcaedf7e74f00e746b3ef33265bc5a77c56ff7ea2a3a2a955212eb2182d",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-4-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "87808dcaedf7e74f00e746b3ef33265bc5a77c56ff7ea2a3a2a955212eb2182d",
+      "preserved_original_sha256": "d9d147b677b79fc118de395d1e976f2480a7620d9d6144f83d8c1bf9b77fbcd9",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\REPOSITORY_BOUNDARIES.md",
+      "before_sha256": "0bf9a1f31f6c827df2055cce8a1f845b8f428802d02d1f0893ce6f497cb977b2",
+      "after_sha256": "3e3d0cf8b1bf00f76424a197aad47e88f46ec64550897cc4ad6ffea35a26b3a2",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-5-REPOSITORY_BOUNDARIES.md",
+      "owner": "documentation lead",
+      "final_sha256": "3e3d0cf8b1bf00f76424a197aad47e88f46ec64550897cc4ad6ffea35a26b3a2",
+      "preserved_original_sha256": "0bf9a1f31f6c827df2055cce8a1f845b8f428802d02d1f0893ce6f497cb977b2",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\AGENTS.md",
+      "before_sha256": "a4c9f974f8a97e1369bb0d8ed9c9c9f5b4e2f5ce4c3488672b3e96614cac1f14",
+      "after_sha256": "4adcaa4dae3077e376031acb4bab7dd932a5e7040efe46fcc03ed43151d001bc",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-6-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "4adcaa4dae3077e376031acb4bab7dd932a5e7040efe46fcc03ed43151d001bc",
+      "preserved_original_sha256": "a4c9f974f8a97e1369bb0d8ed9c9c9f5b4e2f5ce4c3488672b3e96614cac1f14",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\AGENT_MEMORY.md",
+      "before_sha256": "b332db9fb700534c0eb896333d9d27f3561aee55ba2884cd44aaf1481f693623",
+      "after_sha256": "c034ec6a7fe5d22a002f31bc879ce3d4d17cbc5455e0fe3a791ea32f1f170491",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-7-AGENT_MEMORY.md",
+      "owner": "documentation lead",
+      "final_sha256": "c034ec6a7fe5d22a002f31bc879ce3d4d17cbc5455e0fe3a791ea32f1f170491",
+      "preserved_original_sha256": "b332db9fb700534c0eb896333d9d27f3561aee55ba2884cd44aaf1481f693623",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\AGENTS.md",
+      "before_sha256": "4280bc24fcd05075632dbce2f040cf86b1a47bb494acd17298f74a7e5dbcc820",
+      "after_sha256": "ad1a7c412cb1671e25a00122527d25592c0c741a980ce06570113df9d093a7a3",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-8-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "ad1a7c412cb1671e25a00122527d25592c0c741a980ce06570113df9d093a7a3",
+      "preserved_original_sha256": "4280bc24fcd05075632dbce2f040cf86b1a47bb494acd17298f74a7e5dbcc820",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\AGENT_MEMORY.md",
+      "before_sha256": "d8ab0f1be1fcbc5f22d8ea1c156e12dcca2d6af6e093ef9a0be2555e39c115e6",
+      "after_sha256": "d2d245b505e1fa946fdfe8d5d7c79ed302482696229fb764f26f96f1f35926d2",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-9-AGENT_MEMORY.md",
+      "owner": "documentation lead",
+      "final_sha256": "d2d245b505e1fa946fdfe8d5d7c79ed302482696229fb764f26f96f1f35926d2",
+      "preserved_original_sha256": "d8ab0f1be1fcbc5f22d8ea1c156e12dcca2d6af6e093ef9a0be2555e39c115e6",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\AGENTS.md",
+      "before_sha256": "799beb6dfcf5e67d4ee3f80778997953c6d1adb6789686d48cb01012dd674c09",
+      "after_sha256": "d0e8151397e48513b54f27abab79047cca0240bac74ca6e8f57f12daf6f48215",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-10-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "d0e8151397e48513b54f27abab79047cca0240bac74ca6e8f57f12daf6f48215",
+      "preserved_original_sha256": "799beb6dfcf5e67d4ee3f80778997953c6d1adb6789686d48cb01012dd674c09",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Consignatio\\Intake\\AGENT_MEMORY.md",
+      "before_sha256": "4e366dd798f86daecf01bcf2680c22ad52b76d19e6c0209d4c424d0f052dcac3",
+      "after_sha256": "3b3a1c80131e49a375abada932aad2dcccb087b8fc67a2083289bdbade9e2f41",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-11-AGENT_MEMORY.md",
+      "owner": "documentation lead",
+      "final_sha256": "3b3a1c80131e49a375abada932aad2dcccb087b8fc67a2083289bdbade9e2f41",
+      "preserved_original_sha256": "4e366dd798f86daecf01bcf2680c22ad52b76d19e6c0209d4c424d0f052dcac3",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Legal-desktop\\AGENTS.md",
+      "before_sha256": "c2151b8b5eadb8cae0f7af058e77abda938e33bb199cb7129bbe46e8f72d23b7",
+      "after_sha256": "9526edda9456208b7891a8afdbfca18d583e21b6bddb0888a36d4f2fe8e8305f",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-12-AGENTS.md",
+      "owner": "documentation lead",
+      "final_sha256": "a3475140bde31fd8873a4b89174ee7a48e1e187a330a95021e08ae8b4cde070e",
+      "preserved_original_sha256": "c2151b8b5eadb8cae0f7af058e77abda938e33bb199cb7129bbe46e8f72d23b7",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Legal-desktop\\AGENT_MEMORY.md",
+      "before_sha256": "0be90578e61984a65ccd1d1d36aaaca0e4874fa40a05f4ab4b567af46cbaf7a8",
+      "after_sha256": "335c848b27821f9f1b553cf747d64dbd9f48997562e9a0fd43e53b54286fa7e6",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-13-AGENT_MEMORY.md",
+      "owner": "documentation lead",
+      "final_sha256": "c643ad454f9d38d526b98136afde1fac4016002ef47c2d056235f873fb32958d",
+      "preserved_original_sha256": "0be90578e61984a65ccd1d1d36aaaca0e4874fa40a05f4ab4b567af46cbaf7a8",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\README.md",
+      "before_sha256": "02de9169af2eee42b7f8d2e20c47f0599ea3d0af450fe1a40ed99f393715195d",
+      "after_sha256": "6a5554f885198056d73aa055b5361ef0f934a8817b469bbea8dedf7eb9c84813",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-14-README.md",
+      "owner": "documentation lead",
+      "final_sha256": "6a5554f885198056d73aa055b5361ef0f934a8817b469bbea8dedf7eb9c84813",
+      "preserved_original_sha256": "02de9169af2eee42b7f8d2e20c47f0599ea3d0af450fe1a40ed99f393715195d",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\PROJECT_CANON.md",
+      "before_sha256": "2dc04198afac8d72bb6f974c133b3a5f20c64dade1b284fd6d25b89193b0ac7f",
+      "after_sha256": "33da8a0d183917dc035e8cb569020c3eb8d1e4aec5f0eb36215b4c63ebf4a171",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-15-PROJECT_CANON.md",
+      "owner": "documentation lead",
+      "final_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "preserved_original_sha256": "2dc04198afac8d72bb6f974c133b3a5f20c64dade1b284fd6d25b89193b0ac7f",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\modules\\Probata\\probata\\docs\\handoffs\\HANDOFFS.md",
+      "before_sha256": "6b702900054d91208245cb6cd41a730256e170cbefc22032e45629d6af1b8004",
+      "after_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-16-HANDOFFS.md",
+      "owner": "documentation lead",
+      "final_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "preserved_original_sha256": "6b702900054d91208245cb6cd41a730256e170cbefc22032e45629d6af1b8004",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\decisions\\2026-09-26-monorepo-import.md",
+      "before_sha256": "6933054ca632f1df77b5b1a01537c93f297d94151003f3e9869734cab149050a",
+      "after_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-17-2026-09-26-monorepo-import.md",
+      "owner": "documentation lead",
+      "final_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "preserved_original_sha256": "6933054ca632f1df77b5b1a01537c93f297d94151003f3e9869734cab149050a",
+      "original_matches": true
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\monorepo-migration-manifest.json",
+      "before_sha256": "a4de8ab014ef6401247de5284ded40e1ed4c48783a9336b1045a79f1950d33ff",
+      "after_sha256": "587ed488f48e13b8655c10cfec0c2711004f774fd9ee742827230c6145904a4d",
+      "backup": "E:\\AI_Workspace\\Projects\\Propria\\.reconciliation\\documentation-20261011\\edit-original-18-monorepo-migration-manifest.json",
+      "owner": "documentation lead",
+      "final_sha256": "fd9f8b846a7e331fe11327f4f7983bd4519435b50cdedfa99113a57d36b96e7e",
+      "preserved_original_sha256": "a4de8ab014ef6401247de5284ded40e1ed4c48783a9336b1045a79f1950d33ff",
+      "original_matches": true
+    }
+  ],
+  "new_files": [
+    {
+      "path": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "sha256": "7831a4d2e940dfb9da60c46c2e0c373cdd5004137e1321f1aef078fb0cd37235"
+    },
+    {
+      "path": "E:/AI_Workspace/Projects/Propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "sha256": "4c70a09a859bb546df18be8c61ed4cc13732b6bcf6964d418d4360afc6927933"
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-11T16:48:08.309Z",
+  "operation": "docstore_run_current",
+  "mode": "read",
+  "result_run_id": "349de60de43140f0bfdaf1bba4a8ce38",
+  "result_sync": "degraded",
+  "supported_client": "E:/AI_Workspace/plugins/plugins/propria-docstore/client.py",
+  "ignored_helper": "invoke_payload.py",
+  "credentials": "Existing User token child process only",
+  "utf8": true,
+  "canonical_client_modified": false
+}

@@ -1,0 +1,34 @@
+{
+  "at": "2026-10-11T16:36:43.564Z",
+  "sources": [
+    {
+      "chat": "01a12983-e4c1-7cb3-934b-f3247e6225e6",
+      "title": "code- Implement Probata source placement",
+      "state": "active",
+      "reported": "Workbench build passed; incoming lint fixes/checks underway; Homepage, Coolify MCP and Weaviate reported on original hosts; five service routes remaining; Docstore migration held for terminal receipt",
+      "independently_deployment_verified": false
+    },
+    {
+      "chat": "01a1293c-7a38-7ff2-bba6-393c0474b034",
+      "title": "Plan Propria remediation",
+      "state": "idle",
+      "reported": "G17 accepted design reflected in reconciliation; implementation open; G13 proposed; planning file semantic indexing/live app acceptance not established"
+    },
+    {
+      "chat": "01a1292f-a498-7f32-83cc-aff992aeaa72",
+      "title": "Create Case Vault package",
+      "state": "idle",
+      "reported": "Bounded original-source/best-copy read-only verification completed; four Go/Temporal workflows18Activities,10review invariants/16pins; all45damagedversions rehashed;25all-zero;20healthy images verified B2/Drive with historical D/F inventory corroboration; exactlostversion identity unproved; zero source/catalognativewrites/index/deployment",
+      "receipt": "modules/Consignatio/docs/receipts/2026-10-11-original-source-verification.md",
+      "scope_limit": "Other35B2originals,JanSMS,16DecMMS,splitpackages remain separate open work; metadata-only delivered evidence package",
+      "native_catalog_api_followup": "Owner read-only scope did not authorize separate other-chat catalog implementation request"
+    },
+    {
+      "chat": "01a11612-fa93-7150-82d2-c4d93d4b508b",
+      "title": "Custody-analysis owner",
+      "reported": "Original Python e7bb7e45 running;9installed-LangGraph tests0skip; Go b5c06f65 managed build dipljhnxjg8txaonzjhris8f in_progress; catalog constraint companion being prepared; native owner availability overlay open; no real run yet",
+      "independently_runtime_verified": false
+    }
+  ],
+  "context_files": "stopped"
+}

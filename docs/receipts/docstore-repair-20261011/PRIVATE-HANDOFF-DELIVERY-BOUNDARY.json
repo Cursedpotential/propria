@@ -1,0 +1,42 @@
+{
+  "at": "2026-10-11T16:38:59.622Z",
+  "owner_chat": "01a11612-fa93-7150-82d2-c4d93d4b508b",
+  "allowed_steering": {
+    "local_path": "docs/planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md",
+    "project": "propria",
+    "path": "planning/custody-analysis-20261007/CURRENT-OWNER-STEERING.md",
+    "sha256": "88ec572efce021ccad37e79c0445611d8e0e42a167ffbc179963ea48a49e3b14",
+    "bytes": 4967
+  },
+  "runtime_handoff": {
+    "local_path": "docs/private/handoffs/custody-analysis-runtime-20261011.md",
+    "project": "propria",
+    "path": "private/handoffs/custody-analysis-runtime-20261011.md",
+    "sha256": "7b61f4131ed4392bc76c91528b4a916f1bfe3b3a1a85452e06263b1d19b66891",
+    "bytes": 9278,
+    "source_delivery": "excluded_private_path",
+    "indexing": "not_requested",
+    "reason": "Existing source_sync and source-registry private/** exclusion; full body kept local/ignored"
+  },
+  "owner_runtime_update": {
+    "source_timestamp": "2026-10-11T16:37:40Z",
+    "python_commit": "e7bb7e45",
+    "deployment": "g763ffaqp85bxq9ofbaxzkfx",
+    "managed_tests": "9 passed / 0 skipped",
+    "reported_container": "running / 0 restarts",
+    "go_commit": "b5c06f65",
+    "go_deployment": "dipljhnxjg8txaonzjhris8f",
+    "go_state": "build in progress",
+    "native_pg": "schema compatible / no DDL",
+    "catalog_compatibility": "3 function companion pending",
+    "analysis_derived_tables": "8 tables pending",
+    "native_availability_correction": "open / unknown dates remain unknown",
+    "real_request": "prepared, not started",
+    "authority": "owner-chat update; not independently runtime-validated by documentation lead"
+  },
+  "context_files": "stopped",
+  "superseded_local_runtime": {
+    "sha256": "d9747bc66200bd81326218c5fadad4c88c60dd89d993319b0169ff54986c60f9",
+    "bytes": 5961
+  }
+}

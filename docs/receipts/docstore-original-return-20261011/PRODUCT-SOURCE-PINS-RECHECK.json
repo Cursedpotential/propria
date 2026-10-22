@@ -1,0 +1,159 @@
+{
+  "observed_at": "2026-10-11T19:11:45.707Z",
+  "checks": [
+    {
+      "path": "modules/Probata/probata/docs/PURPOSE.md",
+      "initial_pin": "7b34819e3cc3a212f60bcb8a881f361f941996f743b81636fc99e6a4d873e9c6",
+      "current_sha256": "7b34819e3cc3a212f60bcb8a881f361f941996f743b81636fc99e6a4d873e9c6",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "AGENTS.md",
+      "initial_pin": "2c498a5d74652cb211ef93209e978fd14fd52e042258ad8b120d7fbc76901431",
+      "current_sha256": "9536ca7581f4751493570dc9bd674e091ab35d6cd4c2d66d06b4805790b88222",
+      "unchanged": false,
+      "change_owner": "documentation lead bounded current routing/corpus-boundary edits",
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/docs/NAMING.md",
+      "initial_pin": "23a206679ce2b66322c184a6b0c630d6c052bfda85959a5d9deddfa91c9078cc",
+      "current_sha256": "23a206679ce2b66322c184a6b0c630d6c052bfda85959a5d9deddfa91c9078cc",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "SYSTEM-BOUNDARIES.md",
+      "initial_pin": "461fb466b5aacfddfd3d1fca4b56bb29eab756f322395b3553400970bd813ef0",
+      "current_sha256": "22fc63ed8f8c3cfa7fd3353cb7a0a8ff26b4bad1da32fa69bf71d701294dcf8c",
+      "unchanged": false,
+      "change_owner": "documentation lead bounded current routing/corpus-boundary edits",
+      "pass": true
+    },
+    {
+      "path": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "initial_pin": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "current_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/AGENTS.md",
+      "initial_pin": "4adcaa4dae3077e376031acb4bab7dd932a5e7040efe46fcc03ed43151d001bc",
+      "current_sha256": "4adcaa4dae3077e376031acb4bab7dd932a5e7040efe46fcc03ed43151d001bc",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/parser_runtime.go",
+      "initial_pin": "ff524ffa2e1a816215a622ee2a6486650da72afa4b6c9756f526958994ef6f6f",
+      "current_sha256": "ff524ffa2e1a816215a622ee2a6486650da72afa4b6c9756f526958994ef6f6f",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/hashing.go",
+      "initial_pin": "b643e64cdf73292397fed0630f31c2c98886bc809886df5a710823f47b9b9478",
+      "current_sha256": "b643e64cdf73292397fed0630f31c2c98886bc809886df5a710823f47b9b9478",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/normalized_pipeline.go",
+      "initial_pin": "e56a87d2c2aa5962c0817117837731e607515f94dce1bce88a4d05a0394ae713",
+      "current_sha256": "e56a87d2c2aa5962c0817117837731e607515f94dce1bce88a4d05a0394ae713",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/parser_runtime_test.go",
+      "initial_pin": "8bb5254db3e347e53531445013cc6bdcea9c4d317e27630d80010678973db61f",
+      "current_sha256": "8bb5254db3e347e53531445013cc6bdcea9c4d317e27630d80010678973db61f",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/hashing_test.go",
+      "initial_pin": "9fc24ea8b37fc5399a945fdb0a089ee1b0bcf46dbcf96fe6b2966e96cb8640f4",
+      "current_sha256": "9fc24ea8b37fc5399a945fdb0a089ee1b0bcf46dbcf96fe6b2966e96cb8640f4",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/activities/normalized_pipeline_test.go",
+      "initial_pin": "6fd5f9d673f70273275a8f114a0c1fd0482704fdb793443cac09d487160f3f76",
+      "current_sha256": "6fd5f9d673f70273275a8f114a0c1fd0482704fdb793443cac09d487160f3f76",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Legal-desktop/tests/test_claims.py",
+      "initial_pin": "6b03a6de2bb0cb495d696c4660fc8918ef8eca48c31aa8317295557c425639d4",
+      "current_sha256": "6b03a6de2bb0cb495d696c4660fc8918ef8eca48c31aa8317295557c425639d4",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Legal-desktop/tests/test_draft_edit.py",
+      "initial_pin": "c0b49ee858d28a03937dd8afe205ae3f295651ef908b75aa790f5684320569d9",
+      "current_sha256": "c0b49ee858d28a03937dd8afe205ae3f295651ef908b75aa790f5684320569d9",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Legal-desktop/tests/test_review_release.py",
+      "initial_pin": "64ca0c39bdfea8a7a6377da17ed312fd07c575b9e9ce231e171c7d3f3a683532",
+      "current_sha256": "64ca0c39bdfea8a7a6377da17ed312fd07c575b9e9ce231e171c7d3f3a683532",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/src/features/import/dataset.test.ts",
+      "initial_pin": "d59b7022d7c681f1b96217be96d9849faff03cea5f263a9feb902f30b7b72347",
+      "current_sha256": "d59b7022d7c681f1b96217be96d9849faff03cea5f263a9feb902f30b7b72347",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/Consignatio/Intake/src/domain/reviewQuery.test.ts",
+      "initial_pin": "a79be015d0a76823b6a2c7083b174830e3d577315a0f7fcc3201813b96e571a8",
+      "current_sha256": "a79be015d0a76823b6a2c7083b174830e3d577315a0f7fcc3201813b96e571a8",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/FL-MCP/sidecar/server.mjs",
+      "initial_pin": "a39e59c3a59f7a2aae5ad59ad8a8bb1997085c4f60c8f0f1083216a13eecbe76",
+      "current_sha256": "a39e59c3a59f7a2aae5ad59ad8a8bb1997085c4f60c8f0f1083216a13eecbe76",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    },
+    {
+      "path": "modules/FL-MCP/sidecar/tests/server.test.mjs",
+      "initial_pin": "09bec894eacfa1562c7a4fd95ae557542fc42258011e3199870c362c906be98b",
+      "current_sha256": "09bec894eacfa1562c7a4fd95ae557542fc42258011e3199870c362c906be98b",
+      "unchanged": true,
+      "change_owner": null,
+      "pass": true
+    }
+  ],
+  "pass": true,
+  "note": "17 implementation/contract pins unchanged; two root guidance pins intentionally updated by sole documentation owner with saved originals and edit receipts"
+}

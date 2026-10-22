@@ -1,0 +1,37 @@
+{
+  "observed_at": "2026-10-11T19:00:28.982Z",
+  "owner": "documentation lead",
+  "frozen_five": "unchanged",
+  "edits": [
+    {
+      "path": "docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "before_sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9",
+      "after_sha256": "bbaea3d12383ee9fc527c5745fc3e493e18fe25ed15a1bb5f88e04651b0947f5",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-final/docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md"
+    },
+    {
+      "path": "AGENTS.md",
+      "before_sha256": "2c498a5d74652cb211ef93209e978fd14fd52e042258ad8b120d7fbc76901431",
+      "after_sha256": "99cb0fb6d63120f4c7ab835ba10ae73957a31f9fba855a594ad2262b06379554",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-final/AGENTS.md"
+    },
+    {
+      "path": "AGENT_MEMORY.md",
+      "before_sha256": "fa060f95bf624faa3cd6106c571c10d81e5270fda85a98ccb5906e85d38fe56b",
+      "after_sha256": "7ac247e7485900c6eb1cb9c8cb11c6a3d72a1263eee35f1d709f529fd680547b",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-final/AGENT_MEMORY.md"
+    },
+    {
+      "path": "README.md",
+      "before_sha256": "c406ce1568ca02fbeeffce956759406d671285ae229cfae5dad95368afefe436",
+      "after_sha256": "b5a4f91a88bcde83ebff69306e6c6b96e85abad2ff11d14553040807470b4839",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-final/README.md"
+    },
+    {
+      "path": "docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md",
+      "before_sha256": "2fdf8f9fa6f8640fdb48323f0e6cd8eafde4497ae758f841ca163ad922677418",
+      "after_sha256": "d2ed03bc8355285db94d1c43fe75f1ef0f8313109551bf5d69f4127b2c5eead2",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-final/docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md"
+    }
+  ]
+}

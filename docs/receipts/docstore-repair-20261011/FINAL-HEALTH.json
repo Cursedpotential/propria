@@ -1,0 +1,79 @@
+{
+  "at": "2026-10-11T17:09:36.111Z",
+  "app": "ProbataDocStore",
+  "environment": "probata-docstore",
+  "index_kind": "docs",
+  "contract": "propria-docstore-operations/v1",
+  "allowed_source_roots": [
+    "docs",
+    "docs/probata",
+    "docs/consignatio",
+    "docs/consignatio-intake",
+    "docs/advocatio",
+    "docs/vestigia",
+    "docs/family-court"
+  ],
+  "allowed_file_classes": [
+    "markdown"
+  ],
+  "rejected_file_classes": [
+    "source_code",
+    "configuration",
+    "test"
+  ],
+  "ok": true,
+  "enrichment_pending": 0,
+  "api": "up",
+  "store": "up",
+  "startup_or_latest_sync": {
+    "sync": "execution_finished",
+    "run_id": "245dbab8c4e54b09bf96367895fa3b9b",
+    "at": "2026-10-11T17:07:32.330619+00:00",
+    "seconds": 83,
+    "error_type": null,
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "worker_pid": 302,
+    "source_scope": "full",
+    "requested_scope": "full",
+    "source_count": 1171,
+    "source_digest_before": "1f8287388269fb3cacf55f41758de8a9ece9278c8f90033186e33483dcd9ea9c",
+    "source_digest_after": "1f8287388269fb3cacf55f41758de8a9ece9278c8f90033186e33483dcd9ea9c",
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "tracking_state_quarantined": null,
+    "projection_retirement": {
+      "dry_run": false,
+      "held_count": 0,
+      "held_paths": [],
+      "retired_count": 0,
+      "retired_paths": [],
+      "retraction_count": 0
+    },
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 6,
+      "failed_documents": [],
+      "methods": {
+        "remote-llm": 6
+      }
+    },
+    "adr_projection": {
+      "count": 1,
+      "indexed_count": 1
+    },
+    "cdc_verified": true,
+    "cdc_attribution": {
+      "expected_documents": 1171,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 1171,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    }
+  },
+  "execution_receipt_is_not_cdc_proof": true
+}

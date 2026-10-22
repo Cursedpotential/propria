@@ -1,0 +1,52 @@
+{
+  "kind": "docstore-integrated-focused-offline-verification",
+  "byline": "Codex GPT-6, 2026-10-11",
+  "commit": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+  "integrated_commits": [
+    "d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+    "14b5ce21d15de40b6e205e8e932833a9b8ac9841",
+    "5b45d125849f3dba6d5ea138465cc30cd575084e"
+  ],
+  "clean_before": true,
+  "clean_after": true,
+  "runtime": "uv run --no-project --python E:/AI_Workspace/Projects/Propria/modules/Probata/probata/.venv/Scripts/python.exe --with duckdb --with pytest-asyncio python",
+  "pytest_arguments": "-m pytest -q --import-mode=importlib -o asyncio_mode=auto scripts/docstore/tests/test_source_sync_roots.py tests/test_docstore_adr_selection.py tests/release/test_release.py::test_source_sync_stale_plan_hash_and_quarantine scripts/docstore/tests/test_knowledge_shape_retry.py tests/release/test_release.py::test_semantic_retry_never_accepts_truncated_json tests/release/test_release.py::test_semantic_retry_reshapes_misshaped_reply scripts/docstore/tests/test_source_route_busy.py tests/release/test_remote_memory.py",
+  "result": "216 passed, 1 existing warning in 4.53s",
+  "unique_case_ids": 216,
+  "summary": {
+    "total": 216,
+    "passed": 216,
+    "failed": 0,
+    "skipped": 0
+  },
+  "groups": [
+    {
+      "path": "scripts/docstore/tests/test_knowledge_shape_retry.py",
+      "cases": 16
+    },
+    {
+      "path": "scripts/docstore/tests/test_source_route_busy.py",
+      "cases": 17
+    },
+    {
+      "path": "scripts/docstore/tests/test_source_sync_roots.py",
+      "cases": 36
+    },
+    {
+      "path": "tests/release/test_release.py",
+      "cases": 3
+    },
+    {
+      "path": "tests/release/test_remote_memory.py",
+      "cases": 9
+    },
+    {
+      "path": "tests/test_docstore_adr_selection.py",
+      "cases": 135
+    }
+  ],
+  "json_report": "pytest-20261011T165503547899Z-5443e2ce.json",
+  "html_report": "pytest-20261011T165503547899Z-5443e2ce.html",
+  "warning": "Existing StarletteDeprecationWarning concerning httpx TestClient",
+  "boundary": "One combined offline focused run. Source-preservation fixtures, synthetic provider responses and real in-process ASGI routes only. No live provider calls, deployment, configuration changes or live source/database operations. Broad known-failing build_projection/docs_lint suites excluded. Context_Files remains stopped."
+}

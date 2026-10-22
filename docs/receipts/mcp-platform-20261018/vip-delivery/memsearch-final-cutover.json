@@ -1,0 +1,82 @@
+{
+  "verified_at_utc": "2026-10-18T16:20:37Z",
+  "reader_version": "1.0.3",
+  "source_commit": "f711b55",
+  "truthful_read_annotations_reconciled": 4,
+  "preserved_contracts": [
+    {
+      "id": "344bba31ea074191801acd08da9f65bb",
+      "name": "memsearch-status",
+      "annotations_before": {},
+      "protected_digest": "a4e75839af252232357c491e47b1f63c9e021736876f83410f3367b444825cbc"
+    },
+    {
+      "id": "bcc8ac143d40488b8f81bcc666efcdc2",
+      "name": "memsearch-recall",
+      "annotations_before": {},
+      "protected_digest": "7dfd35f5595322660dc6c29fe104f7d9e1e0994b5f07e3248205d40e9243aafc"
+    },
+    {
+      "id": "816be88ddadb4d45913404ab6a23b333",
+      "name": "memsearch-expand",
+      "annotations_before": {},
+      "protected_digest": "464cbed41b46434c4c1e155df5e873da9709d1d107326a71527ca2b0be26b4df"
+    },
+    {
+      "id": "6e6390a909364a0b8ba6f9d76f15ddef",
+      "name": "memsearch-search",
+      "annotations_before": {},
+      "protected_digest": "ad943b9b4c9a0b0a4a0be5ec44aa598faa154c53a0c05f26bc55be53c54b10b6"
+    }
+  ],
+  "legacy_before": 5,
+  "legacy_after": 1,
+  "remaining_tool": "propria-runner-open-runner",
+  "legacy_duplicates_removed": 4,
+  "reads_before_removal": [
+    {
+      "tool": "memsearch-status",
+      "success": true,
+      "result_digest": "492a0a2572da340d3222c65fc4dedd09feb00b5e5a0f44cb582b9c801e7f9a86"
+    },
+    {
+      "tool": "memsearch-search",
+      "success": true,
+      "result_digest": "1f4bc4c5cc2a465c8c786d7579529314fe54de0ce23e9777a7abf434381a9a13"
+    },
+    {
+      "tool": "memsearch-expand",
+      "success": true,
+      "result_digest": "c83425666b2803b1619c187cfaf9090fed7e48aaca8b71ab2785e76ebc292879"
+    },
+    {
+      "tool": "memsearch-recall",
+      "success": true,
+      "result_digest": "c1577c70192234c93105ffa2fd48c01117f365172989f8f3f51688ba3dcf5f95"
+    }
+  ],
+  "reads_after_removal": [
+    {
+      "tool": "memsearch-status",
+      "success": true,
+      "result_digest": "3125cd172619d928ac50f7e4eef69679857504f986583cc38e3d2cdefe6521f4"
+    },
+    {
+      "tool": "memsearch-search",
+      "success": true,
+      "result_digest": "1f4bc4c5cc2a465c8c786d7579529314fe54de0ce23e9777a7abf434381a9a13"
+    },
+    {
+      "tool": "memsearch-expand",
+      "success": true,
+      "result_digest": "c83425666b2803b1619c187cfaf9090fed7e48aaca8b71ab2785e76ebc292879"
+    },
+    {
+      "tool": "memsearch-recall",
+      "success": true,
+      "result_digest": "c1577c70192234c93105ffa2fd48c01117f365172989f8f3f51688ba3dcf5f95"
+    }
+  ],
+  "native_schemas_auth_and_data_preserved": true,
+  "memsearch_indexing_started": false
+}

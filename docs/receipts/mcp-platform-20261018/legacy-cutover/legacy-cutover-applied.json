@@ -1,0 +1,62 @@
+{
+  "applied_at_utc": "2026-10-18T15:29:44Z",
+  "legacy_tools_before": 130,
+  "legacy_tools_after": 5,
+  "tools_struck_from_legacy": 125,
+  "legacy_resources_after": 0,
+  "legacy_prompts_after": 0,
+  "retained_tools": [
+    "memsearch-expand",
+    "memsearch-recall",
+    "memsearch-search",
+    "memsearch-status",
+    "propria-runner-open-runner"
+  ],
+  "native_tools_preserved": true,
+  "protected_settings_verified": true,
+  "replacement_reads_after_cutover": [
+    {
+      "domain": "admin",
+      "tool": "coolify-write-get-infrastructure-overview",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "9042f1cd0a7884d292d0c0547e644c524c697b8324f1fa32afabda38f8e5c7fe"
+    },
+    {
+      "domain": "docstore",
+      "tool": "docstore-health",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "f02a61403e5c138b4a5c0de71489a1bed826c4b4c98a600ee1dc91a9abbbd91f"
+    },
+    {
+      "domain": "storage",
+      "tool": "docs-info",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "a0b20fc84e4593be40730bb9343bea5df354c7ed11baf270807442ec7fedca1a"
+    },
+    {
+      "domain": "storage",
+      "tool": "mem-info",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "9bb28c1ae4b1b98161a8adda7162d70061fc95877773323cf22f5f308864a734"
+    },
+    {
+      "domain": "n8n",
+      "tool": "n8n-search-workflows",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "34e8f26c6a5a2918af38f3b0453b138c5729178a321af89d3682410232ce69c0"
+    },
+    {
+      "domain": "platform",
+      "tool": "llm-probes-tracked-models",
+      "success": true,
+      "attempts": 1,
+      "result_digest": "ae232ccb329dc17add893ffabb84466df17fd899b277c1969f7b474d046378a3"
+    }
+  ],
+  "client_catalog_refresh_verified": false
+}

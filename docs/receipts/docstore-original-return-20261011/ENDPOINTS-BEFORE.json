@@ -1,0 +1,31 @@
+{
+  "at": "2026-10-11T17:24:33.180Z",
+  "original": {
+    "DOCSTORE_API_URL": "http://100.91.190.107:8072",
+    "DOCSTORE_MCP_URL": "https://surreal-docs.tilapia-skilift.ts.net/mcp",
+    "SURREAL_DOCS_URL": "ws://100.91.190.107:8472/rpc",
+    "SURREAL_DOCS_NS": null,
+    "SURREAL_DOCS_DB": null,
+    "DOCSTORE_CONTROL_INSTANCE": null,
+    "DOCSTORE_CONTROL_STATE_DIR": "/data/control",
+    "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+    "DOCSTORE_MULTI_ROOT_ENABLED": "1",
+    "DOCSTORE_RUN_STATUS": "/data/state/latest-run.json",
+    "DOCSTORE_RUN_RECEIPTS": "/data/state/runs",
+    "MEMORY_URL": null
+  },
+  "trial": {
+    "DOCSTORE_API_URL": "http://127.0.0.1:8000",
+    "DOCSTORE_MCP_URL": "https://surreal-docs.tilapia-skilift.ts.net/mcp",
+    "SURREAL_DOCS_URL": "ws://100.108.135.88:8472/rpc",
+    "SURREAL_DOCS_NS": null,
+    "SURREAL_DOCS_DB": null,
+    "DOCSTORE_CONTROL_INSTANCE": null,
+    "DOCSTORE_CONTROL_STATE_DIR": "/data/control",
+    "DOCSTORE_PROJECT_REGISTRY": "/app/docs/docstore-source-registry.json",
+    "DOCSTORE_MULTI_ROOT_ENABLED": "1",
+    "DOCSTORE_RUN_STATUS": "/data/state/latest-run.json",
+    "DOCSTORE_RUN_RECEIPTS": "/data/state/runs",
+    "MEMORY_URL": null
+  }
+}

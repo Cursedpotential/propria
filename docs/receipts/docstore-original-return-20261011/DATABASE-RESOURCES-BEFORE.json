@@ -1,0 +1,100 @@
+{
+  "at": "2026-10-11T17:33:34.295Z",
+  "original": {
+    "host": "100.91.190.107",
+    "container": "surreal-docs-r13ehbwuw3xji8x9mibeypp0-053049691798",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/surreal-docs",
+        "Destination": "/data",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/exchange/surreal-docs",
+        "Destination": "/exchange",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "volume",
+        "Name": "54673a0295b40d04d2ba6ae123b9bdce56b6566fc83007cb79a6f56b652f1c9a",
+        "Source": "/var/lib/docker/volumes/54673a0295b40d04d2ba6ae123b9bdce56b6566fc83007cb79a6f56b652f1c9a/_data",
+        "Destination": "/logs",
+        "Driver": "local",
+        "Mode": "",
+        "RW": true,
+        "Propagation": ""
+      }
+    ],
+    "health": "healthy",
+    "image": "surrealdb/surrealdb:v3.2.4",
+    "labels": {
+      "com.docker.compose.project": "r13ehbwuw3xji8x9mibeypp0",
+      "coolify.applicationId": "57",
+      "coolify.environmentName": "production",
+      "coolify.managed": "true",
+      "coolify.name": "surreal-docs-r13ehbwuw3xji8x9mibeypp0-053049691798",
+      "coolify.projectName": "propria",
+      "coolify.pullRequestId": "0",
+      "coolify.resourceName": "surreal-docs",
+      "coolify.serviceName": "surreal-docs",
+      "coolify.type": "application",
+      "coolify.version": "4.1.2"
+    }
+  },
+  "trial": {
+    "host": "100.108.135.88",
+    "container": "surreal-docs-sfndfmwyjx5h05cxtgs6tzq1",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/surreal-docs",
+        "Destination": "/data",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/exchange/surreal-docs",
+        "Destination": "/exchange",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "volume",
+        "Name": "8fb94afaf0c15cebbc485f1d402a8bea9fc440e27978de4e7e1a966e968df066",
+        "Source": "/var/lib/docker/volumes/8fb94afaf0c15cebbc485f1d402a8bea9fc440e27978de4e7e1a966e968df066/_data",
+        "Destination": "/logs",
+        "Driver": "local",
+        "Mode": "",
+        "RW": true,
+        "Propagation": ""
+      }
+    ],
+    "health": "healthy",
+    "image": "surrealdb/surrealdb:v3.2.4",
+    "labels": {
+      "com.docker.compose.project": "sfndfmwyjx5h05cxtgs6tzq1",
+      "coolify.environmentName": "production",
+      "coolify.managed": "true",
+      "coolify.name": "surreal-docs-sfndfmwyjx5h05cxtgs6tzq1",
+      "coolify.projectName": "propria",
+      "coolify.pullRequestId": "0",
+      "coolify.resourceName": "trial-surreal-docs",
+      "coolify.service.subName": "surreal-docs",
+      "coolify.service.subType": "application",
+      "coolify.service.subUuid": "ntimzjvqgyhnwftelqcm5swl",
+      "coolify.serviceName": "surreal-docs",
+      "coolify.serviceUuid": "sfndfmwyjx5h05cxtgs6tzq1",
+      "coolify.type": "service",
+      "coolify.version": "4.4.2"
+    }
+  }
+}

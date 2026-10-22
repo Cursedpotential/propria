@@ -1,0 +1,49 @@
+{
+  "at": "2026-10-11T18:35:59.951Z",
+  "checks": [
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "expected_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "returned_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "content_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "matches": true
+    },
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "expected_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "returned_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "content_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "matches": true
+    },
+    {
+      "key": "propria/decisions/2026-09-26-monorepo-import.md",
+      "expected_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "returned_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "content_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "matches": true
+    },
+    {
+      "key": "probata/PROJECT_CANON.md",
+      "expected_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "returned_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "content_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "matches": true
+    },
+    {
+      "key": "probata/handoffs/HANDOFFS.md",
+      "expected_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "returned_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "content_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "matches": true
+    },
+    {
+      "key": "propria/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "expected_sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9",
+      "returned_sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9",
+      "content_sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9",
+      "matches": true
+    }
+  ],
+  "pass": true,
+  "scope": "actual Windows canonical portable client to original explicitmanifest; source bytes, not indexedbodyyet"
+}

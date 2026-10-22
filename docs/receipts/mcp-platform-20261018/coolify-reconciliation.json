@@ -1,0 +1,29 @@
+{
+  "tools_preserved": 43,
+  "read_annotations_reconciled": 18,
+  "declared_reads": 18,
+  "protected_contract_fields_verified": [
+    "name",
+    "originalName",
+    "description",
+    "originalDescription",
+    "title",
+    "inputSchema",
+    "outputSchema",
+    "gatewayId",
+    "url",
+    "requestType",
+    "integrationType",
+    "headers",
+    "auth",
+    "enabled",
+    "deprecated",
+    "visibility",
+    "teamId",
+    "ownerEmail",
+    "customName",
+    "tags",
+    "_meta"
+  ],
+  "gateway_refresh_annotation_only_updates": false
+}

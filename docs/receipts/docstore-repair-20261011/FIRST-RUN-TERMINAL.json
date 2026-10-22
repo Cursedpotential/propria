@@ -1,0 +1,160 @@
+{
+  "at": "2026-10-11T16:28:55.220Z",
+  "run": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "sync": "degraded",
+    "run_id": "349de60de43140f0bfdaf1bba4a8ce38",
+    "at": "2026-10-11T14:16:46.864896+00:00",
+    "seconds": 1349,
+    "source_scope": "full",
+    "requested_scope": "full",
+    "requested_paths": [],
+    "source_count": 1170,
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "projection_retirement": {
+      "dry_run": false,
+      "held_count": 0,
+      "held_paths": [],
+      "retired_count": 0,
+      "retired_paths": [],
+      "retraction_count": 0
+    },
+    "source_digest_before": "f7fa7c563823d71aedde82c8bc18f1514a008da8b2e5a15ed7474acff0382ddc",
+    "source_digest_after": "f7fa7c563823d71aedde82c8bc18f1514a008da8b2e5a15ed7474acff0382ddc",
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 48,
+      "failed_count": 5,
+      "failed_documents": [
+        {
+          "error_type": "ValueError",
+          "source_path": "docs/adr/0020-multi-domain-knowledge-engine.md"
+        },
+        {
+          "error_type": "ValueError",
+          "source_path": "docs/adr/0044-evidence-context-boundary-and-transcript-model.md"
+        },
+        {
+          "error_type": "ValueError",
+          "source_path": "docs/adr/generated/0016.md"
+        },
+        {
+          "error_type": "ValueError",
+          "source_path": "docs/adr/generated/0050.md"
+        },
+        {
+          "error_type": "ValueError",
+          "source_path": "docs/adr/generated/0093.md"
+        }
+      ],
+      "failures_truncated": false,
+      "methods": {
+        "remote-llm": 48
+      }
+    },
+    "adr_projection": {
+      "count": 1,
+      "indexed_count": 1
+    },
+    "cdc_verified": false,
+    "cdc_attribution": {
+      "expected_documents": 1170,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 1170,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    },
+    "valid_next_actions": [
+      "docstore_run_current",
+      "docstore_run_get",
+      "docstore_run_list",
+      "docstore_attribution_verify",
+      "docstore_index_full"
+    ],
+    "override_supported": false
+  },
+  "cdc": {
+    "configured": true,
+    "available": true,
+    "runs": [
+      {
+        "run_id": "349de60de43140f0bfdaf1bba4a8ce38",
+        "status": "degraded",
+        "receipt_count": 5,
+        "sequence_complete": true,
+        "latest_sequence": 4,
+        "started_at": "2026-10-11T13:54:20.682827+00:00",
+        "latest_at": "2026-10-11T14:16:46.864896+00:00",
+        "seconds": 1349,
+        "error_type": null,
+        "stages": {
+          "ingest": {
+            "exit_code": 0,
+            "timed_out": false,
+            "log_truncated": false,
+            "output_bytes": 441,
+            "retained_bytes": 441,
+            "diagnostic_errors": []
+          },
+          "graph": {
+            "exit_code": 0,
+            "timed_out": false,
+            "log_truncated": false,
+            "output_bytes": 161,
+            "retained_bytes": 161,
+            "diagnostic_errors": []
+          }
+        },
+        "health": {
+          "document": 1171,
+          "chunk": 20736,
+          "links_to": 459,
+          "cites": 1716,
+          "hnsw": "ready",
+          "orphan_chunks": 0
+        },
+        "cdc_verified": false,
+        "cdc_attribution": {
+          "expected_documents": 1170,
+          "hash_mismatch_count": 0,
+          "hash_mismatch_sample": [],
+          "missing_count": 0,
+          "missing_sample": [],
+          "observed_documents": 1170,
+          "status": "verified",
+          "unexpected_count": 0,
+          "unexpected_sample": []
+        }
+      }
+    ],
+    "truncated": false,
+    "worker_started": false,
+    "indexing_triggered": false,
+    "execution_receipt_is_not_cdc_proof": true
+  }
+}

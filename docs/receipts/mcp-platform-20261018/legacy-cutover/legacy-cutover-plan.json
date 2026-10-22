@@ -1,0 +1,615 @@
+{
+  "legacy_server_id": "320572d2bdd440f3ac61c8b64418d7b3",
+  "legacy_tool_count_before": 130,
+  "legacy_tool_count_after": 5,
+  "verified_tools_to_remove": 125,
+  "retained_tools": [
+    "memsearch-expand",
+    "memsearch-recall",
+    "memsearch-search",
+    "memsearch-status",
+    "propria-runner-open-runner"
+  ],
+  "groups": [
+    {
+      "domain": "admin",
+      "replacement_url": "https://mcp.mitechconsult.com/admin/mcp",
+      "schema_parity_count": 43,
+      "read_checks": [
+        {
+          "tool": "coolify-write-get-infrastructure-overview",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "9042f1cd0a7884d292d0c0547e644c524c697b8324f1fa32afabda38f8e5c7fe"
+        }
+      ],
+      "removed_tools": [
+        {
+          "id": "00a1be886ab34232a50e545a21a33477",
+          "name": "coolify-write-create-service"
+        },
+        {
+          "id": "05aa10cd77e540cf9f689781b1396a6e",
+          "name": "coolify-write-cancel-deployment"
+        },
+        {
+          "id": "103e3363f9ca43b8a12ad5b90f1318ae",
+          "name": "coolify-write-list-deployments-for-app"
+        },
+        {
+          "id": "15015536d6d942ab8f214b9b62896d61",
+          "name": "coolify-write-list-servers"
+        },
+        {
+          "id": "1bb11ee5993e438989fee57c78adcb6f",
+          "name": "coolify-write-create-project"
+        },
+        {
+          "id": "22c35ff9da0d40fd84a1c6d31edc0b58",
+          "name": "coolify-write-coolify-api"
+        },
+        {
+          "id": "2854c41649664b1c9cad688a5e411cf1",
+          "name": "coolify-write-list-databases"
+        },
+        {
+          "id": "3fa7b8bf754046cc8ee45fcf2953d0d5",
+          "name": "coolify-write-delete-database"
+        },
+        {
+          "id": "450df9f54ae143d6a7ebf44612994faf",
+          "name": "coolify-write-create-database"
+        },
+        {
+          "id": "4c3c690569304c92b71d7750f5859feb",
+          "name": "coolify-write-list-projects"
+        },
+        {
+          "id": "4d0532f4ee1a4cba81109f3b29769a5b",
+          "name": "coolify-write-delete-project"
+        },
+        {
+          "id": "4e6884596d4043b0b900b0e5d662cbc2",
+          "name": "coolify-write-get-database"
+        },
+        {
+          "id": "4f180dec7b8e4b69aeeaf1e491a73c39",
+          "name": "coolify-write-list-application-envs"
+        },
+        {
+          "id": "511bd8e2ca2c436e92a885546c9f867d",
+          "name": "coolify-write-list-services"
+        },
+        {
+          "id": "5526381b88cc4717b256ec579fa5c2fa",
+          "name": "coolify-write-get-service"
+        },
+        {
+          "id": "5826604032fd4618957729628ff3b970",
+          "name": "coolify-write-delete-service"
+        },
+        {
+          "id": "5a55b168a3bf4242bac4d6843d2e27c8",
+          "name": "coolify-write-create-application"
+        },
+        {
+          "id": "60f86a108bcc400b8967e50d4bcc041c",
+          "name": "coolify-write-set-service-image"
+        },
+        {
+          "id": "686b323426d347aba09239943cc8a8b8",
+          "name": "coolify-write-get-infrastructure-overview"
+        },
+        {
+          "id": "699df86735f342edb1b945be0ccdb473",
+          "name": "coolify-write-deploy-application"
+        },
+        {
+          "id": "6b607e27791c4a3e8230663504a73428",
+          "name": "coolify-write-list-applications"
+        },
+        {
+          "id": "714b8ee122aa462ebb0a2cbc1d97baeb",
+          "name": "coolify-write-check-port-collision"
+        },
+        {
+          "id": "76353fb35f2d4da4bc8b30a5f246f095",
+          "name": "coolify-write-get-deployment"
+        },
+        {
+          "id": "775801014fa94e2c8fe76ed84ef1a9f4",
+          "name": "coolify-write-get-server"
+        },
+        {
+          "id": "848fb0c0bb444cd8b76b1e65ad03323a",
+          "name": "coolify-write-list-deployments"
+        },
+        {
+          "id": "852c778297df4136ab5d5ed8ed31cd42",
+          "name": "coolify-write-github-app-webhook"
+        },
+        {
+          "id": "8716cb4ca9064adb8c6d106937a6442f",
+          "name": "coolify-write-stop-database"
+        },
+        {
+          "id": "8dd000c49488443192a64027a1d7cd0d",
+          "name": "coolify-write-restart-application"
+        },
+        {
+          "id": "9145789a2e6744e0815ae31d03750ce4",
+          "name": "coolify-write-start-database"
+        },
+        {
+          "id": "aa116e39f7c44e8cbe3027ebb66af327",
+          "name": "coolify-write-restart-service"
+        },
+        {
+          "id": "ac5e48870034473ab53e624462cb3bac",
+          "name": "coolify-write-update-project"
+        },
+        {
+          "id": "b91afd41f9b547bea3657be4c5ab7250",
+          "name": "coolify-write-stop-application"
+        },
+        {
+          "id": "bc5a33b8f81b4ecdb4c6a274771c457e",
+          "name": "coolify-write-start-service"
+        },
+        {
+          "id": "cded4574918d45778b06e922affa39f1",
+          "name": "coolify-write-get-service-env"
+        },
+        {
+          "id": "d1af3b9078cf401cae3eb04f1d9d3ae6",
+          "name": "coolify-write-restart-database"
+        },
+        {
+          "id": "d83b61b5feb34b9f847053feaf6a08ba",
+          "name": "coolify-write-upsert-application-envs"
+        },
+        {
+          "id": "e222ffc6fdea451d8637df391c4481d5",
+          "name": "coolify-write-stop-service"
+        },
+        {
+          "id": "e289b6e3365548629aebb2849dfc523b",
+          "name": "coolify-write-get-application-logs"
+        },
+        {
+          "id": "e756795e32e445ebb50eef1538b89907",
+          "name": "coolify-write-start-application"
+        },
+        {
+          "id": "ec2bcabba3924a6e9882ab8752254c1a",
+          "name": "coolify-write-get-application"
+        },
+        {
+          "id": "ef51dbd382ef4ebba54da489f3f1e2cd",
+          "name": "coolify-write-update-application"
+        },
+        {
+          "id": "f193d19d6753465da44f909de9a57b81",
+          "name": "coolify-write-delete-application"
+        },
+        {
+          "id": "fbabc4fe7990493ab815264cbb91115b",
+          "name": "coolify-write-delete-application-env"
+        }
+      ]
+    },
+    {
+      "domain": "docstore",
+      "replacement_url": "https://mcp.mitechconsult.com/docstore/mcp",
+      "schema_parity_count": 5,
+      "read_checks": [
+        {
+          "tool": "docstore-health",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "f02a61403e5c138b4a5c0de71489a1bed826c4b4c98a600ee1dc91a9abbbd91f"
+        }
+      ],
+      "removed_tools": [
+        {
+          "id": "893c2daea6864003a315da316baf7c56",
+          "name": "docstore-search"
+        },
+        {
+          "id": "a4b67cdd7ecc43dd88cc7fa50878225e",
+          "name": "docstore-query"
+        },
+        {
+          "id": "bc52c18614e9491e883ad09f08ce2c79",
+          "name": "docstore-get"
+        },
+        {
+          "id": "c83a58cc9a3f4e8e87ce56bdeb39acd9",
+          "name": "docstore-capabilities"
+        },
+        {
+          "id": "e8e8ace753bf48539c2bfa20f55732b3",
+          "name": "docstore-health"
+        }
+      ]
+    },
+    {
+      "domain": "storage",
+      "replacement_url": "https://mcp.mitechconsult.com/storage/mcp",
+      "schema_parity_count": 10,
+      "read_checks": [
+        {
+          "tool": "docs-info",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "4a38fc14c924e3f425beefa15575181c7029162af29b5cf64b5a3a2899cc9b5a"
+        },
+        {
+          "tool": "mem-info",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "eb5c49d0aee8585ca7662579fe3b0d5bce526dea1140d12b366e24e004e10f34"
+        }
+      ],
+      "removed_tools": [
+        {
+          "id": "010eadc3e7cf481b9f8629a61e52bd49",
+          "name": "mem-select"
+        },
+        {
+          "id": "2178fa74bd7948a8a5d40e13d14542a2",
+          "name": "mem-info"
+        },
+        {
+          "id": "279a613be63145cf9b3069673c176f0f",
+          "name": "mem-list"
+        },
+        {
+          "id": "450b3dd255944a1296960ad6cc98feb4",
+          "name": "docs-info"
+        },
+        {
+          "id": "5df6375672674c5a89c213f7752eaea9",
+          "name": "docs-query"
+        },
+        {
+          "id": "9c619f2179664290962a7a785e2bf149",
+          "name": "docs-list"
+        },
+        {
+          "id": "c7fc6dde621149aabdc9277d039cb375",
+          "name": "docs-run"
+        },
+        {
+          "id": "cee19efd5ac24736842b0117a92ee73f",
+          "name": "mem-run"
+        },
+        {
+          "id": "d7b98dade699400099090f53e7ee0a3a",
+          "name": "docs-select"
+        },
+        {
+          "id": "fd8ed669b55c44568ecd4a93b9a7a554",
+          "name": "mem-query"
+        }
+      ]
+    },
+    {
+      "domain": "n8n",
+      "replacement_url": "https://mcp.mitechconsult.com/n8n/mcp",
+      "schema_parity_count": 54,
+      "read_checks": [
+        {
+          "tool": "n8n-search-workflows",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "34e8f26c6a5a2918af38f3b0453b138c5729178a321af89d3682410232ce69c0"
+        }
+      ],
+      "removed_tools": [
+        {
+          "id": "02862d6dbea0478390e249ef444d9927",
+          "name": "n8n-get-workflow-sdk-reference"
+        },
+        {
+          "id": "170e18181ec04a209c4aff99bb0fb86e",
+          "name": "n8n-search-data-tables"
+        },
+        {
+          "id": "29edc084ac3e4732819eee49255a6249",
+          "name": "n8n-create-folder"
+        },
+        {
+          "id": "2ac9706735cc4bc189d45aff0710d8b8",
+          "name": "n8n-rename-data-table"
+        },
+        {
+          "id": "2ef9d9d3dc534b9ba5d5091c8dcc3a75",
+          "name": "n8n-delete-agent"
+        },
+        {
+          "id": "31fe2a10d7724d4fb05871fbd467d39b",
+          "name": "n8n-get-workflow-execution"
+        },
+        {
+          "id": "3641590211024875a43f91276d1a5bc2",
+          "name": "n8n-rename-data-table-column"
+        },
+        {
+          "id": "37d21e67aa8242c59fdac707e9ab707c",
+          "name": "n8n-get-agent"
+        },
+        {
+          "id": "39323e85a4ae48f497191a13963e1f0e",
+          "name": "n8n-create-agent"
+        },
+        {
+          "id": "39ab9336fbea4cd4883457ce64c11f8c",
+          "name": "n8n-unpublish-agent"
+        },
+        {
+          "id": "3a10e5990f914e52835cb78cb78c6629",
+          "name": "n8n-list-agent-versions"
+        },
+        {
+          "id": "41c07a68f7dc49bcb5f5bf767043600d",
+          "name": "n8n-update-workflow"
+        },
+        {
+          "id": "42755476267840f491bb494a9adc8005",
+          "name": "n8n-get-node-types"
+        },
+        {
+          "id": "4f5a263b09e8407a9efe33b1a3c3bf8d",
+          "name": "n8n-mutate-agent"
+        },
+        {
+          "id": "4ffca8ab923c4e658b56e0aec4e0b460",
+          "name": "n8n-get-data-table-rows"
+        },
+        {
+          "id": "52b3ceee8e254b51a84ab615e9749c90",
+          "name": "n8n-prepare-workflow-pin-data"
+        },
+        {
+          "id": "580613d74dba4addad0b4b6c7b0c6323",
+          "name": "n8n-validate-node-config"
+        },
+        {
+          "id": "58651f34baa54ceaa8a43e218dd3ac10",
+          "name": "n8n-move-workflows-to-folder"
+        },
+        {
+          "id": "5ff9fbe4234f42e8ae0fd6528b328dc1",
+          "name": "n8n-search-agents"
+        },
+        {
+          "id": "688024c0036d434dbea06fa28ad9fc55",
+          "name": "n8n-explore-node-resources"
+        },
+        {
+          "id": "74471f2700b540349fcdc3eafef45e1c",
+          "name": "n8n-call-agent"
+        },
+        {
+          "id": "85c1800df2244a68935c2fa3585ebbca",
+          "name": "n8n-search-folders"
+        },
+        {
+          "id": "8a3c59b245ae418a8854a344be5e47c7",
+          "name": "n8n-get-workflow-versions-diff"
+        },
+        {
+          "id": "8c12e2ccd9f24677a35ac1a7e9be6c29",
+          "name": "n8n-unpublish-workflow"
+        },
+        {
+          "id": "8e5270d8c0ad4d619ddd82b26d2c1cff",
+          "name": "n8n-create-data-table"
+        },
+        {
+          "id": "8e9929675a744106ab1c9ffae86b9033",
+          "name": "n8n-get-workflow-best-practices"
+        },
+        {
+          "id": "9469cd691da24141b052d81765aaebc4",
+          "name": "n8n-get-agent-builder-reference"
+        },
+        {
+          "id": "97a62c4ac2bc4c2799b56609e51730cf",
+          "name": "n8n-search-projects"
+        },
+        {
+          "id": "a3b9a3266f8645cc90ba7bbd9c95b3e1",
+          "name": "n8n-list-credentials"
+        },
+        {
+          "id": "a471956e5bb64a43b3a2ebaa21b29fe8",
+          "name": "n8n-create-workflow-from-code"
+        },
+        {
+          "id": "a71aaae5e3e2408f94e21b8ef12ed3b5",
+          "name": "n8n-list-n8n-connect-services"
+        },
+        {
+          "id": "a8fc4bdf0624403aabea967177bf7eec",
+          "name": "n8n-restore-workflow-version"
+        },
+        {
+          "id": "ad7be25d4500491e8af062be5a9f69b7",
+          "name": "n8n-revert-agent"
+        },
+        {
+          "id": "ae07a9eb39d84fb087c72c7da74c7feb",
+          "name": "n8n-archive-workflow"
+        },
+        {
+          "id": "b7fe069369a64e4d8155d7a79cf06288",
+          "name": "n8n-get-workflow-details"
+        },
+        {
+          "id": "b8470802857d4154b5cb55e24ddfe33c",
+          "name": "n8n-get-workflow-version"
+        },
+        {
+          "id": "bda113af339641a0b6ec38269ee1d3d2",
+          "name": "n8n-publish-workflow"
+        },
+        {
+          "id": "c0637d930e0b4463a012ab686b68c2b3",
+          "name": "n8n-add-data-table-rows"
+        },
+        {
+          "id": "c88a87f97bed44e1a4d11455127436c9",
+          "name": "n8n-execute-workflow"
+        },
+        {
+          "id": "c98e439676ca4652ac523550b70b3015",
+          "name": "n8n-update-agent-integration"
+        },
+        {
+          "id": "caef9905d40a43c5880caaad8f999630",
+          "name": "n8n-search-workflow-executions"
+        },
+        {
+          "id": "cf3a5c4c1f9e442eaadd87afc3d62807",
+          "name": "n8n-test-workflow"
+        },
+        {
+          "id": "d362dd8a76964800b07834ac69484c61",
+          "name": "n8n-list-workflow-tags"
+        },
+        {
+          "id": "d4d1571494114356b4d6b2aea6689242",
+          "name": "n8n-search-nodes"
+        },
+        {
+          "id": "e3665f93f3a44072a909b4c48fe0f642",
+          "name": "n8n-verify-agent-mcp-server"
+        },
+        {
+          "id": "e6f27e613ac04ecc9bdac460c3297bd8",
+          "name": "n8n-search-workflows"
+        },
+        {
+          "id": "e76b6b9c262642d89c6dbc638e3329e7",
+          "name": "n8n-get-workflow-history"
+        },
+        {
+          "id": "ebedd5111d14473f9725beab96843c26",
+          "name": "n8n-add-data-table-column"
+        },
+        {
+          "id": "ed7961ee659e4bb8890e4e1e52f9de45",
+          "name": "n8n-discover-agent-assets"
+        },
+        {
+          "id": "ee91bc83ab1548d5a2c641da0dd387cd",
+          "name": "n8n-publish-agent"
+        },
+        {
+          "id": "ef94ca8b840842ae9158ddaa6876490b",
+          "name": "n8n-delete-data-table-column"
+        },
+        {
+          "id": "f0d279d5a4154821b1516cccce9ecaa4",
+          "name": "n8n-validate-workflow"
+        },
+        {
+          "id": "f6265d2480734fc0a1d620674f4f3bea",
+          "name": "n8n-validate-agent"
+        },
+        {
+          "id": "fa071929ccaa4036b8cb14c5bc7089fa",
+          "name": "n8n-update-folder"
+        }
+      ]
+    },
+    {
+      "domain": "platform",
+      "replacement_url": "https://mcp.mitechconsult.com/platform/mcp",
+      "schema_parity_count": 13,
+      "read_checks": [
+        {
+          "tool": "llm-probes-tracked-models",
+          "success": true,
+          "attempts": 1,
+          "result_digest": "ae232ccb329dc17add893ffabb84466df17fd899b277c1969f7b474d046378a3"
+        }
+      ],
+      "removed_tools": [
+        {
+          "id": "0d1d8331f0904cf7bde197ae30e9d55c",
+          "name": "advocatio-plan-claim-followup"
+        },
+        {
+          "id": "1de83ecef20a4dc6b1e8299734dc181b",
+          "name": "advocatio-order-images-by-original-time"
+        },
+        {
+          "id": "20d832f819604958b835b27baaeea236",
+          "name": "advocatio-scrub-pdf-metadata"
+        },
+        {
+          "id": "2a95d5ec8c7342858943fa3a449b7277",
+          "name": "llm-probes-tracked-models"
+        },
+        {
+          "id": "45653c2e0276427a890f7dc9fec96b0d",
+          "name": "llm-probes-results-summary"
+        },
+        {
+          "id": "6b027d31f78242f2b5115c4ca4fb2374",
+          "name": "atomic-tools-atomic-tools"
+        },
+        {
+          "id": "9f9d21a6d6ec4f9badb47f8d79fa0c2e",
+          "name": "advocatio-read-file-metadata"
+        },
+        {
+          "id": "aa39659bc20a4ac4aa9ac6349a7aea9c",
+          "name": "advocatio-create-case-claim"
+        },
+        {
+          "id": "b1a1fed73fda40868772dc2edf587e25",
+          "name": "advocatio-case-claim-gaps"
+        },
+        {
+          "id": "d0b430b0a8b64cdeb2d1dbfa339a6dac",
+          "name": "advocatio-open-probata-legal-response"
+        },
+        {
+          "id": "eb294aac484e4af8b818f0d837324692",
+          "name": "advocatio-ocr-image"
+        },
+        {
+          "id": "edf14f8d9627416ca8dbd5f247e30fdd",
+          "name": "advocatio-case-claims"
+        },
+        {
+          "id": "f163482a9fb84726b3973d2bedb3c366",
+          "name": "advocatio-convert-office-document-to-pdf"
+        }
+      ]
+    }
+  ],
+  "family_resources_to_remove": [
+    "10e0f2bcf18f498f863b112d1ac4342a",
+    "1479bcf2a963458d8cc3269741563fcd",
+    "259a71ea29a4495e9509840ea6d62343",
+    "5eab9374cbe94f71a6fb96c64fd808c1",
+    "6945fa1f49db44569e6c22806b6e24de",
+    "79269271643d4b3b98295c7af8271fa7",
+    "8ac38fd2bdcf4b68b1735e87de486fd7",
+    "8b7d1b054bc947729189eeccf44c7a11",
+    "ca7d434960504198b1738dcc0bbdd6ed",
+    "cd70d2e2a25941c999bda844a3da7245"
+  ],
+  "family_prompts_to_remove": [
+    "10d3a219322141d2ac4f4f16d3048472",
+    "db15bce8fd14464f83d3e8853529da60"
+  ],
+  "retained_reason": "memsearch read-only annotations are absent; finish that domain cutover before retirement.",
+  "protected_settings_digest": "30ecff7e8f0a24c40d29b51a58ba90aa0f6082b7a997a13a4ec832e7fcf30c21",
+  "services_or_native_tools_deleted": false
+}

@@ -1,0 +1,14 @@
+{
+  "at": "2026-10-11T18:25:27.062Z",
+  "checks": [
+    {
+      "ref": "../modules/Probata/probata/AGENTS.md#atomicity--every-unit-must-be-assignable-to-a-temporal-activity",
+      "anchor_exists": true
+    },
+    {
+      "ref": "../modules/Probata/probata/AGENTS.md#the-horizon-delta-analysis-agent--downstream-and-not-an-intake-input",
+      "anchor_exists": true
+    }
+  ],
+  "pass": true
+}

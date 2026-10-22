@@ -1,0 +1,4876 @@
+{
+  "manifests": [
+    {
+      "client": "codex",
+      "name": "agno",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\agno-skills\\agno\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "agno-skills"
+    },
+    {
+      "client": "codex",
+      "name": "analyze-codebase",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\analyze-codebase\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "backend-architect",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\backend-architect\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "changelog-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\changelog-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "claude-desktop-extension",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\claude-desktop-extension\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "discuss",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\discuss\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "double-check",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\double-check\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "explore",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\explore\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "legal-advisor",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\legal-advisor\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "problem-solver-specialist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\cc-marketplace\\problem-solver-specialist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "feature-dev",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins\\feature-dev\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "frontend-design",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins\\frontend-design\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "alchemy-pack",
+      "version": "1.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\alchemy-pack\\1.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "anomaly-detection-system",
+      "version": "1.26.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\anomaly-detection-system\\1.26.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "claude-reflect",
+      "version": "1.12.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\claude-reflect\\1.12.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "computer-vision-processor",
+      "version": "1.21.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\computer-vision-processor\\1.21.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "data-validation-engine",
+      "version": "1.28.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\data-validation-engine\\1.28.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "database-migration-manager",
+      "version": "1.23.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\database-migration-manager\\1.23.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "engineer-design-diagram",
+      "version": "0.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\engineer-design-diagram\\0.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "exa-pack",
+      "version": "1.11.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\exa-pack\\1.11.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "feature-engineering-toolkit",
+      "version": "1.23.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\feature-engineering-toolkit\\1.23.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "formatter",
+      "version": "2.26.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\formatter\\2.26.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "hyperfocus",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\hyperfocus\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "infrastructure-drift-detector",
+      "version": "1.24.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\infrastructure-drift-detector\\1.24.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "langchain-py-pack",
+      "version": "2.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\langchain-py-pack\\2.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "nlp-text-analyzer",
+      "version": "1.22.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\nlp-text-analyzer\\1.22.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "palantir-pack",
+      "version": "1.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\palantir-pack\\1.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "stored-procedure-generator",
+      "version": "1.29.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\stored-procedure-generator\\1.29.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "zero-tech-debt",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\zero-tech-debt\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "codex",
+      "name": "api-scaffolding",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\api-scaffolding\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "backend-development",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "c4-architecture",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "comprehensive-review",
+      "version": "1.3.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\comprehensive-review\\1.3.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "context-management",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\context-management\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "data-engineering",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\data-engineering\\1.3.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "database-design",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\database-design\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "developer-essentials",
+      "version": "1.0.4",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "javascript-typescript",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\javascript-typescript\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "python-development",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\python-development\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "systems-programming",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "bash-master",
+      "version": "2.0.7",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugin-marketplace\\bash-master\\2.0.7\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "powershell-master",
+      "version": "2.0.6",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugin-marketplace\\powershell-master\\2.0.6\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "agent-sdk-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "browser-use",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\browser-use\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "claude-md-management",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\claude-md-management\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "cloudflare",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\cloudflare\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "code-simplifier",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\code-simplifier\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "context7",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\context7\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "desktop-commander",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\desktop-commander\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "duckdb-skills",
+      "version": "0.2.4",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\duckdb-skills\\0.2.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "feature-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\feature-dev\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "frontend-design",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\frontend-design\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "hookify",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\hookify\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "mapbox",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\mapbox\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "mcp-server-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "plugin-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\plugin-dev\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "postman",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\postman\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "remember",
+      "version": "0.43.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\remember\\0.43.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "skill-creator",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\skill-creator\\local\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "sourcegraph",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\sourcegraph\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "court-filing-system",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\court-filing-system-local\\court-filing-system\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "court-filing-system-local"
+    },
+    {
+      "client": "codex",
+      "name": "data-intelligence",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\dotclaude-plugins\\data-intelligence\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "personalities",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\dotclaude-plugins\\personalities\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "project-delivery",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\dotclaude-plugins\\project-delivery\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "recall",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\FlineDev\\recall\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "FlineDev"
+    },
+    {
+      "client": "codex",
+      "name": "hyperfocus",
+      "version": "0.3.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\hyperfocus-repo\\hyperfocus\\0.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "hyperfocus-repo"
+    },
+    {
+      "client": "codex",
+      "name": "lexisim",
+      "version": "0.1.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\local-desktop-app-uploads\\lexisim\\0.1.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "local-desktop-app-uploads"
+    },
+    {
+      "client": "codex",
+      "name": "prompt-rewriter",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\local-desktop-app-uploads\\prompt-rewriter\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "local-desktop-app-uploads"
+    },
+    {
+      "client": "codex",
+      "name": "visual-documentation-skills",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\mhattingpete-claude-skills\\visual-documentation-skills\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "mhattingpete-claude-skills"
+    },
+    {
+      "client": "codex",
+      "name": "n8n-mcp-skills",
+      "version": "1.34.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\n8n-mcp-skills\\n8n-mcp-skills\\1.34.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "n8n-mcp-skills"
+    },
+    {
+      "client": "codex",
+      "name": "octo",
+      "version": "11.14.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\nyldn-plugins\\claude-octopus\\11.14.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "nyldn-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "obsidian",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\obsidian-skills\\obsidian\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "obsidian-skills"
+    },
+    {
+      "client": "codex",
+      "name": "opencode-power-pack",
+      "version": "0.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\opencode-power-pack\\opencode-power-pack\\0.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "opencode-power-pack"
+    },
+    {
+      "client": "codex",
+      "name": "plannotator",
+      "version": "0.28.23",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\plannotator\\plannotator\\0.28.23\\.claude-plugin\\plugin.json",
+      "source_bucket": "plannotator"
+    },
+    {
+      "client": "codex",
+      "name": "app-planning-handoff",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\app-planning-handoff\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "case-bible",
+      "version": "0.6.6",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\case-bible\\0.6.6\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "claude-never-forgets",
+      "version": "1.0.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\claude-never-forgets\\1.0.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "coolify-write",
+      "version": "1.4.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\coolify-write\\1.4.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "family-court-toolkit",
+      "version": "3.3.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\family-court-toolkit\\3.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "graphrag",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\graphrag\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "llm-probes",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\llm-probes\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "memsearch",
+      "version": "0.4.18-local.16",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\memsearch\\0.4.18-local.16\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "michigan-construction-project",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\michigan-construction-project\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "platform-engineering-skills",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\platform-engineering-skills\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "propria-docstore",
+      "version": "0.9.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\propria-docstore\\0.9.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "scout",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\scout\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "surrealdb",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\surrealdb\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "tanstack",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\tanstack\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "think",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\think\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "semantic-skill-router",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\semantic-skills-local\\semantic-skill-router\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "semantic-skills-local"
+    },
+    {
+      "client": "codex",
+      "name": "semantica",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\semantica-local\\semantica\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "semantica-local"
+    },
+    {
+      "client": "codex",
+      "name": "skill-conductor",
+      "version": "3.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\smixs\\skill-conductor\\3.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "smixs"
+    },
+    {
+      "client": "codex",
+      "name": "double-shot-latte",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\superpowers-marketplace\\double-shot-latte\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "superpowers",
+      "version": "7.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\superpowers-marketplace\\superpowers\\7.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "foldspace-console",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\the-no-shop\\foldspace-console\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "codex",
+      "name": "knowledge-web",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\the-no-shop\\knowledge-web\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "codex",
+      "name": "retro",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\the-no-shop\\retro\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "codex",
+      "name": "thinking-skills",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\thinking-skills-marketplace\\thinking-skills\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "thinking-skills-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "obsidian-visual-skills",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\axton-obsidian-visual-skills\\obsidian-visual-skills\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "axton-obsidian-visual-skills"
+    },
+    {
+      "client": "codex",
+      "name": "api-scaffolding",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\api-scaffolding\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "backend-development",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "c4-architecture",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "comprehensive-review",
+      "version": "1.3.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\comprehensive-review\\1.3.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "context-management",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\context-management\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "data-engineering",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\data-engineering\\1.3.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "database-design",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\database-design\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "developer-essentials",
+      "version": "1.0.4",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.4\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "javascript-typescript",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\javascript-typescript\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "python-development",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\python-development\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "systems-programming",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "codex",
+      "name": "cloudflare",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\cloudflare\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "gopls-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\gopls-lsp\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "postman",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\postman\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "pyright-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\pyright-lsp\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "remember",
+      "version": "0.43.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\remember\\0.43.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "session-report",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\session-report\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "typescript-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\typescript-lsp\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "codex",
+      "name": "court-filing-system",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\court-filing-system-local\\court-filing-system\\1.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "court-filing-system-local"
+    },
+    {
+      "client": "codex",
+      "name": "dev-6ad11050c3888191a020c611ad065065",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\created-by-me-remote\\dev-6ad11050c3888191a020c611ad065065\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "created-by-me-remote"
+    },
+    {
+      "client": "codex",
+      "name": "prompt-optimizer",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\daymade-skills\\prompt-optimizer\\1.2.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "daymade-skills"
+    },
+    {
+      "client": "codex",
+      "name": "adaptive-learning",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\dotclaude-plugins\\adaptive-learning\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "insight-engine",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\dotclaude-plugins\\insight-engine\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "hyperfocus",
+      "version": "0.3.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\hyperfocus-repo\\hyperfocus\\0.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "hyperfocus-repo"
+    },
+    {
+      "client": "codex",
+      "name": "claude-octopus",
+      "version": "11.14.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\nyldn-plugins\\claude-octopus\\11.14.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "nyldn-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "browser",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\browser\\26.1013.40934\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "chrome",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\chrome\\26.1013.40934\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "chrome",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\chrome\\latest\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "code-review",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\code-review\\26.1013.40934\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "codex-app-tools",
+      "version": "0.1.6",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\codex-app-tools\\0.1.6\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "computer-use",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\computer-use\\26.1013.40934\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "unified-computer-use",
+      "version": "26.1013.40934",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\unified-computer-use\\26.1013.40934\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "visualize",
+      "version": "1.0.50",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\visualize\\1.0.50\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-bundled"
+    },
+    {
+      "client": "codex",
+      "name": "build-web-apps",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\build-web-apps\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "cloudflare",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\cloudflare\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "github",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\github\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "google-drive",
+      "version": "0.1.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\google-drive\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "hugging-face",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\hugging-face\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "mem",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\mem\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "superpowers",
+      "version": "5.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\superpowers\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "temporal",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\temporal\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "vercel",
+      "version": "0.21.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\vercel\\fef63ecf\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated"
+    },
+    {
+      "client": "codex",
+      "name": "app-692e119561848191979b13cc5c060389",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-692e119561848191979b13cc5c060389\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-69436ea745608191a97211829fea7efa",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-69436ea745608191a97211829fea7efa\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6944f7c806d0819195abf0177e5ff78a",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6944f7c806d0819195abf0177e5ff78a\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-694c84d39cb881918c6d181ae69e33fc",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-694c84d39cb881918c6d181ae69e33fc\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-695325bae7348191b58ae9349a963d22",
+      "version": "3.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-695325bae7348191b58ae9349a963d22\\3.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-69d5925bcec48191bf76d70c7c3a97b5",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-69d5925bcec48191bf76d70c7c3a97b5\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-69d669e1d5c88191957786fbcd38b411",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-69d669e1d5c88191957786fbcd38b411\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-69ea4ed2cf7c8191b742ef3622479ddd",
+      "version": "4.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-69ea4ed2cf7c8191b742ef3622479ddd\\4.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a057d268ebc81919918d37eec718425",
+      "version": "2.0.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a057d268ebc81919918d37eec718425\\2.0.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a08dfd9b4948191b31c7f26bcfb256d",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a08dfd9b4948191b31c7f26bcfb256d\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a09fca2104c8191b160df27196228dd",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a09fca2104c8191b160df27196228dd\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a30d2fd05c88191adc78db28e24442b",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a30d2fd05c88191adc78db28e24442b\\2.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a314a73f8ac819195b0d55e36b9c609",
+      "version": "2.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a314a73f8ac819195b0d55e36b9c609\\2.5.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a3899f86a748191b0c9b26f4b258c70",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a3899f86a748191b0c9b26f4b258c70\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a438975e2488191923ab04c4fea893d",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a438975e2488191923ab04c4fea893d\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "app-6a8f3222a57c8191acc02060058765d9",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\app-6a8f3222a57c8191acc02060058765d9\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "cloud-environment",
+      "version": "0.1.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\cloud-environment\\0.1.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "contracts",
+      "version": "0.2.4",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\contracts\\0.2.4\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "data-analytics",
+      "version": "1.0.11",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\data-analytics\\1.0.11\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "family",
+      "version": "0.2.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\family\\0.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "github",
+      "version": "0.1.12-5f7cd798dc99",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\github\\0.1.12-5f7cd798dc99\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "gmail",
+      "version": "0.1.10",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\gmail\\0.1.10\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "google-drive",
+      "version": "0.1.22",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\google-drive\\0.1.22\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "hugging-face",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\hugging-face\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "legalquants-companion",
+      "version": "0.1.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\legalquants-companion\\0.1.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "legalquants-litigation",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\legalquants-litigation\\0.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "legalquants-transactional",
+      "version": "0.1.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\legalquants-transactional\\0.1.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "life-sciences-databases",
+      "version": "0.1.5",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\life-sciences-databases\\0.1.5\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "life-sciences-literature",
+      "version": "0.1.5",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\life-sciences-literature\\0.1.5\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "midpage",
+      "version": "6.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\midpage\\6.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "openai-templates",
+      "version": "0.1.6",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\openai-templates\\0.1.6\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "pages",
+      "version": "0.1.23",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\pages\\0.1.23\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "plugin-management",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\plugin-management\\0.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "product-design",
+      "version": "0.1.56",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\product-design\\0.1.56\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "research",
+      "version": "0.2.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\research\\0.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "sites",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\sites\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "superdesign",
+      "version": "0.6.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\superdesign\\0.6.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "tailscale",
+      "version": "1.0.0-alpha-1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\tailscale\\1.0.0-alpha-1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "temporal",
+      "version": "0.4.3",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\temporal\\0.4.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "vercel",
+      "version": "0.54.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\vercel\\0.54.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "work-pets",
+      "version": "0.1.6",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\work-pets\\0.1.6\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "write-like-me",
+      "version": "0.1.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\write-like-me\\0.1.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "zotero",
+      "version": "0.1.2",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\zotero\\0.1.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-curated-remote"
+    },
+    {
+      "client": "codex",
+      "name": "documents",
+      "version": "26.1017.11052",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-primary-runtime\\documents\\26.1017.11052\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-primary-runtime"
+    },
+    {
+      "client": "codex",
+      "name": "pdf",
+      "version": "26.1017.11052",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-primary-runtime\\pdf\\26.1017.11052\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-primary-runtime"
+    },
+    {
+      "client": "codex",
+      "name": "presentations",
+      "version": "26.1017.11052",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-primary-runtime\\presentations\\26.1017.11052\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-primary-runtime"
+    },
+    {
+      "client": "codex",
+      "name": "spreadsheets",
+      "version": "26.1017.11052",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-primary-runtime\\spreadsheets\\26.1017.11052\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-primary-runtime"
+    },
+    {
+      "client": "codex",
+      "name": "template-creator",
+      "version": "26.1017.11052",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-primary-runtime\\template-creator\\26.1017.11052\\.codex-plugin\\plugin.json",
+      "source_bucket": "openai-primary-runtime"
+    },
+    {
+      "client": "codex",
+      "name": "opencode-power-pack",
+      "version": "0.5.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\opencode-power-pack\\opencode-power-pack\\0.5.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "opencode-power-pack"
+    },
+    {
+      "client": "codex",
+      "name": "notebooklm-skill",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\personal-os-skills\\notebooklm-skill\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "personal-os-skills"
+    },
+    {
+      "client": "codex",
+      "name": "recall-skill",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\personal-os-skills\\recall-skill\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "personal-os-skills"
+    },
+    {
+      "client": "codex",
+      "name": "sync-claude-sessions-skill",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\personal-os-skills\\sync-claude-sessions-skill\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "personal-os-skills"
+    },
+    {
+      "client": "codex",
+      "name": "tasknotes-skill",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\personal-os-skills\\tasknotes-skill\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "personal-os-skills"
+    },
+    {
+      "client": "codex",
+      "name": "wispr-flow-skill",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\personal-os-skills\\wispr-flow-skill\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "personal-os-skills"
+    },
+    {
+      "client": "codex",
+      "name": "app-planning-handoff",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\app-planning-handoff\\1.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "coolify-write",
+      "version": "1.4.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\coolify-write\\1.4.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "family-court-toolkit",
+      "version": "3.3.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\family-court-toolkit\\3.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "memsearch",
+      "version": "0.4.18-local.16",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\memsearch\\0.4.18-local.16\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "michigan-construction-project",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\michigan-construction-project\\0.2.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "platform-engineering-skills",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\platform-engineering-skills\\0.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "propria-docstore",
+      "version": "0.9.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\propria-docstore\\0.9.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "surrealdb",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\surrealdb\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "think",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\propria-plugins\\think\\2.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "codex",
+      "name": "semantica",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\semantica-local\\semantica\\0.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "semantica-local"
+    },
+    {
+      "client": "codex",
+      "name": "ollama",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\skillsforge-marketplace\\ollama\\local\\.codex-plugin\\plugin.json",
+      "source_bucket": "skillsforge-marketplace"
+    },
+    {
+      "client": "codex",
+      "name": "superpowers",
+      "version": "7.0.0",
+      "manifest": "C:\\Users\\matts\\.codex\\plugins\\cache\\superpowers-marketplace\\superpowers\\7.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "agno",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\agno-skills\\agno\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "agno-skills"
+    },
+    {
+      "client": "claude",
+      "name": "cf",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\cf\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "codebase",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\codebase\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "crewai",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\crewai\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "graphrag",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\graphrag\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "michigan-construction-project",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\michigan-construction-project\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "n8n",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\n8n\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "ops",
+      "version": "1.1.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\ops\\1.1.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "portkey",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\portkey\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "scout",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\scout\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "sequential-react-ship",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\sequential-react-ship\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "tanstack",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\tanstack\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "think",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\think\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "2-commit-fast",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\2-commit-fast\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ai-engineer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\ai-engineer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "analyze-codebase",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\analyze-codebase\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "api-integration-specialist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\api-integration-specialist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "backend-architect",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\backend-architect\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "changelog-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\changelog-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "claude-desktop-extension",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\claude-desktop-extension\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "claude-dev-infrastructure",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\claude-dev-infrastructure\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "code-architect",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\code-architect\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\code-review\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "code-reviewer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\code-reviewer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "codebase-documenter",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\codebase-documenter\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "create-worktrees",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\create-worktrees\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "data-scientist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\data-scientist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "database-performance-optimizer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\database-performance-optimizer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "discuss",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\discuss\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "double-check",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\double-check\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "enterprise-integrator-architect",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\enterprise-integrator-architect\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "enterprise-onboarding-specialist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\enterprise-onboarding-specialist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "explore",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\explore\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-developer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\frontend-developer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "generate-api-docs",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\generate-api-docs\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "legal-advisor",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\legal-advisor\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "legal-compliance-checker",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\legal-compliance-checker\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "lyra",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\lyra\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "model-context-protocol-mcp-expert",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\model-context-protocol-mcp-expert\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "openapi-expert",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\openapi-expert\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "planning-prd-agent",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\planning-prd-agent\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "problem-solver-specialist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\problem-solver-specialist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "python-expert",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\python-expert\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "react-native-dev",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\react-native-dev\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "refractor",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\refractor\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "sugar",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\sugar\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ultrathink",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\ultrathink\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "update-claudemd",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\update-claudemd\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "vision-specialist",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\vision-specialist\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "whimsy-injector",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\whimsy-injector\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "workflow-optimizer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\workflow-optimizer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "cc10x",
+      "version": "10.1.20",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\cc10x\\cc10x\\10.1.20\\.claude-plugin\\plugin.json",
+      "source_bucket": "cc10x"
+    },
+    {
+      "client": "claude",
+      "name": "bedrock",
+      "version": "1.6.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-bedrock\\bedrock\\1.6.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-bedrock"
+    },
+    {
+      "client": "claude",
+      "name": "agent-sdk-dev",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\agent-sdk-dev\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\code-review\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "commit-commands",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\commit-commands\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "explanatory-output-style",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\explanatory-output-style\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "feature-dev",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\feature-dev\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-design",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\frontend-design\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "pr-review-toolkit",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\pr-review-toolkit\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "ralph-wiggum",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\ralph-wiggum\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "000-jeremy-content-consistency-validator",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\000-jeremy-content-consistency-validator\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "002-jeremy-yaml-master-agent",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\002-jeremy-yaml-master-agent\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "004-jeremy-google-cloud-agent-sdk",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\004-jeremy-google-cloud-agent-sdk\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "agent-context-manager",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\agent-context-manager\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "ai-ml-engineering-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\ai-ml-engineering-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "alchemy-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\alchemy-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "anomaly-detection-system",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\anomaly-detection-system\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "anthropic-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\anthropic-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "api-documentation-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\api-documentation-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "api-fuzzer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\api-fuzzer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "api-schema-validator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\api-schema-validator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "apify-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\apify-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "classification-model-builder",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\classification-model-builder\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "claude-reflect",
+      "version": "1.5.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\claude-reflect\\1.5.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "code-cleanup",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\code-cleanup\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "coderabbit-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\coderabbit-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "data-preprocessing-pipeline",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\data-preprocessing-pipeline\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "data-validation-engine",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\data-validation-engine\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "database-documentation-gen",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\database-documentation-gen\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "database-migration-manager",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\database-migration-manager\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "dataset-splitter",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\dataset-splitter\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "dependency-checker",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\dependency-checker\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "devops-automation-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\devops-automation-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "discovery-questionnaire",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\discovery-questionnaire\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "docker-compose-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\docker-compose-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "domain-memory-agent",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\domain-memory-agent\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "engineer-design-diagram",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\engineer-design-diagram\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "exa-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\exa-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "feature-engineering-toolkit",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\feature-engineering-toolkit\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "firecrawl-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\firecrawl-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "formatter",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\formatter\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "formatter",
+      "version": "2.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\formatter\\2.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "fullstack-starter-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\fullstack-starter-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "graphql-server-builder",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\graphql-server-builder\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "groq-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\groq-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "grpc-service-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\grpc-service-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "hex-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\hex-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "hyperfocus",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\hyperfocus\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "infrastructure-drift-detector",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\infrastructure-drift-detector\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "jeremy-adk-orchestrator",
+      "version": "2.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\jeremy-adk-orchestrator\\2.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "jeremy-genkit-pro",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\jeremy-genkit-pro\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "jeremy-plugin-tool",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\jeremy-plugin-tool\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "langchain-py-pack",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\langchain-py-pack\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "langfuse-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\langfuse-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "n8n-workflow-designer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\n8n-workflow-designer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "neurodivergent-visual-org",
+      "version": "3.1.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\neurodivergent-visual-org\\3.1.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "nlp-text-analyzer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\nlp-text-analyzer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "overnight-dev",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\overnight-dev\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "palantir-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\palantir-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "perplexity-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\perplexity-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "persona-pack",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\persona-pack\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "prettier-markdown-hook",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\prettier-markdown-hook\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "query-performance-analyzer",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\query-performance-analyzer\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "regression-analysis-tool",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\regression-analysis-tool\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "research-to-deploy",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\research-to-deploy\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "sow-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\sow-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "sprint",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\sprint\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "stored-procedure-generator",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\stored-procedure-generator\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "time-series-forecaster",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\time-series-forecaster\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "websocket-server-builder",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\websocket-server-builder\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "zai-cli",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\zai-cli\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "zero-tech-debt",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\zero-tech-debt\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-plugins-plus"
+    },
+    {
+      "client": "claude",
+      "name": "autonomous-skill",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\autonomous-skill\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "autonomous-skill",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\autonomous-skill\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "claude-code-settings",
+      "version": "2.1.7",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\claude-code-settings\\2.1.7\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "codex-skill",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\codex-skill\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "nanobanana-skill",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\nanobanana-skill\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "spec-kit-skill",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\spec-kit-skill\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "spec-kit-skill",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\spec-kit-skill\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-settings"
+    },
+    {
+      "client": "claude",
+      "name": "agent-orchestration",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-orchestration\\1.2.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "agent-teams",
+      "version": "1.0.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-teams\\1.0.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "agent-teams",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-teams\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "api-scaffolding",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\api-scaffolding\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "backend-development",
+      "version": "1.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "backend-development",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "c4-architecture",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "c4-architecture",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "code-documentation",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-documentation\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "code-refactoring",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-refactoring\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "code-refactoring",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-refactoring\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "codebase-cleanup",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\codebase-cleanup\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "codebase-cleanup",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\codebase-cleanup\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "comprehensive-review",
+      "version": "1.3.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\comprehensive-review\\1.3.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "conductor",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\conductor\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "conductor",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\conductor\\1.2.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "context-management",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\context-management\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "data-engineering",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\data-engineering\\1.3.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "database-design",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\database-design\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "dependency-management",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\dependency-management\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "developer-essentials",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "developer-essentials",
+      "version": "1.0.4",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "documentation-generation",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\documentation-generation\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "documentation-standards",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\documentation-standards\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "framework-migration",
+      "version": "1.3.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\framework-migration\\1.3.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "framework-migration",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\framework-migration\\1.3.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "full-stack-orchestration",
+      "version": "1.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\full-stack-orchestration\\1.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "javascript-typescript",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\javascript-typescript\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "machine-learning-ops",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\machine-learning-ops\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "python-development",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\python-development\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "shell-scripting",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\shell-scripting\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "systems-programming",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "systems-programming",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "bash-master",
+      "version": "2.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\bash-master\\2.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "bash-master",
+      "version": "2.0.7",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\bash-master\\2.0.7\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "cloudflare-master",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\cloudflare-master\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "context-master",
+      "version": "2.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\context-master\\2.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "context-master",
+      "version": "2.2.5",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\context-master\\2.2.5\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "docker-master",
+      "version": "1.5.5",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\docker-master\\1.5.5\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ffmpeg-core",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\ffmpeg-core\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ffmpeg-effects",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\ffmpeg-effects\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ffmpeg-platforms",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\ffmpeg-platforms\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ffmpeg-python",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\ffmpeg-python\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "ffmpeg-social-video",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\ffmpeg-social-video\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "plugin-master",
+      "version": "3.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\plugin-master\\3.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "powershell-master",
+      "version": "2.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\powershell-master\\2.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "powershell-master",
+      "version": "2.0.6",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\powershell-master\\2.0.6\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "python-master",
+      "version": "2.3.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\python-master\\2.3.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "python-master",
+      "version": "2.3.6",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\python-master\\2.3.6\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "react-master",
+      "version": "2.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\react-master\\2.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "react-master",
+      "version": "2.1.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\react-master\\2.1.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "windows-path-master",
+      "version": "1.0.7",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\windows-path-master\\1.0.7\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugin-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "agent-sdk-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "agent-sdk-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "agent-sdk-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "aws-serverless",
+      "version": "1.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\aws-serverless\\1.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "brightdata-plugin",
+      "version": "1.8.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\brightdata-plugin\\1.8.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "brightdata-plugin",
+      "version": "1.9.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\brightdata-plugin\\1.9.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "chrome-devtools-mcp",
+      "version": "1.11.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\chrome-devtools-mcp\\1.11.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "chrome-devtools-mcp",
+      "version": "1.9.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\chrome-devtools-mcp\\1.9.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "clangd-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\clangd-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "claude-code-setup",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\claude-code-setup\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "claude-md-management",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\claude-md-management\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "cloudflare",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\cloudflare\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "code-simplifier",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-simplifier\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "commit-commands",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "commit-commands",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "commit-commands",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "confidence",
+      "version": "0.9.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\confidence\\0.9.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "context7",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "context7",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "context7",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "csharp-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\csharp-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "data",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\data\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "astronomer-data",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\data-engineering\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "datarobot-agent-skills",
+      "version": "1.22.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\datarobot-agent-skills\\1.22.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "datarobot-agent-skills",
+      "version": "1.9.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\datarobot-agent-skills\\1.9.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "duckdb-skills",
+      "version": "0.2.4",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\duckdb-skills\\0.2.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "exa",
+      "version": "3.4.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\exa\\3.4.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "explanatory-output-style",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\explanatory-output-style\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "fastly-agent-toolkit",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\fastly-agent-toolkit\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "feature-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "feature-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "feature-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "firecrawl",
+      "version": "1.0.9",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\firecrawl\\1.0.9\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "firecrawl",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\firecrawl\\2.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-design",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-design",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-design",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "greptile",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\greptile\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "greptile",
+      "version": "1.2.4",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\greptile\\1.2.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "hookify",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "hookify",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "hookify",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "jdtls-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\jdtls-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "learning-output-style",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\learning-output-style\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "lua-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\lua-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mapbox",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mapbox\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-server-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-server-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-server-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-tunnels",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-tunnels",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "mcp-tunnels",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "netlify-skills",
+      "version": "1.5.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\netlify-skills\\1.5.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "netlify-skills",
+      "version": "1.7.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\netlify-skills\\1.7.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "nimble",
+      "version": "1.7.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\nimble\\1.7.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "php-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\php-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playground",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playground",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playground",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playwright",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playwright",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "playwright",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "plugin-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "plugin-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "plugin-dev",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "postman",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\postman\\2.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "pr-review-toolkit",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "pr-review-toolkit",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "pr-review-toolkit",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "project-artifact",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "project-artifact",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "project-artifact",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "ai",
+      "version": "0.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pydantic-ai\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "ralph-loop",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\ralph-loop\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "remember",
+      "version": "0.33.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.33.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "remember",
+      "version": "0.43.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.43.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "rust-analyzer-lsp",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\rust-analyzer-lsp\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "skill-creator",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\8f814f49002f\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "skill-creator",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\ab024cdcfa7c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "skill-creator",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\ea10b213686c\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "sourcegraph",
+      "version": null,
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\sourcegraph\\0.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.4.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\6.4.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "7.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\7.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "vercel",
+      "version": "0.50.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\vercel\\0.50.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "ai-ml-tools",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\ai-ml-tools\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "backend-tools",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\backend-tools\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "document-processing",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\document-processing\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "media-tools",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\media-tools\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "research-tools",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\research-tools\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "specialized-tools",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudekit-skills\\specialized-tools\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudekit-skills"
+    },
+    {
+      "client": "claude",
+      "name": "claudikins-automatic-context-manager",
+      "version": "1.1.2-beta",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudikins-marketplace\\claudikins-automatic-context-manager\\1.1.2-beta\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudikins-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "claudikins-grfp",
+      "version": "1.1.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudikins-marketplace\\claudikins-grfp\\1.1.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudikins-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "claudikins-kernel",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudikins-marketplace\\claudikins-kernel\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudikins-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "claudikins-klaus",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claudikins-marketplace\\claudikins-klaus\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "claudikins-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "context-mode",
+      "version": "1.0.169",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\context-mode\\context-mode\\1.0.169\\.claude-plugin\\plugin.json",
+      "source_bucket": "context-mode"
+    },
+    {
+      "client": "claude",
+      "name": "cli-mastery",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\cli-mastery\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "data-intelligence",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\data-intelligence\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "frontend-excellence",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\frontend-excellence\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "observability-ops",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\observability-ops\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "personalities",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\personalities\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "project-delivery",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\project-delivery\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "ux-product",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\dotclaude-plugins\\ux-product\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "dotclaude-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "recall",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\FlineDev\\recall\\1.0.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "FlineDev"
+    },
+    {
+      "client": "claude",
+      "name": "hyperfocus",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\hyperfocus\\hyperfocus\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "hyperfocus"
+    },
+    {
+      "client": "claude",
+      "name": "brightdata-plugin",
+      "version": "1.6.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\brightdata-plugin\\1.6.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "cowork-plugin-management",
+      "version": "0.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\cowork-plugin-management\\0.2.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "data",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\data\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "engineering",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\engineering\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "enterprise-search",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\enterprise-search\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "legal",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\legal\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "pdf-viewer",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\pdf-viewer\\0.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "productivity",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\productivity\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "sanity",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\sanity-plugin\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "zapier",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\zapier\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "wiley-scholar-gateway",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\life-sciences\\wiley-scholar-gateway\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "life-sciences"
+    },
+    {
+      "client": "claude",
+      "name": "code-operations-skills",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\mhattingpete-claude-skills\\code-operations-skills\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "mhattingpete-claude-skills"
+    },
+    {
+      "client": "claude",
+      "name": "engineering-workflow-skills",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\mhattingpete-claude-skills\\engineering-workflow-skills\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "mhattingpete-claude-skills"
+    },
+    {
+      "client": "claude",
+      "name": "productivity-skills",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\mhattingpete-claude-skills\\productivity-skills\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "mhattingpete-claude-skills"
+    },
+    {
+      "client": "claude",
+      "name": "visual-documentation-skills",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\mhattingpete-claude-skills\\visual-documentation-skills\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "mhattingpete-claude-skills"
+    },
+    {
+      "client": "claude",
+      "name": "essentials",
+      "version": "5.6.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\myclaude\\dev-kit\\5.6.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "myclaude"
+    },
+    {
+      "client": "claude",
+      "name": "obsidian",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\obsidian-skills\\obsidian\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "obsidian-skills"
+    },
+    {
+      "client": "claude",
+      "name": "openrouter",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\openrouter\\openrouter\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "openrouter"
+    },
+    {
+      "client": "claude",
+      "name": "osgrep",
+      "version": "0.4.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\osgrep\\osgrep\\0.4.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "osgrep"
+    },
+    {
+      "client": "claude",
+      "name": "plannotator",
+      "version": "0.19.17",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\plannotator\\plannotator\\0.19.17\\.claude-plugin\\plugin.json",
+      "source_bucket": "plannotator"
+    },
+    {
+      "client": "claude",
+      "name": "prompts.chat",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\prompts-chat\\prompts-chat\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "prompts-chat"
+    },
+    {
+      "client": "claude",
+      "name": "app-planning-handoff",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\app-planning-handoff\\1.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "case-bible",
+      "version": "0.6.4",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.4\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "case-bible",
+      "version": "0.6.5",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.5\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "case-bible",
+      "version": "0.6.6",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.6\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "case-bible",
+      "version": "0.6.7",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.7\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "claude-never-forgets",
+      "version": "1.0.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\claude-never-forgets\\1.0.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "claude-reflect",
+      "version": "1.5.0-propria.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\claude-reflect\\1.5.0-propria.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "coolify-write",
+      "version": "1.4.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\coolify-write\\1.4.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "family-court-toolkit",
+      "version": "3.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\family-court-toolkit\\3.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "llm-probes",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\llm-probes\\1.2.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "memsearch",
+      "version": "0.4.18-local.16",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\memsearch\\0.4.18-local.16\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "mental-health",
+      "version": "1.1.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\mental-health\\1.1.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "propria-docstore",
+      "version": "0.9.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\propria-docstore\\0.9.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "search",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "search",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "surrealdb",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\surrealdb\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "skill-conductor",
+      "version": "3.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\smixs\\skill-conductor\\3.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "smixs"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "5.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\5.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-dev"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\6.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-dev"
+    },
+    {
+      "client": "claude",
+      "name": "claude-session-driver",
+      "version": "2.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\claude-session-driver\\1.0.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "double-shot-latte",
+      "version": "1.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\double-shot-latte\\1.2.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "episodic-memory",
+      "version": "1.4.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\episodic-memory\\1.4.2\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\superpowers\\6.3.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers-chrome",
+      "version": "2.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\superpowers-chrome\\2.1.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers-developing-for-claude-code",
+      "version": "0.3.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\superpowers-developing-for-claude-code\\0.3.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "brave-search",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\the-no-shop\\brave-search\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "claude",
+      "name": "foldspace-console",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\the-no-shop\\foldspace-console\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "claude",
+      "name": "knowledge-web",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\the-no-shop\\knowledge-web\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "claude",
+      "name": "retro",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\the-no-shop\\retro\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "the-no-shop"
+    },
+    {
+      "client": "claude",
+      "name": "thinking-skills",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\thinking-skills-marketplace\\thinking-skills\\1.0.0\\.claude-plugin\\plugin.json",
+      "source_bucket": "thinking-skills-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "vercel",
+      "version": "0.48.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\vercel\\vercel-plugin\\0.48.1\\.claude-plugin\\plugin.json",
+      "source_bucket": "vercel"
+    },
+    {
+      "client": "claude",
+      "name": "vercel",
+      "version": "0.48.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\vercel\\vercel-plugin\\93a4de9d97d5\\.claude-plugin\\plugin.json",
+      "source_bucket": "vercel"
+    },
+    {
+      "client": "claude",
+      "name": "weaviate",
+      "version": "0.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\weaviate-plugins\\weaviate\\0.2.3\\.claude-plugin\\plugin.json",
+      "source_bucket": "weaviate-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "michigan-construction-project",
+      "version": "0.2.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\michigan-construction-project\\0.2.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "think",
+      "version": "2.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\casebible-local\\think\\2.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "casebible-local"
+    },
+    {
+      "client": "claude",
+      "name": "agent-orchestration",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-orchestration\\1.2.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "agent-teams",
+      "version": "1.0.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-teams\\1.0.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "api-scaffolding",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\api-scaffolding\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "backend-development",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "c4-architecture",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "code-refactoring",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-refactoring\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "codebase-cleanup",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\codebase-cleanup\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "comprehensive-review",
+      "version": "1.3.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\comprehensive-review\\1.3.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "conductor",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\conductor\\1.2.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "context-management",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\context-management\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "data-engineering",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\data-engineering\\1.3.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "database-design",
+      "version": "1.2.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\database-design\\1.2.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "developer-essentials",
+      "version": "1.0.4",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.4\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "documentation-standards",
+      "version": "1.0.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\documentation-standards\\1.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "framework-migration",
+      "version": "1.3.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\framework-migration\\1.3.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "javascript-typescript",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\javascript-typescript\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "python-development",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\python-development\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "systems-programming",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-code-workflows"
+    },
+    {
+      "client": "claude",
+      "name": "aws-serverless",
+      "version": "1.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\aws-serverless\\1.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "confidence",
+      "version": "0.9.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\confidence\\0.9.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "datarobot-agent-skills",
+      "version": "1.22.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\datarobot-agent-skills\\1.22.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "nimble",
+      "version": "1.7.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\nimble\\1.7.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "postman",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\postman\\2.0.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "remember",
+      "version": "0.33.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.33.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "remember",
+      "version": "0.43.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.43.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.4.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\6.4.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "7.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\7.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "claude-plugins-official"
+    },
+    {
+      "client": "claude",
+      "name": "context-mode",
+      "version": "1.0.169",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\context-mode\\context-mode\\1.0.169\\.codex-plugin\\plugin.json",
+      "source_bucket": "context-mode"
+    },
+    {
+      "client": "claude",
+      "name": "sanity",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\sanity-plugin\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "knowledge-work-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "app-planning-handoff",
+      "version": "1.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\app-planning-handoff\\1.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "coolify-write",
+      "version": "1.4.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\coolify-write\\1.4.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "family-court-toolkit",
+      "version": "3.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\family-court-toolkit\\3.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "memsearch",
+      "version": "0.4.18-local.16",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\memsearch\\0.4.18-local.16\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "propria-docstore",
+      "version": "0.9.1",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\propria-docstore\\0.9.1\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "search",
+      "version": "1.2.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "search",
+      "version": "1.2.3",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.3\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "surrealdb",
+      "version": "1.0.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\surrealdb\\1.0.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "propria-plugins"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "5.1.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\5.1.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "superpowers-dev"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\6.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "superpowers-dev"
+    },
+    {
+      "client": "claude",
+      "name": "episodic-memory",
+      "version": "1.4.2",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\episodic-memory\\1.4.2\\.codex-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "version": "6.3.0",
+      "manifest": "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\superpowers\\6.3.0\\.codex-plugin\\plugin.json",
+      "source_bucket": "superpowers-marketplace"
+    }
+  ],
+  "cache_name_collisions": [
+    {
+      "client": "codex",
+      "name": "feature-dev",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins\\feature-dev\\1.0.0",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\feature-dev\\local"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "frontend-design",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins\\frontend-design\\1.1.0",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\frontend-design\\local"
+      ],
+      "versions": [
+        "1.1.0",
+        "None"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "hyperfocus",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-code-plugins-plus\\hyperfocus\\0.2.0",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\hyperfocus-repo\\hyperfocus\\0.3.0"
+      ],
+      "versions": [
+        "0.2.0",
+        "0.3.0"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "cloudflare",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\claude-plugins-official\\cloudflare\\1.0.0",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\cloudflare\\fef63ecf"
+      ],
+      "versions": [
+        "0.1.0",
+        "1.0.0"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "superpowers",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\superpowers\\fef63ecf",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\superpowers-marketplace\\superpowers\\7.0.0"
+      ],
+      "versions": [
+        "5.1.0",
+        "7.0.0"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "chrome",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\chrome\\26.1013.40934",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-bundled\\chrome\\latest"
+      ],
+      "versions": [
+        "26.1013.40934"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "github",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\github\\0.1.12-5f7cd798dc99",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\github\\fef63ecf"
+      ],
+      "versions": [
+        "0.1.0",
+        "0.1.12-5f7cd798dc99"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "google-drive",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\google-drive\\0.1.22",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\google-drive\\fef63ecf"
+      ],
+      "versions": [
+        "0.1.1",
+        "0.1.22"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "hugging-face",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\hugging-face\\1.0.0",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\hugging-face\\fef63ecf"
+      ],
+      "versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "temporal",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\temporal\\0.4.3",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\temporal\\fef63ecf"
+      ],
+      "versions": [
+        "0.2.0",
+        "0.4.3"
+      ]
+    },
+    {
+      "client": "codex",
+      "name": "vercel",
+      "roots": [
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated-remote\\vercel\\0.54.1",
+        "C:\\Users\\matts\\.codex\\plugins\\cache\\openai-curated\\vercel\\fef63ecf"
+      ],
+      "versions": [
+        "0.21.0",
+        "0.54.1"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "code-review",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\cc-marketplace\\code-review\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\code-review\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\code-review\\ea10b213686c"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "agent-sdk-dev",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\agent-sdk-dev\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\agent-sdk-dev\\ea10b213686c"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "commit-commands",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\commit-commands\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\commit-commands\\ea10b213686c"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "explanatory-output-style",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\explanatory-output-style\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\explanatory-output-style\\1.0.0"
+      ],
+      "versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "feature-dev",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\feature-dev\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\feature-dev\\ea10b213686c"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "frontend-design",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\frontend-design\\1.1.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\frontend-design\\ea10b213686c"
+      ],
+      "versions": [
+        "1.1.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "pr-review-toolkit",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins\\pr-review-toolkit\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\pr-review-toolkit\\ea10b213686c"
+      ],
+      "versions": [
+        "1.0.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "claude-reflect",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\claude-reflect\\1.5.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\claude-reflect\\1.5.0-propria.2"
+      ],
+      "versions": [
+        "1.5.0",
+        "1.5.0-propria.2"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "formatter",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\formatter\\2.0.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\formatter\\2.1.0"
+      ],
+      "versions": [
+        "2.0.1",
+        "2.1.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "hyperfocus",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-plugins-plus\\hyperfocus\\0.1.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\hyperfocus\\hyperfocus\\0.2.0"
+      ],
+      "versions": [
+        "0.1.0",
+        "0.2.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "autonomous-skill",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\autonomous-skill\\1.0.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\autonomous-skill\\1.0.3"
+      ],
+      "versions": [
+        "1.0.1",
+        "1.0.3"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "spec-kit-skill",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\spec-kit-skill\\1.0.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-settings\\spec-kit-skill\\1.0.3"
+      ],
+      "versions": [
+        "1.0.1",
+        "1.0.3"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "agent-teams",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-teams\\1.0.2",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\agent-teams\\1.0.3"
+      ],
+      "versions": [
+        "1.0.2",
+        "1.0.3"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "backend-development",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\backend-development\\1.3.2"
+      ],
+      "versions": [
+        "1.3.0",
+        "1.3.2"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "c4-architecture",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\c4-architecture\\1.0.1"
+      ],
+      "versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "code-refactoring",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-refactoring\\1.2.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\code-refactoring\\1.2.1"
+      ],
+      "versions": [
+        "1.2.0",
+        "1.2.1"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "codebase-cleanup",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\codebase-cleanup\\1.2.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\codebase-cleanup\\1.2.1"
+      ],
+      "versions": [
+        "1.2.0",
+        "1.2.1"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "conductor",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\conductor\\1.2.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\conductor\\1.2.2"
+      ],
+      "versions": [
+        "1.2.1",
+        "1.2.2"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "developer-essentials",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\developer-essentials\\1.0.4"
+      ],
+      "versions": [
+        "1.0.1",
+        "1.0.4"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "framework-migration",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\framework-migration\\1.3.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\framework-migration\\1.3.2"
+      ],
+      "versions": [
+        "1.3.1",
+        "1.3.2"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "systems-programming",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.2",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-code-workflows\\systems-programming\\1.2.3"
+      ],
+      "versions": [
+        "1.2.2",
+        "1.2.3"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "bash-master",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\bash-master\\2.0.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\bash-master\\2.0.7"
+      ],
+      "versions": [
+        "2.0.3",
+        "2.0.7"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "context-master",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\context-master\\2.2.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\context-master\\2.2.5"
+      ],
+      "versions": [
+        "2.2.3",
+        "2.2.5"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "powershell-master",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\powershell-master\\2.0.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\powershell-master\\2.0.6"
+      ],
+      "versions": [
+        "2.0.3",
+        "2.0.6"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "python-master",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\python-master\\2.3.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\python-master\\2.3.6"
+      ],
+      "versions": [
+        "2.3.3",
+        "2.3.6"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "react-master",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\react-master\\2.0.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugin-marketplace\\react-master\\2.1.2"
+      ],
+      "versions": [
+        "2.0.3",
+        "2.1.2"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "brightdata-plugin",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\brightdata-plugin\\1.8.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\brightdata-plugin\\1.9.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\brightdata-plugin\\1.6.2"
+      ],
+      "versions": [
+        "1.6.2",
+        "1.8.0",
+        "1.9.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "chrome-devtools-mcp",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\chrome-devtools-mcp\\1.11.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\chrome-devtools-mcp\\1.9.0"
+      ],
+      "versions": [
+        "1.11.0",
+        "1.9.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "context7",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\context7\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "data",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\data\\0.1.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\knowledge-work-plugins\\data\\1.1.0"
+      ],
+      "versions": [
+        "1.1.0",
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "datarobot-agent-skills",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\datarobot-agent-skills\\1.22.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\datarobot-agent-skills\\1.9.0"
+      ],
+      "versions": [
+        "1.22.0",
+        "1.9.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "firecrawl",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\firecrawl\\1.0.9",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\firecrawl\\2.0.0"
+      ],
+      "versions": [
+        "1.0.9",
+        "2.0.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "greptile",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\greptile\\1.2.3",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\greptile\\1.2.4"
+      ],
+      "versions": [
+        "1.2.3",
+        "1.2.4"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "hookify",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\hookify\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "mcp-server-dev",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-server-dev\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "mcp-tunnels",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\mcp-tunnels\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "netlify-skills",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\netlify-skills\\1.5.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\netlify-skills\\1.7.0"
+      ],
+      "versions": [
+        "1.5.1",
+        "1.7.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "playground",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playground\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "playwright",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\playwright\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "plugin-dev",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\plugin-dev\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "project-artifact",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\project-artifact\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "remember",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.33.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\remember\\0.43.1"
+      ],
+      "versions": [
+        "0.33.0",
+        "0.43.1"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "skill-creator",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\8f814f49002f",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\ab024cdcfa7c",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\skill-creator\\ea10b213686c"
+      ],
+      "versions": [
+        "None"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "superpowers",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\6.4.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\superpowers\\7.0.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\5.1.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-dev\\superpowers\\6.3.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\superpowers-marketplace\\superpowers\\6.3.0"
+      ],
+      "versions": [
+        "5.1.0",
+        "6.3.0",
+        "6.4.1",
+        "7.0.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "vercel",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\claude-plugins-official\\vercel\\0.50.0",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\vercel\\vercel-plugin\\0.48.1",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\vercel\\vercel-plugin\\93a4de9d97d5"
+      ],
+      "versions": [
+        "0.48.1",
+        "0.50.0"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "case-bible",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.4",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.5",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.6",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\case-bible\\0.6.7"
+      ],
+      "versions": [
+        "0.6.4",
+        "0.6.5",
+        "0.6.6",
+        "0.6.7"
+      ]
+    },
+    {
+      "client": "claude",
+      "name": "search",
+      "roots": [
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.2",
+        "C:\\Users\\matts\\.claude\\plugins\\cache\\propria-plugins\\search\\1.2.3"
+      ],
+      "versions": [
+        "1.2.2",
+        "1.2.3"
+      ]
+    }
+  ],
+  "interpretation": "Cache presence is not active installation or running server proof."
+}

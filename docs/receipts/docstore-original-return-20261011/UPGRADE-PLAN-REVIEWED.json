@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-11T18:22:05.977Z",
+  "plan": {
+    "version": "0.8.1",
+    "current_version": "0.8.1",
+    "pending": [
+      {
+        "name": "101_contextual_chunks.surql",
+        "checksum": "7ef3f8722ea21105634beb472679ab535482d81a866a6a20e1cbb3513f213ca7"
+      }
+    ],
+    "missing_tables": [],
+    "ledger": {
+      "100_release_080.surql": "db1dfc62c050dbbaceb9c45e61918a8f37db88e1024b0d7ffe44697706d5a21d"
+    },
+    "destructive": false,
+    "automatic_indexing": false,
+    "plan_id": "7e5cbf550bcc855b29df90542c77f9be4da54cf19291793da89b1ae4375ba3c7"
+  },
+  "independent_review": "retain_source_review PASS additive101, exact LF checksum; no source/nativeADR history rewrite, no generation activation, no autoindex",
+  "scope": "three optional string fields plus concurrent BM25 derived search index",
+  "writes_held_for": "migration owner native auth and capacity readiness",
+  "authority": "owner authorized original OVH return and index/auth blocker repair; no new global rule"
+}

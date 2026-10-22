@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-11T18:26:50.505Z",
+  "host": "100.91.190.107",
+  "paths": {
+    "/": {
+      "total_bytes": 207071854592,
+      "available_bytes": 124583866368,
+      "free_bytes": 124600643584
+    },
+    "/data": {
+      "total_bytes": 527295578112,
+      "available_bytes": 1229836288,
+      "free_bytes": 28090159104
+    },
+    "/var/lib/docker": {
+      "total_bytes": 527295578112,
+      "available_bytes": 1229836288,
+      "free_bytes": 28090159104
+    }
+  },
+  "action": "read only"
+}

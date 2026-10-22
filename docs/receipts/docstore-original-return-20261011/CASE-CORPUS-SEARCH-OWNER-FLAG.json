@@ -1,0 +1,26 @@
+{
+  "flag": {
+    "actor": "Codex documentation lead / GPT-6",
+    "authority": "owner_decision",
+    "change_hash": "cc0393256463907220316b31b01466e2d381847d1dd1b9fe658b45fb35a6fc5d",
+    "domains": [
+      "consignatio",
+      "docs",
+      "knowledge",
+      "probata",
+      "workbench"
+    ],
+    "id": "docstore_flag:79e033f2b8e8cc2c49a6bc7051663d5716d5c2e0f897c681797955abe4525d37",
+    "priority": "critical",
+    "rationale": "Persist the owner's explicit corpus boundary and route the feature request to existing owners without adding a new search implementation or mixing documentation/development content into case search.",
+    "revision": 1,
+    "source_ref": "Direct user messages in codex://threads/01a12ad0-2939-7590-8c32-93d123470138, 2026-10-11; docs/receipts/docstore-original-return-20261011/CASE-CORPUS-SEARCH-HANDOFF.json; SYSTEM-BOUNDARIES.md",
+    "status": "active",
+    "subject": "note:case_corpus_search_isolation_20261011",
+    "summary": "Direct owner clarification in this chat, 2026-10-11: the requested rich search surface is for case material and corpus material only. Docstore and development material always stay separate and must not be mixed into Probata/case/corpus search indexes or results. Requested controls include categories, types and sources, with hybrid vector and full-text/BM25 retrieval. This is a requirement, not a claim that the surface is implemented. Owner explicitly requested forwarding to the correct chat. Delivered to Homepage portal and work desk functionality (01a10546-e1ef-7ba2-bc6f-186ca6895247), with Case Vault taxonomy/catalog coordination to Create Case Vault package (01a1292f-a498-7f32-83cc-aff992aeaa72). Existing SMS-to-SBV work keeps its priority; no duplicate search implementation was dispatched. Context_Files remains stopped.",
+    "title": "Case and corpus search stays separate from Docstore and development search",
+    "updated_at": "2026-10-11T19:02:02.782280337Z"
+  },
+  "source_document_modified": false,
+  "indexing_triggered": false
+}

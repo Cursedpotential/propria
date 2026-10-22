@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-11T17:27:38.638Z",
+  "host": "100.84.202.29",
+  "role": "trial",
+  "path": "/data/probata/volumes/docstore-return-20261011/trial-20261011T172722Z",
+  "files": 1209,
+  "bytes": 302534365,
+  "sqlite_backups": [],
+  "link_descriptors": 0,
+  "manifest_sha256": "68745a336ff21ecbb9a1c85a0cec18ffaeeef088268eb99553e4c52dab8efc44",
+  "all_backup_hashes_verified": true,
+  "source_inventory_stable": true,
+  "native_SurrealDB_included": false,
+  "worker_sync": "execution_finished",
+  "worker_run_id": "245dbab8c4e54b09bf96367895fa3b9b"
+}

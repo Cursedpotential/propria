@@ -1,0 +1,12 @@
+{
+  "observed_at": "2026-10-11T19:07:21.913Z",
+  "preserved": [
+    {
+      "source_path": "/app/docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "backup_path": "/app/docs/to_be_deleted/sync-db8e02ee431f406db240ba6fdf2fd21f/propria/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9"
+    }
+  ],
+  "independent_original_host_sha256": "0dfe1917c55d29daeffa4dc8bd0a92725dba23f8d1c96108b14900a470027dd9",
+  "verified": true
+}

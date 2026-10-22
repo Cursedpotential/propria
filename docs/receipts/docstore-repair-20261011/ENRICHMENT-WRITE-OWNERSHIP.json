@@ -1,0 +1,39 @@
+{
+  "at": "2026-10-11T16:31:50.272Z",
+  "change": "bounded enrichment response-shape retry",
+  "worktree": "_worktrees/docstore-source-repair-20261011",
+  "parent_commit": "d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+  "owners": [
+    {
+      "files": [
+        "modules/Probata/probata/scripts/docstore/knowledge.py",
+        "modules/Probata/probata/scripts/docstore/tests/test_knowledge_shape_retry.py"
+      ],
+      "writer": "source_quarantine_fix",
+      "reviewer": "repair_code_review",
+      "release_owner": "documentation lead"
+    },
+    {
+      "files": [
+        "modules/Probata/probata/scripts/docstore/release_api.py",
+        "modules/Probata/probata/scripts/docstore/tests/test_source_route_busy.py"
+      ],
+      "writer": "source_quarantine_fix",
+      "reviewer": "repair_code_review",
+      "release_owner": "documentation lead"
+    }
+  ],
+  "constraints": [
+    "No provider/model/environment change",
+    "No coercion or deterministic success fallback",
+    "Two-attempt budget retained",
+    "Context_Files stopped"
+  ],
+  "encountered_busy_failure": {
+    "route": "/sources/read",
+    "exception": "WorkerBusy",
+    "observed_http_status": 500,
+    "nearest_correct_sibling": "release_api.py adr_route catches WorkerBusy and returns409",
+    "change": "Map source-operation WorkerBusy to409 without weakening lock"
+  }
+}

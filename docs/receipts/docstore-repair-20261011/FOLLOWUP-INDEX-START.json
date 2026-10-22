@@ -1,0 +1,33 @@
+{
+  "at": "2026-10-11T17:06:17.235Z",
+  "app": "ProbataDocStore",
+  "environment": "probata-docstore",
+  "index_kind": "docs",
+  "contract": "propria-docstore-operations/v1",
+  "allowed_source_roots": [
+    "docs",
+    "docs/probata",
+    "docs/consignatio",
+    "docs/consignatio-intake",
+    "docs/advocatio",
+    "docs/vestigia",
+    "docs/family-court"
+  ],
+  "allowed_file_classes": [
+    "markdown"
+  ],
+  "rejected_file_classes": [
+    "source_code",
+    "configuration",
+    "test"
+  ],
+  "run_id": "245dbab8c4e54b09bf96367895fa3b9b",
+  "sync": "queued",
+  "requested_scope": "full",
+  "requested_paths": [],
+  "full_source_reconciliation": true,
+  "full_reprocess": false,
+  "tracking_rebuild": false,
+  "selected_paths_are_verification_targets": false,
+  "retract_paths": []
+}

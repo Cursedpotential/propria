@@ -1,0 +1,37 @@
+{
+  "plan": {
+    "changed": [
+      "probata/PROJECT_CANON.md",
+      "probata/handoffs/HANDOFFS.md",
+      "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "propria/decisions/2026-09-26-monorepo-import.md"
+    ],
+    "retracted_sources": [],
+    "count": 1170,
+    "current_digest": "6eb26c50d81caf28e64187516e829ce83750597b63832f1822d031a795cb7249",
+    "incoming_digest": "dba90596f4ee4ee96052b0f3c487f9afed03919010962223981874e218932b95",
+    "retracted_hashes": {},
+    "roots": [
+      "advocatio",
+      "consignatio",
+      "consignatio-intake",
+      "family-court-workbench",
+      "probata",
+      "propria",
+      "vestigia"
+    ],
+    "plan_id": "b24ae68c8616e26f687fb18d9e34323ea1da4914b28df7572245cb0024da41ac"
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Docstore API error (HTTP 500)"
+      }
+    ],
+    "isError": true
+  },
+  "portable_client_gap": "CF_MCP_CLIENT_TOKEN is missing in this host process. Attached supported connector used; no credential bypass.",
+  "full_index_started": false
+}

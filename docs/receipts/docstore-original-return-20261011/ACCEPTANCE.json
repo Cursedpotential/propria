@@ -1,0 +1,126 @@
+{
+  "observed_at": "2026-10-11T19:13:39.523Z",
+  "status": "accepted",
+  "scope": "original OVH Docstore return and final documentation refresh, not case/corpus workflow acceptance",
+  "canonical_client": "ordinary Windows portable client; global settings and existing User credential; no manifest override",
+  "routing": {
+    "owner": "01a12983-e4c1-7cb3-934b-f3247e6225e6",
+    "actual_ack_utc": "2026-10-11T18:50:19Z",
+    "normal_public_and_tailnet_gateway_readonly_backends_ack_utc": "2026-10-11T18:56:36Z",
+    "parent_acceptance_receipt": "CANONICAL-POST-CUTOVER-ACCEPTANCE.json"
+  },
+  "source_generation": "db8e02ee431f406db240ba6fdf2fd21f",
+  "source_plan_id": "70ae9d370c4b1467a7203e0133be8e39f3689e4cd0b234b5818d4ba4dbd63ef1",
+  "source_mirror_count": 1623,
+  "eligible_source_count": 1184,
+  "existing_excluded_count": 439,
+  "source_digest": "e2cc55602e872defb3f5e1d91459849c032d659ae4656f6244649534257feed0",
+  "index_run_id": "32194bea1d19432d9eb41cbde3ec6dbd",
+  "terminal_at": "2026-10-11T19:04:21.393600+00:00",
+  "full_reprocess": false,
+  "tracking_rebuild": false,
+  "retractions": 0,
+  "changed_documents": 2,
+  "enrichment_failed": 0,
+  "cdc_attribution": {
+    "status": "verified",
+    "expected_documents": 1184,
+    "observed_documents": 1184,
+    "missing_count": 0,
+    "unexpected_count": 0,
+    "hash_mismatch_count": 0,
+    "missing_sample": [],
+    "unexpected_sample": [],
+    "hash_mismatch_sample": []
+  },
+  "cdc_receipts": {
+    "count": 5,
+    "sequence_complete": true,
+    "stages": {
+      "ingest": {
+        "exit_code": 0,
+        "timed_out": false,
+        "log_truncated": false,
+        "output_bytes": 441,
+        "retained_bytes": 441,
+        "diagnostic_errors": []
+      },
+      "graph": {
+        "exit_code": 0,
+        "timed_out": false,
+        "log_truncated": false,
+        "output_bytes": 162,
+        "retained_bytes": 162,
+        "diagnostic_errors": []
+      }
+    },
+    "execution_label": "execution_finished_unverified",
+    "label_scope": "conservative execution-only label; fresh attribution is separately verified"
+  },
+  "database_counts": {
+    "document": 1415,
+    "chunk": 20894,
+    "links_to": 464,
+    "cites": 1739,
+    "supersedes": 112
+  },
+  "health": {
+    "ok": true,
+    "enrichment_pending": 0,
+    "hnsw": "ready",
+    "orphan_chunks": 0
+  },
+  "canonical_readback": {
+    "seven_source_bodies_exact": true,
+    "seven_indexed_bodies_exact": true,
+    "project_canon_source_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+    "project_canon_derived_index_sha256": "e45074c165ccf7124e015144ce88867d0035d3fe11124f41382f8b54666bd5e9",
+    "receipt": "FINAL-CANONICAL-SEVEN-BODIES.json"
+  },
+  "preservation": {
+    "native_original_adr_count": 100,
+    "all_native_original_adr_fields_and_projection_hashes_unchanged": true,
+    "trial_finding_revision": 5,
+    "trial_finding_change_hash": "62fe6e72bf9dbbcfbc3d023fe951543631adfc107596356e517419fc91bd1f3d",
+    "original_finding_revision": 1,
+    "original_finding_change_hash": "502a7e7378e22f850887165ef321b29bbeb176e69842a8c758f4bd83bb3756d4",
+    "both_filesystem_and_native_histories_snapshotted": true,
+    "no_native_history_merge_replay_or_renumber": true,
+    "final_replaced_product_independently_hash_verified": true,
+    "restore_exercise_performed": false
+  },
+  "documentation": {
+    "five_frozen_files_unchanged": true,
+    "seven_consignatio_sources_unchanged": true,
+    "feature_reference": "docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+    "current_handoff": "docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md",
+    "starting_file_links_verified": 51,
+    "local_edits_committed": false
+  },
+  "software": {
+    "commit": "1ca34eb20e861718366ef5cbd0e191f10314dc8c",
+    "focused_tests_passed": 253,
+    "pushed": true,
+    "deployed_on_original_and_trial": true,
+    "merged": false
+  },
+  "case_corpus_search": {
+    "status": "requirement handed off, not implemented here",
+    "primary_chat": "01a10546-e1ef-7ba2-bc6f-186ca6895247",
+    "metadata_owner": "01a1292f-a498-7f32-83cc-aff992aeaa72",
+    "owner_flag_revision": 1,
+    "owner_flag_change_hash": "cc0393256463907220316b31b01466e2d381847d1dd1b9fe658b45fb35a6fc5d",
+    "docstore_and_development_excluded": true
+  },
+  "context_files": "stopped; no dispatch, message or resume",
+  "remaining_limits": [
+    "Universal continuous synchronization and every-agent-host delivery are not proved",
+    "Six registry ingestion labels remain historical despite verified seven-root coverage",
+    "Oversized first-file source_read transport remains a bounded-read gap",
+    "Related-update keyword coverage may be truncated and is not exhaustive history coverage",
+    "Snapshot restore exercise was not performed",
+    "Broad final semantic query did not return product in packed results; title query returns product rank1 and report rank2; ranking quality is not universally accepted",
+    "Case Vault, custody-analysis real-source acceptance and remediation work remain with their existing owners"
+  ],
+  "pass": true
+}

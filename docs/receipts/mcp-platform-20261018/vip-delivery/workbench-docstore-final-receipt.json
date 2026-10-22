@@ -1,0 +1,149 @@
+{
+  "source_record_id": "document:ziz9n3o0g85u45wwyvav",
+  "source_apply": {
+    "generation": "d848ba8ff0b94c9f91236f8f4cec5a98",
+    "changed": 8,
+    "retained_existing": 1625,
+    "retracted": 0,
+    "verified": true
+  },
+  "source_documents": [
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_extraction_graph_and_lifecycle_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/EXTRACTION-GRAPH-AND-LIFECYCLE.md",
+      "expected_sha256": "34147b4a807439d9b0e39732a9825ef1622f5e6820fa42ae36055cda410e6914",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_graph_routing_and_hindsight_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/GRAPH-ROUTING-AND-HINDSIGHT.md",
+      "expected_sha256": "1a8e98976e11db8266091bc9d55885a4d5fc85679b08a06a7f0e632185622e84",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_handoff_current_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+      "expected_sha256": "6d1f53922921ac4adeda70cabb9315823f9fefb927867aba331e01399815b4fc",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_local_documentation_and_plugin_handoff_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/LOCAL-DOCUMENTATION-AND-PLUGIN-HANDOFF.md",
+      "expected_sha256": "3f7e70b382e7f2752873bef6bd79ad6cd288768692d6c9d251ff0cb01a100704",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_original_and_evidence_marks_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/ORIGINAL-AND-EVIDENCE-MARKS.md",
+      "expected_sha256": "b84a8eca5c178c897e12c6775e3d78657fc48a3d321caae2c0426f9e10acc4b6",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_readme_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/README.md",
+      "expected_sha256": "49e7916a782e8e65d1d72a425bdc21edbf859664de2b7bce96627665633caae6",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+      "expected_sha256": "127f24a3708d9151ffe5e1a2f067e88f64d06fd60241d7a6dd5ac70131a5c89b",
+      "exact_body_match": true,
+      "status": "unverified"
+    },
+    {
+      "record_id": "document:propria_docs_planning_workbench_rebuild_20261018_timeline_population_and_conflicts_md",
+      "path": "propria/docs/planning/workbench-rebuild-20261018/TIMELINE-POPULATION-AND-CONFLICTS.md",
+      "expected_sha256": "78fd63385eddb87580779ce7af4e699252435677f2cfa0851338d72c9346cf9f",
+      "exact_body_match": true,
+      "status": "unverified"
+    }
+  ],
+  "index_run": {
+    "run_id": "cb336913ba674888b407060385c92d4e",
+    "sync": "execution_finished",
+    "cdc_verified": true,
+    "source_count": 1194,
+    "source_digest_before": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+    "source_digest_after": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+    "attribution": {
+      "expected_documents": 1194,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 1194,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    },
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 3,
+      "failed_documents": [],
+      "methods": {
+        "remote-llm": 3
+      }
+    }
+  },
+  "search": {
+    "domain": "docs",
+    "status": "all",
+    "query": "Known original Evidence candidate review marks",
+    "current_hits": [
+      {
+        "id": "document:propria_docs_planning_workbench_rebuild_20261018_rebuild_plan_md",
+        "path": "propria/docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md",
+        "title": "Probata Workbench: concrete workflow rebuild plan",
+        "status": "unverified",
+        "via": "kw+vec"
+      },
+      {
+        "id": "document:propria_docs_planning_workbench_rebuild_20261018_handoff_current_md",
+        "path": "propria/docs/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+        "title": "Current Workbench rebuild handoff: broad graph, focused analysis, timeline and review",
+        "status": "unverified",
+        "via": "kw"
+      },
+      {
+        "id": "document:propria_docs_planning_workbench_rebuild_20261018_original_and_evidence_marks_md",
+        "path": "propria/docs/planning/workbench-rebuild-20261018/ORIGINAL-AND-EVIDENCE-MARKS.md",
+        "title": "Known original and evidence-candidate review marks",
+        "status": "unverified",
+        "via": "kw"
+      },
+      {
+        "id": "document:propria_docs_planning_workbench_rebuild_20261018_readme_md",
+        "path": "propria/docs/planning/workbench-rebuild-20261018/README.md",
+        "title": "Workbench rebuild package — 18 October 2026",
+        "status": "unverified",
+        "via": "kw"
+      }
+    ],
+    "repo_source_status_preserved": "unverified"
+  },
+  "owner_flags": [
+    {
+      "id": "docstore_flag:15caa9b3795cae3bf8535818baafdebc51b20e2bf2b682b610f0fc9b5c5bdae8",
+      "subject": "note:workbench_rebuild_current_20261018",
+      "status": "active",
+      "revision": 1,
+      "authority": "owner_decision"
+    },
+    {
+      "id": "docstore_flag:2af6417bdee133be77040f51903472f219e08b1ee8e070ae45c3c5f25a3d7ee9",
+      "subject": "note:mcp_vip_routing_scope_20261018",
+      "status": "active",
+      "revision": 1,
+      "authority": "owner_decision"
+    }
+  ],
+  "full_binary_package_uploaded_to_docstore": false,
+  "automatic_handoff_repository_delivery_repaired": false
+}

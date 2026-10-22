@@ -1,0 +1,12 @@
+{
+  "canonical_local_commit": "139c2dc7dfc337217326bb50461b576c14166a5f",
+  "isolated_remote_branch": "codex/docstore-vip-client-20261018",
+  "isolated_remote_commit": "b9107cc7894d44acb218f8dc77e7d14599da85dd",
+  "remote_base": "f283dc78ed53a1be60ffc4e96beacf2edd33a714",
+  "published_files": [
+    "plugins/propria-docstore/.mcp.json"
+  ],
+  "unrelated_staged_files_preserved": true,
+  "divergent_main_not_pushed": true,
+  "remote_branch_pushed": true
+}

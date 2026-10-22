@@ -1,0 +1,87 @@
+{
+  "at": "2026-10-11T14:00:46.606Z",
+  "request": {
+    "flag": {
+      "subject": "note:propria_documentation_reconciliation_20261011",
+      "title": "Propria current routing and Docstore repair — 2026-10-11",
+      "summary": "Verified finding, not new owner policy or application acceptance. Current local/indexed entrypoints are docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md and its write-ownership ledger. Imported application Git roots are Propria; obsolete projects/ and independent-child commit instructions were corrected, histories and originals preserved. Case Vault package/recovery, remediation planning, source-placement/portal and custody-analysis runtime retain their existing chat owners. G12 permanent homes and G17 separate working material/saved strategies/adopted drafts/shared mobile-workdesk records are accepted DESIGN; G17 implementation remains planned and G13 case-binding resolution remains proposed. Context_Files remains stopped under its owner's order. Preserve context-first processing, immutable originals/lossless packages/provenance, explicit owner evidence promotion, separate as-lived/hindsight views, persistent artifacts and exact source/version/locator pins. Raw AI chats may enter Weaviate directly; selected derived canonical facts may enter PG; no universal PG hop or new global gate. INITIAL delivery/auth failures in revision2 are now historical: deployed code-only repair d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4 fixes EXDEV by source-local preservation with preflight containment/directory/device/mount checks. Independent review PASS, 172 focused tests, 332 control tests. Coolify commit pin corrected; running container healthy, deployed software hashes match. Existing User credential now authenticates the supported portable client in a bounded child process without new/rotated/persisted credentials. Five final documents successfully applied in generation f154b114f209484fb57885451e2e54ba; exact mirror/local UTF-8 bodies and hashes match, all5 prior originals retained with verified live hashes,1165 other mirror files preserved and zero retractions. Fresh attribution verifies1170/1170 with zero missing/unexpected/hash mismatch; all5 indexed bodies match documented normalization and search retrieves updated report/ledger. Full worker run349de60de43140f0bfdaf1bba4a8ce38 remains RUNNING in enrichment at this revision. Do not infer terminal CDC/enrichment acceptance from current attribution. Current exact statuses and receipts: docs/receipts/docstore-repair-20261011/ACCEPTANCE.json. Pipeline lifecycle statuses remain literal (report/ledger/import decision unverified, PROJECT_CANON active, HANDOFFS superseded); exact get/source read and fresh attribution establish content delivery, not approval. Selected verifier cannot resolve these multi-root paths; full attribution and exact indexed-record readback were used. Source reads are OS-locked during indexing (HTTP500 WorkerBusy); wait for terminal before reading custody originals, do not start a competing run. Portal owner defers Docstore migration until this run's receipt. Separate original VPS restoration, source-placement B2 acceptance and custody-analysis end-to-end delivery remain with their owners.",
+      "priority": "high",
+      "authority": "verified_finding",
+      "status": "active",
+      "domains": [
+        "docs",
+        "infra",
+        "probata",
+        "consignatio",
+        "intake",
+        "advocatio",
+        "vestigia"
+      ],
+      "source_ref": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md; docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; chat:01a12ad0-2939-7590-8c32-93d123470138",
+      "rationale": "Supersede revision2's stale operational blockers with exact deployed software, source apply, original preservation, portable authentication and index readback evidence. Keep pending enrichment/terminal CDC and unrelated product acceptance separate. Preserve prior revisions.",
+      "actor": "Codex documentation reconciliation lead",
+      "expected_revision": 2
+    }
+  },
+  "write": {
+    "flag": {
+      "actor": "Codex documentation reconciliation lead",
+      "authority": "verified_finding",
+      "change_hash": "d52a5e42a15bc30e33a5c12e77cbad10f368e62af58207b37d17b577c1669219",
+      "domains": [
+        "advocatio",
+        "consignatio",
+        "docs",
+        "infra",
+        "intake",
+        "probata",
+        "vestigia"
+      ],
+      "id": "docstore_flag:0a72a857e2068b9c73d32d9ba59fec5b1b5424e56bb2dba4e7b550bc56a738d5",
+      "priority": "high",
+      "rationale": "Supersede revision2's stale operational blockers with exact deployed software, source apply, original preservation, portable authentication and index readback evidence. Keep pending enrichment/terminal CDC and unrelated product acceptance separate. Preserve prior revisions.",
+      "revision": 3,
+      "source_ref": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md; docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; chat:01a12ad0-2939-7590-8c32-93d123470138",
+      "status": "active",
+      "subject": "note:propria_documentation_reconciliation_20261011",
+      "summary": "Verified finding, not new owner policy or application acceptance. Current local/indexed entrypoints are docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md and its write-ownership ledger. Imported application Git roots are Propria; obsolete projects/ and independent-child commit instructions were corrected, histories and originals preserved. Case Vault package/recovery, remediation planning, source-placement/portal and custody-analysis runtime retain their existing chat owners. G12 permanent homes and G17 separate working material/saved strategies/adopted drafts/shared mobile-workdesk records are accepted DESIGN; G17 implementation remains planned and G13 case-binding resolution remains proposed. Context_Files remains stopped under its owner's order. Preserve context-first processing, immutable originals/lossless packages/provenance, explicit owner evidence promotion, separate as-lived/hindsight views, persistent artifacts and exact source/version/locator pins. Raw AI chats may enter Weaviate directly; selected derived canonical facts may enter PG; no universal PG hop or new global gate. INITIAL delivery/auth failures in revision2 are now historical: deployed code-only repair d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4 fixes EXDEV by source-local preservation with preflight containment/directory/device/mount checks. Independent review PASS, 172 focused tests, 332 control tests. Coolify commit pin corrected; running container healthy, deployed software hashes match. Existing User credential now authenticates the supported portable client in a bounded child process without new/rotated/persisted credentials. Five final documents successfully applied in generation f154b114f209484fb57885451e2e54ba; exact mirror/local UTF-8 bodies and hashes match, all5 prior originals retained with verified live hashes,1165 other mirror files preserved and zero retractions. Fresh attribution verifies1170/1170 with zero missing/unexpected/hash mismatch; all5 indexed bodies match documented normalization and search retrieves updated report/ledger. Full worker run349de60de43140f0bfdaf1bba4a8ce38 remains RUNNING in enrichment at this revision. Do not infer terminal CDC/enrichment acceptance from current attribution. Current exact statuses and receipts: docs/receipts/docstore-repair-20261011/ACCEPTANCE.json. Pipeline lifecycle statuses remain literal (report/ledger/import decision unverified, PROJECT_CANON active, HANDOFFS superseded); exact get/source read and fresh attribution establish content delivery, not approval. Selected verifier cannot resolve these multi-root paths; full attribution and exact indexed-record readback were used. Source reads are OS-locked during indexing (HTTP500 WorkerBusy); wait for terminal before reading custody originals, do not start a competing run. Portal owner defers Docstore migration until this run's receipt. Separate original VPS restoration, source-placement B2 acceptance and custody-analysis end-to-end delivery remain with their owners.",
+      "title": "Propria current routing and Docstore repair — 2026-10-11",
+      "updated_at": "2026-10-11T14:00:28.699931061Z"
+    },
+    "source_document_modified": false,
+    "indexing_triggered": false
+  },
+  "readback": {
+    "flags": [
+      {
+        "actor": "Codex documentation reconciliation lead",
+        "authority": "verified_finding",
+        "change_hash": "d52a5e42a15bc30e33a5c12e77cbad10f368e62af58207b37d17b577c1669219",
+        "domains": [
+          "advocatio",
+          "consignatio",
+          "docs",
+          "infra",
+          "intake",
+          "probata",
+          "vestigia"
+        ],
+        "id": "docstore_flag:0a72a857e2068b9c73d32d9ba59fec5b1b5424e56bb2dba4e7b550bc56a738d5",
+        "priority": "high",
+        "rationale": "Supersede revision2's stale operational blockers with exact deployed software, source apply, original preservation, portable authentication and index readback evidence. Keep pending enrichment/terminal CDC and unrelated product acceptance separate. Preserve prior revisions.",
+        "revision": 3,
+        "source_ref": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md; docs/receipts/docstore-repair-20261011/ACCEPTANCE.json; chat:01a12ad0-2939-7590-8c32-93d123470138",
+        "status": "active",
+        "subject": "note:propria_documentation_reconciliation_20261011",
+        "summary": "Verified finding, not new owner policy or application acceptance. Current local/indexed entrypoints are docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md and its write-ownership ledger. Imported application Git roots are Propria; obsolete projects/ and independent-child commit instructions were corrected, histories and originals preserved. Case Vault package/recovery, remediation planning, source-placement/portal and custody-analysis runtime retain their existing chat owners. G12 permanent homes and G17 separate working material/saved strategies/adopted drafts/shared mobile-workdesk records are accepted DESIGN; G17 implementation remains planned and G13 case-binding resolution remains proposed. Context_Files remains stopped under its owner's order. Preserve context-first processing, immutable originals/lossless packages/provenance, explicit owner evidence promotion, separate as-lived/hindsight views, persistent artifacts and exact source/version/locator pins. Raw AI chats may enter Weaviate directly; selected derived canonical facts may enter PG; no universal PG hop or new global gate. INITIAL delivery/auth failures in revision2 are now historical: deployed code-only repair d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4 fixes EXDEV by source-local preservation with preflight containment/directory/device/mount checks. Independent review PASS, 172 focused tests, 332 control tests. Coolify commit pin corrected; running container healthy, deployed software hashes match. Existing User credential now authenticates the supported portable client in a bounded child process without new/rotated/persisted credentials. Five final documents successfully applied in generation f154b114f209484fb57885451e2e54ba; exact mirror/local UTF-8 bodies and hashes match, all5 prior originals retained with verified live hashes,1165 other mirror files preserved and zero retractions. Fresh attribution verifies1170/1170 with zero missing/unexpected/hash mismatch; all5 indexed bodies match documented normalization and search retrieves updated report/ledger. Full worker run349de60de43140f0bfdaf1bba4a8ce38 remains RUNNING in enrichment at this revision. Do not infer terminal CDC/enrichment acceptance from current attribution. Current exact statuses and receipts: docs/receipts/docstore-repair-20261011/ACCEPTANCE.json. Pipeline lifecycle statuses remain literal (report/ledger/import decision unverified, PROJECT_CANON active, HANDOFFS superseded); exact get/source read and fresh attribution establish content delivery, not approval. Selected verifier cannot resolve these multi-root paths; full attribution and exact indexed-record readback were used. Source reads are OS-locked during indexing (HTTP500 WorkerBusy); wait for terminal before reading custody originals, do not start a competing run. Portal owner defers Docstore migration until this run's receipt. Separate original VPS restoration, source-placement B2 acceptance and custody-analysis end-to-end delivery remain with their owners.",
+        "title": "Propria current routing and Docstore repair — 2026-10-11",
+        "updated_at": "2026-10-11T14:00:28.699931061Z"
+      }
+    ],
+    "truncated": false,
+    "priority": "high",
+    "status": "active",
+    "domain": "docs",
+    "authority_is_separate_from_priority": true
+  }
+}

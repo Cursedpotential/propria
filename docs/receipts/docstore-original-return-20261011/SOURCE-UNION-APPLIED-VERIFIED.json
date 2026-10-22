@@ -1,0 +1,66 @@
+{
+  "at": "2026-10-11T18:33:51.276Z",
+  "plan_id": "42974c9c9d1b6a99e4e76ae3a557671e5f1712338ddcd0b54292273f8d3b2b8f",
+  "generation": "45ff306384ee40d8892c44da7bf1d154",
+  "count": 1622,
+  "changed": 323,
+  "retained": 1299,
+  "retractions": [],
+  "full_actual_map_matches_expected": true,
+  "full_incoming_map_matches_expected": true,
+  "index_started": false,
+  "preserved": [
+    {
+      "source_path": "/app/docs/consignatio/CASE-BIBLE-CATALOG-GUIDE.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/CASE-BIBLE-CATALOG-GUIDE.md",
+      "sha256": "e232bdda47981d9ba65e1f4aa3b2498c09a25c2655f0ba0330753ed8168dff6e"
+    },
+    {
+      "source_path": "/app/docs/consignatio/COMPLETED-TODO.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/COMPLETED-TODO.md",
+      "sha256": "3de3fab3d4536252b4898ff6bea0cabd11582c416b6cb3fa027bc1df36ed0a48"
+    },
+    {
+      "source_path": "/app/docs/consignatio/LOG.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/LOG.md",
+      "sha256": "6734e09d0410e543063e7f416d4629a6dc9e8d81ca59298f26eccc2ac7c1e63c"
+    },
+    {
+      "source_path": "/app/docs/consignatio/URGENT-TODO.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/URGENT-TODO.md",
+      "sha256": "cb51e72f544389d0ee5f66149646045a53946c69f9f044621ec289091e6ca9aa"
+    },
+    {
+      "source_path": "/app/docs/consignatio/wiki/catalog-guide.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/wiki/catalog-guide.md",
+      "sha256": "b383b5a187589cd141137040a761c2357a989a0610808388cba953e493b6eec6"
+    },
+    {
+      "source_path": "/app/docs/consignatio/wiki/INDEX.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/wiki/INDEX.md",
+      "sha256": "aa070f812b8238d4ebcdc2cb59036274a1d0b4e584064acc33b4b5522d496440"
+    },
+    {
+      "source_path": "/app/docs/consignatio/wiki/plugin-inventory.md",
+      "backup_path": "/app/docs/consignatio/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/consignatio/wiki/plugin-inventory.md",
+      "sha256": "7e8f9f0ad2130f8e69b5de6d5bc7614ea726c923368ad0b0f549f781b19a351f"
+    },
+    {
+      "source_path": "/app/docs/probata/handoffs/HANDOFFS.md",
+      "backup_path": "/app/docs/probata/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/probata/handoffs/HANDOFFS.md",
+      "sha256": "6b702900054d91208245cb6cd41a730256e170cbefc22032e45629d6af1b8004"
+    },
+    {
+      "source_path": "/app/docs/probata/PROJECT_CANON.md",
+      "backup_path": "/app/docs/probata/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/probata/PROJECT_CANON.md",
+      "sha256": "2dc04198afac8d72bb6f974c133b3a5f20c64dade1b284fd6d25b89193b0ac7f"
+    },
+    {
+      "source_path": "/app/docs/decisions/2026-09-26-monorepo-import.md",
+      "backup_path": "/app/docs/to_be_deleted/sync-45ff306384ee40d8892c44da7bf1d154/propria/decisions/2026-09-26-monorepo-import.md",
+      "sha256": "6933054ca632f1df77b5b1a01537c93f297d94151003f3e9869734cab149050a"
+    }
+  ],
+  "original_native_projections_selected": 100,
+  "trial_generated96_preserved_separately": true
+}

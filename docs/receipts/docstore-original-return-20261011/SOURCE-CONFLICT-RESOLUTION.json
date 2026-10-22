@@ -1,0 +1,561 @@
+{
+  "at": "2026-10-11T17:52:13.099Z",
+  "authority": "Original governed database/history authoritative; both native histories retained independently. Source selection is not governed-history replay.",
+  "comparison_counts": {
+    "original": 1309,
+    "trial": 1171,
+    "union_before_new_product_reference": 1618,
+    "new_product_reference": 1
+  },
+  "equivalent_variants": [
+    {
+      "key": "advocatio/GAP_SHEET_AND_REMEDIATION_PLAN.md",
+      "original": "65415e2431ba11ab836d17c5ba68dfcbbd6d37b3732ef685239a914279e3b74a",
+      "trial": "8d600a439ea5da53cc79f4b1b3f633e79ddab87c1f07aa31bb940e1ffe05d8aa",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/CODEX-REVIEW-PACKET-2026-09-18-chat-index.md",
+      "original": "359ad0bbaa756b75e2ef8f0d02d30d2b06017b4b23362d19aca1da11af906ae9",
+      "trial": "4dce0bf3d4668e3c7c7ea5e1e01ff1aa87afaedaf43024735afb2c7bdef0944a",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/receipts/PIPELINE-HISTORY-2026-09-18.md",
+      "original": "d3408be3a864b0851fe22fa69a5831dadf107f18cd227279509dc3cf376fc33e",
+      "trial": "3645c63ba5fbaddfca4f84e8c155ced17b45e3a90e2e1b882a116d277fd9dca3",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/receipts/cnf-background-20261004.md",
+      "original": "9560e160736390298401694d1aeb09c07e090436ed50157d5337936e38ed3ffa",
+      "trial": "d7e1863e9ff4f079a181f2058d49501a7dc99acccd3cc1ac00fd3d9e23fc815f",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/receipts/recovered-placement-correction-20261004.md",
+      "original": "e1c388f5a0240af123cf1a7a0aca41d94a3636c2b570cc8c86b8431645c41c85",
+      "trial": "55ba557f39a52a0476cfad235eefe4a1e53e170a4faca3538e7a61e2d5a84f5d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/receipts/wiki-publication-20261004.md",
+      "original": "8f677b7afb89d83b759b99e6548b0e64b0048cd61d4911626493df8302d50567",
+      "trial": "c5bde669ce0a378851288a4f994a73c12d03b1db51a4409f582496a4c1f54330",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/transcripts/2026-09-16-claude-code-vault-copy-dedupe-session-01DRfrY22.md",
+      "original": "c98bc82a7cdf4288cc7a36ec25096344968e4f1fbdbb86d09da9cb5ebd26d3a3",
+      "trial": "4f9033ba9adb64c1eaf91b2517de1c51f70a9c9130df7922f49fdd7cfeebab67",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/assets/search-reader-20261004.md",
+      "original": "4fb969cc4ff5cd6eb8f9066096cbaeef75a1b1c110ef71009f9bd4705e6a2d0a",
+      "trial": "e03b9e93355f0b42b03fd73fb915baa05b7ae01eb48b0b6830e963869e007d60",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/atomic-tools.md",
+      "original": "32aa8c1380be5b46e90d27f7a32398073d76ea1ceae293d678d31642c1fb35cd",
+      "trial": "5cc2ee528d8d93a7131524d77540387832adcf5f65d7f1f58f22c02da618cef3",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/case-bible-search.md",
+      "original": "e09a91a3d64091aac482701f2fe461290b6a9084e4eb1ad64d349647320de6be",
+      "trial": "4c22799b4b859d044594da6377700f16829727128e13497a6ea68febf5b56586",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/contextforge-tools.md",
+      "original": "e9340c20d22dad8df327db88c1a45780a92dc4085a2bdf9a741c0c1de2a40a62",
+      "trial": "961a949e45ca39076923cfaa936679d0e3c942f5f07481957190dbaf9e2027fc",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/docstore-operations.md",
+      "original": "4f1498a01c9bc0ce3bdc361f2b34ef091eb1690a528fe68c801f16be5823150f",
+      "trial": "71f1db0c44024671df34a5db39efe316381acc886cc1fe82470bd7ce39383ff1",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/mcp-servers.md",
+      "original": "dad37f2a7679a221950f230b97798c383590ecd7fd297f0e27600e3a55902241",
+      "trial": "99e6153ddbdd2c9e83b0513363144cb9752120fae0c0382cdcad31da7cceb6b0",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/app-planning-handoff.md",
+      "original": "5305ddd29067d446d7dd81aff65cfdf11c66b5d0e0b7e59ec45738633b1b5291",
+      "trial": "f2a9a9f12001ccf540e6db4972ae1a75ef152d3ea49291b9f92756cf044f8d37",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/case-bible.md",
+      "original": "dafa031f98ad316389697327e5f5235c7dc543de096e7000d36c7546751d4fd3",
+      "trial": "7487845b2d44a4f86c0ba62a27210b7300be3c60603fa137b48ea0499d0a815f",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/cf.md",
+      "original": "4da6b13eefd18295dd2e204fd5f6e5a4f3111fd92a216428c33e2c41728c4486",
+      "trial": "610d19f65638aadd917b6cc22a7be7bb1b4346ddc19c6f204781675b4fcd677f",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/claude-never-forgets.md",
+      "original": "22930caf0f428ee7e3a4b21b306784b4c4814c83d866e1c75514ea6d090ae935",
+      "trial": "73ceb5d261cbcd890087c558ecc1572049c732b7dd7ef71159f0a167c5467347",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/claude-reflect.md",
+      "original": "178783ea7be4e2bf482503765a51fe585bee96ec81744efad3bb1c803261e34f",
+      "trial": "35d7051281c209c69b22b3da6418326c371563ed50dc7d55c62ea492315e25a9",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/codebase.md",
+      "original": "645499e4ca0f16d2cc1165a603d8ca608b91f46b49b72651f3ce2874818f7920",
+      "trial": "0cbe245a52d8c19fc8e13e6a247744a629dc843640478d3dc915f563026efa19",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/coolify-write.md",
+      "original": "f9a7b5f60e5b45228115ae8d38469f4650eafeb2f58f29382c63a849fc3202c7",
+      "trial": "38594134846d7c666aac9d7e43c77a901db7404bd450cc06ba1b75ff8f625dee",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/crewai.md",
+      "original": "2130a9caa7c89a6d7baf0a9783c51347ccc10583a65428b4d622dddab947611d",
+      "trial": "2b83367bb32d254220ffdf6752ffdfe0d72f6cbfaf0c29405095568eb1f9b8d3",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/family-court-toolkit.md",
+      "original": "7dbebedc2fcf676c24115f99fe8dd75c981ad6281ee01c533c300db284b48ac6",
+      "trial": "411df5406922aa5bcec18fbedef02bfbc1ac32bc0ac57fcd8a159577ace863d6",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/finance.md",
+      "original": "3b9f498edd79f4815e4ce336b1d963c5e45880cdd4c4bcd18a22cf6ac90dd6e8",
+      "trial": "8140f4b65a32403f2e87c9e6a635f4059f171cc7eab26a9b45a7baeedf4aa4a8",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/graphrag.md",
+      "original": "3ae827583c6a8a1f460c9bb39ab2bb6c297b69c7c95c8e0d0842a554ddb76f02",
+      "trial": "54028f79f51a9be50771f6ada85c437878731f52d549c31b6f45c4efcfddb543",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/law.md",
+      "original": "b930488c5a89c940b41534ca34f2c1212d0622a0e121917162d0dd98a1da84f2",
+      "trial": "254382332b28436aef1cfc9c4b0342ef154dd7d71bf92dddb85bcb99240f4cd9",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/llm-probes.md",
+      "original": "2de31ee531c1cc9afd439d93862dce4366c0a1f9f2d5644622520acb6c84e285",
+      "trial": "b06fff6ba54ddfcf707f57ef18b4d4ebdf98074a5502eb5e05e98e16926b001d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/memsearch.md",
+      "original": "a0e200df5638e24360c6597724d0205c9b77b8ebeac8610dd734678dc7167750",
+      "trial": "a49034c3e6ec888d99946f9d95bd66dbe7d756c7068da3f248f365da1100cb90",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/mental-health.md",
+      "original": "c6c8fc1c6c11e247e50ba1fca805bb9f5317c8ec9613c68ade8ef527b4188a4b",
+      "trial": "8d4a6448ab2d8cc164b9be920b536140b3316bc33770a99274653ad7f7c1bec8",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/michigan-construction-project.md",
+      "original": "96f65d54cdbad44d186e4c96e0aa8828024552608ff37765b5b527646690e345",
+      "trial": "2defa764f22011b6600d4885129802eefe2fa99480e909450b00f6a9ead6ac5a",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/migration-passes.md",
+      "original": "bb1eec52c6c1c3ad60aef559f46cd1512c747ecfbf9d91127441530f06d7b147",
+      "trial": "bf9c2a05a0c62babb5f3844a9c1b68dccc50e8b58786de00f368930708fcf18e",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/n8n.md",
+      "original": "ced75a4b44dedc457a42c2c604b036540d338ed398b7b34635b9427c12b10b85",
+      "trial": "3e406673b1d5c43758e95b57ea747da7267b7c0db3fd8ccf6c41ad842b82b3fd",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/ops.md",
+      "original": "c83620a3f520293103225ce1b3df447383f0f553390c374481836d312aef3c21",
+      "trial": "53c9335ff703dffb4f3c1cf38a1d971253dd0cae8f43ab9079f0b7e1d68e22f2",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/platform-engineering-skills.md",
+      "original": "8b204b42358e085bad502ff5d07fb93fc729690ee808b42ce458aa106105c7f9",
+      "trial": "04b712504a84747626f3a5b008b1700a9f0a028476ce49fd2897246629367e6d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/portkey.md",
+      "original": "ce2d06caccc2a66eedbdecb5bb6d294ed1e394e89186f35544495b1ea0a9e36a",
+      "trial": "fb704e295964a12396bfdee61ba1754c8f1ffce7a828a5bd452797075ed6c834",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/propria-docstore.md",
+      "original": "01ec73875581389d729b65646c7b05a701f4a567f491ef3865663002944b5b32",
+      "trial": "72df822962649ab6871e80fa1d773fa12d207012f4dc7d9ef1ac92b78120290d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/propria-toolbox.md",
+      "original": "35a0d9d134c3082e9ed7a62a8a2dd8403bdb4d0fbbc0c88256ee6e851ff23236",
+      "trial": "b54e0f68883875fb587bf8050a0938b91a788bc739f2d82936f8154be6f5a5cd",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/scout.md",
+      "original": "a9af05032bd11390d0903b6ce7c59a884dcc4a7bfa6d3b2ef3876bd14b28b019",
+      "trial": "513480d6eada33e38220e20ad35d43786925d28f8b2cc7c104cc0932319d40cb",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/search.md",
+      "original": "bf64dc663c39def6b6ace73c49bf50cd712149351afd7b5df5154ba11bbe0040",
+      "trial": "f89e91b8e6d023d7c539f1002d731c19a94d197ec5755ca44b0b5eaf395e7818",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/semantica-skill-router.md",
+      "original": "ed6739341437b2e3f7ce9863f5b5b9763d30a8497afc263e37293a6bd7503a3b",
+      "trial": "deb6c0263bc934a9ce436bc0ad80bceb353cdceec37ce052613247cc1e751779",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/sequential-react-ship.md",
+      "original": "a0584d7a5a2e28d4c50212ad2f901d336b08e42eee7d9ab27829583a703171cd",
+      "trial": "db8ebb139f65471a9791d69e454654b2fa1e5a19742f110bd1aa1fb2405d8121",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/surrealdb.md",
+      "original": "f0bf2ce607cd0264943aa95f8c7b183f6eb865ae33b061f4c9ae0ae149facc8a",
+      "trial": "676f0f45db80956a9a520b0efc049020889f46127b1232bfd3c0d81a35bf4170",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/tanstack.md",
+      "original": "9da90f24d65638d3a425bdd6c177554dc7909b182adb73bc5bb3d0bd45159abd",
+      "trial": "46c98cef11b5c56cc4739af456d52d24c3aee7bad6bfe196476c96e3e5653e32",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/plugins/think.md",
+      "original": "c4acec0dbec6c2f15e52180bf1fa0e87387336536a3b7195df2363d31361530c",
+      "trial": "e4aab7887657a254db0262d6a3536e14636a0f0052053ed977a6d63162469583",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "consignatio/wiki/search-and-recall.md",
+      "original": "5fb002b3c2c99ae0482123af6f0754dfda8373b050f759c13469717b217b0533",
+      "trial": "dc4914dbaf28f8533b8b4ebba180cac109459ac66852010772a5d252e308da5d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "family-court-workbench/2026-09-12-sda-04-design-adoption-receipt.md",
+      "original": "3753ff3b52f85642f201c4617f7de07d8acf2e6b645b609131fa62da874bdca3",
+      "trial": "3f59715813f00cc02858bfb5e403bb8a75c8e12d94142c58eb5a89d8418c9526",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/BUILD_PLAN.md",
+      "original": "cffc604a01b94a7c2440b5badbf4ea21d10d1cd9d165e296c768872b35750047",
+      "trial": "a100e03d4fc07008dda6d8b9cb2af1e1dfbdba82ddc57bbec3dca9e4de44337f",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/COMPACT-SUMMARY/COMPACT-SUMMARY-2026-08-24.md",
+      "original": "131ac762b3aabb9a52dc48cb82222c3d441aa053b8bf770f4fb5fd964e058978",
+      "trial": "b9f5e77f04f732d8a7e7a112631a5ac985995685df1baa198fd9ed9dbd316b8a",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/MEMORY_ARCHITECTURE.md",
+      "original": "f63792641b3d80027991ed91652a6c031462ff529edcfd33662e6ff40bffbb0c",
+      "trial": "580042466152be1ac3110094b92ce2cbd3c5b2e0b489aee9486c3e9cd77f5bb3",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/URGENT-TODO.md",
+      "original": "c131ae6f40441edb2769f77d125e049fb9f592feb18e2a4fd16f473146d64a51",
+      "trial": "e6516570c8e6ea79dfe46a52ac379e31888a9fca606acd45f3ad90a05e650322",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-02.md",
+      "original": "8d92d24643ef063a57d865490af282d8a226bd6d5d77a2fd4d9174e7b0ab51bb",
+      "trial": "66535c61735068e5a4f30838bbafee5478933ff7943f3fe0f2712916a986c6d5",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/awaiting-verification/summaries/COMPACT-SUMMARY-2026-08-07.md",
+      "original": "86f7089dd4e2677cf82bc9462f4e070f2d0e2944174d938f8ccf09b83aa628d1",
+      "trial": "ebd734c55fb53f0702fd004951c5b8a7d169ca943431ed17a3160ebbe97b33ad",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/n8n-model-and-node-notes.md",
+      "original": "c2208582904f9fae05bed3ffdf19a720a19b317fbfb09526dea9acf3fa55d3b6",
+      "trial": "cecfe1299f04ad898cbefc8ee0312cd34a3d3e602ea6eef9e30551d48fd87b52",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/planning/forensic-db-extension-and-reconciliation-addendum.md",
+      "original": "40b488b74012f7d5300ddf2556232b019a595c685097701a17941f88ada0cad4",
+      "trial": "4e949ac836782244dadf9bd820d2103510214ae36fee834db4059a99b3173b6b",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/planning/forensic-db-reconciliation/FINAL_RECONCILIATION_REPORT.md",
+      "original": "19abd4843e8ba6b2e49b286055b2c58faefd621f2c02bc8b7433f75e0fc20974",
+      "trial": "ecce5045295e10eda462cd933ee90fe9c9dca3ed58a6eac1460c0aeb7fced81e",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/planning/forensic-db-reconciliation/live-introspection/LIVE_INTROSPECTION_SUMMARY.md",
+      "original": "424b0749b51dcf1b6538d187aa325e36ab7df01796afd62482b5ec7129a73082",
+      "trial": "cd16c887b1f9dddff92c2b14f9289f13a0a7c116c2d973967d8c673b0028e620",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/reference/parsers.md",
+      "original": "ae93458cdc3e003e9d65ecae8f3c6b7757a01107220c283503a327c29f93b0ba",
+      "trial": "5ba31ea5bafd9f46ce94c107cd6cf7368f2dd608f2f70cc1b503f5d79819e5c1",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/registers/RENAME-BLAST-RADIUS-2026-09-05.md",
+      "original": "53f64810b1ba9f08dbc946a2159729c52a3fbaa42280d3874365b20a51fd87f2",
+      "trial": "1296e33b3939ae70dae1a481fe838ea57fc442aa2d98330eac973aa62e8e9a23",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/research/N8N-CAPABILITY-ASSESSMENT-2026-08-25.md",
+      "original": "05d0f88eccb90b2552f913dcd9215d090f1ccaf2ab9ec0f1f5856d3e9bc6d60e",
+      "trial": "5b40b31dd505d95314a5cc859dc98a5e967cb4c6ea411df4d8e69dffb894ecc7",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/research/integration-audit-2026-08-24/npm-community-node-catalog.md",
+      "original": "474283a77bd9a322888558fa7be9e0c188eb68c42007196126910cb794192e86",
+      "trial": "323e43d094dd5aa8fa8f184ec49cb5fca061a0c9477444d0d8aa27391f8c84d3",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/reviews/2026-08-23-cross-repo-evidence-audit/lane-1c-agno-docs-adr-deadweight.md",
+      "original": "54b4bc4df31469c80ed666fdd44b68f65e662aa3a53845a7bae82ecebf58f1c6",
+      "trial": "8fd52fb9b41b67794c14572983b8907ad900423730ed4d818b733d04c45e834a",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "probata/reviews/2026-09-06-naming-and-rename-session-digest.md",
+      "original": "0e03e9c1878c1bb7b7032c19b6e812046737dd2be874fa18a060f03972597d37",
+      "trial": "cd320caa42f49a56c51d2322525224121cbdd2ad7458a86c1fd9fb6a99a4cfc1",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "propria/PROGRESS-BOARD-PM-REDESIGN-RECEIPT-2026-09-14.md",
+      "original": "ff49aa30c04062b86767e67c395cf1ce51126a41651a968d894b61c411ef1343",
+      "trial": "bf7e827ce026b44985eb753c59613d9c2f93cfb2b52688f1f363112d34d91be2",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "propria/ROOT-SOURCE-RECONCILIATION-2026-09-20.md",
+      "original": "cdb3bcf04055052e04c2c3b72e67d664e4607f0fea4fa9294c99373c19abb6e0",
+      "trial": "3880a455ff253e93121bec796b550f9806e2021b09dde6176dda0f961027172f",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "propria/SURFACE-DESIGN-ADOPTION-REGISTER-2026-09-12.md",
+      "original": "68afdb787081243a516973e954ceafb56f1b6683545ddc933d5d46943d78068c",
+      "trial": "283c9f488edebb837b3eae91220c12ad3c427764c2bf8d4f540f2266bdf70e1d",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "propria/reference/shadcn-block-libraries-2026-09-14.md",
+      "original": "93572f3f6703dc1528eeb330e04caa0ed3268a365b989c97637160bdb12f6def",
+      "trial": "a2bea6d97b2de32b2fc0b610e2f1b901e5964ff54b880ab1c2d655e565189d3e",
+      "classification": "newline_BOM_only",
+      "selection": "retain original exact bytes"
+    },
+    {
+      "key": "vestigia/SCHEMA.md",
+      "original": "5d5bae97a1cba71a1c14f0e9f2af17e1a8284f573eeb0b65f8408322702405c8",
+      "trial": "5cd4894f3dd663cbe318d669542cc430b23575a304cf85ff0419c2a741de5447",
+      "classification": "documented_nonBMP_fold_equivalent",
+      "selection": "retain original exact bytes"
+    }
+  ],
+  "substantive_variants": [
+    {
+      "key": "consignatio/CASE-BIBLE-CATALOG-GUIDE.md",
+      "original": "e232bdda47981d9ba65e1f4aa3b2498c09a25c2655f0ba0330753ed8168dff6e",
+      "trial": "47455dc3bf77b8c35bb623e328fa14159c14f437efc0b857799a286e6b9c2ba3",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/COMPLETED-TODO.md",
+      "original": "3de3fab3d4536252b4898ff6bea0cabd11582c416b6cb3fa027bc1df36ed0a48",
+      "trial": "d7d6615cfbdb6381f225c78798d76be3bd9dd9944e5d7bdd7109cb1165da727f",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/LOG.md",
+      "original": "6734e09d0410e543063e7f416d4629a6dc9e8d81ca59298f26eccc2ac7c1e63c",
+      "trial": "323362b8c00c09e42d50fc5aa438f31c220955022d64479b3371b13db07f9b0c",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/URGENT-TODO.md",
+      "original": "cb51e72f544389d0ee5f66149646045a53946c69f9f044621ec289091e6ca9aa",
+      "trial": "80b82b05af094408b28e6b95383370a96598c519043ae06e86e0639f63c8fa88",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/wiki/INDEX.md",
+      "original": "aa070f812b8238d4ebcdc2cb59036274a1d0b4e584064acc33b4b5522d496440",
+      "trial": "1f6376da9c5a761507793fac9c643021b427654c8e5123cb357e373a0c2764f2",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/wiki/catalog-guide.md",
+      "original": "b383b5a187589cd141137040a761c2357a989a0610808388cba953e493b6eec6",
+      "trial": "fa4c37c0ef0ed4e1b4d43e04790583ceeb074aae09907b8b1c67b2e14dbb7caf",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "consignatio/wiki/plugin-inventory.md",
+      "original": "7e8f9f0ad2130f8e69b5de6d5bc7614ea726c923368ad0b0f549f781b19a351f",
+      "trial": "d48b17bbfb38eea52c473d53274e480d870fe91d0e06ee550b86f4997f5c4614",
+      "classification": "substantive",
+      "selection": "pending Case Vault owner; hold original unless exact current correction confirmed"
+    },
+    {
+      "key": "probata/DECISION_LOG.md",
+      "original": "4cf65e8d8f2bbdf6cac57fe144a5c49527c1c59a1d07fb88e5a6de00a488c5d0",
+      "trial": "c5c823e68f1e07b87d5e49c571e0f6a1e02ebe75db8822a65b8790b012c0e17b",
+      "classification": "substantive",
+      "selection": "original: preserves current supersession absent from trial"
+    },
+    {
+      "key": "probata/PROJECT_CANON.md",
+      "original": "2dc04198afac8d72bb6f974c133b3a5f20c64dade1b284fd6d25b89193b0ac7f",
+      "trial": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "classification": "substantive",
+      "selection": "trial: explicit final-five source reconciliation authority"
+    },
+    {
+      "key": "probata/handoffs/HANDOFFS.md",
+      "original": "6b702900054d91208245cb6cd41a730256e170cbefc22032e45629d6af1b8004",
+      "trial": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "classification": "substantive",
+      "selection": "trial: explicit final-five source reconciliation authority"
+    },
+    {
+      "key": "propria/decisions/2026-09-26-monorepo-import.md",
+      "original": "6933054ca632f1df77b5b1a01537c93f297d94151003f3e9869734cab149050a",
+      "trial": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "classification": "substantive",
+      "selection": "trial: explicit final-five source reconciliation authority"
+    }
+  ],
+  "source_partial_read": {
+    "verified": 520,
+    "unreturned": 4,
+    "preserved_in_filesystem_snapshot": true,
+    "retained_refs_avoid_transport": true
+  },
+  "no_deletions": true,
+  "no_retractions": true
+}

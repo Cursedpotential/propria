@@ -1,0 +1,80 @@
+{
+  "at": "2026-10-11T17:28:45.251Z",
+  "endpoint": "http://100.72.169.40:4444/servers/aca1b85df0ef49acaf152617f043bc96/mcp",
+  "app": "ProbataDocStore",
+  "environment": "probata-docstore",
+  "index_kind": "docs",
+  "contract": "propria-docstore-operations/v1",
+  "allowed_source_roots": [
+    "docs",
+    "docs/probata",
+    "docs/consignatio",
+    "docs/consignatio-intake",
+    "docs/advocatio",
+    "docs/vestigia",
+    "docs/family-court"
+  ],
+  "allowed_file_classes": [
+    "markdown"
+  ],
+  "rejected_file_classes": [
+    "source_code",
+    "configuration",
+    "test"
+  ],
+  "ok": true,
+  "enrichment_pending": 0,
+  "api": "up",
+  "store": "up",
+  "startup_or_latest_sync": {
+    "sync": "execution_finished",
+    "run_id": "67d331ff37b04aad90c4fa24545e0c29",
+    "at": "2026-10-07T08:19:57.480327+00:00",
+    "seconds": 231,
+    "error_type": null,
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "worker_pid": 34,
+    "source_scope": "full",
+    "requested_scope": "full",
+    "source_count": 968,
+    "source_digest_before": "541aefd4319cac04326896b0292916d969d306620624bf01c57f45bb31412030",
+    "source_digest_after": "541aefd4319cac04326896b0292916d969d306620624bf01c57f45bb31412030",
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "tracking_state_quarantined": null,
+    "projection_retirement": {
+      "dry_run": false,
+      "held_count": 0,
+      "held_paths": [],
+      "retired_count": 0,
+      "retired_paths": [],
+      "retraction_count": 0
+    },
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 8,
+      "failed_documents": [],
+      "methods": {
+        "remote-llm": 8
+      }
+    },
+    "adr_projection": {
+      "count": 99,
+      "indexed_count": 99
+    },
+    "cdc_verified": true,
+    "cdc_attribution": {
+      "expected_documents": 968,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 968,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    }
+  },
+  "execution_receipt_is_not_cdc_proof": true
+}

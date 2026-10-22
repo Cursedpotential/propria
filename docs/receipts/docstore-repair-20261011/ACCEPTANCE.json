@@ -1,0 +1,269 @@
+{
+  "at": "2026-10-11T17:14:34.909Z",
+  "status": "verified",
+  "deployment": {
+    "at": "2026-10-11T16:44:18.949Z",
+    "uuid": "ifghtuybr3ccmwptdqjmh6v0",
+    "deployment_id": "azoxxcdlw9rjxrqrrlt616ne",
+    "commit": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+    "branch": "codex/docstore-source-quarantine-20261011",
+    "container": "docstore-ifghtuybr3ccmwptdqjmh6v0-20261011T164324",
+    "health": "healthy",
+    "software_hashes_match": true,
+    "hashes": {
+      "/app/scripts/docstore/knowledge.py": "e1f8a336d01293d904b14d00dd455606ea490c6aad9ec2829e26d3d6369421d0",
+      "/app/scripts/docstore/release_api.py": "a95c7c8fe363068cbc73009e5a96eab8c3bd0857e9fc05960477fef99ed9f442",
+      "/app/scripts/docstore/source_preservation.py": "aef839aaf02707cffa5fd057d408b9d3069b513b6cce5d5b692721f783100dd2",
+      "/app/scripts/docstore/source_sync.py": "84d1a7f4b54bb3d7df23cd0b31012f02d167c0cd1dd5088112fe8392162f386e",
+      "/app/scripts/docstore/adr.py": "690c322ce8ad0f6c08e25c0d3df65149f3d1b7400d893b559e5c602bd34341d9"
+    },
+    "internal_health": {
+      "status": 200,
+      "ok": true,
+      "api": "up",
+      "store": "up"
+    },
+    "auto_deploy": false,
+    "commits": {
+      "source_preservation": "d2223b6839e5f1f9dd7aa2143d0dec7ee0584bd4",
+      "semantic_shape": "14b5ce21d15de40b6e205e8e932833a9b8ac9841",
+      "busy_conflict": "5b45d125849f3dba6d5ea138465cc30cd575084e"
+    }
+  },
+  "source_delivery": {
+    "status": "verified",
+    "generation": "f154b114f209484fb57885451e2e54ba",
+    "selected_count": 5,
+    "source_count": 1170,
+    "unselected_preserved": 1165,
+    "retractions": 0,
+    "exact_mirror_local_readback": true,
+    "preserved_original_count": 5,
+    "original_live_hashes_match": true
+  },
+  "indexing": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "sync": "execution_finished",
+    "run_id": "245dbab8c4e54b09bf96367895fa3b9b",
+    "at": "2026-10-11T17:07:32.326877+00:00",
+    "seconds": 83,
+    "source_scope": "full",
+    "requested_scope": "full",
+    "requested_paths": [],
+    "source_count": 1171,
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "projection_retirement": {
+      "dry_run": false,
+      "held_count": 0,
+      "held_paths": [],
+      "retired_count": 0,
+      "retired_paths": [],
+      "retraction_count": 0
+    },
+    "source_digest_before": "1f8287388269fb3cacf55f41758de8a9ece9278c8f90033186e33483dcd9ea9c",
+    "source_digest_after": "1f8287388269fb3cacf55f41758de8a9ece9278c8f90033186e33483dcd9ea9c",
+    "enrichment": {
+      "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+      "changed_documents": 6,
+      "failed_documents": [],
+      "methods": {
+        "remote-llm": 6
+      }
+    },
+    "adr_projection": {
+      "count": 1,
+      "indexed_count": 1
+    },
+    "cdc_verified": true,
+    "cdc_attribution": {
+      "expected_documents": 1171,
+      "hash_mismatch_count": 0,
+      "hash_mismatch_sample": [],
+      "missing_count": 0,
+      "missing_sample": [],
+      "observed_documents": 1171,
+      "status": "verified",
+      "unexpected_count": 0,
+      "unexpected_sample": []
+    },
+    "valid_next_actions": [
+      "docstore_run_current",
+      "docstore_run_get",
+      "docstore_run_list"
+    ],
+    "override_supported": false
+  },
+  "cdc": {
+    "status": "verified",
+    "worker_terminal_verified": true,
+    "fresh_attribution_verified": true,
+    "failed_enrichment_count": 0,
+    "receipt": "FOLLOWUP-TERMINAL-VERIFIED.json"
+  },
+  "authentication": {
+    "status": "verified",
+    "receipt": "FINAL-PORTABLE-FIVE-READBACK.json",
+    "operational_health_verified": true,
+    "local_indexed_body_readback_verified": true,
+    "portable_five_readback": "verified_after_terminal"
+  },
+  "context_files": "stopped",
+  "indexed_five": {
+    "status": "verified",
+    "receipt": "FINAL-PORTABLE-FIVE-READBACK.json",
+    "semantic_retrieval": "SEMANTIC-RETRIEVAL.json"
+  },
+  "governed_finding": {
+    "revision": 5,
+    "change_hash": "62fe6e72bf9dbbcfbc3d023fe951543631adfc107596356e517419fc91bd1f3d",
+    "local_readback": true,
+    "receipt": "GOVERNED-FINDING-REVISION-5.json"
+  },
+  "attribution": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "source_digest": "1f8287388269fb3cacf55f41758de8a9ece9278c8f90033186e33483dcd9ea9c",
+    "source_count": 1171,
+    "cdc_verified": true,
+    "cdc_attribution": {
+      "status": "verified",
+      "expected_documents": 1171,
+      "observed_documents": 1171,
+      "missing_count": 0,
+      "unexpected_count": 0,
+      "hash_mismatch_count": 0,
+      "missing_sample": [],
+      "unexpected_sample": [],
+      "hash_mismatch_sample": []
+    }
+  },
+  "last_worker_check": "2026-10-11T17:11:16.441Z",
+  "operating_mode": {
+    "source_apply": "separate governed source operation",
+    "indexing": "explicit full reconciliation requested by owner",
+    "continuous_updater": "not established by this run",
+    "deployed_service_entrypoint": "Starts worker API and hosted control API; worker owns indexing separately"
+  },
+  "additional_owner_handoffs": {
+    "status": "approved steering source/indexed/enrichment verified; private runtime excluded",
+    "count": 2,
+    "source_candidates": 1,
+    "private_excluded": 1,
+    "ownership": "WRITE-OWNERSHIP-EXTENSION.json",
+    "private_boundary": "PRIVATE-HANDOFF-DELIVERY-BOUNDARY.json",
+    "source_owner": "01a11612-fa93-7150-82d2-c4d93d4b508b",
+    "source_apply": "FOLLOWUP-SOURCE-APPLY.json",
+    "indexed_readback": "STEERING-INDEXED-READBACK.json",
+    "enrichment_search": "STEERING-ENRICHMENT-SEARCH.json"
+  },
+  "enrichment_five": {
+    "status": "verified",
+    "receipt": "ENRICHMENT-FIVE-VERIFIED.json"
+  },
+  "custody_originals": {
+    "status": "verified",
+    "receipt": "CUSTODY-ORIGINALS-VERIFIED.json"
+  },
+  "concurrent_owners": "CONCURRENT-OWNER-RECHECK-BEFORE-FINAL.json",
+  "busy_http_mapping": "verified_live_HTTP409; LIVE-BUSY-CONFLICT.json",
+  "software_verification": {
+    "commit": "5b45d125849f3dba6d5ea138465cc30cd575084e",
+    "unique_cases": 216,
+    "passed": 216,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": "INTEGRATED-216-TESTS.json",
+    "independent_source_review": "PASS"
+  },
+  "followup_index_start": {
+    "app": "ProbataDocStore",
+    "environment": "probata-docstore",
+    "index_kind": "docs",
+    "contract": "propria-docstore-operations/v1",
+    "allowed_source_roots": [
+      "docs",
+      "docs/probata",
+      "docs/consignatio",
+      "docs/consignatio-intake",
+      "docs/advocatio",
+      "docs/vestigia",
+      "docs/family-court"
+    ],
+    "allowed_file_classes": [
+      "markdown"
+    ],
+    "rejected_file_classes": [
+      "source_code",
+      "configuration",
+      "test"
+    ],
+    "run_id": "245dbab8c4e54b09bf96367895fa3b9b",
+    "sync": "queued",
+    "requested_scope": "full",
+    "requested_paths": [],
+    "full_source_reconciliation": true,
+    "full_reprocess": false,
+    "tracking_rebuild": false,
+    "selected_paths_are_verification_targets": false,
+    "retract_paths": []
+  },
+  "final_document_drift": "FINAL-CONCURRENT-DOCUMENT-DRIFT.json",
+  "health": {
+    "receipt": "FINAL-HEALTH.json",
+    "api": "up",
+    "store": "up",
+    "enrichment_pending": 0
+  },
+  "source_coverage": "FOLLOWUP-SOURCE-COVERAGE.json",
+  "open_items": [
+    "Original-host migration and gateway routing remain with source-placement owner; this acceptance is verified on trial service.",
+    "Release branch codex/docstore-source-quarantine-20261011 pushed/deployed at5b45d125; deliberately not merged into dirty shared main.",
+    "Reconciliation document/guidance edits and operational receipts remain local unstaged.",
+    "Six declared registry ingestion labels remain pending despite verified seven-root source coverage.",
+    "Continuous unattended updater and universal automatic database-to-Windows projections not established.",
+    "Custody real-source acceptance, Workbench source-to-reader/search and Case Vault recovery remain separate active owner lanes."
+  ],
+  "final_independent_verification": "FINAL-INDEPENDENT-VERIFICATION.json",
+  "migration_owner_acknowledgement": "MIGRATION-OWNER-ACKNOWLEDGEMENT.json",
+  "final_delivery_ledger": "FINAL-DELIVERY-LEDGER.json"
+}

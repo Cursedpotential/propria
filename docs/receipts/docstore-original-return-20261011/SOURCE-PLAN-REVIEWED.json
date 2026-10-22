@@ -1,0 +1,11 @@
+{
+  "at": "2026-10-11T18:20:04.083Z",
+  "plan_id": "de3a9d7d925d1cfee8128758f7c221ce4edc338547ead69fe2cd7cc006bb6a77",
+  "count": 1622,
+  "changed": 316,
+  "retractions": [],
+  "retained": 1306,
+  "incoming_hashes_match": true,
+  "source_count": 1622,
+  "current_digest": "df7bacb7f4207789c2e9224822384192ed02df18927cc3da24770bb60cb74abf"
+}

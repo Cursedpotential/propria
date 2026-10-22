@@ -1,0 +1,36 @@
+{
+  "observed_at": "2026-10-11T19:01:22.817Z",
+  "owner_request": "rich case/corpus search: categories, types, sources, hybrid vector and full-text/BM25",
+  "scope": "case and corpus material only; Docstore/development indexes and results always separate",
+  "interface_owner": {
+    "chat_id": "01a10546-e1ef-7ba2-bc6f-186ca6895247",
+    "title": "Homepage portal and work desk functionality"
+  },
+  "metadata_coordination": {
+    "chat_id": "01a1292f-a498-7f32-83cc-aff992aeaa72",
+    "title": "Create Case Vault package"
+  },
+  "send_result": "both messages delivered via supported chat tool",
+  "status": "requirement handed off, not implemented by documentation lead",
+  "context_files": "stopped",
+  "edits": [
+    {
+      "path": "SYSTEM-BOUNDARIES.md",
+      "before_sha256": "461fb466b5aacfddfd3d1fca4b56bb29eab756f322395b3553400970bd813ef0",
+      "after_sha256": "ec49d0485bc1cf9fb86520a2711d580db980eca8bcb5e68b2db9e1bdd079243b",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-boundary/SYSTEM-BOUNDARIES.md"
+    },
+    {
+      "path": "AGENTS.md",
+      "before_sha256": "99cb0fb6d63120f4c7ab835ba10ae73957a31f9fba855a594ad2262b06379554",
+      "after_sha256": "9536ca7581f4751493570dc9bd674e091ab35d6cd4c2d66d06b4805790b88222",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-boundary/AGENTS.md"
+    },
+    {
+      "path": "docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md",
+      "before_sha256": "bbaea3d12383ee9fc527c5745fc3e493e18fe25ed15a1bb5f88e04651b0947f5",
+      "after_sha256": "32f11bca8eaded490cb7aea637b6a78fe6d0a88eef42ea1e3b03da9a12cd2a92",
+      "backup": ".reconciliation/docstore-original-return-20261011/entrypoint-before-boundary/docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "initial_plan": {
+    "changed": [
+      "probata/PROJECT_CANON.md",
+      "probata/handoffs/HANDOFFS.md",
+      "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "propria/decisions/2026-09-26-monorepo-import.md"
+    ],
+    "retracted_sources": [],
+    "count": 1170,
+    "current_digest": "6eb26c50d81caf28e64187516e829ce83750597b63832f1822d031a795cb7249",
+    "incoming_digest": "dba90596f4ee4ee96052b0f3c487f9afed03919010962223981874e218932b95",
+    "retracted_hashes": {},
+    "roots": [
+      "advocatio",
+      "consignatio",
+      "consignatio-intake",
+      "family-court-workbench",
+      "probata",
+      "propria",
+      "vestigia"
+    ],
+    "plan_id": "b24ae68c8616e26f687fb18d9e34323ea1da4914b28df7572245cb0024da41ac"
+  },
+  "initial_apply": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Docstore API error (HTTP 500)"
+      }
+    ],
+    "isError": true
+  },
+  "narrow_plan": {
+    "changed": [
+      "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md"
+    ],
+    "retracted_sources": [],
+    "count": 1170,
+    "current_digest": "e35a7ca45a8577ce055af76a7a23c2ae771d43a3cdf002f4f1e37c515fa1c86d",
+    "incoming_digest": "daf42b0efe760847ad0c02dbfa1ce3e7ef57cc4215b4e2d745d93ac01d78819a",
+    "retracted_hashes": {},
+    "roots": [
+      "advocatio",
+      "consignatio",
+      "consignatio-intake",
+      "family-court-workbench",
+      "probata",
+      "propria",
+      "vestigia"
+    ],
+    "plan_id": "cdc2b65621a2fa0d1973cf53160ceb320cff5016e194ab8b5cf9333afb884c71"
+  },
+  "narrow_apply": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Docstore API error (HTTP 500)"
+      }
+    ],
+    "isError": true
+  },
+  "final_readback": [
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "sha256": "9d4c66565fa3b1e861a6aa091d991f15fe53b7ffa6493f165c582c41bca93b4f",
+      "matches": false
+    },
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "sha256": "ebf68f732106ea1dd85d6aa3f458dc7e33f101dbec5f86808f4fd4344fb596a8",
+      "matches": false
+    }
+  ],
+  "three_existing_sources_pending": [
+    "propria/decisions/2026-09-26-monorepo-import.md",
+    "probata/PROJECT_CANON.md",
+    "probata/handoffs/HANDOFFS.md"
+  ],
+  "index_started": false,
+  "blind_retry": false
+}

@@ -1,0 +1,77 @@
+{
+  "at": "2026-10-11T17:49:17.398Z",
+  "scope": "Independent manifest SHA, resource/image, running health and original /data volume readback; cold file byte-hash checks are migration-owner receipts; no restore test performed",
+  "resources": [
+    {
+      "role": "original",
+      "resource": "r13ehbwuw3xji8x9mibeypp0",
+      "snapshot": "/data/probata/volumes/docstore-return-20261011/original-native-db-20261011T174251Z",
+      "manifest_sha256": "5ba2e00285d29dbc358a8d30cd178c50785b96899fea362872946c053bde207e",
+      "container": "surreal-docs-r13ehbwuw3xji8x9mibeypp0-20261011T174352",
+      "container_id": "85b767fd926c152c056d7ead9cd678d39c4678a20dddeb9e27e0e74510d89999",
+      "image_id": "sha256:51baed8709f57f67dcf04b30e3177db846803fa9342dae2be58c6fa5f8d59843",
+      "status": "running",
+      "health": "healthy",
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/surreal-docs",
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "role": "trial",
+      "resource": "sfndfmwyjx5h05cxtgs6tzq1",
+      "snapshot": "/data/probata/volumes/docstore-return-20261011/trial-native-db-20261011T174625Z",
+      "manifest_sha256": "0b757a10a279c98b0f30a13de2faf34dba767634d55af17319ca43b8a051096d",
+      "container": "surreal-docs-sfndfmwyjx5h05cxtgs6tzq1",
+      "container_id": "5fe69bc1f7831c5b13782977118e7e1411a5937e84d0df0df2db7eb773d28cd6",
+      "image_id": "sha256:51baed8709f57f67dcf04b30e3177db846803fa9342dae2be58c6fa5f8d59843",
+      "status": "running",
+      "health": "healthy",
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/surreal-docs",
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    }
+  ],
+  "owner_receipts": [
+    {
+      "completed_at": "2026-10-11T17:43:01.722697+00:00",
+      "host": "100.91.190.107",
+      "lane": "original",
+      "resource_uuid": "r13ehbwuw3xji8x9mibeypp0",
+      "snapshot": "/data/probata/volumes/docstore-return-20261011/original-native-db-20261011T174251Z",
+      "manifest_sha256": "5ba2e00285d29dbc358a8d30cd178c50785b96899fea362872946c053bde207e",
+      "file_count": 30,
+      "bytes": 1022446024,
+      "source_stable": true,
+      "all_copied_hashes_match": true,
+      "cold_snapshot": true,
+      "preservation_branch": "codex/docs-db-preservation-20261011",
+      "source_commit": "542efd1c56276cae8b6438a531cdea2478ca3ad3",
+      "start_deployment_uuid": "69lh2ytqcoyb9b0sfhcrmzu9",
+      "restart_health_pending": true
+    },
+    {
+      "completed_at": "2026-10-11T17:46:39.478412+00:00",
+      "host": "100.108.135.88",
+      "lane": "trial",
+      "resource_uuid": "sfndfmwyjx5h05cxtgs6tzq1",
+      "snapshot": "/data/probata/volumes/docstore-return-20261011/trial-native-db-20261011T174625Z",
+      "manifest_sha256": "0b757a10a279c98b0f30a13de2faf34dba767634d55af17319ca43b8a051096d",
+      "file_count": 39,
+      "bytes": 1531160492,
+      "source_stable": true,
+      "all_copied_hashes_match": true,
+      "cold_snapshot": true,
+      "restart_health_pending": true
+    }
+  ],
+  "histories": "Independent original and trial native stores retained; no synthetic merge",
+  "context_files": "stopped"
+}

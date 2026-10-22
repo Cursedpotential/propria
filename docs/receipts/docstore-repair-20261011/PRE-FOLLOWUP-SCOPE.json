@@ -1,0 +1,10 @@
+{
+  "at": "2026-10-11T16:53:48.880Z",
+  "current_sources": 1170,
+  "current_documents": 1171,
+  "why_different": "One native ADR projection is outside the file-source attribution set",
+  "vectors": "ready",
+  "historical_full_run": "349de60de43140f0bfdaf1bba4a8ce38",
+  "historical_full_run_cdc": false,
+  "followup": "not yet started"
+}

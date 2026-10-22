@@ -1,0 +1,52 @@
+{
+  "at": "2026-10-11T14:08:07.013Z",
+  "checks": [
+    {
+      "id": "document:propria_docs_documentation_reconciliation_2026_10_11_md",
+      "source_path": "propria/docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "local_path": "docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "indexed_body_matches_source_fold": true,
+      "returned_body_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "local_source_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "status": "unverified"
+    },
+    {
+      "id": "document:propria_docs_documentation_reconciliation_ledger_2026_10_11_md",
+      "source_path": "propria/docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "local_path": "docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "indexed_body_matches_source_fold": true,
+      "returned_body_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "local_source_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "status": "unverified"
+    },
+    {
+      "id": "document:propria_docs_decisions_2026_09_26_monorepo_import_md",
+      "source_path": "propria/docs/decisions/2026-09-26-monorepo-import.md",
+      "local_path": "docs/decisions/2026-09-26-monorepo-import.md",
+      "indexed_body_matches_source_fold": true,
+      "returned_body_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "local_source_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "status": "unverified"
+    },
+    {
+      "id": "document:docs_project_canon_md",
+      "source_path": "docs/PROJECT_CANON.md",
+      "local_path": "modules/Probata/probata/docs/PROJECT_CANON.md",
+      "indexed_body_matches_source_fold": true,
+      "returned_body_sha256": "e45074c165ccf7124e015144ce88867d0035d3fe11124f41382f8b54666bd5e9",
+      "local_source_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "status": "active"
+    },
+    {
+      "id": "document:docs_handoffs_handoffs_md",
+      "source_path": "docs/handoffs/HANDOFFS.md",
+      "local_path": "modules/Probata/probata/docs/handoffs/HANDOFFS.md",
+      "indexed_body_matches_source_fold": true,
+      "returned_body_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "local_source_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "status": "superseded"
+    }
+  ],
+  "encoding": "lossless UTF8",
+  "source_mirror_bytes": "Exact original UTF8 byte hashes separately verified in SOURCE-READBACK-VERIFIED.json"
+}

@@ -1,0 +1,55 @@
+{
+  "at": "2026-10-11T18:46:46.335Z",
+  "checks": [
+    {
+      "key": "consignatio/CASE-BIBLE-CATALOG-GUIDE.md",
+      "expected_sha256": "47455dc3bf77b8c35bb623e328fa14159c14f437efc0b857799a286e6b9c2ba3",
+      "returned_sha256": "47455dc3bf77b8c35bb623e328fa14159c14f437efc0b857799a286e6b9c2ba3",
+      "body_sha256": "47455dc3bf77b8c35bb623e328fa14159c14f437efc0b857799a286e6b9c2ba3",
+      "matches": true
+    },
+    {
+      "key": "consignatio/COMPLETED-TODO.md",
+      "expected_sha256": "83f1b6d05bc1ca47256d7ea7f74d8d2aade51c9ed130366c59656a8421677d0f",
+      "returned_sha256": "83f1b6d05bc1ca47256d7ea7f74d8d2aade51c9ed130366c59656a8421677d0f",
+      "body_sha256": "83f1b6d05bc1ca47256d7ea7f74d8d2aade51c9ed130366c59656a8421677d0f",
+      "matches": true
+    },
+    {
+      "key": "consignatio/LOG.md",
+      "expected_sha256": "79ebb86a192cd5fc92d829ff75376d27745c5d910400edfcac40421845360687",
+      "returned_sha256": "79ebb86a192cd5fc92d829ff75376d27745c5d910400edfcac40421845360687",
+      "body_sha256": "79ebb86a192cd5fc92d829ff75376d27745c5d910400edfcac40421845360687",
+      "matches": true
+    },
+    {
+      "key": "consignatio/URGENT-TODO.md",
+      "expected_sha256": "605672fef282f4e61b840daa3c6da3abb13921cf2ec5809ed8d0d2a1be6856c1",
+      "returned_sha256": "605672fef282f4e61b840daa3c6da3abb13921cf2ec5809ed8d0d2a1be6856c1",
+      "body_sha256": "605672fef282f4e61b840daa3c6da3abb13921cf2ec5809ed8d0d2a1be6856c1",
+      "matches": true
+    },
+    {
+      "key": "consignatio/wiki/INDEX.md",
+      "expected_sha256": "1f6376da9c5a761507793fac9c643021b427654c8e5123cb357e373a0c2764f2",
+      "returned_sha256": "1f6376da9c5a761507793fac9c643021b427654c8e5123cb357e373a0c2764f2",
+      "body_sha256": "1f6376da9c5a761507793fac9c643021b427654c8e5123cb357e373a0c2764f2",
+      "matches": true
+    },
+    {
+      "key": "consignatio/wiki/catalog-guide.md",
+      "expected_sha256": "fa4c37c0ef0ed4e1b4d43e04790583ceeb074aae09907b8b1c67b2e14dbb7caf",
+      "returned_sha256": "fa4c37c0ef0ed4e1b4d43e04790583ceeb074aae09907b8b1c67b2e14dbb7caf",
+      "body_sha256": "fa4c37c0ef0ed4e1b4d43e04790583ceeb074aae09907b8b1c67b2e14dbb7caf",
+      "matches": true
+    },
+    {
+      "key": "consignatio/wiki/plugin-inventory.md",
+      "expected_sha256": "d48b17bbfb38eea52c473d53274e480d870fe91d0e06ee550b86f4997f5c4614",
+      "returned_sha256": "d48b17bbfb38eea52c473d53274e480d870fe91d0e06ee550b86f4997f5c4614",
+      "body_sha256": "d48b17bbfb38eea52c473d53274e480d870fe91d0e06ee550b86f4997f5c4614",
+      "matches": true
+    }
+  ],
+  "pass": true
+}

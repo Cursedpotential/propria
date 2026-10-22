@@ -1,0 +1,99 @@
+{
+  "at": "2026-10-11T17:20:12.628Z",
+  "original": {
+    "host": "100.91.190.107",
+    "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261008T041353",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-extras",
+        "Destination": "/extras",
+        "Mode": "ro",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-sources",
+        "Destination": "/app/docs",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-quarantine",
+        "Destination": "/app/to_be_deleted",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/propria/releases/docstore-0.9.0/control-state",
+        "Destination": "/data/control",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-worker",
+        "Destination": "/data/state",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      }
+    ],
+    "health": "healthy",
+    "image": "propria-docstore:0.9.0"
+  },
+  "trial": {
+    "host": "100.84.202.29",
+    "container": "docstore-ifghtuybr3ccmwptdqjmh6v0-20261011T164324",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-extras",
+        "Destination": "/extras",
+        "Mode": "ro",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-sources",
+        "Destination": "/app/docs",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-quarantine",
+        "Destination": "/app/to_be_deleted",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/propria/releases/docstore-0.9.0/control-state",
+        "Destination": "/data/control",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Source": "/data/probata/volumes/docstore-worker",
+        "Destination": "/data/state",
+        "Mode": "rw",
+        "RW": true,
+        "Propagation": "rprivate"
+      }
+    ],
+    "health": "healthy",
+    "image": "propria-docstore:0.9.0"
+  }
+}

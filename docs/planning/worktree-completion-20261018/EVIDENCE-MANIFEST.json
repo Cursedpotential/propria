@@ -1,0 +1,140 @@
+{
+  "date": "2026-10-18",
+  "base": "7d9727a46b3ece1f3dbee31991f3942f636eb042",
+  "source_references": [
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md",
+      "bytes": 8660,
+      "sha256": "8c173717d823ef6ef3d79a31da57dfdcf5eb9f2ab7f805c45ced3831998f821a"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "bytes": 25933,
+      "sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "bytes": 11608,
+      "sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\workbench-rebuild-20261018\\HANDOFF.md",
+      "bytes": 7618,
+      "sha256": "7ce259e1de4bb891cc2c43394bcf94d3aae3295f9ff1c9a8eb8eb7651d510584"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\workbench-rebuild-20261018\\REBUILD-PLAN.md",
+      "bytes": 42260,
+      "sha256": "195054357c4921804277172bc16576199dc294e808c85b7d5e2d3e71047e1ee4"
+    }
+  ],
+  "private_evidence": [
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\completion-audit.json",
+      "bytes": 17279104,
+      "sha256": "5da65b8834ca079e4340a22a1b9029ec7b8e6ed6836051178e9de221f6f14030"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\completion-heads.json",
+      "bytes": 634261,
+      "sha256": "a2f0422493955ced6d5c41965245c63325a2ded965858a2150a0733ab6d515c9"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\extra-heads.json",
+      "bytes": 199533,
+      "sha256": "6fa6981f7b7c59d5646451cc08d95591e94f8f72f2746d1f4b270aaa0b22427d"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\completion-branches.json",
+      "bytes": 1168116,
+      "sha256": "bb8e46bc850a50ab8ab10bdb3ca68d7758921b3fe527bd135447c0c393f58d3e"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\successor-comparisons.json",
+      "bytes": 53433,
+      "sha256": "917385ac0768c1f904258ccc190ed1d1175be26104358adb59739d0a4c9b1ec8"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\targeted-replacement-checks.json",
+      "bytes": 2151,
+      "sha256": "fda8dba28da3a19cb22dea92ad0333217c536f79349b29c8043b822a3bed5f21"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\patch-equivalence-pairs.json",
+      "bytes": 31992,
+      "sha256": "66ff1bc790267af7b4c9c05bab107aadec53e7dc14a677807292a286c3b83edf"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\completion-summary.json",
+      "bytes": 1198,
+      "sha256": "95c33d0b060931a4d83fa1181ad12e13a2b092709eee4d7214a145f45f05eecc"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\completion-validation.json",
+      "bytes": 399,
+      "sha256": "d3cbf0206c0c2c1cb6acc14daaaa3c7216d13d0fa6901814c4649c82de36e7a0"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\to_be_deleted\\git-cleanup-20261018-0944\\prs-reconciliation-20261018.json",
+      "bytes": 7058,
+      "sha256": "64581ec9c7d19dabcc1922aa465b452e38e5cbcc4e2b985dc6c05ba9a027905c"
+    }
+  ],
+  "planning_files": [
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\BRANCH-REGISTER.csv",
+      "bytes": 100304,
+      "sha256": "c238d36bbbf9b79e1aab120a4bd073901722fae97fa8fd7ab73e672119d556ef"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\COMPLETION-QUEUE.csv",
+      "bytes": 6404,
+      "sha256": "25dd88467f571b815d8e0e83dbf523d875175c29805ee2a3e8075d4034ed94ce"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\EXECUTION-PLAN.md",
+      "bytes": 10511,
+      "sha256": "288b9e378b2841c2ff8a370e60ebd9679dd7511265841c92a9bab8e0913569d0"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\PATCH-EQUIVALENCE.csv",
+      "bytes": 20983,
+      "sha256": "2bc176f8bca46f6accbbf7e4ec7139773cdfa685057e7930d7e9f9cd1d6511fe"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\README.md",
+      "bytes": 7753,
+      "sha256": "6837e28becd871916659627a62af36c8e4cf10d3418828108c769ec57f92caa7"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\REPLACEMENT-ASSESSMENT.md",
+      "bytes": 7226,
+      "sha256": "155b9eda65f4689042c490795e2c05bc70bb60ef9e40d752df7a706576298a17"
+    },
+    {
+      "path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\worktree-completion-20261018\\WORKTREE-REGISTER.csv",
+      "bytes": 185460,
+      "sha256": "6242f66fc7457ddf910f8eaa65ff1b7033a3a91093d33249bfbca82d48aff2a8"
+    }
+  ],
+  "checks": {
+    "all_worktrees_covered": true,
+    "all_refs_covered": true,
+    "all_queue_members_unique": true,
+    "all_patch_pairs_have_main_match": true,
+    "all_worktrees_and_heads_preserved": true,
+    "audit_errors": 0,
+    "documents_saved": true,
+    "source_committed": false,
+    "source_pushed": false,
+    "live_product_tests_run": false,
+    "live_product_deployments_run": false,
+    "indexed": false
+  },
+  "limits": [
+    "No product runtime or source data processing was run.",
+    "Equivalent patches and containing branches establish code relationships, not functional acceptance.",
+    "Only raw or CRLF-normalized changed files at most 8 MiB were compared; unknowns are explicit.",
+    "No index, file, branch or worktree registrations were changed."
+  ]
+}

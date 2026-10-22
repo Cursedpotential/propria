@@ -1,0 +1,94 @@
+{
+  "observed_at": "2026-10-11T19:12:39.968Z",
+  "connection": "ordinary canonical Windows client",
+  "retrieval": {
+    "indexer": "CocoIndex",
+    "query_embedding": "NVIDIA NIM",
+    "vector_store": "SurrealDB",
+    "namespace": "probata",
+    "database": "docs",
+    "ranking": "BM25+KNN RRF",
+    "duckdb_role": "result presentation/filtering only",
+    "secondary_vector_store": null
+  },
+  "queries": [
+    {
+      "query": "Propria product architecture implemented features source vault owner review",
+      "results": [
+        {
+          "id": "document:propria_docs_2026_10_02_propria_current_state_md",
+          "title": "Propria current-state assessment — 2026-10-02",
+          "score": 0.003
+        },
+        {
+          "id": "document:consignatio_intake_docs_status_md",
+          "title": "Implementation status",
+          "score": 0.003
+        },
+        {
+          "id": "document:docs_reviews_2026_09_13_proffer_current_state_plan_and_gap_ledger_md",
+          "title": "Proffer current state, plan, and gap ledger",
+          "score": 0.001
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sections_system_design_sd_009_existing_platform_findings_md",
+          "title": "propria/docs/planning/custody-analysis-20261007/sections/system-design/sd-009-existing-platform-findings.md",
+          "score": 0.001
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sections_decision_register_dr_004_binding_architecture_md",
+          "title": "propria/docs/planning/custody-analysis-20261007/sections/decision-register/dr-004-binding-architecture.md",
+          "score": 0.001
+        },
+        {
+          "id": "document:propria_docs_compact_summary_2026_10_02_md",
+          "title": "Compact summaries — 2026-10-02",
+          "score": 0.001
+        }
+      ],
+      "product_returned": false
+    },
+    {
+      "query": "Propria product and architecture",
+      "results": [
+        {
+          "id": "document:propria_docs_propria_product_and_architecture_md",
+          "title": "Propria: product and architecture",
+          "score": 1
+        },
+        {
+          "id": "document:propria_docs_docstore_original_return_2026_10_11_md",
+          "title": "Docstore original OVH return — 2026-10-11",
+          "score": 0.161
+        },
+        {
+          "id": "document:advocatio_docs_planning_2026_09_13_advocatio_reconciliation_inputs_handoffs_legal_mcp_pack_review_md",
+          "title": "Original Legal MCP pack: substantive recovery",
+          "score": 0.014
+        },
+        {
+          "id": "document:advocatio_docs_planning_2026_09_13_advocatio_reconciliation_inputs_handoffs_handoff_recovery_md",
+          "title": "Original handoff and integration recovery — 2026-09-13",
+          "score": 0.012
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sections_decision_register_dr_004_binding_architecture_md",
+          "title": "propria/docs/planning/custody-analysis-20261007/sections/decision-register/dr-004-binding-architecture.md",
+          "score": 0.007
+        },
+        {
+          "id": "document:propria_docs_planning_custody_analysis_20261007_sections_system_design_sd_009_existing_platform_findings_md",
+          "title": "propria/docs/planning/custody-analysis-20261007/sections/system-design/sd-009-existing-platform-findings.md",
+          "score": 0.006
+        },
+        {
+          "id": "document:consignatio_docs_log_md",
+          "title": "Consignatio change log",
+          "score": 0.003
+        }
+      ],
+      "product_returned": true
+    }
+  ],
+  "scope": "title query returns product reference rank1 and current return report rank2; broad query did not return product in packed results; no general ranking-quality guarantee"
+}

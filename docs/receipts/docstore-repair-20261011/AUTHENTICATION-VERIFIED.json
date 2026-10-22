@@ -1,0 +1,32 @@
+{
+  "at": "2026-10-11T13:42:05.721Z",
+  "method": "Existing Windows User CF_MCP_CLIENT_TOKEN injected only into the bounded portable-client child process; pinned uv dependency environment",
+  "operation": "catalog",
+  "exit_code": 0,
+  "tools": [
+    "docstore-capabilities",
+    "docstore-get",
+    "docstore-health",
+    "docstore-query",
+    "docstore-search"
+  ],
+  "credential_created": false,
+  "credential_rotated": false,
+  "credential_value_persisted": false,
+  "host_or_app_restart_required": false,
+  "scope": "Current supported client invocation; global Codex shell inheritance remains core",
+  "private_launcher": ".reconciliation/docstore-repair-20261011/Invoke-DocstoreClient.ps1",
+  "operational_health": {
+    "at": "2026-10-11T13:57:15.044Z",
+    "exit_code": 0,
+    "api": "up",
+    "store": "up",
+    "ok": true,
+    "run_id": "349de60de43140f0bfdaf1bba4a8ce38"
+  },
+  "lossless_utf8_local_readback": {
+    "verified": true,
+    "receipt": "PORTABLE-LOCAL-READBACK.json",
+    "bounded_launcher_encoding": true
+  }
+}

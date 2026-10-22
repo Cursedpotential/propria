@@ -1,0 +1,43 @@
+{
+  "at": "2026-10-11T13:55:27.309Z",
+  "checks": [
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-2026-10-11.md",
+      "local_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "mirror_sha256": "e47bf0b83e0a8161e8e91e5d4456acfb4ab5c986080d7f129960314705cf0e5a",
+      "exact_utf8_body": true,
+      "sha256_matches": true
+    },
+    {
+      "key": "propria/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md",
+      "local_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "mirror_sha256": "83c2f2b660960c1d3fbc972f0087f05f8fa34f4ff95047fa5498a552bf0779c0",
+      "exact_utf8_body": true,
+      "sha256_matches": true
+    },
+    {
+      "key": "propria/decisions/2026-09-26-monorepo-import.md",
+      "local_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "mirror_sha256": "5869db6f597c7f62760d8e2e5a732633e4d5ec49fc70f8fb870aed61f4e28f57",
+      "exact_utf8_body": true,
+      "sha256_matches": true
+    },
+    {
+      "key": "probata/PROJECT_CANON.md",
+      "local_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "mirror_sha256": "19360bd27d1f15876bd44bee3057922ce179bd7064137b9d62edb46f857f0e87",
+      "exact_utf8_body": true,
+      "sha256_matches": true
+    },
+    {
+      "key": "probata/handoffs/HANDOFFS.md",
+      "local_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "mirror_sha256": "0f40d4d9159181a82c642232bc22b287b3845404bdebca1ce20a5d067ae41683",
+      "exact_utf8_body": true,
+      "sha256_matches": true
+    }
+  ],
+  "unselected_preserved": 1165,
+  "missing": [],
+  "remaining": []
+}

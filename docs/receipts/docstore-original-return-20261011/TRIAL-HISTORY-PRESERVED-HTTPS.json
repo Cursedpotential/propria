@@ -1,0 +1,10 @@
+{
+  "at": "2026-10-11T18:25:27.068Z",
+  "read_path": "actual Windows canonical client through explicit trial private manifest; unchanged existing User credential",
+  "subject": "note:propria_documentation_reconciliation_20261011",
+  "revision": 5,
+  "change_hash": "62fe6e72bf9dbbcfbc3d023fe951543631adfc107596356e517419fc91bd1f3d",
+  "status": "active",
+  "expected_revision5_match": true,
+  "authority": "trial native history kept independently, not replayed into original"
+}
