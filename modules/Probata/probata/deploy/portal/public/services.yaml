@@ -14,6 +14,60 @@
 
 # ------------------------------------------------------------------ left column: the live board
 - Live board:
+    - B2 and R2 connections:
+        href: https://files.tilapia-skilift.ts.net/
+        description: Fresh authenticated lists of B2 and all configured R2 locations
+        icon: mdi-database-check-outline
+        widget:
+          type: customapi
+          url: http://100.72.169.40:3020/api/storage-health
+          refreshInterval: 30000
+          display: dynamic-list
+          mappings:
+            items: profiles
+            name: profile
+            label: state
+            limit: 4
+    - Live work:
+        href: https://workbench.tilapia-skilift.ts.net/activity
+        description: Automatic processing and deployment status
+        icon: mdi-checkbox-marked-outline
+        widget:
+          type: customapi
+          url: http://100.72.169.40:3020/api/todo-feed
+          refreshInterval: 30000
+          display: dynamic-list
+          mappings:
+            items: items
+            name: area
+            label: summary
+            target: "{url}"
+            limit: 8
+    - Work feed status:
+        href: https://workbench.tilapia-skilift.ts.net/activity
+        description: Recent records; the same work can appear in two feeds
+        icon: mdi-progress-check
+        widget:
+          type: customapi
+          url: http://100.72.169.40:3020/api/live-work
+          refreshInterval: 30000
+          display: list
+          mappings:
+            - field: state
+              label: Feed
+              format: text
+            - field: counts.running
+              label: Running
+              format: number
+            - field: counts.queued
+              label: Queued
+              format: number
+            - field: counts.waiting
+              label: Waiting
+              format: number
+            - field: counts.failed
+              label: Failed
+              format: number
     - Live surfaces:
         href: https://progress.int.mitechconsult.com/health/
         description: Up, degraded and down across the previewed surfaces
@@ -37,12 +91,13 @@
               format: number
     - Health probes:
         href: https://progress.int.mitechconsult.com/health/
-        description: Endpoint probe outcomes and latency percentiles
+        description: Service checks, including restricted and unconfigured connections
         icon: mdi-heart-pulse
         widget:
           type: customapi
           url: http://100.72.169.40:3020/api/health-summary
           refreshInterval: 30000
+          display: list
           mappings:
             - field: ok
               label: OK
@@ -53,21 +108,22 @@
             - field: fail
               label: Fail
               format: number
-            - field: p50_ms
-              label: p50
-              format: text
-              suffix: " ms"
-            - field: p95_ms
-              label: p95
-              format: text
-              suffix: " ms"
+            - field: auth_required
+              label: Sign in
+              format: number
+            - field: monitor_denied
+              label: Restricted
+              format: number
+            - field: unconfigured
+              label: Unconfigured
+              format: number
     - Latency trend:
         href: https://progress.int.mitechconsult.com/health/
         description: p50 and p95 probe latency, sampled every 30 seconds
         icon: mdi-chart-line
     - Surfaces needing attention:
         href: https://progress.int.mitechconsult.com/health/
-        description: Degraded or down surfaces from the live health probe
+        description: Failed, restricted or unconfigured service checks
         icon: mdi-alert-octagon-outline
         widget:
           type: customapi
@@ -93,22 +149,9 @@
             name: service
             label: summary
             limit: 5
-    - Open to-dos:
-        description: Open URGENT-TODO.md items, newest first (synced copy)
-        icon: mdi-checkbox-marked-outline
-        widget:
-          type: customapi
-          url: http://100.72.169.40:3020/api/todo-feed
-          refreshInterval: 30000
-          display: dynamic-list
-          mappings:
-            items: items
-            name: area
-            label: summary
-            limit: 8
     - Pipeline lanes:
         href: https://progress.int.mitechconsult.com/
-        description: Observation counts per lane, live from Surreal
+        description: Recorded lane observations; use Live work for execution status
         icon: mdi-view-list-outline
         widget:
           type: customapi
@@ -122,7 +165,7 @@
             limit: 8
     - Lane timeline:
         href: https://progress.int.mitechconsult.com/
-        description: Observations by lane, observed to updated
+        description: Recorded observation dates by lane
         icon: mdi-chart-gantt
 
 # ------------------------------------------------------------------ right column: the app buttons
