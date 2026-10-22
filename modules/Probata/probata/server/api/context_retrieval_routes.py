@@ -55,7 +55,7 @@ class ContextQuery(ReadModel):
     def internal(self) -> RetrievalRequest:
         """Return a validated internal request without selecting authority; Proffer's reader injects configured matter only."""
         request = RetrievalRequest.model_validate(self.model_dump())
-        if set(request.legs) - {"intake", "proffer", "casebible"}:
+        if set(request.legs) - {"intake", "proffer", "casebible", "ai"}:
             raise ValueError("reader is not allowlisted")
         if ("casebible" in request.legs and request.scope.path_prefix
                 and any(wildcard in request.scope.path_prefix for wildcard in ("*", "?"))):

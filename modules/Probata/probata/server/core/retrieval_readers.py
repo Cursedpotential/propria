@@ -23,6 +23,7 @@ from uuid import UUID
 import httpx
 
 from server.core.retrieval_adapters import intake_hits, proffer_hits
+from server.core.retrieval_ai import AI_EMBED_DIMENSIONS, AI_EMBED_MODEL, AI_FIELDS, AI_SCOPES, AI_VECTOR, ai_hits, ai_where
 from server.core.retrieval_casebible import (
     CASEBIBLE_EMBED_DIMENSIONS,
     CASEBIBLE_EMBED_MODEL,
@@ -83,6 +84,8 @@ class ReaderConfig:
     casebible_collection: str = ""
     proffer_collection: str = ""
     proffer_vector: str = ""
+    ai_collection: str = ""
+    ai_vector: str = ""
     proffer_matter_id: str = ""
     embed_url: str = ""
     embed_model: str = ""
@@ -266,16 +269,38 @@ class ContextReaders:
             vector_name=vector_name if request.mode != "keyword" else None,
         )
 
+    async def ai(self, request: RetrievalRequest) -> list[ReadHit]:
+        """Read native AI chat content from its configured Weaviate collection.
+
+        Inputs: bounded query and native version scope. Output: original excerpts.
+        Effects: Weaviate reads only. CaseBible and Proffer stay separate legs.
+        """
+        if request.scope.requested_fields() - AI_SCOPES:
+            raise ValueError("AI source scope is unsupported")
+        if request.mode != "keyword":
+            _, model, dimensions = self.config.embedding_settings()
+            if model != AI_EMBED_MODEL or dimensions != AI_EMBED_DIMENSIONS or self.config.ai_vector != AI_VECTOR:
+                raise RuntimeError("AI query embedding does not match its published vector")
+        rows = await self.graphql(request, self.config.ai_collection, self.config.ai_vector,
+                                  ai_where(request.scope), AI_FIELDS, lexical_properties=("search_text",))
+        if request.scope.source_version_ids and any(
+            row.get("source_version_id") not in request.scope.source_version_ids for row in rows
+        ):
+            raise ValueError("AI search returned a different source version")
+        return ai_hits(self.config.ai_collection, rows, mode=request.mode,
+                       vector_name=self.config.ai_vector if request.mode != "keyword" else None)
+
     def legs(self) -> Mapping[str, RetrievalLeg]:
-        """Return the Intake/CaseBible/Proffer port allowlist without I/O; evidence and unbound graph readers stay excluded."""
+        """Return the Intake/CaseBible/Proffer/AI allowlist without I/O; evidence and unbound graph readers stay excluded."""
         return {"intake": RetrievalLeg(self.intake, MODES),
                 "proffer": RetrievalLeg(self.proffer, MODES, frozenset({"source_version_ids"})),
-                "casebible": RetrievalLeg(self.casebible, CASEBIBLE_MODES, CASEBIBLE_SCOPES)}
+                "casebible": RetrievalLeg(self.casebible, CASEBIBLE_MODES, CASEBIBLE_SCOPES),
+                "ai": RetrievalLeg(self.ai, MODES, AI_SCOPES)}
 
     def capabilities(self) -> dict[str, Any]:
         """Describe configured support without network health claims or credential/endpoint disclosure; never infer coverage."""
         result = {}
-        for name in ("intake", "proffer"):
+        for name in ("intake", "proffer", "ai"):
             modes = []
             for mode in sorted(MODES):
                 try:
