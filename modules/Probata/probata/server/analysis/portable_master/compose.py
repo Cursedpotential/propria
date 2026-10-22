@@ -73,7 +73,7 @@ def compose(exports: list[NativeExport], *, created_at: str, previous: MasterDra
     manifest = copy.deepcopy(previous.manifest) if previous else {
         "schema_version": "0.1.0", "master_id": master_id, "generation": 1,
         "title": "AI conversation", "created_at": created_at, "state": "draft",
-        "profiles": ["propria.chatgpt-native:0.1"], "classification": "ai_context",
+        "profiles": ["propria." + exports[0].source["platform"] + "-native:0.1"], "classification": "ai_context",
         "formal_evidence": "not_admitted", "sources": [], "actors": [], "assets": [], "record_sets": [],
         "verification": {k: {"status": "pending"} for k in ("input_inventory", "content_coverage", "cold_reopen")},
         "quarantine": {"policy": "redundant_ai_exports_only", "state": "blocked", "source_ids": []},
@@ -118,6 +118,8 @@ def compose(exports: list[NativeExport], *, created_at: str, previous: MasterDra
                                                                     "conversation_id": export.conversation_id}}}
                 if component.get("role"):
                     units[uid]["native_role"] = component["role"]
+                if component.get("representation"):
+                    units[uid]["extensions"]["propria.representation"] = component["representation"]
             if ref not in units[uid]["source_refs"]:
                 units[uid]["source_refs"].append(ref)
             inventory[iid] = {"id": iid, "source_ref": ref, "component_kind": component["kind"],
@@ -238,4 +240,13 @@ def compose(exports: list[NativeExport], *, created_at: str, previous: MasterDra
                  "conversation_id": unit["extensions"]["propria.coordinate"]["conversation_id"],
                  "native_value_pointer": "/extensions/propria.native", "precision": "native_component"}
                 for unit in units.values() for ref in unit["source_refs"]]
+    previous_mappings = {(m["source_version_id"], m["native_locator"]): m for m in previous.mappings} if previous else {}
+    for mapping in mappings:
+        unit = units[mapping["unit_id"]]
+        ref = {"source_id": mapping["source_version_id"], "locator": mapping["native_locator"]}
+        if any(c["source_ref"] == ref for c in unit["extensions"].get("propria.contributions", [])):
+            prior = previous_mappings.get((ref["source_id"], ref["locator"]), {})
+            mapping.update(contract="ai-master-locator/v2", native_value_pointer="/extensions/propria.contributions",
+                           native_resolver="source-native-value/v1", native_node_id=prior.get("native_node_id"),
+                           conversation_id=prior.get("conversation_id"))
     return MasterDraft(manifest, records, asset_bytes, mappings, changed_ids, changed)

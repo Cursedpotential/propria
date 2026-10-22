@@ -1,0 +1,12 @@
+{
+  "record_id": "document:geicehbioxacjmshlqdn",
+  "operation": "docstore_handoff_write",
+  "independent_read_operation": "docstore_get",
+  "body_matches_submitted": true,
+  "status": "active",
+  "superseded": [],
+  "indexing_triggered": false,
+  "source_document": "HANDOFF-2026-10-21-U03-native-profiles.md",
+  "submission_normalization": "PowerShell Get-Content -Raw output trimmed at outer boundaries",
+  "deployment_or_acceptance_claimed": false
+}

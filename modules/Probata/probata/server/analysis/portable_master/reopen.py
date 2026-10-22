@@ -189,7 +189,19 @@ def reopen(root: Path, expected_manifest_digest: dict) -> ReopenedMaster:
         issues = cross_checks(manifest, records)
         if issues:
             raise MasterInvalid("invalid references: " + "; ".join(issues[:5]))
-        return ReopenedMaster(manifest, records, assets, digest(raw))
+        # Extension references must close over this generation as well.
+        from .native import resolve_locator, source_value
+        units = {u["id"]: u for u in records["units"]}
+        for unit in units.values():
+            for contribution in unit["extensions"].get("propria.contributions", []):
+                ref = contribution["source_ref"]
+                if ref not in unit["source_refs"]:
+                    raise MasterInvalid("contribution lacks a retained source reference")
+                source_value(unit, ref, units)
+        reopened = ReopenedMaster(manifest, records, assets, digest(raw))
+        for mapping in manifest.get("extensions", {}).get("propria.locators", []):
+            resolve_locator(reopened, mapping)
+        return reopened
     except (OSError, RecursionError, KeyError, TypeError) as exc:
         raise MasterInvalid("portable closure could not be reopened: " + str(exc)) from exc
 
