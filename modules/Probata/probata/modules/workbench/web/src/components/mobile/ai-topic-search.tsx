@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { Empty, ErrorBox, LoadMore, Loading } from "@/components/mobile/mobile-ui";
+import { AiTopicInspector } from "@/components/mobile/ai-topic-inspector";
 import { Button } from "@/components/ui/button";
 import { searchAiTopics, type AiTopicHit, type OpenAiTopicSource } from "@/lib/ai-topic-search-client";
 
@@ -62,6 +63,7 @@ export function AiTopicResult({ hit, onOpenSource, onFindMessages }: {
           <dt>Topics</dt><dd>{hit.topics.join(", ") || "Not indexed"}</dd>
           <dt>Index object</dt><dd>{hit.object_id}</dd>
         </dl>
+        <AiTopicInspector hit={hit} onOpenSource={onOpenSource} />
       </details>
     </article>
   );

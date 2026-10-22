@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api-client";
 import type { AiMasterSource, MasterSourceResult } from "@/lib/ai-master-search";
+import type { VectorValue } from "@/donors/weavit-ui/vector-view";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
@@ -53,6 +54,55 @@ export interface AiTopicPage {
   next_cursor: string | null;
   window_limit_reached: boolean;
   note: string;
+}
+
+export interface AiTopicInspection {
+  collection: string;
+  object_id: string;
+  properties: Record<string, unknown>;
+  vectors: Record<string, VectorValue>;
+  item: AiTopicHit;
+  origin: "ai";
+  promotion_policy: "forbidden";
+}
+export interface AiTopicNeighbors {
+  collection: string;
+  object_id: string;
+  vector_name: string;
+  items: Array<AiTopicHit & { distance: number }>;
+}
+
+/** Bind explicit inspector reads to the currently displayed index/source version.
+ * Inputs: hit and optional vector space. Output: encoded query. Effects: none.
+ * An old index digest stays an index binding and never becomes a master identity.
+ */
+function inspectionParams(hit: AiTopicHit, vectorName?: string): URLSearchParams {
+  const params = new URLSearchParams();
+  if (hit.source_version_id) params.set("source_version_id", hit.source_version_id);
+  if (hit.locator?.index_conversation_digest) params.set("index_conversation_digest", hit.locator.index_conversation_digest);
+  if (vectorName) params.set("vector_name", vectorName);
+  return params;
+}
+
+/** Read properties/numeric vectors after an explicit Inspect action.
+ * Inputs: bound hit and abort signal. Output: scoped inspection. Effects: one
+ * same-origin GET only. No provider call, vector creation or canonical mutation.
+ */
+export async function inspectAiTopic(hit: AiTopicHit, signal?: AbortSignal): Promise<AiTopicInspection> {
+  const response = await fetch(`${API_BASE}/api/imported/ai-topics/${encodeURIComponent(hit.object_id)}/inspect?${inspectionParams(hit)}`, { signal });
+  if (!response.ok) throw new ApiError("AI object inspection is unavailable or changed. Retry the search.", response.status);
+  return response.json() as Promise<AiTopicInspection>;
+}
+
+/** Read neighbors in an actual returned vector space without embedding a query.
+ * Inputs: exact hit/name and signal. Output: scoped hits and literal distances.
+ * Effects: same-origin read only. Similarity never merges sources or establishes
+ * equivalent conversations; each neighbor keeps its own identity and locator.
+ */
+export async function inspectAiNeighbors(hit: AiTopicHit, vectorName: string, signal?: AbortSignal): Promise<AiTopicNeighbors> {
+  const response = await fetch(`${API_BASE}/api/imported/ai-topics/${encodeURIComponent(hit.object_id)}/neighbors?${inspectionParams(hit, vectorName)}`, { signal });
+  if (!response.ok) throw new ApiError("AI vector neighbors are unavailable. Retry the neighborhood query.", response.status);
+  return response.json() as Promise<AiTopicNeighbors>;
 }
 
 /** Read the existing AI topic index with abortable, query-bound pagination.

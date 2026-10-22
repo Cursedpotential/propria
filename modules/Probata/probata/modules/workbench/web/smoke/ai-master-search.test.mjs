@@ -95,6 +95,7 @@ test("topic result exposes repeated matches without publishing each turn as a se
   runInNewContext(code, { module, exports: module.exports, require: (id) => {
     if (id === "@/components/ui/button") return { Button: ({ variant, ...props }) => React.createElement("button", props) };
     if (id === "@/components/mobile/mobile-ui") return {};
+    if (id === "@/components/mobile/ai-topic-inspector") return { AiTopicInspector: () => null };
     if (id === "@/lib/ai-topic-search-client") return { searchAiTopics: () => { throw new Error("No query on render"); } };
     return require(id);
   } });

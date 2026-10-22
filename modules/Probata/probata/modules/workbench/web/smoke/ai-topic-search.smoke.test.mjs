@@ -35,15 +35,30 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
   const requests = [];
   let fail = true;
   let humanPageFail = true;
+  let inspectionFail = true;
+  let neighborsFail = true;
   const hit = { object_id: "synthetic-topic-a", title: "Synthetic pickup conversation", body: "Owner: original pickup message\nAssistant: check the independent message.", service: "chatgpt", topics: ["history"], score: 1,
     source_version_id: "synthetic-v1", source_uri: "b2://synthetic/export.json", open_unavailable_reason: null,
     locator: { contract: "ai-topic-source/v1", source_version_id: "synthetic-v1", source_uri: "b2://synthetic/export.json", conversation_id: "native-a", index_conversation_digest: "index-a", first_turn: 0, last_turn: 2, master_generation: null, branch_id: null, exact_match_turn: null, precision: "indexed_turn_range", origin: "ai", promotion_policy: "forbidden" } };
+  const neighbor = { ...hit, object_id: "synthetic-neighbor", title: "Separate related conversation", source_version_id: "synthetic-v2",
+    locator: { ...hit.locator, source_version_id: "synthetic-v2", index_conversation_digest: "index-b", conversation_id: "native-b" }, distance: 0.125 };
   const root = resolve("dist");
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
     if (url.pathname.startsWith("/api/")) {
       requests.push(url);
       res.setHeader("content-type", "application/json");
+      if (url.pathname.startsWith("/api/imported/ai-topics/") && url.pathname.endsWith("/inspect")) {
+        if (inspectionFail) { res.writeHead(503); res.end(JSON.stringify({ detail: "Controlled inspection interruption" })); return; }
+        const active = url.pathname.includes("synthetic-neighbor") ? neighbor : hit;
+        res.end(JSON.stringify({ collection: "AiChatChunks20261002", object_id: active.object_id,
+          properties: { source_version_id: active.source_version_id, text: active.body, ordinary_numeric_ids: [1, 2], service: active.service },
+          vectors: { text_nim: [0.123456789, -0.25], colbert: [[1, 2], [3, 4]] }, item: active, origin: "ai", promotion_policy: "forbidden" })); return;
+      }
+      if (url.pathname.startsWith("/api/imported/ai-topics/") && url.pathname.endsWith("/neighbors")) {
+        if (neighborsFail) { res.writeHead(503); res.end(JSON.stringify({ detail: "Controlled neighborhood interruption" })); return; }
+        res.end(JSON.stringify({ collection: "AiChatChunks20261002", object_id: hit.object_id, vector_name: "text_nim", items: [neighbor] })); return;
+      }
       if (url.pathname === "/api/imported/ai-topics/search") {
         if (fail) { res.writeHead(503); res.end(JSON.stringify({ detail: "Controlled search interruption" })); return; }
         const next = url.searchParams.has("cursor");
@@ -71,7 +86,7 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
   const { targetId } = await cdp.command("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await cdp.command("Target.attachToTarget", { targetId, flatten: true });
   const evaluate = async (expression) => {
-    const result = await cdp.command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
+    const result = await cdp.command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId);
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
     return result.result?.value;
   };
@@ -83,6 +98,7 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
   const set = (selector, value, tag = "HTMLInputElement") => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${tag}.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   try {
     await cdp.command("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 }, sessionId);
+    await cdp.command("Browser.grantPermissions", { origin: `http://127.0.0.1:${server.address().port}`, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
     await cdp.command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/m/search` }, sessionId);
     await wait("!!document.querySelector('[aria-label=\"Search corpus\"]')");
     await set('[aria-label="Search corpus"]', "ai", "HTMLSelectElement");
@@ -99,14 +115,44 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
     await evaluate("document.querySelector('summary').click()");
     await wait("document.body.innerText.includes('synthetic-v1')");
     assert.equal(await evaluate("[...document.querySelectorAll('button')].find(e=>e.textContent.includes('Open indexed')).disabled"), true);
+    assert.equal(requests.filter(u => u.pathname.endsWith("/inspect")).length, 0);
+    await click("Load properties and vectors");
+    await wait("document.body.innerText.includes('AI object inspection is unavailable')");
+    inspectionFail = false;
+    await click("Try again");
+    await wait("document.body.innerText.includes('2 × 2 dimensions')");
+    assert.equal(requests.find(u => u.pathname.endsWith("/inspect")).searchParams.get("source_version_id"), "synthetic-v1");
+    assert.equal(requests.find(u => u.pathname.endsWith("/inspect")).searchParams.get("index_conversation_digest"), "index-a");
+    await set('section[aria-label="Index property inspector"] input', "source_version");
+    await wait("document.body.innerText.includes('1 matching properties')");
+    await click("Raw JSON");
+    await wait("document.querySelector('[aria-label=\"Complete index properties JSON\"]').textContent.includes('ordinary_numeric_ids')");
+    await click("Copy vector text_nim");
+    await wait("document.body.innerText.includes('Copied complete text_nim vector.')");
+    assert.deepEqual(JSON.parse(await evaluate("navigator.clipboard.readText()")), [0.123456789, -0.25]);
+    await click("Find neighbors in text_nim");
+    await wait("document.body.innerText.includes('AI vector neighbors are unavailable')");
+    neighborsFail = false;
+    await click("Try again");
+    await wait("document.body.innerText.includes('Separate related conversation')");
+    await click("Inspect neighbor");
+    await wait("document.body.innerText.includes('Inspecting neighbor: Separate related conversation')");
+    await click("Load properties and vectors");
+    await wait("document.body.innerText.includes('synthetic-v2')");
+    assert.equal(requests.find(u => u.pathname.includes('synthetic-neighbor') && u.pathname.endsWith('/inspect')).searchParams.get('source_version_id'), 'synthetic-v2');
+    await click("Return to search result");
+    await wait("document.body.innerText.includes('Refresh properties and vectors') && !document.body.innerText.includes('Inspecting neighbor:')");
     await click("Load more");
     await wait("document.body.innerText.includes('2 loaded results')");
     assert.equal(await evaluate("document.querySelectorAll('article').length"), 2);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
     await evaluate("document.querySelector('summary').focus()");
     assert.equal(await evaluate("document.activeElement.tagName"), "SUMMARY");
+    await evaluate("document.querySelector('[aria-label=\"Vector and property inspection\"]').scrollIntoView({block:'start'});new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
     const screenshot = await cdp.command("Page.captureScreenshot", { format: "png" }, sessionId);
-    await writeFile(resolve(`u09-search-${width}.png`), Buffer.from(screenshot.data, "base64"));
+    const screenshotPath = resolve(`u09-vector-inspection-${width}-${Date.now()}.png`);
+    await writeFile(screenshotPath, Buffer.from(screenshot.data, "base64"));
+    console.log(JSON.stringify({ width, screenshot: screenshotPath, donorInspectionAndNeighbors: true }));
     await click("Find in human messages");
     await wait("document.body.innerText.includes('Review and edit these words')");
     assert.equal(requests.filter((u) => u.pathname === "/api/imported/search").length, 0);

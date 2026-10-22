@@ -1,0 +1,13 @@
+{
+  "license_sha256": "4735326f56f2d6f801c3c17aa4f3b18445bdc7df57a7be6f6ac5d928eba63a12",
+  "repo": "MrPeker/turbopuffer-gui",
+  "copy": "upstream/DocumentDetailsPanel.tsx.txt",
+  "name": "turbopuffer-gui",
+  "license": "MIT",
+  "source_url": "https://github.com/MrPeker/turbopuffer-gui/blob/395c98f3b435327cb99254aa164cc874650f6e23/src/renderer/components/documents/DocumentDetailsPanel.tsx",
+  "runtime": "property-inspector.tsx",
+  "file": "src/renderer/components/documents/DocumentDetailsPanel.tsx",
+  "adaptation": "Adapt read-only document filtering, safe JSON serialization, pretty/JSON toggle and full-data copy. Omit Electron/Turbopuffer connection/edit/delete/store operations; use existing BFF and UI controls.",
+  "original_sha256": "05a2bf9261462e638b8458cf0e1bcb061253e27af1f2d0cc1d93b9a5544cb88a",
+  "revision": "395c98f3b435327cb99254aa164cc874650f6e23"
+}

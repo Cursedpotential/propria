@@ -1,0 +1,13 @@
+{
+  "license_sha256": "3359ea11b3bdde09d47f03740e257cdcefbb1a0161878cb792aa5863e5d83269",
+  "repo": "XenoraAI/weavit-ui",
+  "copy": "upstream/VectorView.tsx.txt",
+  "name": "weavit-ui",
+  "license": "Apache-2.0",
+  "source_url": "https://github.com/XenoraAI/weavit-ui/blob/98eb44474fda494c9fb1ac595bc4113e74bfce39/src/renderer/src/components/VectorView.tsx",
+  "runtime": "vector-view.tsx",
+  "file": "src/renderer/src/components/VectorView.tsx",
+  "adaptation": "Preserve named/multi-vector dimensions, preview and full vector copy. Replace Mantine/Tabler with existing Button/Tailwind, add explicit copy failures and neighbor callback.",
+  "original_sha256": "b4e4ec13d87384e9d799b1af5ff4f6d8462e8b058f408ed9788cea68791fc7f6",
+  "revision": "98eb44474fda494c9fb1ac595bc4113e74bfce39"
+}

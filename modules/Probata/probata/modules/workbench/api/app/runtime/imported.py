@@ -165,6 +165,54 @@ async def ai_topic_search_endpoint(
         raise _translate(error) from None
 
 
+# Read-only vector inspector routes. Source filters and unit history above stay.
+# Grok Build · Grok 4.6 · 2026-10-22
+@router.get("/ai-topics/{object_id}/inspect")
+async def ai_topic_inspect_endpoint(
+    object_id: Annotated[str, Path(min_length=36, max_length=36)],
+    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+):
+    """Return an exact scoped index object's properties and actual numeric vectors.
+
+    Inputs: UUID and optional source/index bindings. Output: read-only inspection.
+    Effects: bounded Weaviate GET only. Choose after the user requests inspection;
+    this cannot create embeddings or upgrade indexed ranges to master identities.
+    """
+    try:
+        return await ai_topic_search.inspect_object(
+            object_id,
+            source_version_id=source_version_id,
+            index_conversation_digest=index_conversation_digest,
+        )
+    except service.ImportedError as error:
+        raise _translate(error) from None
+
+
+@router.get("/ai-topics/{object_id}/neighbors")
+async def ai_topic_neighbors_endpoint(
+    object_id: Annotated[str, Path(min_length=36, max_length=36)],
+    vector_name: Annotated[str, Query(min_length=1, max_length=128)],
+    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+):
+    """Return same-matter AI neighbors from a selected stored vector space.
+
+    Inputs: bound object and actual vector name. Output: at most ten hits/distances.
+    Effects: bounded Weaviate reads only, no provider or writes. Choose for numeric
+    neighborhood navigation; this route performs no cross-format consolidation.
+    """
+    try:
+        return await ai_topic_search.neighbors(
+            object_id,
+            vector_name,
+            source_version_id=source_version_id,
+            index_conversation_digest=index_conversation_digest,
+        )
+    except service.ImportedError as error:
+        raise _translate(error) from None
+
+
 @router.get("/review-queue")
 async def review_queue_endpoint():
     try:
