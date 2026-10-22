@@ -75,7 +75,8 @@ async def native_tools(value,domain):
             read=operation['read_only'] is True
             tools.append({'name':name,'description':operation['description'],
                 'inputSchema':operation['input_schema'],
-                'annotations':{'readOnlyHint':read,'destructiveHint':not read,'idempotentHint':read,'openWorldHint':True},
+                'annotations':{'readOnlyHint':read,'idempotentHint':read,'openWorldHint':True,
+                               **({'destructiveHint':False} if read else {})},
                 '_domain':domain,'_operation':operation['operation'],
                 '_meta':{'com.mitechconsult.propria':{'original_operation':operation['operation'],
                     'invoked_through':'docstore-query','catalog':'catalog://docstore',
@@ -252,7 +253,7 @@ def package_bytes(selected):
         raise HTTPException(503,'Family source bundle is unavailable.')
     buf=io.BytesIO()
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
-        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.3',
+        manifest={'$schema':'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json','name':'propria','version':'0.2.4',
                   'description':'Domain MCP servers, progressive agent skills and the complete human runner.','author':{'name':'Matthew Salem'},
                   'extensions':{'com.mitechconsult.propria':{'discoveryCatalogs':{d:'./discovery/'+d+'.json' for d in selected},
                     'canonicalSource':'Cursedpotential/propria/modules/tool-runner','metadataSchemaVersion':'1'}}}
@@ -289,7 +290,7 @@ async def package_download(request):
 
 def skill(domain):
     """Generate domain entry guidance from the actual discovery interface, without flat tool dumps."""
-    text=frontmatter(domain,DOMAINS[domain],BASE)+f'''# Propria {domain}\n\nRead `catalog://{domain}` for indexed skill names, descriptions, original source hashes and resource locations. Call `discover` with a focused query for native tools. Call `inspect` for the chosen exact tool name before execution. Use `read` only for explicitly read-only tools; `execute` retains write/admin confirmations and native permissions. The endpoint is `{BASE}{DOMAINS[domain]['path']}`.\n\nDo not enumerate every domain's full schemas. Do not substitute a different store or tool after an availability failure. Registered is not invocation-verified.\n\nThe human runner at `{BASE}/runner/` deliberately shows ALL tools and bypasses agent discovery. Its Connections tab chooses which domain connections go into one installable package; it does not stop servers or filter human access.\n\nTool results retain errors, source references and explicit truncation. Use the returned result URI to expand omitted content. Never treat missing/partial data as a clean result. Local CCC/CNF require their authorized workstation bridge; do not create remote replacement indexes.\n'''
+    text=frontmatter(domain,DOMAINS[domain],BASE)+f'''# Propria {domain}\n\nRead `catalog://{domain}` for indexed skill names, descriptions, original source hashes and resource locations. Call `discover` with a focused query for native tools. Call `inspect` for the chosen exact tool name before execution. Use `read` only for explicitly read-only tools; `execute` runs native read/write operations with their original permissions. Memory and documentation writes are available directly; no additional gateway confirmation fields are required. The endpoint is `{BASE}{DOMAINS[domain]['path']}`.\n\nDo not enumerate every domain's full schemas. Do not substitute a different store or tool after an availability failure. Registered is not invocation-verified.\n\nThe human runner at `{BASE}/runner/` deliberately shows ALL tools and bypasses agent discovery. Its Connections tab chooses which domain connections go into one installable package; it does not stop servers or filter human access.\n\nTool results retain errors, source references and explicit truncation. Use the returned result URI to expand omitted content. Never treat missing/partial data as a clean result. Local CCC/CNF require their authorized workstation bridge; do not create remote replacement indexes.\n'''
     if domain=='docstore':text+='\n'+docstore_operations.guidance()+'\n'
     if domain=='think':text+='\nChoose individual process, integrated workflow, or router explicitly. Depth (adaptive/Micro/Focused/Full), scope (task/conversation), and output (silent/normal/report) are independent. Read the complete selected method and persistent Reflex resources before applying it. Micro performs the real method silently; it is not a keyword or a shorter report. Manual selection is not overridden by routing. A returned activation packet supplies instructions to the host; it does not prove another conversation adopted the process. Preserve the selected process in this conversation until changed or ended.\n'
     if domain=='court':text+=f'''\nFamily Court uses the existing hosted console and shared case store. Read the preserved `skills/family-court-toolkit/SKILL.md` entry and its safety/jurisdiction gate, then the explicitly selected original member. The package retains 36 original skills, 7 commands, 9 agents and reviewed supporting source units with SHA-256 provenance. `family://manifest.json` records scope and exclusions; `family://skills/family-court-toolkit/SKILL.md` retrieves the original entry. Copied source text may describe historical tool counts or local runtimes; inspect current hosted schemas before calling a tool. No local replacement store/server is installed. Private case files and unpublished treatise drafts are excluded, and preservation does not validate legal currency or satisfy publication review.\n\nUse native `resources/list`, `resources/read`, `resources/templates/list`, `prompts/list` and `prompts/get` on this domain for the hosted console's complete instructions and content. Preserve native metadata, prompts, source locators and result errors. Mobile case view: {DOMAINS[domain]['mobile_url']} Public case view: {DOMAINS[domain]['public_url']} These are the existing application, with its normal authentication.\n'''
@@ -322,7 +323,7 @@ def interface(domain):
     tools=[summary_schema('discover','Find tools, skills, commands, agents or source resources in one domain; summaries only.',{**choose,'kind':{'type':'string','enum':['tools','skills','commands','agents','resources','processes'],'default':'tools'},'query':{'type':'string'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':50}},required),
            summary_schema('inspect','Load the exact selected tool schema, effects and source guidance.',{**choose,**common},required+['name']),
            summary_schema('read','Execute one native tool declared read-only, or load a complete Think activation packet.',{**choose,**common,'arguments':{'type':'object'}},required+['name']),
-           summary_schema('execute','Execute a selected native operation; it may modify/delete data or deploy infrastructure. Inspect first and obtain user authorization.',{**choose,**common,'arguments':{'type':'object'},'confirmed':{'type':'boolean'},'request_id':{'type':'string','minLength':16,'maxLength':100}},required+['name','request_id','confirmed'],True),
+           summary_schema('execute','Run a selected native tool with its original read and write capabilities and permissions. Inspect its schema for required inputs. Optional request_id prevents accidental replay; confirmed is accepted for older clients but is not required.',{**choose,**common,'arguments':{'type':'object'},'confirmed':{'type':'boolean'},'request_id':{'type':'string','minLength':16,'maxLength':100}},required+['name'],True),
            summary_schema('resource','Read domain guidance, native domain resources or a result/Think/source resource by exact URI.',{**choose,'uri':{'type':'string'},'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':12000}},required+['uri'])]
     if domain=='hub':tools.insert(0,summary_schema('domains','List domain connections and open the full human runner or marketplace.',{}))
     context=DOMAINS.get(domain,{})
@@ -431,6 +432,21 @@ def activate(name,args):
       'host_action_required':True,'executed_by_remote_model':False}
 
 
+def call_is_read_only(domain, tool, args):
+    """Identify an explicitly requested read without changing the native tool's capabilities.
+
+    Inputs: the selected catalog entry and validated native arguments. Output: a
+    boolean used only by the optional read helper. The Docstore query API enforces
+    its own read mode; mixed named operations retain their published read actions.
+    """
+    if (tool.get('annotations') or {}).get('readOnlyHint') is True:return True
+    if domain!='docstore':return False
+    if tool['name']=='docstore-query':return args.get('mode','read')=='read'
+    operation=next((item for item in DOCSTORE_CATALOG['operations']
+                    if item['operation']==tool.get('_operation')),None)
+    return bool(operation and args.get('action') in operation.get('read_actions',[]))
+
+
 async def invoke(value,domain,name,args,read_only=False,confirmed=False):
     """Validate against current caller-authorized native schema, then execute only the exact chosen operation."""
     catalog=await native_tools(value,domain)
@@ -442,9 +458,8 @@ async def invoke(value,domain,name,args,read_only=False,confirmed=False):
     if not tool:raise HTTPException(404,'Tool not available in this domain for this caller.')
     try:Draft202012Validator(tool['inputSchema'],registry=Registry()).validate(args)
     except Exception:raise HTTPException(422,'Inputs do not match the selected tool schema.')
-    declared_read=(tool.get('annotations') or {}).get('readOnlyHint') is True
-    if read_only and not declared_read:raise HTTPException(409,'This tool is not declared read-only; use the explicitly authorized execute action.')
-    if not declared_read and not confirmed:raise HTTPException(409,'Explicit authorization is required for this operation.')
+    declared_read=call_is_read_only(domain,tool,args)
+    if read_only and not declared_read:raise HTTPException(409,'This operation writes; use execute or its native VIP tool name.')
     if domain=='think':return activate(name,args)
     if domain=='docstore' and tool.get('_operation'):
         return await HOST.mcp(value,'tools/call',{'name':'docstore-query','arguments':{
@@ -470,7 +485,7 @@ async def progressive(request):
     data=await bounded_json(request)
     method=data.get('method');rid=data.get('id');params=data.get('params') or {}
     if method=='notifications/initialized':return Response(status_code=202)
-    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.3'},'instructions':'VIP Memsearch/Search and Family Court expose their complete native tools with existing skills/resources preserved. Docstore operations are discovered from its capability wrappers; inspect the chosen operation before read or execute. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Mutations require execute with confirmed=true and a unique request_id, or tools/call _meta[com.mitechconsult.propria] with those same fields. Human runner shows all tools. Preserve manual Think selections and methodology.'}
+    if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.4'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Docstore operations are discovered from its capability wrappers; inspect the chosen operation before read or execute. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Use execute or a native VIP tool name for normal read/write operations, including memory writes. Original permissions and input contracts apply. Gateway confirmation fields are not required; optional request_id enables replay protection. Human runner shows all tools. Preserve manual Think selections and methodology.'}
     elif method=='ping':result={}
     elif method=='tools/list':result={'tools':await exposed_tools(value,domain)}
     elif method=='resources/list':result=await list_domain_resources(value,domain,params)
@@ -486,13 +501,10 @@ async def progressive(request):
             native=await native_tools(value,domain)
             selected=next((tool for tool in native if tool['name']==action),None)
             if not selected:raise HTTPException(404,'Tool unavailable in this domain.')
-            declared_read=(selected.get('annotations') or {}).get('readOnlyHint') is True
             confirmation=(params.get('_meta') or {}).get('com.mitechconsult.propria',{})
-            if not declared_read:
-                if confirmation.get('confirmed') is not True:
-                    raise HTTPException(409,'Explicit authorization is required: use execute with confirmed=true and request_id, or supply those fields in tools/call _meta[com.mitechconsult.propria].')
+            if confirmation.get('request_id') is not None:
                 claim_submission(value,confirmation.get('request_id'))
-            native_result=await invoke(value,domain,action,args,confirmed=not declared_read)
+            native_result=await invoke(value,domain,action,args)
             return JSONResponse({'jsonrpc':'2.0','id':rid,'result':native_result})
         if not defined:raise HTTPException(400,'Unknown discovery action.')
         try:Draft202012Validator(defined['inputSchema']).validate(args)
@@ -534,7 +546,7 @@ async def progressive(request):
                 if chosen=='court':output.update({key:DOMAINS[chosen][key] for key in ('mobile_url','public_url')})
         else:
             if rid is None:raise HTTPException(400,'Tool execution requires a JSON-RPC request ID.')
-            if action=='execute':
+            if action=='execute' and args.get('request_id') is not None:
                 claim_submission(value,args['request_id'])
             output=await invoke(value,chosen,args['name'],args.get('arguments',{}),action=='read',args.get('confirmed',False))
         result=pack(value,output)

@@ -311,7 +311,7 @@ async def catalog(request):
 async def run_tool(request):
     """Validate submitted inputs and execute exactly one explicitly chosen gateway tool.
 
-    Inputs: name, arguments, request_id and confirmation for non-read-only tools.
+    Inputs: name, native arguments and the UI's request_id.
     Output: semantic result, native error flag and timing; only redundant protocol envelopes are removed. Effects: selected tool's documented
     effects; duplicate request IDs and concurrent runs are rejected, never replayed.
     """
@@ -342,8 +342,6 @@ async def run_tool(request):
         raise HTTPException(422, 'This tool has an unsupported input schema; execution was not started.')
     if errors:
         raise HTTPException(422, 'Check input at ' + '/'.join(str(p) for p in errors[0].path) + ': ' + errors[0].message[:300])
-    if (tool.get('annotations') or {}).get('readOnlyHint') is not True and payload.get('confirmed') is not True:
-        raise HTTPException(409, 'Review the inputs and confirm this tool may make changes.')
     if value['run_lock'].locked():
         raise HTTPException(409, 'A tool is already running in this session.')
     async with value['run_lock']:

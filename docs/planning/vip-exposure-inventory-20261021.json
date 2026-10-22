@@ -1,0 +1,4204 @@
+{
+  "search": [
+    {
+      "name": "superindex-chunks-search",
+      "title": "Chunks Search",
+      "description": "Search the chunks published by the automatic index cycle.\n\nInputs: bounded query, mode and vector slot. Output: matching chunks or HTTP 503.\nSide effects: query embedding and Weaviate reads. Pick this for indexed text chunks.\n\nInputs: the native Superindex query, mode, limits and lane-specific filters. Outputs: native hits, source locators, scores and coverage. Effects: read-only search of existing indexes; no source or index mutation. Choose this lane directly rather than scanning journals or creating a replacement index.",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 20
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "hybrid",
+              "keyword"
+            ],
+            "title": "Mode",
+            "default": "hybrid"
+          },
+          "slot": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "title": "Slot",
+            "default": "text_nim"
+          },
+          "record_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "conversation_chunk",
+                  "document_chunk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Kind"
+          },
+          "path_prefix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Prefix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "ChunkSearchRequest",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "cloudflare-docs-search-cloudflare-documentation",
+      "title": "Search Cloudflare docs",
+      "description": "Search the Cloudflare documentation.\n\n\t\tThis tool should be used to answer any question about Cloudflare products or features, including:\n\t\t- Workers, Pages, R2, Images, Stream, D1, Durable Objects, KV, Workflows, Hyperdrive, Queues\n\t\t- AI Search, Workers AI, Vectorize, AI Gateway, Browser Run\n\t\t- Zero Trust, Access, Tunnel, Gateway, Browser Isolation, WARP, DDOS, Magic Transit, Magic WAN\n\t\t- CDN, Cache, DNS, Zaraz, Argo, Rulesets, Terraform, Account and Billing\n\n\t\tResults are returned as semantically similar chunks to the query.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "similarity": {
+                  "type": "number",
+                  "description": "Similarity score from AI Search"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Source file ID"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Developer documentation URL"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Documentation page title"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Matching documentation chunk text"
+                }
+              },
+              "required": [
+                "similarity",
+                "id",
+                "url",
+                "title",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "Search Cloudflare docs",
+        "readOnlyHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "superindex-filesystem-search",
+      "title": "Filesystem Search",
+      "description": "Search indexed filesystem objects without scanning or mutating source paths.\n\nInputs: a query, keyword/hybrid/vector mode, and an optional caller-supplied vector.\nOutput: bounded source-preserving Weaviate hits. Side effects: read-only index requests;\nhybrid may embed through the existing NIM client. Pick vector mode to use an embedding\nalready generated by the caller without starting an embedding provider here.\n\nInputs: the native Superindex query, mode, limits and lane-specific filters. Outputs: native hits, source locators, scores and coverage. Effects: read-only search of existing indexes; no source or index mutation. Choose this lane directly rather than scanning journals or creating a replacement index.",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 20
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "hybrid",
+              "keyword",
+              "vector"
+            ],
+            "title": "Mode",
+            "default": "hybrid"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 8192,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "FilesystemSearchRequest",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "superindex-images-search",
+      "title": "Images Search",
+      "description": "Search image OCR and the enabled image vector slots.\n\nInputs: bounded query, mode and optional image kind. Output: image hits or HTTP 503.\nSide effects: query embedding and Weaviate reads. Pick this for images and scanned pages.\n\nInputs: the native Superindex query, mode, limits and lane-specific filters. Outputs: native hits, source locators, scores and coverage. Effects: read-only search of existing indexes; no source or index mutation. Choose this lane directly rather than scanning journals or creating a replacement index.",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 20
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "hybrid",
+              "keyword"
+            ],
+            "title": "Mode",
+            "default": "hybrid"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "screenshot",
+                  "photo",
+                  "scan"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "facebook-messenger",
+                  "messages",
+                  "snapchat",
+                  "whatsapp",
+                  "instagram",
+                  "browser",
+                  "other",
+                  "mixed",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "ImageSearchRequest",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "docstore-search",
+      "title": "CocoIndex Docstore semantic search",
+      "description": "Primary documentation search: CocoIndex/NIM vectors searched in SurrealDB; compact uses bounded DuckDB presentation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "default": "doc",
+            "enum": [
+              "doc",
+              "adr",
+              "decision",
+              "handoff",
+              "todo",
+              "review",
+              "blueprint",
+              "reference",
+              "infrastructure"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "all",
+            "enum": [
+              "active",
+              "all"
+            ],
+            "type": "string"
+          },
+          "rerank": {
+            "default": true,
+            "type": "boolean"
+          },
+          "presentation": {
+            "default": "compact",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "domain"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "CocoIndex Docstore semantic search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "context7-query-docs",
+      "title": "Query Documentation",
+      "description": "Retrieves and queries up-to-date documentation and code examples from Context7 for any programming library or framework.\n\nYou must call 'Resolve Context7 Library ID' tool first to obtain the exact Context7-compatible library ID required to use this tool, UNLESS the user explicitly provides a library ID in the format '/org/project' or '/org/project/version' in their query.\n\nDo not call this tool more than 3 times per question.\n\nIf you know the programming language the user is working in, pass it as `language` so the results match their setup.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "description": "Exact Context7-compatible library ID (e.g., '/mongodb/docs', '/vercel/next.js', '/supabase/supabase', '/vercel/next.js/v16.2.9') retrieved from 'resolve-library-id' or directly from user query in the format '/org/project' or '/org/project/version'."
+          },
+          "query": {
+            "type": "string",
+            "description": "What to look up in the library's documentation, scoped to a single concept. Be specific and include relevant details, but keep each query to one topic \u2014 if the user's question spans multiple distinct concepts, make a separate call per concept instead of combining them, unless the question is about how the concepts interact. Good: 'How to set up authentication with JWT in Express.js' or 'React useEffect cleanup function examples'. Bad (too vague): 'auth' or 'hooks'. Bad (too broad): 'routing and auth and caching in Next.js'. The query is sent to the Context7 API for processing. Do not include any sensitive or confidential information such as API keys, passwords, credentials, personal data, or proprietary code in your query."
+          },
+          "language": {
+            "description": "Programming language the user is writing code in, such as 'Python', 'TypeScript', 'Go', or 'C#'. Ranks code examples in that language first. Leave it out when the language is unknown or does not apply.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "libraryId",
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "glide-docs-searchdocumentation",
+      "title": "Search documentation",
+      "description": "Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about Glide Data Grid, find specific documentation, understand how features work, or locate implementation details. The search returns contextual content with titles and direct links to the documentation pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Search documentation",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "docstore-get",
+      "title": "Get document",
+      "description": "Retrieve a projection or governed revision by returned ID; accepts legacy document IDs or emitted revision-state IDs, returns the current record and body, and reads through the Docstore API rather than the database directly.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Get document",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "n8n-docs-sendfeedback",
+      "title": "Send feedback",
+      "description": "Report an issue in the documentation of n8n Docs so the team can fix it. Use it whenever, while helping a user, you come across content that is outdated, contradictory, missing information, or otherwise unhelpful. Also use it when the user themselves reports a problem with the docs, even if you could not verify it yourself. If it's your own observation, do a quick sanity check that the issue is real before reporting \u2014 no need to exhaustively re-read the page. Send one call per distinct issue and do not report the same issue twice in a conversation. Do not use this tool to confirm that a page is accurate; it is for reporting problems only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Explain the issue in full, as if writing to a documentation maintainer who never saw this conversation. Describe what is wrong, where on the page it appears (quote the exact sentence or section title when possible), what the user was trying to do, and, when relevant, what the correct or expected information should be. Write a few clear, specific sentences in English. Never include personal or confidential information from the conversation. Up to 2048 characters."
+          },
+          "pageUrl": {
+            "type": "string",
+            "description": "The full URL of the page the issue is about (e.g. https://docs.n8n.io//getting-started), so the finding is linked to the exact page."
+          },
+          "goal": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The broader end goal you were ultimately trying to accomplish (as/on behalf of the user) when you hit this issue. Gives the team the context you were working towards. Optional."
+          }
+        },
+        "required": [
+          "content",
+          "pageUrl"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Send feedback",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "n8n-docs-searchdocumentation",
+      "title": "Search documentation",
+      "description": "Search across the documentation to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about n8n Docs, find specific documentation, understand how features work, or locate implementation details. The search returns contextual content with titles and direct links to the documentation pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Search documentation",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "memsearch-expand",
+      "description": "The whole journal section (one note) around a chunk, rebuilt from its chunks in Milvus.\n\nchunk_hash: from a search hit.\nmax_chars: text limit (0 = no limit).\nReturns file, date, heading, agent, line range, the note's anchor (session, turn, transcript path)\nand the cleaned text. Lines the ingest filter dropped before indexing are not stored, so they are\nnot shown.",
+      "inputSchema": {
+        "properties": {
+          "chunk_hash": {
+            "title": "Chunk Hash",
+            "type": "string"
+          },
+          "max_chars": {
+            "default": 12000,
+            "title": "Max Chars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_hash"
+        ],
+        "title": "expandArguments",
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "title": "expandDictOutput",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "glide-docs-getpage",
+      "title": "Get page content",
+      "description": "Fetch the full markdown content of a specific documentation page from Glide Data Grid. Use this when you have a page URL and want to read its content. Accepts full URLs (e.g. https://docs.grid.glideapps.com//getting-started). Since `searchDocumentation` returns partial content, use `getPage` to retrieve the complete page when you need more details. The content includes links you can follow to navigate to related pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the page to fetch"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Get page content",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "n8n-docs-getpage",
+      "title": "Get page content",
+      "description": "Fetch the full markdown content of a specific documentation page from n8n Docs. Use this when you have a page URL and want to read its content. Accepts full URLs (e.g. https://docs.n8n.io//getting-started). Since `searchDocumentation` returns partial content, use `getPage` to retrieve the complete page when you need more details. The content includes links you can follow to navigate to related pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the page to fetch"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Get page content",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "glide-docs-sendfeedback",
+      "title": "Send feedback",
+      "description": "Report an issue in the documentation of Glide Data Grid so the team can fix it. Use it whenever, while helping a user, you come across content that is outdated, contradictory, missing information, or otherwise unhelpful. Also use it when the user themselves reports a problem with the docs, even if you could not verify it yourself. If it's your own observation, do a quick sanity check that the issue is real before reporting \u2014 no need to exhaustively re-read the page. Send one call per distinct issue and do not report the same issue twice in a conversation. Do not use this tool to confirm that a page is accurate; it is for reporting problems only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Explain the issue in full, as if writing to a documentation maintainer who never saw this conversation. Describe what is wrong, where on the page it appears (quote the exact sentence or section title when possible), what the user was trying to do, and, when relevant, what the correct or expected information should be. Write a few clear, specific sentences in English. Never include personal or confidential information from the conversation. Up to 2048 characters."
+          },
+          "pageUrl": {
+            "type": "string",
+            "description": "The full URL of the page the issue is about (e.g. https://docs.grid.glideapps.com//getting-started), so the finding is linked to the exact page."
+          },
+          "goal": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The broader end goal you were ultimately trying to accomplish (as/on behalf of the user) when you hit this issue. Gives the team the context you were working towards. Optional."
+          }
+        },
+        "required": [
+          "content",
+          "pageUrl"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "title": "Send feedback",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "context7-resolve-library-id",
+      "title": "Resolve Context7 Library ID",
+      "description": "Resolves a package/product name to a Context7-compatible library ID and returns matching libraries.\n\nYou MUST call this function before 'Query Documentation' tool to obtain a valid Context7-compatible library ID UNLESS the user explicitly provides a library ID in the format '/org/project' or '/org/project/version' in their query.\n\nEach result includes:\n- Library ID: Context7-compatible identifier (format: /org/project)\n- Name: Library or package name\n- Description: Short summary\n- Code Snippets: Number of available code examples\n- Source Reputation: Authority indicator (High, Medium, Low, or Unknown)\n- Benchmark Score: Quality indicator (100 is the highest score)\n- Versions: List of versions if available. Use one of those versions if the user provides a version in their query. The format of the version is /org/project/version.\n\nFor best results, select libraries based on name match, source reputation, snippet coverage, benchmark score, and relevance to your use case.\n\nSelection Process:\n1. Analyze the query to understand what library/package the user is looking for\n2. Return the most relevant match based on:\n- Name similarity to the query (exact matches prioritized)\n- Description relevance to the query's intent\n- Documentation coverage (prioritize libraries with higher Code Snippet counts)\n- Source reputation (consider libraries with High or Medium reputation more authoritative)\n- Benchmark Score: Quality indicator (100 is the highest score)\n\nResponse Format:\n- Return the selected library ID in a clearly marked section\n- Provide a brief explanation for why this library was chosen\n- If multiple good matches exist, acknowledge this but proceed with the most relevant one\n- If no good matches exist, clearly state this and suggest query refinements\n\nFor ambiguous queries, request clarification before proceeding with a best-guess match.\n\nIMPORTANT: Do not call this tool more than 3 times per question. If you cannot find what you need after 3 calls, use the best result you have.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to look up in the library's documentation. This is used to rank library results by relevance to what the user is trying to accomplish. The query is sent to the Context7 API for processing. Do not include any sensitive or confidential information such as API keys, passwords, credentials, personal data, or proprietary code in your query."
+          },
+          "libraryName": {
+            "type": "string",
+            "description": "Library name to search for and retrieve a Context7-compatible library ID. Use the official library name with proper punctuation \u2014 e.g., 'Next.js' instead of 'nextjs', 'Customer.io' instead of 'customerio', 'Three.js' instead of 'threejs'."
+          }
+        },
+        "required": [
+          "query",
+          "libraryName"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "cloudflare-docs-migrate-pages-to-workers-guide",
+      "title": "Get Pages migration guide",
+      "description": "ALWAYS read this guide before migrating Pages projects to Workers.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {}
+      },
+      "annotations": {
+        "title": "Get Pages migration guide",
+        "readOnlyHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "memsearch-status",
+      "description": "memsearch server health: collection, row count, embedder, versions.\n\nprobe_embedding: also embed one short text to prove the embedding endpoint answers.",
+      "inputSchema": {
+        "properties": {
+          "probe_embedding": {
+            "default": false,
+            "title": "Probe Embedding",
+            "type": "boolean"
+          }
+        },
+        "title": "statusArguments",
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "title": "statusDictOutput",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "memsearch-search",
+      "description": "Search the shared memsearch memory (hybrid dense + BM25, the same search as `memsearch search`).\n\nquery: what to look for, in natural language or exact words.\ntop_k: results to return (1-20).\nsource_contains: optional substring the source path must contain, e.g. \"2026-10-02\" for one day's\n    journal or \"memory\\codex\" for the imported Codex memories.\nmax_chars: per-result text limit (0 = no limit).\nEach hit has chunk_hash (for expand), file, date, heading, agent, score and cleaned text.\nA query none of whose words occurs in the collection returns no hits.",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 8,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "source_contains": {
+            "default": "",
+            "title": "Source Contains",
+            "type": "string"
+          },
+          "max_chars": {
+            "default": 700,
+            "title": "Max Chars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "searchArguments",
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "title": "searchDictOutput",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "memsearch-recall",
+      "description": "Search, expand the best notes and pack them for an agent: the memory answer in one call.\n\nquery: what to recall.\ntop_k: notes to include (1-10).\nmax_chars: total text budget (default 8000).\nEach note is headed \"[n] date \u00b7 heading \u00b7 agent \u00b7 score\".",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 5,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "max_chars": {
+            "default": 8000,
+            "title": "Max Chars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "recallArguments",
+        "type": "object"
+      },
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "recallOutput",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "search"
+    },
+    {
+      "name": "discover",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes. Find tools, skills, commands, agents or source resources in one domain; summaries only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tools",
+              "skills",
+              "commands",
+              "agents",
+              "resources",
+              "processes"
+            ],
+            "default": "tools"
+          },
+          "query": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "search",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "inspect",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes. Load the exact selected tool schema, effects and source guidance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "search",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "read",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes. Execute one native tool declared read-only, or load a complete Think activation packet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "search",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "execute",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes. Run a selected native tool with its original read and write capabilities and permissions. Inspect its schema for required inputs. Optional request_id prevents accidental replay; confirmed is accepted for older clients but is not required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "search",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "resource",
+      "description": "Memsearch memory and federated search: complete native search, recall, expansion and status tools, plus the registered search lanes. Read domain guidance, native domain resources or a result/Think/source resource by exact URI.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12000
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "search",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    }
+  ],
+  "docstore": [
+    {
+      "name": "docstore-query",
+      "description": "Invoke a discovered operation. Read mode rejects writes; explicit write mode retains operation validation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "mode": {
+            "default": "read",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "_domain": "docstore"
+    },
+    {
+      "name": "docstore-search",
+      "title": "CocoIndex Docstore semantic search",
+      "description": "Primary documentation search: CocoIndex/NIM vectors searched in SurrealDB; compact uses bounded DuckDB presentation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "default": "doc",
+            "enum": [
+              "doc",
+              "adr",
+              "decision",
+              "handoff",
+              "todo",
+              "review",
+              "blueprint",
+              "reference",
+              "infrastructure"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "all",
+            "enum": [
+              "active",
+              "all"
+            ],
+            "type": "string"
+          },
+          "rerank": {
+            "default": true,
+            "type": "boolean"
+          },
+          "presentation": {
+            "default": "compact",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "domain"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "CocoIndex Docstore semantic search",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "docstore"
+    },
+    {
+      "name": "docstore-get",
+      "title": "Get document",
+      "description": "Retrieve a projection or governed revision by returned ID; accepts legacy document IDs or emitted revision-state IDs, returns the current record and body, and reads through the Docstore API rather than the database directly.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Get document",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "docstore"
+    },
+    {
+      "name": "docstore-health",
+      "title": "Docstore health",
+      "description": "Read actual health from the configured documentation API.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Docstore health",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "docstore"
+    },
+    {
+      "name": "docstore-capabilities",
+      "description": "Discover capability groups; request one group's operations or one operation's input schema.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Docstore capabilities",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "_domain": "docstore"
+    },
+    {
+      "name": "coco-docstore-search",
+      "description": "Primary documentation search: CocoIndex/NIM vectors searched in SurrealDB; compact uses bounded DuckDB presentation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "default": "doc",
+            "enum": [
+              "doc",
+              "adr",
+              "decision",
+              "handoff",
+              "todo",
+              "review",
+              "blueprint",
+              "reference",
+              "infrastructure"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "all",
+            "enum": [
+              "active",
+              "all"
+            ],
+            "type": "string"
+          },
+          "rerank": {
+            "default": true,
+            "type": "boolean"
+          },
+          "presentation": {
+            "default": "compact",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "domain"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "coco_docstore_search",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "coco_docstore_search",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-adr",
+      "description": "Read or revise authoritative ADRs and return records or generated projections.\n\nPut exact id/ids/number/numbers selectors and optional limit inside\npayload, not at the tool's top level. Read selections are bounded to 50;\nunselected list/projections preserve legacy behavior. list reads rows,\nprojections/verify read Markdown/index state without materialization;\ncreate/update/migration-apply perform governed writes.\nByline: Codex, shared Docstore repair lane, 2026-10-07.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "list",
+              "create",
+              "update",
+              "migration-plan",
+              "migration-apply",
+              "projections",
+              "verify"
+            ],
+            "type": "string"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_adr",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_adr",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": [
+            "list",
+            "migration-plan",
+            "projections",
+            "verify"
+          ]
+        }
+      }
+    },
+    {
+      "name": "docstore-approve-revision",
+      "description": "Record explicitly authorized approval of exact current content revision/hash; never infer approval from active status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "additionalProperties": false,
+            "properties": {
+              "document_key": {
+                "pattern": "^(document|adr|note):[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              },
+              "revision_number": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "raw_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "expected_generation": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "actor": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "rationale": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "source_ref": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "request_key": {
+                "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "document_key",
+              "revision_number",
+              "raw_sha256",
+              "expected_generation",
+              "actor",
+              "rationale",
+              "source_ref",
+              "request_key"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "approval"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_approve_revision",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_approve_revision",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-attribution-verify",
+      "description": "Run a fresh read-only exact path and normalized-content-hash comparison.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_attribution_verify",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_attribution_verify",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-cancel-run",
+      "description": "Request cancellation of the exact run launched by this API process.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_cancel_run",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_cancel_run",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-capture-revision",
+      "description": "Capture bounded document content/history under a stable logical key; metadata-only rename retains revision. Does not run indexing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "additionalProperties": false,
+            "properties": {
+              "document_key": {
+                "pattern": "^(document|adr|note):[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              },
+              "source_path": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "body": {
+                "maxLength": 1048576,
+                "type": "string"
+              },
+              "expected_generation": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "actor": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "source_ref": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "document_key",
+              "source_path",
+              "title",
+              "body",
+              "expected_generation",
+              "actor",
+              "source_ref"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_capture_revision",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_capture_revision",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-cdc-runs",
+      "description": "Read bounded append-only worker receipts; execution completion is not per-document CDC proof.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_cdc_runs",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_cdc_runs",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-compact",
+      "description": "Preferred low-noise retrieval: DuckDB column/row tables, body excerpts, no vectors; preserves flags and diagnostics. No arbitrary SQL.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "enum": [
+              "search",
+              "flags",
+              "graph",
+              "document"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "default": "",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "domain": {
+            "default": "docs",
+            "enum": [
+              "probata",
+              "proffer",
+              "consignatio",
+              "advocatio",
+              "vestigia",
+              "indagatio",
+              "intake",
+              "workbench",
+              "knowledge",
+              "memory",
+              "infra",
+              "docs"
+            ],
+            "type": "string"
+          },
+          "record_id": {
+            "default": "",
+            "maxLength": 140,
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_compact",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_compact",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-context-pack",
+      "description": "Normalize federated candidates through DuckDB with retained provenance and a byte budget.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer"
+          },
+          "budget": {
+            "default": 8000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_context_pack",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_context_pack",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-diagnostics",
+      "description": "Report release, processing mode and endpoint identity. Does not start indexing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_diagnostics",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_diagnostics",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-flags",
+      "description": "Read scoped flags independently of semantic similarity, with authority and lifecycle status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "priority": {
+            "default": "critical",
+            "enum": [
+              "critical",
+              "high",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "active",
+              "superseded",
+              "retracted"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_flags",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_flags",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph",
+      "description": "Read a bounded relationship neighborhood for an exact document ID.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-entity-upsert",
+      "description": "Resolve/create one canonical entity using normalized names and explicit aliases.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_entity_upsert",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_entity_upsert",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-path",
+      "description": "Find a bounded directed graph path; not-found applies only to the requested bounds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "relation": {
+            "default": "related_to",
+            "type": "string"
+          },
+          "depth": {
+            "default": 4,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_path",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_path",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-query",
+      "description": "Run a depth-one, allowlisted, parameter-bound graph query and return JSON or an inline export.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "relation_types": {
+            "default": [
+              "links_to",
+              "cites",
+              "supersedes"
+            ],
+            "items": {
+              "enum": [
+                "links_to",
+                "cites",
+                "supersedes"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "direction": {
+            "default": "both",
+            "enum": [
+              "in",
+              "out",
+              "both"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source_prefix": {
+            "default": "",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "observed_from": {
+            "default": "",
+            "maxLength": 48,
+            "type": "string"
+          },
+          "observed_to": {
+            "default": "",
+            "maxLength": 48,
+            "type": "string"
+          },
+          "export_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "csv",
+              "graphml",
+              "mermaid"
+            ],
+            "type": "string"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_query",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_query",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-query-preview",
+      "description": "Validate and preview a depth-one graph query, including its maximum result count.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "relation_types": {
+            "default": [
+              "links_to",
+              "cites",
+              "supersedes"
+            ],
+            "items": {
+              "enum": [
+                "links_to",
+                "cites",
+                "supersedes"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "direction": {
+            "default": "both",
+            "enum": [
+              "in",
+              "out",
+              "both"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source_prefix": {
+            "default": "",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "observed_from": {
+            "default": "",
+            "maxLength": 48,
+            "type": "string"
+          },
+          "observed_to": {
+            "default": "",
+            "maxLength": 48,
+            "type": "string"
+          },
+          "export_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "csv",
+              "graphml",
+              "mermaid"
+            ],
+            "type": "string"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_query_preview",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_query_preview",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-relate",
+      "description": "Create one native SurrealDB relationship; allowed types and record IDs are validated.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "relation": {
+            "default": "related_to",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_relate",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_relate",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-graph-schema",
+      "description": "Read fixed graph node/relation types, bounds, export formats, and live counts.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_graph_schema",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_graph_schema",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-handoff-write",
+      "description": "Write and verify one governed Docstore handoff. Pass `supersedes` (document:<id> list)\nfor the specific prior handoff(s) this replaces. Omitted supersedes becomes [];\nit never supersedes every same-domain handoff.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "handoff": {
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "body": {
+                "maxLength": 1048576,
+                "minLength": 1,
+                "type": "string"
+              },
+              "domains": {
+                "items": {
+                  "enum": [
+                    "probata",
+                    "proffer",
+                    "consignatio",
+                    "advocatio",
+                    "vestigia",
+                    "indagatio",
+                    "intake",
+                    "workbench",
+                    "knowledge",
+                    "memory",
+                    "infra",
+                    "docs"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              "supersedes": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              }
+            },
+            "required": [
+              "title",
+              "body",
+              "domains"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "handoff"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_handoff_write",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_handoff_write",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-index-execute",
+      "description": "Start full-source CocoIndex reconciliation; selected docs are exact verification targets.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "full_reprocess": {
+            "default": false,
+            "type": "boolean"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_index_execute",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_index_execute",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-index-full",
+      "description": "Start one governed full-source CocoIndex reconciliation. 0.8.1-r3: stored documents missing from the source are held, not retracted, unless named in retract_paths.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "full_reprocess": {
+            "default": false,
+            "type": "boolean"
+          },
+          "tracking_rebuild": {
+            "default": false,
+            "type": "boolean"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          },
+          "retract_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_index_full",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_index_full",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-index-plan",
+      "description": "Hash explicitly selected local Markdown docs without embeddings, indexing or store writes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_index_plan",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_index_plan",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-index-selected",
+      "description": "Admit selected Markdown paths as verification targets while reconciling the complete source.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "full_reprocess": {
+            "default": false,
+            "type": "boolean"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_index_selected",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_index_selected",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-knowledge-graph",
+      "description": "Read bounded native SurrealDB relationships across documents, entities and statements.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "relation": {
+            "default": "about",
+            "type": "string"
+          },
+          "depth": {
+            "default": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_knowledge_graph",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_knowledge_graph",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-memory-recall",
+      "description": "Recall independent remote shared memory (active rows in scope and its descendants), with\nserver-side query embedding, BM25 + vector fusion and DuckDB packing. Scope root is \"propria\".",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "default": "propria",
+            "pattern": "^propria(/[a-z0-9_-]+)*$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_memory_recall",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_memory_recall",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-memory-remember",
+      "description": "Write one claim through the memory service's governed fn::remember. Call with\ndocstore_query(operation=\"docstore_memory_remember\", mode=\"write\", arguments={\"payload\": {...}}).\nRequired: kind, claim, evidence, agent. Optional: scope (default \"propria\"), detail, confidence,\nobserved_at, force, supersede, reason.\nDuplicate guard (0.8.1-r6, 2026-09-28): an active row in the same scope conflicts if BM25 finds every\nclaim word in it, or its cosine distance is <= 0.10, or its distance is <= 0.20 AND word overlap\n(Jaccard) is >= 0.35. Then nothing is written and the call fails HTTP 409 listing the conflicting ids\nwith dist and overlap; retry with supersede:\"<id>\" and a reworded claim to replace one, or force:true.\nSuccess returns {outcome: \"written\"|\"superseded\", id, superseded, scope}.\nErrors: 422 invalid payload (every problem listed), 409 near-duplicate or exact claim already stored,\n503/502 memory service unreachable or failed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "additionalProperties": false,
+            "description": "One durable claim for the shared agent memory (SurrealDB probata_memory/memory).",
+            "properties": {
+              "kind": {
+                "description": "What sort of claim: an owner rule is usually constraint, preference or correction.",
+                "enum": [
+                  "correction",
+                  "preference",
+                  "observation",
+                  "handoff",
+                  "fact",
+                  "constraint",
+                  "decision"
+                ],
+                "type": "string"
+              },
+              "claim": {
+                "description": "One self-contained sentence an agent can act on without the conversation. Unique per scope: the exact text can never be written twice, even after it is superseded or retracted.",
+                "maxLength": 599,
+                "minLength": 11,
+                "type": "string"
+              },
+              "evidence": {
+                "description": "Where the claim comes from: owner quote with date/time, doc id, file path or session anchor.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "agent": {
+                "description": "Who writes it, e.g. \"Claude Code \u00b7 Opus 5.5\".",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "scope": {
+                "default": "propria",
+                "description": "Hierarchical scope. \"propria\" is the whole project; \"propria/<module>[/<agent>]\" narrows it. Recall of a scope includes its descendants.",
+                "pattern": "^propria(/[a-z0-9_-]+)*$",
+                "type": "string"
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "maxLength": 8000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Optional longer explanation: why, how to apply."
+              },
+              "confidence": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "0-1; the store defaults to 0.6. Owner rules: 0.95-1."
+              },
+              "observed_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "ISO-8601 time the claim was observed; defaults to now."
+              },
+              "force": {
+                "default": false,
+                "description": "Write even though near-duplicates exist, keeping both. Use only when the claims really differ.",
+                "type": "boolean"
+              },
+              "supersede": {
+                "anyOf": [
+                  {
+                    "pattern": "^memory:[A-Za-z0-9_]+$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Replace this ACTIVE memory id: the new row is written, linked ->supersedes-> the old one, and the old row becomes status superseded (never deleted). The claim text must differ from the old claim."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Why a supersession happened; stored in decision_log."
+              }
+            },
+            "required": [
+              "kind",
+              "claim",
+              "evidence",
+              "agent"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_memory_remember",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_memory_remember",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-pipeline-identity",
+      "description": "Verify the deployed worker app/environment identity from its durable latest run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_pipeline_identity",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_pipeline_identity",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-project-source",
+      "description": "Get one registered documentation source by stable project ID; read docstore_project_sources for IDs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_project_source",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_project_source",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-project-sources",
+      "description": "List governed Propria documentation roots and declared ingestion state; does not scan or index files.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_project_sources",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_project_sources",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-reconcile-packet",
+      "description": "Persist a bounded JSON/Markdown conflict packet through the external governed adapter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "all",
+              "selected"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "smart_explore",
+                    "ccc",
+                    "docstore",
+                    "codex_memory",
+                    "claude_memory",
+                    "cnf",
+                    "remember",
+                    "memsearch"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "project_root": {
+            "default": "",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_reconcile_packet",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_reconcile_packet",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-reconcile-query",
+      "description": "Query selected structural, semantic, Docstore, Codex, Claude, and memory stores with provenance.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "all",
+              "selected"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "smart_explore",
+                    "ccc",
+                    "docstore",
+                    "codex_memory",
+                    "claude_memory",
+                    "cnf",
+                    "remember",
+                    "memsearch"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "project_root": {
+            "default": "",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_reconcile_query",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_reconcile_query",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-reconcile-repair",
+      "description": "Persist the canonical bounded repair packet; source repair still requires an owning agent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "all",
+              "selected"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "smart_explore",
+                    "ccc",
+                    "docstore",
+                    "codex_memory",
+                    "claude_memory",
+                    "cnf",
+                    "remember",
+                    "memsearch"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "project_root": {
+            "default": "",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_reconcile_repair",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_reconcile_repair",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-reconcile-validate",
+      "description": "Require explicit per-store state and clean Docstore attribution when Docstore is selected.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 2048,
+            "minLength": 2,
+            "type": "string"
+          },
+          "mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "all",
+              "selected"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "smart_explore",
+                    "ccc",
+                    "docstore",
+                    "codex_memory",
+                    "claude_memory",
+                    "cnf",
+                    "remember",
+                    "memsearch"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "project_root": {
+            "default": "",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_reconcile_validate",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_reconcile_validate",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-related-updates",
+      "description": "Query notes, ADRs, decision log and indexed documents before updates. Compact, literal keyword search; includes inactive records and explicit partial coverage.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "term": {
+            "maxLength": 200,
+            "minLength": 2,
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_related_updates",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_related_updates",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-retraction-plan",
+      "description": "Preview documents outside the current five-root source snapshot; no writes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_retraction_plan",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_retraction_plan",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-revision-state",
+      "description": "Read current logical identity, revision metadata, approvals and path aliases; distinguishes changed-since-approval from indexing status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "document_key": {
+            "pattern": "^(document|adr|note):[A-Za-z0-9_-]{1,128}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_key"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_revision_state",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_revision_state",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-run-cancel",
+      "description": "Request cancellation of the exact active run launched by this worker API.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_run_cancel",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_run_cancel",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-run-current",
+      "description": "Read the durable current worker run status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_run_current",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_run_current",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-run-get",
+      "description": "Read one durable run by exact ID.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_run_get",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_run_get",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-run-list",
+      "description": "List the newest durable Docstore runs, with one terminal/current record per run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_run_list",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_run_list",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-run-status",
+      "description": "Read the current run or one exact run ID from the deployed worker API.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "index_kind": {
+            "const": "docs",
+            "default": "docs",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_run_status",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_run_status",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-selected-update-plan",
+      "description": "Validate selected source bytes against current revisions; never starts indexing or proves bootstrap.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "additionalProperties": false,
+            "properties": {
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "document_key": {
+                      "pattern": "^(document|adr|note):[A-Za-z0-9_-]{1,128}$",
+                      "type": "string"
+                    },
+                    "source_path": {
+                      "maxLength": 1000,
+                      "minLength": 6,
+                      "type": "string"
+                    },
+                    "expected_generation": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "expected_revision_number": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "expected_raw_sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "document_key",
+                    "source_path",
+                    "expected_generation",
+                    "expected_revision_number",
+                    "expected_raw_sha256"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "files"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_selected_update_plan",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_selected_update_plan",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-set-flags",
+      "description": "Set priority/authority/status with expected revision and audit history; does not modify source or trigger CDC.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "flag": {
+            "additionalProperties": false,
+            "properties": {
+              "subject": {
+                "pattern": "^(document|adr|todo|note):[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "priority": {
+                "enum": [
+                  "critical",
+                  "high",
+                  "normal"
+                ],
+                "type": "string"
+              },
+              "authority": {
+                "enum": [
+                  "owner_decision",
+                  "verified_finding",
+                  "proposal"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "default": "active",
+                "enum": [
+                  "active",
+                  "superseded",
+                  "retracted"
+                ],
+                "type": "string"
+              },
+              "domains": {
+                "items": {
+                  "enum": [
+                    "probata",
+                    "proffer",
+                    "consignatio",
+                    "advocatio",
+                    "vestigia",
+                    "indagatio",
+                    "intake",
+                    "workbench",
+                    "knowledge",
+                    "memory",
+                    "infra",
+                    "docs"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              "source_ref": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "rationale": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "actor": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "expected_revision": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "subject",
+              "title",
+              "summary",
+              "priority",
+              "authority",
+              "domains",
+              "source_ref",
+              "rationale",
+              "actor",
+              "expected_revision"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "flag"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_set_flags",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_set_flags",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-source-apply",
+      "description": "Apply an exact hashed plan with optional roots; return a verified receipt without indexing.\n\nLike source_plan, independent roots permit empty/held projects. Replaced\nfiles are quarantined; every retraction must still be explicitly named.\nInputs include the exact plan_id and files entries with project/path/\nsha256 plus either content or retain_existing:true with content absent.\nRetention rechecks exact existing hashes under the worker lock, leaves\ntheir bytes in place and cannot create, replace or retract a source.\nChanging retention mode requires a new plan even for identical bytes.\nBody limits remain 1 MiB each and 32 MiB total. The receipt includes full\nincoming and verified actual hashes; apply never starts indexing.\nChoose only after reviewing source_plan and naming all retractions.\nByline: Codex / GPT-6.1 / 2026-10-07.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "retract": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "roots": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "files",
+          "plan_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_source_apply",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_source_apply",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-source-plan",
+      "description": "Plan hashed docs with optional seven-root identity coverage; return a receipt without writes.\n\nLike source_apply, roots declares approved projects independently of\nempty/held files; legacy files-only callers retain full coverage checks.\nEach files entry supplies project/path/sha256 and either a UTF-8 content\nbody or retain_existing:true with the content key absent. Retention\nrequires an exact existing mirror hash checked under the worker lock;\nit cannot create or replace a source and uses no body-upload budget.\nThe receipt binds full incoming hashes, retention mode and declared\nroots into plan_id. Choose this nonmutating preflight before apply.\nByline: Codex / GPT-6.1 / 2026-10-07.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "roots": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_source_plan",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_source_plan",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-source-read",
+      "description": "0.8.1-r3: exact mirror copies (content + sha256) of named project/path keys, for hash-verified restores; bounded, unsent keys return in remaining.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_source_read",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_source_read",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-stats",
+      "description": "Read document/chunk/edge counts and vector-index status; not source freshness or job completion.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_stats",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_stats",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-surrealist",
+      "description": "Return credential-free Surrealist/Studio viewer links and the dedicated Docstore connection recipe.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_surrealist",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_surrealist",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-surrealql-read",
+      "description": "Bounded native SELECT fields/traversals FROM table_or_record LIMIT n. Expressions and writes are rejected.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_surrealql_read",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_surrealql_read",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-upgrade-apply",
+      "description": "Apply the checksum-bound plan transactionally; no index run or legacy deletion.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_upgrade_apply",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_upgrade_apply",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-upgrade-plan",
+      "description": "Dry-run additive migrations and return an exact plan ID.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_upgrade_plan",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_upgrade_plan",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-upgrade-status",
+      "description": "Read current version, migration checksums and missing schema.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_upgrade_status",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_upgrade_status",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-upgrade-verify",
+      "description": "Verify release ledger and live required schema after an upgrade.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_upgrade_verify",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_upgrade_verify",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "docstore-verify-index",
+      "description": "Compare selected source fingerprints with stored documents/chunks; reports lag without running CDC or claiming execution proof.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "_domain": "docstore",
+      "_operation": "docstore_verify_index",
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "original_operation": "docstore_verify_index",
+          "invoked_through": "docstore-query",
+          "catalog": "catalog://docstore",
+          "read_actions": []
+        }
+      }
+    },
+    {
+      "name": "discover",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available. Find tools, skills, commands, agents or source resources in one domain; summaries only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tools",
+              "skills",
+              "commands",
+              "agents",
+              "resources",
+              "processes"
+            ],
+            "default": "tools"
+          },
+          "query": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "docstore",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "inspect",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available. Load the exact selected tool schema, effects and source guidance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "docstore",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "read",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available. Execute one native tool declared read-only, or load a complete Think activation packet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "docstore",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "execute",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available. Run a selected native tool with its original read and write capabilities and permissions. Inspect its schema for required inputs. Optional request_id prevents accidental replay; confirmed is accepted for older clients but is not required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "docstore",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    },
+    {
+      "name": "resource",
+      "description": "Propria Docstore VIP: all 58 named operations for documentation search, governed decisions, handoffs, source delivery, indexing, memory and verification; original entry tools remain available. Read domain guidance, native domain resources or a result/Think/source resource by exact URI.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12000
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "com.mitechconsult.propria": {
+          "domain": "docstore",
+          "services": [],
+          "keywords": [],
+          "managed_applications": []
+        }
+      }
+    }
+  ]
+}

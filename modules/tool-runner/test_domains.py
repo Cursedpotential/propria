@@ -281,11 +281,11 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         response=await self.rpc('/court/mcp','tools/call',{'name':'docstore-read','arguments':{}})
         self.assertEqual(response.status_code,404)
 
-    async def test_native_vip_writes_require_authorization_and_cannot_replay(self):
-        """Retain explicit mutation approval and caller-bound request replay protection."""
+    async def test_native_vip_writes_keep_native_permissions_and_optional_replay_protection(self):
+        """Allow native writes directly and honor caller-selected replay protection."""
         response=await self.rpc('/court/mcp','tools/call',{'name':'court-write','arguments':{}})
-        self.assertEqual(response.status_code,409)
-        self.assertFalse(any(method=='tools/call' for method,params,endpoint in self.calls))
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(sum(method=='tools/call' for method,params,endpoint in self.calls),1)
         params={'name':'court-write','arguments':{},'_meta':{'com.mitechconsult.propria':{'confirmed':True,'request_id':'native-confirmation-0001'}}}
         response=await self.rpc('/court/mcp','tools/call',params)
         self.assertEqual(response.status_code,200)
@@ -344,8 +344,8 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.calls[-1][1],{'name':'docstore-query','arguments':{'operation':'docstore_project_sources','arguments':{},'mode':'read'}})
 
 
-    async def test_docstore_named_writes_keep_original_query_guards_and_explicit_approval(self):
-        """Deny an unapproved named write and route an approved one through the existing API."""
+    async def test_docstore_named_writes_keep_original_query_contract(self):
+        """Forward named writes to the existing API without inventing approval parameters."""
         core=[{'name':'docstore-'+name,'description':'Original entry','inputSchema':{'type':'object','properties':{}},'annotations':{'readOnlyHint':name!='query'}} for name in ['health','search','get','capabilities','query']]
         async def source(value,method,params=None,endpoint=None):
             self.calls.append((method,params,endpoint))
@@ -355,9 +355,9 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(app,'mcp',side_effect=source):
             args={'files':[],'plan_id':'exact-reviewed-plan'}
             response=await self.rpc('/docstore/mcp','tools/call',{'name':'docstore-source-apply','arguments':args})
-            self.assertEqual(response.status_code,409)
-            self.assertFalse(any(method=='tools/call' for method,params,endpoint in self.calls))
-            response=await self.rpc('/docstore/mcp','tools/call',{'name':'execute','arguments':{'name':'docstore-source-apply','arguments':args,'confirmed':True,'request_id':'docstore-named-write-001'}})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(sum(method=='tools/call' for method,params,endpoint in self.calls),1)
+            response=await self.rpc('/docstore/mcp','tools/call',{'name':'execute','arguments':{'name':'docstore-source-apply','arguments':args}})
             self.assertEqual(response.status_code,200)
             self.assertEqual(self.calls[-1][1],{'name':'docstore-query','arguments':{'operation':'docstore_source_apply','arguments':args,'mode':'write'}})
 

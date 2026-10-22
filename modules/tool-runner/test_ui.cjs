@@ -48,12 +48,19 @@ async function main(){
   assert.deepEqual(calls[0].arguments,{count:7,enabled:false,payload:{a:1}});
   assert.match($('result').textContent,/42/);
   assert.equal($('download').disabled,false);
+  tool.annotations.readOnlyHint=false;
+  $('refresh').click();for(let i=0;i<8;i++)await tick();
+  assert.equal($('review').hidden,true,'ordinary writes need no extra confirmation checkbox');
+  assert.equal($('confirm').checked,false);
+  $('run-form').dispatchEvent(new win.Event('submit',{cancelable:true}));
+  for(let i=0;i<8;i++)await tick();
+  assert.equal(calls.length,2,'write-capable tool runs with its native inputs');
   $('json-mode').checked=true;change($('json-mode'));
   $('raw').value='{"count":7,"enabled":null}';
   $('json-mode').checked=false;change($('json-mode'));
   assert.equal($('json-mode').checked,true,'lossy conversion stays in JSON mode');
   assert.equal(JSON.parse($('raw').value).enabled,null);
-  console.log('UI checks passed: search, schema fields, typed values, omission, conversion preservation, refresh, single submit, results.');
+  console.log('UI checks passed: search, schema fields, typed values, omission, conversion preservation, refresh, single submit, ordinary write without extra confirmation, results.');
   dom.window.close();
 }
 main().catch(e=>{console.error(e);process.exitCode=1;dom.window.close();});

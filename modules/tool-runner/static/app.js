@@ -71,7 +71,7 @@ function choose(tool) {
   $('think-selection').hidden=!isThink(tool);$('copy-invocation').disabled=!isThink(tool);
   $('run').textContent=isThink(tool)?'Load selected process':'Run tool';
   const readOnly=tool.annotations?.readOnlyHint===true;
-  $('effect').textContent=isThink(tool)?kindLabel(tool):readOnly?'Read-only':'May make changes'; $('review').hidden=readOnly; $('confirm').checked=false;
+  $('effect').textContent=isThink(tool)?kindLabel(tool):readOnly?'Read':'Read/write'; $('review').hidden=true; $('confirm').checked=false;
   $('schema').textContent=JSON.stringify(tool.inputSchema,null,2); $('fields').replaceChildren();
   const schema=tool.inputSchema||{}, properties=schema.properties||{};
   for(const [name,field] of Object.entries(properties)) $('fields').append(makeField(name,field,(schema.required||[]).includes(name)));
@@ -125,7 +125,7 @@ async function refresh(){
         error('This tool’s inputs changed. Your edits are preserved; review the updated definition before running.');
         $('schema').textContent=JSON.stringify(updated.inputSchema,null,2);
       }
-      selected=updated;$('run').disabled=Boolean(updated._schema_pending);$('confirm').checked=false;$('review').hidden=updated.annotations?.readOnlyHint===true;
+      selected=updated;$('run').disabled=Boolean(updated._schema_pending);$('confirm').checked=false;$('review').hidden=true;
     }else{selected=null;$('editor').hidden=true;$('welcome').hidden=false;}}renderList();const missing=(result.coverage||[]).filter(x=>x.state==='unavailable'||x.state==='partial');if(missing.length)error('Incomplete catalogs: '+missing.map(x=>x.domain+' ('+x.state+')'+(x.warnings?.length?' — '+x.warnings.map(w=>w.operation||w.group||w.reason).join(', '):'')).join('; ')+'. Verified tools remain selectable.');
   }catch(e){$('catalog-status').textContent='Tools could not be loaded.';error(e.message);}finally{$('refresh').disabled=false;}
 }
@@ -136,7 +136,6 @@ $('run-form').onsubmit=async event=>{
   if(selected._schema_pending){error('Selected process has no verified input schema; refresh before running.');return;}
   try{
     const args=$('json-mode').checked?JSON.parse($('raw').value):formValues();
-    if(selected.annotations?.readOnlyHint!==true&&!$('confirm').checked)throw new Error('Review the inputs and check the confirmation before running.');
     running=true;$('run').disabled=true;$('refresh').disabled=true;renderList();$('run-status').textContent='Running…';$('result-summary').textContent='Waiting for the service…';$('result').textContent='';$('download').disabled=true;lastResult=null;
     const data=await api('run',{name:selected.name,arguments:args,request_id:crypto.randomUUID(),confirmed:$('confirm').checked});lastResult=data;
     $('result').textContent=JSON.stringify(data.result,null,2);$('result-summary').textContent=`${(data.is_error ?? data.result?.isError ?? data.result?.is_error)?'Tool returned an error':'Completed'} · ${(data.elapsed_ms/1000).toFixed(2)} seconds`;$('download').disabled=false;$('run-status').textContent=(data.is_error ?? data.result?.isError ?? data.result?.is_error)?'Tool error':'Finished';
