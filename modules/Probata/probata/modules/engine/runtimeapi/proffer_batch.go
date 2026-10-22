@@ -75,9 +75,10 @@ type batchStartRequest struct {
 	AutoApproval string `json:"auto_approval"`
 }
 
-// startBatch validates a non-AI folder declaration and starts one legacy batch workflow.
-// Inputs: authorized folder, case, mode and declared format. Outputs: batch identifiers or refusal.
-// Effects: batch start on admission only; choose native context sources for recognized AI exports.
+// startBatch validates non-AI folders and starts one package or ordinary batch workflow.
+// Inputs: case/mode, configured folder and optional explicit package roots. Outputs: durable batch ID.
+// Effects: one Temporal start after validation; choose package roots for shared attachments,
+// and native context sources for recognized AI exports.
 func (h *PreviewHTTPHandler) startBatch(w http.ResponseWriter, r *http.Request) {
 	if h.batch == nil {
 		previewError(w, http.StatusServiceUnavailable, errors.New("batch import is not configured on this service"))

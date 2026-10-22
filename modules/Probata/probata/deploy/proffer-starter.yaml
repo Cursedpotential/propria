@@ -111,6 +111,11 @@ services:
       # up to 16. Byline: Claude Code · Opus 5 · 2026-09-21
       PROFFER_BATCH_MAX_IN_FLIGHT: ${PROFFER_BATCH_MAX_IN_FLIGHT:-1}
     volumes:
+      # Native AI review verifies external bundles through the existing shared volume.
+      # Keep short-form read-only mounts: the managed renderer preserves their access mode.
+      - /data/probata/volumes/proffer/derive-scratch/ai-content:/data/proffer/derive-scratch/ai-content:ro
+      - /data/probata/secrets/analysis-graph/analysis-surreal-user:/run/secrets/analysis-surreal-user:ro
+      - /data/probata/secrets/analysis-graph/analysis-surreal-password:/run/secrets/analysis-surreal-password:ro
       # Short-form :ro is preserved by the managed compose renderer.
       - /data/probata/volumes/proffer/derive-scratch/human-context:/data/proffer/derive-scratch/human-context:ro
       - type: bind
