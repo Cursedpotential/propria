@@ -1,0 +1,794 @@
+[
+  {
+    "id": "U01",
+    "slug": "workflow-contracts",
+    "title": "Probata — shared contracts and durable tool execution",
+    "module": "M0",
+    "owns": "Shared source/result/locator contract adapters and fixture contracts; shared Go/Temporal capability registration and n8n boundary integration. Does not own tool internals, UI, source placement or selection storage. Sole writer for entity_events/pages.py and shared entity_event_activities.py registration. Sole writer for engine/extraction/flow/conversation.go, including shared Registry and SendInput contracts; U12/U17 submit scoped patch requests.",
+    "seams": [
+      "modules/Probata/probata/modules/engine/temporal/flowactivity.go",
+      "modules/Probata/probata/modules/engine/proffer",
+      "modules/Probata/probata/server/tools/extractors/entity_events/pages.py",
+      "modules/Probata/probata/server/temporal/entity_event_activities.py"
+    ],
+    "deliver": "Reconcile existing contracts; implement the smallest backward-compatible retained-source/result bridge with source/version/locator, per-tool attribution, partial outcomes and receipt-aware retry. Prove one existing bounded tool can be invoked directly and through Temporal; document the equivalent n8n boundary using existing nodes before custom ones. Own shared registration patches requested by U12-U14 without rewriting those tools. Own the early workflow connection from selected tool output to applicable U15/U16 projection adapters; validate the actual existing mapping rather than equate extractors with sink lanes.",
+    "checks": "Synthetic source-reference roundtrip, no AI text in PG/history payloads, repeat after committed effect, individual tool failure isolation, contract compatibility with a reader and one extractor. No live workflow or paid call.",
+    "acceptance": [
+      "A02",
+      "A06",
+      "A16",
+      "A20",
+      "A21",
+      "A22",
+      "A30"
+    ],
+    "depends": [],
+    "donor_rows": [
+      78
+    ],
+    "additional": [
+      "Existing Go engine",
+      "Temporal",
+      "n8n",
+      "Portkey",
+      "Existing reference-based tool registry"
+    ]
+  },
+  {
+    "id": "U02",
+    "slug": "sources-collections",
+    "title": "Probata — Sources, permanent placement and collections",
+    "module": "M1",
+    "owns": "Sources components, source-browser selection integration, and collection/placement UI adapters. Existing Case Vault catalog and G01-G07 mechanics remain their established modules; no wholesale rewrite or real move.",
+    "seams": [
+      "modules/Probata/probata/modules/workbench/web/src/components/sources/sources-screen.tsx",
+      "modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot/apps/client/src/pages/HomePage.tsx",
+      "_worktrees/probata-placement-g01-g07-20261011",
+      "_worktrees/ai-source-unit-placement-20261007"
+    ],
+    "deliver": "Make indexed files/folders/packages and collections usable with honest counts, bulk selection and permanent-home preview. Reconcile the old Sources comment allowing arbitrary processing with the newer owner instruction: discover/sort/place once, then process in place; already placed sources do not move again. Adapt Xplorer navigation without bringing desktop IPC into browser code. Use U10's selection contract through an explicit adapter.",
+    "checks": "Synthetic package membership preserved, all-matching versus loaded selection explicit, saved collection/filter/back position survives reopen, already-placed source has no move, unavailable placement shows precise reason. No B2 mutation.",
+    "acceptance": [
+      "A08",
+      "A11",
+      "A15",
+      "A16",
+      "A24",
+      "A25",
+      "A30"
+    ],
+    "depends": [
+      "U01",
+      "U10"
+    ],
+    "donor_rows": [
+      111
+    ],
+    "additional": [
+      "Existing G01-G07 placement",
+      "Case Vault catalog",
+      "Consignatio discovery"
+    ]
+  },
+  {
+    "id": "U03",
+    "slug": "ai-master",
+    "title": "Probata — complete AI-chat masters and shared attachments",
+    "module": "M2",
+    "owns": "Native AI decoders and consolidation/master/attachment storage adapters; retained-AI preparation in ai_content and proffer AI-specific code. Does not own chunking/search or human normalization.",
+    "seams": [
+      "modules/Probata/probata/server/tools/parsers/ai_chat",
+      "_worktrees/ai-content-ingest-20261006",
+      "_worktrees/ai-native-parser-20261005",
+      "_worktrees/ai-native-journals-20261006",
+      "docs/planning/workbench-rebuild-20261018/schema/README.md"
+    ],
+    "deliver": "Implement the portable schema through existing retained-source and G19 storage seams: one complete raw-turn master per reliably identified conversation, complementary-export union, preserved branches/conflicts/native fields/tool calls/generated files, shared attachment objects and component-level contribution links. Add independent completeness and cold-reopen verification plus a quarantine eligibility plan, never an automatic deletion. Reuse existing parsers, including Gemini gaps identified by the donor. Cross-format contribution union explicitly includes official JSON, multiple Chrome/plugin HTML/Markdown/JSON exports and print/PDF representations; final storage must not preserve redundant whole transcripts merely inside another envelope.",
+    "checks": "Native JSON plus Markdown/HTML complement without lost turns; equal text at different positions is retained; uncertain identity remains separate; rich reimport is incremental; attachments verified by bytes/size; multi-conversation ZIP not eligible until all contributions covered; reopen without exports/databases. Synthetic files only. Required mixed-format fixture with distinct contributions, repeated turns, uncertain matches, unique visual/native metadata, independent per-source coverage, cold reopen and master/asset/cache/quarantine byte accounting.",
+    "acceptance": [
+      "A02",
+      "A04",
+      "A05",
+      "A27",
+      "A45",
+      "A46",
+      "A47",
+      "A48",
+      "A49",
+      "A50",
+      "A51",
+      "A52",
+      "A53",
+      "A54",
+      "A55"
+    ],
+    "depends": [
+      "U01"
+    ],
+    "donor_rows": [
+      11,
+      117,
+      119,
+      120,
+      121
+    ],
+    "additional": [
+      "Existing native AI parsers",
+      "AIChatStore",
+      "G19 work-product storage",
+      "Portable master schema v0.1.0"
+    ]
+  },
+  {
+    "id": "U04",
+    "slug": "ai-package-reader",
+    "title": "Probata — AI conversation and complete result reader",
+    "module": "M3",
+    "owns": "AI-specific reader and package-review host composition; context-package workspace/grid/item-editor host in retained web worktree and corresponding package read APIs. Other type readers are child adapters, U10 owns mutations.",
+    "seams": [
+      "_worktrees/extracted-package-web-20261012",
+      "_worktrees/backend-package-review-20261012",
+      "_worktrees/ai-chat-human-search-20261007",
+      "_worktrees/ai-native-review-20261006"
+    ],
+    "deliver": "Render raw ordered AI turns, branch choice, tool activity, full generated works, files and missing/unsupported segments. Provide Original/Results/Files/People/Properties with exact source opening and export-contribution comparison. Integrate U10 marks and U09 Find in messages through adapters. Readers must render a retained raw source while extraction is partial and must not require normalized AI generation records. Own the three-extractor selector, bounded Run action, per-tool result/coverage comparison and retry of only failed tools, using U01 contracts. Its raw reader works before search or extraction is complete; U09 supplies the source-opening/search interface.",
+    "checks": "Open synthetic multi-branch chat and complete generated document, follow tool/attachment/source links, return to previous position, show partial coverage, save a controlled annotation through existing writer and reopen, narrow phone and keyboard path. No processing on open. Display authoritative cross-format contribution differences and native/rendered/OCR locators; ZIP integrity alone is not conversation completeness.",
+    "acceptance": [
+      "A01",
+      "A04",
+      "A05",
+      "A07",
+      "A11",
+      "A23",
+      "A24",
+      "A47",
+      "A49"
+    ],
+    "depends": [
+      "U03",
+      "U10",
+      "U18"
+    ],
+    "donor_rows": [
+      105,
+      106
+    ],
+    "additional": [
+      "Existing package review components",
+      "Existing source preview",
+      "RAGFlow source/result inspection patterns"
+    ]
+  },
+  {
+    "id": "U05",
+    "slug": "sbv-messaging",
+    "title": "Probata — SBV and human-message review",
+    "module": "M3",
+    "owns": "SBV fork and human SMS/iMessage reader adapters and their type-specific previews; no AI decoder, common package host, identity registry or production ingest changes.",
+    "seams": [
+      "modules/Probata/probata/modules/forks/sbv",
+      "_worktrees/workbench-sms-viewer-20261011",
+      "_worktrees/source-read-preview-20261011",
+      "_worktrees/starter-source-preview-20261011"
+    ],
+    "deliver": "Reconcile preserved SBV/native-human previews into a usable source-specific reader with attachments, thread paging, original record navigation and editable derived annotations. Display source/device/account ownership separately from speakers and use U11 identity suggestions. Retain timestamp alternatives and repeated real records.",
+    "checks": "Synthetic SMS/iMessage export: large bounded paging, outgoing/incoming attribution, shared phone ambiguity, missing attachment, exact source locator, correction reopen, keyboard/mobile. No automatic suppression based on repeated text and no real SMS run.",
+    "acceptance": [
+      "A04",
+      "A11",
+      "A13",
+      "A14",
+      "A23",
+      "A24",
+      "A25"
+    ],
+    "depends": [
+      "U04",
+      "U10",
+      "U11"
+    ],
+    "donor_rows": [
+      102
+    ],
+    "additional": [
+      "Existing native human preview and normalization",
+      "Preserved SMS release pins"
+    ]
+  },
+  {
+    "id": "U06",
+    "slug": "social-archive-readers",
+    "title": "Probata — Messenger and Instagram archive readers",
+    "module": "M3",
+    "owns": "Messenger and Instagram native archive adapters/viewers with distinct type handling. Shared host owned U04, identity U11, mutations U10.",
+    "seams": [
+      "modules/Probata/probata/server/vendored/chatminer",
+      "_worktrees/extracted-package-web-20261012",
+      "docs/planning/workbench-rebuild-20261018/evidence/historical-complaint-ledger-2026-08-31--2026-10-15.md"
+    ],
+    "deliver": "Adapt useful FB-Messages-Archive-Explorer viewing and Instagram parser functionality to existing backend parsers. Preserve multipart message files, reactions, attachments, native IDs and account context. Retain partial failure/attempt history; the older chat reported a possibly message_4.json failure and a separate successful message_1.json run, so verify identities before diagnosing. Do not copy deletion controls.",
+    "checks": "Controlled multipart export, missing media, source-owner versus correspondent distinction, Unicode repair with original preserved, paging/back, retry doesn't duplicate displayed records, per-part failure visible. Browser proof on VPS.",
+    "acceptance": [
+      "A04",
+      "A05",
+      "A11",
+      "A13",
+      "A15",
+      "A23",
+      "A24"
+    ],
+    "depends": [
+      "U04",
+      "U10",
+      "U11"
+    ],
+    "donor_rows": [
+      9,
+      10,
+      12
+    ],
+    "additional": [
+      "Existing Messenger/Instagram parsers",
+      "Existing package-member previews"
+    ]
+  },
+  {
+    "id": "U07",
+    "slug": "document-tools",
+    "title": "Probata — document extraction and source comparison",
+    "module": "M3/M4",
+    "owns": "Non-conversation document parser/extractor adapters and document/table result viewer. Existing Docling/Unstructured/MarkItDown tools preserved; excludes entity extractors and AI exports.",
+    "seams": [
+      "modules/Probata/probata/server/tools",
+      "_worktrees/extracted-package-web-20261012",
+      "docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md"
+    ],
+    "deliver": "Find current document tools and native viewers first. Make choosing a supported parser, bounded preview, original-versus-extracted comparison, tables/pages, full output artifacts and gap correction usable. Evaluate xberg only against a demonstrated unsupported format. Resolve goin18 repository/license before code reuse; preserve its useful non-persisting offset preview idea through existing APIs.",
+    "checks": "Synthetic PDF/HTML/table document with page/offset links, failed/partial OCR visible, full work not summary, explicit parser choice and per-tool receipt, repeated preview no writes. No new orchestration inside parsers.",
+    "acceptance": [
+      "A05",
+      "A16",
+      "A24",
+      "A26",
+      "A27",
+      "A30"
+    ],
+    "depends": [
+      "U01",
+      "U04",
+      "U10"
+    ],
+    "donor_rows": [
+      6,
+      115,
+      116,
+      118,
+      122
+    ],
+    "additional": [
+      "Existing document preview and bounded parser registry"
+    ]
+  },
+  {
+    "id": "U08",
+    "slug": "media-review",
+    "title": "Probata — images, audio and video review",
+    "module": "M3/M4",
+    "owns": "Image/audio/video viewer adapters, transcript/OCR alignment and applicable bounded media tools. No source placement, common host, graph or global schema ownership.",
+    "seams": [
+      "modules/Probata/probata/server/tools",
+      "modules/Probata/probata/modules/workbench/web/src/components",
+      "docs/planning/workbench-rebuild-20261018/REBUILD-PLAN.md"
+    ],
+    "deliver": "Reuse current media tools, including authorized TwelveLabs integration where present, to show original media alongside timed transcript/OCR and extraction results. Select media controls only for supported source types. Resolve full source package references, attachment errors and exact time/frame/region links. No automatic paid processing or media publication.",
+    "checks": "Controlled image region, audio/video offset, missing track, partial transcript, player/source synchronization and repeat-open; readable keyboard and phone controls. Validate actual existing tool registrations before extending.",
+    "acceptance": [
+      "A05",
+      "A16",
+      "A23",
+      "A24",
+      "A26",
+      "A27"
+    ],
+    "depends": [
+      "U01",
+      "U04",
+      "U10"
+    ],
+    "donor_rows": [
+      54,
+      55,
+      56,
+      58,
+      81,
+      82,
+      114
+    ],
+    "additional": [
+      "Existing OCR/STT/video tools and native media viewers"
+    ]
+  },
+  {
+    "id": "U09",
+    "slug": "context-search",
+    "title": "Probata — context search and Weaviate inspection",
+    "module": "M2/M3",
+    "owns": "Context chunking/retrieval adapters, Weaviate inspection and search result/source-opening UI. Does not own raw master generation or broad graph queries.",
+    "seams": [
+      "_worktrees/ai-chat-topic-chunks-20261002",
+      "_worktrees/ai-scoped-retrieval-20261007",
+      "_worktrees/ai-chat-human-search-20261007",
+      "_worktrees/ai-segment-20261016"
+    ],
+    "deliver": "Reconcile scan-and-tag, then split, then Chonkie chunking and direct Weaviate AI search; neural chunking is task-specific only. Fork/adapt compatible Weavit/turbopuffer source into usable record and vector inspection, with exact source/license/adaptation evidence; patterns alone do not complete adoption. Reconcile the recovered regl-scatterplot candidate for a synchronized visual embedding map after source/license/fit verification. Preserve source/chunk inspection, numeric vector/neighborhood inspection and visual-map navigation as distinct capabilities. Render readable snippets with source/version/branch/span links, corpus filters, paging and exact result opening. Find in messages exposes a reviewable query linked to independent human sources. No real-corpus reindex or expensive embedding on open. Export the source-locator/open callback for U04. Parent coordinates integration, deployment and live verification.",
+    "checks": "Controlled direct AI indexing adapter without PG body, partial extraction still searchable, correct corpus/type filters, phrase opens exact master turn, changed master invalidates only affected chunks, duplicate representations not duplicate search hits. Preserve distinct repeated turns. Verify scan/tag -> split -> chunk stage receipts and explicit task-specific neural selection, actual compatible donor-code adoption, and separate record/vector/map capabilities through the deployed journey after parent integration.",
+    "acceptance": [
+      "A02",
+      "A03",
+      "A07",
+      "A25",
+      "A27",
+      "A48",
+      "A49"
+    ],
+    "depends": [
+      "U03"
+    ],
+    "donor_rows": [
+      1,
+      7,
+      8,
+      127
+    ],
+    "additional": [
+      "Chonkie",
+      "Weaviate",
+      "Existing retained-source search",
+      "AI segment worktree"
+    ]
+  },
+  {
+    "id": "U10",
+    "slug": "bulk-review",
+    "title": "Probata — bulk metadata, review marks and saved selections",
+    "module": "M3",
+    "owns": "Shared selection manifest and typed bulk correction APIs, metadata overlay writer composition, review marks and reusable bulk-edit UI. Surreal transfer itself U17; contact identity mutation U11.",
+    "seams": [
+      "modules/Probata/probata/modules/workbench/web/src/components/metadata/file-metadata-screen.tsx",
+      "modules/Probata/probata/modules/workbench/api/app/types/source_metadata.py",
+      "modules/Probata/probata/modules/workbench/api/app/service/source_metadata.py",
+      "_worktrees/extracted-package-web-20261012"
+    ],
+    "deliver": "Implement exact cross-page/query-snapshot selection and leave/set/clear metadata edits over existing writers. Support independent Hindsight, Known original, Evidence candidate and Send to Surreal marks at source/passage/result scope with saved revisions. Build reusable grid/editor controls; U02/U04 host them. AI evidence candidate must be rejected without blocking other review.",
+    "checks": "Selection beyond loaded page, filtered exclusions, tri-state fields, zero/false/null distinction, stale revision, partial write and timeout reconciliation, retry without duplicate applied writes, saved marks/reopen/filter. Controlled backend writes only.",
+    "acceptance": [
+      "A08",
+      "A09",
+      "A10",
+      "A11",
+      "A17",
+      "A34",
+      "A41",
+      "A42",
+      "A43",
+      "A44",
+      "A49"
+    ],
+    "depends": [
+      "U01",
+      "U18"
+    ],
+    "donor_rows": [
+      103,
+      104,
+      112,
+      113
+    ],
+    "additional": [
+      "Existing metadata and correction writers",
+      "Existing package grid and typed editors"
+    ]
+  },
+  {
+    "id": "U11",
+    "slug": "contact-mapping",
+    "title": "Probata — contact mapping and device ownership",
+    "module": "M5",
+    "owns": "Contacts import workflow and Activities, case identity contact writer, contact-resolution UI and source ownership adapters. No new universal identity gate or real registry relink.",
+    "seams": [
+      "modules/Probata/probata/modules/engine/activities/contacts_import.go",
+      "modules/Probata/probata/modules/engine/postgres/case_identity_contacts.go",
+      "_worktrees/contacts-fix-20261002",
+      "_worktrees/case-identity-page-20261001",
+      "docs/planning/workbench-rebuild-20261018/evidence/contact-pipeline-diagnosis-2026-10-15.md"
+    ],
+    "deliver": "Repair the observed parsed-candidate versus rolled-back dry-run visibility gap. Show held/simulated/materialized mapping states, suggestions from imported cards and precise labels for person, speaker, phone/device/account/address-book owner. Use existing governed caseidentity.Store and reversible attributed corrections. Provide bulk confirmation/correction with affected records preview.",
+    "checks": "Synthetic imported contact -> candidate -> controlled registry write -> associated message -> UI reopen; dry-run remains explicitly unsaved; shared number, first/third party and ambiguous participant cases; no owner entity chained to contacts. Read real trace only, omit private bodies.",
+    "acceptance": [
+      "A12",
+      "A13",
+      "A14",
+      "A15",
+      "A11",
+      "A24"
+    ],
+    "depends": [
+      "U01",
+      "U10"
+    ],
+    "donor_rows": [],
+    "additional": [
+      "Existing ContactsImportWorkflow",
+      "caseidentity.Store",
+      "Imported contact registry",
+      "Case identity page"
+    ]
+  },
+  {
+    "id": "U12",
+    "slug": "kimi-extractor",
+    "title": "Probata — Go/Kimi entity and event extractor",
+    "module": "M4",
+    "owns": "Go default extractor internals under engine/extraction and its retained-source input adapter. Shared tool registration U01, other extractor modules U13/U14, comparison UI U04. engine/extraction/flow/conversation.go is excluded and owned solely by U01 because it holds shared registry and send contracts; submit bounded changes there to U01.",
+    "seams": [
+      "modules/Probata/probata/modules/engine/extraction",
+      "modules/Probata/probata/server/tools/extractors/entity_events/pages.py",
+      "docs/planning/workbench-rebuild-20261018/EXTRACTION-GRAPH-AND-LIFECYCLE.md"
+    ],
+    "deliver": "Preserve the one selectable go-kimi-k3 tool, including its rule/model/reconciliation stages; adapt it to retained AI source windows as well as existing human inputs. Emit supported entity/event/statement/relationship families with exact support and uncertainty. Reuse the approved graph predicate template, no invented ontology. Confirm current configured model through Portkey.",
+    "checks": "Controlled retained AI and human windows produce source-grounded typed results, relative/conflicting dates survive, malformed output fails clearly, empty/partial coverage honest, retry idempotent. Fake/recorded provider first; no paid model call.",
+    "acceptance": [
+      "A05",
+      "A06",
+      "A20",
+      "A27",
+      "A31",
+      "A32",
+      "A38",
+      "A40"
+    ],
+    "depends": [
+      "U01",
+      "U03"
+    ],
+    "donor_rows": [],
+    "additional": [
+      "Existing go-kimi-k3 extractor",
+      "Approved 37-family graph template / 432 predicates"
+    ]
+  },
+  {
+    "id": "U13",
+    "slug": "semantica-extractor",
+    "title": "Probata — Semantica entity and event extractor",
+    "module": "M4",
+    "owns": "Semantica entity/event adapter and focused tests; vendored library only for proven defect. Shared registration U01; broad graph sink/view U16. The vendored semantica/graph_store/neo4j_store.py and graph store modules belong exclusively to U16; propose a patch if needed.",
+    "seams": [
+      "modules/Probata/probata/server/tools/extractors/entity_events/semantica_extractor.py",
+      "modules/Probata/probata/server/vendored/semantica",
+      "modules/Probata/probata/server/tools/extractors/entity_events/pages.py"
+    ],
+    "deliver": "Make the existing independent Semantica tool consume retained AI spans without PG message normalization and preserve normalized human support. Keep pattern coverage/failures separate from Kimi/LangExtract, output exact native support, entity/event/edge attribution and explicit unsupported families. Preserve its independent graph lane.",
+    "checks": "Controlled raw AI and human fixtures, offset grounding, pattern limitation visibility, per-tool coverage, conflicting assertions unmerged, independent retry/failure, no change to other extractor output.",
+    "acceptance": [
+      "A05",
+      "A06",
+      "A20",
+      "A27",
+      "A31",
+      "A32",
+      "A38"
+    ],
+    "depends": [
+      "U01",
+      "U03"
+    ],
+    "donor_rows": [
+      125
+    ],
+    "additional": [
+      "Existing Semantica lane and approved graph template"
+    ]
+  },
+  {
+    "id": "U14",
+    "slug": "langextract-extractor",
+    "title": "Probata — LangExtract entity and event extractor",
+    "module": "M4",
+    "owns": "LangExtract entity/event adapter and focused tests. Shared registration U01; Go default extractor U12; no model-routing infrastructure rewrite.",
+    "seams": [
+      "modules/Probata/probata/server/tools/extractors/entity_events/langextract_extractor.py",
+      "modules/Probata/probata/server/tools/extractors/entity_events/pages.py",
+      "modules/Probata/probata/server/tools/extractors/entity_events/__init__.py"
+    ],
+    "deliver": "Preserve the registered Google LangExtract tool and adapt retained AI sources with native locators and grounded spans. Confirm current model/Portkey route rather than propagate the dated direct-NIM comment. Keep separate per-tool results and disagreement; align approved entity/event/edge types and relative-time assertions.",
+    "checks": "Recorded/fake model output, source grounding and Unicode offsets, hallucinated unsupported span rejection, partial extraction coverage, model timeout and retry, AI-context classification. No paid model run.",
+    "acceptance": [
+      "A05",
+      "A06",
+      "A20",
+      "A27",
+      "A31",
+      "A32",
+      "A38",
+      "A40"
+    ],
+    "depends": [
+      "U01",
+      "U03"
+    ],
+    "donor_rows": [
+      126
+    ],
+    "additional": [
+      "Existing Google LangExtract wrapper",
+      "Portkey",
+      "Approved graph template"
+    ]
+  },
+  {
+    "id": "U15",
+    "slug": "timesketch",
+    "title": "Probata — Timesketch timeline and conflict review",
+    "module": "M6",
+    "owns": "Timesketch fork, server/timeline projection and its dedicated temporal adapter, ordinary timeline/conflict UI. No as-lived analysis runtime or shared review-mark storage.",
+    "seams": [
+      "modules/Probata/probata/modules/forks/timesketch/personal_case_authority/README.md",
+      "modules/Probata/probata/modules/forks/timesketch/personal_case_authority/importer.py",
+      "modules/Probata/probata/server/timeline/projector.py",
+      "modules/Probata/probata/server/temporal/timeline_activities.py"
+    ],
+    "deliver": "Turn existing projection/importer into a usable maintained timeline capability. Reconcile older sealed/authority assumptions with current context processing; do not require evidence admission. Automatically ingest extracted events/schedules and linked people, show plain-English source-linked conflicts, relative-time anchors, intervals and unplaced events, and persist reversible working resolutions. Timesketch remains primary; calendar donors are supporting references only. U12 is only the first integration fixture; accept supported output from every selected extractor through the verified adapters, not a Kimi-only timeline.",
+    "checks": "Synthetic extractor output -> projection -> Timesketch view -> source; correction survives reopen; alternative recollections remain; anchor change invalidates dependent placement; unknown timezone/date not invented; repeat projector does not duplicate; Hindsight/Surreal selection adapters.",
+    "acceptance": [
+      "A19",
+      "A27",
+      "A34",
+      "A36",
+      "A37",
+      "A38",
+      "A39",
+      "A40"
+    ],
+    "depends": [
+      "U01",
+      "U10",
+      "U12"
+    ],
+    "donor_rows": [
+      46,
+      47,
+      48,
+      77,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      108,
+      109,
+      110
+    ],
+    "additional": [
+      "Existing Timesketch membership/projector/importer",
+      "Approved event and time-pointer vocabulary"
+    ]
+  },
+  {
+    "id": "U16",
+    "slug": "neo4j-explorer",
+    "title": "Probata — Neo4j graph and entity explorer",
+    "module": "M7",
+    "owns": "Broad Neo4j/DozerDB lane read/projection adapters and graph/entity/relationship exploration components. Surreal transfer/view U17; extractor internals separate.",
+    "seams": [
+      "modules/Probata/probata/server/vendored/semantica/semantica/graph_store/neo4j_store.py",
+      "modules/Probata/probata/modules/workbench/web/src/components/entities/entities-panel.tsx",
+      "modules/Probata/probata/modules/workbench/web/src/components/entities/entity-card.tsx",
+      "_worktrees/extracted-package-web-20261012"
+    ],
+    "deliver": "Reconcile independent Semantica and SAT-RAG graph lanes and build bounded source-linked entity/edge exploration with an accessible relationship list and plain-English explanations. Show extractor/version, assertion status, exact support, conflicting claims and graph coverage. Reuse existing renderer first; evaluate D3 or a compatible donor only for a missing capability. No Kuzu/new graph store and no Graphiti resurrection. U13 is only the first integration fixture; preserve actual extractor-to-lane mappings and support applicable outputs from the other extractors without inventing a one-to-one mapping.",
+    "checks": "Controlled entities/edges from two extractor lanes; source click, node/edge filter, bounded paging/neighborhood expansion, missing lane clear, contradictory assertions preserved, mixed AI/human assertion provenance, selecting exact subset for U17 without writes on read.",
+    "acceptance": [
+      "A06",
+      "A18",
+      "A20",
+      "A27",
+      "A32",
+      "A33",
+      "A39"
+    ],
+    "depends": [
+      "U01",
+      "U10",
+      "U13"
+    ],
+    "donor_rows": [
+      2,
+      3,
+      5,
+      26,
+      27,
+      28,
+      29,
+      34,
+      36,
+      37,
+      41,
+      42,
+      43,
+      49,
+      50,
+      51
+    ],
+    "additional": [
+      "Neo4j/DozerDB",
+      "Independent Semantica and SAT-RAG lanes",
+      "Existing entity and relationship components"
+    ]
+  },
+  {
+    "id": "U17",
+    "slug": "surreal-curation",
+    "title": "Probata — Surreal selection queue and curated graph view",
+    "module": "M8",
+    "owns": "Exact selected artifact transfer contract/writer adapter, cross-source curation queue and Surreal read/view surface. U10 owns persisted selection marks, U16 broad graph. Sole writer for use-conversation-actions.ts and conversation_actions API files; U19 uses read-only result-resolution adapters.",
+    "seams": [
+      "modules/Probata/probata/modules/engine/surrealsink/writes.go",
+      "modules/Probata/probata/modules/workbench/api/app/types/conversation_actions.py",
+      "modules/Probata/probata/modules/workbench/api/app/runtime/conversation_actions.py",
+      "modules/Probata/probata/modules/workbench/web/src/app/surreal/page.tsx"
+    ],
+    "deliver": "Replace stale synthetic-only/Graphiti-oriented assumptions in the existing Surreal surface after verifying current routes. Build a final selection page gathering marked source passages, outputs and graph assertions across supported stores; preview exact IDs/revisions/dependencies, then dispatch selected transfer through existing Go/Temporal. Add usable record/graph inspection inspired by Surrealist without exposing DB credentials or allowing arbitrary canonical writes.",
+    "checks": "Synthetic selections from AI master, human source and Neo4j; explicit dependencies; stale selections blocked individually; exact selected subset read back, partial/retried sink state honest, no whole-thread widening, AI remains context, no as-lived controls. No real-case transfer.",
+    "acceptance": [
+      "A06",
+      "A17",
+      "A18",
+      "A19",
+      "A20",
+      "A33",
+      "A35",
+      "A43",
+      "A44"
+    ],
+    "depends": [
+      "U01",
+      "U10",
+      "U16"
+    ],
+    "donor_rows": [
+      107
+    ],
+    "additional": [
+      "Existing Surreal sink",
+      "Existing governed conversation action boundary",
+      "Surrealist viewing patterns"
+    ]
+  },
+  {
+    "id": "U18",
+    "slug": "review-ui-components",
+    "title": "Probata — shared review controls and responsive layouts",
+    "module": "M0/M3",
+    "owns": "Shared UI primitives/tokens, responsive review layouts and accessible component specimens; no business screens, product router replacement or parallel UI framework.",
+    "seams": [
+      "modules/Probata/probata/modules/workbench/web/AGENTS.md",
+      "modules/Probata/probata/modules/workbench/web/src/components/ui",
+      "C:/Users/matts/.agents/skills/interface-design/SKILL.md"
+    ],
+    "deliver": "Inventory existing tokens and primitives and adapt selected shadcn/COSS/ReUI/MynaUI patterns into reusable source headers, result tabs, status chips, drawers, focus/selection controls and mobile pane behavior. Preserve framework and existing component contracts. Resolve ambiguous donors morluto, Psst.js, Oculus II before adoption; keep decorative/3D references in inventory without installing them. Publish usage examples to module owners, not a new theme on every screen.",
+    "checks": "Meaningful component states, keyboard/focus/return, responsive 390px and desktop composition, readable content area, disabled/error rationale, existing tokens, no global regressions. Verified suitable license and provenance for each copied donor.",
+    "acceptance": [
+      "A15",
+      "A23",
+      "A24",
+      "A25",
+      "A26"
+    ],
+    "depends": [],
+    "donor_rows": [
+      4,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      30,
+      31,
+      32,
+      33,
+      35,
+      38,
+      39,
+      40,
+      44,
+      45,
+      52,
+      53,
+      57,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      79,
+      80,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      124
+    ],
+    "additional": [
+      "Existing React/Vite design system",
+      "Accessible primitives",
+      "Frontend-design and interface-design skills"
+    ]
+  },
+  {
+    "id": "U19",
+    "slug": "activity-results",
+    "title": "Probata — Activity, truthful progress and opening results",
+    "module": "M0",
+    "owns": "Activity/result-resolution UI and BFF adapter, truthful counts and per-attempt error presentation. U01 owns shared execution contract; no fabricated receipts or automatic job retry.",
+    "seams": [
+      "_worktrees/workbench-activity-20261006",
+      "_worktrees/workbench-flow-20261006",
+      "docs/planning/workbench-rebuild-20261018/evidence/Probata-live-browser-audit-2026-10-14.md"
+    ],
+    "deliver": "Fix completed-result navigation and distinguish source present, searchable, extraction partial/complete, review state and per-sink state. Reconcile observed HTTP409 missing-mode-receipt versus available Read result. Preserve actual attempts, errors and partial success; unknown counts stay unknown. Adapt the naufal stage-ladder idea only, no unlicensed source copy. Details remain secondary to the actual result.",
+    "checks": "Controlled complete/partial/dry-run/failed/unknown jobs, actual result resolution or exact missing-result explanation, no fabricated receipts, retry after commit not repeated writes, back navigation intact, API failure isolated from readable source. VPS click proof.",
+    "acceptance": [
+      "A01",
+      "A10",
+      "A15",
+      "A20",
+      "A21",
+      "A23"
+    ],
+    "depends": [
+      "U01",
+      "U04",
+      "U18"
+    ],
+    "donor_rows": [
+      123
+    ],
+    "additional": [
+      "Existing Temporal receipts",
+      "Existing Activity and result resolution",
+      "Preserved error/attempt history"
+    ]
+  }
+]

@@ -1,0 +1,87 @@
+{
+  "overall_passed": true,
+  "checks": [
+    {
+      "check": "All 100 prior manifest entries preserved exactly in place or snapshots",
+      "passed": true,
+      "details": {
+        "count": 100,
+        "mismatches": []
+      }
+    },
+    {
+      "check": "A01-A49 unchanged; A50 explicitly superseded by owner correction",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "Earlier 54 requirement rows retained exactly",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "55 unique acceptance scenarios",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "31 historical plus 25 owner requirements remain open",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "Current relative documentation links resolve",
+      "passed": true,
+      "details": []
+    },
+    {
+      "check": "Current documents contain no replacement characters",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "Schema meta-validation, four example packages and 17 negative checks pass",
+      "passed": true,
+      "details": {
+        "report": "schema/VALIDATION.json",
+        "scope": "Synthetic offline artifact checks only"
+      }
+    },
+    {
+      "check": "Hosted-body schema equals canonical local schema contents and digest",
+      "passed": true,
+      "details": null
+    },
+    {
+      "check": "Exact independent Docstore handoff readback and local-file receipt",
+      "passed": true,
+      "details": {
+        "record_id": "document:hapiq5nl178lxx3i6xnt",
+        "indexing_verified": false
+      }
+    },
+    {
+      "check": "Exact independent Docstore schema readback and local-file receipt",
+      "passed": true,
+      "details": {
+        "record_id": "document:dl6xpjekhru4km9ds0om",
+        "indexing_verified": false
+      }
+    },
+    {
+      "check": "Current plan links durable master template and new acceptance contract",
+      "passed": true,
+      "details": null
+    }
+  ],
+  "date": "2026-10-20T02:25:50.114310+00:00",
+  "scope": "Portable schema/documentation, prior package preservation, synthetic offline checks and exact governed readbacks; no source corpus processing, quarantine, product deployment or fresh browser acceptance",
+  "prior_validation": "revisions/20261019-before-portable-master/VALIDATION.json",
+  "prior_checks_not_rerun": "Historical source inspections and live browser receipts retain their original dates",
+  "no_application_code_changed": true,
+  "no_case_data_changed": true,
+  "git_commit_and_push_performed_for_this_update": false,
+  "current_acceptance_scenarios": 55,
+  "current_requirement_rows": 56,
+  "manifest_note": "Root manifest excludes only itself; regenerated and checked after this report"
+}

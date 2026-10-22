@@ -1,0 +1,85 @@
+{
+  "updated_at": "2026-10-21T09:29:17.255029+00:00",
+  "authority": "Owner 2026-10-21 05:25 EDT: do 5 or 6 at a time; chosen cap 5",
+  "maximum_active_build_chats": 5,
+  "current_batch": 1,
+  "batches": [
+    [
+      "U01",
+      "U03",
+      "U04",
+      "U09",
+      "U18"
+    ],
+    [
+      "U10",
+      "U12",
+      "U13",
+      "U14",
+      "U15"
+    ],
+    [
+      "U02",
+      "U11",
+      "U16",
+      "U17",
+      "U19"
+    ],
+    [
+      "U05",
+      "U06",
+      "U07",
+      "U08"
+    ]
+  ],
+  "gate": "Review completed work and dependency readiness before activating the next batch. Failed/idle/unloaded is not completed. Retain current chat IDs; no duplicate retry chats.",
+  "scheduler_installed": false,
+  "created": [
+    {
+      "unit": "U01",
+      "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+      "host_id": "local",
+      "last_observed": "failed: workspace routing discovery timed out"
+    },
+    {
+      "unit": "U03",
+      "thread_id": "01a157d3-1775-7821-bfdd-ccfd7f0001bd",
+      "host_id": "local",
+      "last_observed": "failed: workspace routing discovery timed out"
+    },
+    {
+      "unit": "U04",
+      "thread_id": "01a157d4-d69a-7ee1-8aab-37a5beddded4",
+      "host_id": "local",
+      "last_observed": "active at listing; completion unverified"
+    },
+    {
+      "unit": "U09",
+      "thread_id": "01a157d8-9bcf-7241-8b1e-e175afcdb246",
+      "host_id": "local",
+      "last_observed": "active at listing; completion unverified"
+    },
+    {
+      "unit": "U18",
+      "thread_id": "01a157e0-348c-79b2-919a-ed69802e12da",
+      "host_id": "local",
+      "last_observed": "failed: remote compact connection error; prior work retained"
+    }
+  ],
+  "queued_units": [
+    "U10",
+    "U12",
+    "U13",
+    "U14",
+    "U15",
+    "U02",
+    "U11",
+    "U16",
+    "U17",
+    "U19",
+    "U05",
+    "U06",
+    "U07",
+    "U08"
+  ]
+}

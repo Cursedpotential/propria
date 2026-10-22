@@ -1,0 +1,5 @@
+{"id":"inventory:native-message","source_ref":{"source_id":"source:native","locator":"/messages/0"},"component_kind":"message-with-native-metadata","expectation":"Exact text, role and native message ID preserved"}
+{"id":"inventory:browser-message","source_ref":{"source_id":"source:browser","locator":"heading:User:1"},"component_kind":"overlapping-message","expectation":"Same aligned turn, retained second occurrence"}
+{"id":"inventory:browser-reply","source_ref":{"source_id":"source:browser","locator":"heading:Assistant:1"},"component_kind":"new-message","expectation":"Additional reply preserved"}
+{"id":"inventory:native-asset","source_ref":{"source_id":"source:native","locator":"/messages/0/attachments/0"},"component_kind":"attachment","expectation":"Attachment bytes and occurrence preserved"}
+{"id":"inventory:browser-asset","source_ref":{"source_id":"source:browser","locator":"link:attachment:1"},"component_kind":"attachment","expectation":"Same verified bytes, different filename preserved"}

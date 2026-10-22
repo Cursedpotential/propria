@@ -1,0 +1,32 @@
+{
+  "head": "13b03627b7a7c67b280e383d5c99b0d3780d94f4",
+  "checked_files": 41,
+  "source_hash_mismatches": [],
+  "artifact_count": 10,
+  "artifact_hash_or_length_mismatches": [],
+  "saved_vps_tests": 82,
+  "cold_process": {
+    "source_count": 4,
+    "unit_count": 15,
+    "asset_count": 1,
+    "asset_occurrences": 2,
+    "originals_read": false,
+    "network_or_database_reads": false
+  },
+  "parent_scope": "Full scoped handoff, crossformat.py critical source and exact artifact/source/log readback; no fresh parent test run",
+  "functional_increment_verified": true,
+  "vendor_license_recertification": false,
+  "pdf_binary_extraction_verified": false,
+  "module_complete": false,
+  "production_integrated": false,
+  "deployed": false,
+  "indexed": false,
+  "owner_accepted": false,
+  "source_resolver_gap": {
+    "status": "open; U03 verification/fix requested",
+    "observed_source": "13b03627 native.py _source_value lines491-495",
+    "finding": "When no contribution matches, returns primary propria.native if present. Valid legacy fallback must not mask a missing v2 source contribution. Parent read actual source; no new parent runtime reproduction.",
+    "owner": "U03 strict versioned resolver; U04 one shared TypeScript resolver if required; U09 strict mapping checks",
+    "gate": "Do not accept cross-format source-opening correctness for missing v2 contributions until focused negative/parity tests pass"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "document:n76j29ilvjllkr3dc14n",
+  "status": "active",
+  "exact_body_match": true,
+  "body_characters": 32163,
+  "indexing_verified": false,
+  "verified_at": "2026-10-21T11:48:20.029Z",
+  "local_body_path": "dispatch/DOCSTORE-OWNER-CORRECTION-BODY.md",
+  "local_body_sha256": "611d9fac263e8ad0f032e9c0d1fdfc2da444fa3333f4990195f7f2dbe51f7adf",
+  "git_committed_by_this_update": false
+}

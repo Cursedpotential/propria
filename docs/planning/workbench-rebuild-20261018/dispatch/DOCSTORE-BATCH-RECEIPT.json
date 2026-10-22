@@ -1,0 +1,22 @@
+{
+  "record_id": "document:r8tw36djs1zce7c28j6g",
+  "supersedes": "document:hapiq5nl178lxx3i6xnt",
+  "exact_independent_body_readback": true,
+  "indexing_triggered": false,
+  "indexing_verified": false,
+  "files": [
+    {
+      "path": "HANDOFF-CURRENT.md",
+      "sha256": "71ec2e985f52684c582831495e841733f9b1fef0b59ff0e4e4bd3d7a0c152c68"
+    },
+    {
+      "path": "dispatch/BATCHES.md",
+      "sha256": "f4a3205584ad87968230eaf587cba4b5b5c577edd0e840a06ad76cd83d62e6ae"
+    },
+    {
+      "path": "dispatch/BATCH-CONTROL.json",
+      "sha256": "32c2b1bb16893577aa372d9159d8f90898c28aadf3290667d70711d58f646e22"
+    }
+  ],
+  "scope": "Module dispatch and five-chat batch policy; product completion unverified"
+}

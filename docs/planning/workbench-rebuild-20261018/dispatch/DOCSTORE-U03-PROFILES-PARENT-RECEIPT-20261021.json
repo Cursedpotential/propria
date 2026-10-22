@@ -1,0 +1,10 @@
+{
+  "id": "document:3igcrj342a6n8a3e0n1e",
+  "normalized": true,
+  "indexing_verified": false,
+  "body_path": "dispatch/DOCSTORE-U03-PROFILES-PARENT-BODY-20261021.md",
+  "body_sha256": "08d13dcb207cced2bebc13dbf8804a0c7b88cbad58cbfc50e69dda12be6bdfb9",
+  "readback_comparison": "Exact except trailing newline",
+  "verified_at": "2026-10-21T13:07:12.651153+00:00",
+  "indexing_triggered": false
+}

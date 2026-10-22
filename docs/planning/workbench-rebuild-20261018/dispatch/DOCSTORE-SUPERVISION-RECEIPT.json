@@ -1,0 +1,11 @@
+{
+  "id": "document:d2yt53j0ibes9wujjsns",
+  "status": "active",
+  "exact_body_match": true,
+  "indexing_verified": false,
+  "body_characters": 16486,
+  "verified_at": "2026-10-21T11:39:25.589Z",
+  "local_body_path": "dispatch/DOCSTORE-SUPERVISION-BODY.md",
+  "local_body_sha256": "fba0c42fc74fda442c285e42834a71bf3e84049eced6a0e7f16963bc09d435a5",
+  "git_committed_by_this_update": false
+}

@@ -1,0 +1,157 @@
+{
+  "updated_at": "2026-10-21T11:38:49.791Z",
+  "authority": "Owner 2026-10-21 05:25 EDT: do 5 or 6 at a time; chosen cap 5",
+  "maximum_active_build_chats": 5,
+  "current_batch": 1,
+  "batches": [
+    [
+      "U01",
+      "U03",
+      "U04",
+      "U09",
+      "U18"
+    ],
+    [
+      "U10",
+      "U12",
+      "U13",
+      "U14",
+      "U15"
+    ],
+    [
+      "U02",
+      "U11",
+      "U16",
+      "U17",
+      "U19"
+    ],
+    [
+      "U05",
+      "U06",
+      "U07",
+      "U08"
+    ]
+  ],
+  "gate": "Review completed work and dependency readiness before activating the next batch. Failed/idle/unloaded is not completed. Retain current chat IDs; no duplicate retry chats.",
+  "scheduler_installed": true,
+  "created": [
+    {
+      "unit": "U01",
+      "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+      "host_id": "local",
+      "last_observed": "active / inProgress",
+      "observed_at": "2026-10-21T11:38:49.791Z",
+      "turn_id": "01a15e40-6a67-7740-9fc0-425d1fd95bef",
+      "checkpoint_before_resume": {
+        "id": "01a15e07-a6bb-7dc3-9bba-398b21a43340",
+        "status": "interrupted",
+        "error": null,
+        "startedAt": 1792578922,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "cursor": "6efbcd43-16cd-4104-8e92-739ac599bff7:5",
+      "parent_validated_increment": "0e4dce4817b4d49fde83b7c9b4b572aa85a08fc2",
+      "module_complete": false
+    },
+    {
+      "unit": "U03",
+      "thread_id": "01a157d3-1775-7821-bfdd-ccfd7f0001bd",
+      "host_id": "local",
+      "last_observed": "active / inProgress",
+      "observed_at": "2026-10-21T11:38:49.791Z",
+      "turn_id": "01a15e40-7110-7382-bf9b-c78b52791b16",
+      "checkpoint_before_resume": {
+        "id": "01a15dca-6946-7a92-84cd-e07cf470e9cd",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1792574910,
+        "completedAt": 1792575815,
+        "durationMs": 904797
+      },
+      "cursor": "1e3248dd-6098-4284-957a-3588e21cfa57:5",
+      "parent_validated_increment": "5577b2eedc21e4c5a0e4c12c54870b706004017b",
+      "module_complete": false
+    },
+    {
+      "unit": "U04",
+      "thread_id": "01a157d4-d69a-7ee1-8aab-37a5beddded4",
+      "host_id": "local",
+      "last_observed": "active / inProgress",
+      "observed_at": "2026-10-21T11:38:49.791Z",
+      "turn_id": "01a15e2a-e2ff-7591-92a2-f133b8bcca48",
+      "checkpoint_before_resume": {
+        "id": "01a15dc8-498e-7db0-9a78-5b1ef04fde24",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1792574771,
+        "completedAt": 1792577052,
+        "durationMs": 2281059
+      },
+      "cursor": "0f2cb392-3910-4c2b-b033-ae9c54a052bc:4"
+    },
+    {
+      "unit": "U09",
+      "thread_id": "01a157d8-9bcf-7241-8b1e-e175afcdb246",
+      "host_id": "local",
+      "last_observed": "active / inProgress",
+      "observed_at": "2026-10-21T11:38:49.791Z",
+      "turn_id": "01a15e2b-0aa6-7151-8148-b5aa2141cdad",
+      "checkpoint_before_resume": {
+        "id": "01a15dc7-d8ce-7512-8e5a-7f5af48b1dbd",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1792574742,
+        "completedAt": 1792577055,
+        "durationMs": 2313135
+      },
+      "cursor": "43f78637-93f3-4356-86c0-3788838c93a7:6"
+    },
+    {
+      "unit": "U18",
+      "thread_id": "01a157e0-348c-79b2-919a-ed69802e12da",
+      "host_id": "local",
+      "last_observed": "active / inProgress",
+      "observed_at": "2026-10-21T11:38:49.791Z",
+      "turn_id": "01a15e2b-34da-7191-9ca9-626aa030d542",
+      "checkpoint_before_resume": {
+        "id": "01a15dc9-d9f0-7f51-880c-e2b73eada802",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1792574872,
+        "completedAt": 1792576398,
+        "durationMs": 1525191
+      },
+      "cursor": "4d3121a1-02c8-4641-a7d5-d81fc60b1fbc:4"
+    }
+  ],
+  "queued_units": [
+    "U10",
+    "U12",
+    "U13",
+    "U14",
+    "U15",
+    "U02",
+    "U11",
+    "U16",
+    "U17",
+    "U19",
+    "U05",
+    "U06",
+    "U07",
+    "U08"
+  ],
+  "recovery_authority": "Owner 2026-10-21: You crashed. Make sure everybody gets to work.",
+  "recovery_receipt": "dispatch/RECOVERY-20261021.md",
+  "automation": {
+    "id": "supervise-probata-rebuild",
+    "status": "ACTIVE",
+    "kind": "heartbeat",
+    "interval_minutes": 10,
+    "target_thread_id": "01a13a49-2627-7e40-809e-7d71d43177b6",
+    "verified_from": "C:/Users/matts/.codex/automations/supervise-probata-rebuild/automation.toml"
+  },
+  "supervision_authority": "Owner 2026-10-21 07:33 EDT: maintain communication, validate completion and move to the next task while owner is at work.",
+  "advancement_policy": "Rolling slots in documented priority order after module-readiness validation; record dependency-blocked work explicitly without marking it complete.",
+  "supervision_receipt": "dispatch/SUPERVISION.md"
+}

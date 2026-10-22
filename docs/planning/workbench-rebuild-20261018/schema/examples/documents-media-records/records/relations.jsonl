@@ -1,0 +1,1 @@
+{"id":"relation:support","predicate":"example.source_support","from":{"type":"unit","id":"unit:page"},"to":{"type":"unit","id":"unit:event"},"status":"candidate","source_refs":[{"source_id":"source:mixed-folder","locator":"report.pdf#page=2"}],"extensions":{"example.vocabulary_status":"Illustrative only; map to existing approved graph vocabulary before implementation."}}

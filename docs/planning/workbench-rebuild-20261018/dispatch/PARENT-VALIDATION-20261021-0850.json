@@ -1,0 +1,28 @@
+{
+  "checked_at": "2026-10-21T12:49:07.044937+00:00",
+  "units": {
+    "U01": {
+      "head": "68d42cc45589187bc28386af61b5a190452fbe71",
+      "checked_files": 11,
+      "source_hash_mismatches": [],
+      "go_top_level_passes": 42,
+      "go_passes_including_subtests": 63,
+      "go_failures": 0,
+      "python_passes": 15,
+      "scope": "Parent source/hash/log read, not fresh suite run or live Temporal cluster",
+      "module_complete": false,
+      "remaining": "Separate stage Activities; shared durable transport/configuration/catalog/readback; authenticated retained facade; peer extractors/projections"
+    },
+    "U09": {
+      "head": "3958189107988a9ac7500412187f201489e941ce",
+      "checked_files": 57,
+      "source_hash_mismatches": [],
+      "python_passes": 20,
+      "recovered_passes": 44,
+      "callback_passes": 7,
+      "scope": "Parent source/hash/log read; actual Chonkie and fixed-vector isolated Weaviate child receipts; no real provider quality proof",
+      "module_complete": false,
+      "remaining": "Actual donor adaptations, numeric vectors/neighborhood/map, production BFF/loader/routing and acceptance"
+    }
+  }
+}

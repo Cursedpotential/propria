@@ -1,0 +1,11 @@
+{
+  "id": "document:18121xy4p2nq3pr8clgf",
+  "exact": false,
+  "normalized": true,
+  "indexing_verified": false,
+  "body_path": "dispatch/DOCSTORE-CROSS-FORMAT-BODY-20261021.md",
+  "local_sha256": "aef5f992b639c5890c84495d2a4bc9584678e540c1035cfd76a6abaf94ca03b5",
+  "readback_comparison": "Exact except omitted final newline",
+  "source_indexing_triggered": false,
+  "verified_at": "2026-10-21T12:49:07.044937+00:00"
+}

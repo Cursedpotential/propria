@@ -1,0 +1,46 @@
+{
+  "recorded_at": "2026-10-20T02:24:40.331Z",
+  "scope": "Documentation and portable schema only; no product implementation or corpus/quarantine operation",
+  "owner_corrections": "2026-10-19 19:18-19:22 EDT",
+  "local_root": "E:/AI_Workspace/Projects/Propria/docs/planning/workbench-rebuild-20261018",
+  "handoff": {
+    "record_id": "document:hapiq5nl178lxx3i6xnt",
+    "status": "active",
+    "supersedes": [
+      "document:355t8v56htkhefjnmary"
+    ],
+    "file": "HANDOFF-CURRENT.md",
+    "bytes": 13811,
+    "sha256": "02f64181f9f2db620a6f0e6d04b8be1991fa3189231df3966e35187e45d99eed",
+    "submitted_body_sha256": "b05be190a92baee6d45b2ebc89a671e9fefbb759ba342cd34699703f041aca7d",
+    "independently_retrieved": true,
+    "exact_submitted_body_match": true
+  },
+  "schema": {
+    "record_id": "document:dl6xpjekhru4km9ds0om",
+    "status": "active",
+    "file": "schema/DOCSTORE-SCHEMA.md",
+    "bytes": 48328,
+    "sha256": "cc05bf1fcc7e9b441134041841c5ad32579631fce48d8a865200cb36bd8aefec",
+    "submitted_body_sha256": "09bde976dbfc78de82e208acdbceb1a0daf1a471f1b0e7eb6d9697c2f4e1cf5f",
+    "independently_retrieved": true,
+    "exact_submitted_body_match": true,
+    "includes": "Full JSON Schema 0.1.0, README contract and minimal starter manifest"
+  },
+  "local_schema": {
+    "file": "schema/portable-master.schema.json",
+    "bytes": 32046,
+    "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "submitted_body_sha256": "5aa924ee2705aa5ae36ddb269e22496041e2367f70a12631e6c961f3e6504b52"
+  },
+  "indexing_triggered": false,
+  "latest_revision_search_delivery_verified": false,
+  "full_package_uploaded": false,
+  "other_memory_stores_updated_by_this_step": false,
+  "prior_snapshot": "revisions/20261019-before-portable-master/",
+  "git_commit_or_push_performed": false,
+  "application_code_changed": false,
+  "case_data_changed": false,
+  "schema_examples_synthetic": true,
+  "production_quarantine_authorized_by_checker": false
+}

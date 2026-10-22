@@ -1,0 +1,5 @@
+{"inventory_id":"inventory:native-message","disposition":"represented","targets":[{"type":"unit","id":"unit:request"}],"explanation":"Synthetic mapping example; production comparison has not been performed."}
+{"inventory_id":"inventory:browser-message","disposition":"represented","targets":[{"type":"unit","id":"unit:request"}],"explanation":"Synthetic mapping example; production comparison has not been performed."}
+{"inventory_id":"inventory:browser-reply","disposition":"represented","targets":[{"type":"unit","id":"unit:reply"}],"explanation":"Synthetic mapping example; production comparison has not been performed."}
+{"inventory_id":"inventory:native-asset","disposition":"represented","targets":[{"type":"asset","id":"asset:note"}],"explanation":"Synthetic mapping example; production comparison has not been performed."}
+{"inventory_id":"inventory:browser-asset","disposition":"represented","targets":[{"type":"asset","id":"asset:note"}],"explanation":"Synthetic mapping example; production comparison has not been performed."}
