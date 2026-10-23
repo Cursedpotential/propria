@@ -5,6 +5,8 @@ export const reviewMarks = ["hindsight", "known_original", "evidence_candidate",
 export type ReviewMark = typeof reviewMarks[number];
 export type Choice = "leave" | "set" | "clear";
 export type Change = { action: "leave" | "clear" } | { action: "set"; value: unknown };
+export type ScalarType = "text" | "number" | "boolean" | "null";
+export type FieldEdit = Pick<ReviewCommand, "kind" | "field" | "change" | "note">;
 export type SourcePin = { source_version_ref: string; source_ref: string; scope: "source"; locator: "$" };
 export type SelectionQuery = { source_versions?: string[]; declared_format?: string; name_contains?: string; marked?: ReviewMark };
 export type SelectionRequest = { selection_id: string; anchor_version: string; query: SelectionQuery; excluded_versions: string[] };
@@ -87,6 +89,48 @@ export function planReviewMarks(selection: SavedSelection, states: ReviewState[]
       commands.push({ command_id: id(), subject: pin, expected_revision: state.fields[`mark:${mark}`]?.revision ?? "",
         kind: "mark", field: mark, change: choice === "set" ? { action: "set", value: true } : { action: "clear" }, note: { action: "leave" } });
     }
+  }
+  return { commands, refused };
+}
+
+/** Parse an explicit scalar editor value without coercing blanks, zero or false.
+ * Inputs: selected type and entered text. Output: a JSON scalar or validation error.
+ * Effects: none; use before freezing metadata commands, never on retry.
+ */
+export function parseReviewScalar(type: ScalarType, text: string): string | number | boolean | null {
+  if (type === "text") return text;
+  if (type === "null") return null;
+  if (type === "boolean") {
+    if (text === "true" || text === "false") return text === "true";
+    throw new Error("Choose true or false.");
+  }
+  if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text) || !Number.isFinite(Number(text))) {
+    throw new Error("Enter a finite number; an empty value is not zero.");
+  }
+  return Number(text);
+}
+
+/** Freeze scalar metadata or a note-only edit against each selected field revision.
+ * Inputs: saved membership, displayed states, one typed edit and UUID factory.
+ * Output: independent commands and unavailable-item refusals. Effects: none.
+ * Mark values remain owned by planReviewMarks; notes can annotate any existing mark.
+ */
+export function planReviewField(selection: SavedSelection, states: ReviewState[], edit: FieldEdit, id = () => crypto.randomUUID()): { commands: ReviewCommand[]; refused: string[] } {
+  if (!/^[a-z][a-z0-9_.-]{0,99}$/.test(edit.field)) throw new Error("Use a field name starting with a lowercase letter, followed by lowercase letters, numbers, dots, underscores or hyphens (up to 100 characters).");
+  if (edit.kind === "mark" && (!reviewMarks.includes(edit.field as ReviewMark) || edit.change.action !== "leave")) throw new Error("Use the independent mark controls to change a mark.");
+  if (edit.change.action === "set" && (typeof edit.change.value === "object" && edit.change.value !== null || typeof edit.change.value === "number" && !Number.isFinite(edit.change.value) || !["string", "number", "boolean", "object"].includes(typeof edit.change.value))) throw new Error("Metadata must be text, a finite number, a boolean or null.");
+  if (edit.note.action === "set" && (typeof edit.note.value !== "string" || edit.note.value.length > 4000)) throw new Error("Notes must be text of at most 4000 characters.");
+  if (edit.change.action === "leave" && edit.note.action === "leave") return { commands: [], refused: [] };
+  const byVersion = new Map(states.map((state) => [state.subject.source_version_ref, state]));
+  const commands: ReviewCommand[] = [];
+  const refused: string[] = [];
+  for (const pin of selection.members) {
+    const state = byVersion.get(pin.source_version_ref);
+    if (!state || state.subject.source_ref !== pin.source_ref || state.subject.scope !== pin.scope || state.subject.locator !== pin.locator) {
+      refused.push(`${pin.source_ref}: current review state unavailable`);
+      continue;
+    }
+    commands.push({ ...structuredClone(edit), command_id: id(), subject: { ...pin }, expected_revision: state.fields[`${edit.kind}:${edit.field}`]?.revision ?? "" });
   }
   return { commands, refused };
 }
