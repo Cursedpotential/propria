@@ -248,3 +248,11 @@ Production master/asset transport, U09 projection integration, U10 saved mark in
 Byline: Codex · GPT-6 · 2026-10-23.
 
 Source commit: 758b19e53ecbea80fbe891935e2a25f7e617da8c. Governed docstore_handoff_write returned "Native Docstore unavailable: HTTPStatusError"; no record ID/readback or indexing confirmation. Exact submitted body and failure are preserved in increment-6/DOCSTORE-DELIVERY.json.
+
+## Owner correction: remove Read-route component substitutes — 23 October 2026
+
+The two ReadPage route tests no longer replace AiContextPackageWorkspace or the other child viewers. They now invoke the real ReadPage/router/query client and actual package, native-human and decoded readers in VPS Chromium at 390px and 1440px. Actual HTTP clients read isolated synthetic HTTP records. Category/package/original navigation, exact native handle and package link, decoded source/back-link, and next/previous message replacement all pass; human routes never render the AI workspace. This is component/client integration, not deployed-backend acceptance.
+
+Lint, TypeScript/Vite and Storybook pass. The initial full smoke run has 292 passes/one new browser timing failure/eight skips. The final focused suite after correcting the wait passes all six tests with zero skips. All 479 source hashes match; screenshots and both attempts are preserved under increment-7. Existing unrelated paging/cancellation unit mocks remain; only the two substituted Read-route tests were replaced. Docstore related retrieval returned 403 Forbidden, so hosted storage/indexing are unconfirmed. No publication or deployment occurred.
+
+Byline: Codex · GPT-6 · 2026-10-23.

@@ -24,59 +24,18 @@ function load(path, dependencies) {
   return module.exports;
 }
 
-const Link = ({ href, children }) => React.createElement("a", { href }, children);
-
-test("category entry and explicit package links preserve the native human resource viewer", () => {
-  let params = new URLSearchParams();
-  const { default: ReadPage } = load("../src/app/read/page.tsx", {
-    "@/components/packages/ai-context-package-workspace": { AiContextPackageWorkspace: () => { throw new Error("Unexpected AI package route"); } },
-    "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
-    "@/components/packages/category-landing": { CategoryLanding: () => React.createElement("p", null, "Category headers") },
-    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: ({ handle }) => React.createElement("p", null, `Whole package ${handle}`) },
-    "@/components/sbv/human-context-preview": { HumanContextPreview: ({ handle }) => React.createElement("p", null, `Native viewer ${handle}`) },
-    "@/lib/human-context": { isHumanPreviewHandle: (handle) => handle.startsWith("human-") },
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }), useOperatingMode: () => "LIVE" },
-    "@/components/read/read-workspace": { ReadWorkspace: () => null },
-    "@/components/read/read-location": { isProcessingPreview: () => false },
-    "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => null },
-    "@/components/sbv/decoded-source-viewer": { DecodedSourceViewer: () => null },
-    "@/components/sbv/source-message-preview": { SourceMessagePreview: () => null },
-    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => params },
+// Read-page routing is exercised with actual components and HTTP clients by
+// reader-routing.browser.mjs. No component module substitutions are used there.
+test("actual Read routes preserve category, native human, package and decoded source navigation", {
+  skip: process.env.READER_ROUTING_BROWSER ? false : "Run on the authorized VPS with READER_ROUTING_BROWSER",
+}, async () => {
+  assert.notEqual(process.platform, "win32", "Desktop browsers are prohibited");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const result = await promisify(execFile)(process.execPath, ["smoke/reader-routing.browser.mjs"], {
+    env: { ...process.env, SMOKE_BROWSER: process.env.READER_ROUTING_BROWSER }, maxBuffer: 2000000,
   });
-  const render = () => renderToStaticMarkup(React.createElement(ReadPage));
-  assert.match(render(), /Category headers/);
-  params = new URLSearchParams({ resource: "human-exact-version" });
-  assert.match(render(), /Native viewer human-exact-version/);
-  assert.doesNotMatch(render(), /Whole package/);
-  assert.match(render(), /package=human-exact-version/);
-  params = new URLSearchParams({ package: "human-exact-version" });
-  assert.match(render(), /Whole package human-exact-version/);
-});
-
-test("Sources can open the existing donor reader by exact original source without processing", () => {
-  const source = "b2://salem-data/path with spaces/sms+original.xml";
-  let supplied;
-  const { default: ReadPage } = load("../src/app/read/page.tsx", {
-    "@/components/packages/ai-context-package-workspace": { AiContextPackageWorkspace: () => { throw new Error("wrong AI package route"); } },
-    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("wrong package route"); } },
-    "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
-    "@/components/packages/category-landing": { CategoryLanding: () => { throw new Error("wrong landing"); } },
-    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("wrong package"); } },
-    "@/components/sbv/human-context-preview": { HumanContextPreview: () => null },
-    "@/lib/human-context": { isHumanPreviewHandle: () => false },
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }), useOperatingMode: () => "LIVE" },
-    "@/components/read/read-workspace": { ReadWorkspace: () => { throw new Error("wrong reader"); } },
-    "@/components/read/read-location": { isProcessingPreview: () => { throw new Error("must not start a preview workflow"); } },
-    "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => { throw new Error("must not process"); } },
-    "@/components/sbv/decoded-source-viewer": { DecodedSourceViewer: ({ sourceRef }) => { supplied = sourceRef; return React.createElement("p", null, "Readable messages"); } },
-    "@/components/sbv/source-message-preview": { SourceMessagePreview: () => null },
-    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => new URLSearchParams({ decoded_source_ref: source, root: "b2-salem-data", mode: "LIVE" }) },
-  });
-  const html = renderToStaticMarkup(React.createElement(ReadPage));
-  assert.equal(supplied, source);
-  assert.match(html, /sms\+original.xml/);
-  assert.match(html, /Readable messages/);
-  assert.match(html, /root=b2-salem-data/);
+  assert.match(result.stdout, /"passed": true/);
 });
 
 test("decoded reader keeps one message page and exposes explicit next navigation", () => {

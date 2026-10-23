@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-23",
+  "scope": "Owner correction: remove component substitutions from Read routing checks",
+  "sourceBase": "d4c2cd848b776aa89ebf5624896f79362e6cf55a",
+  "vps": "ovh-files isolated devbox",
+  "widths": [
+    390,
+    1440
+  ],
+  "actualComponents": [
+    "ReadPage",
+    "CategoryLanding",
+    "ContextPackageWorkspace",
+    "HumanContextPreview",
+    "DecodedSourceViewer"
+  ],
+  "transport": "Unmodified HTTP clients against isolated synthetic HTTP response server; not production backend acceptance",
+  "checks": {
+    "lint": {
+      "errors": 0,
+      "warnings": 25
+    },
+    "typescriptVite": "passed",
+    "storybook": "passed",
+    "initialFullSmoke": {
+      "total": 301,
+      "passed": 292,
+      "failed": 1,
+      "skipped": 8,
+      "failure": "New browser test activated Conversation before it rendered"
+    },
+    "finalFocusedSuite": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "repair": "Wait for actual Conversation button before activating it",
+    "remoteSourceMatches": 479,
+    "localSourceDrift": 0,
+    "visualInspection": [
+      "native-package-route-390.png",
+      "decoded-route-1440.png"
+    ],
+    "nonGetRequests": 0
+  },
+  "limits": [
+    "Other older paging/cancellation unit tests retain their existing dependency mocks",
+    "Browser routing check requires READER_ROUTING_BROWSER and is opt-in on browser-free runs",
+    "No deployment or production backend verification",
+    "Docstore related-update retrieval returned 403 Forbidden; hosted storage/indexing unconfirmed"
+  ],
+  "byline": "Codex · GPT-6"
+}
