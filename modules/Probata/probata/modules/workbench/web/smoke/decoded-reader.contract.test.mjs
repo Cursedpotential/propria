@@ -29,12 +29,13 @@ const Link = ({ href, children }) => React.createElement("a", { href }, children
 test("category entry and explicit package links preserve the native human resource viewer", () => {
   let params = new URLSearchParams();
   const { default: ReadPage } = load("../src/app/read/page.tsx", {
+    "@/components/packages/ai-context-package-workspace": { AiContextPackageWorkspace: () => { throw new Error("Unexpected AI package route"); } },
     "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
     "@/components/packages/category-landing": { CategoryLanding: () => React.createElement("p", null, "Category headers") },
     "@/components/packages/context-package-workspace": { ContextPackageWorkspace: ({ handle }) => React.createElement("p", null, `Whole package ${handle}`) },
     "@/components/sbv/human-context-preview": { HumanContextPreview: ({ handle }) => React.createElement("p", null, `Native viewer ${handle}`) },
     "@/lib/human-context": { isHumanPreviewHandle: (handle) => handle.startsWith("human-") },
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
+    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }), useOperatingMode: () => "LIVE" },
     "@/components/read/read-workspace": { ReadWorkspace: () => null },
     "@/components/read/read-location": { isProcessingPreview: () => false },
     "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => null },
@@ -63,7 +64,7 @@ test("Sources can open the existing donor reader by exact original source withou
     "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("wrong package"); } },
     "@/components/sbv/human-context-preview": { HumanContextPreview: () => null },
     "@/lib/human-context": { isHumanPreviewHandle: () => false },
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
+    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }), useOperatingMode: () => "LIVE" },
     "@/components/read/read-workspace": { ReadWorkspace: () => { throw new Error("wrong reader"); } },
     "@/components/read/read-location": { isProcessingPreview: () => { throw new Error("must not start a preview workflow"); } },
     "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => { throw new Error("must not process"); } },

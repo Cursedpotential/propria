@@ -17,6 +17,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { ContextPackageItem } from "@/lib/context-package-client";
 import { reviewedPackageItem } from "@/lib/context-package-review";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { ChunkResults } from "@/platform-ui/donors/ragflow/chunk-results";
 import { cn } from "@/lib/utils";
 
 /** Compose complete extracted-package review with dynamic source sections and real edits.
@@ -43,7 +44,7 @@ export function ContextPackageWorkspace({ handle, original, headerActions, rende
   const [dirty, setDirty] = useState(false);
   const [retryDirty, setRetryDirty] = useState(false);
   const [retryPending, setRetryPending] = useState(false);
-  const [view, setView] = useState<"table" | "timeline" | "relations">("table");
+  const [view, setView] = useState<"table" | "results" | "timeline" | "relations">("table");
   const [lastReceipt, setLastReceipt] = useState<Record<string, unknown> | null>(null);
   const blocker = useBlocker({ shouldBlockFn: () => dirty || retryDirty || retryPending || review.isPending, enableBeforeUnload: dirty || retryDirty || retryPending || review.isPending, withResolver: true });
   const snapshot = query.data?.pages.at(-1);
@@ -94,7 +95,7 @@ export function ContextPackageWorkspace({ handle, original, headerActions, rende
         </nav>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-            <div role="group" aria-label="Package item view" className="flex gap-1">{(["table", "timeline", "relations"] as const).map((mode) => <Button key={mode} size="sm" variant={view === mode ? "secondary" : "ghost"} aria-pressed={view === mode} onClick={() => setView(mode)}>{mode === "table" ? "Items" : mode === "timeline" ? "Timeline" : "Relationships / graph"}</Button>)}</div>
+            <div role="group" aria-label="Package item view" className="flex flex-wrap gap-1">{(["table", "results", "timeline", "relations"] as const).map((mode) => <Button key={mode} size="sm" variant={view === mode ? "secondary" : "ghost"} aria-pressed={view === mode} onClick={() => setView(mode)}>{mode === "table" ? "Items" : mode === "results" ? "Results" : mode === "timeline" ? "Timeline" : "Relationships / graph"}</Button>)}</div>
             <span className="text-xs text-muted-foreground">{activeSection?.count ?? items.length} recorded · {items.length} loaded</span>
           </div>
           {!activeSection?.available && activeSection && <p className="border-b px-4 py-3 text-sm">{activeSection.reason ?? "This section is not currently available."}</p>}
@@ -102,7 +103,7 @@ export function ContextPackageWorkspace({ handle, original, headerActions, rende
           <PanelGroup direction={phone ? "vertical" : "horizontal"} autoSaveId={phone ? "context-package-review-phone" : "context-package-review"} className="min-h-[28rem] flex-1">
             <Panel defaultSize={52} minSize={30}><div className="flex h-full min-h-0 flex-col">
               <div className="min-h-0 flex-1 overflow-auto">
-                {!items.length ? <p className="p-4 text-sm text-muted-foreground">No items returned in this section.</p> : view === "table" ? <PackageItemsGrid rows={items} selectedId={selectedId} onSelect={select} /> : view === "timeline" ? <PackageTimeline items={items} onSelect={select} /> : <PackageRelations items={items} onSelect={select} />}
+                {!items.length ? <p className="p-4 text-sm text-muted-foreground">No items returned in this section.</p> : view === "table" ? <PackageItemsGrid rows={items} selectedId={selectedId} onSelect={select} /> : view === "results" ? <ChunkResults items={items} selectedId={selectedId} onSelect={select} /> : view === "timeline" ? <PackageTimeline items={items} onSelect={select} /> : <PackageRelations items={items} onSelect={select} />}
               </div>
               {query.hasNextPage && <Button className="m-3" size="sm" variant="outline" disabled={query.isFetchingNextPage || dirty} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "Load next section page"}</Button>}
             </div></Panel>

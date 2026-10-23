@@ -1,0 +1,53 @@
+{
+  "base": "57965da2bd6da460b42f011add7a1bd315f9e530",
+  "resolverCommit": "37990e7fac21428ab162763f1106612a4d318f0c",
+  "resolverSha256": "a875aafccd9b8da2fc63b51f165a0099a7a2966cb6833e141401e83b6e6afcab",
+  "compared": 28,
+  "differences": [
+    {
+      "path": "src/components/packages/context-package-workspace.tsx",
+      "expected": "cce70e442f3bca4bacc3562ea7ac63eff7f277f6769bd17b7b8d57fa7235fc16",
+      "actual": "b1e4998e22124d971d9b8140c4875c9557227b8aba3a68bbc6761976e2f0a7bf"
+    },
+    {
+      "path": "smoke/ai-master-search.test.mjs",
+      "expected": "91878d0e52862a6137ca771475dbdf83711a1143d55cfb7a544aef4d90494990",
+      "actual": "3539c65ef79095ebe1b9d10fffc7db697f5a4d3a74997a0dfc03899f05e1e12c"
+    },
+    {
+      "path": "smoke/decoded-reader.contract.test.mjs",
+      "expected": "c28fd8df73d3a4ae41d3c31f1baa60d016693067e5205c7cdd1fd71de11b2d3a",
+      "actual": "50609d5fa3890c06be55023b82bfe13cf8128da7b26eddb17d7928eb62f1b4f1"
+    },
+    {
+      "path": "src/components/packages/ai-master-reader.tsx",
+      "expected": "3cca748fe373099daa3e860b632f6524873dcdba3879e6d585bd105503b894c6",
+      "actual": "3135b0288449cb4af15e1389b8adeedd5e376296bc13891f6589420ed532125d"
+    },
+    {
+      "path": "src/lib/ai-master-search.ts",
+      "expected": "088f560268cccc3f82c6c9e0fed628ad0fbea0f9227f3f82ddf71997a8d34871",
+      "actual": "8d0631f428577c322a7a333e407d2801cf3ed7646e8c8bbe06719294258a3b55"
+    }
+  ],
+  "policy": "Preserve consolidated source; no old file recovery.",
+  "docstore": "related_updates U04 returned 502",
+  "ancestry": [
+    {
+      "commit": "eba4a9e77b17c07e15302e0815b9e4d0cde44810",
+      "present": true
+    },
+    {
+      "commit": "6bae00542",
+      "present": true
+    },
+    {
+      "commit": "2bb872e1820338c300fde783d9f08db579fc44fe",
+      "present": true
+    },
+    {
+      "commit": "37990e7fac21428ab162763f1106612a4d318f0c",
+      "present": true
+    }
+  ]
+}
