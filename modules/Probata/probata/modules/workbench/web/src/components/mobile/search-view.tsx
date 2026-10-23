@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { AiTopicSearch } from "@/components/mobile/ai-topic-search";
+import { AiVectorMapHost } from "@/components/mobile/ai-vector-map";
 import type { OpenAiTopicSource } from "@/lib/ai-topic-search-client";
 
 import { Empty, ErrorBox, LoadMore, Loading, PageBar } from "@/components/mobile/mobile-ui";
@@ -55,6 +56,7 @@ export function SearchView({ onOpenSource }: { onOpenSource?: OpenAiTopicSource 
   return (
     <div>
       <PageBar title="Search" subtitle="Across every imported conversation" />
+      <AiVectorMapHost onOpenSource={onOpenSource} />
       <label className="grid gap-1 px-4 pt-4 text-sm font-medium">Search in
         <select aria-label="Search corpus" value={corpus} onChange={(event) => setCorpus(event.target.value)}
           className="h-11 rounded-md border border-input bg-card px-3">

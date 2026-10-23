@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: category entry and explicit package links preserve the native human resource viewer
+not ok 1 - category entry and explicit package links preserve the native human resource viewer
+  ---
+  duration_ms: 174.087402
+  type: 'test'
+  location: '/home/kasm-user/wb-u09-map-20261023/baseline/modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs:29:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Cannot find module '@/components/packages/ai-context-package-workspace'
+    Require stack:
+    - /home/kasm-user/wb-u09-map-20261023/baseline/modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs
+  code: 'MODULE_NOT_FOUND'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1040:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1045:22)
+    Function._load (node:internal/modules/cjs/loader:1216:25)
+    wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    Module.require (node:internal/modules/cjs/loader:1527:12)
+    require (node:internal/modules/helpers:147:16)
+    require (file:///home/kasm-user/wb-u09-map-20261023/baseline/modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs:23:46)
+    evalmachine.<anonymous>:6:40
+    Script.runInContext (node:vm:149:12)
+  ...
+# Subtest: Sources can open the existing donor reader by exact original source without processing
+ok 2 - Sources can open the existing donor reader by exact original source without processing
+  ---
+  duration_ms: 58.529548
+  type: 'test'
+  ...
+# Subtest: decoded reader keeps one message page and exposes explicit next navigation
+ok 3 - decoded reader keeps one message page and exposes explicit next navigation
+  ---
+  duration_ms: 205.96373
+  type: 'test'
+  ...
+# Subtest: raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+ok 4 - raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+  ---
+  duration_ms: 125.947442
+  type: 'test'
+  ...
+# Subtest: processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+ok 5 - processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+  ---
+  duration_ms: 317.817027
+  type: 'test'
+  ...
+# Subtest: fallback message reader discards previous bodies and rejects a cancelled stale page
+ok 6 - fallback message reader discards previous bodies and rejects a cancelled stale page
+  ---
+  duration_ms: 71.451667
+  type: 'test'
+  ...
+# Subtest: content reader retains one exact record/chunk page rather than accumulating payloads
+ok 7 - content reader retains one exact record/chunk page rather than accumulating payloads
+  ---
+  duration_ms: 38.841751
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 6
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1899.458483

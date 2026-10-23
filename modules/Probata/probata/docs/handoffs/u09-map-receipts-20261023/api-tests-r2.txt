@@ -1,0 +1,53 @@
+Downloading numpy (15.9MiB)
+Downloading ruff (10.0MiB)
+Downloading google-genai (1.2MiB)
+Downloading duckdb (20.5MiB)
+Downloading psycopg-binary (5.0MiB)
+Downloading anthropic (2.1MiB)
+Downloading cryptography (4.5MiB)
+Downloading agno (2.8MiB)
+Downloading pyarrow (47.8MiB)
+Downloading openai (2.2MiB)
+Downloading uvloop (4.3MiB)
+Downloading botocore (15.4MiB)
+Downloading pygments (1.2MiB)
+Downloading lancedb (71.7MiB)
+Downloading pydantic-core (2.1MiB)
+ Downloaded google-genai
+ Downloaded pygments
+ Downloaded pydantic-core
+ Downloaded openai
+ Downloaded agno
+ Downloaded anthropic
+ Downloaded uvloop
+ Downloaded cryptography
+ Downloaded psycopg-binary
+ Downloaded ruff
+ Downloaded botocore
+ Downloaded numpy
+ Downloaded duckdb
+ Downloaded pyarrow
+ Downloaded lancedb
+Installed 85 packages in 204ms
+..............................................                           [100%]
+=============================== warnings summary ===============================
+main.py:189
+  /home/kasm-user/wb-u09-map-20261023/modules/Probata/probata/modules/workbench/api/main.py:189: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+../../../../../../uv-cache/archive-v0/2mOvEnoymbCgt4vh/lib/python3.12/site-packages/fastapi/applications.py:4723
+  /home/kasm-user/wb-u09-map-20261023/uv-cache/archive-v0/2mOvEnoymbCgt4vh/lib/python3.12/site-packages/fastapi/applications.py:4723: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+46 passed, 2 warnings in 3.94s

@@ -24,10 +24,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
+from app.runtime.imported_units import router as unit_router
 from app.service import ai_topic_search
 from app.service import imported as service
-
-from app.runtime.imported_units import router as unit_router
 
 router = APIRouter(prefix="/api/imported", tags=["imported"])
 router.include_router(unit_router)
@@ -209,6 +208,27 @@ async def ai_topic_neighbors_endpoint(
             source_version_id=source_version_id,
             index_conversation_digest=index_conversation_digest,
         )
+    except service.ImportedError as error:
+        raise _translate(error) from None
+
+
+@router.get("/ai-topics/{object_id}/map")
+async def ai_topic_map_endpoint(
+    object_id: Annotated[str, Path(min_length=36, max_length=36)],
+    vector_name: Annotated[str, Query(min_length=1, max_length=128)],
+    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+):
+    """Return a bounded projected neighborhood with exact per-point source references.
+
+    Inputs: anchor UUID, actual vector space and optional source/index bindings.
+    Output: 2D PCA coordinates and at most eleven AI objects. Effects: Weaviate
+    reads and local projection only; no provider/PG/canonical mutation. Choose
+    for visual exploration; similarity does not consolidate source identities.
+    """
+    try:
+        return await ai_topic_search.vector_map(object_id, vector_name, source_version_id=source_version_id,
+                                                index_conversation_digest=index_conversation_digest)
     except service.ImportedError as error:
         raise _translate(error) from None
 

@@ -94,12 +94,14 @@ def native_components(manifest: dict, unit: dict) -> list[dict]:
     ]
     for row in selected:
         if (
-            row.get("contract") != "ai-master-locator/v1"
+            row.get("contract") not in ("ai-master-locator/v1", "ai-master-locator/v2")
             or row.get("master_id") != manifest["master_id"]
             or row.get("generation") != manifest["generation"]
             or row.get("branch_id") != unit.get("branch_id")
             or row.get("precision") != "native_component"
-            or row.get("native_value_pointer") != "/extensions/propria.native"
+            or (row.get("contract") == "ai-master-locator/v1" and row.get("native_value_pointer") != "/extensions/propria.native")
+            or (row.get("contract") == "ai-master-locator/v2" and (row.get("native_value_pointer") != "/extensions/propria.contributions"
+                or row.get("native_resolver") != "source-native-value/v1"))
             or {
                 "source_id": row.get("source_version_id"),
                 "locator": row.get("native_locator"),
@@ -610,6 +612,17 @@ def open_source(manifest: dict, units: list[dict], locator: dict) -> dict:
     }
     if "branch_id" in unit:
         pin["branch_id"] = unit["branch_id"]
+    resolved = []
+    if any(row["contract"] == "ai-master-locator/v2" for row in native_components(manifest, unit)):
+        from types import SimpleNamespace
+
+        from server.analysis.portable_master.native import resolve_locator
+        # This is loaded context, not a fabricated strict-integrity/cold-reopen receipt.
+        context = SimpleNamespace(manifest=manifest, records={"units": units})
+        for row in native_components(manifest, unit):
+            if row["contract"] == "ai-master-locator/v2":
+                resolved.append({"source_ref": {"source_id": row["source_version_id"], "locator": row["native_locator"]},
+                                 "value": resolve_locator(context, row)})
     return {
         "pin": pin,
         "unit": copy.deepcopy(unit),
@@ -617,4 +630,5 @@ def open_source(manifest: dict, units: list[dict], locator: dict) -> dict:
         "quote": locator.get("quote"),
         "source_refs": copy.deepcopy(unit["source_refs"]),
         "native_components": native_components(manifest, unit),
+        **({"resolved_native_sources": resolved} if resolved else {}),
     }

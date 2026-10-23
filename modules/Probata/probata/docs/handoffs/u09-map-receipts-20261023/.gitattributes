@@ -1,0 +1,4 @@
+# Literal verification receipts retain the server bytes, including diagnostic whitespace.
+*.txt -text -whitespace
+*.json -text -whitespace
+.gitattributes -text

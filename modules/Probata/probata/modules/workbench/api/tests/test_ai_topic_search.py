@@ -77,6 +77,7 @@ def harness(monkeypatch):
 
             class Response:
                 status_code = state["status"]
+                content = b"synthetic bounded response"
 
                 def json(self):
                     return {
@@ -261,6 +262,34 @@ def test_unknown_vector_space_does_not_start_neighbor_query(harness):
         ).status_code
         == 422
     )
+    assert not state["sent"]
+
+
+def test_map_uses_stored_vectors_and_preserves_each_source(harness):
+    client, state = harness
+    other = copy.deepcopy(ROW)
+    other.update(source_version_id="separate-source", conversation_digest="separate-index",
+                 _additional={"id": VERSION, "distance": 0.125, "vectors": {"text_nim": [-0.2, 0.8]}})
+    state["rows"] = [other]
+    response = client.get(f"/api/imported/ai-topics/{OBJECT}/map", params={"vector_name": "text_nim"})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["projection"]["input_dimensions"] == 2
+    assert len(data["points"]) == 2
+    assert data["points"][1]["item"]["locator"]["source_version_id"] == "separate-source"
+    assert "vector" not in data["points"][1]["item"]
+    assert "vectors { text_nim }" in state["sent"][0][1]["query"]
+    state["rows"][0]["_additional"]["vectors"]["text_nim"] = [1, 2, 3]
+    assert client.get(f"/api/imported/ai-topics/{OBJECT}/map", params={"vector_name": "text_nim"}).status_code == 503
+
+
+def test_map_rejects_multivectors_and_changed_anchor_before_neighborhood_read(harness):
+    client, state = harness
+    state["object"]["vectors"]["text_nim"] = [[1, 2], [3, 4]]
+    assert client.get(f"/api/imported/ai-topics/{OBJECT}/map", params={"vector_name": "text_nim"}).status_code == 422
+    assert not state["sent"]
+    state["object"]["vectors"]["text_nim"] = [1, 2]
+    assert client.get(f"/api/imported/ai-topics/{OBJECT}/map", params={"vector_name": "text_nim", "source_version_id": "changed"}).status_code == 503
     assert not state["sent"]
 
 

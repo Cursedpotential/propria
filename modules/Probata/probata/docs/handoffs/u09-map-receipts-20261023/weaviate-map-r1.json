@@ -1,0 +1,281 @@
+{
+  "passed": true,
+  "collection": "WbU09VectorInspect20261023R1",
+  "schema_added": [
+    "text",
+    "record_kind",
+    "service",
+    "conversation_id",
+    "conversation_title",
+    "source_key",
+    "source_sha256",
+    "source_version_id",
+    "matter_id",
+    "conversation_digest",
+    "topics",
+    "first_turn",
+    "last_turn",
+    "chunk_index"
+  ],
+  "retained_object_count": 5,
+  "inspected": {
+    "collection": "WbU09VectorInspect20261023R1",
+    "object_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+    "properties": {
+      "chunk_index": 0,
+      "conversation_digest": "synthetic-index-generation-1",
+      "conversation_id": "native:source",
+      "conversation_title": "Synthetic source",
+      "first_turn": 0,
+      "last_turn": 1,
+      "matter_id": "11111111-1111-4111-8111-111111111111",
+      "record_kind": "ai_chat_chunk",
+      "service": "chatgpt",
+      "source_key": "b2://synthetic/source.json",
+      "source_version_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+      "text": "Synthetic source retained conversation",
+      "topics": [
+        "synthetic"
+      ]
+    },
+    "vectors": {
+      "text_fixture": [
+        1,
+        0
+      ]
+    },
+    "item": {
+      "object_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+      "title": "Synthetic source",
+      "body": "Synthetic source retained conversation",
+      "service": "chatgpt",
+      "topics": [
+        "synthetic"
+      ],
+      "score": 0.0,
+      "source_version_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+      "source_uri": "b2://synthetic/source.json",
+      "locator": {
+        "contract": "ai-topic-source/v1",
+        "source_version_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+        "source_uri": "b2://synthetic/source.json",
+        "source_sha256": null,
+        "conversation_id": "native:source",
+        "index_conversation_digest": "synthetic-index-generation-1",
+        "first_turn": 0,
+        "last_turn": 1,
+        "precision": "indexed_turn_range",
+        "master_generation": null,
+        "branch_id": null,
+        "exact_match_turn": null,
+        "origin": "ai",
+        "promotion_policy": "forbidden"
+      },
+      "open_unavailable_reason": null
+    },
+    "origin": "ai",
+    "promotion_policy": "forbidden"
+  },
+  "neighbors": {
+    "collection": "WbU09VectorInspect20261023R1",
+    "object_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+    "vector_name": "text_fixture",
+    "items": [
+      {
+        "object_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+        "title": "Synthetic neighbor",
+        "body": "Synthetic neighbor retained conversation",
+        "service": "chatgpt",
+        "topics": [
+          "synthetic"
+        ],
+        "score": 0.0,
+        "source_version_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+        "source_uri": "b2://synthetic/neighbor.json",
+        "locator": {
+          "contract": "ai-topic-source/v1",
+          "source_version_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+          "source_uri": "b2://synthetic/neighbor.json",
+          "source_sha256": null,
+          "conversation_id": "native:neighbor",
+          "index_conversation_digest": "synthetic-index-generation-1",
+          "first_turn": 0,
+          "last_turn": 1,
+          "precision": "indexed_turn_range",
+          "master_generation": null,
+          "branch_id": null,
+          "exact_match_turn": null,
+          "origin": "ai",
+          "promotion_policy": "forbidden"
+        },
+        "open_unavailable_reason": null,
+        "distance": 0.0013821721
+      },
+      {
+        "object_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+        "title": "Synthetic other",
+        "body": "Synthetic other retained conversation",
+        "service": "chatgpt",
+        "topics": [
+          "synthetic"
+        ],
+        "score": 0.0,
+        "source_version_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+        "source_uri": "b2://synthetic/other.json",
+        "locator": {
+          "contract": "ai-topic-source/v1",
+          "source_version_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+          "source_uri": "b2://synthetic/other.json",
+          "source_sha256": null,
+          "conversation_id": "native:other",
+          "index_conversation_digest": "synthetic-index-generation-1",
+          "first_turn": 0,
+          "last_turn": 1,
+          "precision": "indexed_turn_range",
+          "master_generation": null,
+          "branch_id": null,
+          "exact_match_turn": null,
+          "origin": "ai",
+          "promotion_policy": "forbidden"
+        },
+        "open_unavailable_reason": null,
+        "distance": 1
+      }
+    ],
+    "origin": "ai",
+    "promotion_policy": "forbidden"
+  },
+  "map": {
+    "contract": "ai-vector-map/v1",
+    "collection": "WbU09VectorInspect20261023R1",
+    "anchor_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+    "vector_name": "text_fixture",
+    "projection": {
+      "method": "centered-pca-svd-2d/v1",
+      "input_dimensions": 2,
+      "point_count": 3,
+      "explained_variance": [
+        1.0,
+        2.0624131687926296e-32
+      ]
+    },
+    "points": [
+      {
+        "object_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+        "x": 0.4576923076923077,
+        "y": -1.0476031145517225e-16,
+        "item": {
+          "object_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+          "title": "Synthetic source",
+          "body": "Synthetic source retained conversation",
+          "service": "chatgpt",
+          "topics": [
+            "synthetic"
+          ],
+          "score": 0.0,
+          "source_version_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+          "source_uri": "b2://synthetic/source.json",
+          "locator": {
+            "contract": "ai-topic-source/v1",
+            "source_version_id": "1c2c7f98-9eb5-54f3-90ea-f3e7fd52e0c2",
+            "source_uri": "b2://synthetic/source.json",
+            "source_sha256": null,
+            "conversation_id": "native:source",
+            "index_conversation_digest": "synthetic-index-generation-1",
+            "first_turn": 0,
+            "last_turn": 1,
+            "precision": "indexed_turn_range",
+            "master_generation": null,
+            "branch_id": null,
+            "exact_match_turn": null,
+            "origin": "ai",
+            "promotion_policy": "forbidden"
+          },
+          "open_unavailable_reason": null
+        }
+      },
+      {
+        "object_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+        "x": 0.3923076923076923,
+        "y": -6.369914137128465e-17,
+        "item": {
+          "object_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+          "title": "Synthetic neighbor",
+          "body": "Synthetic neighbor retained conversation",
+          "service": "chatgpt",
+          "topics": [
+            "synthetic"
+          ],
+          "score": 0.0,
+          "source_version_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+          "source_uri": "b2://synthetic/neighbor.json",
+          "locator": {
+            "contract": "ai-topic-source/v1",
+            "source_version_id": "8945a02e-6613-5e1a-ae8d-3fa54b09c181",
+            "source_uri": "b2://synthetic/neighbor.json",
+            "source_sha256": null,
+            "conversation_id": "native:neighbor",
+            "index_conversation_digest": "synthetic-index-generation-1",
+            "first_turn": 0,
+            "last_turn": 1,
+            "precision": "indexed_turn_range",
+            "master_generation": null,
+            "branch_id": null,
+            "exact_match_turn": null,
+            "origin": "ai",
+            "promotion_policy": "forbidden"
+          },
+          "open_unavailable_reason": null,
+          "distance": 0.0013821721
+        }
+      },
+      {
+        "object_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+        "x": -0.85,
+        "y": -8.580900218568566e-17,
+        "item": {
+          "object_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+          "title": "Synthetic other",
+          "body": "Synthetic other retained conversation",
+          "service": "chatgpt",
+          "topics": [
+            "synthetic"
+          ],
+          "score": 0.0,
+          "source_version_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+          "source_uri": "b2://synthetic/other.json",
+          "locator": {
+            "contract": "ai-topic-source/v1",
+            "source_version_id": "4d52c491-ddf3-56e1-aaa4-9734f1fb9c72",
+            "source_uri": "b2://synthetic/other.json",
+            "source_sha256": null,
+            "conversation_id": "native:other",
+            "index_conversation_digest": "synthetic-index-generation-1",
+            "first_turn": 0,
+            "last_turn": 1,
+            "precision": "indexed_turn_range",
+            "master_generation": null,
+            "branch_id": null,
+            "exact_match_turn": null,
+            "origin": "ai",
+            "promotion_policy": "forbidden"
+          },
+          "open_unavailable_reason": null,
+          "distance": 1
+        }
+      }
+    ],
+    "origin": "ai",
+    "promotion_policy": "forbidden"
+  },
+  "rejected": [
+    "foreign",
+    "human",
+    "changed-source"
+  ],
+  "limits": [
+    "Five synthetic objects and fixed2D vectors; no semantic quality claim",
+    "Actual Weaviate1.38 reads through BFF domain methods; no HTTP deployment claim",
+    "No PG, provider, source consolidation, delete or quarantine operation"
+  ]
+}
