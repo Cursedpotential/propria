@@ -43,6 +43,8 @@ type Batch struct {
 	Index        int                    `json:"index"`
 	Messages     []entities.MessageView `json:"messages"`
 	Participants []Participant          `json:"participants"`
+	// Retained selects strict native grounding in worker memory, never PG staging.
+	Retained bool `json:"-"`
 }
 
 // Batches splits messages (in ordinal order) into bounded windows.
@@ -93,6 +95,7 @@ type MentionOut struct {
 
 // EventOut is one event worth putting on a timeline.
 type EventOut struct {
+	SupportQuote  *string  `json:"support_quote,omitempty"`
 	Title         string   `json:"title"`
 	Description   string   `json:"description"`
 	Message       string   `json:"message"`
@@ -200,10 +203,33 @@ func Decode(content string, batch Batch) (Response, error) {
 	if err := checkEntities("organizations", response.Organizations, false); err != nil {
 		return Response{}, err
 	}
+	if batch.Retained {
+		if err := validateRetainedKeys(raw); err != nil {
+			return Response{}, err
+		}
+		if len(response.People)+len(response.Places)+len(response.Organizations) > 200 || len(response.Events) > 200 {
+			return Response{}, errors.New("retained reply exceeds candidate bounds")
+		}
+		mentions := 0
+		for _, list := range [][]EntityOut{response.People, response.Places, response.Organizations} {
+			for _, item := range list {
+				mentions += len(item.Mentions)
+				if len(item.Mentions) > 100 || len(item.Aliases) > 25 {
+					return Response{}, errors.New("retained reply exceeds mention or alias bounds")
+				}
+			}
+		}
+		if mentions > 200 {
+			return Response{}, errors.New("retained reply exceeds total mention bounds")
+		}
+	}
 	if response.Events == nil {
 		return Response{}, errors.New("events must be an array")
 	}
 	for i, event := range response.Events {
+		if batch.Retained && (event.SupportQuote == nil || strings.TrimSpace(*event.SupportQuote) == "") {
+			return Response{}, fmt.Errorf("events[%d] requires support_quote", i)
+		}
 		if strings.TrimSpace(event.Title) == "" || len([]rune(event.Title)) > events.MaxTitleRunes {
 			return Response{}, fmt.Errorf("events[%d].title must be 1-200 characters", i)
 		}
@@ -227,6 +253,9 @@ func messageLabel(i int) string { return fmt.Sprintf("m%d", i+1) }
 
 // Prompt renders the chat messages for one batch.
 func Prompt(batch Batch) []Message {
+	if batch.Retained {
+		return retainedPrompt(batch)
+	}
 	var builder strings.Builder
 	builder.WriteString("Participants:\n")
 	for _, participant := range batch.Participants {
@@ -278,12 +307,14 @@ func Prompt(batch Batch) []Message {
 
 // BatchOutcome is one batch's grounded result.
 type BatchOutcome struct {
-	Index    int                 `json:"index"`
-	Entities []entities.Proposal `json:"entities"`
-	Events   []events.Proposal   `json:"events"`
-	Invalid  bool                `json:"invalid"`
-	Reason   string              `json:"reason,omitempty"`
-	Attempts int                 `json:"attempts"`
+	// retainedDates preserves model-stated calendar precision for worker-local AI output.
+	retainedDates []*string
+	Index         int                 `json:"index"`
+	Entities      []entities.Proposal `json:"entities"`
+	Events        []events.Proposal   `json:"events"`
+	Invalid       bool                `json:"invalid"`
+	Reason        string              `json:"reason,omitempty"`
+	Attempts      int                 `json:"attempts"`
 	// RetryReasons are the validation errors of attempts that were retried.
 	RetryReasons []string `json:"retry_reasons,omitempty"`
 	// Modes are the thinking modes of each attempt, in order ("off", "on").
@@ -333,6 +364,9 @@ func junkReply(content string) bool {
 // owner decision 2026-09-26, option B). A reply that fails twice yields an
 // Invalid outcome and no proposals: output that failed validation is never
 // written. Byline: Claude Code · Opus 5.5 · 2026-09-26
+// Inputs: bounded worker-memory batch and configured provider. Outputs: proposals
+// or invalid/error outcome. Effects: provider calls only; no persistence. Choose
+// Retained only through ExtractRetainedWindow, which preserves native support.
 func ExtractBatch(ctx context.Context, completer Completer, modelID string, batch Batch, scope entities.RunScope) (BatchOutcome, error) {
 	outcome := BatchOutcome{Index: batch.Index}
 	if len(batch.Messages) > 0 {
@@ -353,6 +387,8 @@ func ExtractBatch(ctx context.Context, completer Completer, modelID string, batc
 		content := completion.Content
 		schemaFailure := false
 		switch {
+		case batch.Retained && len(content) > 1024*1024:
+			failure = fmt.Errorf("retained model reply exceeds byte budget")
 		case strings.TrimSpace(content) == "":
 			failure = fmt.Errorf("empty reply (thinking %s)", thinkingLabel(mode))
 		case junkReply(content):
@@ -416,6 +452,12 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 	}
 	appearsInBatch := func(text string) bool {
 		for _, message := range batch.Messages {
+			if batch.Retained {
+				if _, ok := exactOccurrence(message.Body, text); ok {
+					return true
+				}
+				continue
+			}
 			if _, ok := entities.FindTextOccurrence(message.Body, text); ok {
 				return true
 			}
@@ -423,6 +465,10 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 		return false
 	}
 	convert := func(item EntityOut, registryType entities.RegistryType) (entities.Proposal, bool) {
+		if batch.Retained && !retainedEntitySupported(item, byLabel) {
+			outcome.Ungrounded++
+			return entities.Proposal{}, false
+		}
 		proposal := entities.Proposal{
 			Name: strings.TrimSpace(item.Name), RegistryType: registryType, DetectedBy: entities.DetectedAuto,
 			Extractors: []string{extractor}, Confidence: 0.7, GenerationID: scope.GenerationID,
@@ -436,6 +482,9 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 				continue
 			}
 			span, found := entities.FindTextOccurrence(message.Body, mention.Text)
+			if batch.Retained {
+				span, found = exactOccurrence(message.Body, mention.Text)
+			}
 			if !found {
 				outcome.Ungrounded++
 				continue
@@ -517,6 +566,15 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 			outcome.Ungrounded++
 			continue
 		}
+		var supportSpan entities.Span
+		if batch.Retained {
+			var grounded bool
+			supportSpan, grounded = retainedEventSupported(item, message.Body)
+			if !grounded {
+				outcome.Ungrounded++
+				continue
+			}
+		}
 		proposal := events.Proposal{
 			Title: relabel(item.Title, participantByLabel), Description: relabel(item.Description, participantByLabel), EventType: item.Type,
 			DetectedBy: entities.DetectedAuto, Extractors: []string{extractor}, Confidence: 0.6,
@@ -529,9 +587,14 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 		if item.When != nil {
 			proposal.WhenStated = strings.TrimSpace(*item.When)
 		}
+		if batch.Retained {
+			proposal.SourceRecords[0].Start = &supportSpan.Start
+			proposal.SourceRecords[0].End = &supportSpan.End
+			proposal.SourceRecords[0].Snippet = *item.SupportQuote
+		}
 		if at, precision, ok := statedTime(item.Date); ok {
 			proposal.OccurredAt, proposal.TemporalPrecision, proposal.TemporalConfidence = &at, precision, 0.8
-		} else if message.OccurredAt != nil {
+		} else if message.OccurredAt != nil && !batch.Retained {
 			// No stated calendar date: the event is dated by the message that
 			// discusses it, and marked uncertain so the owner sees it.
 			value := *message.OccurredAt
@@ -551,6 +614,9 @@ func groundWith(outcome *BatchOutcome, response Response, batch Batch, extractor
 		}
 		proposal.Normalize()
 		outcome.Events = append(outcome.Events, proposal)
+		if batch.Retained {
+			outcome.retainedDates = append(outcome.retainedDates, item.Date)
+		}
 	}
 	sort.SliceStable(outcome.Entities, func(i, j int) bool { return outcome.Entities[i].Name < outcome.Entities[j].Name })
 }
