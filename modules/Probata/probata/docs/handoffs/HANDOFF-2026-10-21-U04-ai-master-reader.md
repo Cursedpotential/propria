@@ -246,3 +246,5 @@ Final isolated VPS gates: lint zero errors/25 existing warnings; TypeScript/Vite
 Production master/asset transport, U09 projection integration, U10 saved mark integration, U03 generation-history/undo publication, parent-coordinated assembly/deployment and representative live acceptance remain open. The verified U03 recomposition relay b3e29996d/cf3c5c8fd is a dependency, not a claim of reader history integration. No production/canonical write, paid processing, push/merge/deployment, desktop browser, deletion or host lifecycle action occurred. Docstore related retrieval returned HTTP 502 twice; local receipt delivery is distinct from governed hosted readback/indexing.
 
 Byline: Codex · GPT-6 · 2026-10-23.
+
+Source commit: 758b19e53ecbea80fbe891935e2a25f7e617da8c. Governed docstore_handoff_write returned "Native Docstore unavailable: HTTPStatusError"; no record ID/readback or indexing confirmation. Exact submitted body and failure are preserved in increment-6/DOCSTORE-DELIVERY.json.
