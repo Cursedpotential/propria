@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "width": 390,
+      "independentKeyboardChoices": true,
+      "crossPageMarks": true,
+      "aiRefusalIsolated": true,
+      "lostResponseRetry": true,
+      "exactSourceReturn": true,
+      "scalarZeroFalseNullEmptyClear": true,
+      "noteLeaveClearAndMarkNoteOnly": true,
+      "invalidNumberBlocked": true,
+      "frozenExclusion": true,
+      "reopenUnknownRecovery": true,
+      "crossPageMetadata": true,
+      "filterDoesNotNarrowSave": true,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "width": 1440,
+      "independentKeyboardChoices": true,
+      "crossPageMarks": true,
+      "aiRefusalIsolated": true,
+      "lostResponseRetry": true,
+      "exactSourceReturn": true,
+      "scalarZeroFalseNullEmptyClear": true,
+      "noteLeaveClearAndMarkNoteOnly": true,
+      "invalidNumberBlocked": true,
+      "frozenExclusion": true,
+      "reopenUnknownRecovery": true,
+      "crossPageMetadata": true,
+      "filterDoesNotNarrowSave": true,
+      "overflow": false,
+      "accessibility": {
+        "violations": [],
+        "incomplete": []
+      }
+    }
+  ]
+}
