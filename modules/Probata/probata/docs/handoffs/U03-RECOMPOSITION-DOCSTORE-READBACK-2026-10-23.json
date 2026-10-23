@@ -1,0 +1,13 @@
+{
+  "document_id": "document:532xcay69gvlmabh0f1t",
+  "status_at_successful_read": "active",
+  "observed_at": "2026-10-23 22:36:04",
+  "source_path": "handoff://u03-reversible-split-and-forward-undo-—-2026-10-23/01a16ae8-337a-7ab2-8d27-ded4320462b3",
+  "write_verified_readback": true,
+  "independent_readback": true,
+  "independent_readback_method": "docstore_get(record_id); complete body returned and inspected",
+  "automated_body_comparison_completed": false,
+  "subsequent_read_error": "Docstore API error (HTTP 500)",
+  "indexing_triggered": false,
+  "implementation_commit": "b3e29996d961b8f4939d1fd3e0e4f8b200afd56b"
+}
