@@ -1,0 +1,28 @@
+                 current_database                  |                                                          version                                                           
+---------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------
+ backend_package_review_u10_20261024_reader_final3 | PostgreSQL 18.1 (Debian 18.1-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+(1 row)
+
+                  id                  | review_state |          summary          | confidence |                          content_sha256                          | graph_promotion  | empty_quote_column | empty_quote_json |                    original_item                     |              supersedes              
+--------------------------------------+--------------+---------------------------+------------+------------------------------------------------------------------+------------------+--------------------+------------------+------------------------------------------------------+--------------------------------------
+ 27013699-80a9-57d6-b8b7-660c5a01005c | superseded   | Source assertion          |        0.5 | f221d59f4b298b681b9671375eafc3089e5e54062f3d875fb4079ba3bc10b930 | held             | t                  | t                |                                                      | 
+ 73046235-edb2-5754-96dd-47d0dc73a4e3 | superseded   | Owner corrected assertion |        0.5 | 38441e3f30cab3af88b616bdc5b15e4a07dcf77f39ba2d55e530ec6e9da805d9 | held             | t                  | t                | candidate_event:27013699-80a9-57d6-b8b7-660c5a01005c | 27013699-80a9-57d6-b8b7-660c5a01005c
+ 55d0bfe1-7d7a-5bab-a745-917732721fd7 | approved     | Owner corrected assertion |        0.8 | ce663f31e20572820239df205ffdfd15b9b87929a087bef7aecb5bec273e1f0c | approved_context | t                  | t                | candidate_event:27013699-80a9-57d6-b8b7-660c5a01005c | 73046235-edb2-5754-96dd-47d0dc73a4e3
+(3 rows)
+
+          source_version_id           | correction_count | last_revision 
+--------------------------------------+------------------+---------------
+ 11111111-1111-4111-8111-111111111111 |                4 |             4
+ 66666666-6666-4666-8666-666666666666 |                4 |             4
+(2 rows)
+
+ decision_count 
+----------------
+              1
+(1 row)
+
+                  id                  |                                                                                                          stats                                                                                                          |  status   
+--------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------
+ 88888888-8888-4888-8888-888888888888 | {"preview_handle": "", "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "source_raw_table": "context.source_version", "source_version_id": "66666666-6666-4666-8666-666666666666"} | completed
+(1 row)
+

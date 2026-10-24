@@ -122,6 +122,12 @@ source_package_review.sql is unchanged; no new migration is needed.
 
 ## Remaining integration gates
 
+Update: the bounded candidate-list/reopen code gate below is now repaired by
+`efcdc3333405e3a00d64db3a1a0e1e469c1e6013`, with isolated PostgreSQL and separate-process
+reopen proof in [the follow-up handoff](HANDOFF-2026-10-24-U10-native-candidate-reopen.md).
+The original finding remains here as dated evidence. Authenticated application
+and deployment acceptance remain open.
+
 1. Parent/reader owner: verify and repair edited-candidate list/reopen behavior.
    Code inspection shows ListAICandidates passes each replacement directly to
    nativeCandidateReadPage.hydrate, whose quote map is keyed by the original
