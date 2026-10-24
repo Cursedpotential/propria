@@ -1,4 +1,9 @@
 // Byline: Codex · GPT-6 · 2026-10-06
+import type { ReactElement } from "react";
+import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
+import { HumanContextPreview } from "@/components/sbv/human-context-preview";
+import { isHumanPreviewHandle } from "@/lib/human-context";
+import { useFixedCase } from "@/lib/fixed-case-context";
 import { AICandidateReview } from "@/components/review/ai-candidate-review";
 import { ReadWorkspace } from "@/components/read/read-workspace";
 import { importedReadingHref, isProcessingPreview } from "@/components/read/read-location";
@@ -12,8 +17,13 @@ import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
  * Output: the Read workspace; effects: existing child queries and explicit preview actions.
  * Pick as /read and the destination of legacy review/preview redirects.
  */
-export default function ReadPage() {
+export default function ReadPage(): ReactElement {
   const params = useBrowserSearchParams();
+  const { mode } = useFixedCase();
+  const packageHandle = params.get("package")?.trim();
+  if (packageHandle) return isHumanPreviewHandle(packageHandle)
+    ? <ContextPackageWorkspace key={packageHandle} handle={packageHandle} original={<HumanContextPreview handle={packageHandle} mode={mode} />} />
+    : <p role="alert" className="p-4">Whole-package inspection currently supports native human sources. Reopen this source from Sources to use its existing reader.</p>;
   const rawSource = params.get("raw_message_source");
   if (rawSource) {
     const bytes = Number(params.get("bytes"));
