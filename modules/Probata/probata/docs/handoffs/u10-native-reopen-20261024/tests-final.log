@@ -1,5 +1,5 @@
 === RUN   TestNativeCandidateReadHydratesQuoteWithoutChangingStoredDigest
---- PASS: TestNativeCandidateReadHydratesQuoteWithoutChangingStoredDigest (0.01s)
+--- PASS: TestNativeCandidateReadHydratesQuoteWithoutChangingStoredDigest (0.02s)
 === RUN   TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan
 === RUN   TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan/bundle-hash
 === RUN   TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan/bundle-missing
@@ -28,6 +28,8 @@
     --- PASS: TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan/bundle-tamper (0.00s)
     --- PASS: TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan/original-tamper (0.00s)
     --- PASS: TestNativeCandidateReadRefusesChangedHashPinsAndOriginalSpan/bundle-version (0.00s)
+=== RUN   TestListNativeCandidatesReturnsVerifiedAPIProjectionWithoutDatabaseWrites
+--- PASS: TestListNativeCandidatesReturnsVerifiedAPIProjectionWithoutDatabaseWrites (0.00s)
 === RUN   TestNativeCandidateReadReplacementKeepsCurrentEntity
 === RUN   TestNativeCandidateReadReplacementKeepsCurrentEntity/current-digest
 === RUN   TestNativeCandidateReadReplacementKeepsCurrentEntity/current-pin
@@ -58,8 +60,8 @@
 === RUN   TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-bundle-missing
 === RUN   TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-bundle-tampered
 === RUN   TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-original-tampered
---- PASS: TestPackageReviewDurableTransitions (0.36s)
-    --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate (0.29s)
+--- PASS: TestPackageReviewDurableTransitions (0.60s)
+    --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate (0.49s)
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/stale-digest (0.00s)
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/bundle-missing (0.00s)
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/bundle-tampered (0.00s)
@@ -73,5 +75,7 @@
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-self-consistent-support (0.01s)
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-bundle-missing (0.01s)
         --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-bundle-tampered (0.00s)
-        --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-original-tampered (0.00s)
+        --- PASS: TestPackageReviewDurableTransitions/native_canonical_candidate/list-refuses-original-tampered (0.01s)
+=== RUN   TestNativeCandidateHTTPReadReturnsExternalQuoteAndSavedDecisionDigest
+--- PASS: TestNativeCandidateHTTPReadReturnsExternalQuoteAndSavedDecisionDigest (0.00s)
 PASS

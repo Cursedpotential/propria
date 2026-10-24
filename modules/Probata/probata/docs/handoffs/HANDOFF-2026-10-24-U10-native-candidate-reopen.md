@@ -6,6 +6,7 @@ Byline: Codex · GPT-6 · U10 chat 01a15e4c-f1f7-7dc0-af20-175022e08c22.
 
 The native package edit → list/reopen store failure is repaired and verified.
 Implementation: `efcdc3333405e3a00d64db3a1a0e1e469c1e6013`.
+Existing list/HTTP fixture compatibility: `b748ea8f18567c499977301ef6f7f4707c2b05ee`.
 This is a follow-up to the ready store repair
 `af7de04e0b9c32b872c862a49640aefe458d9861`; preserve that commit and its receipts.
 The parent remains sole integration/release owner. No push, merge, deployment,
@@ -50,16 +51,16 @@ Receipts: [u10-native-reopen-20261024](u10-native-reopen-20261024/).
 | Check | Result | Receipt |
 |---|---|---|
 | Unchanged-reader regression | Expected failure reproduced after real edit | tests-before-failed.log |
-| Final focused suite | 5 top-level / 38 including subtests passed, no skips | tests-final.log |
+| Final focused suite | 7 top-level / 40 including subtests passed, no skips | tests-final.log |
 | Separate-process cold reopen | 1 additional test passed, no skips | cold-reopen.log |
 | Exact effective Linux source inputs | 862 matched raw SHA256 values, zero mismatches | source-manifest.json; source-readback.json |
 | Independent PG readback | 3 preserved versions, 4 native corrections, 1 decision; all stored quotes empty | database-readback.txt |
-| Final compile | Exit 0, CGO_ENABLED=0, -mod=vendor, -p=2 | compile-final3.log; commands.json |
+| Final compile | Exit 0, CGO_ENABLED=0, -mod=vendor, -p=2 | compile-final5.log; commands.json |
 | Isolation | Network none; no published ports | isolation-final.txt |
 
-Total: six top-level tests / 39 including subtests across the two final processes.
+Total: eight top-level tests / 41 including subtests across the two final processes.
 The binary SHA256 is
-`88aa5f4d8e31d26ca184141de085802d5c3518700805b3928b07b28f70d8ac6c`.
+`d4e9a1574297082e4d2a47fab0903fe4eb4b93e7e537b9c2c1994eae2da8a5bf`.
 No race test, full engine suite or authenticated browser journey was run.
 
 The PostgreSQL test performs edit → list with a fresh store/pool → one-row pages →
@@ -81,6 +82,12 @@ versions legitimately share one extraction run, so an unordered join must not
 assume its first row is the original. An early entity fixture used `organization`
 instead of the existing registry type `org`; it was corrected without changing
 the production validator. Earlier failed outputs remain retained separately.
+The final test audit also included the existing list and HTTP route tests. Their
+synthetic row adapters now accept the exact read CTE and supply its empty anchor
+columns for original rows. Both pass; the HTTP test uses a synthetic token and
+stubbed source admission, so it is not deployed/authenticated product acceptance.
+The earlier HTTP fixture refusal and the preceding narrower passing run are
+retained separately. Product code did not change during these fixture updates.
 
 U01 dependency remains `c1d778a35db9b2e26fcc72e485fa7feaf89fd398`. The tested
 effective store file is that exact commit's ai_content_review_store.go with only
@@ -105,8 +112,8 @@ New evidence lives in reopen-receipts; reader-overlay.json and combined-reader
 retain the exact tested composition. Prior store receipts remain intact.
 
 Isolated PostgreSQL container: `u10-pg-native-edit-20261024`.
-Passing database: `backend_package_review_u10_20261024_reader_final3`.
-Earlier reader_before, reader_final and reader_final2 databases remain retained.
+Passing database: `backend_package_review_u10_20261024_reader_final5`.
+Earlier reader_before and reader_final through reader_final4 databases remain retained.
 External synthetic originals/prepared/bundles remain under `/u10/retained`.
 No files, containers or databases were deleted.
 

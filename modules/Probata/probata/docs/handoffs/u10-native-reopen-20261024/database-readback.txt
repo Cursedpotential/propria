@@ -1,13 +1,13 @@
                  current_database                  |                                                          version                                                           
 ---------------------------------------------------+----------------------------------------------------------------------------------------------------------------------------
- backend_package_review_u10_20261024_reader_final3 | PostgreSQL 18.1 (Debian 18.1-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+ backend_package_review_u10_20261024_reader_final5 | PostgreSQL 18.1 (Debian 18.1-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
 (1 row)
 
                   id                  | review_state |          summary          | confidence |                          content_sha256                          | graph_promotion  | empty_quote_column | empty_quote_json |                    original_item                     |              supersedes              
 --------------------------------------+--------------+---------------------------+------------+------------------------------------------------------------------+------------------+--------------------+------------------+------------------------------------------------------+--------------------------------------
- 27013699-80a9-57d6-b8b7-660c5a01005c | superseded   | Source assertion          |        0.5 | f221d59f4b298b681b9671375eafc3089e5e54062f3d875fb4079ba3bc10b930 | held             | t                  | t                |                                                      | 
- 73046235-edb2-5754-96dd-47d0dc73a4e3 | superseded   | Owner corrected assertion |        0.5 | 38441e3f30cab3af88b616bdc5b15e4a07dcf77f39ba2d55e530ec6e9da805d9 | held             | t                  | t                | candidate_event:27013699-80a9-57d6-b8b7-660c5a01005c | 27013699-80a9-57d6-b8b7-660c5a01005c
- 55d0bfe1-7d7a-5bab-a745-917732721fd7 | approved     | Owner corrected assertion |        0.8 | ce663f31e20572820239df205ffdfd15b9b87929a087bef7aecb5bec273e1f0c | approved_context | t                  | t                | candidate_event:27013699-80a9-57d6-b8b7-660c5a01005c | 73046235-edb2-5754-96dd-47d0dc73a4e3
+ 653dfccb-246c-54ab-9906-c282cb7ec510 | superseded   | Source assertion          |        0.5 | 8efa7f2b8b3c45029da17294c6f209bae24f09b8d9bb4921360725e1c7e4b66d | held             | t                  | t                |                                                      | 
+ 8846ee87-0f15-5861-871e-6c8c79276f11 | superseded   | Owner corrected assertion |        0.5 | f65732ad3b42f6ae342621cda427d8fc06880fe37d29d99cca705b08ce5a0b49 | held             | t                  | t                | candidate_event:653dfccb-246c-54ab-9906-c282cb7ec510 | 653dfccb-246c-54ab-9906-c282cb7ec510
+ 831eec54-8cef-5f68-ba67-0fbd1a2562a0 | approved     | Owner corrected assertion |        0.8 | d46cfd4c0cb86adbd42e5900d145472da4ffc6f3330efb661ce5c67b8c6f48e5 | approved_context | t                  | t                | candidate_event:653dfccb-246c-54ab-9906-c282cb7ec510 | 8846ee87-0f15-5861-871e-6c8c79276f11
 (3 rows)
 
           source_version_id           | correction_count | last_revision 

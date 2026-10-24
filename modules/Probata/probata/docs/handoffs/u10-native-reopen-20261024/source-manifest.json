@@ -2256,14 +2256,14 @@
     {
       "path": "postgres/ai_candidate_read_evidence_test.go",
       "overlay": false,
-      "sha256": "bc587c298fe85f3dda1cce1c8b1a956c554072fb040c0fcc255d7a378c2148fd",
-      "lf_sha256": "bc587c298fe85f3dda1cce1c8b1a956c554072fb040c0fcc255d7a378c2148fd"
+      "sha256": "b1d3667822bb32b251b1e33b55db69144b95de929ce8b8dc8b790d522d856dc0",
+      "lf_sha256": "b1d3667822bb32b251b1e33b55db69144b95de929ce8b8dc8b790d522d856dc0"
     },
     {
       "path": "postgres/ai_candidate_read_http_test.go",
       "overlay": false,
-      "sha256": "fb5cbbfaecf2b834709debc607a8eb881f1bc7283131ae1e9e2e958208f1c5a5",
-      "lf_sha256": "fb5cbbfaecf2b834709debc607a8eb881f1bc7283131ae1e9e2e958208f1c5a5"
+      "sha256": "2af4eebd0a9aaf56dd2938dd801b5e72e15f42932a02d7358d54f720ea6ab415",
+      "lf_sha256": "2af4eebd0a9aaf56dd2938dd801b5e72e15f42932a02d7358d54f720ea6ab415"
     },
     {
       "path": "postgres/ai_candidate_replacement_read_test.go",
