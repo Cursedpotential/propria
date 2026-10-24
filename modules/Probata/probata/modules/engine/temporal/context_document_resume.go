@@ -10,7 +10,6 @@ import (
 	"reflect"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
-	"github.com/Cursedpotential/probata/engine/stagegraph"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
 	"go.temporal.io/sdk/client"
@@ -94,7 +93,10 @@ func (s *ContextStarter) ResumeDocument(ctx context.Context, actor, workflowID, 
 // Effects: none; use for legacy runs too, without trusting client-provided files or synthesizing receipts.
 func documentResumeFromHistory(workflowID, runID string, prior proffer.ContextSummary, events []*historypb.HistoryEvent) (proffer.DocumentContextResumeInput, error) {
 	in := proffer.DocumentContextResumeInput{ParentWorkflowID: workflowID, ParentRunID: runID, Prior: prior}
-	stages := []string{"retained", "decoded", "prepared", "embedded", "published", "verified"}
+	stages, descriptors, err := proffer.DocumentContextPipeline(prior.PipelineRecipe)
+	if err != nil {
+		return in, err
+	}
 	want := -1
 	for i, stage := range stages {
 		if prior.Reason == "document_"+stage+"_failed" {
@@ -125,7 +127,7 @@ func documentResumeFromHistory(workflowID, runID string, prior proffer.ContextSu
 		}
 		if scheduled := event.GetActivityTaskScheduledEventAttributes(); scheduled != nil {
 			index := -1
-			for i, descriptor := range stagegraph.DocumentContextStages {
+			for i, descriptor := range descriptors {
 				if scheduled.GetActivityType().GetName() == string(descriptor.ID) {
 					index = i
 				}
@@ -140,7 +142,7 @@ func documentResumeFromHistory(workflowID, runID string, prior proffer.ContextSu
 			if err := dc.FromPayloads(scheduled.Input, &request); err != nil {
 				return in, err
 			}
-			if request.WorkflowID != workflowID || request.TemporalRunID != runID || request.TemporalActivityID != string(stagegraph.DocumentContextStages[index].ID) {
+			if request.WorkflowID != workflowID || request.TemporalRunID != runID || request.TemporalActivityID != string(descriptors[index].ID) {
 				return in, errors.New("document Activity execution pins differ")
 			}
 			if in.Request.RequestID == "" {
@@ -148,18 +150,25 @@ func documentResumeFromHistory(workflowID, runID string, prior proffer.ContextSu
 			}
 			expected := in.Request
 			expected.WorkflowID, expected.TemporalRunID, expected.TemporalActivityID = request.WorkflowID, request.TemporalRunID, request.TemporalActivityID
-			for i, receipt := range in.Completed {
-				switch i {
-				case 0:
+			for _, receipt := range in.Completed {
+				switch receipt.Stage {
+				case "retained":
 					expected.RetainedRef = receipt.BundleRef
-				case 1:
+					if expected.PipelineRecipe != "" {
+						expected.GenerationRef, expected.ChunkerID = receipt.GenerationRef, receipt.ChunkerID
+					}
+				case "decoded":
 					expected.DecodedRef = receipt.BundleRef
-				case 2:
+				case "prepared":
 					expected.PreparedRef = receipt.BundleRef
-				case 3:
+				case "embedded":
 					expected.EmbeddingsRef = receipt.BundleRef
-				case 4:
+				case "published":
 					expected.PublicationRef = receipt.BundleRef
+				case "scan_tag":
+					expected.ScanTagRef = receipt.BundleRef
+				case "split":
+					expected.SplitRef = receipt.BundleRef
 				}
 			}
 			if !reflect.DeepEqual(request, expected) {

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
-	"github.com/Cursedpotential/probata/engine/stagegraph"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
@@ -19,14 +18,27 @@ import (
 // resumeHistoryFixture records real Temporal protobuf contracts for an interrupted document graph.
 // Inputs: missing stage. Outputs: original request, terminal result and history. Effects: none; synthetic only.
 func resumeHistoryFixture(t *testing.T, missing int) (proffer.DocumentContextRequest, proffer.ContextSummary, []*historypb.HistoryEvent) {
+	return resumeHistoryRecipeFixture(t, missing, "")
+}
+
+// resumeHistoryRecipeFixture records one exact legacy or v2 stage graph for recovery tests.
+// Inputs: missing stage and recipe. Outputs: synthetic recorded inputs/results. Effects: none.
+func resumeHistoryRecipeFixture(t *testing.T, missing int, recipe string) (proffer.DocumentContextRequest, proffer.ContextSummary, []*historypb.HistoryEvent) {
 	t.Helper()
 	r := proffer.DocumentContextRequest{ContractVersion: proffer.DocumentContextContract, RequestID: "context-source:original", WorkflowID: "context-source:original", TemporalRunID: "run-original", SourceRef: "b2://fixture/story", SourceVersionID: "version-original", ProviderVersionID: "native-version", SourceKind: "narrative", SourceFormat: "markdown", Attribution: "owner_account", Title: "Story", ContextResourceBounds: proffer.ContextResourceBounds{MaxSourceBytes: 32 << 20, MaxRecords: 1024, MaxTextBytes: 2 << 20, MaxChunks: 256, MaxModelCalls: 8}}
-	stages := []string{"retained", "decoded", "prepared", "embedded", "published", "verified"}
+	stages, descriptors, err := proffer.DocumentContextPipeline(recipe)
+	if err != nil {
+		t.Fatal(err)
+	}
 	summary := proffer.ContextSummary{ActorSubjectUID: "owner", SourceVersionRef: r.SourceVersionID, ReceiptRef: "registration", Status: "partial", Reason: "document_" + stages[missing] + "_failed", SearchStatus: "verification_pending"}
+	if recipe != "" {
+		r.PipelineRecipe, r.SourceWorkflowID = recipe, r.WorkflowID
+		summary.PipelineRecipe, summary.SourceWorkflowID = recipe, r.WorkflowID
+	}
 	base := r
 	var events []*historypb.HistoryEvent
 	for i := 0; i <= missing; i++ {
-		r.TemporalActivityID = string(stagegraph.DocumentContextStages[i].ID)
+		r.TemporalActivityID = string(descriptors[i].ID)
 		payloads, err := converter.GetDefaultDataConverter().ToPayloads(r)
 		if err != nil {
 			t.Fatal(err)
@@ -37,25 +49,57 @@ func resumeHistoryFixture(t *testing.T, missing int) (proffer.DocumentContextReq
 			break
 		}
 		receipt := proffer.DocumentContextReceipt{ContractVersion: proffer.DocumentContextContract, Stage: stages[i], Status: "complete", BundleRef: "file:///fixture/" + stages[i] + ".json", BodyRef: "file:///fixture/body.raw", Records: 1, Chunks: 2, Vectors: 2, Dimensions: 2048, ModelID: "recorded-model", ModelCalls: 1, ChunkerID: "recorded-chonkie", ObjectsWritten: 2, ObjectsVerified: 2}
+		if recipe != "" {
+			receipt.PipelineRecipe, receipt.SourceWorkflowID, receipt.GenerationRef = recipe, r.SourceWorkflowID, "file:///fixture/generation"
+		}
 		payloads, err = converter.GetDefaultDataConverter().ToPayloads(receipt)
 		if err != nil {
 			t.Fatal(err)
 		}
 		events = append(events, &historypb.HistoryEvent{EventId: id + 1, Attributes: &historypb.HistoryEvent_ActivityTaskCompletedEventAttributes{ActivityTaskCompletedEventAttributes: &historypb.ActivityTaskCompletedEventAttributes{ScheduledEventId: id, Result: payloads}}})
-		switch i {
-		case 0:
+		switch stages[i] {
+		case "retained":
 			r.RetainedRef, summary.RetainedRef, summary.BodyRef = receipt.BundleRef, receipt.BundleRef, receipt.BodyRef
-		case 1:
+			if recipe != "" {
+				r.GenerationRef, r.ChunkerID = receipt.GenerationRef, receipt.ChunkerID
+				summary.GenerationRef, summary.ChunkerID = r.GenerationRef, r.ChunkerID
+			}
+		case "decoded":
 			r.DecodedRef, summary.DecodedRef = receipt.BundleRef, receipt.BundleRef
-		case 2:
+		case "prepared":
 			r.PreparedRef, summary.PreparedRef, summary.Chunks = receipt.BundleRef, receipt.BundleRef, receipt.Chunks
-		case 3:
+		case "embedded":
 			r.EmbeddingsRef, summary.EmbeddingsRef = receipt.BundleRef, receipt.BundleRef
-		case 4:
+		case "published":
 			r.PublicationRef, summary.PublicationRef = receipt.BundleRef, receipt.BundleRef
+		case "scan_tag":
+			r.ScanTagRef, summary.ScanTagRef = receipt.BundleRef, receipt.BundleRef
+		case "split":
+			r.SplitRef, summary.SplitRef = receipt.BundleRef, receipt.BundleRef
 		}
 	}
 	return base, summary, events
+}
+
+// TestDocumentV2HistoryPins preserves the eight-stage graph and rejects changed generation requests.
+// Inputs: reference-only recorded v2 history. Outputs: exact original recipe/prefix or error.
+// Effects: none; no inferred upgrade of legacy receipts.
+func TestDocumentV2HistoryPins(t *testing.T) {
+	base, summary, events := resumeHistoryRecipeFixture(t, 7, proffer.DocumentContextV2Recipe)
+	in, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, summary, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Completed) != 7 || in.Request.PipelineRecipe != proffer.DocumentContextV2Recipe || in.Request.SourceWorkflowID != base.WorkflowID || in.Request.GenerationRef != "" || in.Completed[2].Stage != "scan_tag" || in.Completed[3].Stage != "split" {
+		t.Fatalf("lost immutable v2 prefix: %+v", in)
+	}
+	var request proffer.DocumentContextRequest
+	converter.GetDefaultDataConverter().FromPayloads(events[4].GetActivityTaskScheduledEventAttributes().Input, &request)
+	request.GenerationRef = "file:///replacement"
+	events[4].GetActivityTaskScheduledEventAttributes().Input, _ = converter.GetDefaultDataConverter().ToPayloads(request)
+	if _, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, summary, events); err == nil {
+		t.Fatal("changed generation accepted")
+	}
 }
 
 // TestDocumentResumeHistoryPins rejects source replacement, missing receipts and wrong execution pins.
@@ -217,5 +261,38 @@ func TestDocumentResumeStarterDeduplicatesParent(t *testing.T) {
 		if _, err = s.ResumeDocument(context.Background(), "owner", base.WorkflowID, base.TemporalRunID, base.SourceVersionID); err == nil || len(c.starts) != 2 {
 			t.Fatal("uncertain provider/publication repeated")
 		}
+	}
+}
+
+// TestDocumentColdMetadataUsesOriginalStart recovers metadata without guessing a retained generation.
+// Inputs: exact legacy document start and continuation start. Outputs: original provenance, not attempt identity.
+// Effects: fake one-event Temporal reads only.
+func TestDocumentColdMetadataUsesOriginalStart(t *testing.T) {
+	in := proffer.WorkflowInput{ActorSubjectUID: "owner", SourceRef: "b2://fixture/story", DeclaredFormat: "markdown", DocumentTitle: "My account", DocumentAttribution: "owner_account"}
+	payloads, _ := converter.GetDefaultDataConverter().ToPayloads(in)
+	start := &historypb.HistoryEvent{Attributes: &historypb.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &historypb.WorkflowExecutionStartedEventAttributes{WorkflowType: &commonpb.WorkflowType{Name: "ProfferWorkflow"}, Input: payloads}}}
+	c := &documentClient{events: []*historypb.HistoryEvent{start}}
+	s, _ := NewContextStarter(c, "proffer-v1")
+	summary := proffer.ContextSummary{ActorSubjectUID: "owner"}
+	s.populateDocumentMetadata(context.Background(), "context-source:original", "run-original", &summary)
+	if summary.SourceWorkflowID != "context-source:original" || summary.Title != in.DocumentTitle || summary.SourceRef != string(in.SourceRef) || summary.GenerationRef != "" {
+		t.Fatalf("metadata drift: %+v", summary)
+	}
+	base, prior, events := resumeHistoryFixture(t, 5)
+	resume, err := documentResumeFromHistory(base.WorkflowID, base.TemporalRunID, prior, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start.GetWorkflowExecutionStartedEventAttributes().WorkflowType.Name = proffer.DocumentContextResumeWorkflowName
+	start.GetWorkflowExecutionStartedEventAttributes().Input, _ = converter.GetDefaultDataConverter().ToPayloads(resume)
+	summary = proffer.ContextSummary{ActorSubjectUID: "owner"}
+	s.populateDocumentMetadata(context.Background(), "context-source:new-attempt", "new-run", &summary)
+	if summary.SourceWorkflowID != base.WorkflowID || summary.Title != base.Title || summary.GenerationRef != "" {
+		t.Fatalf("attempt replaced source metadata: %+v", summary)
+	}
+	summary = proffer.ContextSummary{ActorSubjectUID: "other"}
+	s.populateDocumentMetadata(context.Background(), "context-source:new-attempt", "new-run", &summary)
+	if summary.SourceRef != "" {
+		t.Fatal("mismatched start actor supplied metadata")
 	}
 }
