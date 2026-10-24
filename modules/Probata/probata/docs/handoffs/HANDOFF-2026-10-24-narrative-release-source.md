@@ -27,7 +27,10 @@ splices. The Python worker adds only the eight document Activities. Existing AI
 registrations remain the live baseline. Two missing exact U09 dependency modules,
 `ai_context.py` and `ai_context_segments.py`, provide named shared helpers through
 stdlib-only imports; their unused dynamic AI paths are not registered or invoked.
-Existing ai_content/chunker semantics are preserved. The producer uses real
+Existing ai_content/chunker semantics are preserved. The upload adapter accepts
+the actual sealed Go handler response without ETag, verifies its bounded bytes
+against the upload locator digest, and rejects conflicting supplied ETags. An
+actual Go handler-to-Python resolver regression covers these contracts. The producer uses real
 Chonkie sentence splitting; no neural-text replacement is introduced.
 
 Workbench Sources and Read use small route/host splices. The BFF preserves the
