@@ -16,6 +16,14 @@ from uuid import uuid4
 from server.analysis.ai_context import ContextInvalid
 
 
+class ProviderOutcomeUnknown(ContextInvalid):
+    """Preserve an observed unknown lease outcome even if its owner finishes later.
+
+    Inputs: journal failure message. Output: typed terminal observation. Effects:
+    none. Callers must propagate it without publishing fallback stage metadata.
+    """
+
+
 class DocumentProviderJournal:
     """Bind provider calls to one exact retained document generation.
 
@@ -95,7 +103,7 @@ class DocumentProviderJournal:
             if intent.get("request") != request or intent.get("kind") != kind:
                 raise ContextInvalid("document provider intent differs")
             if not outcome_path.exists():
-                raise ContextInvalid(
+                raise ProviderOutcomeUnknown(
                     "document provider outcome is unknown; reconcile before another model call"
                 )
             outcome = self._read(outcome_path)
@@ -103,6 +111,10 @@ class DocumentProviderJournal:
                 "owner"
             ) != intent.get("owner"):
                 raise ContextInvalid("document provider outcome lease differs")
+            if outcome.get("status") == "unknown":
+                raise ProviderOutcomeUnknown(
+                    "document provider outcome is failed or unknown; reconciliation is required"
+                )
             if outcome.get("status") != "complete":
                 raise ContextInvalid(
                     "document provider outcome is failed or unknown; reconciliation is required"
@@ -128,7 +140,7 @@ class DocumentProviderJournal:
                 exclusive=True,
             )
         except FileExistsError:
-            raise ContextInvalid(
+            raise ProviderOutcomeUnknown(
                 "another document provider lease exists; read its outcome before retry"
             ) from None
         budget_name = None

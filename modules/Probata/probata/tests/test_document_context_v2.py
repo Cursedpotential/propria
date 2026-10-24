@@ -389,3 +389,54 @@ def test_unknown_scan_never_publishes_a_false_unavailable_aggregate(request_para
         with pytest.raises(context.ContextInvalid, match="in-flight or unknown"):
             advance(params, "scan_tag", segmenter=tagger)
     assert len(calls) == 1 and not context._path(params, "scan_tag.json").exists()
+
+
+def test_scan_observed_pending_stays_pending_when_owner_completes_before_handler(
+    request_params, monkeypatch
+):
+    """Close the owner-completes-between-execute-and-handler race deterministically."""
+    from server.analysis.document_context_journal import (
+        DocumentProviderJournal,
+        ProviderOutcomeUnknown,
+    )
+
+    params = request_params
+    advance(params, "retain")
+    advance(params, "decode")
+    entered, release = Event(), Event()
+    original_execute = DocumentProviderJournal.execute
+    calls = []
+    first = None
+
+    def tagger(prompt):
+        calls.append(prompt)
+        entered.set()
+        assert release.wait(10)
+        return '{"segments":[{"start_id":"P0","topic":"Confirmed interleaved topic"}]}'
+
+    tagger.model_id = context._generation(params)[1]["scan_model_id"]
+
+    def interleave(journal, *args):
+        try:
+            return original_execute(journal, *args)
+        except ProviderOutcomeUnknown:
+            release.set()
+            first.result(timeout=10)
+            assert context._path(params, "scan_tag.json").exists()
+            raise
+
+    monkeypatch.setattr(DocumentProviderJournal, "execute", interleave)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(context.scan_tag, dict(params), segmenter=tagger)
+        assert entered.wait(10)
+        try:
+            with pytest.raises(context.ContextInvalid, match="in-flight or unknown"):
+                context.scan_tag(dict(params), segmenter=tagger)
+        finally:
+            release.set()
+    assert len(calls) == 1
+    retained = context._read(params, "scan_tag", first.result()["bundle_ref"])
+    assert all(
+        segment["topic"] == "Confirmed interleaved topic"
+        for segment in retained["segments"]
+    )

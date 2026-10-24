@@ -1,6 +1,8 @@
 # U09 document producer v2 — 2026-10-24
 
 Byline: Codex / U09. Source-ready increment; no deployment or owner acceptance.
+Use the corrected successor and final source pins in [fix-2/CONTRACT.md](fix-2/CONTRACT.md).
+The initial `fba5c51a8` checkpoint alone is provisional and must not be released.
 Parent release owner: `01a13a49-2627-7e40-809e-7d71d43177b6`.
 Producer owner: `01a157d8-9bcf-7241-8b1e-e175afcdb246`.
 Base: `a7fa427eab9de6e3c295de84f2706aa95ca40a82` (preserves the existing vector map).

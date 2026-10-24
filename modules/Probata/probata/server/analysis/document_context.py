@@ -661,6 +661,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
         segment_model_id,
     )
     from server.analysis import document_context_segments as segments
+    from server.analysis.document_context_journal import ProviderOutcomeUnknown
 
     if _recipe(params) != PIPELINE_RECIPE:
         raise ContextInvalid("scan_tag requires the explicit document v2 recipe")
@@ -711,6 +712,10 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
                 )
                 plan.extend(segments.validate_reply(raw, window))
                 continue
+            except ProviderOutcomeUnknown as error:
+                raise ContextInvalid(
+                    "document scan/tag provider outcome is in-flight or unknown; no aggregate labels were published"
+                ) from error
             except Exception as error:
                 if journal.pending("scan-tag", request):
                     raise ContextInvalid(
