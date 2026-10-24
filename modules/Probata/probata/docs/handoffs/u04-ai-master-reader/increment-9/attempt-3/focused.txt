@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: actual Read routes preserve category, native human, package and decoded source navigation
+ok 1 - actual Read routes preserve category, native human, package and decoded source navigation
+  ---
+  duration_ms: 8367.879926
+  type: 'test'
+  ...
+# Subtest: decoded reader keeps one message page and exposes explicit next navigation
+ok 2 - decoded reader keeps one message page and exposes explicit next navigation
+  ---
+  duration_ms: 490.557805
+  type: 'test'
+  ...
+# Subtest: raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+ok 3 - raw reader replaces pages, bounds cursor history and passes cancellation without media downloads
+  ---
+  duration_ms: 138.033438
+  type: 'test'
+  ...
+# Subtest: processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+ok 4 - processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching
+  ---
+  duration_ms: 458.360317
+  type: 'test'
+  ...
+# Subtest: fallback message reader discards previous bodies and rejects a cancelled stale page
+ok 5 - fallback message reader discards previous bodies and rejects a cancelled stale page
+  ---
+  duration_ms: 119.197544
+  type: 'test'
+  ...
+# Subtest: content reader retains one exact record/chunk page rather than accumulating payloads
+ok 6 - content reader retains one exact record/chunk page rather than accumulating payloads
+  ---
+  duration_ms: 66.090821
+  type: 'test'
+  ...
+# Subtest: actual document route preserves full prose, Unicode passages, retry and partial status
+ok 7 - actual document route preserves full prose, Unicode passages, retry and partial status
+  ---
+  duration_ms: 24416.87498
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24533.305913

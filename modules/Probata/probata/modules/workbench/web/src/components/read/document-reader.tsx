@@ -45,7 +45,7 @@ export function DocumentReader({ location }: { location: DocumentLocation }) {
     {document.isPending && <p role="status">Opening retained text…</p>}
     {document.error && <div role="alert"><p>{document.error.message}</p><Button variant="outline" disabled={document.isFetching} onClick={() => void document.refetch()}>Retry document read</Button></div>}
     {document.data && <>
-      <p className="text-sm text-muted-foreground">Complete retained text · {points.length.toLocaleString()} characters</p>
+      <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-muted-foreground">Complete retained text · {points.length.toLocaleString()} characters</p><AppLink className="underline" href={"/m/search?" + new URLSearchParams({ search_corpus: "document", document_workflow: location.workflow, document_version: document.data.source_version_ref, document_body_ref: document.data.body_ref, mode })}>Search this document</AppLink></div>
       {hasPassage && !validPassage && <p role="alert">This passage link has no exact version, valid character range, or matching quote. The full document is shown without a highlighted passage.</p>}
       <article aria-label="Full document text" className="whitespace-pre-wrap break-words rounded border bg-card p-4 leading-relaxed [overflow-wrap:anywhere]">
         {validPassage ? <>{points.slice(0, location.start).join("")}<mark ref={selected} tabIndex={-1} aria-label="Requested passage" className="bg-yellow-200 text-black">{points.slice(location.start, location.end).join("")}</mark>{points.slice(location.end).join("")}</> : document.data.text}

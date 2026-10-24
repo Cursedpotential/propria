@@ -266,3 +266,13 @@ VPS gates: full smoke294pass/0fail/8skip before final metadata; final focused7/7
 Production upload→Temporal→search acceptance and coordinated release remain parent-owned and unverified by these synthetic checks. Selected B2 document adapter is the next assigned bounded increment; native Intake Rust adapter is separately owned/open. Docstore related403; local receipt is not hosted readback/indexing. No production write or publication occurred.
 
 Byline: Codex · GPT-6 · 2026-10-24.
+
+## Selected B2 text documents and reader search entry — 24 October 2026
+
+Sources Process now routes one selected text/Markdown document through the typed document entry. Existing metadata-only version HEAD preserves allowlisted root/key/size/ETag and exact historical provider pins. Retry/reload preserves the resolved source/version and accepted execution; failed or mismatched version resolution dispatches nothing. Explicit AI-chat selection remains distinct. Multi-document selections are explicitly refused in this bounded increment; native Intake Rust selection remains separately owned/open.
+
+Reader Search this document carries actual current workflow, source-version and body references to U09 search. Final VPS fullsmoke294pass/0fail/8skip, lint0errors/25existingwarnings, TypeScript/Vite/Storybook,24real-browser scenarios at390/1440,485/485hashmatches and no local drift. Phone selected-document and desktop reader screenshots inspected. See increment-9/CONTRACT.md and VERIFICATION.json. Existing non-document unit-state fixtures were extended with false/null selection values, with assertions retained and no new component/function substitutes.
+
+These synthetic checks do not establish production B2/Temporal/search, legacy resource status integration, deployment or owner acceptance. Parent owns assembly/release; U01 cold metadata07033482a and paired U09 producer remain dependencies. Governed increment8 handoff write failed with Native Docstore unavailable: HTTPStatusError; receipt retained.
+
+Byline: Codex · GPT-6 · 2026-10-24.

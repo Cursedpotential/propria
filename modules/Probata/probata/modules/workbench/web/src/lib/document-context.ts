@@ -109,3 +109,8 @@ export async function resumeDocumentSource(progress: DocumentProgress, mode: Mat
   if (!result.workflow_id || !result.run_id) throw new Error("The server did not return resumed execution references.");
   return result;
 }
+
+/** Recognize supported prose formats without reading text or guessing a chat provider.
+ * Input: display filename. Output: supported extension flag. Effects: none; actual bytes are validated server-side.
+ */
+export function isTextDocument(name: string) { return /\.(txt|md|markdown)$/i.test(name); }

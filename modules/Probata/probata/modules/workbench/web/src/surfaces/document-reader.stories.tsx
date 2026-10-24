@@ -25,7 +25,7 @@ function DocumentRoute({ scenario }: { scenario: string }) {
       params.set("document_start", scenario === "invalid-range" ? "-1" : "3");
       params.set("document_end", "8");
     }
-    return createRouter({ routeTree: root.addChildren([read, sources]), history: createMemoryHistory({ initialEntries: [scenario === "sources" ? "/sources?mode=LIVE" : "/read?" + params] }) });
+    return createRouter({ routeTree: root.addChildren([read, sources]), history: createMemoryHistory({ initialEntries: [scenario === "sources-selected" ? "/sources?" + new URLSearchParams({ mode: "LIVE", root: "synthetic-root", prefix: "selected/", file: "记 account.md" }) : scenario === "sources" ? "/sources?mode=LIVE" : "/read?" + params] }) });
   });
   return <ThemeProvider><QueryClientProvider client={client}><FixedCaseProvider><RouterProvider router={router} /></FixedCaseProvider></QueryClientProvider></ThemeProvider>;
 }
@@ -40,3 +40,5 @@ export const WrongVersion: Story = { args: { scenario: "wrong-version" } };
 export const InvalidRange: Story = { args: { scenario: "invalid-range" } };
 export const Sources: Story = { args: { scenario: "sources" } };
 export const WrongBody: Story = { args: { scenario: "wrong-body" } };
+
+export const SourcesSelected: Story = { args: { scenario: "sources-selected" } };

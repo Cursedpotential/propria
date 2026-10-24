@@ -21,7 +21,8 @@ import { AlertTriangle, Loader2, Play, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
-import { DocumentContextEntry } from "@/components/sources/document-context-entry";
+import { DocumentContextEntry, type DocumentContextEntryHandle } from "@/components/sources/document-context-entry";
+import { isTextDocument } from "@/lib/document-context";
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
 import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
 import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
@@ -138,6 +139,7 @@ function SourcesScreenMode() {
   const [humanWorkflows, setHumanWorkflows] = useState<Array<{ workflowID: string; name: string }>>([]);
   const batchRequests = useRef(new Map<string, string>());
   const processBusy = useRef(false);
+  const documentEntry = useRef<DocumentContextEntryHandle>(null);
   const [activityHref, setActivityHref] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
@@ -242,7 +244,7 @@ function SourcesScreenMode() {
   const inspectionQuery = useQuery({
     queryKey: ["sources", "inspection", mode, activeRootId, selectedObject?.source_ref, selectedObject?.etag, restored?.selectedRef === selectedRef ? restored.providerVersion : null],
     queryFn: ({ signal }) => previewProfferSource(selectedObject!, mode, activeRootId, signal, restored?.selectedRef === selectedRef ? restored.providerVersion : null),
-    enabled: Boolean(selectedObject && activeRootId),
+    enabled: Boolean(selectedObject && activeRootId && (!isTextDocument(selectedObject.name) || aiExportSelection === selectedObject.source_ref)),
     retry: false,
   });
 
@@ -384,7 +386,11 @@ function SourcesScreenMode() {
   const hasAIProcessTarget = !localSource && processFiles.some((object) => object.source_ref === aiExportSelection);
   const aiProcessBlocked = hasAIProcessTarget && (processFiles.length !== 1 || selectedObject?.source_ref !== aiExportSelection
     || !aiProvider || !sourceVersionQuery.data || sourceVersionQuery.isFetching || aiPending);
-  const hasNativeProcessTarget = hasAIProcessTarget || (localSource
+  const hasDocumentProcessTarget = !localSource && !hasAIProcessTarget && processFiles.some(object => isTextDocument(object.name));
+  const documentProcessBlocked = hasDocumentProcessTarget && processFiles.length !== 1;
+  const selectedDocument = hasDocumentProcessTarget && !documentProcessBlocked ? processFiles[0] : undefined;
+  const selectedDocumentVersion = selectedDocument?.source_ref === selectedObject?.source_ref ? inspectionQuery.data?.provider_version_id ?? (restored?.selectedRef === selectedRef ? restored?.providerVersion : null) : null;
+  const hasNativeProcessTarget = hasDocumentProcessTarget || hasAIProcessTarget || (localSource
     ? isSMSContextSource(localSource.file.name, handlerOverride || detectedFormat(localSource.file.name))
     : processFiles.some((object) => isSMSContextSource(object.name, handlerOverride || detectedFormat(object.name))));
   const needsPerspective = localSource
@@ -456,7 +462,8 @@ function SourcesScreenMode() {
    * Byline: Codex · GPT-6 · 2026-10-06.
    */
   async function process() {
-    if (processBusy.current || showContentSearch || !processTarget || folderPlan.issue || unsupportedMedia || aiProcessBlocked) return;
+    if (processBusy.current || showContentSearch || !processTarget || folderPlan.issue || unsupportedMedia || aiProcessBlocked || documentProcessBlocked) return;
+    if (selectedDocument) { await documentEntry.current?.submit(); return; }
     if (hasAIProcessTarget) {
       await addAIChatToContext();
       return;
@@ -752,14 +759,14 @@ function SourcesScreenMode() {
         )}
         <Button
           size="sm"
-          disabled={processing || !processTarget || Boolean(folderPlan.issue) || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
+          disabled={processing || !processTarget || Boolean(folderPlan.issue) || unsupportedMedia || aiProcessBlocked || documentProcessBlocked || (hasDocumentProcessTarget && mode !== "LIVE") || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
           onClick={() => void process()}
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
         </Button>
         {placementSelection && <Button size="sm" variant="outline" disabled={processing || !matter || !primaryCourtCase} onClick={() => void processVerifiedPlacementMembers()}>Process verified placement members ({placementSelection.members.length})</Button>}
         <span className="text-[11px] text-muted-foreground">
-          {hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
+          {documentProcessBlocked ? "Select one document per processing request. No selected document has been submitted." : hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
         </span>
         {processFiles.length > 0 && !showContentSearch && <details className="max-w-full text-[11px]"><summary className="cursor-pointer">Exact processing target ({processFiles.length} file{processFiles.length === 1 ? "" : "s"}; no folder recursion)</summary><ul className="max-h-40 overflow-auto">{processFiles.map((object) => <li className="break-all" key={object.source_ref}>{object.name} · {object.source_ref} · {object.byte_length} bytes · ETag {object.etag ?? "not supplied"}</li>)}</ul></details>}
         {folderPlan.units.length > 0 && !showContentSearch && <details className="w-full text-xs"><summary className="cursor-pointer">Selected folder units ({folderPlan.units.length} separate roots)</summary>
@@ -821,7 +828,7 @@ function SourcesScreenMode() {
         )}
       </div>
 
-      <DocumentContextEntry mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} />
+      <DocumentContextEntry key={selectedDocument ? JSON.stringify([activeRootId, selectedDocument.source_ref, selectedDocument.etag, selectedDocument.byte_length, selectedDocumentVersion]) : "upload"} ref={documentEntry} mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} selection={selectedDocument ? { object: selectedDocument, rootId: activeRootId, providerVersion: selectedDocumentVersion } : undefined} />
 
       <details id="source-placement" className="border-b bg-card px-3 py-2">
         <summary className="cursor-pointer text-xs font-medium">Source boundary, category and permanent placement</summary>
