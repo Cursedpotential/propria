@@ -1,0 +1,144 @@
+"""Verify candidate/source preservation and safe retry without a live store.
+
+Inputs: U12's exact recorded result. Outputs: unittest assertions; no network,
+models or canonical data writes. Live persistence is a separate integration gate.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from dataclasses import replace
+from pathlib import Path
+import unittest
+
+from server.analysis.retained_graph import GraphConflict, LaneMapping, ResultPin, RetainedGraph, prepare
+
+RAW = (Path(__file__).parent / "fixtures" / "retained-graph-result-u12.json").read_bytes()
+PIN = ResultPin("wb_graph_early_20261024", "synthetic-collection", "fixture://u12/retained-graph-result",
+                "8f7722de386bfe0ae8c936edb690850823472894", hashlib.sha256(RAW).hexdigest(), "fixture-generation-1")
+MAPPING = LaneMapping("evidence", "isolated-test-only", "go-kimi-k3", "retained-window/v2", "synthetic-map-v1")
+
+
+class PreparationTests(unittest.TestCase):
+    def test_exact_u12_bytes_and_all_candidates_accounted(self):
+        self.assertEqual(PIN.result_sha256, "4da86e437d11f052cbb7ff45ad9474a41c2d3533957e254f0f4873d3c5772141")
+        plan = prepare(PIN, RAW, MAPPING)
+        body = json.loads(RAW)
+        self.assertEqual(len(plan["rows"]), 8)
+        for row in plan["rows"]:
+            family, ordinal = row["locator"].strip("/").split("/")
+            self.assertEqual(row["candidate"], body[family][int(ordinal)])
+        self.assertEqual(len({r["id"] for r in plan["rows"]}), 8)
+
+    def test_missing_mapping_retains_every_candidate_without_inventing_lane(self):
+        plan = prepare(PIN, RAW, None)
+        self.assertTrue(all(r["status"] == "unmapped" for r in plan["rows"]))
+        self.assertIsNone(plan["pin"]["mapping"])
+
+    def test_denial_modality_relative_time_and_repeated_support_survive(self):
+        plan = prepare(PIN, RAW, MAPPING)
+        claims = [r["candidate"] for r in plan["rows"] if r["family"] == "relationships"]
+        self.assertEqual(len(claims), 3)
+        self.assertTrue(any(c["qualifiers"]["negation"] for c in claims))
+        self.assertTrue(any(c["qualifiers"]["modality"] for c in claims))
+        self.assertTrue(any(c["qualifiers"]["time"] for c in claims))
+        self.assertTrue(any(len(c["source_spans"]) > 1 for c in claims))
+        self.assertTrue(all(s["time"]["kind"] == "unknown" for c in claims for s in c["source_spans"]))
+
+    def test_result_version_generation_collection_and_lane_are_independent_pins(self):
+        original = prepare(PIN, RAW, MAPPING)
+        self.assertEqual(original, prepare(PIN, RAW, MAPPING))
+        for pin in (replace(PIN, result_version="successor"), replace(PIN, generation="2"),
+                    replace(PIN, collection_id="different"), replace(PIN, scope="other")):
+            other = prepare(pin, RAW, MAPPING)
+            self.assertNotEqual(original["id"], other["id"])
+            self.assertTrue(set(r["id"] for r in original["rows"]).isdisjoint(r["id"] for r in other["rows"]))
+        self.assertNotEqual(original["id"], prepare(PIN, RAW, replace(MAPPING, lane="sat-temporal"))["id"])
+
+    def test_wrong_result_mapping_and_missing_families_fail(self):
+        with self.assertRaises(ValueError):
+            prepare(PIN, RAW + b" ", MAPPING)
+        with self.assertRaises(ValueError):
+            prepare(PIN, RAW, replace(MAPPING, extractor="semantica"))
+        body = json.loads(RAW)
+        del body["relationships"]
+        raw = json.dumps(body).encode()
+        with self.assertRaises(ValueError):
+            prepare(replace(PIN, result_sha256=hashlib.sha256(raw).hexdigest()), raw, MAPPING)
+
+    def test_unsupported_event_remains_accounted(self):
+        body = json.loads(RAW)
+        body["events"].append({"record_id": "unknown-time", "date": None})
+        raw = json.dumps(body).encode()
+        plan = prepare(replace(PIN, result_sha256=hashlib.sha256(raw).hexdigest()), raw, MAPPING)
+        event = next(r for r in plan["rows"] if r["family"] == "events")
+        self.assertEqual(event["status"], "unsupported")
+        self.assertEqual(event["candidate"]["date"], None)
+
+
+class ReadbackTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = prepare(PIN, RAW, MAPPING)
+        self.adapter = RetainedGraph(None, MAPPING)
+
+    def test_missing_constraint_fails_before_connection_or_write(self):
+        self.adapter._read = lambda *args: []
+        with self.assertRaisesRegex(ValueError, "constraint"):
+            self.adapter.project(self.plan)
+
+    def test_existing_conflict_never_rewrites(self):
+        self.adapter._check_constraint = lambda: None
+        self.adapter._read = lambda *args: [{"payload": "different"}]
+        with self.assertRaises(GraphConflict):
+            self.adapter.project(self.plan)
+
+    def test_existing_exact_result_reconciles_without_write(self):
+        from server.analysis.retained_graph import _json
+        self.adapter._check_constraint = lambda: None
+        self.adapter._read = lambda *args: [{"payload": _json(self.plan)}]
+        self.adapter.verify = lambda plan: {"status": "independently verified"}
+        self.assertEqual(self.adapter.project(self.plan)["status"], "independently verified")
+
+    def test_corrupt_identity_fails_before_read(self):
+        altered = copy.deepcopy(self.plan)
+        altered["rows"][0]["id"] = "forged"
+        with self.assertRaisesRegex(ValueError, "identities"):
+            self.adapter.project(altered)
+
+    def test_page_bounds_and_wrong_selection_rejected(self):
+        for limit in (0, 101, True):
+            with self.assertRaises(ValueError):
+                self.adapter.page(PIN, self.plan["id"], limit=limit)
+        self.adapter._read = lambda *args: []
+        with self.assertRaisesRegex(ValueError, "authorized"):
+            self.adapter.page(PIN, self.plan["id"])
+
+    def test_unknown_commit_with_unavailable_readback_does_not_retry_write(self):
+        writes = []
+        class Session:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def write_transaction(self, function):
+                writes.append(function)
+                raise TimeoutError("unknown commit")
+        class Driver:
+            def session(self, **kwargs): return Session()
+        self.adapter.driver = Driver()
+        self.adapter._check_constraint = lambda: None
+        self.adapter._read = lambda *args: []
+        receipt = self.adapter.project(self.plan)
+        self.assertEqual(receipt["status"], "unknown")
+        self.assertEqual(len(writes), 1)
+
+    def test_page_rejects_row_that_differs_from_committed_result(self):
+        from server.analysis.retained_graph import _json
+        calls = iter([[{"payload": _json(self.plan)}], [{"total": 8, "remaining": 8}],
+                      [{"payload": _json({**self.plan["rows"][0], "reason": "changed"})}]])
+        self.adapter._read = lambda *args: next(calls)
+        with self.assertRaisesRegex(GraphConflict, "page differs"):
+            self.adapter.page(PIN, self.plan["id"], limit=1)
+
+
+if __name__ == "__main__":
+    unittest.main()
