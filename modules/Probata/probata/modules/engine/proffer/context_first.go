@@ -28,6 +28,26 @@ const (
 // Inputs: registration and bounded Activity receipts. Outputs: reference-only status.
 // Effects: none; choose for context-first imports, not legacy custody results.
 type ContextSummary struct {
+	SourceRef        string `json:"source_ref,omitempty"`
+	Title            string `json:"title,omitempty"`
+	Attribution      string `json:"attribution,omitempty"`
+	SourceWorkflowID string `json:"source_workflow_id,omitempty"`
+	PipelineRecipe   string `json:"pipeline_recipe,omitempty"`
+	GenerationRef    string `json:"generation_ref,omitempty"`
+	ScanTagRef       string `json:"scan_tag_ref,omitempty"`
+	SplitRef         string `json:"split_ref,omitempty"`
+	RetainedRef      string `json:"retained_ref,omitempty"`
+	BodyRef          string `json:"body_ref,omitempty"`
+	ChunkerID        string `json:"chunker_id,omitempty"`
+	SearchStatus     string `json:"search_status,omitempty"`
+	EmbeddingModelID string `json:"embedding_model_id,omitempty"`
+	EmbeddingCalls   int    `json:"embedding_calls,omitempty"`
+	EnrichmentStatus string `json:"enrichment_status,omitempty"`
+	Operation        string `json:"operation,omitempty"`
+	WorkflowID       string `json:"workflow_id,omitempty"`
+	RunID            string `json:"run_id,omitempty"`
+	ParentWorkflowID string `json:"parent_workflow_id,omitempty"`
+
 	Human            *HumanContextSummary         `json:"human,omitempty"`
 	ReviewSource     *ContextVerifiedReviewSource `json:"review_source,omitempty"`
 	CandidateStage   *ContextCandidateStage       `json:"candidate_stage,omitempty"`
@@ -71,15 +91,17 @@ type ContextStarted struct {
 // Inputs: actual request and workflow IDs, source pointer, native version/package/kind, format and optional case scope.
 // Outputs: a compact request for durable registration. Effects: none. Choose for context imports, not retained originals.
 type ContextSourceRegistrationRequest struct {
-	RequestID         string `json:"request_id"`
-	WorkflowID        string `json:"workflow_id"`
-	SourceRef         string `json:"source_ref"`
-	ProviderVersionID string `json:"provider_version_id"`
-	PackageRef        string `json:"package_ref"`
-	SourceKind        string `json:"source_kind"`
-	DeclaredFormat    string `json:"declared_format"`
-	MatterID          string `json:"matter_id"`
-	CourtCaseID       string `json:"court_case_id"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
+	RequestID                 string `json:"request_id"`
+	WorkflowID                string `json:"workflow_id"`
+	SourceRef                 string `json:"source_ref"`
+	ProviderVersionID         string `json:"provider_version_id"`
+	PackageRef                string `json:"package_ref"`
+	SourceKind                string `json:"source_kind"`
+	DeclaredFormat            string `json:"declared_format"`
+	MatterID                  string `json:"matter_id"`
+	CourtCaseID               string `json:"court_case_id"`
 	// ByteLength and ETag preserve original source pins before any streaming Activity.
 	// Omitted values assert no length or ETag; neither is a custody/hash admission gate.
 	ByteLength int64  `json:"byte_length,omitempty"`
@@ -90,9 +112,11 @@ type ContextSourceRegistrationRequest struct {
 // Inputs: the persisted registration. Outputs: source-version and receipt references with registration status.
 // Effects: none. Choose as the Activity result; source content and native turns stay out of Temporal history.
 type ContextSourceRegistrationResult struct {
-	SourceVersionRef string `json:"source_version_ref"`
-	ReceiptRef       string `json:"receipt_ref"`
-	Status           string `json:"status"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
+	SourceVersionRef          string `json:"source_version_ref"`
+	ReceiptRef                string `json:"receipt_ref"`
+	Status                    string `json:"status"`
 }
 
 // ContextResourceBounds carries the existing Python operation resource limits.
@@ -257,6 +281,7 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 		SourceRef: string(in.SourceRef), ProviderVersionID: in.ProviderVersionID,
 		PackageRef: string(in.PackageRef), SourceKind: in.SourceKind,
 		DeclaredFormat: in.DeclaredFormat, MatterID: in.MatterID, CourtCaseID: in.CourtCaseID,
+		HistoricalSourceVersionID: in.HistoricalSourceVersionID, SourceSHA256: in.SourceSHA256,
 	}
 	if in.HumanSource != nil {
 		registration.ByteLength, registration.ETag = in.HumanSource.ByteLength, in.HumanSource.ETag
@@ -271,6 +296,13 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 		return finish("partial", "registration_receipt_invalid")
 	}
 	summary.SourceVersionRef, summary.ReceiptRef = registered.SourceVersionRef, registered.ReceiptRef
+	// Preserve replay of older unsupported-format histories while adding document-only stages.
+	if isDocumentContextFormat(in.DeclaredFormat) && workflow.GetVersion(ctx, contextDocumentChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if err := validateDocumentMetadata(in.SourceKind, in.DocumentTitle, in.DocumentAttribution); err != nil {
+			return finish("partial", "document_metadata_invalid")
+		}
+		return contextDocumentWorkflow(ctx, in, registered, &summary, limits)
+	}
 	// AI histories never evaluate the human marker; old SMS histories keep their parser outcome.
 	if in.DeclaredFormat == "smsbackuprestore_xml" && workflow.GetVersion(ctx, contextHumanChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		return contextHumanWorkflow(ctx, in, registered, &summary)

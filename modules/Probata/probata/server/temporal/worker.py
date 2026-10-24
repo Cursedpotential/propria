@@ -53,6 +53,7 @@ from server.temporal.chunk_backfill_activities import (
     verify_chunk_coverage_activity,
 )
 from server.temporal.classification_workflow import ClassificationBatchPipeline
+from server.temporal.document_context_activities import DOCUMENT_CONTEXT_ACTIVITIES
 from server.temporal.entity_event_activities import (
     extract_entities_events_langextract_activity,
     extract_entities_events_semantica_activity,
@@ -96,6 +97,7 @@ async def main() -> None:
                 # Six independent AI content operations, external retained payloads.
                 # Codex / GPT-6.1-Sol / 2026-10-06.
                 *AI_CONTENT_ACTIVITIES,
+                *DOCUMENT_CONTEXT_ACTIVITIES,
                 *AI_CONTEXT_GRAPH_ACTIVITIES,
                 custody_activity,
                 parse_activity,

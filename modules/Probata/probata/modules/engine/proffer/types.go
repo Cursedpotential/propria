@@ -125,6 +125,12 @@ type WorkflowInput struct {
 	// Inputs: source/version references and native pins. Outputs: reference-only Activity inputs.
 	// Effects: none; choose for human bundles, not AI content or legacy retained imports.
 	HumanSource *humancontext.Source `json:"human_source,omitempty"`
+	// Document metadata and optional historical pins preserve original context identity.
+	// Inputs: bounded document fields. Outputs: reference-only Activity coordinates. Effects: none.
+	DocumentTitle             string `json:"document_title,omitempty"`
+	DocumentAttribution       string `json:"document_attribution,omitempty"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
 	// ActorSubjectUID binds a context workflow and its status to the authenticated caller.
 	ActorSubjectUID string `json:"actor_subject_uid,omitempty"`
 	// ProviderVersionID and SourceKind retain native source identity before parsing.

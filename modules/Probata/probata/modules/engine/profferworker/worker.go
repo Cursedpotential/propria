@@ -43,6 +43,9 @@ import (
 // implement all 26 Proffer stages. Filesystem and embedded observation bodies are
 // separate values so extractor provenance cannot cross activity boundaries.
 type Registrations struct {
+	// ContextSource binds reference-only source registration before document processing.
+	// Effects: none until the named Activity executes; existing registrations stay independent.
+	ContextSource activities.ContextSourceRegistrationActivities
 	// PreviewAdmissionRepair appends an explicit owner receipt; invoked only by its Temporal workflow.
 	PreviewAdmissionRepair func(context.Context, proffer.PreviewAdmissionRepairInput) (proffer.PreviewAdmissionRepairResult, error)
 	Lifecycle              activities.SourceLifecycleActivities
@@ -180,6 +183,8 @@ func RegisterAll(registrar interface {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})
 	}
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
+	registrar.RegisterWorkflowWithOptions(proffer.DocumentContextResumeWorkflow, workflow.RegisterOptions{Name: proffer.DocumentContextResumeWorkflowName})
+	registrar.RegisterActivityWithOptions(registrations.ContextSource.RegisterContextSourceActivity, activity.RegisterOptions{Name: "context_register_source_activity"})
 	// Reuse exact verified AI generations after content-stage failures; no new-source admission.
 	// Byline: Codex / 2026-10-06.
 	registrar.RegisterWorkflowWithOptions(proffer.AIContentResumeWorkflow, workflow.RegisterOptions{Name: proffer.AIContentResumeWorkflowName})
@@ -675,6 +680,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
+	contextSourceStore, err := platformpostgres.NewContextSourceRegistrationStore(pool)
+	if err != nil {
+		return Registrations{}, err
+	}
 	n8nClient, err := platformtemporal.NewN8NClient(cfg.temporalConfig())
 	if err != nil {
 		return Registrations{}, err
@@ -764,6 +773,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
+		ContextSource:          activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
 		// Optional worker-owned root: unset fails visibly when invoked; no source or DB writes.
 		// Byline: Codex, 2026-10-04.
 		ToolkitInventory:        activities.NewToolkitPackageInventoryActivities(strings.TrimSpace(os.Getenv("TOOLKIT_INVENTORY_ROOT"))),

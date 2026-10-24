@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6 · 2026-10-06
+import { DocumentReader } from "@/components/read/document-reader";
 import type { ReactElement } from "react";
 import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
 import { HumanContextPreview } from "@/components/sbv/human-context-preview";
@@ -20,6 +21,10 @@ import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 export default function ReadPage(): ReactElement {
   const params = useBrowserSearchParams();
   const { mode } = useFixedCase();
+  const documentWorkflow = params.get("document_workflow");
+  if (documentWorkflow) return <DocumentReader key={documentWorkflow} location={{ workflow: documentWorkflow, version: params.get("document_version") ?? undefined,
+    start: params.has("document_start") ? Number(params.get("document_start")) : undefined,
+    end: params.has("document_end") ? Number(params.get("document_end")) : undefined, quote: params.get("document_quote") ?? undefined, bodyRef: params.get("document_body_ref") ?? undefined, returnTo: params.get("return_to") ?? undefined }} />;
   const packageHandle = params.get("package")?.trim();
   if (packageHandle) return isHumanPreviewHandle(packageHandle)
     ? <ContextPackageWorkspace key={packageHandle} handle={packageHandle} original={<HumanContextPreview handle={packageHandle} mode={mode} />} />

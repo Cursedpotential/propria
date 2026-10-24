@@ -2,6 +2,7 @@
 // One search box across the imported conversations (Weaviate ProfferChunks20261002 through /api/imported/search).
 // A hit is a chunk; native chunks open the registered source in SBV, legacy chunks retain thread navigation.
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { DocumentPassageSearch } from "@/components/mobile/document-passage-search";
 import { Search } from "lucide-react";
 import { useState } from "react";
 
@@ -9,7 +10,7 @@ import { Empty, ErrorBox, LoadMore, Loading, PageBar } from "@/components/mobile
 import { formatDateTime } from "@/components/mobile/mobile-format";
 import { Badge } from "@/components/ui/badge";
 import { importedApi } from "@/lib/imported-client";
-import { AppLink } from "@/lib/router-compat";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { nativeSearchTargets } from "@/lib/search-read-target";
 import { attemptReadHref } from "@/lib/workflow-links";
 
@@ -36,6 +37,9 @@ function Highlighted({ text, query }: { text: string; query: string }) {
  * Effects: paged search GETs and navigation. Choose for mobile imported search without per-message index assumptions.
  */
 export function SearchView() {
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
+  const corpus = params.get("search_corpus") === "document" ? "document" : "imported";
   // The mobile shell is always the live case and has no FixedCaseProvider;
   // reading the fixed-case context here crashed /m/search (owner UX test 2026-10-15).
   const mode = LIVE_MODE;
@@ -46,12 +50,21 @@ export function SearchView() {
     queryFn: ({ pageParam, signal }) => importedApi.search(submitted, pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
-    enabled: submitted.length > 0,
+    enabled: corpus === "imported" && submitted.length > 0,
   });
   const hits = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <div>
-      <PageBar title="Search" subtitle="Across every imported conversation" />
+      <PageBar title="Search" subtitle={corpus === "document" ? "Within the selected retained document" : "Across every imported conversation"} />
+      <label className="grid gap-1 px-4 pt-4 text-sm font-medium">Search in
+        <select aria-label="Search corpus" value={corpus} onChange={(event) => {
+          const next = new URLSearchParams(params); next.set("search_corpus", event.target.value); void navigate.replace(`/m/search?${next}`);
+        }} className="h-11 rounded-md border border-input bg-card px-3">
+          <option value="imported">Imported conversations</option>
+          <option value="document">Documents and narratives</option>
+        </select>
+      </label>
+      {corpus === "document" ? <DocumentPassageSearch /> : <>
       <form
         className="flex gap-2 p-4"
         onSubmit={(event) => {
@@ -110,6 +123,7 @@ export function SearchView() {
           {query.hasNextPage ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} /> : null}
         </>
       )}
+      </>}
     </div>
   );
 }

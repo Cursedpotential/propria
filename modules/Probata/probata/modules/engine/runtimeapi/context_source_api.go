@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/aicontextsource"
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/google/uuid"
 )
 
 // ContextSourceWorkflows is the shared Go Proffer start/status seam for context-first imports.
@@ -48,33 +50,54 @@ func (h *ContextSourceHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /reference-import/context/sources", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.start))
 	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.status))
+	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}/document", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.document))
+	mux.HandleFunc("POST /reference-import/context/workflows/{workflow_id}/document/resume", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.resumeDocument))
 	return mux
 }
 
 type contextSourceBody struct {
 	proffer.ContextResourceBounds
 
-	ContractVersion      string `json:"contract_version"`
-	SourceRef            string `json:"source_ref"`
-	ProviderVersionID    string `json:"provider_version_id"`
-	PackageRef           string `json:"package_ref"`
-	SourceKind           string `json:"source_kind"`
-	DeclaredFormat       string `json:"declared_format"`
-	MatterID             string `json:"matter_id"`
-	CourtCaseID          string `json:"court_case_id"`
-	OwnerPersonRef       string `json:"owner_person_ref,omitempty"`
-	PerspectivePersonRef string `json:"perspective_person_ref,omitempty"`
-	Perspective          string `json:"perspective,omitempty"`
-	ByteLength           int64  `json:"byte_length,omitempty"`
-	ETag                 string `json:"etag,omitempty"`
+	ContractVersion           string `json:"contract_version"`
+	SourceRef                 string `json:"source_ref"`
+	ProviderVersionID         string `json:"provider_version_id"`
+	PackageRef                string `json:"package_ref"`
+	SourceKind                string `json:"source_kind"`
+	Title                     string `json:"title,omitempty"`
+	Attribution               string `json:"attribution,omitempty"`
+	DeclaredFormat            string `json:"declared_format"`
+	MatterID                  string `json:"matter_id"`
+	CourtCaseID               string `json:"court_case_id"`
+	OwnerPersonRef            string `json:"owner_person_ref,omitempty"`
+	PerspectivePersonRef      string `json:"perspective_person_ref,omitempty"`
+	Perspective               string `json:"perspective,omitempty"`
+	ByteLength                int64  `json:"byte_length,omitempty"`
+	ETag                      string `json:"etag,omitempty"`
+	HistoricalSourceVersionID string `json:"historical_source_version_id,omitempty"`
+	SourceSHA256              string `json:"source_sha256,omitempty"`
 }
 
 // validate checks source coordinates and existing operation limits without creating policy gates.
 // Inputs: decoded request. Output: error or nil. Effects: none.
 // Choose before scheduling the source registration Activity.
 func (b contextSourceBody) validate() error {
+	if b.DeclaredFormat == "plain_text" || b.DeclaredFormat == "markdown" {
+		if err := proffer.ValidateDocumentMetadata(b.SourceKind, b.Title, b.Attribution); err != nil {
+			return err
+		}
+	} else if b.Title != "" || b.Attribution != "" {
+		return errors.New("document metadata requires an explicit document format")
+	}
 	if err := b.ContextResourceBounds.Validate(); err != nil {
 		return err
+	}
+	if b.HistoricalSourceVersionID != "" {
+		if _, err := uuid.Parse(b.HistoricalSourceVersionID); err != nil || !aicontextsource.ValidDigest(b.SourceSHA256) {
+			return errors.New("historical source lineage requires an existing version UUID and original SHA256")
+		}
+	}
+	if b.SourceSHA256 != "" && !aicontextsource.ValidDigest(b.SourceSHA256) {
+		return errors.New("source_sha256 must be a lowercase original SHA256")
 	}
 	if b.ContractVersion != proffer.ContextContractVersion || strings.TrimSpace(b.SourceRef) == "" ||
 		len(b.SourceRef) > 2048 || len(b.ProviderVersionID) > 512 || len(b.PackageRef) > 2048 ||
@@ -119,6 +142,12 @@ func (h *ContextSourceHTTPHandler) start(w http.ResponseWriter, r *http.Request)
 	coordinates := []string{key, actor.SubjectUID, body.SourceRef, body.ProviderVersionID, body.PackageRef,
 		body.SourceKind, body.DeclaredFormat, body.MatterID, body.CourtCaseID,
 		fmt.Sprintf("%d:%d:%d:%d:%d", body.MaxSourceBytes, body.MaxRecords, body.MaxTextBytes, body.MaxChunks, body.MaxModelCalls)}
+	if body.HistoricalSourceVersionID != "" || body.SourceSHA256 != "" {
+		coordinates = append(coordinates, body.HistoricalSourceVersionID, body.SourceSHA256)
+	}
+	if body.DeclaredFormat == "plain_text" || body.DeclaredFormat == "markdown" {
+		coordinates = append(coordinates, proffer.DocumentContextContract, body.Title, body.Attribution)
+	}
 	var humanSource *humancontext.Source
 	if body.DeclaredFormat == "smsbackuprestore_xml" || body.OwnerPersonRef != "" || body.PerspectivePersonRef != "" ||
 		body.Perspective != "" || body.ByteLength != 0 || body.ETag != "" {
@@ -133,8 +162,11 @@ func (h *ContextSourceHTTPHandler) start(w http.ResponseWriter, r *http.Request)
 		ContextResourceBounds: body.ContextResourceBounds,
 		RequestID:             proffer.ContextWorkflowIDPrefix + flow.DeterministicID(append([]string{"context_source_ingest"}, coordinates...)...),
 		HumanSource:           humanSource,
+		DocumentTitle:         body.Title,
+		DocumentAttribution:   body.Attribution,
 		SourceRef:             proffer.Ref(body.SourceRef), ProviderVersionID: body.ProviderVersionID,
 		PackageRef: proffer.Ref(body.PackageRef), SourceKind: body.SourceKind,
+		HistoricalSourceVersionID: body.HistoricalSourceVersionID, SourceSHA256: body.SourceSHA256,
 		DeclaredFormat: body.DeclaredFormat, MatterID: body.MatterID, CourtCaseID: body.CourtCaseID,
 	}
 	started, err := h.workflows.Start(r.Context(), in)

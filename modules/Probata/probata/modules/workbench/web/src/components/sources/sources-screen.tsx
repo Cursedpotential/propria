@@ -21,6 +21,7 @@ import { AlertTriangle, Loader2, Play, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
+import { DocumentContextEntry } from "@/components/sources/document-context-entry";
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
 import { HumanProcessStatus } from "@/components/sources/human-process-status";
 import { humanContextAttribution, isSMSContextSource, type HumanContextProgress, type HumanContextSourceRequest } from "@/lib/human-context";
@@ -731,6 +732,8 @@ function SourcesScreenMode() {
           </details>
         )}
       </div>
+
+      <DocumentContextEntry mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} />
 
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
