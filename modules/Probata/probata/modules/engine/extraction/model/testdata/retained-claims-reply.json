@@ -1,5 +1,9 @@
 {
-  "people": [], "places": [], "organizations": [], "events": [],
+  "people": [
+    {"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]},
+    {"name":"Alex","aliases":[],"participant":null,"mentions":[{"message":"m2","text":"Alex"}]},
+    {"name":"Sam","aliases":[],"participant":null,"mentions":[{"message":"m3","text":"Sam"}]}
+  ], "places": [], "organizations": [], "events": [],
   "statements": [
     {"message":"m1","text":"Zoë says Alex might not visit next Tuesday.","qualifiers":{"attribution":"Zoë says","modality":"might","negation":"not","time":"next Tuesday"}},
     {"message":"m2","text":"Alex says the visit is tomorrow.","qualifiers":{"attribution":"Alex says","modality":null,"negation":null,"time":"tomorrow"}}

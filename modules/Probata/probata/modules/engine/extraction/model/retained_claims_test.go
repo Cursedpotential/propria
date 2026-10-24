@@ -17,11 +17,15 @@ func claimsFixture(t *testing.T) ([]RetainedUnit, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []RetainedUnit{
-		retainedFixture("unit:a", "Zoë outside the account. 😀 Zoë says Alex might not visit next Tuesday. Zoë says Alex might not visit next Tuesday."),
-		retainedFixture("unit:b", "Alex says the visit is tomorrow."),
-		retainedFixture("unit:c", "Alex denies being Sam's parent."),
-	}, string(raw)
+	source, err := os.ReadFile("testdata/retained-graph-source.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var units []RetainedUnit
+	if err := json.Unmarshal(source, &units); err != nil {
+		t.Fatal(err)
+	}
+	return units, string(raw)
 }
 
 // TestRetainedClaimsNativeReopening proves scoped Unicode support and preserved qualifiers.
@@ -38,7 +42,7 @@ func TestRetainedClaimsNativeReopening(t *testing.T) {
 		return out
 	}
 	out := call()
-	if !reflect.DeepEqual(out, call()) || len(out.Statements) != 2 || len(out.Relationships) != 3 {
+	if !reflect.DeepEqual(out, call()) || len(out.People) != 3 || len(out.Statements) != 2 || len(out.Relationships) != 3 {
 		t.Fatal(out)
 	}
 	if out.ExtractorVersion != "retained-window/v2" || out.FamilyCoverage["graph_endpoint_mapping"] != "unsupported" || !json.Valid(out.PredicateVocabulary) {
@@ -70,6 +74,11 @@ func TestRetainedClaimsNativeReopening(t *testing.T) {
 		}
 		check(statement.Text, statement.SourceSpans)
 	}
+	for _, person := range out.People {
+		for _, mention := range person.Mentions {
+			check(mention.Text, mention.SourceSpans)
+		}
+	}
 	for _, relation := range out.Relationships {
 		if relation.RecordType != "ctx_relationship_assertion" || relation.ReviewState != "unreviewed" {
 			t.Fatal(relation)
@@ -94,6 +103,20 @@ func TestRetainedClaimsNativeReopening(t *testing.T) {
 		t.Fatal(out)
 	}
 	encoded, _ := json.Marshal(out)
+	expected, err := os.ReadFile("testdata/retained-graph-result.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actualJSON, expectedJSON any
+	if err := json.Unmarshal(encoded, &actualJSON); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(expected, &expectedJSON); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(actualJSON, expectedJSON) {
+		t.Fatal("graph handoff fixture differs from actual adapter output")
+	}
 	for _, forbidden := range []string{"normalized_generation_id", "occurred_at", "person_id", "known_from"} {
 		if strings.Contains(string(encoded), forbidden) {
 			t.Fatal("invented normalized coordinate", forbidden)
@@ -112,8 +135,8 @@ func TestRetainedClaimsRejectUnsupportedContent(t *testing.T) {
 	}{
 		{"statement_paraphrase", `"text":"Zoë says Alex might not visit next Tuesday."`, `"text":"Zoë confirms the visit."`, 1, 3},
 		{"quote", `"support_quote":"Alex says the visit is tomorrow."`, `"support_quote":"Alex confirms yesterday."`, 2, 2},
-		{"endpoint", `"text":"Sam"`, `"text":"Invented"`, 2, 2},
-		{"outside_account", `"text":"Sam"`, `"text":"Zoë"`, 2, 2},
+		{"endpoint", `"object":{"record_type":"ctx_entity_mention","text":"Sam"}`, `"object":{"record_type":"ctx_entity_mention","text":"Invented"}`, 2, 2},
+		{"outside_account", `"object":{"record_type":"ctx_entity_mention","text":"Sam"}`, `"object":{"record_type":"ctx_entity_mention","text":"Zoë"}`, 2, 2},
 		{"attribution", `"attribution":"Zoë says"`, `"attribution":"Sam says"`, 1, 3},
 		{"time", `"time":"next Tuesday"`, `"time":"2026-11-03"`, 1, 3},
 		{"negation", `"negation":"denies"`, `"negation":"not"`, 2, 2},
@@ -182,6 +205,11 @@ func TestRetainedClaimsMissingFamiliesAndBounds(t *testing.T) {
 	}
 	// Pin all candidates to the existing first label so count validation cannot
 	// accidentally pass this test merely because another label was invalid.
+	for i := range response.People {
+		for j := range response.People[i].Mentions {
+			response.People[i].Mentions[j].Message = "m1"
+		}
+	}
 	for i := range response.Statements {
 		response.Statements[i].Message = "m1"
 	}
@@ -232,7 +260,7 @@ func TestRetainedClaimsUnseenSuffixCannotSupportAccount(t *testing.T) {
 	units, reply := claimsFixture(t)
 	units[0] = retainedFixture("unit:a", strings.Repeat("x", MaxBodyCharsShown)+units[0].Body)
 	out, err := ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: reply}}}, "fixture", units)
-	if err != nil || out.Status != "partial" || out.Ungrounded != 2 || len(out.Statements) != 1 || len(out.Relationships) != 2 {
+	if err != nil || out.Status != "partial" || out.Ungrounded != 3 || len(out.People) != 2 || len(out.Statements) != 1 || len(out.Relationships) != 2 {
 		t.Fatal(out, err)
 	}
 }
