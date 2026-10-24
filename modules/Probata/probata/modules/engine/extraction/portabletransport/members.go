@@ -57,8 +57,8 @@ type MemberPage struct {
 // Inputs: spool lease, policy and optional continuation. Outputs: worker-local bounded member page.
 // Effects: verified local reads; no name extraction, parsing, catalog writes or source hashes required.
 func (s Spool) ReadPage(ctx context.Context, l Lease, p ReadPolicy, c Cursor) (MemberPage, error) {
-	if p.PageEntries < 1 || p.PageEntries > 32 || p.PageBytes < 1 || p.PageBytes > 16<<20 || p.MemberBytes < 1 || p.MemberBytes > 16<<20 || p.TotalBytes < 1 || p.TotalBytes > 64<<20 || p.MemberBytes > p.PageBytes || p.RetainedBytes < 1 || p.RetainedBytes > 1<<30 {
-		return MemberPage{}, errors.New("invalid portable ZIP read policy")
+	if err := p.Validate(); err != nil {
+		return MemberPage{}, err
 	}
 	raw, _ := json.Marshal(struct {
 		Lease  Lease
@@ -131,6 +131,15 @@ func (s Spool) ReadPage(ctx context.Context, l Lease, p ReadPolicy, c Cursor) (M
 	}
 	out.EnumerationDone = out.Next.Next == len(z.File)
 	return out, nil
+}
+
+// Validate checks the same explicit read limits before workflow dispatch and member I/O.
+// Inputs: policy; output: error; effects: none. Choose instead of implicit default limits.
+func (p ReadPolicy) Validate() error {
+	if p.PageEntries < 1 || p.PageEntries > 32 || p.PageBytes < 1 || p.PageBytes > 16<<20 || p.MemberBytes < 1 || p.MemberBytes > 16<<20 || p.TotalBytes < 1 || p.TotalBytes > 64<<20 || p.MemberBytes > p.PageBytes || p.RetainedBytes < 1 || p.RetainedBytes > 1<<30 {
+		return errors.New("invalid portable ZIP read policy")
+	}
+	return nil
 }
 
 // PageReceipt passes only retained-page coordinates and coverage through Temporal history.

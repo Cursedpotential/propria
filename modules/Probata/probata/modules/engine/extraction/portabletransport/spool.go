@@ -63,11 +63,20 @@ type Spool struct {
 // validate rejects ambiguous references and unbounded policies before any remote read.
 // Inputs: operation/source. Outputs: error. Effects: none; choose at every lease boundary.
 func (s Spool) validate(operation string, source Source) error {
-	if !safeID.MatchString(operation) || source.Bucket == "" || len(source.Bucket) > 255 || strings.ContainsAny(source.Bucket, "/\\?#@:\x00\r\n") || source.Key == "" || len(source.Key) > 4096 || path.Clean(source.Key) != source.Key || strings.HasPrefix(source.Key, "/") || strings.HasPrefix(source.Key, "../") || source.Key == ".." || strings.ContainsAny(source.Key, "\\\x00\r\n") || source.Version == "" || source.Version == "null" || len(source.Version) > 2048 || source.Bytes < 0 || source.Bytes > s.Policy.MaxBytes || (source.SHA256 != "" && !digestID.MatchString(source.SHA256)) {
-		return errors.New("invalid exact-version spool request")
+	if err := validateSource(operation, source, s.Policy.MaxBytes); err != nil {
+		return err
 	}
 	if s.Policy.MaxBytes <= 0 || s.Policy.MaxBytes > 64<<20 || s.Policy.Attempts < 1 || s.Policy.Attempts > 8 || !filepath.IsAbs(s.Policy.Root) {
 		return errors.New("explicit bounded spool policy required")
+	}
+	return nil
+}
+
+// validateSource checks reference bounds without filesystem-dependent workflow decisions.
+// Inputs: operation/source/ceiling; output: error; effects: none. Choose before dispatch or I/O.
+func validateSource(operation string, source Source, ceiling int64) error {
+	if !safeID.MatchString(operation) || source.Bucket == "" || len(source.Bucket) > 255 || strings.ContainsAny(source.Bucket, "/\\?#@:\x00\r\n") || source.Key == "" || len(source.Key) > 4096 || path.Clean(source.Key) != source.Key || strings.HasPrefix(source.Key, "/") || strings.HasPrefix(source.Key, "../") || source.Key == ".." || strings.ContainsAny(source.Key, "\\\x00\r\n") || source.Version == "" || source.Version == "null" || len(source.Version) > 2048 || source.Bytes < 0 || source.Bytes > ceiling || (source.SHA256 != "" && !digestID.MatchString(source.SHA256)) {
+		return errors.New("invalid exact-version spool request")
 	}
 	return nil
 }

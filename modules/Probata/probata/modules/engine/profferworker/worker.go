@@ -27,6 +27,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/extraction/portabletransport"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
@@ -48,6 +49,9 @@ import (
 // implement all 26 Proffer stages. Filesystem and embedded observation bodies are
 // separate values so extractor provenance cannot cross activity boundaries.
 type Registrations struct {
+	// PortableTransport holds optional bounded exact-version transport on shared scratch.
+	// Inputs: explicit root/limits/native resolver; outputs: receipts; effects only when invoked.
+	PortableTransport *portabletransport.Activities
 	// PreviewAdmissionRepair appends an explicit source-bound receipt only inside Temporal.
 	// Inputs: current owner intent and source pins. Outputs: receipt. Effects: registered Activity writes one event.
 	PreviewAdmissionRepair func(context.Context, proffer.PreviewAdmissionRepairInput) (proffer.PreviewAdmissionRepairResult, error)
@@ -207,6 +211,7 @@ func RegisterAll(registrar interface {
 	RegisterWorkflow(interface{})
 	RegisterWorkflowWithOptions(interface{}, workflow.RegisterOptions)
 }, registrations Registrations) {
+	RegisterPortableTransport(registrar, registrations.PortableTransport)
 	registrar.RegisterWorkflowWithOptions(sourcepreview.Workflow, workflow.RegisterOptions{Name: sourcepreview.WorkflowName})
 	if registrations.SourcePreview != nil {
 		registrar.RegisterActivityWithOptions(registrations.SourcePreview.Read, activity.RegisterOptions{Name: sourcepreview.ActivityName})
@@ -842,6 +847,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	// One store resolver serves the derive route and the repair tools, so
 	// both publish through the same configured clients.
 	objectStores := derivationStores(stores)
+	portableTransport, err := configurePortableTransport(cfg.DeriveScratchDir, os.Getenv, objectStores)
+	if err != nil {
+		return Registrations{}, err
+	}
 	repairPlan, err := buildRepairPlanActivities(pool, cfg, stores, derivedRoots, objectStores, catalog)
 	if err != nil {
 		return Registrations{}, err
@@ -916,6 +925,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		MessageDedupe:           activities.NewMessageDedupeActivities(messageDedupeStore),
 		RepairPlan:              repairPlan,
 		Extraction:              extraction,
+		PortableTransport:       portableTransport,
 		AICandidates:            activities.AICandidateStagingActivities{DerivedRoot: filepath.Join(cfg.DeriveScratchDir, "ai-content"), Store: aiReviewStore},
 		Conversation:            conversation,
 		AtomicTool:              atomictool.Activities{Client: toolsClient},
