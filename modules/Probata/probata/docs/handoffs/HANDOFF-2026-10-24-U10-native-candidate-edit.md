@@ -158,3 +158,37 @@ Docstore related-update preflight returned HTTP 403 from the governed endpoint
 used. This handoff and receipts are local, committed delivery artifacts; successful
 Docstore publication, readback or indexing is unconfirmed. Shared dispatch and
 peer-owned source files were not edited.
+
+## Verified midpoint-review approval — retry on 2026-10-24
+
+The exact [owner approval, issue 12 comment 6386620093](https://github.com/Cursedpotential/propria/issues/12#issuecomment-6386620093)
+was retrieved through the authenticated GitHub connector. The complete returned
+body and source identifiers are retained in
+[midpoint-owner-approval.json](u10-native-edit-20261024/midpoint-owner-approval.json).
+The connector returned null creation/update timestamps; none were inferred.
+This replaces the earlier chat statement that retrieval was pending.
+
+A39/A40 conflict reconciliation belongs inside midpoint collection review.
+The first usable slice binds a registered selected collection/unit to separate
+source/version/passage-anchored accounts, compares divergent dates, places,
+people and accounts, and saves reversible working interpretations or unresolved
+alternatives with exact readback and source return. Original temporal phrases
+remain preserved; plans cannot become occurred events and vague dates cannot
+gain invented precision. Repeated AI retellings are one narrator's accounts,
+not independent corroboration. Corrections must survive reruns, identify stale
+dependent projections and preserve as-lived/hindsight isolation.
+
+The concrete U10 dependency is a versioned collection-review contract supplying
+selection membership/revision, account and source locators, account-version and
+retelling relationships, interpretation/alternative identities and revisions,
+and reopen/source-return bindings. Current source selections and seven-field
+candidate edits do not implement that contract. This approval does not authorize
+a competing writer, silent event merge, new graph store, blanket manual extraction
+gate or real-case fixture writes. Parent remains the sole integration/release
+owner; broad uncertainty-preserving Neo4j/Timesketch context and later focused
+owner-selected Surreal inclusion retain their existing boundaries.
+
+The governed Docstore related-update query was retried after this retrieval and
+still returned HTTP 403. Approval-source verification succeeded; Docstore delivery
+remains unconfirmed. This addendum changes documentation only, with no new product
+implementation, tests, deployment or case-data mutation claimed.
