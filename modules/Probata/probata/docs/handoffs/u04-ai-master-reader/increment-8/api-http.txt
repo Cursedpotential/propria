@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "checks": [
+    "original attribution and optional lineage forwarded through actual HTTP; Dev submission refused before dispatch",
+    "exact Unicode read, wrong workflow, upstream failure and missing actor",
+    "exact recovery references, stable retry, Dev pre-dispatch refusal, no generation override"
+  ],
+  "upstream_requests": 8
+}

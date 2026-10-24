@@ -256,3 +256,13 @@ The two ReadPage route tests no longer replace AiContextPackageWorkspace or the 
 Lint, TypeScript/Vite and Storybook pass. The initial full smoke run has 292 passes/one new browser timing failure/eight skips. The final focused suite after correcting the wait passes all six tests with zero skips. All 479 source hashes match; screenshots and both attempts are preserved under increment-7. Existing unrelated paging/cancellation unit mocks remain; only the two substituted Read-route tests were replaced. Docstore related retrieval returned 403 Forbidden, so hosted storage/indexing are unconfirmed. No publication or deployment occurred.
 
 Byline: Codex · GPT-6 · 2026-10-23.
+
+## Narrative Sources and full document reader — 24 October 2026
+
+Implemented paste/original UTF-8 upload, typed reference-only submission with stable retry, full document read and Unicode passage return, explicit terminal recovery, optional cold source metadata and actor-bound BFF lineage/resume forwarding. Server rejects Dev submit/resume before dispatch. See increment-8/CONTRACT.md for exact routes, U01/U09 ownership and assembly dependencies.
+
+VPS gates: full smoke294pass/0fail/8skip before final metadata; final focused7/7, TypeScript/Vite, Storybook and lint0errors/25existingwarnings. Actual BFF outbound HTTP checks pass. 485web+224API+1runner hashes match710/710. Synthetic phone screenshots inspected; failed harness attempts retained with explanations. Original human Read routes continue using actual components, no throwing workspace replacement.
+
+Production upload→Temporal→search acceptance and coordinated release remain parent-owned and unverified by these synthetic checks. Selected B2 document adapter is the next assigned bounded increment; native Intake Rust adapter is separately owned/open. Docstore related403; local receipt is not hosted readback/indexing. No production write or publication occurred.
+
+Byline: Codex · GPT-6 · 2026-10-24.

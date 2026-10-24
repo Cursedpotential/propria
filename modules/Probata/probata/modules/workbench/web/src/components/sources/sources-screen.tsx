@@ -21,6 +21,7 @@ import { AlertTriangle, Loader2, Play, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
+import { DocumentContextEntry } from "@/components/sources/document-context-entry";
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
 import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
 import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
@@ -819,6 +820,8 @@ function SourcesScreenMode() {
           </details>
         )}
       </div>
+
+      <DocumentContextEntry mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} />
 
       <details id="source-placement" className="border-b bg-card px-3 py-2">
         <summary className="cursor-pointer text-xs font-medium">Source boundary, category and permanent placement</summary>

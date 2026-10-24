@@ -1,5 +1,6 @@
 // Byline: Codex · GPT-6 · 2026-10-06
 import type { ReactElement } from "react";
+import { DocumentReader } from "@/components/read/document-reader";
 import { CategoryLanding } from "@/components/packages/category-landing";
 import { HumanContextPreview } from "@/components/sbv/human-context-preview";
 import { isHumanPreviewHandle } from "@/lib/human-context";
@@ -26,6 +27,10 @@ export default function ReadPage({ resolveAiPackage }: {
   const params = useBrowserSearchParams();
   const mode = useOperatingMode();
   const nativeResource = params.get("resource") ?? params.get("preview_handle") ?? "";
+  const documentWorkflow = params.get("document_workflow");
+  if (documentWorkflow) return <DocumentReader key={documentWorkflow} location={{ workflow: documentWorkflow, version: params.get("document_version") ?? undefined,
+    start: params.has("document_start") ? Number(params.get("document_start")) : undefined,
+    end: params.has("document_end") ? Number(params.get("document_end")) : undefined, quote: params.get("document_quote") ?? undefined, bodyRef: params.get("document_body_ref") ?? undefined, returnTo: params.get("return_to") ?? undefined }} />;
   const selectedPackage = params.get("package");
   if (selectedPackage) {
     const binding = resolveAiPackage?.(selectedPackage);

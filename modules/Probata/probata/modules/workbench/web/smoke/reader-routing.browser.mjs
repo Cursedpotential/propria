@@ -113,7 +113,7 @@ async function evaluate(expression) {
 async function waitFor(expression) {
   const until = Date.now() + 15000;
   while (Date.now() < until) {
-    if (await evaluate(`Boolean(${expression})`)) return;
+    if (await evaluate(`Boolean(document.body && (${expression}))`)) return;
     await new Promise((done) => setTimeout(done, 75));
   }
   throw new Error(`Condition not met: ${expression}`);

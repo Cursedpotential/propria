@@ -1,0 +1,188 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "width": 390,
+      "scenario": "full",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "scenario": "passage",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "scenario": "partial",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "scenario": "retry",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "scenario": "wrong-version",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "scenario": "invalid-range",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "full",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "passage",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "partial",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "retry",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "wrong-version",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "scenario": "invalid-range",
+      "passed": true
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Afull/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Afull"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apartial/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apartial"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Awrong-version/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Awrong-version"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Ainvalid-range/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Ainvalid-range"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Afull/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Afull"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apartial/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apartial"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Aretry/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Awrong-version/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Awrong-version"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Ainvalid-range/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Ainvalid-range"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage/document"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:45153/api/context/sources/workflows/context-source%3Apassage"
+    }
+  ],
+  "scope": "Actual Read route and document clients; synthetic HTTP responses; no production writes"
+}
