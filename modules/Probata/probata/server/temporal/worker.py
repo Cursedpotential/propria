@@ -4,8 +4,9 @@ Byline: Claude Code · Fable 5 · 2026-08-24
 Byline: Codex · GPT-6 · 2026-10-07 (register real graph preparation Activity).
 Byline: Codex · GPT-6 · 2026-10-11 (independent optional CPU discovery).
 
-Runs as its OWN Coolify app (docker/temporal-worker/Dockerfile, CMD
-``python -m server.temporal.worker``). Joins task queue ``evidence-pipeline``
+Runs as the independently supervised Python process in the managed consolidated
+worker service, retaining entrypoint ``python -m server.temporal.worker``.
+Joins task queue ``evidence-pipeline``
 and registers:
 
   workflows:  ChatTranscriptIngest (P1), P0DurabilityProbe (the P0 exit test)
@@ -113,6 +114,7 @@ async def main() -> None:
                 # Context-only AI source stages; historical names stay registered
                 # for Temporal replay while new requests use ai-context-v1.
                 *AI_CONTEXT_ACTIVITIES,
+                # Preserve legacy six names and add separate document scan/tag and split tools.
                 *DOCUMENT_CONTEXT_ACTIVITIES,
                 *PORTABLE_AI_ACTIVITIES,
                 *AI_CONTEXT_GRAPH_ACTIVITIES,

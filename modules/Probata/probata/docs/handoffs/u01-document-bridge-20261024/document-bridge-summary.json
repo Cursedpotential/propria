@@ -1,0 +1,103 @@
+{
+  "passed_including_subtests": 44,
+  "passed_top_level": 17,
+  "failed": [],
+  "skipped": [
+    "TestDocumentActualPythonStages"
+  ],
+  "fixture_root": "/home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169",
+  "bridge_result": {
+    "activity_order": [
+      "retained",
+      "decoded",
+      "scan_tag",
+      "split",
+      "prepared",
+      "embedded",
+      "published",
+      "verified",
+      "verified"
+    ],
+    "durable_provider_and_objects": {
+      "derived/fixture-store/7309def3-94a4-55d5-92ec-bf202991688d.json": "5ea7a0bfeecf3ead4dcc85163b7f2acde8d4a9155c64965ba213066b78474a73",
+      "provider-fixture-calls.jsonl": "9f62202e5ccb0fc0fc9832318ff01fd5ad166b5df7d75ecffd38d21c27a6fd15"
+    },
+    "external_calls": 0,
+    "initial": {
+      "context": {
+        "source_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/story.md",
+        "title": "Synthetic complete account",
+        "attribution": "owner_account",
+        "source_workflow_id": "context-source:python-bridge-original",
+        "pipeline_recipe": "document-scan-split-chonkie/v2",
+        "generation_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9",
+        "scan_tag_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/scan_tag.json",
+        "split_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/split.json",
+        "retained_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/retained.json",
+        "body_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/body.raw",
+        "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+        "search_status": "verification_pending",
+        "actor_subject_uid": "synthetic-owner",
+        "status": "partial",
+        "reason": "document_verified_failed",
+        "source_version_ref": "3d267a43-2427-451d-9514-00d3543cab36",
+        "embedding_model_id": "synthetic-nim-fixture-2048",
+        "embedding_calls": 1,
+        "enrichment_status": "not_run",
+        "receipt_ref": "synthetic-registration",
+        "decoded_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/decoded.json",
+        "prepared_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/prepared.json",
+        "embeddings_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/embedded.json",
+        "publication_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/published.json",
+        "records": 1,
+        "chunks": 1,
+        "objects_written": 1
+      },
+      "SourceVersionRef": "3d267a43-2427-451d-9514-00d3543cab36",
+      "PublicationRef": "",
+      "Status": "not_applicable",
+      "Stages": null
+    },
+    "resumed": {
+      "context": {
+        "source_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/story.md",
+        "title": "Synthetic complete account",
+        "attribution": "owner_account",
+        "source_workflow_id": "context-source:python-bridge-original",
+        "pipeline_recipe": "document-scan-split-chonkie/v2",
+        "generation_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9",
+        "scan_tag_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/scan_tag.json",
+        "split_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/split.json",
+        "retained_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/retained.json",
+        "body_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/body.raw",
+        "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+        "search_status": "verified",
+        "actor_subject_uid": "synthetic-owner",
+        "status": "complete",
+        "source_version_ref": "3d267a43-2427-451d-9514-00d3543cab36",
+        "embedding_model_id": "synthetic-nim-fixture-2048",
+        "embedding_calls": 1,
+        "enrichment_status": "not_run",
+        "receipt_ref": "synthetic-registration",
+        "decoded_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/decoded.json",
+        "prepared_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/prepared.json",
+        "embeddings_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/embedded.json",
+        "publication_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/published.json",
+        "verification_ref": "file:///home/kasm-user/wb-u01-transport-20261023/document-python-bridge-3481638169/derived/3ada8b4b-8755-52cf-a987-c7eba40636c9/verified.json",
+        "records": 1,
+        "chunks": 1,
+        "objects_written": 1,
+        "objects_verified": 1,
+        "operation": "document_resume",
+        "workflow_id": "context-source:python-bridge-resume",
+        "run_id": "default-test-run-id",
+        "parent_workflow_id": "context-source:python-bridge-original"
+      },
+      "SourceVersionRef": "3d267a43-2427-451d-9514-00d3543cab36",
+      "PublicationRef": "",
+      "Status": "success",
+      "Stages": null
+    }
+  },
+  "scope": "Go SDK scheduling plus actual Python producer JSON bridge; synthetic external ports; not dual-SDK live Temporal"
+}
