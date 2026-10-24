@@ -16,7 +16,7 @@ from server.analysis.retained_graph import GraphConflict, LaneMapping, ResultPin
 
 RAW = (Path(__file__).parent / "fixtures" / "retained-graph-result-u12.json").read_bytes()
 PIN = ResultPin("wb_graph_early_20261024", "synthetic-collection", "fixture://u12/retained-graph-result",
-                "8f7722de386bfe0ae8c936edb690850823472894", hashlib.sha256(RAW).hexdigest(), "fixture-generation-1")
+                "8f7722de386bfe0ae8c936edb690850823472894", hashlib.sha256(RAW).hexdigest(), "fixture-generation-1", "1")
 MAPPING = LaneMapping("evidence", "isolated-test-only", "go-kimi-k3", "retained-window/v2", "synthetic-map-v1")
 
 
@@ -85,11 +85,29 @@ class PreparationTests(unittest.TestCase):
         original = prepare(PIN, RAW, MAPPING)
         self.assertEqual(original, prepare(PIN, RAW, MAPPING))
         for pin in (replace(PIN, result_version="successor"), replace(PIN, generation="2"),
-                    replace(PIN, collection_id="different"), replace(PIN, scope="other")):
+                    replace(PIN, collection_id="different"), replace(PIN, scope="other"),
+                    replace(PIN, collection_revision="2")):
             other = prepare(pin, RAW, MAPPING)
             self.assertNotEqual(original["id"], other["id"])
             self.assertTrue(set(r["id"] for r in original["rows"]).isdisjoint(r["id"] for r in other["rows"]))
         self.assertNotEqual(original["id"], prepare(PIN, RAW, replace(MAPPING, lane="sat-temporal"))["id"])
+
+    def test_collection_revision_requires_exact_positive_int64_string(self):
+        from dataclasses import asdict
+        fields = asdict(PIN)
+        del fields["collection_revision"]
+        with self.assertRaises(TypeError):
+            ResultPin(**fields)
+        for value in (None, True, 1, 1.0, "", "0", "01", "+1", "-1", "1.0", "1e0", " 1", "1\n",
+                      "١", "９", "9223372036854775808", "9" * 3000):
+            with self.subTest(value=repr(value)[:50]), self.assertRaises(ValueError):
+                replace(PIN, collection_revision=value)
+        for value in ("1", "9007199254740992", "9007199254740993", "9223372036854775807"):
+            plan = prepare(replace(PIN, collection_revision=value), RAW, MAPPING)
+            self.assertEqual(plan["pin"]["collection_revision"], value)
+        lower = prepare(replace(PIN, collection_revision="9007199254740992"), RAW, MAPPING)
+        higher = prepare(replace(PIN, collection_revision="9007199254740993"), RAW, MAPPING)
+        self.assertNotEqual(lower["id"], higher["id"])
 
     def test_wrong_result_mapping_and_missing_families_fail(self):
         with self.assertRaises(ValueError):
@@ -140,6 +158,45 @@ class ReadbackTests(unittest.TestCase):
         altered["rows"][0]["id"] = "forged"
         with self.assertRaisesRegex(ValueError, "identities"):
             self.adapter.project(altered)
+
+    def test_legacy_and_missing_revision_plans_refused_before_io(self):
+        for version in ("retained-graph/v1", "retained-graph/v2"):
+            altered = copy.deepcopy(self.plan)
+            altered["pin"]["adapter"] = version
+            with self.assertRaisesRegex(ValueError, "unsupported graph adapter"):
+                self.adapter.project(altered)
+        altered = copy.deepcopy(self.plan)
+        del altered["pin"]["collection_revision"]
+        with self.assertRaisesRegex(ValueError, "collection_revision"):
+            self.adapter.project(altered)
+
+    def test_cross_revision_page_and_inspect_refused_before_candidate_read(self):
+        from server.analysis.retained_graph import _json
+        reads = []
+        def read(query, args):
+            reads.append(query)
+            return [{"payload": _json(self.plan)}]
+        self.adapter._read = read
+        for method in ("page", "inspect"):
+            with self.subTest(method=method), self.assertRaisesRegex(ValueError, "authorized immutable"):
+                if method == "page":
+                    self.adapter.page(replace(PIN, collection_revision="2"), self.plan["id"])
+                else:
+                    self.adapter.inspect(replace(PIN, collection_revision="2"), self.plan["id"], self.plan["rows"][0]["id"])
+        self.assertEqual(len(reads), 2)
+        self.assertTrue(all("HAS_CANDIDATE" not in query for query in reads))
+
+    def test_legacy_page_and_inspect_are_not_relabeled(self):
+        from server.analysis.retained_graph import _json
+        for version in ("retained-graph/v1", "retained-graph/v2"):
+            legacy = copy.deepcopy(self.plan)
+            legacy["pin"].pop("collection_revision")
+            legacy["pin"]["adapter"] = version
+            self.adapter._read = lambda *args: [{"payload": _json(legacy)}]
+            with self.assertRaisesRegex(ValueError, "authorized immutable"):
+                self.adapter.page(PIN, self.plan["id"])
+            with self.assertRaisesRegex(ValueError, "authorized immutable"):
+                self.adapter.inspect(PIN, self.plan["id"], self.plan["rows"][0]["id"])
 
     def test_page_bounds_and_wrong_selection_rejected(self):
         for limit in (0, 101, True):

@@ -86,10 +86,12 @@ test("retained graph inspector preserves account/source callbacks at phone and d
       await wait("document.querySelector('output') !== null");
       const pin = await evaluate("JSON.parse(document.querySelector('output').textContent)");
       assert.equal(pin.start, 27); assert.equal(pin.end, 70); assert.equal(pin.source_refs[0].source_id, "synthetic-version-2");
+      assert.equal(await evaluate("JSON.parse(document.querySelector('pre[aria-label=\"Exact callback selection\"]').textContent).collection_revision"), "9007199254740993");
       const screenshot = await cdp.command("Page.captureScreenshot", {}, sessionId);
       await writeFile(resolve(output, `inspector-${width}.png`), Buffer.from(screenshot.data, "base64"));
       await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Next candidates')).click()");
       await wait("document.body.innerText.includes('Alex says he will visit tomorrow.')");
+      assert.equal(await evaluate("JSON.parse(document.querySelector('pre[aria-label=\"Exact callback selection\"]').textContent).collection_revision"), "9007199254740993");
       assert.equal(await evaluate("document.querySelectorAll('[data-candidate-id]').length"), 1);
       assert.equal(await evaluate("document.body.innerText.includes('Unknown / not extracted')"), true);
       await cdp.command("Page.navigate", { url: url + "?unavailable=1" }, sessionId);
@@ -106,10 +108,18 @@ test("retained graph inspector preserves account/source callbacks at phone and d
       await wait("document.querySelector('details').open");
       assert.deepEqual(await evaluate("[...document.querySelectorAll('pre[aria-label=\"Retained unsupported value\"]')].map(p=>JSON.parse(p.textContent))"),
         [null, "unparsed account", 42, false, ["unparsed account"], { source_spans: 7 }]);
+      for (const mismatch of ["wrong", "missing", "number", "alias", "overflow", "legacy", "result"]) {
+        await cdp.command("Page.navigate", { url: url + "?mismatch=" + mismatch }, sessionId);
+        await wait("document.querySelector('[role=alert]')?.textContent.includes('selected collection revision')");
+        assert.equal(await evaluate("document.querySelectorAll('[data-candidate-id], button, output').length"), 0, mismatch);
+        assert.equal(await evaluate("document.body.innerText.includes('Zoë says')"), false, mismatch);
+      }
     }
     await writeFile(resolve(output, "verification.json"), JSON.stringify({ widths: [390, 1440], keyboard: true,
       exactCallback: true, pagination: true, unavailable: true, unsupportedValues: 6,
-      unsupportedKeyboardInspection: true, backendPersistence: false }, null, 2));
+      unsupportedKeyboardInspection: true, exactRevisionCallbacks: "9007199254740993",
+      rejectedSelections: ["wrong", "missing", "number", "alias", "overflow", "legacy", "result"],
+      backendPersistence: false }, null, 2));
   } finally {
     browser.kill("SIGTERM");
     await vite.close();

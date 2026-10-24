@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
-VERSION = "retained-graph/v2"
+VERSION = "retained-graph/v3"
 FAMILIES = ("people", "places", "organizations", "events", "statements", "relationships")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 1000
@@ -28,6 +29,17 @@ def _json(value: Any) -> str:
 
 def _key(value: Any) -> str:
     return hashlib.sha256(_json(value).encode()).hexdigest()
+
+
+def _validate_revision(value: Any) -> None:
+    """Require the canonical positive int64 decimal wire string; never coerce aliases.
+
+    Input: collection revision. Output: None or ValueError. No I/O; used at pin
+    construction and prepared-plan write boundaries, not as actor authorization.
+    """
+    if (not isinstance(value, str) or re.fullmatch(r"[1-9][0-9]{0,18}", value) is None
+            or int(value) > 9223372036854775807):
+        raise ValueError("collection_revision must be a canonical positive int64 decimal string")
 
 
 def wrap_driver(driver: Any) -> Any:
@@ -50,6 +62,11 @@ class ResultPin:
     result_version: str
     result_sha256: str
     generation: str
+    collection_revision: str
+
+    def __post_init__(self) -> None:
+        """Validate revision wire shape without inferring collection membership or authority."""
+        _validate_revision(self.collection_revision)
 
 
 @dataclass(frozen=True)
@@ -155,6 +172,9 @@ class RetainedGraph:
         deletes, schema changes or review gate. Unknown commit remains explicit if
         independent readback fails; retry first checks the exact persisted plan.
         """
+        _validate_revision(plan["pin"].get("collection_revision"))
+        if plan["pin"].get("adapter") != VERSION:
+            raise ValueError("unsupported graph adapter version; no migration attempted")
         if plan["pin"]["mapping"] != asdict(self.mapping):
             raise ValueError("plan mapping differs from configured writer")
         if plan["id"] != _key(plan["pin"]) or any(
@@ -232,6 +252,8 @@ class RetainedGraph:
         return {"projection_id": plan["id"], "status": "verified", "total": len(plan["rows"]),
                 "projected": counts.pop("ready"), **counts, "lane": self.mapping.lane,
                 "generation": plan["pin"]["generation"], "result_ref": plan["pin"]["result_ref"],
+                **({"collection_revision": plan["pin"]["collection_revision"]}
+                   if "collection_revision" in plan["pin"] else {}),
                 "extractor": self.mapping.extractor, "extractor_version": self.mapping.extractor_version,
                 "mapping_revision": self.mapping.mapping_revision,
                 "classification": plan["metadata"]["classification"]}

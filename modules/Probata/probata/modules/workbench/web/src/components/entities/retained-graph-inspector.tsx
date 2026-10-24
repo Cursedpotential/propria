@@ -34,6 +34,7 @@ export type RetainedGraphRow = {
 };
 
 export type RetainedGraphPage = {
+  pin: RetainedGraphSelection;
   items: RetainedGraphRow[];
   total: number;
   loaded: number;
@@ -41,37 +42,68 @@ export type RetainedGraphPage = {
   next: string | null;
 };
 
+export type RetainedGraphSelection = {
+  scope: string;
+  collection_id: string;
+  collection_revision: string;
+  result_ref: string;
+  result_version: string;
+  result_sha256: string;
+  generation: string;
+  adapter: string;
+  mapping: { lane: string; database: string; extractor: string; extractor_version: string; mapping_revision: string } | null;
+};
+
+/** Compare exact host-selected pins with the returned page; no authorization or I/O. */
+function selectionKey(pin: RetainedGraphSelection | undefined): string | null {
+  if (!pin || pin.adapter !== "retained-graph/v3" || typeof pin.collection_revision !== "string"
+    || !/^[1-9][0-9]{0,18}$/.test(pin.collection_revision)
+    || (pin.collection_revision.length === 19 && pin.collection_revision > "9223372036854775807")) return null;
+  const values = [pin.scope, pin.collection_id, pin.collection_revision, pin.result_ref,
+    pin.result_version, pin.result_sha256, pin.generation, pin.adapter];
+  if (pin.mapping !== null) {
+    if (!pin.mapping) return null;
+    values.push(pin.mapping.lane, pin.mapping.database, pin.mapping.extractor,
+      pin.mapping.extractor_version, pin.mapping.mapping_revision);
+  }
+  return values.every(value => typeof value === "string" && value.length > 0) ? JSON.stringify(values) : null;
+}
+
 /**
  * Inspect a bounded retained-candidate page while preserving exact source support.
- * Inputs: an authorized collection page, lane/version attribution, and host reader
+ * Inputs: an authorized exact selection, revision-bound page, and host reader
  * callbacks. Output: accessible candidate and literal relationship inspection.
  * Effects: only explicit page/source callbacks; no extraction, selection or writes.
  * Choose for broad context candidates; EntityCard remains the registry editor.
  */
 export function RetainedGraphInspector({
-  page, collectionName, lane, extractor, resultVersion, onNextPage, onOpenSource,
+  page, selection, collectionName, onNextPage, onOpenSource,
   sourceUnavailableReason, error, loading = false,
 }: {
   page: RetainedGraphPage;
+  selection: RetainedGraphSelection;
   collectionName: string;
-  lane: string;
-  extractor: string;
-  resultVersion: string;
-  onNextPage: (cursor: string) => void;
-  onOpenSource?: (row: RetainedGraphRow, support: RetainedGraphSupport) => Promise<void>;
+  onNextPage: (cursor: string, selection: RetainedGraphSelection) => void;
+  onOpenSource?: (row: RetainedGraphRow, support: RetainedGraphSupport, selection: RetainedGraphSelection) => Promise<void>;
   sourceUnavailableReason?: string;
   error?: string;
   loading?: boolean;
 }) {
   const [opening, setOpening] = useState<string | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
+  const selectedKey = selectionKey(selection);
+  if (selectedKey === null || selectedKey !== selectionKey(page.pin)) {
+    return <section aria-label="Source accounts and relationships">
+      <p role="alert">This result does not match the selected collection revision. Reopen the collection result.</p>
+    </section>;
+  }
 
   const open = async (row: RetainedGraphRow, support: RetainedGraphSupport) => {
     if (!onOpenSource) return;
     setOpening(row.id);
     setSourceError(null);
     try {
-      await onOpenSource(row, support);
+      await onOpenSource(row, support, selection);
     } catch (reason) {
       setSourceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -82,7 +114,7 @@ export function RetainedGraphInspector({
   return (
     <section aria-label="Source accounts and relationships" className="min-w-0 space-y-3">
       <h2 className="text-base font-semibold">Accounts in {collectionName}</h2>
-      <p className="break-words text-sm">{extractor} · {lane} · Result {resultVersion}</p>
+      <p className="break-words text-sm">{selection.mapping?.extractor} · {selection.mapping?.lane ?? "Unmapped"} · Result {selection.result_version}</p>
       <p className="text-sm">These are source assertions. Repeated AI accounts do not establish independent corroboration.</p>
       <p aria-live="polite" className="text-sm">{page.loaded} shown on this page · {page.total} candidates · {page.remaining} remaining</p>
       {(error || sourceError) && <p role="alert" className="break-words text-destructive">{error || sourceError}</p>}
@@ -147,7 +179,7 @@ export function RetainedGraphInspector({
         })}
       </ul>
       {!page.items.length && <p>No candidates in this page.</p>}
-      {page.next && <Button type="button" disabled={loading} onClick={() => onNextPage(page.next!)}>
+      {page.next && <Button type="button" disabled={loading} onClick={() => onNextPage(page.next!, selection)}>
         {loading ? "Loading…" : "Next candidates"}
       </Button>}
     </section>
