@@ -2,16 +2,12 @@
 
 Byline: Claude Code · Sonnet 5 · 2026-08-26
 
-UNEXECUTED in this session (see the status doc below) — no live Timesketch/OpenSearch is
-deployed yet, and this session's mandate forbids building/running local containers or duplicate
-infrastructure. This module is written against the REAL upstream ``OpenSearchDataStore.import_event``
-signature (``timesketch/lib/datastores/opensearch.py``, read directly, not guessed) and the REAL
-PostgreSQL schema in ``sql/0035_timeline_projection.sql`` (validated live in a rollback transaction
-against the tailnet PostgreSQL — see ``server/timeline/`` tests), so it is a faithful, reviewable
-implementation, not a placeholder — but nothing here has been run end-to-end against a live
-OpenSearch index. Static-only checks performed: ``ast.parse`` (syntax) and manual cross-reference
-against the two real upstream/PG contracts above. See
-``docs/reviews/2026-08-25-schema-audit/TIMESKETCH-WP-E02-IMPLEMENTATION-STATUS.md``.
+The original August implementation was static-only. The October 24 U15 correction
+requires explicit flush and actual per-ID stored-payload verification before success.
+Its synthetic boundary and pinned-donor tests are not live OpenSearch/PG proof; see
+``docs/handoffs/HANDOFF-2026-10-24-U15-importer-readback.md`` for current limits.
+The historical schema reference now lives under ``sql/_stale/migrations-retired-20260907/``;
+production schema/authorization and workflow integration require independent verification.
 
 Why this file queries PostgreSQL directly (a plain ``psycopg`` connection scoped to the
 ``timeline_projector`` role — see ``sql/0035_timeline_projection.sql``) instead of importing
@@ -34,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -49,7 +46,7 @@ from .authority import (
 
 # Must match server/timeline/hashing.SERIALIZATION_VERSION's domain-tag discipline: any change to
 # how a read-back hash is computed here needs a new, visibly different version string.
-IMPORTER_VERSION = "personal-case-timesketch-importer-v1"
+IMPORTER_VERSION = "personal-case-timesketch-importer-v2"
 
 
 def _member_from_pg_row(row: dict[str, Any]) -> TimelineProjectionMember:
@@ -115,11 +112,12 @@ def member_to_opensearch_event(member: TimelineProjectionMember, *, opensearch_d
 
 
 def observed_content_hash(event: dict[str, Any]) -> str:
-    """Hash of the exact document read back from OpenSearch after flush — compared against
-    ``timeline.timeline_projection_member.member_content_hash``'s PG-side twin by
-    ``server/timeline/receipts.expected_manifest`` (R09 count/membership/content reconciliation).
-    Distinct hash domain from the PG-side one on purpose: this hash proves what OpenSearch
-    actually stored, not what PG intended to send — the two are compared, never assumed equal.
+    """Fingerprint the actual stored source returned by the donor's get_event API.
+
+    Input is the observed JSON payload, excluding the donor-filtered timesketch_label.
+    Output is a versioned digest; no I/O occurs. This observation domain is NOT comparable
+    to PG member_content_hash. Use payload equality to verify delivery, then retain both
+    independent fingerprints in the receipt. Never call this on the outgoing event as proof.
     """
     canonical = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(f"{IMPORTER_VERSION}:opensearch-observed-v1:{canonical}".encode("utf-8")).hexdigest()
@@ -150,18 +148,26 @@ class TimelineProjector:
         self._index_name = index_name
         self._timeline_id = timeline_id
 
-    def fetch_sealed_generation(self, *, collection_slug: str = "primary") -> tuple[str, list[dict[str, Any]]]:
+    def fetch_sealed_generation(
+        self, *, collection_slug: str = "primary", generation_id: Optional[str] = None
+    ) -> tuple[str, list[dict[str, Any]]]:
         """Read the latest sealed generation's members straight from PG. Returns
         ``(generation_id, raw_rows)`` — raw dict rows, not yet converted to
         ``TimelineProjectionMember`` (kept separate from ``_member_from_pg_row`` so a caller that
         only needs the generation id/doc ids for a receipt query doesn't pay the conversion cost).
+
+        An explicit generation_id pins retries to that collection's original sealed snapshot;
+        omission retains the legacy latest-generation selection. Reads PG only, never seals
+        or promotes sources. Use this reader separately from delivery in bounded Activities.
         """
         with self._pg.cursor() as cur:
+            pin_clause = " AND g.id = %s" if generation_id is not None else ""
+            parameters = (collection_slug, generation_id) if generation_id is not None else (collection_slug,)
             cur.execute(
                 "SELECT g.id FROM timeline.timeline_projection_generation g "
                 "JOIN timeline.timeline_collection c ON c.id = g.collection_id "
-                "WHERE c.slug = %s AND g.status = 'sealed' ORDER BY g.sequence DESC LIMIT 1",
-                (collection_slug,),
+                "WHERE c.slug = %s AND g.status = 'sealed'" + pin_clause + " ORDER BY g.sequence DESC LIMIT 1",
+                parameters,
             )
             row = cur.fetchone()
             if row is None:
@@ -181,54 +187,112 @@ class TimelineProjector:
             rows = [dict(zip(columns, r)) for r in cur.fetchall()]
         return str(generation_id), rows
 
-    def project_and_import(self, *, collection_slug: str = "primary") -> list[ImportOutcome]:
-        """Full round-trip for one sealed generation: build events, import with deterministic
-        doc ids, flush, read back, and append a PG receipt per member (never an UPDATE — a retry
-        is always a new receipt row, per the append-only contract)."""
-        generation_id, rows = self.fetch_sealed_generation(collection_slug=collection_slug)
-        outcomes: list[ImportOutcome] = []
+    def verify_event(self, *, doc_id: str, intended: dict[str, Any]) -> tuple[str, Optional[str]]:
+        """Read one persisted event and compare its exact projection payload.
 
+        Inputs are a deterministic document ID and its immutable intended event. Returns the
+        actual-source fingerprint and optional mismatch code; raises on unreadable envelopes.
+        Reads OpenSearch only, without delivery or receipts. Pick this for independent readback
+        after delivery, including reconciliation after a lost acknowledgement. Labels are the
+        sole excluded field because the pinned donor excludes them from get_event.
+        """
+        envelope = self._datastore.get_event(self._index_name, doc_id)
+        if not isinstance(envelope, dict) or envelope.get("found") is not True:
+            raise ValueError("readback_missing")
+        if envelope.get("_id") != doc_id or envelope.get("_index") != self._index_name:
+            raise ValueError("readback_identity_mismatch")
+        actual = envelope.get("_source")
+        if not isinstance(actual, dict):
+            raise ValueError("readback_invalid_source")
+        expected = deepcopy(intended)
+        expected.pop("timesketch_label", None)
+        if self._timeline_id:
+            expected["__ts_timeline_id"] = self._timeline_id
+        actual = {key: value for key, value in actual.items() if key != "timesketch_label"}
+        # JSON comparison distinguishes booleans from numbers and rejects NaN/Infinity.
+        expected_json = json.dumps(expected, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        actual_json = json.dumps(actual, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        observed = observed_content_hash(actual)
+        return observed, None if actual_json == expected_json else "readback_content_mismatch"
+
+    def project_and_import(
+        self, *, collection_slug: str = "primary", generation_id: Optional[str] = None
+    ) -> list[ImportOutcome]:
+        """Deliver a generation and append success only after flushed persisted readback.
+
+        Inputs select a collection and optional exact sealed generation (required for pinned
+        workflow retries). Returns per-member outcomes. Side effects enqueue/flush donor writes
+        and append PG receipts; receipt failures propagate, never masquerade as delivery success.
+        This legacy convenience coordinator does not register an Activity. Generation building,
+        delivery and verify_event remain distinct concerns for the owning workflow integrator.
+        Failed flushes fail all queued members conservatively, even if some writes landed.
+        """
+        generation_id, rows = self.fetch_sealed_generation(
+            collection_slug=collection_slug, generation_id=generation_id
+        )
+        prepared: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        # Complete pure preparation before the first side effect.
         for row in rows:
             member = _member_from_pg_row(row)
+            event = member_to_opensearch_event(member, opensearch_doc_id=row["opensearch_doc_id"])
+            event["pca_projection_generation"] = generation_id
+            prepared.append((row, event))
+
+        # The pinned donor can auto-flush inside import_event and discard that return value.
+        # Its error container is the retained failure observation for those calls, including
+        # when the final explicit flush returns {} because the auto-flush emptied the queue.
+        # The caller must supply a dedicated datastore instance for this delivery batch.
+        prior_errors = deepcopy(getattr(self._datastore, "_error_container", {}))
+        failures: dict[str, str] = {}
+        queued: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        for row, event in prepared:
             doc_id = row["opensearch_doc_id"]
-            event = member_to_opensearch_event(member, opensearch_doc_id=doc_id)
             try:
                 self._datastore.import_event(
-                    self._index_name, event=event, event_id=doc_id, timeline_id=self._timeline_id
+                    self._index_name, event=deepcopy(event), event_id=doc_id, timeline_id=self._timeline_id
                 )
-            except Exception as exc:  # pragma: no cover — no live OpenSearch to exercise this path
-                self._record_receipt(
-                    generation_id=generation_id,
-                    doc_id=doc_id,
-                    stable_member_id=member.stable_member_id,
-                    status="failed_retryable",
-                    error=str(exc),
-                )
-                outcomes.append(
-                    ImportOutcome(
-                        stable_member_id=member.stable_member_id, opensearch_doc_id=doc_id,
-                        status="failed_retryable", error=str(exc),
-                    )
-                )
-                continue
+            except Exception as exc:
+                failures[doc_id] = f"enqueue_failed:{type(exc).__name__}"
+            else:
+                queued.append((row, event))
 
-            observed = observed_content_hash(event)
+        if prepared:
+            try:
+                flush = self._datastore.flush_queued_events()
+                if not isinstance(flush, dict) or flush.get("errors_in_upload") or flush.get("errors"):
+                    raise RuntimeError("flush_reported_failure")
+                if getattr(self._datastore, "_error_container", {}) != prior_errors:
+                    raise RuntimeError("automatic_flush_reported_failure")
+            except Exception as exc:
+                for row, _ in queued:
+                    failures[row["opensearch_doc_id"]] = f"flush_failed:{type(exc).__name__}"
+
+        outcomes: list[ImportOutcome] = []
+        for row, event in prepared:
+            doc_id = row["opensearch_doc_id"]
+            error = failures.get(doc_id)
+            observed = None
+            if error is None:
+                try:
+                    observed, error = self.verify_event(doc_id=doc_id, intended=event)
+                except Exception as exc:
+                    error = f"readback_failed:{type(exc).__name__}"
+            status = "failed_retryable" if error else "succeeded"
             self._record_receipt(
                 generation_id=generation_id,
                 doc_id=doc_id,
-                stable_member_id=member.stable_member_id,
-                status="succeeded",
+                stable_member_id=row["stable_member_id"],
+                status=status,
                 observed_hash=observed,
                 expected_hash=row["member_content_hash"],
+                error=error,
             )
             outcomes.append(
                 ImportOutcome(
-                    stable_member_id=member.stable_member_id, opensearch_doc_id=doc_id,
-                    status="succeeded", observed_hash=observed,
+                    stable_member_id=row["stable_member_id"], opensearch_doc_id=doc_id,
+                    status=status, observed_hash=observed, error=error,
                 )
             )
-
-        self._datastore.import_event(self._index_name)  # flush any queued-but-unflushed events
         return outcomes
 
     def _record_receipt(
@@ -242,6 +306,12 @@ class TimelineProjector:
         expected_hash: Optional[str] = None,
         error: Optional[str] = None,
     ) -> None:
+        """Append and commit one PG observation receipt without changing source members.
+
+        Inputs are generation/member identity, status and separate PG-intent/OS-observation
+        hashes. No output. Database failures propagate to the caller for retry/reconciliation;
+        this method does not attest OpenSearch content itself. Use verify_event first.
+        """
         with self._pg.cursor() as cur:
             cur.execute(
                 "SELECT id FROM timeline.timeline_projection_member WHERE generation_id = %s AND stable_member_id = %s",
