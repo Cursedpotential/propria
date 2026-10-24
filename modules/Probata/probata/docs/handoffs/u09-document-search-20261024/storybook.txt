@@ -1,0 +1,204 @@
+
+┌  Building storybook v10.5.10
+│
+◇  Cleaning outputDir: storybook-u09-document-r13
+│
+◇  Loading presets
+│
+◇  Building manager..
+│
+●  Building open services..
+│
+●  Building preview..
+│  Vite vite v8.2.2 building client environment for production...
+transforming...
+✓ 2568 modules transformed.
+rendering chunks...
+computing gzip size...
+│  Vite storybook-u09-document-r13/iframe.html
+│  19.65 kB │ gzip:   5.41 kB
+│  storybook-u09-document-r13/assets/category-strip-LANk5GlL.css
+│  2.43 kB │ gzip:   0.76 kB
+│  storybook-u09-document-r13/assets/dist-CW5sRTxu.css
+│  8.07 kB │ gzip:   2.00 kB
+│  storybook-u09-document-r13/assets/iframe-BI3Jb0XR.css
+│  138.10 kB │ gzip:  22.47 kB
+│  storybook-u09-document-r13/assets/iframe-59wP7S91.js
+│  0.04 kB │ gzip:   0.06 kB
+│  storybook-u09-document-r13/assets/chevron-down-C4hfdF8K.js
+│  0.23 kB │ gzip:   0.20 kB
+│  storybook-u09-document-r13/assets/components-DSinRInT.js
+│  0.23 kB │ gzip:   0.19 kB
+│  storybook-u09-document-r13/assets/chunk-242VQQM5-bHL6qIJq.js
+│  0.24 kB │ gzip:   0.20 kB
+│  storybook-u09-document-r13/assets/formatter-L2YTDE3Q-CRGuSxAF.js
+│  0.30 kB │ gzip:   0.24 kB
+│  storybook-u09-document-r13/assets/chunk-QQBDHPVZ-DC5n6Pix.js
+│  0.32 kB │ gzip:   0.20 kB
+│  storybook-u09-document-r13/assets/upload-CsUVZf8q.js
+│  0.33 kB │ gzip:   0.26 kB
+│  storybook-u09-document-r13/assets/react-yveN_AA0.js
+│  0.58 kB │ gzip:   0.35 kB
+│  storybook-u09-document-r13/assets/advanced-surface.stories-DI0a78Jg.js
+│  0.58 kB │ gzip:   0.38 kB
+│  storybook-u09-document-r13/assets/shim-BUjlo6xe.js
+│  0.86 kB │ gzip:   0.46 kB
+│  storybook-u09-document-r13/assets/triangle-alert-BC1r6-sZ.js
+│  1.16 kB │ gzip:   0.58 kB
+│  storybook-u09-document-r13/assets/rolldown-runtime-DkW27tQK.js
+│  1.19 kB │ gzip:   0.67 kB
+│  storybook-u09-document-r13/assets/preload-helper-wdlQj8DP.js
+│  1.31 kB │ gzip:   0.74 kB
+│  storybook-u09-document-r13/assets/ragflow-text-preview.stories-Dmj3j9Oj.js
+│  1.32 kB │ gzip:   0.71 kB
+│  storybook-u09-document-r13/assets/use-mobile-oof5kzRi.js
+│  1.32 kB │ gzip:   0.70 kB
+│  storybook-u09-document-r13/assets/chunk-IMSF75WX-CGYlPTyG.js
+│  1.67 kB │ gzip:   0.91 kB
+│  storybook-u09-document-r13/assets/reader-routing.stories-PR7fkxE6.js
+│  1.85 kB │ gzip:   0.91 kB
+│  storybook-u09-document-r13/assets/palette.stories-Dc6YsT05.js
+│  2.36 kB │ gzip:   1.14 kB
+│  storybook-u09-document-r13/assets/ai-master-reader-host-8M5pKtxF.js
+│  2.56 kB │ gzip:   1.25 kB
+│  storybook-u09-document-r13/assets/txt-preview-Dw1Ym5eJ.js
+│  2.98 kB │ gzip:   1.45 kB
+│  storybook-u09-document-r13/assets/surfaces-oPveNMdf.js
+│  2.99 kB │ gzip:   1.32 kB
+│  storybook-u09-document-r13/assets/chunk-DRQKCCAG-DvsmU7ha.js
+│  3.39 kB │ gzip:   1.41 kB
+│  storybook-u09-document-r13/assets/react-dom-CiqRqmbJ.js
+│  3.58 kB │ gzip:   1.37 kB
+│  storybook-u09-document-r13/assets/data-grid-overlay-editor-v094T83H.js
+│  4.05 kB │ gzip:   1.98 kB
+│  storybook-u09-document-r13/assets/sheet-CUg-1deD.js
+│  4.47 kB │ gzip:   1.61 kB
+│  storybook-u09-document-r13/assets/review-controls.stories-DLjAGplv.js
+│  5.10 kB │ gzip:   1.93 kB
+│  storybook-u09-document-r13/assets/chunk-5GYAEUAU-BGgO7bU4.js
+│  5.14 kB │ gzip:   1.93 kB
+│  storybook-u09-document-r13/assets/review-extraction-controls.stories-BAC1Xyl-.js
+│  5.17 kB │ gzip:   2.07 kB
+│  storybook-u09-document-r13/assets/u04-reopened-master-BzGts4jX.js
+│  5.43 kB │ gzip:   1.52 kB
+│  storybook-u09-document-r13/assets/ai-master-reader-host.stories-Czd_D1Cn.js
+│  5.54 kB │ gzip:   2.22 kB
+│  storybook-u09-document-r13/assets/dist-BgEsKM_Q.js
+│  5.92 kB │ gzip:   2.97 kB
+│  storybook-u09-document-r13/assets/u09-vector-inspection.stories-q8WIPjwN.js
+│  6.99 kB │ gzip:   2.69 kB
+│  storybook-u09-document-r13/assets/theme-provider-Dh_Wlxdn.js
+│  7.56 kB │ gzip:   3.28 kB
+│  storybook-u09-document-r13/assets/ai-master-reader.stories-B02qsbrA.js
+│  7.75 kB │ gzip:   2.55 kB
+│  storybook-u09-document-r13/assets/u09-vector-map.stories-CC2uoJzw.js
+│  9.12 kB │ gzip:   3.68 kB
+│  storybook-u09-document-r13/assets/review-workspace-controls.stories-mqUKyMJR.js
+│  10.02 kB │ gzip:   3.60 kB
+│  storybook-u09-document-r13/assets/context-package.stories-xXb-K0_V.js
+│  10.26 kB │ gzip:   2.97 kB
+│  storybook-u09-document-r13/assets/queryClient-Dxe1hBJw.js
+│  10.58 kB │ gzip:   3.17 kB
+│  storybook-u09-document-r13/assets/bulk-review-panel.stories-Cgd6xKCB.js
+│  11.05 kB │ gzip:   4.33 kB
+│  storybook-u09-document-r13/assets/number-overlay-editor-AuokkFeB.js
+│  16.25 kB │ gzip:   6.17 kB
+│  storybook-u09-document-r13/assets/attachment-preview-dcZCILt1.js
+│  17.58 kB │ gzip:   5.80 kB
+│  storybook-u09-document-r13/assets/review-workspace-controls-CnEhaYuP.js
+│  18.03 kB │ gzip:   6.20 kB
+│  storybook-u09-document-r13/assets/data-grid-types-BXurM9UT.js
+│  18.40 kB │ gzip:   6.48 kB
+│  storybook-u09-document-r13/assets/dialog-d9AXb1CN.js
+│  21.93 kB │ gzip:   5.53 kB
+│  storybook-u09-document-r13/assets/chunk-W22LQPXL-CEneGI0g.js
+│  22.70 kB │ gzip:   7.59 kB
+│  storybook-u09-document-r13/assets/review-extraction-controls-3o0ITIGY.js
+│  23.40 kB │ gzip:   7.72 kB
+│  storybook-u09-document-r13/assets/useQuery-Cs6MkEea.js
+│  24.06 kB │ gzip:   8.06 kB
+│  storybook-u09-document-r13/assets/react-resizable-panels.browser-CZ4cENeH.js
+│  26.17 kB │ gzip:   8.99 kB
+│  storybook-u09-document-r13/vite-inject-mocker-entry.js
+│  27.84 kB │ gzip:   9.66 kB
+│  storybook-u09-document-r13/assets/ai-master-reader-ST0pj6g4.js
+│  28.21 kB │ gzip:   8.18 kB
+│  storybook-u09-document-r13/assets/separator-BP5tsQF7.js
+│  28.47 kB │ gzip:  11.05 kB
+│  storybook-u09-document-r13/assets/matchers-JIUQ3HVY-C789_MAK.js
+│  28.79 kB │ gzip:   9.68 kB
+│  storybook-u09-document-r13/assets/Color-6AOWCN3U-CetwbcHO.js
+│  30.38 kB │ gzip:  11.49 kB
+│  storybook-u09-document-r13/assets/ai-context-package.stories-DkUgHIg2.js
+│  30.84 kB │ gzip:   6.46 kB
+│  storybook-u09-document-r13/assets/WithTooltip-CDUNV5IS-Ckzv3rmu.js
+│  32.78 kB │ gzip:  11.50 kB
+│  storybook-u09-document-r13/assets/button-BDzXS7y5.js
+│  33.49 kB │ gzip:  11.20 kB
+│  storybook-u09-document-r13/assets/review-controls-DQFCFgF-.js
+│  34.71 kB │ gzip:  11.14 kB
+│  storybook-u09-document-r13/assets/badge-ljZZ0zi8.js
+│  41.03 kB │ gzip:  14.47 kB
+│  storybook-u09-document-r13/assets/theming-BkHtmpfY.js
+│  55.40 kB │ gzip:  21.35 kB
+│  storybook-u09-document-r13/assets/context-package-workspace-BobhkXLn.js
+│  70.48 kB │ gzip:  20.88 kB
+│  storybook-u09-document-r13/assets/card-B5zZ6kG8.js
+│  74.75 kB │ gzip:  26.09 kB
+│  storybook-u09-document-r13/assets/syntaxhighlighter-QEQV7K2Y-D_2WIibH.js
+│  75.92 kB │ gzip:  27.28 kB
+│  storybook-u09-document-r13/assets/context-flow-rail-QlodcEdD.js
+│  77.15 kB │ gzip:  21.47 kB
+│  storybook-u09-document-r13/assets/ai-native-source.stories-DCMFsEjH.js
+│  81.34 kB │ gzip:  11.59 kB
+│  storybook-u09-document-r13/assets/primary-surface.stories-DJHeLLE_.js
+│  123.29 kB │ gzip:  33.64 kB
+│  storybook-u09-document-r13/assets/document-reader.stories-CHsVskoi.js
+│  134.33 kB │ gzip:  37.65 kB
+│  storybook-u09-document-r13/assets/category-strip.stories-DffKDsP9.js
+│  166.33 kB │ gzip:  24.40 kB
+│  storybook-u09-document-r13/assets/react-18-CDaKeC5v.js
+│  179.10 kB │ gzip:  56.67 kB
+│  storybook-u09-document-r13/assets/regl-scatterplot.esm-Cl0yqFOm.js
+│  215.13 kB │ gzip:  72.81 kB
+│  storybook-u09-document-r13/assets/dist-CmIpXvkT.js
+│  288.18 kB │ gzip:  93.03 kB
+│  storybook-u09-document-r13/assets/page-CI06DLZY.js
+│  430.43 kB │ gzip: 111.52 kB
+│  storybook-u09-document-r13/assets/axe-BLuwzq_g.js
+│  579.13 kB │ gzip: 158.38 kB
+│  storybook-u09-document-r13/assets/DocsRenderer-JROSPFPF-WIgMmE0g.js
+│  757.81 kB │ gzip: 240.47 kB
+│  storybook-u09-document-r13/assets/iframe-CeU6NkmB.js
+│  1,137.57 kB │ gzip: 324.77 kB
+
+│
+▲  Vite [plugin builtin:vite-reporter]
+│  (!) Some chunks are larger than 500 kB after minification. Consider:
+│  - Using dynamic import() to code-split the application
+│  - Use build.rolldownOptions.output.codeSplitting to improve chunking:
+│  ]8;;https://rolldown.rs/reference/OutputOptions.codeSplittinghttps://rolldown.rs/reference/OutputOptions.codeSplitting]8;;
+│  - Adjust chunk size limit for this warning via
+│  build.chunkSizeWarningLimit.
+│  Vite ✓ built in 24.50s
+│
+▲  Vite [33m[PLUGIN_TIMINGS] [0mYour build spent 90% of 24.4s inside plugin
+│  hooks (22.0s).
+│  Measured inside the callback, so queue time is excluded and time the
+│  callback itself awaited is not:
+│  - storybook:react-docgen-plugin transform (49%, 11.9s, 2568 calls)
+│  Those rows are 49% of the build; the rest of the 90% is below.
+│  Not measurable — 3 hooks whose calls overlap, so elapsed time covers
+│  work other calls were doing. Profile with `node --cpu-prof`:
+│  - plugin-csf transform (2568 calls)
+│  - vite:css-post renderChunk (74 calls)
+│  - vite:css transform (4 calls)
+│  See ]8;;https://rolldown.rs/reference/InputOptions.checks#plugintimingshttps://rolldown.rs/reference/InputOptions.checks#plugintimings]8;;
+│  for more details.
+
+│
+◇  Output directory:
+│  /home/kasm-user/wb-u09-narrative-20261024/modules/Probata/probata/modules/workbench/web/storybook-u09-document-r13
+│
+└  Storybook build completed successfully
+

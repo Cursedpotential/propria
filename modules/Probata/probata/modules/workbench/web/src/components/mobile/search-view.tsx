@@ -6,13 +6,14 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { AiTopicSearch } from "@/components/mobile/ai-topic-search";
 import { AiVectorMapHost } from "@/components/mobile/ai-vector-map";
+import { DocumentPassageSearch } from "@/components/mobile/document-passage-search";
 import type { OpenAiTopicSource } from "@/lib/ai-topic-search-client";
 
 import { Empty, ErrorBox, LoadMore, Loading, PageBar } from "@/components/mobile/mobile-ui";
 import { formatDateTime } from "@/components/mobile/mobile-format";
 import { Badge } from "@/components/ui/badge";
 import { importedApi } from "@/lib/imported-client";
-import { AppLink } from "@/lib/router-compat";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { nativeSearchTargets } from "@/lib/search-read-target";
 import { attemptReadHref } from "@/lib/workflow-links";
 
@@ -39,7 +40,9 @@ function Highlighted({ text, query }: { text: string; query: string }) {
  * Effects: paged search GETs and navigation. Choose for mobile imported search without per-message index assumptions.
  */
 export function SearchView({ onOpenSource }: { onOpenSource?: OpenAiTopicSource } = {}) {
-  const [corpus, setCorpus] = useState("human");
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
+  const corpus = ["document", "ai"].includes(params.get("search_corpus") ?? "") ? params.get("search_corpus")! : "human";
   // The mobile shell is always the live case and has no FixedCaseProvider;
   // reading the fixed-case context here crashed /m/search (owner UX test 2026-10-15).
   const mode = LIVE_MODE;
@@ -55,19 +58,21 @@ export function SearchView({ onOpenSource }: { onOpenSource?: OpenAiTopicSource 
   const hits = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <div>
-      <PageBar title="Search" subtitle="Across every imported conversation" />
+      <PageBar title="Search" subtitle={corpus === "document" ? "Within the selected retained document" : "Across imported conversations"} />
       <AiVectorMapHost onOpenSource={onOpenSource} />
       <label className="grid gap-1 px-4 pt-4 text-sm font-medium">Search in
-        <select aria-label="Search corpus" value={corpus} onChange={(event) => setCorpus(event.target.value)}
+        <select aria-label="Search corpus" value={corpus} onChange={(event) => {
+          const next = new URLSearchParams(params); next.set("search_corpus", event.target.value); void navigate.replace(`/m/search?${next}`); }}
           className="h-11 rounded-md border border-input bg-card px-3">
           <option value="human">Human messages and calls</option>
           <option value="ai">AI conversation topics</option>
+          <option value="document">Documents and narratives</option>
         </select>
       </label>
-      {corpus === "ai" ? <AiTopicSearch onOpenSource={onOpenSource} onFindMessages={(text) => {
+      {corpus === "document" ? <DocumentPassageSearch /> : corpus === "ai" ? <AiTopicSearch onOpenSource={onOpenSource} onFindMessages={(text) => {
         setDraft(text);
         setSubmitted("");
-        setCorpus("human");
+        const next = new URLSearchParams(params); next.set("search_corpus", "human"); void navigate.replace(`/m/search?${next}`);
       }} /> : <>
       <form
         className="flex gap-2 p-4"
