@@ -1,0 +1,13 @@
+{
+  "widths": [
+    390,
+    1440
+  ],
+  "keyboard": true,
+  "exactCallback": true,
+  "pagination": true,
+  "unavailable": true,
+  "unsupportedValues": 6,
+  "unsupportedKeyboardInspection": true,
+  "backendPersistence": false
+}

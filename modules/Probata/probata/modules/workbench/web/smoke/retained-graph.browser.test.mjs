@@ -95,9 +95,21 @@ test("retained graph inspector preserves account/source callbacks at phone and d
       await cdp.command("Page.navigate", { url: url + "?unavailable=1" }, sessionId);
       await wait("document.body.innerText.includes('Exact source reader binding is unavailable.')");
       assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Open original')).disabled"), true);
+      await cdp.command("Page.navigate", { url: url + "?unsupported=1" }, sessionId);
+      await wait("document.querySelectorAll('[data-candidate-id]').length === 6");
+      assert.equal(await evaluate("document.body.innerText.includes('6 shown on this page · 6 candidates · 0 remaining')"), true);
+      assert.equal(await evaluate("document.querySelectorAll('button').length"), 0);
+      assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+      await evaluate("document.querySelector('summary').focus()");
+      await cdp.command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" }, sessionId);
+      await cdp.command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, sessionId);
+      await wait("document.querySelector('details').open");
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('pre[aria-label=\"Retained unsupported value\"]')].map(p=>JSON.parse(p.textContent))"),
+        [null, "unparsed account", 42, false, ["unparsed account"], { source_spans: 7 }]);
     }
     await writeFile(resolve(output, "verification.json"), JSON.stringify({ widths: [390, 1440], keyboard: true,
-      exactCallback: true, pagination: true, unavailable: true, backendPersistence: false }, null, 2));
+      exactCallback: true, pagination: true, unavailable: true, unsupportedValues: 6,
+      unsupportedKeyboardInspection: true, backendPersistence: false }, null, 2));
   } finally {
     browser.kill("SIGTERM");
     await vite.close();

@@ -31,6 +31,41 @@ class PreparationTests(unittest.TestCase):
             self.assertEqual(row["candidate"], body[family][int(ordinal)])
         self.assertEqual(len({r["id"] for r in plan["rows"]}), 8)
 
+    def test_exact_u12_per_unit_coverage_and_provenance_survive(self):
+        body = json.loads(RAW)
+        metadata = prepare(PIN, RAW, MAPPING)["metadata"]
+        self.assertEqual(metadata, {k: v for k, v in body.items()
+                                   if k not in ("people", "places", "organizations", "events", "statements", "relationships")})
+        self.assertEqual(metadata["outcomes"], [
+            {"unit_id": "unit:a", "status": "processed", "shown_codepoints": 114, "total_codepoints": 114},
+            {"unit_id": "unit:b", "status": "processed", "shown_codepoints": 32, "total_codepoints": 32},
+            {"unit_id": "unit:c", "status": "processed", "shown_codepoints": 31, "total_codepoints": 31},
+        ])
+        self.assertEqual(metadata["model_id"], "fixture-kimi")
+        self.assertEqual(metadata["attempts"], 1)
+        self.assertNotIn("units", metadata)
+        self.assertNotIn("reason", metadata)
+
+    def test_partial_reason_retry_and_per_unit_failure_are_preserved(self):
+        body = json.loads(RAW)
+        body.update(status="partial", reason="result_support_budget", attempts=2, ungrounded=1)
+        body["outcomes"][1].update(status="partial", code="prefix_only", shown_codepoints=12)
+        body["outcomes"][2].update(status="failed", code="provider_failed", shown_codepoints=0)
+        raw = json.dumps(body).encode()
+        plan = prepare(replace(PIN, result_sha256=hashlib.sha256(raw).hexdigest()), raw, MAPPING)
+        for key in ("outcomes", "reason", "status", "attempts", "ungrounded", "family_coverage", "model_id"):
+            self.assertEqual(plan["metadata"][key], body[key])
+
+    def test_null_and_nonobject_candidates_remain_unsupported_and_exact(self):
+        body = json.loads(RAW)
+        values = [None, "unparsed account", 42, False, ["unparsed account"]]
+        body["relationships"] = values
+        raw = json.dumps(body).encode()
+        plan = prepare(replace(PIN, result_sha256=hashlib.sha256(raw).hexdigest()), raw, MAPPING)
+        rows = [r for r in plan["rows"] if r["family"] == "relationships"]
+        self.assertEqual([r["candidate"] for r in rows], values)
+        self.assertTrue(all(r["status"] == "unsupported" and r["reason"] == "candidate is not an object" for r in rows))
+
     def test_missing_mapping_retains_every_candidate_without_inventing_lane(self):
         plan = prepare(PIN, RAW, None)
         self.assertTrue(all(r["status"] == "unmapped" for r in plan["rows"]))

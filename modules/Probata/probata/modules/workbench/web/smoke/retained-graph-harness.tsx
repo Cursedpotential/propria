@@ -1,7 +1,7 @@
 // Synthetic component harness; never mounted by the product router.
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import { RetainedGraphInspector, type RetainedGraphSupport } from "../src/components/entities/retained-graph-inspector";
+import { RetainedGraphInspector, type RetainedGraphRow, type RetainedGraphSupport } from "../src/components/entities/retained-graph-inspector";
 import "../src/app/globals.css";
 
 const support: RetainedGraphSupport = {
@@ -14,6 +14,19 @@ function Harness() {
   const [opened, setOpened] = useState<RetainedGraphSupport | null>(null);
   const [second, setSecond] = useState(false);
   const unavailable = new URLSearchParams(location.search).has("unavailable");
+  if (new URLSearchParams(location.search).has("unsupported")) {
+    const values = [null, "unparsed account", 42, false, ["unparsed account"], { source_spans: 7 }];
+    return <main className="mx-auto max-w-4xl p-4">
+      <RetainedGraphInspector collectionName="Unsupported accounts" lane="evidence" extractor="go-kimi-k3"
+        resultVersion="synthetic-unsupported-v1" onNextPage={() => {}} page={{
+          total: values.length, loaded: values.length, remaining: 0, next: null,
+          items: values.map((candidate, index) => ({ id: `unsupported-${index}`, locator: `/relationships/${index}`,
+            family: "relationships", status: "unsupported", reason: "candidate is not supported",
+            // Deliberately malformed object also exercises the unsupported-value path.
+            candidate: candidate as unknown as RetainedGraphRow["candidate"] })),
+        }} />
+    </main>;
+  }
   return <main className="mx-auto max-w-4xl p-4">
     <RetainedGraphInspector collectionName="Synthetic accounts" lane="evidence" extractor="go-kimi-k3"
       resultVersion="synthetic-version-1" onNextPage={() => setSecond(true)}

@@ -30,7 +30,7 @@ export type RetainedGraphRow = {
     qualifiers?: Record<string, string | null>;
     source_spans?: RetainedGraphSupport[];
     mentions?: Array<{ text: string; source_spans?: RetainedGraphSupport[] }>;
-  };
+  } | null | string | number | boolean | unknown[];
 };
 
 export type RetainedGraphPage = {
@@ -90,6 +90,21 @@ export function RetainedGraphInspector({
       <ul className="space-y-2" aria-label="Separate candidate accounts">
         {page.items.map((row) => {
           const candidate = row.candidate;
+          if (candidate === null || typeof candidate !== "object" || Array.isArray(candidate) || row.status === "unsupported") {
+            return (
+              <li key={row.id} className="min-w-0 space-y-2 border bg-card p-3 text-sm" data-candidate-id={row.id}>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">{row.family}</Badge>
+                  <Badge variant="outline">Unsupported candidate</Badge>
+                </div>
+                <p>{row.reason || "This retained value cannot be interpreted as a supported candidate."}</p>
+                <details>
+                  <summary className="cursor-pointer">Inspect retained value</summary>
+                  <pre className="whitespace-pre-wrap break-words" aria-label="Retained unsupported value">{JSON.stringify(candidate, null, 2)}</pre>
+                </details>
+              </li>
+            );
+          }
           const supports = candidate.source_spans ?? candidate.mentions?.flatMap((mention) => mention.source_spans ?? []) ?? [];
           return (
             <li key={row.id} className="min-w-0 space-y-2 border bg-card p-3 text-sm" data-candidate-id={row.id}>

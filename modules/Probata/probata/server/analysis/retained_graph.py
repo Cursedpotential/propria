@@ -12,7 +12,7 @@ import json
 from dataclasses import asdict, dataclass
 from typing import Any
 
-VERSION = "retained-graph/v1"
+VERSION = "retained-graph/v2"
 FAMILIES = ("people", "places", "organizations", "events", "statements", "relationships")
 MAX_BYTES = 4 * 1024 * 1024
 MAX_ROWS = 1000
@@ -120,8 +120,9 @@ def prepare(pin: ResultPin, raw: bytes, mapping: LaneMapping | None) -> dict:
     if len(rows) > MAX_ROWS:
         raise ValueError("candidate count exceeds bounded projection")
     # Retain extraction coverage and vocabulary independently of projection coverage.
-    metadata = {k: body.get(k) for k in ("extractor", "extractor_version", "classification",
-                "status", "family_coverage", "predicate_vocabulary", "ungrounded", "units")}
+    metadata = {k: body[k] for k in ("extractor", "extractor_version", "model_id", "classification",
+                "status", "reason", "attempts", "family_coverage", "predicate_vocabulary", "ungrounded", "outcomes")
+                if k in body}
     return {"id": batch_id, "pin": plan_pin, "metadata": metadata, "rows": rows}
 
 
