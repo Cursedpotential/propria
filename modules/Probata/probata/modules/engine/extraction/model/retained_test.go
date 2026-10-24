@@ -22,7 +22,7 @@ func retainedFixture(id, body string) RetainedUnit {
 		NativeComponentLocators: []json.RawMessage{raw}, TextOrigin: "retained_content_projection"}}
 }
 
-const retainedReply = `{"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[{"title":"Planned visit","description":"Zoë plans a visit","message":"m1","date":null,"when":"next Tuesday","support_quote":"Zoë plans a visit next Tuesday.","type":"travel","people":["Zoë"],"places":[],"organizations":[]}]}`
+const retainedReply = `{"statements":[],"relationships":[],"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[{"title":"Planned visit","description":"Zoë plans a visit","message":"m1","date":null,"when":"next Tuesday","support_quote":"Zoë plans a visit next Tuesday.","type":"travel","people":["Zoë"],"places":[],"organizations":[]}]}`
 
 // TestRetainedUnicodeSupportAndRetry proves literal Unicode reopening and deterministic retry.
 // Inputs: fake provider and v2 native support. Outputs: identical grounded results.
@@ -65,7 +65,7 @@ func TestRetainedUnicodeSupportAndRetry(t *testing.T) {
 	if strings.Contains(string(raw), "normalized_generation_id") || strings.Contains(string(raw), "occurred_at") {
 		t.Fatal("normalized identity or invented clock escaped")
 	}
-	if out.FamilyCoverage["statements"] != "unsupported" || out.FamilyCoverage["relationships"] != "unsupported" {
+	if out.FamilyCoverage["statements"] != "partial" || out.FamilyCoverage["relationships"] != "partial" {
 		t.Fatal("unsupported families hidden")
 	}
 }
@@ -99,7 +99,7 @@ func TestRetainedRejectsInventedSpansNamesAndTimes(t *testing.T) {
 // Effects: none; no date reconciliation, midpoint or timezone is invented.
 func TestRetainedConflictingDatesStaySeparate(t *testing.T) {
 	units := []RetainedUnit{retainedFixture("u:1", "Visit 2026-01-02"), retainedFixture("u:2", "Visit 2026-01-03")}
-	reply := `{"people":[],"places":[],"organizations":[],"events":[{"title":"Visit","description":"First account","message":"m1","date":"2026-01-02","when":null,"support_quote":"Visit 2026-01-02","type":"travel","people":[],"places":[],"organizations":[]},{"title":"Visit","description":"Other account","message":"m2","date":"2026-01-03","when":null,"support_quote":"Visit 2026-01-03","type":"travel","people":[],"places":[],"organizations":[]}]}`
+	reply := `{"statements":[],"relationships":[],"people":[],"places":[],"organizations":[],"events":[{"title":"Visit","description":"First account","message":"m1","date":"2026-01-02","when":null,"support_quote":"Visit 2026-01-02","type":"travel","people":[],"places":[],"organizations":[]},{"title":"Visit","description":"Other account","message":"m2","date":"2026-01-03","when":null,"support_quote":"Visit 2026-01-03","type":"travel","people":[],"places":[],"organizations":[]}]}`
 	out, err := ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: reply}}}, "fixture", units)
 	if err != nil || len(out.Events) != 2 || *out.Events[0].Date == *out.Events[1].Date || out.Events[0].RecordID == out.Events[1].RecordID {
 		t.Fatalf("%+v %v", out, err)
@@ -129,7 +129,7 @@ func TestRetainedCoverageAndEmpty(t *testing.T) {
 		t.Fatal(out, err)
 	}
 	long := retainedFixture("long", strings.Repeat("a", MaxBodyCharsShown)+"Zoë")
-	reply := `{"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[]}`
+	reply := `{"statements":[],"relationships":[],"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[]}`
 	out, err = ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: reply}}}, "fixture", []RetainedUnit{long, unsupported})
 	if err != nil || out.Status != "partial" || len(out.People) != 0 || out.Outcomes[0].Shown != 1500 || out.Outcomes[0].Total != 1503 || out.Outcomes[1].Status != "unsupported" {
 		t.Fatal(out, err)
@@ -138,7 +138,7 @@ func TestRetainedCoverageAndEmpty(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		units = append(units, retainedFixture(string(rune('a'+i)), strings.Repeat("x", 1500)))
 	}
-	out, err = ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: `{"people":[],"places":[],"organizations":[],"events":[]}`}}}, "fixture", units)
+	out, err = ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: `{"statements":[],"relationships":[],"people":[],"places":[],"organizations":[],"events":[]}`}}}, "fixture", units)
 	if err != nil || out.Status != "partial" || out.Outcomes[8].Code != "window_budget" {
 		t.Fatal(out, err)
 	}
@@ -148,7 +148,7 @@ func TestRetainedCoverageAndEmpty(t *testing.T) {
 // Inputs: empty, malformed and missing-support replies. Outputs: explicit failures
 // or repaired output; no failed proposal escapes. Effects: fake provider only.
 func TestRetainedInvalidOutputAndRepair(t *testing.T) {
-	for _, reply := range []string{"", "{bad", `{"people":[],"places":[],"organizations":[],"events":null}`, strings.Replace(retainedReply, `"support_quote":"Zoë plans a visit next Tuesday.",`, "", 1)} {
+	for _, reply := range []string{"", "{bad", `{"statements":[],"relationships":[],"people":[],"places":[],"organizations":[],"events":null}`, strings.Replace(retainedReply, `"support_quote":"Zoë plans a visit next Tuesday.",`, "", 1)} {
 		fake := &scripted{replies: []Completion{{Content: reply}, {Content: reply}}}
 		out, err := ExtractRetainedWindow(context.Background(), fake, "fixture", []RetainedUnit{retainedFixture("u:1", "Zoë plans a visit next Tuesday.")})
 		if err != nil || out.Status != "failed" || out.Attempts != 2 || len(out.People) != 0 || out.Outcomes[0].Status != "failed" {
@@ -227,7 +227,7 @@ func TestRetainedPromptHasNoDeviceRoleOrTimestamp(t *testing.T) {
 func TestRetainedSupportBudgetNeverEmitsUncitedEntity(t *testing.T) {
 	u := retainedFixture("u:1", strings.Repeat("Zoë ", 350))
 	u.Support.Time, _ = json.Marshal(map[string]string{"kind": "unknown", "raw": strings.Repeat("x", 10000)})
-	reply := `{"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[]}`
+	reply := `{"statements":[],"relationships":[],"people":[{"name":"Zoë","aliases":[],"participant":null,"mentions":[{"message":"m1","text":"Zoë"}]}],"places":[],"organizations":[],"events":[]}`
 	out, err := ExtractRetainedWindow(context.Background(), &scripted{replies: []Completion{{Content: reply}}}, "fixture", []RetainedUnit{u})
 	if err != nil || out.Status != "partial" || out.Reason != "result_support_budget" || len(out.People) != 0 || out.Ungrounded == 0 {
 		t.Fatal(out, err)

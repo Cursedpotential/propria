@@ -1,0 +1,12 @@
+{
+  "people": [], "places": [], "organizations": [], "events": [],
+  "statements": [
+    {"message":"m1","text":"Zoë says Alex might not visit next Tuesday.","qualifiers":{"attribution":"Zoë says","modality":"might","negation":"not","time":"next Tuesday"}},
+    {"message":"m2","text":"Alex says the visit is tomorrow.","qualifiers":{"attribution":"Alex says","modality":null,"negation":null,"time":"tomorrow"}}
+  ],
+  "relationships": [
+    {"message":"m1","support_quote":"Zoë says Alex might not visit next Tuesday.","subject":{"record_type":"ctx_entity_mention","text":"Zoë"},"predicate":"reports","object":{"record_type":"ctx_statement","text":"Alex might not visit next Tuesday."},"qualifiers":{"attribution":"Zoë says","modality":"might","negation":"not","time":"next Tuesday"}},
+    {"message":"m2","support_quote":"Alex says the visit is tomorrow.","subject":{"record_type":"ctx_entity_mention","text":"Alex"},"predicate":"reports","object":{"record_type":"ctx_statement","text":"the visit is tomorrow."},"qualifiers":{"attribution":"Alex says","modality":null,"negation":null,"time":"tomorrow"}},
+    {"message":"m3","support_quote":"Alex denies being Sam's parent.","subject":{"record_type":"ctx_entity_mention","text":"Alex"},"predicate":"parent_of","object":{"record_type":"ctx_entity_mention","text":"Sam"},"qualifiers":{"attribution":null,"modality":null,"negation":"denies","time":null}}
+  ]
+}

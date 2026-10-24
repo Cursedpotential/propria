@@ -72,11 +72,15 @@ func Batches(messages []entities.MessageView, participants []Participant, startI
 }
 
 // Response is the exact JSON object the model must return.
+// Inputs/outputs: decoded candidates; retained-only arrays are omitted for humans.
+// Effects: none. Use Decode for the applicable human or retained schema.
 type Response struct {
-	People        []EntityOut `json:"people"`
-	Places        []EntityOut `json:"places"`
-	Organizations []EntityOut `json:"organizations"`
-	Events        []EventOut  `json:"events"`
+	Statements    []StatementOut    `json:"statements,omitempty"`
+	Relationships []RelationshipOut `json:"relationships,omitempty"`
+	People        []EntityOut       `json:"people"`
+	Places        []EntityOut       `json:"places"`
+	Organizations []EntityOut       `json:"organizations"`
+	Events        []EventOut        `json:"events"`
 }
 
 // EntityOut is one person, place or organization.
@@ -136,6 +140,8 @@ var dateTimePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$`)
 // Decode parses and validates a model reply against the schema: unknown
 // keys, missing keys, wrong types, unknown labels and out-of-range values
 // are all errors. Nothing that fails here is ever written.
+// Inputs: model JSON and shown batch. Outputs: validated candidates or error.
+// Effects: none; use grounding before treating candidates as source-supported.
 func Decode(content string, batch Batch) (Response, error) {
 	trimmed := strings.TrimSpace(content)
 	if trimmed == "" {
@@ -148,6 +154,13 @@ func Decode(content string, batch Batch) (Response, error) {
 	for _, key := range []string{"people", "places", "organizations", "events"} {
 		if _, ok := raw[key]; !ok {
 			return Response{}, fmt.Errorf("missing key %q", key)
+		}
+	}
+	if !batch.Retained {
+		for _, key := range []string{"statements", "relationships"} {
+			if _, ok := raw[key]; ok {
+				return Response{}, fmt.Errorf("unknown human reply key %q", key)
+			}
 		}
 	}
 	decoder := json.NewDecoder(bytes.NewReader([]byte(trimmed)))
@@ -204,6 +217,9 @@ func Decode(content string, batch Batch) (Response, error) {
 		return Response{}, err
 	}
 	if batch.Retained {
+		if err := validateRetainedClaims(raw, response, labels); err != nil {
+			return Response{}, err
+		}
 		if err := validateRetainedKeys(raw); err != nil {
 			return Response{}, err
 		}
@@ -307,6 +323,9 @@ func Prompt(batch Batch) []Message {
 
 // BatchOutcome is one batch's grounded result.
 type BatchOutcome struct {
+	// Retained-only candidates stay worker-local until native support is attached.
+	retainedStatements    []StatementOut
+	retainedRelationships []RelationshipOut
 	// retainedDates preserves model-stated calendar precision for worker-local AI output.
 	retainedDates []*string
 	Index         int                 `json:"index"`
@@ -364,6 +383,9 @@ func junkReply(content string) bool {
 // owner decision 2026-09-26, option B). A reply that fails twice yields an
 // Invalid outcome and no proposals: output that failed validation is never
 // written. Byline: Claude Code · Opus 5.5 · 2026-09-26
+// Inputs: completer, model ID, bounded batch and scope. Outputs: grounded human
+// proposals plus worker-local retained candidates for ExtractRetainedWindow.
+// Effects: up to two provider calls; no persistence or graph writes.
 // Inputs: bounded worker-memory batch and configured provider. Outputs: proposals
 // or invalid/error outcome. Effects: provider calls only; no persistence. Choose
 // Retained only through ExtractRetainedWindow, which preserves native support.
@@ -399,6 +421,10 @@ func ExtractBatch(ctx context.Context, completer Completer, modelID string, batc
 			var response Response
 			response, failure = Decode(content, batch)
 			if failure == nil {
+				if batch.Retained {
+					outcome.retainedStatements = response.Statements
+					outcome.retainedRelationships = response.Relationships
+				}
 				ground(&outcome, response, batch, modelID, scope)
 				return outcome, nil
 			}
