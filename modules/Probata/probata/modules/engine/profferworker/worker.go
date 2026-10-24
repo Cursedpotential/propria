@@ -229,6 +229,7 @@ func RegisterAll(registrar interface {
 	}
 	RegisterSourcePlacement(registrar, registrations.SourcePlacement)
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
+	registrar.RegisterWorkflowWithOptions(proffer.DocumentContextResumeWorkflow, workflow.RegisterOptions{Name: proffer.DocumentContextResumeWorkflowName})
 	// The new context branch uses a separate registration body outside legacy case admission.
 	// Inputs: context-v1 source coordinates. Outputs: durable version and receipt refs.
 	// Effects: named Activity registration; choose before Python decode or chunk work.

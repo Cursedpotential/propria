@@ -76,9 +76,10 @@ func (s *ContextStarter) Status(ctx context.Context, workflowID string) (proffer
 	if err != nil {
 		return proffer.ContextProgress{}, err
 	}
+	runID := described.GetWorkflowExecutionInfo().GetExecution().GetRunId()
 	switch described.GetWorkflowExecutionInfo().GetStatus() {
 	case enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING:
-		value, err := s.client.QueryWorkflow(ctx, workflowID, "", proffer.ContextStatusQueryName)
+		value, err := s.client.QueryWorkflow(ctx, workflowID, runID, proffer.ContextStatusQueryName)
 		if err != nil {
 			return proffer.ContextProgress{}, err
 		}
@@ -89,15 +90,17 @@ func (s *ContextStarter) Status(ctx context.Context, workflowID string) (proffer
 		if progress.ActorSubjectUID != actor {
 			return proffer.ContextProgress{}, errors.New("context workflow actor mismatch")
 		}
+		progress.WorkflowID, progress.RunID = workflowID, runID
 		return progress, nil
 	case enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED:
 		var result proffer.WorkflowResult
-		if err := s.client.GetWorkflow(ctx, workflowID, "").Get(ctx, &result); err != nil {
+		if err := s.client.GetWorkflow(ctx, workflowID, runID).Get(ctx, &result); err != nil {
 			return proffer.ContextProgress{}, err
 		}
 		if result.Context == nil || result.Context.ActorSubjectUID != actor {
 			return proffer.ContextProgress{}, errors.New("context workflow result actor mismatch")
 		}
+		result.Context.WorkflowID, result.Context.RunID = workflowID, runID
 		return proffer.ContextProgress{ContextSummary: *result.Context}, nil
 	default:
 		return proffer.ContextProgress{ContextSummary: proffer.ContextSummary{

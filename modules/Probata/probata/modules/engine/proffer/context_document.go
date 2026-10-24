@@ -126,7 +126,16 @@ func contextDocumentWorkflow(ctx workflow.Context, in WorkflowInput, registered 
 	}
 	request := DocumentContextRequest{ContractVersion: DocumentContextContract, SourceRef: string(in.SourceRef), ProviderVersionID: in.ProviderVersionID, SourceKind: in.SourceKind, SourceFormat: in.DeclaredFormat, SourceVersionID: registered.SourceVersionRef, RequestID: in.RequestID, WorkflowID: info.WorkflowExecution.ID, TemporalRunID: info.WorkflowExecution.RunID, Title: in.DocumentTitle, Attribution: attribution, ContextResourceBounds: limits}
 	request.SourceSHA256 = in.SourceSHA256
+	return runDocumentStages(ctx, request, summary, nil, false)
+}
+
+// runDocumentStages executes the missing suffix of the immutable document receipt graph.
+// Inputs: original request, summary and validated completed prefix. Outputs: truthful terminal state.
+// Effects: one bounded Activity per missing stage; resume attempts never automatically repeat provider calls.
+func runDocumentStages(ctx workflow.Context, request DocumentContextRequest, summary *ContextSummary, completed []DocumentContextReceipt, resume bool) (WorkflowResult, error) {
+	limits := request.ContextResourceBounds
 	summary.EnrichmentStatus, summary.SearchStatus = "not_run", "pending"
+	summary.Reason = ""
 	stages := []string{"retained", "decoded", "prepared", "embedded", "published", "verified"}
 	for index, descriptor := range stagegraph.DocumentContextStages {
 		stage := stages[index]
@@ -136,7 +145,15 @@ func contextDocumentWorkflow(ctx workflow.Context, in WorkflowInput, registered 
 		options.ActivityID = request.TemporalActivityID
 		options.ScheduleToCloseTimeout = 3 * time.Hour
 		var receipt DocumentContextReceipt
-		err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, options), request.TemporalActivityID, request).Get(ctx, &receipt)
+		var err error
+		if index < len(completed) {
+			receipt = completed[index]
+		} else {
+			if resume {
+				options.RetryPolicy.MaximumAttempts = 1
+			}
+			err = workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, options), request.TemporalActivityID, request).Get(ctx, &receipt)
+		}
 		if err == nil {
 			err = receipt.validate(stage, limits, summary.Chunks)
 		}
