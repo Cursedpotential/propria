@@ -162,17 +162,18 @@ func (d *nativeCandidateReadDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx,
 	return nil, errors.New("read must never open a transaction")
 }
 
-// Query returns synthetic saved candidate rows only for a SELECT statement.
+// Query returns synthetic saved candidate rows only for the source-scoped candidate read query.
 // Inputs: store SQL. Outputs: fixed rows or a refusal. Effects: records reads and unexpected writes.
 func (d *nativeCandidateReadDB) Query(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
 	d.reads++
-	if !strings.HasPrefix(sql, "SELECT ") {
+	if !strings.HasPrefix(sql, "WITH candidates AS (") || !strings.Contains(sql, "FROM page c LEFT JOIN candidates a") {
 		d.writeAttempts++
 		return nil, errors.New("read issued a write statement")
 	}
 	rows := [][]any{}
 	for _, row := range d.rows {
-		rows = append(rows, []any{row.ID, row.Kind, row.ReportedKind, row.ReviewDomain, row.ReviewState, row.ContentSHA256, row.DecisionID, row.Candidate, row.ReviewDecision})
+		rows = append(rows, []any{row.ID, row.Kind, row.ReportedKind, row.ReviewDomain, row.ReviewState, row.ContentSHA256, row.DecisionID, row.Candidate, row.ReviewDecision,
+			"", "", "", "", "", "", json.RawMessage(nil)})
 	}
 	return &reviewFakeRows{rows: rows}, nil
 }
