@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import codecs
+import copy
 import logging
 import socket
 import unittest
@@ -111,7 +112,9 @@ class Store:
         self.lose_flush_ack = False
         self.mutate_input = False
 
-    def import_event(self, index, *, event, event_id, timeline_id=None):
+    def import_event(self, index, *, event, event_id, timeline_id=None, create_if_missing=False):
+        if not create_if_missing:
+            raise AssertionError("projector must opt in to deterministic creation")
         self.trace.append("enqueue:" + event_id)
         if event_id in self.enqueue_errors:
             raise ConnectionError("synthetic enqueue failure")
@@ -281,7 +284,7 @@ def pinned_donor_store():
         def inc(self):
             pass
     namespace = dict(
-        Optional=Optional, Dict=Dict, Any=Any, codecs=codecs, socket=socket, Counter=Counter,
+        Optional=Optional, Dict=Dict, Any=Any, codecs=codecs, copy=copy, socket=socket, Counter=Counter,
         ConnectionTimeout=TimeoutError, TransportError=FakeTransportError,
         NotFoundError=KeyError, METRICS={"search_get_event": CounterMetric()},
         os_logger=logging.getLogger("u15-donor"),
@@ -300,6 +303,44 @@ def pinned_donor_store():
 
 
 class DonorContractTests(unittest.TestCase):
+    def test_opt_in_upsert_payload_places_membership_inside_doc(self):
+        store = pinned_donor_store()
+        original = {"message": "synthetic", "timesketch_label": []}
+        store.import_event("u15", event=original, event_id="exact-id", timeline_id=12, create_if_missing=True)
+        self.assertEqual(store.import_events, [
+            {"update": {"_index": "u15", "_id": "exact-id"}},
+            {"doc": {"message": "synthetic", "__ts_timeline_id": 12},
+             "upsert": {"message": "synthetic", "__ts_timeline_id": 12, "timesketch_label": []}},
+        ])
+        self.assertEqual(original, {"message": "synthetic", "timesketch_label": []})
+
+    def test_opt_in_rejects_unsupported_inputs_before_queue_changes(self):
+        store = pinned_donor_store()
+        for kwargs in [
+            dict(event={"message": "x"}),
+            dict(event={"message": "x"}, event_id=" "),
+            dict(event={"message": "x"}, event_id=12),
+            dict(event={}, event_id="d"),
+            dict(event={"lang": "painless"}, event_id="d"),
+            dict(event={"lang": None}, event_id="d"),
+            dict(event={"message": "x"}, event_id="d", timeline_id=0),
+            dict(event={"message": "x"}, event_id="d", timeline_id=True),
+        ]:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                store.import_event("u15", create_if_missing=True, **kwargs)
+        self.assertEqual(store.import_events, [])
+        self.assertEqual(store.import_counter["events"], 0)
+
+    def test_legacy_index_and_script_payloads_unchanged(self):
+        store = pinned_donor_store()
+        store.import_event("u15", event={"message": "legacy"}, timeline_id=12)
+        store.import_event("u15", event={"lang": "painless", "source": "noop"}, event_id="d")
+        self.assertEqual(store.import_events, [
+            {"index": {"_index": "u15"}}, {"message": "legacy", "__ts_timeline_id": 12},
+            {"update": {"_index": "u15", "_id": "d"}},
+            {"script": {"lang": "painless", "source": "noop"}},
+        ])
+
     def test_donor_automatic_flush_failure_cannot_reuse_old_matching_document(self):
         pg = PG()
         store = pinned_donor_store()
@@ -350,6 +391,108 @@ class DonorContractTests(unittest.TestCase):
         projector = TimelineProjector(pg, store, index_name="u15-synthetic")
         self.assertEqual(projector.project_and_import(generation_id="g1")[0].status, "succeeded")
         self.assertEqual(pg.trace, ["bulk", "get", "receipt:succeeded", "commit"])
+
+
+class RecordingBulkClient:
+    """Model documented doc/upsert merge semantics while recording actual donor requests.
+
+    This is an in-memory test boundary, not an OpenSearch implementation or live proof.
+    """
+
+    def __init__(self):
+        self.documents = {}
+        self.requests = []
+        self.lose_ack = False
+        self.read_fails = False
+        self.reject_ids = set()
+
+    def bulk(self, *, body, timeout):
+        self.requests.append(deepcopy(body))
+        errors = False
+        items = []
+        for offset in range(0, len(body), 2):
+            header, action = body[offset:offset + 2]
+            meta = header["update"]
+            key = meta["_index"], meta["_id"]
+            if set(action) - {"doc", "upsert"}:
+                raise ValueError("invalid update envelope")
+            if meta["_id"] in self.reject_ids or (key not in self.documents and "upsert" not in action):
+                errors = True
+                items.append({"update": {"_index": key[0], "_id": key[1], "status": 404}})
+            else:
+                if key in self.documents:
+                    self.documents[key].update(deepcopy(action["doc"]))
+                else:
+                    self.documents[key] = deepcopy(action["upsert"])
+                items.append({"update": {"_index": key[0], "_id": key[1], "status": 200}})
+        if self.lose_ack:
+            self.lose_ack = False
+            raise OSError("synthetic acknowledgement lost after persistence")
+        return {"errors": errors, "items": items}
+
+    def get(self, *, index, id, _source_excludes):
+        if self.read_fails:
+            raise ConnectionError("synthetic read unavailable")
+        payload = self.documents[index, id]
+        return dict(_index=index, _id=id, found=True,
+                    _source={k: deepcopy(v) for k, v in payload.items() if k not in _source_excludes})
+
+
+class UpsertDeliveryTests(unittest.TestCase):
+    def setUp(self):
+        self.pg = PG()
+        self.store = pinned_donor_store()
+        self.client = self.store.client = RecordingBulkClient()
+        self.projector = TimelineProjector(self.pg, self.store, index_name="u15", timeline_id=12)
+
+    def run_import(self, generation="g1"):
+        return self.projector.project_and_import(generation_id=generation)
+
+    def test_create_retry_update_keeps_labels_alternatives_and_canonical_history(self):
+        alternative = {**member("other-account", "doc-other"), "stable_member_id": "other-member"}
+        self.pg.generations["g1"].append(alternative)
+        original_generation = deepcopy(self.pg.generations["g1"])
+        self.assertTrue(all(o.status == "succeeded" for o in self.run_import()))
+        self.client.documents["u15", "doc-v1"]["timesketch_label"] = [{"name": "star", "sketch_id": 4}]
+        other = deepcopy(self.client.documents["u15", "doc-other"])
+        self.assertTrue(all(o.status == "succeeded" for o in self.run_import()))
+        self.pg.generations["g2"] = [{**member(), "display_summary": "Synthetic successor interpretation"}]
+        self.assertEqual(self.run_import("g2")[0].status, "succeeded")
+        self.assertEqual(len(self.client.documents), 2)
+        current = self.client.documents["u15", "doc-v1"]
+        self.assertEqual(current["message"], "Synthetic successor interpretation")
+        self.assertEqual(current["__ts_timeline_id"], 12)
+        self.assertEqual(current["timesketch_label"], [{"name": "star", "sketch_id": 4}])
+        # A new generation updates serving state, not the immutable PG generation or other account.
+        self.assertEqual(self.pg.generations["g1"], original_generation)
+        self.assertEqual(self.client.documents["u15", "doc-other"], other)
+
+    def test_lost_ack_can_be_reconciled_by_readback_then_retried_without_duplicate(self):
+        self.client.lose_ack = True
+        self.assertEqual(self.run_import()[0].status, "failed_retryable")
+        intended = self.client.requests[0][1]["upsert"]
+        observed, error = self.projector.verify_event(doc_id="doc-v1", intended=intended)
+        self.assertIsNone(error)
+        self.assertIsNotNone(observed)
+        self.assertEqual(self.run_import()[0].status, "succeeded")
+        self.assertEqual(len(self.client.documents), 1)
+        self.assertEqual([r["status"] for r in self.pg.receipts], ["failed_retryable", "succeeded"])
+
+    def test_read_failure_after_create_remains_failed_then_reconciles(self):
+        self.client.read_fails = True
+        self.assertEqual(self.run_import()[0].status, "failed_retryable")
+        self.client.read_fails = False
+        self.assertEqual(self.run_import()[0].status, "succeeded")
+        self.assertEqual(len(self.client.documents), 1)
+
+    def test_partial_bulk_failure_never_attests_whole_batch(self):
+        self.pg.generations["g1"].append({**member("v2", "doc-v2"), "stable_member_id": "m2"})
+        self.client.reject_ids.add("doc-v2")
+        with self.assertLogs("u15-donor", level="ERROR"):
+            outcomes = self.run_import()
+        self.assertTrue(all(o.status == "failed_retryable" for o in outcomes))
+        self.assertIn(("u15", "doc-v1"), self.client.documents)
+        self.assertNotIn(("u15", "doc-v2"), self.client.documents)
 
 
 if __name__ == "__main__":

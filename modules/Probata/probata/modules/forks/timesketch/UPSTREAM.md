@@ -75,7 +75,24 @@ session.
 |---|---|---|
 | `timesketch/lib/analyzers/__init__.py` | Wrapped the upstream DFIR/security analyzer registration imports (all 24 named modules + `authentication`/`contrib`/`dfiq_plugins` subpackages) behind `TIMESKETCH_FORK_ENABLE_UPSTREAM_ANALYZERS` (env var, default off). No analyzer file was deleted, renamed, or edited — the `manager.py`/`interface.py` registration framework is untouched, and every disabled module still imports and runs correctly if the flag is set to `1`. | ADR-0060 requires DFIR-specific analyzers "replaced or disabled ... through isolated extension modules ... so upstream merges remain tractable," and the repository-wide deletion policy forbids removing the files outright. Gating the single import list is the smallest possible diff against upstream, which is what keeps a future `git diff` against a new tag's tree tractable. |
 
-No other upstream files have local modifications as of this pin. See
+## U15 optional deterministic delivery — 24 October 2026
+
+`timesketch/lib/datastores/opensearch.py::OpenSearchDataStore.import_event`
+adds keyword-only `create_if_missing=False`. Default index/update/script behavior
+is retained. The opt-in requires a nonempty deterministic ID and non-script
+document, adds timeline membership inside the stored payload, and uses the
+existing bulk update API with separate `doc` and `upsert` bodies. Labels initialize
+on creation only; retries preserve existing labels. It neither creates another
+datastore nor archives old serving documents. The caller retains canonical
+history and must flush/read back before claiming success. The personal-case
+importer opts in. Preserve this bounded change when re-pinning upstream.
+
+API basis: [OpenSearch Update Document API](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)
+(`doc` merges existing fields; `upsert` inserts when missing), and the retained
+`opensearch-py==2.8.0` dependency. Synthetic donor/client tests do not establish
+a live OpenSearch/Timesketch release. See the U15 delivery handoff and receipts.
+
+No other upstream files were modified by U15. See
 `docs/reviews/2026-08-25-schema-audit/TIMESKETCH-DFIR-INVENTORY.md` for the full
 list of what that gate disables and why each item is DFIR-specific.
 

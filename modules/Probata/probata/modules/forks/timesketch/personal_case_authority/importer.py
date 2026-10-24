@@ -249,7 +249,8 @@ class TimelineProjector:
             doc_id = row["opensearch_doc_id"]
             try:
                 self._datastore.import_event(
-                    self._index_name, event=deepcopy(event), event_id=doc_id, timeline_id=self._timeline_id
+                    self._index_name, event=deepcopy(event), event_id=doc_id,
+                    timeline_id=self._timeline_id, create_if_missing=True,
                 )
             except Exception as exc:
                 failures[doc_id] = f"enqueue_failed:{type(exc).__name__}"
