@@ -174,10 +174,13 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	if err := pool.QueryRow(ctx, `SELECT attrs->'placement'->>'category' FROM working.candidate_event WHERE id=$1::uuid`, newID).Scan(&category); err != nil || category != "documents" {
 		t.Fatal("replacement lost category inheritance")
 	}
+	listed := assertNativePackageCandidateListed(t, pool, version, newID, newHash, "pending", 0.5)
+	testNativePackageReadRefusals(t, pool, version, newID, id, newHash, bundlePath, originalPath)
 	editReplay, err := store.PersistPackageReview(ctx, spec)
 	if err != nil || editReplay.CorrectionRef != first.CorrectionRef {
 		t.Fatalf("edit replay changed receipt: %+v %v", editReplay, err)
 	}
+	assertNativePackageCandidateListed(t, pool, version, newID, newHash, "pending", 0.5)
 	stale := spec
 	stale.IdempotencyKey = "new-stale-edit"
 	if _, err := store.PersistPackageReview(ctx, stale); !errors.Is(err, sourcemeta.ErrStaleRevision) {
@@ -189,7 +192,7 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 		t.Fatalf("changed replay = %v", err)
 	}
 	// A second edit uses the original immutable bundle although the current assertion digest has changed.
-	spec.Revision, spec.CandidateContentSHA256, spec.IdempotencyKey = first.CorrectionRef, newHash, "native-edit-again"
+	spec.Revision, spec.CandidateContentSHA256, spec.IdempotencyKey = first.CorrectionRef, listed.ContentSHA256, "native-edit-again"
 	spec.Fields = map[string]any{"confidence": 0.8}
 	// A failure after candidate replacement must roll back that replacement and its supersession together.
 	if _, err := pool.Exec(ctx, `ALTER TABLE context.source_metadata_correction ADD CONSTRAINT synthetic_edit_failure CHECK(change_reason<>'force edit rollback')`); err != nil {
@@ -205,6 +208,7 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	if err := pool.QueryRow(ctx, `SELECT review_state,(SELECT count(*) FROM working.candidate_event WHERE source_raw_id=$2),(SELECT count(*) FROM context.source_metadata_correction WHERE source_version_id=$2::uuid) FROM working.candidate_event WHERE id=$1::uuid`, newID, version).Scan(&currentState, &rowCount, &correctionCount); err != nil || currentState != "pending" || rowCount != 2 || correctionCount != 1 {
 		t.Fatalf("failed edit was not atomic: %s %d %d %v", currentState, rowCount, correctionCount, err)
 	}
+	assertNativePackageCandidateListed(t, pool, version, newID, newHash, "pending", 0.5)
 	// Even a self-consistent changed digest cannot move an edited candidate to another occurrence.
 	var savedAttrs []byte
 	if err := pool.QueryRow(ctx, `SELECT attrs FROM working.candidate_event WHERE id=$1::uuid`, newID).Scan(&savedAttrs); err != nil {
@@ -241,6 +245,12 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	if err := pool.QueryRow(ctx, `SELECT corrected_value->'canonical'->>'candidate_id',corrected_value->'canonical'->>'content_sha256' FROM context.source_metadata_correction WHERE correction_ref=$1::uuid`, second.CorrectionRef).Scan(&newID, &newHash); err != nil {
 		t.Fatal(err)
 	}
+	assertNativePackageCandidateListed(t, pool, version, newID, newHash, "pending", 0.8)
+	secondReplay, err := store.PersistPackageReview(ctx, spec)
+	if err != nil || secondReplay.CorrectionRef != second.CorrectionRef {
+		t.Fatalf("second edit replay: %v %v", secondReplay, err)
+	}
+	assertNativePackageCandidateListed(t, pool, version, newID, newHash, "pending", 0.8)
 	var leaked int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM working.candidate_event WHERE evidence_quote<>'' OR attrs->'candidate' ? 'evidence_quote'`).Scan(&leaked); err != nil || leaked != 0 {
 		t.Fatalf("native quote persisted: %d %v", leaked, err)
@@ -295,6 +305,7 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	if err != nil || replay.CorrectionRef != committed.CorrectionRef {
 		t.Fatalf("canonical replay %v %v", replay, err)
 	}
+	assertNativePackageCandidateListed(t, pool, version, newID, newHash, "approved", 0.8)
 	// An exact original-attempt replay cannot revive owner-superseded content.
 	stageStore := &EntityExtractionStore{db: pool}
 	attemptID := "88888888-8888-4888-8888-888888888888"
@@ -304,7 +315,7 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	}
 	var attemptCandidate string
 	if err := pool.QueryRow(ctx, `SELECT c.id::text FROM working.extraction_run r JOIN working.candidate_event c ON c.extraction_run_id=r.id
- WHERE r.id=$1::uuid AND r.stats->>'source_version_id'=$2 AND r.stats->>'request_digest'=$3`, attemptID, version, strings.Repeat("c", 64)).Scan(&attemptCandidate); err != nil || attemptCandidate != id {
+ WHERE r.id=$1::uuid AND r.stats->>'source_version_id'=$2 AND r.stats->>'request_digest'=$3 AND c.id=$4::uuid`, attemptID, version, strings.Repeat("c", 64), id).Scan(&attemptCandidate); err != nil || attemptCandidate != id {
 		t.Fatalf("retry run-to-candidate binding was not durably retained: %s %v", attemptCandidate, err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT review_state FROM working.candidate_event WHERE id=$1::uuid`, id).Scan(&originalState); err != nil || originalState != "superseded" {
