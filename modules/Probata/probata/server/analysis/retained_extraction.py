@@ -15,10 +15,8 @@ import re
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import urlsplit
-from urllib.request import url2pathname
 
-from server.analysis import ai_content as retained
+from server.analysis import retained_result_io as retained
 from server.analysis.portable_master.reopen import MasterInvalid, reopen
 from server.analysis.retained_extraction_contracts import RetainedPageRequest, RetainedSourceRef
 from server.tools.extractors.entity_events.pages import Message
@@ -96,13 +94,8 @@ def _read_result(ref: str, pin: dict) -> dict:
     """Reopen an existing immutable result with the original writer's validation.
 
     Inputs: file URI and operation pins. Outputs: verified stored bundle. Effects:
-    bounded file read. Convert Windows drive syntax for the existing URI reader.
+    bounded file read. The portable reader accepts canonical file URIs on either OS.
     """
-    if os.name == "nt":
-        parsed = urlsplit(ref)
-        if parsed.scheme != "file" or parsed.netloc or parsed.query or parsed.fragment:
-            raise MasterInvalid("invalid retained result reference")
-        ref = "file:" + url2pathname(parsed.path)
     return retained._read(ref, pin, STAGE)
 
 
