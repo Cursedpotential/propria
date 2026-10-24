@@ -21,7 +21,13 @@ func TestPackageReviewDurableTransitions(t *testing.T) {
 		t.Skip("isolated VPS database DSN not configured")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, dsn)
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The package path must use its caller's transaction, never wait on a second pool connection.
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		t.Fatal(err)
 	}

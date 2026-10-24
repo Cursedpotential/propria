@@ -93,10 +93,17 @@ func (s *SourceMetadataStore) applyPackageCandidateTx(ctx context.Context, tx pg
 	if candidate.SourceVersionID != spec.SourceVersionRef || hex.EncodeToString(recomputed[:]) != spec.CandidateContentSHA256 {
 		return nil, sourcemeta.ErrStaleRevision
 	}
-	store := &EntityExtractionStore{db: s.db}
 	if candidate.SourceRef == "" {
 		return nil, errors.New("retained AI candidate requires its existing preview review route")
 	}
+	if table != "working.candidate_"+candidate.Kind || (id != parts[1] && reviewKey != spec.ItemID) {
+		return nil, sourcemeta.ErrStaleRevision
+	}
+	candidate, err = hydratePackageCandidateTx(ctx, tx, table, parts[1], candidate)
+	if err != nil {
+		return nil, err
+	}
+	store := &EntityExtractionStore{db: packageCandidateReadTx{Tx: tx}}
 	if err := store.verifyAIContextEvidence(ctx, candidate.AISourcePin, []service.AICandidate{candidate}); err != nil {
 		return nil, err
 	}
@@ -113,6 +120,10 @@ func (s *SourceMetadataStore) applyPackageCandidateTx(ctx context.Context, tx pg
 		if err := store.verifyAIContextEvidence(ctx, edited.AISourcePin, []service.AICandidate{edited}); err != nil {
 			return nil, err
 		}
+		edited, err = aiCandidateForPersistence(edited)
+		if err != nil {
+			return nil, err
+		}
 		hash := service.AICandidateDigest(edited)
 		newHash := hex.EncodeToString(hash[:])
 		if newHash == spec.CandidateContentSHA256 {
@@ -121,7 +132,7 @@ func (s *SourceMetadataStore) applyPackageCandidateTx(ctx context.Context, tx pg
 		newID := flow.DeterministicID("ai_candidate", spec.SourceVersionRef, newHash)
 		candidateRaw, _ := json.Marshal(edited)
 		patch := map[string]any{"id": newID, "review_state": "pending", "confidence": edited.Confidence,
-			"promoted_to_table": nil, "promoted_to_id": nil, "promoted_at": nil}
+			"promoted_to_table": nil, "promoted_to_id": nil, "promoted_at": nil, "evidence_quote": ""}
 		switch table {
 		case "working.candidate_entity":
 			patch["name"], patch["normalized_name"], patch["entity_type"] = edited.Name, entities.RegistryNormalizedName(edited.Name), entities.CandidateTypeFor(entities.RegistryType(edited.EntityType))
