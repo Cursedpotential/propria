@@ -109,7 +109,7 @@ class EventSourceSupport(BaseModel):
     a null raw_time means the detector did not identify a time expression.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     raw_time: str | None = None
     trigger_start: int = Field(ge=0)

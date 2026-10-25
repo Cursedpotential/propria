@@ -77,7 +77,7 @@ def test_failed_record_publishes_no_products_and_preserves_successes(
     assert partial.failures[0].model_dump() == {
         "source_raw_id": "failure",
         "stage": "extract",
-        "error": f"injected after {stage}",
+        "error": "semantica_record_extraction_failed",
     }
     assert visits == [record.source_raw_id for record in ordered] * 2
     for family in FAMILIES:

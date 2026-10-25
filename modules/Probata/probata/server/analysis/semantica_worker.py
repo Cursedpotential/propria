@@ -132,7 +132,9 @@ class SemanticaPatternWorker:
         Inputs are immutable record snapshots; outputs are candidates, rejections
         and one failure for each unsuccessful record. No persistence or provider
         calls occur. Use this pure worker for pattern extraction; callers own
-        source resolution, result storage and retry scheduling.
+        source resolution, result storage and retry scheduling. Failure output
+        is a fixed code: exception strings/objects may contain private source
+        text and must never cross into transport errors or execution history.
         """
         entities: list[EntityCandidate] = []
         facts: list[FactCandidate] = []
@@ -147,9 +149,13 @@ class SemanticaPatternWorker:
                 record_facts = self._relations(record, identity_entities, entity_keys)
                 record_events, event_rejections = self._events(record)
                 record_rejections.extend(event_rejections)
-            except Exception as error:
+            except Exception:
                 failures.append(
-                    ExtractionFailure(source_raw_id=record.source_raw_id, stage="extract", error=str(error)[:500])
+                    ExtractionFailure(
+                        source_raw_id=record.source_raw_id,
+                        stage="extract",
+                        error="semantica_record_extraction_failed",
+                    )
                 )
             else:
                 # Publish only after every extraction stage for this record succeeds.
