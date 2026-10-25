@@ -76,10 +76,9 @@ func (s *ContextStarter) Status(ctx context.Context, workflowID string) (proffer
 	if err != nil {
 		return proffer.ContextProgress{}, err
 	}
-	runID := described.GetWorkflowExecutionInfo().GetExecution().GetRunId()
 	switch described.GetWorkflowExecutionInfo().GetStatus() {
 	case enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING:
-		value, err := s.client.QueryWorkflow(ctx, workflowID, runID, proffer.ContextStatusQueryName)
+		value, err := s.client.QueryWorkflow(ctx, workflowID, "", proffer.ContextStatusQueryName)
 		if err != nil {
 			return proffer.ContextProgress{}, err
 		}
@@ -90,66 +89,20 @@ func (s *ContextStarter) Status(ctx context.Context, workflowID string) (proffer
 		if progress.ActorSubjectUID != actor {
 			return proffer.ContextProgress{}, errors.New("context workflow actor mismatch")
 		}
-		progress.WorkflowID, progress.RunID = workflowID, runID
-		s.populateDocumentMetadata(ctx, workflowID, runID, &progress.ContextSummary)
 		return progress, nil
 	case enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED:
 		var result proffer.WorkflowResult
-		if err := s.client.GetWorkflow(ctx, workflowID, runID).Get(ctx, &result); err != nil {
+		if err := s.client.GetWorkflow(ctx, workflowID, "").Get(ctx, &result); err != nil {
 			return proffer.ContextProgress{}, err
 		}
 		if result.Context == nil || result.Context.ActorSubjectUID != actor {
 			return proffer.ContextProgress{}, errors.New("context workflow result actor mismatch")
 		}
-		result.Context.WorkflowID, result.Context.RunID = workflowID, runID
-		s.populateDocumentMetadata(ctx, workflowID, runID, result.Context)
 		return proffer.ContextProgress{ContextSummary: *result.Context}, nil
 	default:
 		return proffer.ContextProgress{ContextSummary: proffer.ContextSummary{
 			ActorSubjectUID: actor, Status: "failed", Reason: "workflow_" + strings.ToLower(strings.TrimPrefix(described.GetWorkflowExecutionInfo().GetStatus().String(), "WORKFLOW_EXECUTION_STATUS_")),
 		}}, nil
-	}
-}
-
-// populateDocumentMetadata recovers cold-read metadata from the exact original start event.
-// Inputs: actor-verified execution and its status. Outputs: original document metadata when history is available.
-// Effects: at most one Temporal history event read; never infers a generation from source/version identifiers.
-func (s *ContextStarter) populateDocumentMetadata(ctx context.Context, id, run string, summary *proffer.ContextSummary) {
-	if summary.SourceRef != "" && summary.SourceWorkflowID != "" {
-		return
-	}
-	it := s.client.GetWorkflowHistory(ctx, id, run, false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-	if !it.HasNext() {
-		return
-	}
-	event, err := it.Next()
-	if err != nil {
-		return
-	}
-	start := event.GetWorkflowExecutionStartedEventAttributes()
-	if start == nil {
-		return
-	}
-	if start.GetWorkflowType().GetName() == proffer.DocumentContextResumeWorkflowName {
-		var in proffer.DocumentContextResumeInput
-		if converter.GetDefaultDataConverter().FromPayloads(start.Input, &in) != nil || in.Prior.ActorSubjectUID != summary.ActorSubjectUID {
-			return
-		}
-		summary.SourceRef, summary.Title, summary.Attribution = in.Request.SourceRef, in.Request.Title, in.Request.Attribution
-		summary.SourceWorkflowID = in.Request.SourceWorkflowID
-		if summary.SourceWorkflowID == "" {
-			summary.SourceWorkflowID = in.Request.WorkflowID
-		}
-		return
-	}
-	var in proffer.WorkflowInput
-	if converter.GetDefaultDataConverter().FromPayloads(start.Input, &in) != nil ||
-		(in.DeclaredFormat != "plain_text" && in.DeclaredFormat != "markdown") || in.ActorSubjectUID != summary.ActorSubjectUID {
-		return
-	}
-	summary.SourceRef, summary.Title, summary.Attribution, summary.SourceWorkflowID = string(in.SourceRef), in.DocumentTitle, in.DocumentAttribution, id
-	if summary.Attribution == "" {
-		summary.Attribution = "unspecified"
 	}
 }
 

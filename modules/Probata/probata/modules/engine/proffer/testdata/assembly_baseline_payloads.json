@@ -1,0 +1,135 @@
+{
+  "AIContentRequest": {
+    "court_case_id": "",
+    "matter_id": "",
+    "native_source_only": true,
+    "normalized_generation_id": "fixture-generation",
+    "operating_mode": "LIVE",
+    "original_ref": "b2://fixture/native",
+    "request_id": "fixture-request",
+    "source_version_id": "fixture-version",
+    "verification_id": "fixture-verification"
+  },
+  "AIContentResult": {
+    "bundle_ref": "file:///fixture/bundle",
+    "candidates": 0,
+    "chunks": 2,
+    "conversations": 0,
+    "court_case_id": "",
+    "matter_id": "",
+    "method": "",
+    "model_calls": 0,
+    "model_id": "",
+    "normalized_generation_id": "",
+    "objects_verified": 0,
+    "objects_written": 0,
+    "operating_mode": "",
+    "records": 3,
+    "request_id": "fixture-request",
+    "source_version_id": "fixture-version",
+    "stage": "verified",
+    "verification_id": "",
+    "work_products": 0
+  },
+  "ContextPackageRequest": {
+    "prepared_ref": "file:///fixture/prepared",
+    "registration_receipt_ref": "",
+    "request_id": "fixture-request",
+    "run_id": "fixture-run",
+    "source_format": "",
+    "source_ref": "b2://fixture/native",
+    "source_version_ref": "",
+    "work_products_ref": "",
+    "workflow_id": "fixture-workflow"
+  },
+  "ContextPackageResult": {
+    "bytes": 42,
+    "catalog_status": "pending",
+    "complete": true,
+    "files": 3,
+    "manifest_ref": "b2://fixture/manifest",
+    "manifest_sha256": "fixture-digest",
+    "receipt_ref": "",
+    "receipt_sha256": ""
+  },
+  "ContextSourceRegistrationRequest": {
+    "court_case_id": "",
+    "declared_format": "chatgpt",
+    "matter_id": "",
+    "package_ref": "",
+    "provider_version_id": "fixture-provider-version",
+    "request_id": "fixture-request",
+    "source_kind": "",
+    "source_ref": "b2://fixture/native",
+    "workflow_id": "fixture-workflow"
+  },
+  "ContextSourceRegistrationResult": {
+    "receipt_ref": "fixture-receipt",
+    "source_version_ref": "fixture-version",
+    "status": "registered"
+  },
+  "Progress": {
+    "outcome": "completed",
+    "steps": [
+      {
+        "detail": "fixture",
+        "status": "completed",
+        "step": "extract"
+      }
+    ]
+  },
+  "RequestInput": {
+    "actor": {
+      "subject_uid": "",
+      "username": ""
+    },
+    "extractors": null,
+    "matter_id": "fixture-matter",
+    "operating_mode": "LIVE",
+    "request_id": "fixture-request",
+    "requested_at": "2026-10-25T00:00:00Z",
+    "runs": [
+      {
+        "matter_mode": "LIVE",
+        "normalized_generation_id": "",
+        "preview_handle": "fixture-preview",
+        "source_version_id": ""
+      }
+    ]
+  },
+  "RunRef": {
+    "matter_mode": "LIVE",
+    "normalized_generation_id": "fixture-generation",
+    "preview_handle": "fixture-preview",
+    "source_version_id": "fixture-version"
+  },
+  "WorkflowInput": {
+    "AttemptRef": "",
+    "ContextChunkPolicyID": "",
+    "ContextChunkPolicyVersion": "",
+    "ContextChunkSignature": "",
+    "ContextKind": "",
+    "CourtCaseID": "fixture-case",
+    "DeclaredFormat": "chatgpt",
+    "MatterID": "fixture-matter",
+    "OperatingMode": "LIVE",
+    "PackageRef": "",
+    "ParserOptionsRef": "",
+    "RequestID": "fixture-request",
+    "SourceContextRef": "",
+    "SourceRef": "b2://fixture/native",
+    "context_contract": "context-v1"
+  },
+  "WorkflowResult": {
+    "PublicationRef": "",
+    "SourceVersionRef": "",
+    "Stages": null,
+    "Status": "",
+    "context": {
+      "actor_subject_uid": "",
+      "receipt_ref": "fixture-receipt",
+      "source_version_ref": "fixture-version",
+      "status": "partial"
+    }
+  }
+}
