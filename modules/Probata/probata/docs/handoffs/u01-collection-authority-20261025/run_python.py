@@ -11,4 +11,3 @@ with path.open('wb') as log:
     result=subprocess.run(args,stdout=log,stderr=subprocess.STDOUT)
 print(path.read_text()[-16000:])
 sys.exit(result.returncode)
-

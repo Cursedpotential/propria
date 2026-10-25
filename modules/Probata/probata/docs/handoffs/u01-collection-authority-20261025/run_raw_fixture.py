@@ -32,4 +32,3 @@ with log.open('wb') as out:
     result=subprocess.run(['docker','exec','-w',ENGINE,'-e','GOFLAGS=-mod=vendor','-e','GOMAXPROCS=2','-e','U01_COLLECTION_TEST_ROOT='+ROOT+'/result-fixtures','-e','U01_COLLECTION_TEST_DSN='+dsn,DEV,'go','test','-race','-p','2','-v','./collectionreview','./postgres','./runtimeapi','./temporal/cmd/starter','-run','Test(ContextCollection|ContextDocumentUnit|CollectionRevision|CollectionResult)','-count=1'],stdout=out,stderr=subprocess.STDOUT)
 print(log.read_text()[-12000:])
 sys.exit(result.returncode)
-

@@ -1,7 +1,7 @@
 {
   "handoff": {
     "path": "HANDOFF-2026-10-25-U01-collection-authority.md",
-    "sha256": "2162b1e8036cd4eac97f4f3451f2795ff5d5c5d82de92fa8caeef6b901b3f903"
+    "sha256": "6bcb2de213ac16cbac815efde42c51384927f1cc837f32cf5b86c4124af38d28"
   },
   "files": [
     {
@@ -11,13 +11,13 @@
     },
     {
       "path": "check_profile.py",
-      "bytes": 1686,
-      "sha256": "fbb167d209c2ec84496eb623683f35a622fa1cbffefe294154e27dece378d6ba"
+      "bytes": 1671,
+      "sha256": "0a7321f3a54ed8887bbe5f36fca73ad851ad35e62ada4f8bd53ff66670f8b52b"
     },
     {
       "path": "crlf-alignment.json",
-      "bytes": 2883,
-      "sha256": "eccddc1935d914127e622c8a1c84f00d53fea8a0948519fb7ce88fad522f7615"
+      "bytes": 2850,
+      "sha256": "d3bf630df3d71f4cb7e86359ee69c85a60be04da9d895876bb6d7eac5630b3e4"
     },
     {
       "path": "go-final.log",
@@ -36,23 +36,23 @@
     },
     {
       "path": "run_python.py",
-      "bytes": 1091,
-      "sha256": "523effd80f36d83ed08eac38fb515b2c75318345dff813c4cb6c1890a4c94925"
+      "bytes": 1089,
+      "sha256": "456e511788fea760cc03566661d2a2f47e4d32c1bc2cf956c73f24d5f4a7f485"
     },
     {
       "path": "run_raw_fixture.py",
-      "bytes": 2256,
-      "sha256": "dc416e811486c63c3ddba6de726044c2c2845b6f9ba7fb8d3a99948af6316081"
+      "bytes": 2220,
+      "sha256": "34e79a6d99652a6f48fd4ea810e4bc2073fed460247c6112e838378798cf66fd"
     },
     {
       "path": "source-verification.json",
-      "bytes": 1272855,
-      "sha256": "9386337cb671a80e9960d5f4b99fe717fdb4a156630f0c0e49806dc0f7c8c288"
+      "bytes": 1246704,
+      "sha256": "dcbcbb7fd746f5f93f7e594faf1b91940c032f79a2a3fff84fd6415a21935c56"
     },
     {
       "path": "verification.json",
-      "bytes": 1571,
-      "sha256": "888a3df4f9a3f851cdc1f2a5ae7e3cfcf851729fdd1c5c2a4976471f1251cc10"
+      "bytes": 1530,
+      "sha256": "f6dc0b9a5f3b8ba1db65cb46d867a8d6aa86e4f68c7ea4de8169b8c84ff8771a"
     }
   ]
 }
