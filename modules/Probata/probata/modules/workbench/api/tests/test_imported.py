@@ -165,7 +165,10 @@ def test_one_unknown_numbers_list_merges_people_without_a_person_and_unconfirmed
         {"entity_id": "e-ph2", "calls": 9, "msgs": 2, "last_at": None},
     ])
     monkeypatch.setattr(pg, "working_unlinked_numbers", lambda: [
-        {"number": "4195550123", "n": 7}, {"number": "2485550000", "n": 1}, {"number": "3135550101", "n": 99}, {"number": "1115", "n": 5},
+        {"number": "4195550123", "n": 7, "messages": 5, "calls": 2},
+        {"number": "2485550000", "n": 1, "messages": 0, "calls": 1},
+        {"number": "3135550101", "n": 99, "messages": 99, "calls": 0},
+        {"number": "1115", "n": 5, "messages": 5, "calls": 0},
     ])
     client = TestClient(_app())
     body = client.get("/api/imported/unknown-numbers").json()
@@ -174,10 +177,45 @@ def test_one_unknown_numbers_list_merges_people_without_a_person_and_unconfirmed
         ("no_person", "2485550000", 1), ("unconfirmed", "e@example.com", 0)]
     named = next(i for i in body["items"] if i["entity_id"] == "e-ph2")
     assert named["named"] is True and named["candidates"] == ["J. Reyes"]
+    assert (named["messages"], named["calls"]) == (2, 9)
+    assert [(i["messages"], i["calls"]) for i in body["items"] if i["kind"] == "no_person"] == [(5, 2), (0, 1)]
+    assert all(i["total"] == i["messages"] + i["calls"] for i in body["items"])
     assert next(i for i in body["items"] if i["entity_id"] == "e-ph")["named"] is False
     only = client.get("/api/imported/unknown-numbers", params={"kind": "no_person"}).json()
     assert [i["number"] for i in only["items"]] == ["4195550123", "2485550000"]
     assert client.get("/api/imported/unlinked-numbers").status_code == 404
+
+
+def test_unknown_numbers_preserves_filter_ties_paging_and_cached_occurrences(monkeypatch):
+    """Exercise the actual GET contract with controlled repository rows, not live data."""
+    reads = []
+
+    def unlinked():
+        reads.append(True)
+        return [
+            {"number": "4195550123", "n": 4, "messages": 4, "calls": 0},
+            {"number": "2485550100", "n": 4, "messages": 0, "calls": 4},
+            {"number": "3135550199", "n": 2, "messages": 1, "calls": 1},
+            {"number": "8103535467", "n": 99, "messages": 90, "calls": 9},
+            {"number": "1115550199", "n": 50, "messages": 50, "calls": 0},
+            {"number": "1115", "n": 50, "messages": 50, "calls": 0},
+        ]
+
+    monkeypatch.setattr(pg, "working_unlinked_numbers", unlinked)
+    client = TestClient(_app())
+    path = "/api/imported/unknown-numbers"
+    first = client.get(path, params={"kind": "no_person", "limit": 1}).json()
+    assert (first["total"], first["next_offset"]) == (3, 1)
+    assert first["items"][0]["number"] == "2485550100"
+    page = client.get(path, params={"kind": "no_person", "offset": 1, "limit": 2}).json()
+    assert [i["number"] for i in page["items"]] == ["4195550123", "3135550199"]
+    assert page["next_offset"] is None
+    assert [(i["messages"], i["calls"], i["total"]) for i in page["items"]] == [(4, 0, 4), (1, 1, 2)]
+    filtered = client.get(path, params={"kind": "no_person", "q": "(313)"}).json()
+    assert [i["number"] for i in filtered["items"]] == ["3135550199"]
+    assert client.get(path, params={"kind": "no_person", "q": "Absent"}).json()["total"] == 0
+    assert client.get(path, params={"kind": "no_person", "offset": 3}).json()["items"] == []
+    assert len(reads) == 1
 
 
 def test_the_view_has_no_write_route():

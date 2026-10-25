@@ -78,19 +78,27 @@ def entity_activity() -> list[dict[str, Any]]:
 
 
 def working_unlinked_numbers() -> list[dict[str, Any]]:
-    """Numbers on working.call_log / message participants whose entity column is still NULL."""
+    """Count unresolved call-party and message-participant occurrences per number.
+
+    Inputs: none. Outputs: normalized number, calls, messages and their total n.
+    Effects: reads working tables only. Both call slots and repeated participant
+    rows count separately. Use for the unknown-number list; numbers_activity
+    instead counts distinct normalized records within a matter.
+    """
     return pg._query(
-        """SELECT number, sum(n)::bigint AS n FROM (
-             SELECT right(regexp_replace(coalesce(nullif(from_e164, ''), from_raw, ''), '[^0-9]', '', 'g'), 10) AS number, count(*) AS n
+        """SELECT number, sum(calls)::bigint AS calls, sum(messages)::bigint AS messages,
+                  (sum(calls) + sum(messages))::bigint AS n FROM (
+             SELECT right(regexp_replace(coalesce(nullif(from_e164, ''), from_raw, ''), '[^0-9]', '', 'g'), 10) AS number,
+                    count(*) AS calls, 0::bigint AS messages
                FROM working.call_log WHERE from_entity_id IS NULL GROUP BY 1
              UNION ALL
-             SELECT right(regexp_replace(coalesce(nullif(to_e164, ''), to_raw, ''), '[^0-9]', '', 'g'), 10), count(*)
+             SELECT right(regexp_replace(coalesce(nullif(to_e164, ''), to_raw, ''), '[^0-9]', '', 'g'), 10), count(*), 0::bigint
                FROM working.call_log WHERE to_entity_id IS NULL GROUP BY 1
              UNION ALL
-             SELECT right(regexp_replace(coalesce(nullif(participant_e164, ''), participant_raw, ''), '[^0-9]', '', 'g'), 10), count(*)
+             SELECT right(regexp_replace(coalesce(nullif(participant_e164, ''), participant_raw, ''), '[^0-9]', '', 'g'), 10), 0::bigint, count(*)
                FROM working.message_participant WHERE entity_id IS NULL GROUP BY 1
              UNION ALL
-             SELECT right(regexp_replace(coalesce(nullif(participant_e164, ''), participant_raw, ''), '[^0-9]', '', 'g'), 10), count(*)
+             SELECT right(regexp_replace(coalesce(nullif(participant_e164, ''), participant_raw, ''), '[^0-9]', '', 'g'), 10), 0::bigint, count(*)
                FROM working.third_party_message_participant WHERE entity_id IS NULL GROUP BY 1
            ) u WHERE length(number) = 10 GROUP BY number""",
         {},
