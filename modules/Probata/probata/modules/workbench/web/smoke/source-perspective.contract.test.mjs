@@ -87,7 +87,7 @@ function processHarness(overrides = {}) {
   const folderPlan = overrides.folderPlan ?? folderSelectionPlan(activeRootRef, selectedFolders);
   const context = {
     matter: { id: "matter-registry" }, primaryCourtCase: { id: "court-registry" }, mode: "LIVE",
-    processBusy: { current: false }, showContentSearch: false, processTarget: "selected", unsupportedMedia: false, hasAIProcessTarget: false, aiProcessBlocked: false, addAIChatToContext: async () => { throw new Error("Unexpected AI start"); }, setProcessing() {}, setProcessError: (error) => errors.push(error), setProcessMessage() {}, setUploadProgress() {}, setActivityHref() {}, setAlreadyImported() {},
+    checked: { sources: [] }, unresolvedChecks: false, processBusy: { current: false }, showContentSearch: false, processTarget: "selected", unsupportedMedia: false, hasAIProcessTarget: false, aiProcessBlocked: false, addAIChatToContext: async () => { throw new Error("Unexpected AI start"); }, setProcessing() {}, setProcessError: (error) => errors.push(error), setProcessMessage() {}, setUploadProgress() {}, setActivityHref() {}, setAlreadyImported() {},
     registryPeople: people, perspectiveScope: scope, perspectiveChoice: { scope, personId: "registry-owner" },
     localSource: null, processFiles: [file], selectedFiles: [], selectedObject: file, selectedFolder: null,
     activeRootRef, selectedFolders, folderPlan,
@@ -105,6 +105,7 @@ function processHarness(overrides = {}) {
     Error,
     ...overrides,
   };
+  Object.defineProperty(context, "processFiles", { get: () => context.selectedFiles.length ? context.selectedFiles : context.selectedObject ? [context.selectedObject] : [] });
   // Match the component's active explicit perspective after every owner/source change.
   // This getter is recomputed when the harness mutates the selected identity.
   Object.defineProperty(context, "effectivePerspective", {
@@ -124,7 +125,7 @@ test("owner comes from unique confirmed registry user, never first person or can
 });
 
 test("content search and unsupported media disarm processing before any source/version or starter call", async () => {
-  for (const change of [{ showContentSearch: true }, { unsupportedMedia: true }, { processTarget: null }]) {
+  for (const change of [{ unresolvedChecks: true }, { showContentSearch: true }, { unsupportedMedia: true }, { processTarget: null }]) {
     const harness = processHarness(change);
     await harness.invoke();
     assert.equal(harness.requests.length, 0);
@@ -155,7 +156,7 @@ test("native start resolves the inspected immutable version and legacy start ret
   const native = processHarness({ inspectionQuery: { data: { provider_version_id: "inspected-version" } } });
   await native.invoke();
   assert.equal(native.versions[0].expectedVersion, "inspected-version");
-  const legacy = processHarness({ detectedFormat: () => "pdf", inspectionQuery: { data: { source_ref: "b2://bucket/sms-20251102230302.xml", provider_version_id: "retained+/version" } } });
+  const legacy = processHarness({ detectedFormat: () => "pdf", inspectionQuery: { data: { source_ref: "b2://bucket/sms-20251102230302.xml", etag: "version-a", byte_length: 1000, provider_version_id: "retained+/version" } } });
   await legacy.invoke();
   assert.equal(new URL(legacy.requests[0].source_ref).searchParams.get("versionId"), "retained+/version");
 });

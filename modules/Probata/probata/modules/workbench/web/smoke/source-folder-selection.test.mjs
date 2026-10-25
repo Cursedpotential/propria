@@ -18,6 +18,7 @@ function load(name) {
   });
   return module.exports;
 }
+const { resolveCheckedSources } = load("source-navigation.ts");
 const { SourceTree } = load("source-tree.tsx");
 const { folderSelectionPlan, markFolderUnits, sourceRootMarks, toggleFolderSelection, unitMarkIdentity } = load("folder-selection.ts");
 
@@ -90,10 +91,12 @@ test("screen folder selection and file selection never leave each other's Proces
   const source = readFileSync(new URL("../src/components/sources/sources-screen.tsx", import.meta.url), "utf8");
   const ast = ts.createSourceFile("sources-screen.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const handlers = {};
+  let updateChecked;
   /** Collect actual folder and file selection handlers from their component props.
    * Input: syntax node. Output: captured callbacks. Effects: none; choose to catch stale mixed targets.
    */
   function visit(node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === "updateChecked") updateChecked = node.getText(ast);
     if (ts.isJsxSelfClosingElement(node) && ["SourceTree", "SourceRowsGrid"].includes(node.tagName.getText(ast))) {
       for (const attribute of node.attributes.properties) {
         const name = attribute.name?.getText(ast);
@@ -104,13 +107,13 @@ test("screen folder selection and file selection never leave each other's Proces
   }
   visit(ast);
   const state = { selectedFolders: new Set(), checkedRefs: new Set(["old-file"]), selectedRef: "old-file", handlerOverride: "smsbackuprestore_xml" };
-  const context = { rows: [{ sourceRef: "new-file" }],
+  const context = { checked: { sources: [] }, objects: [], resolveCheckedSources, setCheckedSources() {}, rows: [{ sourceRef: "new-file" }],
     get selectedFolders() { return state.selectedFolders; }, toggleFolderSelection,
     setSelectedFolders: (value) => { state.selectedFolders = typeof value === "function" ? value(state.selectedFolders) : value; },
     setCheckedRefs: (value) => { state.checkedRefs = value; }, setSelectedRef: (value) => { state.selectedRef = value; },
     setSelectedFolder(value) { state.inspected = value; }, setPerspectiveChoice() {}, setLocalSource() {}, setUnitMarkKind() {}, setShowContentSearch() {}, setRestored() {}, setHandlerOverride(value) { state.handlerOverride = value; },
   };
-  runInNewContext(ts.transpileModule(Object.entries(handlers).map(([name, node]) => `globalThis.${name}=${node.getText(ast)};`).join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
+  runInNewContext(ts.transpileModule(updateChecked + "\n" + Object.entries(handlers).map(([name, node]) => `globalThis.${name}=${node.getText(ast)};`).join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
   for (const folder of ["Incoming/Adam/", "Incoming/Beth/", "Incoming/Chris/"]) context.onToggleFolder(folder, true);
   assert.equal(state.selectedFolders.size, 3);
   assert.equal(state.checkedRefs.size, 0);
@@ -244,7 +247,7 @@ test("Process sends three selected units through one durable package batch and k
   const errors = [];
   const alreadyImported = [{ source_ref: "previous-import" }];
   const context = {
-    processBusy: { current: false }, showContentSearch: false, processTarget: "3 separate folder units",
+    unresolvedChecks: false, processFiles: [], processBusy: { current: false }, showContentSearch: false, processTarget: "3 separate folder units",
     folderPlan: folderSelectionPlan("b2://fixture/vault/", folders), unsupportedMedia: false, aiProcessBlocked: false, hasAIProcessTarget: false,
     matter: { id: "actual-matter" }, primaryCourtCase: { id: "actual-case" }, localSource: null, selectedFiles: [], selectedObject: null,
     selectedFolders: new Set(folders), listing: {}, mode: "LIVE", handlerOverride: "", batchRequests: { current: new Map() },
