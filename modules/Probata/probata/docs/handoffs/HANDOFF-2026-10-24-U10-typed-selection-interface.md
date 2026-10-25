@@ -1,5 +1,75 @@
 # U10 typed artifact/assertion selection — interface inspection
 
+## Current delta — 25 October 2026
+
+Byline: Codex · GPT-6 · U10. One bounded read-only comparison against the original
+note at `5ecb644b53048f63cf4e5f85c917dacd02471d0b`. Only this documentation update
+and its source-pin receipt are written; all product code and prior proof remain intact.
+
+U01 is now committed: source `6e4ae32ba7e54ff0309effab22d8e2db11379509`, prerequisite
+`9ad4eb6f5b14f8b9a4655411561ddd7e2f5e287c`, final handoff/receipts
+`d7454e5010697f7b722d4f8ea9b221f55de9b398`. Read the complete committed
+HANDOFF-2026-10-25-U01-collection-authority.md and collectionreview/contracts.go,
+source_units.go and result_activity.go. Also inspected the bounded persistence
+and HTTP seams cited in the [delta source receipt](u10-typed-selection-interface-20261025/source-pins.json).
+All reads used exact Git blobs from this shared repository, not U01's dirty files.
+
+This table supersedes the draft gaps recorded below:
+
+| Earlier item | Current source finding | Status for U10 |
+| --- | --- | --- |
+| Pinned resolver and revision wire DTO | Registry.Read and ResolveResult use collectionreview.Revision. Its codec emits quoted canonical decimal, refuses numeric/escaped/signed/leading-zero/overflow aliases; validators require positive saved/selected revisions. Zero is for creation expectation only. | Resolved in committed source. U10 must reuse this wire contract and keep correction UUID revisions separate. |
+| Registered source UUID anchor | Member and SourceUnit have explicit SourceVersionID, distinct from SourceVersionRef. Document enrollment verifies the successful context_register_source_activity receipt and actual source UUID. The document adapter currently validates SourceVersionID == SourceVersionRef because both are selected from that registered UUID column. | Resolved for registered plain-text/Markdown document units only. No conversion or invented UUID is needed. This is not coverage for native opaque AI export units. |
+| Exact unit and collection membership | UnitRevision is explicit. Resolver and registry append reopen persisted unit revisions and compare the member tuple. Source handle must be the issued unit's original registered workflow. | Resolved source-level membership contract; not element-level membership. |
+| Exact historical result access | Actor/canonical-case scope binds registry transactions; Read uses an explicit historical revision and ResolveResult requires collection ID/revision plus registered result ref/version. The result writer is a trusted producer seam with no browser registration route. | Resolved whole-result lookup contract. Actual producer registration and deployment access are separate integration prerequisites. |
+| Lane/mapping authority | ResultBinding intentionally remains result metadata. ResultActivity.Verify obtains LaneMapping through DeploymentMappings.Lookup; mapping includes lane/database/revision/VerificationRef/MaxBytes and is validated separately. Verify re-resolves authority and hashes bounded exact worker-local bytes. | The interface is resolved; do not add guessed lane fields to U10 browser input. Actual installed mapping, grants, roots and worker composition remain unverified. |
+| Typed artifact/assertion member identity | No artifact/assertion identity, element revision, profile-owned membership resolver or element-mutation authority is supplied by these contracts. | Still open and blocking the assigned typed selection/persistence/reopen increment. |
+
+The source-unit adapter explicitly supports registered plain_text/markdown with
+narrative/document/ai_derived_document source kinds. A retained DocumentBodyRef
+is document support, not an exact span or artifact/assertion identifier. Source
+UUID, UnitID, unit revision, collection revision, generation and workflow handle
+remain distinct. Array ordinals and whole-result hashes cannot substitute for
+element authority. Unsupported native opaque AI units continue through their
+existing context storage/search paths.
+
+### Precise remaining contract and implementation decision
+
+The next missing authority must resolve, under the already authenticated scope
+and exact ResultSelection, a profile-owned artifact/assertion identity and exact
+revision to verified membership, source-support locator(s), and permitted review
+operations. It must distinguish multiple subjects from one source, support exact
+reopen after reruns, and refuse unavailable/stale/unauthorized elements without
+silently selecting current or converting an array position into an identity.
+That is a required capability description, not a newly invented interface or ID.
+
+U10 has not found a complete independently useful implementation of the assigned
+typed element path justified by these pinned sources. A collection/document-unit
+UI adapter would be a different scope already served by U01/U02; adding a duplicate
+registry, source-only substitute or speculative typed persistence would not close
+the element requirement. Therefore no new product files or stubs are introduced.
+
+Once parent pins the element resolver/profile, the owned extension remains
+api/app/types/bulk_review.py, repo/bulk_review.py, service/bulk_review.py,
+runtime/bulk_review.py and web/src/lib/bulk-review-client.ts, with focused tests.
+Current evidence/analysis marks and seven-field package edits stay independent.
+If server-side Go composition is required, parent first reserves the dedicated
+reviewselection contract/store/handler files described in the historical proposal;
+U10 consumes Registry.ResolveResult plus the element authority and the registered
+SourceVersionID. It does not alter U01 registry/schema or shared registrations.
+No whole-result ResolveResult HTTP read route was found in the inspected handler;
+do not assume the existing Python BFF can directly call an endpoint that is absent.
+
+Exact historical access is not proof of production authorization revocation,
+grants, host mounts, source policies, real producer associations or deployment
+mapping. Those remain parent integration gates. No tests were rerun for this
+documentation-only comparison. U01's six Go race tests, Python/profile checks and
+minimal real-registration PostgreSQL fixture are reported by its committed
+handoff; the parent's 4,357-file audit is relayed independent evidence, not a new
+U10 test or production acceptance claim. Parent handles Docstore publication.
+
+## Historical inspection — 24 October 2026
+
 Byline: Codex · GPT-6 · 2026-10-24. Inspection and proposed bounded extension only.
 No typed selection implementation, schema, tests, runtime writes or deployment
 are claimed. Parent 01a13a49-2627-7e40-809e-7d71d43177b6 coordinates the interface
