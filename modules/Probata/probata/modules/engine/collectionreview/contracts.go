@@ -5,6 +5,7 @@ package collectionreview
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -33,21 +34,24 @@ type Scope struct {
 // Member retains an existing unit and exact source generation independently of collection identity.
 // Inputs: source-authority resolved references. Outputs: immutable metadata. Effects: none.
 type Member struct {
-	UnitID           string   `json:"unit_id"`
-	UnitRevision     Revision `json:"unit_revision"`
-	SourceRef        string   `json:"source_ref"`
-	SourceVersionRef string   `json:"source_version_ref"`
-	SourceVersionID  string   `json:"source_version_id"`
-	Generation       string   `json:"generation"`
-	SupportRef       string   `json:"support_ref"`
+	UnitID           string        `json:"unit_id"`
+	UnitRevision     Revision      `json:"unit_revision"`
+	SourceRef        string        `json:"source_ref"`
+	SourceVersionRef string        `json:"source_version_ref"`
+	SourceVersionID  string        `json:"source_version_id"`
+	Generation       string        `json:"generation"`
+	SupportRef       string        `json:"support_ref"`
+	Kind             MemberKind    `json:"kind,omitempty"`
+	Native           *NativeMember `json:"native,omitempty"`
 }
 
 // Selection identifies an actor-owned source handle and native unit for authoritative resolution.
 // Inputs: existing opaque handle/unit. Outputs: selector only, not proof. Effects: none.
 type Selection struct {
-	SourceHandle string   `json:"source_handle"`
-	UnitID       string   `json:"unit_id"`
-	UnitRevision Revision `json:"unit_revision"`
+	SourceHandle string     `json:"source_handle"`
+	UnitID       string     `json:"unit_id"`
+	UnitRevision Revision   `json:"unit_revision"`
+	Kind         MemberKind `json:"kind,omitempty"`
 }
 
 // MembershipResolver verifies selected source ownership and opens exact native unit metadata.
@@ -138,6 +142,15 @@ func ValidateChange(c Change) error {
 	} else if !validID(c.CollectionID) || c.ExpectedRevision < 1 {
 		return ErrInvalid
 	}
+	for _, m := range c.Members {
+		if m.Kind == MemberNativeAI {
+			raw, e := json.Marshal(c.Members)
+			if e != nil || len(raw) > 1<<20 {
+				return ErrInvalid
+			}
+			break
+		}
+	}
 	return ValidateMembers(c.Members)
 }
 
@@ -149,6 +162,20 @@ func ValidateMembers(members []Member) error {
 		return ErrInvalid
 	}
 	for _, m := range members {
+		if m.Kind == MemberNativeAI {
+			if validateNativeMember(m) != nil {
+				return ErrInvalid
+			}
+			key := "native_ai\x00" + m.UnitID
+			if seen[key] {
+				return ErrInvalid
+			}
+			seen[key] = true
+			continue
+		}
+		if (m.Kind != "" && m.Kind != MemberDocument) || m.Native != nil {
+			return ErrInvalid
+		}
 		if !bounded(m.UnitID, 300) || m.UnitRevision < 1 || !bounded(m.SourceRef, 2048) || !bounded(m.SourceVersionRef, 2048) || !validID(m.SourceVersionID) || (m.Generation != "" && !bounded(m.Generation, 4096)) || (m.SupportRef != "" && !bounded(m.SupportRef, 4096)) {
 			return ErrInvalid
 		}
@@ -164,6 +191,11 @@ func ValidateMembers(members []Member) error {
 // ValidateResult checks an exact external result receipt and bounded member subset.
 // Inputs: receipt. Output: error. Effects: none; integrity applies to optional analysis, not intake.
 func ValidateResult(r ResultBinding) error {
+	for _, m := range r.Members {
+		if m.Kind == MemberNativeAI || m.Native != nil {
+			return ErrNativeResultUnavailable
+		}
+	}
 	if !validID(r.CollectionID) || r.CollectionRevision < 1 || r.Bytes < 1 || r.Bytes > 32<<20 || len(r.SHA256) != 64 || len(r.Members) == 0 {
 		return ErrInvalid
 	}

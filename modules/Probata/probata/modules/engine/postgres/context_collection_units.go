@@ -324,6 +324,9 @@ func (s *ContextCollectionUnits) ResolveMembers(ctx context.Context, scope colle
 	}
 	out := make([]collectionreview.Member, 0, len(selections))
 	for _, p := range selections {
+		if p.Kind != "" && p.Kind != collectionreview.MemberDocument {
+			return nil, collectionreview.ErrInvalid
+		}
 		u, e := s.ReadSourceUnit(ctx, scope, p.UnitID, p.UnitRevision)
 		if e != nil {
 			return nil, e
@@ -331,7 +334,9 @@ func (s *ContextCollectionUnits) ResolveMembers(ctx context.Context, scope colle
 		if p.SourceHandle != u.SourceWorkflowID {
 			return nil, collectionreview.ErrNotFound
 		}
-		out = append(out, u.Member())
+		member := u.Member()
+		member.Kind = p.Kind
+		out = append(out, member)
 	}
 	if e := collectionreview.ValidateMembers(out); e != nil {
 		return nil, e

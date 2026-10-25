@@ -18,7 +18,10 @@ import (
 // ContextCollectionRegistry stores optional review metadata in independent append-only tables.
 // Inputs: scoped transaction provider. Outputs: collectionreview.Registry. Effects: SQL only.
 // Choose for collection revisions; never mutate historical placement or store source/result bodies.
-type ContextCollectionRegistry struct{ db SourcePlacementDB }
+type ContextCollectionRegistry struct {
+	db     SourcePlacementDB
+	native *NativeReviewStore
+}
 
 var _ collectionreview.Registry = (*ContextCollectionRegistry)(nil)
 
@@ -28,7 +31,7 @@ func NewContextCollectionRegistry(db SourcePlacementDB) (*ContextCollectionRegis
 	if db == nil {
 		return nil, collectionreview.ErrUnavailable
 	}
-	return &ContextCollectionRegistry{db}, nil
+	return &ContextCollectionRegistry{db: db}, nil
 }
 
 // collectionError classifies bounded database errors without disclosing query or connection text.
@@ -101,8 +104,11 @@ func readCollectionSnapshot(ctx context.Context, tx pgx.Tx, id string, revision 
 	if e != nil {
 		return out, collectionError(e)
 	}
-	if json.Unmarshal(raw, &out.Members) != nil {
+	if json.Unmarshal(raw, &out.Members) != nil || collectionreview.ValidateMembers(out.Members) != nil {
 		return out, collectionreview.ErrUnavailable
+	}
+	if e = readNativeCollectionBindings(ctx, tx, out); e != nil {
+		return out, e
 	}
 	return out, nil
 }
@@ -124,6 +130,32 @@ func (s *ContextCollectionRegistry) Append(ctx context.Context, scope collection
 	payload, _ := json.Marshal(c)
 	digest := sha256.Sum256(payload)
 	fingerprint := hex.EncodeToString(digest[:])
+	// Resolve external workflow/receipt authority before holding the collection transaction.
+	// SQL identity, revision and every contributor are checked again inside that transaction.
+	for _, member := range c.Members {
+		if member.Kind != collectionreview.MemberNativeAI {
+			continue
+		}
+		if e := collectionreview.ValidateScope(scope); e != nil {
+			return zero, e
+		}
+		if e := caseidentity.RequireCanonicalWrite(scope.OperatingMode); e != nil {
+			return zero, e
+		}
+		if s.native == nil {
+			return zero, collectionreview.ErrUnavailable
+		}
+		snapshot, e := s.native.Read(ctx, scope, member.UnitID, member.UnitRevision)
+		if e != nil {
+			return zero, e
+		}
+		if !collectionreview.EqualMember(nativeCollectionMember(snapshot), member) {
+			return zero, collectionreview.ErrConflict
+		}
+		if e = s.native.checkNativeCollectionOriginals(ctx, scope, snapshot); e != nil {
+			return zero, e
+		}
+	}
 	tx, e := s.beginCollection(ctx, scope, false)
 	if e != nil {
 		return zero, e
@@ -147,6 +179,13 @@ func (s *ContextCollectionRegistry) Append(ctx context.Context, scope collection
 		if priorDigest != fingerprint {
 			return zero, collectionreview.ErrConflict
 		}
+		for _, member := range c.Members {
+			if member.Kind == collectionreview.MemberNativeAI {
+				if e = s.verifyNativeCollectionAuthority(ctx, tx, scope, member); e != nil {
+					return zero, e
+				}
+			}
+		}
 		out, e := readCollectionSnapshot(ctx, tx, c.CollectionID, replayRevision)
 		return out, e
 	}
@@ -157,11 +196,19 @@ func (s *ContextCollectionRegistry) Append(ctx context.Context, scope collection
 		return zero, collectionreview.ErrConflict
 	}
 	for _, member := range c.Members {
+		if member.Kind == collectionreview.MemberNativeAI {
+			if e = s.verifyNativeCollectionAuthority(ctx, tx, scope, member); e != nil {
+				return zero, e
+			}
+			continue
+		}
 		unit, e := readSourceUnitRevision(ctx, tx, member.UnitID, member.UnitRevision)
 		if e != nil {
 			return zero, e
 		}
-		if unit.Member() != member {
+		expected := unit.Member()
+		expected.Kind = member.Kind
+		if !collectionreview.EqualMember(expected, member) {
 			return zero, collectionreview.ErrConflict
 		}
 	}
@@ -169,6 +216,15 @@ func (s *ContextCollectionRegistry) Append(ctx context.Context, scope collection
 	_, e = tx.Exec(ctx, `INSERT INTO context_review.collection_revision(collection_id,revision,expected_revision,request_key,request_sha256,title,members) VALUES($1::uuid,$2,$3,$4,$5,$6,$7::jsonb)`, c.CollectionID, current+1, current, c.IdempotencyKey, fingerprint, c.Title, members)
 	if e != nil {
 		return zero, collectionError(e)
+	}
+	for ordinal, member := range c.Members {
+		if member.Kind != collectionreview.MemberNativeAI {
+			continue
+		}
+		_, e = tx.Exec(ctx, `INSERT INTO context_review.collection_native_member(collection_id,revision,ordinal,native_unit_id,native_revision,observation_sha256) VALUES($1::uuid,$2,$3,$4::uuid,$5,$6)`, c.CollectionID, current+1, ordinal, member.UnitID, member.UnitRevision, member.Native.ObservationSHA256)
+		if e != nil {
+			return zero, collectionError(e)
+		}
 	}
 	_, e = tx.Exec(ctx, `UPDATE context_review.collection SET current_revision=$2 WHERE collection_id=$1::uuid`, c.CollectionID, current+1)
 	if e != nil {
@@ -219,7 +275,7 @@ func (s *ContextCollectionRegistry) RegisterResult(ctx context.Context, scope co
 	for _, m := range b.Members {
 		found := false
 		for _, registered := range snapshot.Members {
-			if m == registered {
+			if collectionreview.EqualMember(m, registered) {
 				found = true
 				break
 			}
