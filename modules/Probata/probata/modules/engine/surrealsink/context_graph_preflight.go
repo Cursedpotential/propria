@@ -7,6 +7,10 @@ import (
 	"strings"
 )
 
+// contextGraphProjectionPlan builds the bounded create-once transaction and bindings.
+// Input is a complete validated bundle; outputs are SQL, variables or a contract
+// error. No I/O occurs. Pick for both RPC sizing and projection so their exact
+// request bytes agree; dynamic RELATE expressions require parentheses.
 func contextGraphProjectionPlan(b ContextGraphBundle) (string, map[string]any, error) {
 	if e := b.Validate(); e != nil {
 		return "", nil, e
@@ -38,7 +42,7 @@ func contextGraphProjectionPlan(b ContextGraphBundle) (string, map[string]any, e
 		vars[key+"_key"] = graphRecordKey(base, e.EdgeID)
 		vars[key+"_from"] = graphRecordKey(base, e.FromNodeID)
 		vars[key+"_to"] = graphRecordKey(base, e.ToNodeID)
-		fmt.Fprintf(&sql, "RELATE type::record('%s', $%s_from)->type::record('%s', $%s_key)->type::record('%s', $%s_to) CONTENT $%s;\n", nodes[e.FromNodeID].Kind, key, e.Kind, key, nodes[e.ToNodeID].Kind, key, key)
+		fmt.Fprintf(&sql, "RELATE (type::record('%s', $%s_from))->(type::record('%s', $%s_key))->(type::record('%s', $%s_to)) CONTENT $%s;\n", nodes[e.FromNodeID].Kind, key, e.Kind, key, nodes[e.ToNodeID].Kind, key, key)
 	}
 	sql.WriteString("CREATE type::record('ana_projection_generation', $generation_key) CONTENT $generation;\n};\nCOMMIT TRANSACTION;")
 	return sql.String(), vars, nil
