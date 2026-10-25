@@ -6,13 +6,34 @@ additive synthetic original/master files, no provider calls or deletion.
 import copy
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from test_portable_master_consolidation import source, node, raw
 from server.analysis.portable_master.native import decode
 from server.analysis.portable_master.compose import compose
 from server.analysis.portable_master.files import publish
+
+
+def with_original_digest(fixture: dict, declared) -> dict:
+    """Copy a real synthetic closure and pin an optional-receipt variant, including deliberately malformed cases.
+
+    Inputs: real retained fixture and declared receipt. Outputs: exact new manifest
+    pin. Effects: additive synthetic files only; actual reopen still validates them.
+    """
+    masters = Path(fixture["master_root"])
+    destination = masters / ("digest-variant-" + uuid4().hex)
+    shutil.copytree(masters / fixture["pin"]["closure"], destination)
+    path = destination / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    original = next(s for s in manifest["sources"] if s["id"] == "source:two")
+    original["original_digest"] = declared
+    encoded = json.dumps(manifest, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    path.write_bytes(encoded)
+    return {**fixture["pin"], "closure": destination.relative_to(masters).as_posix(),
+            "manifest_sha256": hashlib.sha256(encoded).hexdigest(), "manifest_bytes": len(encoded)}
 
 
 def build(root: Path) -> dict:
@@ -51,8 +72,24 @@ def build(root: Path) -> dict:
     later = {**first, "generation": 2, "closure": Path(next_receipt["package_path"]).relative_to(masters).as_posix(),
              "manifest_sha256": next_receipt["manifest_digest"]["value"],
              "manifest_bytes": next_receipt["manifest_digest"]["byte_length"]}
-    return {"master_root": str(masters), "original_root": str(root), "pin": first,
-            "second_pin": second, "later_pin": later, "originals": originals}
+    fixture = {"master_root": str(masters), "original_root": str(root), "pin": first,
+               "second_pin": second, "later_pin": later, "originals": originals}
+    matching = {"algorithm": "sha256", "value": hashlib.sha256(original).hexdigest(), "byte_length": len(original)}
+    # A different export has exactly the same selected n1 component and length.
+    other_export = original.replace(b"Bob Jones.", b"Rob Jones.")
+    assert other_export != original and len(other_export) == len(original)
+    variants = {"matching": matching,
+                "different_export_same_component": {**matching, "value": hashlib.sha256(other_export).hexdigest()},
+                "wrong_length": {**matching, "byte_length": len(original) + 1},
+                "malformed_value": {**matching, "value": "not-a-digest"},
+                "missing_length": {"algorithm": "sha256", "value": matching["value"]},
+                "null": None,
+                "unsupported_algorithm": {**matching, "algorithm": "sha512"},
+                "boolean_length": {**matching, "byte_length": True},
+                "negative_length": {**matching, "byte_length": -1},
+                "extra_field": {**matching, "extra": "invalid"}}
+    fixture["digest_pins"] = {name: with_original_digest(fixture, declared) for name, declared in variants.items()}
+    return fixture
 
 
 if __name__ == "__main__":

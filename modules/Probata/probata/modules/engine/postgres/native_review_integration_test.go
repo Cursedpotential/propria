@@ -129,12 +129,13 @@ func TestNativeReviewIsolated(t *testing.T) {
 		t.Fatalf("actual native fixture producer: %v", e)
 	}
 	var fixture struct {
-		MasterRoot   string                  `json:"master_root"`
-		OriginalRoot string                  `json:"original_root"`
-		Pin          nativereview.Pin        `json:"pin"`
-		SecondPin    nativereview.Pin        `json:"second_pin"`
-		LaterPin     nativereview.Pin        `json:"later_pin"`
-		Originals    []nativereview.Original `json:"originals"`
+		MasterRoot   string                      `json:"master_root"`
+		OriginalRoot string                      `json:"original_root"`
+		Pin          nativereview.Pin            `json:"pin"`
+		SecondPin    nativereview.Pin            `json:"second_pin"`
+		LaterPin     nativereview.Pin            `json:"later_pin"`
+		DigestPins   map[string]nativereview.Pin `json:"digest_pins"`
+		Originals    []nativereview.Original     `json:"originals"`
 	}
 	if json.Unmarshal(raw, &fixture) != nil {
 		t.Fatal("invalid actual fixture receipt")
@@ -192,7 +193,32 @@ func TestNativeReviewIsolated(t *testing.T) {
 	}
 	inspector := &nativereview.PythonInspector{Executable: python, ModuleRoot: module, MasterRoot: fixture.MasterRoot, OriginalRoot: fixture.OriginalRoot}
 	enrollment := &nativereview.Enrollment{Workflows: workflows, Store: store, Inspector: inspector}
-	request := nativereview.Request{Scope: scope, Pin: fixture.Pin, Sources: selections, IdempotencyKey: "native-first"}
+	request := nativereview.Request{Scope: scope, Pin: fixture.DigestPins["matching"], Sources: selections, IdempotencyKey: "native-first"}
+	// Every invalid declared original pin must fail through the real inspector before even the first native row.
+	for variant, pin := range fixture.DigestPins {
+		if variant == "matching" {
+			continue
+		}
+		invalid := request
+		invalid.Pin = pin
+		invalid.IdempotencyKey = "native-invalid-digest-" + variant
+		code := "portable_original_digest_invalid"
+		if variant == "different_export_same_component" || variant == "wrong_length" {
+			code = "portable_original_digest_mismatch"
+		} else if variant == "unsupported_algorithm" {
+			code = "portable_original_digest_algorithm_unsupported"
+		}
+		if _, e = enrollment.Enroll(ctx, invalid); !errors.Is(e, nativereview.Dependency(code)) {
+			t.Fatalf("optional original receipt %s: expected %s, got %v", variant, code, e)
+		}
+		var nativeRows, registeredOriginals int
+		if e = admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM context_review.native_unit)+(SELECT count(*) FROM context_review.native_unit_revision)+(SELECT count(*) FROM context_review.native_contributor),(SELECT count(*) FROM context.source_version)`).Scan(&nativeRows, &registeredOriginals); e != nil {
+			t.Fatal(e)
+		}
+		if nativeRows != 0 || registeredOriginals != 2 {
+			t.Fatalf("failed optional receipt %s changed enrollment/source state: %d %d", variant, nativeRows, registeredOriginals)
+		}
+	}
 	first, e := enrollment.Enroll(ctx, request)
 	if e != nil {
 		t.Fatal(e)
@@ -317,7 +343,7 @@ func TestNativeReviewIsolated(t *testing.T) {
 	if strings.Contains(string(encoded), "PRIVATE-NATIVE-REVIEW-FIXTURE") {
 		t.Fatal("native body leaked into persisted observation")
 	}
-	t.Log("actual source registration + unchanged catalog SQL + real portable reopen/original comparison + multi-contributor native RLS/CAS/replay/atomic rollback passed; workflow status and catalog B2 placement metadata are synthetic")
+	t.Log("actual source registration + unchanged catalog SQL + real portable reopen/original comparison + optional original digest authority with nine zero-write refusals + multi-contributor native RLS/CAS/replay/atomic rollback passed; workflow status and catalog B2 placement metadata are synthetic")
 }
 
 // nativeDigestBytes describes exact fixture receipt bytes; input bytes, output SHA, no effects.

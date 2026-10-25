@@ -42,6 +42,41 @@ def test_multi_original_and_many_units(native):
     assert later["contributions"] == expected
 
 
+def test_matching_optional_original_digest_and_absent_pin(native):
+    """Match a present original receipt while preserving absent-field support; real closure reads only."""
+    absent = inspect(native)
+    present = inspect(native, {"pin": native["digest_pins"]["matching"], "originals": native["originals"]})
+    assert present["contributions"] == absent["contributions"]
+
+
+@pytest.mark.parametrize("variant,code", [
+    ("different_export_same_component", "portable_original_digest_mismatch"),
+    ("wrong_length", "portable_original_digest_mismatch"),
+    ("unsupported_algorithm", "portable_original_digest_algorithm_unsupported"),
+    *[(name, "portable_original_digest_invalid") for name in
+      ("malformed_value", "missing_length", "null", "boolean_length", "negative_length", "extra_field")],
+])
+def test_conflicting_or_malformed_present_original_digest(native, variant, code):
+    """Reject conflicting/malformed declared original pins with safe exact codes; actual reopen path only."""
+    with pytest.raises(NativeDependency, match="^" + code + "$"):
+        inspect(native, {"pin": native["digest_pins"][variant], "originals": native["originals"]})
+
+
+def test_same_selected_component_cannot_replace_declared_original(native):
+    """Keep selected n1 equal but change original n2 and its valid registered byte pins; retained synthetic write."""
+    originals = copy.deepcopy(native["originals"])
+    original = originals[1]
+    path = Path(urlsplit(original["original_ref"]).path)
+    before = path.read_bytes()
+    changed = before.replace(b"Bob Jones.", b"Rob Jones. With additional source detail.")
+    assert json.loads(before)["mapping"]["n1"] == json.loads(changed)["mapping"]["n1"]
+    different = path.with_name("different-export-same-component.json")
+    different.write_bytes(changed)
+    original.update(original_ref=different.as_uri(), original_bytes=len(changed), original_sha256=hashlib.sha256(changed).hexdigest())
+    with pytest.raises(NativeDependency, match="^portable_original_digest_mismatch$"):
+        inspect(native, {"pin": native["digest_pins"]["matching"], "originals": originals})
+
+
 def test_changed_original_component_is_not_primary_substitution(native):
     """Reject a differently valued original even with internally matching byte pins; retained synthetic write."""
     request = {"pin": native["pin"], "originals": copy.deepcopy(native["originals"])}

@@ -9,12 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
-from server.analysis.portable_master.reopen import MasterInvalid, reopen
+from server.analysis.portable_master.reopen import MasterInvalid, reopen, _Closure, _json
 from server.analysis.portable_master.native import inventory_native, resolve_locator, source_value
 
 MAX_ORIGINAL = 16 * 1024 * 1024
@@ -30,6 +31,28 @@ class NativeDependency(MasterInvalid):
 def _canonical(value) -> str:
     """Compare native JSON without conflating booleans and numbers; input value, output text, no effects."""
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def _declared_original_digest(source: dict, raw: bytes | None = None) -> None:
+    """Validate an optional portable original pin against the same registered original bytes.
+
+    Inputs: existing portable source and optional already verified original bytes.
+    Outputs: precise dependency on an invalid/conflicting present receipt. Effects:
+    none; absence remains valid and this never changes source identity or admission.
+    """
+    if "original_digest" not in source:
+        return
+    declared = source["original_digest"]
+    if not isinstance(declared, dict) or set(declared) != {"algorithm", "value", "byte_length"}:
+        raise NativeDependency("portable_original_digest_invalid")
+    if declared["algorithm"] != "sha256":
+        raise NativeDependency("portable_original_digest_algorithm_unsupported")
+    if (not isinstance(declared["value"], str) or not re.fullmatch(r"[a-f0-9]{64}", declared["value"])
+            or type(declared["byte_length"]) is not int or declared["byte_length"] < 0):
+        raise NativeDependency("portable_original_digest_invalid")
+    if raw is not None and (declared["byte_length"] != len(raw)
+                            or declared["value"] != hashlib.sha256(raw).hexdigest()):
+        raise NativeDependency("portable_original_digest_mismatch")
 
 
 def _path(root: Path, ref: str) -> Path:
@@ -72,8 +95,15 @@ def inspect_selection(request: dict, master_root: Path, original_root: Path) -> 
         current = current / part
         if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
             raise NativeDependency("linked_master")
-    master = reopen(path, {"algorithm": "sha256", "value": pin["manifest_sha256"],
-                           "byte_length": pin["manifest_bytes"]})
+    manifest_digest = {"algorithm": "sha256", "value": pin["manifest_sha256"], "byte_length": pin["manifest_bytes"]}
+    # Use the existing bounded strict closure reader to classify malformed optional
+    # receipts before full reopen rejects the manifest. Both reads use the same pin.
+    manifest = _json(_Closure(path).read("manifest.json", manifest_digest))
+    if isinstance(manifest, dict) and isinstance(manifest.get("sources"), list):
+        for source in manifest["sources"]:
+            if isinstance(source, dict):
+                _declared_original_digest(source)
+    master = reopen(path, manifest_digest)
     if master.manifest["master_id"] != pin["master_id"] or master.manifest["generation"] != pin["generation"]:
         raise NativeDependency("master_pin_mismatch")
     units = {unit["id"]: unit for unit in master.records["units"]}
@@ -108,6 +138,7 @@ def inspect_selection(request: dict, master_root: Path, original_root: Path) -> 
             raw = stream.read(length + 1)
         if len(raw) != length or hashlib.sha256(raw).hexdigest() != original["original_sha256"]:
             raise NativeDependency("original_digest_mismatch")
+        _declared_original_digest(source, raw)
         inventory[label] = inventory_native(raw, source["format"])
     mappings = master.manifest.get("extensions", {}).get("propria.locators", [])
     contributions = []
