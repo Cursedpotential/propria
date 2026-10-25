@@ -1,5 +1,11 @@
 # U15 Timesketch importer persisted-readback correction
 
+**25 October continuation:** the bounded opt-in donor delivery repair and
+generation pagination are now separately committed and source-tested. See
+[the current continuation handoff](HANDOFF-2026-10-25-U15-upsert-pagination.md)
+for exact pins and limits. The original findings below remain dated history;
+live integration and full U15 acceptance are still open.
+
 Byline: Codex / U15, 24 October 2026. Parent integration/release owner:
 `01a13a49-2627-7e40-809e-7d71d43177b6` (Audit Probata Workbench UX).
 
