@@ -14,7 +14,10 @@
     "exact_local_append_readback": true,
     "search_query": "5f6f4544055d456513fe5856962155a561b951d9 retained-native-semantica",
     "initial_exact_index_hit": false,
-    "index_status": "not yet confirmed; returned unrelated older chunk 05848a9df8cc7411"
+    "index_status": "confirmed on subsequent exact source-commit search",
+    "verified_chunk_hash": "dd44bf1715f59267",
+    "verified_lines": [530, 531],
+    "indexed_content_contains_exact_source_commit_and_handoff": true
   },
   "engram": {
     "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
