@@ -214,10 +214,22 @@ func (c *Client) graphMetadata(ctx context.Context, tables []string) error {
 	return nil
 }
 
-// ProjectContextGraph atomically projects one admitted real extraction bundle using Client.Query.
+// ErrContextGraphOutcomeUnknown means independent readback could not verify a write outcome.
+// Callers must retain the expected bundle and reconcile it before retrying; no saved
+// receipt is returned. Checking this sentinel has no effects; use errors.Is rather
+// than interpreting a transport failure as proof that a transaction rolled back.
+var ErrContextGraphOutcomeUnknown = errors.New("context graph write outcome unknown")
+
+// errGraphGenerationAbsent permits creation only after a valid empty scoped read.
+var errGraphGenerationAbsent = errors.New("scoped graph generation not found")
+
+// ProjectContextGraph atomically projects one admitted extraction bundle using Client.Query.
 // Input is a bounded complete bundle; output is a reference-only verified checkpoint.
 // Effects create only existing admitted tables under deterministic scoped IDs; identical
-// retries read back, changed or inactive generations fail. Pick downstream of ingestion/model
+// retries read back before writing, changed or inactive generations fail. Ambiguous
+// writes succeed only after independent complete equality; unresolved outcomes return
+// ErrContextGraphOutcomeUnknown. All requests retain the caller's cancellation/deadline.
+// Pick downstream of ingestion/model
 // extraction; this unit performs neither and never creates schema or promotes evidence.
 func (c *Client) ProjectContextGraph(ctx context.Context, b ContextGraphBundle) (ContextGraphReceipt, error) {
 	sql, vars, e := contextGraphProjectionPlan(b)
@@ -228,23 +240,25 @@ func (c *Client) ProjectContextGraph(ctx context.Context, b ContextGraphBundle) 
 	if e != nil || bytes > maxBody {
 		return ContextGraphReceipt{}, errors.New("serialized analysis graph request exceeds RPC limit")
 	}
-	base := graphBase(b)
 	ns, es := graphTables(b)
 	tables := append([]string{contextGenerationTable}, append(ns, es...)...)
 	if e := c.graphMetadata(ctx, tables); e != nil {
 		return ContextGraphReceipt{}, e
 	}
-	if _, e := c.graphQuery(ctx, sql, vars); e != nil {
-		return ContextGraphReceipt{}, e
+	// A retry may follow a committed transaction whose response was lost. Only
+	// positively observed absence permits a write; unreadable or conflicting
+	// generations must never be treated as absent.
+	if receipt, e := c.VerifyContextGraph(ctx, b); e == nil {
+		return receipt, nil
+	} else if !errors.Is(e, errGraphGenerationAbsent) {
+		return ContextGraphReceipt{}, fmt.Errorf("context graph reconciliation failed; no write attempted: %w", e)
 	}
-	saved, e := c.readGraph(ctx, b.Scope, b.GenerationID, true)
+	_, writeErr := c.graphQuery(ctx, sql, vars)
+	receipt, e := c.VerifyContextGraph(ctx, b)
 	if e != nil {
-		return ContextGraphReceipt{}, e
+		return ContextGraphReceipt{}, fmt.Errorf("%w (write error: %v); readback: %w", ErrContextGraphOutcomeUnknown, writeErr, e)
 	}
-	if saved.Receipt.BundleHash != base.BundleHash || graphHash(graphCanonical(saved.Bundle)) != base.BundleHash {
-		return ContextGraphReceipt{}, errors.New("complete graph readback differs")
-	}
-	return saved.Receipt, nil
+	return receipt, nil
 }
 
 // ContextGraphReadback returns the source-cited nodes and actual relation endpoints.
@@ -290,8 +304,11 @@ func (c *Client) readGraph(ctx context.Context, scope ContextGraphScope, generat
 		return out, errors.New("generation readback missing")
 	}
 	var generations []graphRow
-	if json.Unmarshal(results[0], &generations) != nil || len(generations) != 1 {
-		return out, errors.New("scoped graph generation not found")
+	if json.Unmarshal(results[0], &generations) != nil || generations == nil || len(generations) > 1 {
+		return out, errors.New("scoped graph generation readback invalid")
+	}
+	if len(generations) == 0 {
+		return out, errGraphGenerationAbsent
 	}
 	g := generations[0]
 	if active && !g.Active {
