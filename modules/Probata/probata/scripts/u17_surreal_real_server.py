@@ -175,7 +175,9 @@ def main():
                 raise RuntimeError("synthetic RPC failed: " + safe)
             return result
 
-        query("DEFINE NAMESPACE fct; USE NS fct; DEFINE DATABASE analysis; USE DB analysis; DEFINE USER u17_synthetic_writer ON DATABASE PASSWORD $password ROLES OWNER;",{"password":db_password})
+        # DEFINE USER requires a string literal here, not a bound parameter.
+        # JSON quoting safely encodes our generated synthetic password as a strand.
+        query("DEFINE NAMESPACE fct; USE NS fct; DEFINE DATABASE analysis; USE DB analysis; DEFINE USER u17_synthetic_writer ON DATABASE PASSWORD " + json.dumps(db_password) + " ROLES OWNER;")
         result = query((root/"schema.surql").read_text(),database=True)
         save(root,"schema-applied.json",{"statement_count":len(result["result"]),"all_ok":True,"database":"fct/analysis","synthetic_identity":"u17_synthetic_writer"})
         env.update(ANALYSIS_SURREAL_URL=endpoint,ANALYSIS_SURREAL_NAMESPACE="fct",ANALYSIS_SURREAL_DATABASE="analysis",ANALYSIS_SURREAL_AUTH_LEVEL="database",ANALYSIS_SURREAL_USER_FILE=str(root/"db-user"),ANALYSIS_SURREAL_PASSWORD_FILE=str(root/"db-password"))
