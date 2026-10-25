@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import codecs
 import copy
+import json
 import logging
 import socket
 import unittest
@@ -21,7 +22,9 @@ from typing import Any, Dict, Optional
 
 from personal_case_authority.importer import (
     IMPORTER_VERSION,
+    MAX_PAGE_PAYLOAD_BYTES,
     TimelineProjector,
+    check_page_payload_budget,
     observed_content_hash,
 )
 
@@ -584,6 +587,118 @@ class PaginationTests(unittest.TestCase):
         self.assertTrue(retried.succeeded)
         self.assertEqual(retried.next_after, "m1")
         self.assertEqual(len(self.store.persisted), 2)
+
+
+class PageByteBudgetTests(unittest.TestCase):
+    def make_projector(self, rows, *, timeline_id=None):
+        pg = PG(deepcopy(rows))
+        store = Store(pg.trace)
+        projector = TimelineProjector(pg, store, index_name="u15", timeline_id=timeline_id)
+        return pg, store, projector
+
+    def assert_no_delivery(self, pg, store):
+        self.assertEqual(pg.trace, [])
+        self.assertEqual(pg.receipts, [])
+        self.assertEqual(pg.commits, 0)
+        self.assertEqual(store.queued, [])
+        self.assertEqual(store.persisted, {})
+
+    def payload_size(self, rows, *, timeline_id=None):
+        # Independently serialize what a successful legacy delivery actually stored.
+        pg, store, projector = self.make_projector(rows, timeline_id=timeline_id)
+        self.assertTrue(all(o.status == "succeeded" for o in projector.project_and_import(generation_id="g1")))
+        events = list(store.persisted.values())
+        return len(json.dumps(events, ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":"), allow_nan=False).encode("utf-8"))
+
+    def test_utf8_bytes_include_multibyte_characters_escapes_and_array(self):
+        events = [{"text": 'é🌅\n"'}]
+        expected = '[{"text":"é🌅\\n\\\""}]'.encode("utf-8")
+        self.assertEqual(check_page_payload_budget(events, max_payload_bytes=len(expected)), len(expected))
+        with self.assertRaisesRegex(ValueError, "page payload exceeds"):
+            check_page_payload_budget(events, max_payload_bytes=len(expected.decode("utf-8")))
+
+    def test_invalid_ceilings_fail_before_read_or_delivery(self):
+        pg, store, projector = self.make_projector([member()])
+        for ceiling in [0, -1, True, False, 1.5, None, "100", MAX_PAGE_PAYLOAD_BYTES + 1]:
+            with self.subTest(ceiling=ceiling), self.assertRaises(ValueError):
+                projector.project_and_import_page(generation_id="g1", max_payload_bytes=ceiling)
+        self.assertEqual(pg.queries, [])
+        self.assert_no_delivery(pg, store)
+
+    def test_one_oversized_member_blocks_entire_page_and_preserves_input(self):
+        rows = [member(doc_id="first"), {**member(doc_id="oversized"),
+                "stable_member_id": "member-2", "entity_refs": ["🌅" * (MAX_PAGE_PAYLOAD_BYTES // 4)]}]
+        pg, store, projector = self.make_projector(rows)
+        with self.assertRaisesRegex(ValueError, "max_payload_bytes=4194304"):
+            projector.project_and_import_page(generation_id="g1")
+        self.assert_no_delivery(pg, store)
+        self.assertEqual(pg.generations["g1"], rows)
+
+    def test_aggregate_overflow_even_when_each_member_fits(self):
+        rows = [member(), {**member(doc_id="doc-2"), "stable_member_id": "member-2"}]
+        ceiling = max(self.payload_size([row]) for row in rows)
+        self.assertGreater(self.payload_size(rows), ceiling)
+        pg, store, projector = self.make_projector(rows)
+        with self.assertRaisesRegex(ValueError, "page payload exceeds"):
+            projector.project_and_import_page(generation_id="g1", max_payload_bytes=ceiling)
+        self.assert_no_delivery(pg, store)
+
+    def test_exact_boundary_includes_timeline_membership_and_generation(self):
+        rows = [member()]
+        ceiling = self.payload_size(rows, timeline_id=17)
+        self.assertGreater(ceiling, self.payload_size(rows))
+        pg, store, projector = self.make_projector(rows, timeline_id=17)
+        with self.assertRaisesRegex(ValueError, "page payload exceeds"):
+            projector.project_and_import_page(generation_id="g1", max_payload_bytes=ceiling - 1)
+        self.assert_no_delivery(pg, store)
+        outcome = projector.project_and_import_page(generation_id="g1", max_payload_bytes=ceiling)
+        self.assertTrue(outcome.succeeded)
+        self.assertEqual(store.persisted["u15", "doc-v1"]["__ts_timeline_id"], 17)
+        self.assertEqual(store.persisted["u15", "doc-v1"]["pca_projection_generation"], "g1")
+        self.assertEqual(len(pg.receipts), 1)
+
+    def test_exact_default_boundary_succeeds_and_legacy_remains_unbounded(self):
+        row = member()
+        baseline = self.payload_size([row])
+        row["display_summary"] += "x" * (MAX_PAGE_PAYLOAD_BYTES - baseline)
+        pg, store, projector = self.make_projector([row])
+        self.assertTrue(projector.project_and_import_page(generation_id="g1").succeeded)
+        stored = store.persisted["u15", "doc-v1"]
+        self.assertEqual(len(json.dumps([stored], ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":")).encode("utf-8")), MAX_PAGE_PAYLOAD_BYTES)
+        row["display_summary"] += "x"
+        pg, store, projector = self.make_projector([row])
+        with self.assertRaisesRegex(ValueError, "page payload exceeds"):
+            projector.project_and_import_page(generation_id="g1")
+        self.assert_no_delivery(pg, store)
+        self.assertEqual(projector.project_and_import(generation_id="g1")[0].status, "succeeded")
+        self.assertEqual(pg.generations["g1"], [row])
+
+    def test_overflow_retry_keeps_same_pin_cursor_ceiling_and_no_advance(self):
+        rows = [{**member(doc_id=f"doc-{i}"), "stable_member_id": f"m{i}"} for i in range(4)]
+        ceiling = self.payload_size([rows[1]])
+        pg, store, projector = self.make_projector(rows)
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, f"max_payload_bytes={ceiling}"):
+                projector.project_and_import_page(generation_id="g1", after="m0", limit=2,
+                                                  max_payload_bytes=ceiling)
+        self.assert_no_delivery(pg, store)
+        page_reads = [p for q, p in pg.queries if q.startswith("SELECT stable_member_id")]
+        self.assertEqual(page_reads, [("g1", "m0", 3), ("g1", "m0", 3)])
+        self.assertEqual(pg.generations["g1"], rows)
+
+    def test_invalid_json_and_empty_array_are_checked_before_delivery(self):
+        pg, store, projector = self.make_projector([{**member(), "entity_refs": [float("nan")]}])
+        with self.assertRaises(ValueError):
+            projector.project_and_import_page(generation_id="g1")
+        self.assert_no_delivery(pg, store)
+        pg, store, projector = self.make_projector([])
+        with self.assertRaisesRegex(ValueError, "page payload exceeds"):
+            projector.project_and_import_page(generation_id="g1", max_payload_bytes=1)
+        self.assert_no_delivery(pg, store)
+        self.assertTrue(projector.project_and_import_page(generation_id="g1", max_payload_bytes=2).succeeded)
+        self.assert_no_delivery(pg, store)
 
 
 if __name__ == "__main__":

@@ -47,6 +47,37 @@ from .authority import (
 # Must match server/timeline/hashing.SERIALIZATION_VERSION's domain-tag discipline: any change to
 # how a read-back hash is computed here needs a new, visibly different version string.
 IMPORTER_VERSION = "personal-case-timesketch-importer-v2"
+MAX_PAGE_PAYLOAD_BYTES = 4 * 1024 * 1024
+
+
+def _validate_page_byte_ceiling(max_payload_bytes: int) -> None:
+    """Validate a caller's page-delivery byte ceiling without I/O or coercion.
+
+    Input is a strict positive integer no larger than 4 MiB; invalid values raise
+    ValueError. Use before page reads so invalid budgets cannot reach delivery.
+    """
+    if type(max_payload_bytes) is not int or not 1 <= max_payload_bytes <= MAX_PAGE_PAYLOAD_BYTES:
+        raise ValueError("max_payload_bytes must be an integer from 1 to 4194304")
+
+
+def check_page_payload_budget(events: list[dict[str, Any]], *, max_payload_bytes: int) -> int:
+    """Preflight a complete event array's compact JSON UTF-8 bytes without side effects.
+
+    Inputs are all prepared stored-event dictionaries and a positive ceiling up to
+    4 MiB. Returns the exact serialized byte count when within budget; raises
+    ValueError on overflow or invalid JSON, without truncating or changing events.
+    Includes array punctuation, escaped strings and multibyte Unicode. Choose this
+    for bounded page delivery, not legacy full-generation delivery or context intake.
+    This bounds projection payload bytes, not the donor's duplicated bulk envelope.
+    """
+    _validate_page_byte_ceiling(max_payload_bytes)
+    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    size = 0
+    for chunk in encoder.iterencode(events):
+        size += len(chunk.encode("utf-8"))
+        if size > max_payload_bytes:
+            raise ValueError(f"page payload exceeds max_payload_bytes={max_payload_bytes}")
+    return size
 
 
 def _member_from_pg_row(row: dict[str, Any]) -> TimelineProjectionMember:
@@ -263,6 +294,7 @@ class TimelineProjector:
     def project_and_import_page(
         self, *, generation_id: str, collection_slug: str = "primary",
         after: Optional[str] = None, limit: int = 100,
+        max_payload_bytes: int = MAX_PAGE_PAYLOAD_BYTES,
     ) -> ImportPageOutcome:
         """Deliver and verify one pinned page, withholding its next cursor on any failure.
 
@@ -271,11 +303,15 @@ class TimelineProjector:
         the donor and appends PG receipts. Receipt exceptions propagate, so callers retain the
         input cursor. Pick this for bounded legacy coordination; U01 owns separate Activity
         scheduling. This helper never loops across pages or switches to the latest generation.
+        max_payload_bytes caps the complete prepared event array at 4 MiB or a smaller
+        positive caller ceiling. Oversize/invalid JSON raises before any queue, flush or
+        receipt side effect; no cursor advances. Pin this same explicit ceiling on retries.
         """
+        _validate_page_byte_ceiling(max_payload_bytes)
         page = self.fetch_generation_page(
             generation_id=generation_id, collection_slug=collection_slug, after=after, limit=limit
         )
-        outcomes = tuple(self._import_rows(generation_id, page.rows))
+        outcomes = tuple(self._import_rows(generation_id, page.rows, max_payload_bytes=max_payload_bytes))
         succeeded = all(outcome.status == "succeeded" for outcome in outcomes)
         return ImportPageOutcome(
             generation_id, outcomes, succeeded,
@@ -328,13 +364,16 @@ class TimelineProjector:
         return self._import_rows(generation_id, rows)
 
     def _import_rows(
-        self, generation_id: str, rows: list[dict[str, Any]] | tuple[dict[str, Any], ...]
+        self, generation_id: str, rows: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+        *, max_payload_bytes: Optional[int] = None,
     ) -> list[ImportOutcome]:
         """Deliver trusted generation rows and append verified observations.
 
         Inputs come from the generation readers, not caller-supplied API payloads. Returns
         member outcomes; queues/flushed writes and PG receipts are the only side effects.
         Shared implementation for full-generation compatibility and bounded page delivery.
+        An explicit page byte ceiling preflights all prepared stored-event payloads before
+        delivery. None preserves legacy full-generation behavior.
         """
         prepared: list[tuple[dict[str, Any], dict[str, Any]]] = []
         # Complete pure preparation before the first side effect.
@@ -343,6 +382,14 @@ class TimelineProjector:
             event = member_to_opensearch_event(member, opensearch_doc_id=row["opensearch_doc_id"])
             event["pca_projection_generation"] = generation_id
             prepared.append((row, event))
+
+        if max_payload_bytes is not None:
+            # Account for membership that the donor inserts into the stored payload.
+            payloads = [
+                {**event, "__ts_timeline_id": self._timeline_id} if self._timeline_id else event
+                for _, event in prepared
+            ]
+            check_page_payload_budget(payloads, max_payload_bytes=max_payload_bytes)
 
         # The pinned donor can auto-flush inside import_event and discard that return value.
         # Its error container is the retained failure observation for those calls, including
