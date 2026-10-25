@@ -13,8 +13,9 @@ import (
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
 )
 
-// mountEntityExtractionRoutes adds the entity/event extraction surface
-// without changing any existing route's ownership.
+// mountEntityExtractionRoutes mounts normalized extraction and retained-source AI review routes.
+// Inputs: existing routes and the guarded extraction handler. Outputs: combined routes or a configuration error.
+// Effects: route registration only; choose for the shared entity and source-aware AI decision surface.
 func mountEntityExtractionRoutes(existing, extraction http.Handler) (http.Handler, error) {
 	if existing == nil || extraction == nil {
 		return nil, errors.New("entity extraction routes require existing and extraction handlers")
@@ -22,6 +23,9 @@ func mountEntityExtractionRoutes(existing, extraction http.Handler) (http.Handle
 	mux := http.NewServeMux()
 	mux.Handle("/reference-import/entities/", extraction)
 	mux.Handle("POST /reference-import/events/from-record", extraction)
+	mux.Handle("POST /reference-import/ai-candidates/stage", extraction)
+	mux.Handle("GET /reference-import/ai-candidates", extraction)
+	mux.Handle("POST /reference-import/ai-candidates/decision", extraction)
 	mux.Handle("/", existing)
 	return mux, nil
 }

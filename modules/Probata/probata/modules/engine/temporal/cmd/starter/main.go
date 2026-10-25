@@ -45,6 +45,9 @@ func main() {
 	}
 }
 
+// run configures the existing starter and its authenticated source, operator and graph routes.
+// Inputs: existing environment and service configuration. Outputs: server termination or setup error.
+// Effects: opens the established clients and listener; choose as this binary entry point.
 func run() error {
 	cfg, err := platformtemporal.LoadConfig()
 	if err != nil {
@@ -123,6 +126,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	rawPreviewHandler, err := runtimeapi.NewSourceReadPreviewHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	if err != nil {
+		return err
+	}
+	rawPreviewMux := http.NewServeMux()
+	rawPreviewMux.Handle("POST /reference-import/source-preview", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("GET /reference-import/source-preview/", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("POST /reference-import/source-preview/", rawPreviewHandler.Routes())
+	rawPreviewMux.Handle("/", routes)
+	routes = rawPreviewMux
 	sourceContextStore, err := platformpostgres.NewSourceContextStore(pool)
 	if err != nil {
 		return err
@@ -182,7 +195,7 @@ func run() error {
 	}
 	// Conversation extraction and the Surreal send (Workbench: Extract and Send to Surreal).
 	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	conversationRoutes, err := conversationExtractionHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	conversationRoutes, err := conversationExtractionHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if err != nil {
 		return err
 	}
@@ -229,14 +242,11 @@ func run() error {
 	if routes, err = mountApprovedGraphProjectionsRoutes(routes, projectionRoutes); err != nil {
 		return err
 	}
-	// Context-first intake reuses this Go starter's Temporal client, queue and service token.
-	// Inputs: native source pointer and actor-bound polling. Output: mounted API.
-	// Effects: route registration only; choose for context-v1 before legacy preview gates.
-	contextRoutes, err := contextSourceHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	// Native viewer routes must precede the context start/status prefix, mounted once.
+	// Inputs: shared clients, configured bundle root and existing token. Outputs: guarded routes.
+	// Effects: route configuration only; choose for human and document context beside graph tools.
+	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if err != nil {
-		return err
-	}
-	if routes, err = mountContextSourceRoutes(routes, contextRoutes); err != nil {
 		return err
 	}
 	// Case identity: the Workbench Case page reads and edits registry, the one
