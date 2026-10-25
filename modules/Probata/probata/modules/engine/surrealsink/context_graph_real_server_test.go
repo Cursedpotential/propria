@@ -16,6 +16,35 @@ import (
 	"time"
 )
 
+// TestGraphFieldTypeMetadataCompatibility preserves exact admission across server renderings.
+// Inputs include real 3.2.4 optional-type output and incompatible unions; output is
+// assertions. No I/O occurs; the opt-in real-server test separately verifies SQL.
+func TestGraphFieldTypeMetadataCompatibility(t *testing.T) {
+	for _, tc := range []struct {
+		actual, expected string
+		want             bool
+	}{
+		{"none | datetime", "option<datetime>", true},
+		{"none | string", "option<string>", true},
+		{"option<datetime>", "option<datetime>", true},
+		{"array<object>", "array<object>", true},
+		{"string", "string", true},
+		{"none | datetime | string", "option<datetime>", false},
+		{"none | string", "string", false},
+		{"string | int", "string", false},
+		{"array<object | string>", "array<object>", false},
+		{"record<ctx_content_unit>", "record", false},
+		{"any", "option<string>", false},
+	} {
+		t.Run(tc.actual+"/"+tc.expected, func(t *testing.T) {
+			definition := "DEFINE FIELD fixture ON test TYPE " + tc.actual + " PERMISSIONS FULL"
+			if got := graphFieldTypeMatches(definition, tc.expected); got != tc.want {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // realGraphTransport observes transaction attempts while delegating to the real HTTP transport.
 // Input is an actual sink request; output is the actual server response. It never
 // substitutes a response or injects a failure; use recoveryRPC for controlled faults.

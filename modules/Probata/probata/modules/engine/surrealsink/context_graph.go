@@ -206,12 +206,37 @@ func (c *Client) graphMetadata(ctx context.Context, tables []string) error {
 		}
 		for name, typ := range graphFields(t) {
 			definition, ok := table.Fields[name]
-			if !ok || !strings.Contains(definition, "TYPE "+typ) {
+			if !ok || !graphFieldTypeMatches(definition, typ) {
 				return errors.New("analysis graph field schema differs")
 			}
 		}
 	}
 	return nil
+}
+
+// graphFieldTypeMatches compares a complete metadata type, including SurrealDB 3 optional unions.
+// Inputs are an INFO field definition and an existing expected contract type; output
+// is exact type compatibility. No effects occur. Pick for schema admission instead
+// of a substring check: broader unions and type names must remain rejected.
+func graphFieldTypeMatches(definition, expected string) bool {
+	_, actual, ok := strings.Cut(definition, "TYPE ")
+	if !ok {
+		return false
+	}
+	for _, clause := range []string{" ASSERT ", " DEFAULT ", " VALUE ", " PERMISSIONS ", " COMMENT ", " READONLY", " REFERENCE"} {
+		if before, _, found := strings.Cut(actual, clause); found {
+			actual = before
+		}
+	}
+	actual = strings.TrimSpace(actual)
+	if actual == expected {
+		return true
+	}
+	if strings.HasPrefix(expected, "option<") && strings.HasSuffix(expected, ">") {
+		inner := strings.TrimSuffix(strings.TrimPrefix(expected, "option<"), ">")
+		return actual == "none | "+inner
+	}
+	return false
 }
 
 // ErrContextGraphOutcomeUnknown means independent readback could not verify a write outcome.
