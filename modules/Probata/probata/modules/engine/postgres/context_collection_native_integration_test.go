@@ -38,7 +38,7 @@ func cloneCollectionMembers(in []collectionreview.Member) []collectionreview.Mem
 // verifyMixedNativeCollection exercises the existing collection path with actual registered document/native units.
 // Inputs: guarded native fixture and issued revisions. Outputs: membership/RLS/atomicity assertions.
 // Effects: retained synthetic metadata and test triggers only; no alternate collection store or real case data.
-func verifyMixedNativeCollection(t *testing.T, ctx context.Context, admin, writer *pgxpool.Pool, scope collectionreview.Scope, workflows nativeWorkflowFixture, root string, first, second, later nativereview.Snapshot) {
+func verifyMixedNativeCollection(t *testing.T, ctx context.Context, admin, writer *pgxpool.Pool, scope collectionreview.Scope, workflows nativeWorkflowFixture, root string, first, second, later nativereview.Snapshot, inspector *nativereview.PythonInspector) {
 	t.Helper()
 	ddl, e := os.ReadFile("context_collection_native.sql")
 	if e != nil {
@@ -108,6 +108,9 @@ func verifyMixedNativeCollection(t *testing.T, ctx context.Context, admin, write
 	if mixed.Members[1].Native.Contributors[0].SourceVersionID != mixed.Members[2].Native.Contributors[0].SourceVersionID {
 		t.Fatal("multiple units from same export lost association")
 	}
+	t.Run("NativeSemanticaExternalResult", func(t *testing.T) {
+		verifyNativeSemanticaResult(t, ctx, admin, scope, registry, resolver, native, workflows, mixed, []collectionreview.Selection{one, two}, inspector)
+	})
 	replay, e := adapter.Apply(ctx, request)
 	if e != nil || !reflect.DeepEqual(mixed, replay) {
 		t.Fatal("mixed replay changed", e)

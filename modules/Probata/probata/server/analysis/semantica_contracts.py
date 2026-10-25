@@ -100,6 +100,38 @@ class FactCandidate(BaseModel):
     provenance: CandidateProvenance
 
 
+class EventSourceSupport(BaseModel):
+    """Preserve literal event support and the detector's original time value.
+
+    Inputs are Unicode-codepoint trigger offsets, literal trigger text and full
+    source provenance/quote. Output is immutable support for a candidate or
+    rejection, with no I/O. Use this instead of inferring dates from a summary;
+    a null raw_time means the detector did not identify a time expression.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    raw_time: str | None = None
+    trigger_start: int = Field(ge=0)
+    trigger_end: int = Field(ge=0)
+    trigger_text: str = Field(min_length=1)
+    source: CandidateProvenance
+
+    @model_validator(mode="after")
+    def literal_support(self) -> EventSourceSupport:
+        """Validate trigger and optional raw time against the complete source quote."""
+        quote = self.source.evidence_quote
+        if quote is None or self.source.span_start != 0 or self.source.span_end != len(quote):
+            raise ValueError("event support requires the complete source quote and codepoint span")
+        if not 0 <= self.trigger_start < self.trigger_end <= len(quote):
+            raise ValueError("event trigger span is outside source support")
+        if quote[self.trigger_start : self.trigger_end] != self.trigger_text:
+            raise ValueError("event trigger text does not match source support")
+        if self.raw_time is not None and (not self.raw_time or self.raw_time not in quote):
+            raise ValueError("event raw time is not literal source text")
+        return self
+
+
 class EventCandidate(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -113,6 +145,7 @@ class EventCandidate(BaseModel):
     confidence: float = Field(ge=0, le=1)
     content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     provenance: CandidateProvenance
+    source_support: EventSourceSupport | None = None
 
     @model_validator(mode="after")
     def has_defensible_time(self) -> EventCandidate:
@@ -130,6 +163,7 @@ class ExtractionRejection(BaseModel):
     stage: Literal["entity", "relation", "event"]
     reason: str
     detail: str
+    source_support: EventSourceSupport | None = None
 
 
 class ExtractionFailure(BaseModel):

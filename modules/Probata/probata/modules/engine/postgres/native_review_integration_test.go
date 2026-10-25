@@ -344,7 +344,7 @@ func TestNativeReviewIsolated(t *testing.T) {
 		t.Fatal("native body leaked into persisted observation")
 	}
 	t.Run("MixedCollectionMembership", func(t *testing.T) {
-		verifyMixedNativeCollection(t, ctx, admin, pool, scope, workflows, fixtureRoot, first, second, later)
+		verifyMixedNativeCollection(t, ctx, admin, pool, scope, workflows, fixtureRoot, first, second, later, inspector)
 	})
 	t.Log("actual source registration + unchanged catalog SQL + real portable reopen/original comparison + optional original digest authority with nine zero-write refusals + multi-contributor native RLS/CAS/replay/atomic rollback passed; workflow status and catalog B2 placement metadata are synthetic")
 }
