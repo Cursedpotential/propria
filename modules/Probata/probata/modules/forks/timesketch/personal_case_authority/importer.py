@@ -132,6 +132,26 @@ class ImportOutcome:
     error: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class GenerationPage:
+    """One bounded page of an exact sealed generation; no source bodies in workflow history."""
+
+    generation_id: str
+    rows: tuple[dict[str, Any], ...]
+    next_after: Optional[str]
+
+
+@dataclass(frozen=True)
+class ImportPageOutcome:
+    """Reference-sized page progress; advance only when succeeded is true."""
+
+    generation_id: str
+    outcomes: tuple[ImportOutcome, ...]
+    succeeded: bool
+    next_after: Optional[str]
+    retry_after: Optional[str]
+
+
 class TimelineProjector:
     """The real TS-03/WP-E02 projector: PG sealed generation -> OpenSearch documents -> PG receipts.
 
@@ -187,6 +207,81 @@ class TimelineProjector:
             rows = [dict(zip(columns, r)) for r in cur.fetchall()]
         return str(generation_id), rows
 
+    def fetch_generation_page(
+        self, *, generation_id: str, collection_slug: str = "primary",
+        after: Optional[str] = None, limit: int = 100,
+    ) -> GenerationPage:
+        """Read at most 500 members from an exact sealed generation using a stable cursor.
+
+        Inputs pin the existing timeline collection/generation, an optional last-seen member
+        ID and a 1..500 row limit. Returns rows and the next cursor, or None at exhaustion.
+        Reads PG only. Unknown/foreign cursors fail instead of silently skipping members.
+        Pick this over the legacy full-generation reader for bounded server Activities; keep
+        row payloads inside the Activity and persist only generation/cursor references.
+        This schema reader does not establish logical collection or actor authorization.
+        """
+        if not isinstance(generation_id, str) or not generation_id.strip():
+            raise ValueError("an exact generation_id is required")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("limit must be an integer from 1 to 500")
+        if after is not None and (not isinstance(after, str) or not after.strip()):
+            raise ValueError("after must be a nonempty stable member ID")
+        with self._pg.cursor() as cur:
+            cur.execute(
+                "SELECT g.id FROM timeline.timeline_projection_generation g "
+                "JOIN timeline.timeline_collection c ON c.id = g.collection_id "
+                "WHERE c.slug = %s AND g.status = 'sealed' AND g.id = %s",
+                (collection_slug, generation_id),
+            )
+            if cur.fetchone() is None:
+                raise ValueError("unknown sealed generation for collection")
+            if after is not None:
+                cur.execute(
+                    "SELECT 1 FROM timeline.timeline_projection_member "
+                    "WHERE generation_id = %s AND stable_member_id = %s",
+                    (generation_id, after),
+                )
+                if cur.fetchone() is None:
+                    raise ValueError("cursor is not a member of the pinned generation")
+            cursor_clause = " AND stable_member_id > %s" if after is not None else ""
+            parameters = (generation_id, after, limit + 1) if after is not None else (generation_id, limit + 1)
+            cur.execute(
+                "SELECT stable_member_id, opensearch_doc_id, authority_state, amends_stable_member_id, "
+                "display_at_utc, display_summary, event_type, temporal_precision, occurred_at, "
+                "valid_from, valid_to, temporal_confidence, entity_refs, verification_state, "
+                "privacy_level, privileged, source_system, source_record_id, source_record_version, "
+                "member_content_hash FROM timeline.timeline_projection_member WHERE generation_id = %s"
+                + cursor_clause + " ORDER BY stable_member_id LIMIT %s",
+                parameters,
+            )
+            columns = [c.name for c in cur.description]
+            rows = [dict(zip(columns, row)) for row in cur.fetchall()]
+        page = rows[:limit]
+        next_after = page[-1]["stable_member_id"] if len(rows) > limit else None
+        return GenerationPage(generation_id, tuple(page), next_after)
+
+    def project_and_import_page(
+        self, *, generation_id: str, collection_slug: str = "primary",
+        after: Optional[str] = None, limit: int = 100,
+    ) -> ImportPageOutcome:
+        """Deliver and verify one pinned page, withholding its next cursor on any failure.
+
+        Inputs match fetch_generation_page. Returns bounded per-member outcomes, a next cursor
+        only after full page success, and the original retry cursor on failure. Writes through
+        the donor and appends PG receipts. Receipt exceptions propagate, so callers retain the
+        input cursor. Pick this for bounded legacy coordination; U01 owns separate Activity
+        scheduling. This helper never loops across pages or switches to the latest generation.
+        """
+        page = self.fetch_generation_page(
+            generation_id=generation_id, collection_slug=collection_slug, after=after, limit=limit
+        )
+        outcomes = tuple(self._import_rows(generation_id, page.rows))
+        succeeded = all(outcome.status == "succeeded" for outcome in outcomes)
+        return ImportPageOutcome(
+            generation_id, outcomes, succeeded,
+            page.next_after if succeeded else None, after if not succeeded else None,
+        )
+
     def verify_event(self, *, doc_id: str, intended: dict[str, Any]) -> tuple[str, Optional[str]]:
         """Read one persisted event and compare its exact projection payload.
 
@@ -230,6 +325,17 @@ class TimelineProjector:
         generation_id, rows = self.fetch_sealed_generation(
             collection_slug=collection_slug, generation_id=generation_id
         )
+        return self._import_rows(generation_id, rows)
+
+    def _import_rows(
+        self, generation_id: str, rows: list[dict[str, Any]] | tuple[dict[str, Any], ...]
+    ) -> list[ImportOutcome]:
+        """Deliver trusted generation rows and append verified observations.
+
+        Inputs come from the generation readers, not caller-supplied API payloads. Returns
+        member outcomes; queues/flushed writes and PG receipts are the only side effects.
+        Shared implementation for full-generation compatibility and bounded page delivery.
+        """
         prepared: list[tuple[dict[str, Any], dict[str, Any]]] = []
         # Complete pure preparation before the first side effect.
         for row in rows:

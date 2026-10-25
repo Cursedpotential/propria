@@ -78,11 +78,18 @@ class Cursor:
             self.one = (generation,) if generation in self.pg.generations and params[0] == "primary" else None
         elif sql.startswith("SELECT stable_member_id"):
             rows = self.pg.generations[params[0]]
+            if "ORDER BY stable_member_id LIMIT %s" in sql:
+                rows = sorted(rows, key=lambda row: row["stable_member_id"])
+                if "stable_member_id > %s" in sql:
+                    rows = [row for row in rows if row["stable_member_id"] > params[1]]
+                rows = rows[:params[-1]]
             keys = list(rows[0]) if rows else []
             self.description = [type("Column", (), {"name": key}) for key in keys]
             self.many = [tuple(row[key] for key in keys) for row in rows]
         elif sql.startswith("SELECT id FROM"):
             self.one = ("projection-member-id",)
+        elif sql.startswith("SELECT 1 FROM"):
+            self.one = (1,) if any(row["stable_member_id"] == params[1] for row in self.pg.generations[params[0]]) else None
         elif sql.startswith("INSERT INTO"):
             self.pg.trace.append("receipt:" + params[3])
             self.pg.receipts.append(dict(
@@ -493,6 +500,90 @@ class UpsertDeliveryTests(unittest.TestCase):
         self.assertTrue(all(o.status == "failed_retryable" for o in outcomes))
         self.assertIn(("u15", "doc-v1"), self.client.documents)
         self.assertNotIn(("u15", "doc-v2"), self.client.documents)
+
+
+class PaginationTests(unittest.TestCase):
+    def setUp(self):
+        rows = [{**member(f"v{i}", f"doc-{i}"), "stable_member_id": f"m{i}"} for i in [4, 0, 3, 1, 2]]
+        self.pg = PG(rows)
+        self.store = Store(self.pg.trace)
+        self.projector = TimelineProjector(self.pg, self.store, index_name="u15")
+
+    def test_pages_cover_pinned_generation_once_in_stable_order(self):
+        after = None
+        seen = []
+        while True:
+            result = self.projector.project_and_import_page(generation_id="g1", after=after, limit=2)
+            self.assertTrue(result.succeeded)
+            self.assertLessEqual(len(result.outcomes), 2)
+            seen.extend(outcome.stable_member_id for outcome in result.outcomes)
+            if result.next_after is None:
+                break
+            after = result.next_after
+            self.pg.generations["newer"] = [member("newer", "doc-newer")]
+            self.pg.latest = "newer"
+        self.assertEqual(seen, ["m0", "m1", "m2", "m3", "m4"])
+        self.assertEqual(len(self.store.persisted), 5)
+        self.assertTrue(all(r["generation"] == "g1" for r in self.pg.receipts))
+        queries = [(q, p) for q, p in self.pg.queries if q.startswith("SELECT stable_member_id")]
+        self.assertTrue(all("ORDER BY stable_member_id LIMIT %s" in q and p[-1] == 3 for q, p in queries))
+
+    def test_failed_page_withholds_advance_and_retries_same_members(self):
+        first = self.projector.project_and_import_page(generation_id="g1", limit=2)
+        self.store.read_error = ConnectionError()
+        failed = self.projector.project_and_import_page(generation_id="g1", after=first.next_after, limit=2)
+        self.assertFalse(failed.succeeded)
+        self.assertIsNone(failed.next_after)
+        self.assertEqual(failed.retry_after, "m1")
+        self.store.read_error = None
+        retried = self.projector.project_and_import_page(generation_id="g1", after=failed.retry_after, limit=2)
+        self.assertTrue(retried.succeeded)
+        self.assertEqual([o.stable_member_id for o in failed.outcomes], [o.stable_member_id for o in retried.outcomes])
+        self.assertEqual(retried.next_after, "m3")
+        self.assertEqual(len(self.store.persisted), 4)
+
+    def test_first_page_failure_is_not_exhaustion(self):
+        self.store.flush_error = TimeoutError()
+        result = self.projector.project_and_import_page(generation_id="g1", limit=2)
+        self.assertFalse(result.succeeded)
+        self.assertIsNone(result.next_after)
+        self.assertIsNone(result.retry_after)
+        self.assertEqual(len(result.outcomes), 2)
+
+    def test_invalid_limits_and_empty_pins_fail_before_sql(self):
+        for kwargs in [dict(limit=0), dict(limit=501), dict(limit=True), dict(limit=1.5), dict(after="")]:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.projector.fetch_generation_page(generation_id="g1", **kwargs)
+        with self.assertRaises(ValueError):
+            self.projector.fetch_generation_page(generation_id="")
+        self.assertEqual(self.pg.queries, [])
+
+    def test_unknown_foreign_generation_and_cursor_fail_before_delivery(self):
+        for kwargs in [dict(generation_id="missing"), dict(generation_id="g1", collection_slug="foreign"),
+                       dict(generation_id="g1", after="foreign-member")]:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.projector.project_and_import_page(**kwargs)
+        self.assertEqual(self.pg.trace, [])
+
+    def test_empty_generation_and_exact_page_boundary(self):
+        self.pg.generations["empty"] = []
+        empty = self.projector.project_and_import_page(generation_id="empty")
+        self.assertTrue(empty.succeeded)
+        self.assertEqual(empty.outcomes, ())
+        self.assertIsNone(empty.next_after)
+        exact = self.projector.project_and_import_page(generation_id="g1", limit=5)
+        self.assertTrue(exact.succeeded)
+        self.assertIsNone(exact.next_after)
+        self.assertEqual(len(exact.outcomes), 5)
+
+    def test_receipt_failure_returns_no_advanced_cursor(self):
+        self.pg.lose_commit_ack = True
+        with self.assertRaises(ConnectionError):
+            self.projector.project_and_import_page(generation_id="g1", limit=2)
+        retried = self.projector.project_and_import_page(generation_id="g1", limit=2)
+        self.assertTrue(retried.succeeded)
+        self.assertEqual(retried.next_after, "m1")
+        self.assertEqual(len(self.store.persisted), 2)
 
 
 if __name__ == "__main__":
