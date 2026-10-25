@@ -1,0 +1,368 @@
+{
+  "source_commit": "98230c24ec03a932b893696d2f64a7ea2e1382b6",
+  "repository_input_files": 4402,
+  "raw_git_blobs_checked": 4402,
+  "mismatches": [],
+  "base_manifest": "../u01-native-digest-repair-20261025/verification.json",
+  "base_manifest_raw_git_sha256": "593842ec7086bfa0231ad62688b571e42b443d532975f5dc8e975063b4dc24f8",
+  "source_delta": [
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/contracts.go",
+      "sha256": "f90078763eb6e4613f2afa8c2301f13a903dd0f9a8b38a5b3bf71a170cf23321",
+      "bytes": 11044,
+      "git_blob": "8ed29a953e326d35c777de0356f7e73f4d2e2b14"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/membership_activity.go",
+      "sha256": "ebcb7680935cec74314f03472a7786ff3fce8173c0affdb0a7546dacc9ea34bf",
+      "bytes": 2619,
+      "git_blob": "15beb42c282f98cc6d870aee5c9e0ce4227d31ec"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members.go",
+      "sha256": "9ea8f721cea9979cafeb7875ff14ea2d51dc187cfd6c043a85a5d8c3f9d86707",
+      "bytes": 3506,
+      "git_blob": "322c417f4f58f0fedcf899927353ff0277247628"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members_test.go",
+      "sha256": "386e0fb6eac52671f08409772fe3a8e9b6d468a9b99e5cc686e21df4b1a02159",
+      "bytes": 3841,
+      "git_blob": "8bd34bff3edd8dab34d0d217e9bd0f38d31fc73c"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.go",
+      "sha256": "118b1eb4ba57f2396c5c94c7492bc1d99ede65f1ac1017802771038a55fd9d6d",
+      "bytes": 7794,
+      "git_blob": "259576aec583a47c190ab3d4024c50848961adc6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.sql",
+      "sha256": "74c35723f7e56a0730758e887a6dcdac6714df86294edf8d3602b37df9ca7452",
+      "bytes": 3133,
+      "git_blob": "dbf703d2f8845847ecbac3baf0c6331315f8a9fa"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native_integration_test.go",
+      "sha256": "5aa572425d3b5b6d15602accd82a6096217b7060eb0762b2d3348af426f5760c",
+      "bytes": 17017,
+      "git_blob": "468513f8831521c79cff7b356d71aaa1d96a4a53"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_registry.go",
+      "sha256": "312ac6cf6335003a58827cba5ddb2926854f599bdeeaf9ae37df387528ece4c8",
+      "bytes": 13754,
+      "git_blob": "9c18a57ada3c6a75a91ed918757bded9c70be0c6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_units.go",
+      "sha256": "70bc32ac03b09cb5ff0e136352f7de81cf6a6f90cedd9319a335fd41899ecba3",
+      "bytes": 17103,
+      "git_blob": "d5d47268946ac1d7dc5aa5e3628294d6815d0227"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+      "sha256": "2a1b7c09a890d6fccf858cca7f79428865cb4a44bef87cd240effa5d86f9c801",
+      "bytes": 18063,
+      "git_blob": "c6d6882fec6069a00a61cbe51f8a6c694afccd46"
+    }
+  ],
+  "removed_paths": [],
+  "archive_members_checked": 56,
+  "archive_sha256": "559e55663c5e0a0e82729a771d7549d05ab9aa9030a0eaa30e5b8cd5ee3af7ce",
+  "archive_members": [
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_context_package_catalog_api.sql",
+      "bytes": 17379,
+      "sha256": "13f07dfc6829a149f6c5c5d8b14c825dc0a66563b8321f8940d865b139b67168"
+    },
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_workproduct_source_occurrence_api.sql",
+      "bytes": 15020,
+      "sha256": "5a7567497b9168299dd6a7e1603e747d3bcb01f44736c3eb79697864336a0850"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/contracts.go",
+      "bytes": 11044,
+      "sha256": "f90078763eb6e4613f2afa8c2301f13a903dd0f9a8b38a5b3bf71a170cf23321"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/membership_activity.go",
+      "bytes": 2619,
+      "sha256": "ebcb7680935cec74314f03472a7786ff3fce8173c0affdb0a7546dacc9ea34bf"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members.go",
+      "bytes": 3506,
+      "sha256": "9ea8f721cea9979cafeb7875ff14ea2d51dc187cfd6c043a85a5d8c3f9d86707"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members_test.go",
+      "bytes": 3841,
+      "sha256": "386e0fb6eac52671f08409772fe3a8e9b6d468a9b99e5cc686e21df4b1a02159"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/activity.go",
+      "bytes": 2838,
+      "sha256": "b8b880bcfef59a44a745269d6cd7c370009baeb17e52706b84fdee99fb918396"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/contracts.go",
+      "bytes": 10409,
+      "sha256": "b4f4a4261fde4e83dd29b479bd9ac6eff8d2eaebb6f47ba08c2d09f57ff50ce4"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/inspector.go",
+      "bytes": 2572,
+      "sha256": "85c94e03ddff0dc970bc34cf573dea9319359198a1e808993243c20f427b3a30"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.go",
+      "bytes": 7794,
+      "sha256": "118b1eb4ba57f2396c5c94c7492bc1d99ede65f1ac1017802771038a55fd9d6d"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.sql",
+      "bytes": 3133,
+      "sha256": "74c35723f7e56a0730758e887a6dcdac6714df86294edf8d3602b37df9ca7452"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native_integration_test.go",
+      "bytes": 17017,
+      "sha256": "5aa572425d3b5b6d15602accd82a6096217b7060eb0762b2d3348af426f5760c"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_registry.go",
+      "bytes": 13754,
+      "sha256": "312ac6cf6335003a58827cba5ddb2926854f599bdeeaf9ae37df387528ece4c8"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_units.go",
+      "bytes": 17103,
+      "sha256": "70bc32ac03b09cb5ff0e136352f7de81cf6a6f90cedd9319a335fd41899ecba3"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review.sql",
+      "bytes": 4072,
+      "sha256": "fae8e467b61b9db4f8798b3cf8de085c23389ea419ed01153015e5a58615dabe"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_authority.go",
+      "bytes": 10372,
+      "sha256": "7f66db7cb0406db0c9e772f95589a16b9257b958ad8e9bb97636312f9ae2ef96"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+      "bytes": 18063,
+      "sha256": "2a1b7c09a890d6fccf858cca7f79428865cb4a44bef87cd240effa5d86f9c801"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_store.go",
+      "bytes": 7847,
+      "sha256": "f04ac13a5d73945f280cf4dca0492fb1d126ae1c7974e20dfcb96c9b719a44c1"
+    },
+    {
+      "path": "modules/Probata/probata/pyproject.toml",
+      "bytes": 11418,
+      "sha256": "d40c2d11a6295d2d801521a5659961916c5e8927001d985c4e7b446c0d7d15ca"
+    },
+    {
+      "path": "modules/Probata/probata/server/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/native_review.py",
+      "bytes": 9878,
+      "sha256": "70a0450c200efc0157f5bda8ffa2f75c162e6580de0b25a0ef685f0bf538693e"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/__init__.py",
+      "bytes": 85,
+      "sha256": "727eace1635d4bc178768e652dcdb7c0c878bb09479895d74dd10587b2e10f55"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/compose.py",
+      "bytes": 15428,
+      "sha256": "311a573e6e54334bb2bf73f4a19c6300295a3a27b94c7663f70d87061c390072"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/crossformat.py",
+      "bytes": 15580,
+      "sha256": "a0bd943961255b9d215284ae94351007d71c4bcc39f5071800570640734c7ea4"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/files.py",
+      "bytes": 8321,
+      "sha256": "89d50709643394b60c1a852b1a8736cc06537fcfe45d30d7462567041e68bc33"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/native.py",
+      "bytes": 34399,
+      "sha256": "38def9b409c60903fa5c105b6c4e27633d6e9c741ea49f59eacff4d5951a802c"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/reopen.py",
+      "bytes": 15800,
+      "sha256": "5f985f615023367a381b1d25ebcf89d1d2a59d78ea7b35348127294edaea4492"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/schema.json",
+      "bytes": 32046,
+      "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/validation.py",
+      "bytes": 8873,
+      "sha256": "0db56ea43c1d8a51dea3e6420f4f928da7d7e3ee75a2660ba678fbc91f9e9d7c"
+    },
+    {
+      "path": "modules/Probata/probata/server/observability/__init__.py",
+      "bytes": 78,
+      "sha256": "e99e4b68b1af303e5332d6e7ff3465a526d23baf37d414b5111434b98a017883"
+    },
+    {
+      "path": "modules/Probata/probata/server/observability/pytest_reporter.py",
+      "bytes": 9642,
+      "sha256": "bfe4a2cad204b7c71327c14fbf20324893ab80b630e44d82dd58f26ec605d34f"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/__init__.py",
+      "bytes": 1784,
+      "sha256": "0b578f176b655ca774624d8d298f37932941e234f9b5e0434090350bbcce699e"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/__init__.py",
+      "bytes": 66,
+      "sha256": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/artifacts.py",
+      "bytes": 9772,
+      "sha256": "86ce40f6547f96213ef9341b248d969d553dc1b9c2146b065dae95de8c1270ed"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/base.py",
+      "bytes": 4842,
+      "sha256": "9618f51cd326ead15e3f106664c61baf4f34349a91a786f55360dc53b5a77902"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/pipeline.py",
+      "bytes": 3610,
+      "sha256": "a504d523bfbec3e600ff7763fa92c94c38e560743d0322081b48346de7252c68"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/types.py",
+      "bytes": 10766,
+      "sha256": "38b6ff5a57dc25fdda17e14c190d87500357b9e39ddc315459222adea7d75e52"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/__init__.py",
+      "bytes": 3493,
+      "sha256": "08f3eeb4659fab491e80a687f117847832d04f7e8b2f8f631e3d27401946cecf"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/chatgpt_official.py",
+      "bytes": 8652,
+      "sha256": "64d2da0b9916707d72b46fd9ac52f3d2764c1d8083d351c632b57f9d20fdd132"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/chatgpt_share.py",
+      "bytes": 10869,
+      "sha256": "22aa740b17f1698723801620c50e58bd7112f76ad3602ce1026c6ac6f9248b09"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/claude_code.py",
+      "bytes": 3936,
+      "sha256": "1ad733433fdeae169ba7e443fe2efcb178478d18dbc9e03d2302228bf4e4579d"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/claude_md.py",
+      "bytes": 6128,
+      "sha256": "bdf023392bacc054baf4a0573939d4cff89499c66cac367dffd2bd7c12235a22"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/gemini_chrome.py",
+      "bytes": 9231,
+      "sha256": "bf92056c2e74a8e7f0ed69c2d0733e9d334385bb5660dbf9566d7bb065a51ffe"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/gemini_json.py",
+      "bytes": 4243,
+      "sha256": "0eaaae76c252f07ab32b31bc61d3b9c6a8dae3517395ed80aefbe1c61fc0a542"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/generic_md.py",
+      "bytes": 6256,
+      "sha256": "20580f783e13de849f7038a113e59ea63714bb79f2e64283687998ee7944cfa5"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_gdpr.py",
+      "bytes": 7943,
+      "sha256": "e7e670343008156ef71a28f3abba9d0741c1f8a1593be98c654bfdd62d839122"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_md.py",
+      "bytes": 2092,
+      "sha256": "c9dead4e506cdfb5da357de9892c08acdb2de58e95dd03b13e1f997df6e9f713"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_plugin.py",
+      "bytes": 5622,
+      "sha256": "14a76ab69ab67ee0e925ff8bb551bf7846efde80925a1156544f2b1c527ecfaf"
+    },
+    {
+      "path": "modules/Probata/probata/tests/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/tests/conftest.py",
+      "bytes": 1049,
+      "sha256": "c715dad62983542156ccabc72b23983e641edabd845d6d89e6d117aa0399705d"
+    },
+    {
+      "path": "modules/Probata/probata/tests/native_review_fixture.py",
+      "bytes": 5258,
+      "sha256": "dc2bd88b8888b69043ef09d9e23dd94be2f2d6698747de9dc67e601708dbd0b2"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_native_review.py",
+      "bytes": 8255,
+      "sha256": "88ca8e1bd23f4dd1370ebf760183e1fc86f8090edf906af58d87b64c4addac69"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_portable_master_consolidation.py",
+      "bytes": 14583,
+      "sha256": "88562ca4d460d92f5e7214bffb5e89cc6ec520706d0e1574e62894a786659fa0"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_portable_master_profiles.py",
+      "bytes": 20403,
+      "sha256": "f0087930fc2f1bcf3a96a1f30501f7adfc6e73ce9f732590ff39b8d950570f62"
+    }
+  ],
+  "observed_python_repository_inputs": 38,
+  "observed_python_inputs_missing_from_inventory": [],
+  "schema": {
+    "path": "modules/Probata/probata/server/analysis/portable_master/schema.json",
+    "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "bytes": 32046,
+    "git_blob": "8d9bd681716cf8346ef2de52f6c099d77b72f675"
+  },
+  "go": "go version go1.27.1 linux/amd64",
+  "proof_scope": "Go dependency/test/embed inventory, enumerated SQL and Python source families, schema/config/support files and all repository file opens/imports observed during the focused Python run. Installed interpreters, third-party Python packages, operating-system files and generated synthetic fixtures are outside this raw-Git repository-input proof.",
+  "production_ddl_applied": false,
+  "deployed": false,
+  "shared_routes_or_activity_registry_changed": false
+}
