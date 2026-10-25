@@ -1,0 +1,482 @@
+{
+  "source_commit": "5f6f4544055d456513fe5856962155a561b951d9",
+  "repository_input_files": 4414,
+  "raw_git_blobs_checked": 4414,
+  "mismatches": [],
+  "base_manifest": "../u01-mixed-membership-20261025/verification.json",
+  "base_manifest_raw_git_sha256": "055da025c1e90e766f513771622cad9d936e2b5aaad148e1d6d3c99ecb65393d",
+  "source_delta": [
+    {
+      "path": "modules/Probata/probata/modules/engine/nativeextraction/python.go",
+      "sha256": "4de017cc2703801b589ef6f074a86234cb42fa61d20c5fa8b40fcafd334fc324",
+      "bytes": 3734,
+      "git_blob": "4030d01426d5060a20de860d91d13d7f960424c8"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativeextraction/worker.go",
+      "sha256": "e77060678619004f29bfe75387606969b247fd549a2d79ca408c53acb1932c48",
+      "bytes": 6631,
+      "git_blob": "17cbfccb1b0b8f5250034b2fbc06308ef57aa7cd"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native_integration_test.go",
+      "sha256": "2a33b3429ff258d8befbb2da3dfec27908ac04010dfacb41ce948f559f1a8330",
+      "bytes": 17272,
+      "git_blob": "b2d17c34fe42a5ae9842bcdd9ba7c4419d60ebd8"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+      "sha256": "5df968a5597b8b1342496f93e8d8fa82d83cfcb9a29a469cccdcd800a6cf4f55",
+      "bytes": 18074,
+      "git_blob": "21d5a3d33edb266dfd6df6bb9f8f948039a5a669"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_semantica_integration_test.go",
+      "sha256": "b9f4d728e89f3f0782a01133d0a2ded86e6b62b0b1b19530e5ea1924dd94404c",
+      "bytes": 6020,
+      "git_blob": "68221dc75ff51fe41e6fdfcaed14fe3e725fa0af"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/native_semantica.py",
+      "sha256": "60f1b8728bfca5389325b98e50e6508b85e56c0c3791b0f77891083e8b812adc",
+      "bytes": 28947,
+      "git_blob": "f4e5fdac9f9cefd3179d32af0978d50e305b20a9"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/retained_result_io.py",
+      "sha256": "86cd8b0cb9e86cdf99018e11f4a955bc718142b9072ac0e9299f85f7d459f434",
+      "bytes": 10697,
+      "git_blob": "06f288bf6f621173bc70df72ae503ecaadf4f404"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_contracts.py",
+      "sha256": "95901966e9508910740b1cef78e0de17cf494f77f781dddabbca1e6ba6c0f349",
+      "bytes": 7378,
+      "git_blob": "ede9f62f9b7f45f84aa515153f616d98cbb3daaa"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_worker.py",
+      "sha256": "811852f8098d855da6b90541ace10d6eb869c982297a3794d375deb472686a1a",
+      "bytes": 15064,
+      "git_blob": "9fa5301416dea51df72f1273ebd1c612d19d87f8"
+    },
+    {
+      "path": "modules/Probata/probata/server/tools/__init__.py",
+      "sha256": "51ddc8add95c0380aecc7aa7cd0196ec5f9bd03241cdafd1338c4d3f1ad11224",
+      "bytes": 507,
+      "git_blob": "b68254ed445cee5591c50021c1faed691e817184"
+    },
+    {
+      "path": "modules/Probata/probata/server/tools/extractors/__init__.py",
+      "sha256": "6326f42b1bd25ba94de9bce8de64785a4ccd9e5bc1f16b4fdc6c871e3f172760",
+      "bytes": 88,
+      "git_blob": "29e57a94285db943e2e51fc4764449be98817b7a"
+    },
+    {
+      "path": "modules/Probata/probata/tests/fixtures/semantica_phase1_batch.json",
+      "sha256": "e1f228b5413ed51ed7827bce351573148bd7f6cff4893457438b89e77724db5e",
+      "bytes": 854,
+      "git_blob": "edfec4bcc29fd5017c7fdd113ede879acf05286d"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_native_semantica.py",
+      "sha256": "79330006dc5f17aa83a532528b510275419debbec6b90ecf0d10ab3e38104d88",
+      "bytes": 16381,
+      "git_blob": "db6e78fb734a3b90f1064c3d11faf8824cf17016"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_event_support.py",
+      "sha256": "5eb9fb8e364a3e157746319f9f53b0c3b44b3d017f70aa04876d4a90f555c645",
+      "bytes": 6379,
+      "git_blob": "6c67b411698f799509a2923f9fec1eff36b5ada5"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_failure_privacy.py",
+      "sha256": "f610476a3f411e5b1d80975f0a78acf8d78421ef7bb6f27f34e29c39c48e5bd3",
+      "bytes": 4316,
+      "git_blob": "459531616a5968eacd15802e5923b14e1f911eba"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_phase1_worker.py",
+      "sha256": "42f308ad6be29ae5afd965fc85b3c4451b6760c5e366d7090b22f430ecacfde6",
+      "bytes": 8537,
+      "git_blob": "668eda45eaf840f0ad691200217017eefea3e062"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_worker_atomicity.py",
+      "sha256": "73d73f18357b29ea8a9452f5a084577bb823ba45f0edf01414a28223780ad9c6",
+      "bytes": 5268,
+      "git_blob": "817be041b4e23f9cb625fd1d3227be486615329a"
+    }
+  ],
+  "removed_paths": [],
+  "archive_members_checked": 70,
+  "archive_sha256": "6da30913745b90ae6a9a86899bad59a997a23726db96dc281101e2be7695fcbc",
+  "archive_members": [
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_context_package_catalog_api.sql",
+      "bytes": 17379,
+      "sha256": "13f07dfc6829a149f6c5c5d8b14c825dc0a66563b8321f8940d865b139b67168"
+    },
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_workproduct_source_occurrence_api.sql",
+      "bytes": 15020,
+      "sha256": "5a7567497b9168299dd6a7e1603e747d3bcb01f44736c3eb79697864336a0850"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/contracts.go",
+      "bytes": 11044,
+      "sha256": "f90078763eb6e4613f2afa8c2301f13a903dd0f9a8b38a5b3bf71a170cf23321"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/membership_activity.go",
+      "bytes": 2619,
+      "sha256": "ebcb7680935cec74314f03472a7786ff3fce8173c0affdb0a7546dacc9ea34bf"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members_test.go",
+      "bytes": 3841,
+      "sha256": "386e0fb6eac52671f08409772fe3a8e9b6d468a9b99e5cc686e21df4b1a02159"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/collectionreview/native_members.go",
+      "bytes": 3506,
+      "sha256": "9ea8f721cea9979cafeb7875ff14ea2d51dc187cfd6c043a85a5d8c3f9d86707"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativeextraction/python.go",
+      "bytes": 3734,
+      "sha256": "4de017cc2703801b589ef6f074a86234cb42fa61d20c5fa8b40fcafd334fc324"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativeextraction/worker.go",
+      "bytes": 6631,
+      "sha256": "e77060678619004f29bfe75387606969b247fd549a2d79ca408c53acb1932c48"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/activity.go",
+      "bytes": 2838,
+      "sha256": "b8b880bcfef59a44a745269d6cd7c370009baeb17e52706b84fdee99fb918396"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/contracts.go",
+      "bytes": 10409,
+      "sha256": "b4f4a4261fde4e83dd29b479bd9ac6eff8d2eaebb6f47ba08c2d09f57ff50ce4"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/inspector.go",
+      "bytes": 2572,
+      "sha256": "85c94e03ddff0dc970bc34cf573dea9319359198a1e808993243c20f427b3a30"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native_integration_test.go",
+      "bytes": 17272,
+      "sha256": "2a33b3429ff258d8befbb2da3dfec27908ac04010dfacb41ce948f559f1a8330"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.go",
+      "bytes": 7794,
+      "sha256": "118b1eb4ba57f2396c5c94c7492bc1d99ede65f1ac1017802771038a55fd9d6d"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.sql",
+      "bytes": 3133,
+      "sha256": "74c35723f7e56a0730758e887a6dcdac6714df86294edf8d3602b37df9ca7452"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_registry.go",
+      "bytes": 13754,
+      "sha256": "312ac6cf6335003a58827cba5ddb2926854f599bdeeaf9ae37df387528ece4c8"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_units.go",
+      "bytes": 17103,
+      "sha256": "70bc32ac03b09cb5ff0e136352f7de81cf6a6f90cedd9319a335fd41899ecba3"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_authority.go",
+      "bytes": 10372,
+      "sha256": "7f66db7cb0406db0c9e772f95589a16b9257b958ad8e9bb97636312f9ae2ef96"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+      "bytes": 18074,
+      "sha256": "5df968a5597b8b1342496f93e8d8fa82d83cfcb9a29a469cccdcd800a6cf4f55"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_store.go",
+      "bytes": 7847,
+      "sha256": "f04ac13a5d73945f280cf4dca0492fb1d126ae1c7974e20dfcb96c9b719a44c1"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review.sql",
+      "bytes": 4072,
+      "sha256": "fae8e467b61b9db4f8798b3cf8de085c23389ea419ed01153015e5a58615dabe"
+    },
+    {
+      "path": "modules/Probata/probata/pyproject.toml",
+      "bytes": 11418,
+      "sha256": "d40c2d11a6295d2d801521a5659961916c5e8927001d985c4e7b446c0d7d15ca"
+    },
+    {
+      "path": "modules/Probata/probata/server/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/native_review.py",
+      "bytes": 9878,
+      "sha256": "70a0450c200efc0157f5bda8ffa2f75c162e6580de0b25a0ef685f0bf538693e"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/native_semantica.py",
+      "bytes": 28947,
+      "sha256": "60f1b8728bfca5389325b98e50e6508b85e56c0c3791b0f77891083e8b812adc"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/__init__.py",
+      "bytes": 85,
+      "sha256": "727eace1635d4bc178768e652dcdb7c0c878bb09479895d74dd10587b2e10f55"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/compose.py",
+      "bytes": 15428,
+      "sha256": "311a573e6e54334bb2bf73f4a19c6300295a3a27b94c7663f70d87061c390072"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/crossformat.py",
+      "bytes": 15580,
+      "sha256": "a0bd943961255b9d215284ae94351007d71c4bcc39f5071800570640734c7ea4"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/files.py",
+      "bytes": 8321,
+      "sha256": "89d50709643394b60c1a852b1a8736cc06537fcfe45d30d7462567041e68bc33"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/native.py",
+      "bytes": 34399,
+      "sha256": "38def9b409c60903fa5c105b6c4e27633d6e9c741ea49f59eacff4d5951a802c"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/reopen.py",
+      "bytes": 15800,
+      "sha256": "5f985f615023367a381b1d25ebcf89d1d2a59d78ea7b35348127294edaea4492"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/schema.json",
+      "bytes": 32046,
+      "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/portable_master/validation.py",
+      "bytes": 8873,
+      "sha256": "0db56ea43c1d8a51dea3e6420f4f928da7d7e3ee75a2660ba678fbc91f9e9d7c"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/retained_result_io.py",
+      "bytes": 10697,
+      "sha256": "86cd8b0cb9e86cdf99018e11f4a955bc718142b9072ac0e9299f85f7d459f434"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_contracts.py",
+      "bytes": 7378,
+      "sha256": "95901966e9508910740b1cef78e0de17cf494f77f781dddabbca1e6ba6c0f349"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_worker.py",
+      "bytes": 15064,
+      "sha256": "811852f8098d855da6b90541ace10d6eb869c982297a3794d375deb472686a1a"
+    },
+    {
+      "path": "modules/Probata/probata/server/observability/__init__.py",
+      "bytes": 78,
+      "sha256": "e99e4b68b1af303e5332d6e7ff3465a526d23baf37d414b5111434b98a017883"
+    },
+    {
+      "path": "modules/Probata/probata/server/observability/pytest_reporter.py",
+      "bytes": 9642,
+      "sha256": "bfe4a2cad204b7c71327c14fbf20324893ab80b630e44d82dd58f26ec605d34f"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/__init__.py",
+      "bytes": 1784,
+      "sha256": "0b578f176b655ca774624d8d298f37932941e234f9b5e0434090350bbcce699e"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/__init__.py",
+      "bytes": 66,
+      "sha256": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/artifacts.py",
+      "bytes": 9772,
+      "sha256": "86ce40f6547f96213ef9341b248d969d553dc1b9c2146b065dae95de8c1270ed"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/base.py",
+      "bytes": 4842,
+      "sha256": "9618f51cd326ead15e3f106664c61baf4f34349a91a786f55360dc53b5a77902"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/pipeline.py",
+      "bytes": 3610,
+      "sha256": "a504d523bfbec3e600ff7763fa92c94c38e560743d0322081b48346de7252c68"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/core/types.py",
+      "bytes": 10766,
+      "sha256": "38b6ff5a57dc25fdda17e14c190d87500357b9e39ddc315459222adea7d75e52"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/__init__.py",
+      "bytes": 3493,
+      "sha256": "08f3eeb4659fab491e80a687f117847832d04f7e8b2f8f631e3d27401946cecf"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/chatgpt_official.py",
+      "bytes": 8652,
+      "sha256": "64d2da0b9916707d72b46fd9ac52f3d2764c1d8083d351c632b57f9d20fdd132"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/chatgpt_share.py",
+      "bytes": 10869,
+      "sha256": "22aa740b17f1698723801620c50e58bd7112f76ad3602ce1026c6ac6f9248b09"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/claude_code.py",
+      "bytes": 3936,
+      "sha256": "1ad733433fdeae169ba7e443fe2efcb178478d18dbc9e03d2302228bf4e4579d"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/claude_md.py",
+      "bytes": 6128,
+      "sha256": "bdf023392bacc054baf4a0573939d4cff89499c66cac367dffd2bd7c12235a22"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/gemini_chrome.py",
+      "bytes": 9231,
+      "sha256": "bf92056c2e74a8e7f0ed69c2d0733e9d334385bb5660dbf9566d7bb065a51ffe"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/gemini_json.py",
+      "bytes": 4243,
+      "sha256": "0eaaae76c252f07ab32b31bc61d3b9c6a8dae3517395ed80aefbe1c61fc0a542"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/generic_md.py",
+      "bytes": 6256,
+      "sha256": "20580f783e13de849f7038a113e59ea63714bb79f2e64283687998ee7944cfa5"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_gdpr.py",
+      "bytes": 7943,
+      "sha256": "e7e670343008156ef71a28f3abba9d0741c1f8a1593be98c654bfdd62d839122"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_md.py",
+      "bytes": 2092,
+      "sha256": "c9dead4e506cdfb5da357de9892c08acdb2de58e95dd03b13e1f997df6e9f713"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/chatminer/parsers/perplexity_plugin.py",
+      "bytes": 5622,
+      "sha256": "14a76ab69ab67ee0e925ff8bb551bf7846efde80925a1156544f2b1c527ecfaf"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/semantica/LICENSE",
+      "bytes": 1069,
+      "sha256": "b0e183e6f349a6b13ad498a17b6dd9ef1b1cb67bc7be302fd9578704056b5172"
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/semantica/UPSTREAM.md",
+      "bytes": 2252,
+      "sha256": "013b0573cfb51800c81b4851ae1193b0de54516806749e365912b633e015e774"
+    },
+    {
+      "path": "modules/Probata/probata/tests/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "modules/Probata/probata/tests/conftest.py",
+      "bytes": 1049,
+      "sha256": "c715dad62983542156ccabc72b23983e641edabd845d6d89e6d117aa0399705d"
+    },
+    {
+      "path": "modules/Probata/probata/tests/native_review_fixture.py",
+      "bytes": 5258,
+      "sha256": "dc2bd88b8888b69043ef09d9e23dd94be2f2d6698747de9dc67e601708dbd0b2"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_native_review.py",
+      "bytes": 8255,
+      "sha256": "88ca8e1bd23f4dd1370ebf760183e1fc86f8090edf906af58d87b64c4addac69"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_native_semantica.py",
+      "bytes": 16381,
+      "sha256": "79330006dc5f17aa83a532528b510275419debbec6b90ecf0d10ab3e38104d88"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_portable_master_consolidation.py",
+      "bytes": 14583,
+      "sha256": "88562ca4d460d92f5e7214bffb5e89cc6ec520706d0e1574e62894a786659fa0"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_portable_master_profiles.py",
+      "bytes": 20403,
+      "sha256": "f0087930fc2f1bcf3a96a1f30501f7adfc6e73ce9f732590ff39b8d950570f62"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_event_support.py",
+      "bytes": 6379,
+      "sha256": "5eb9fb8e364a3e157746319f9f53b0c3b44b3d017f70aa04876d4a90f555c645"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_failure_privacy.py",
+      "bytes": 4316,
+      "sha256": "f610476a3f411e5b1d80975f0a78acf8d78421ef7bb6f27f34e29c39c48e5bd3"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_phase1_worker.py",
+      "bytes": 8537,
+      "sha256": "42f308ad6be29ae5afd965fc85b3c4451b6760c5e366d7090b22f430ecacfde6"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_semantica_worker_atomicity.py",
+      "bytes": 5268,
+      "sha256": "73d73f18357b29ea8a9452f5a084577bb823ba45f0edf01414a28223780ad9c6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_semantica_integration_test.go",
+      "bytes": 6020,
+      "sha256": "b9f4d728e89f3f0782a01133d0a2ded86e6b62b0b1b19530e5ea1924dd94404c"
+    }
+  ],
+  "observed_python_repository_inputs": 87,
+  "observed_python_inputs_missing_from_inventory": [],
+  "schema": {
+    "path": "modules/Probata/probata/server/analysis/portable_master/schema.json",
+    "sha256": "c908c3dc0f7e83a054144da7ec0074c6b416ab09c4e41f59c3635b2e51962f72",
+    "bytes": 32046,
+    "git_blob": "8d9bd681716cf8346ef2de52f6c099d77b72f675"
+  },
+  "go": "go version go1.27.1 linux/amd64",
+  "proof_scope": "Go repository dependency/test/embed inventory, SQL, Python families, portable schema, pytest configuration and observed repository opens/imports. Installed Python/interpreter bytes are separately pinned by dependency-boundary.json and its complete compressed manifests; host OS and all dynamic file accesses are not claimed.",
+  "production_ddl_applied": false,
+  "deployed": false,
+  "shared_routes_or_activity_registry_changed": false,
+  "result_registration_available": false,
+  "graph_mapping_available": false
+}
