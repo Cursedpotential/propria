@@ -1,0 +1,4342 @@
+{
+  "audit_date": "2026-10-25",
+  "repository_id": 1008304614,
+  "upstream_repository": "https://github.com/semantica-agi/semantica",
+  "historical_repository": "https://github.com/Hawksight-AI/semantica",
+  "upstream_commit": "fcaebe9bd49d4dce21bf7e9183f8d61175788728",
+  "upstream_tree": "6e5cdfbac523cfb884c6c2a11fcdf220127e7b68",
+  "local_commit": "2020d39e4ad9c140b8022086eb14ee1fa7aa7bd7",
+  "local_prefix": "modules/Probata/probata/server/vendored/semantica/",
+  "file_count": 615,
+  "exact_count": 610,
+  "line_ending_only_count": 5,
+  "mode_match_count": 615,
+  "license_blob": "d0dbcb9a140a1e95844fd8c20d94edae004fc5ca",
+  "license_sha256": "b0e183e6f349a6b13ad498a17b6dd9ef1b1cb67bc7be302fd9578704056b5172",
+  "upstream_notice_paths": [
+    "LICENSE",
+    "docs/license.md"
+  ],
+  "files": [
+    {
+      "path": ".github/DISCUSSION_TEMPLATE/general.md",
+      "local_blob": "9b7171be79a840e5d50a5ab87151d0c7eb083627",
+      "upstream_blob": "9b7171be79a840e5d50a5ab87151d0c7eb083627",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/DISCUSSION_TEMPLATE/ideas.md",
+      "local_blob": "6d28cd2a46725c91a27498a7efa18efac4e81dd5",
+      "upstream_blob": "6d28cd2a46725c91a27498a7efa18efac4e81dd5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/DISCUSSION_TEMPLATE/qa.md",
+      "local_blob": "fc019e5335025e2307cfce846657fa21ed439a20",
+      "upstream_blob": "fc019e5335025e2307cfce846657fa21ed439a20",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/DISCUSSION_TEMPLATE/show-and-tell.md",
+      "local_blob": "eaecbdc02d1a28168b15e80e27ad94c7f74466dc",
+      "upstream_blob": "eaecbdc02d1a28168b15e80e27ad94c7f74466dc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/FUNDING.yml",
+      "local_blob": "5699f569021e806fa03815f8198478040b4625d7",
+      "upstream_blob": "5699f569021e806fa03815f8198478040b4625d7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug_report.md",
+      "local_blob": "46a50bbf11d1891ee5fbf9080d1d1dd4f498bfa4",
+      "upstream_blob": "46a50bbf11d1891ee5fbf9080d1d1dd4f498bfa4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "local_blob": "2b702ee76c647a47f3d14170beafa55f9c79dd3c",
+      "upstream_blob": "2b702ee76c647a47f3d14170beafa55f9c79dd3c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/documentation.md",
+      "local_blob": "f0bd77ef2357080908f32b0f24a11b3270d6d84e",
+      "upstream_blob": "f0bd77ef2357080908f32b0f24a11b3270d6d84e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/feature_request.md",
+      "local_blob": "e1b224a10a9df62e824f0fe37c05c2b1f909418d",
+      "upstream_blob": "e1b224a10a9df62e824f0fe37c05c2b1f909418d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/grant.md",
+      "local_blob": "a9efdab8e3c2b3a7c3b398cd06a86d71a8f404aa",
+      "upstream_blob": "a9efdab8e3c2b3a7c3b398cd06a86d71a8f404aa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/support.md",
+      "local_blob": "5c99718e4c97809e2983eaac5e9593128677c7d2",
+      "upstream_blob": "5c99718e4c97809e2983eaac5e9593128677c7d2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/SUPPORT.md",
+      "local_blob": "63d81ab0199dec828fb41cbb206e6becd0c4f80e",
+      "upstream_blob": "63d81ab0199dec828fb41cbb206e6becd0c4f80e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "local_blob": "d1da3ddfbb53feef02621a35ef78a63777a5009e",
+      "upstream_blob": "d1da3ddfbb53feef02621a35ef78a63777a5009e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "local_blob": "40c881066fe9a645e546ada6f692d8e30cb26527",
+      "upstream_blob": "40c881066fe9a645e546ada6f692d8e30cb26527",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/benchmark.yml",
+      "local_blob": "d9cfc7372a4b2ee01e8442e1538672c07b08bfc2",
+      "upstream_blob": "d9cfc7372a4b2ee01e8442e1538672c07b08bfc2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "local_blob": "e6e712c5c25055043d26fdeecc01540b528a5657",
+      "upstream_blob": "e6e712c5c25055043d26fdeecc01540b528a5657",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/docs.yml",
+      "local_blob": "48d510c15c87f0cae973c58402c7e8dd8aeec2c6",
+      "upstream_blob": "48d510c15c87f0cae973c58402c7e8dd8aeec2c6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "local_blob": "4d56ef887f966d3e3a0ba5da12fda1dd6fd1d33c",
+      "upstream_blob": "4d56ef887f966d3e3a0ba5da12fda1dd6fd1d33c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/security-scan.yml",
+      "local_blob": "dc4ab8d663814e8e19b591062c5a02e919e64fbe",
+      "upstream_blob": "dc4ab8d663814e8e19b591062c5a02e919e64fbe",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": ".github/workflows/security.yml",
+      "local_blob": "55a088a42ab28b789f6dee82915efff8ef0c6c98",
+      "upstream_blob": "55a088a42ab28b789f6dee82915efff8ef0c6c98",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "local_blob": "0197824a577b9cb569cf5e4760e8e408469d3ead",
+      "upstream_blob": "0197824a577b9cb569cf5e4760e8e408469d3ead",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "local_blob": "9e21c9741cf5b57e324c07c6dc44853b7e1718ff",
+      "upstream_blob": "9e21c9741cf5b57e324c07c6dc44853b7e1718ff",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "CONTRIBUTORS.md",
+      "local_blob": "cd111d975c53d4fb5c82dd2185d6bbd72949fc26",
+      "upstream_blob": "cd111d975c53d4fb5c82dd2185d6bbd72949fc26",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "Semantica Logo.png",
+      "local_blob": "b714fec4479c1b25037c38c69003af0fbd7b0ada",
+      "upstream_blob": "b714fec4479c1b25037c38c69003af0fbd7b0ada",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/.gitignore",
+      "local_blob": "1407b07aa7aeee35215cb13c3049d620e73b6f72",
+      "upstream_blob": "1407b07aa7aeee35215cb13c3049d620e73b6f72",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/benchmark_results.md",
+      "local_blob": "ff5452a3a9316721ff020fbc50ee97806b2fc7d4",
+      "upstream_blob": "ff5452a3a9316721ff020fbc50ee97806b2fc7d4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/benchmarks.md",
+      "local_blob": "fcba47f7f3c1e09d6d3f62963828700d1be8aa19",
+      "upstream_blob": "fcba47f7f3c1e09d6d3f62963828700d1be8aa19",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/benchmarks_runner.py",
+      "local_blob": "84858a61e19f727966ab13df6d9812c7e8449748",
+      "upstream_blob": "84858a61e19f727966ab13df6d9812c7e8449748",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/conftest.py",
+      "local_blob": "7c7df656c0cab2803df2b8d10acc88b01bdf073a",
+      "upstream_blob": "7c7df656c0cab2803df2b8d10acc88b01bdf073a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context/conftest.py",
+      "local_blob": "ccfc0e84250f35be43e5dd0421e1f49600f1b750",
+      "upstream_blob": "ccfc0e84250f35be43e5dd0421e1f49600f1b750",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context/test_graph_ops.py",
+      "local_blob": "f7c2106d48e7d70ab1a4f55bf3877c7e9aeb0f60",
+      "upstream_blob": "f7c2106d48e7d70ab1a4f55bf3877c7e9aeb0f60",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context/test_linking.py",
+      "local_blob": "414fe4f6810b2dbc0f3fce1fe8e3fd0f97db3fb7",
+      "upstream_blob": "414fe4f6810b2dbc0f3fce1fe8e3fd0f97db3fb7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context/test_memory_storage.py",
+      "local_blob": "acd9d37b33d301ffd50bacca22d20d027f644342",
+      "upstream_blob": "acd9d37b33d301ffd50bacca22d20d027f644342",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context/test_retrieval_logic.py",
+      "local_blob": "ef4d5d77155a672eb3cecdf1a3be22f76661d1b2",
+      "upstream_blob": "ef4d5d77155a672eb3cecdf1a3be22f76661d1b2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context_memory/test_agentic.py",
+      "local_blob": "4921fbc5036bd672fb6ee378429eadee50552744",
+      "upstream_blob": "4921fbc5036bd672fb6ee378429eadee50552744",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/context_memory/test_graphrag.py",
+      "local_blob": "0ac7bc41e3c2d760264f8b6572416761977ddc08",
+      "upstream_blob": "0ac7bc41e3c2d760264f8b6572416761977ddc08",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/core_processing/conftest.py",
+      "local_blob": "2267c52b8b92f652c361b34814ab2c64c8746d09",
+      "upstream_blob": "2267c52b8b92f652c361b34814ab2c64c8746d09",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/core_processing/test_extraction.py",
+      "local_blob": "77b175d0f8ae0cbc6ec48cae75b8b6c4aa043bf7",
+      "upstream_blob": "77b175d0f8ae0cbc6ec48cae75b8b6c4aa043bf7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/core_processing/test_graph_building.py",
+      "local_blob": "6c6560dca13719ab8d0914d2b827abd1fd324278",
+      "upstream_blob": "6c6560dca13719ab8d0914d2b827abd1fd324278",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/arrow_exporter.py",
+      "local_blob": "9b10e6efcac499ac3a954edfb653f5c4a92ef6a4",
+      "upstream_blob": "9b10e6efcac499ac3a954edfb653f5c4a92ef6a4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/conftest.py",
+      "local_blob": "367cd96c783e99246bdc5063d72ca69c566324f5",
+      "upstream_blob": "367cd96c783e99246bdc5063d72ca69c566324f5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/test_core_formats.py",
+      "local_blob": "808f3cae4af247a28dbacd5e15cf86888ec18a57",
+      "upstream_blob": "808f3cae4af247a28dbacd5e15cf86888ec18a57",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/test_graph_export.py",
+      "local_blob": "5681d10525d1e8adc3a45b81f23e30f9fdbd5eeb",
+      "upstream_blob": "5681d10525d1e8adc3a45b81f23e30f9fdbd5eeb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/test_semantic_export.py",
+      "local_blob": "50da2068e2e590797a7911bed6ba4a8a1ed9860b",
+      "upstream_blob": "50da2068e2e590797a7911bed6ba4a8a1ed9860b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/export/test_vector_export.py",
+      "local_blob": "bd93d9ef08e694b86bb20ea96c2cf96ebd792fe3",
+      "upstream_blob": "bd93d9ef08e694b86bb20ea96c2cf96ebd792fe3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/infrastructure/compare.py",
+      "local_blob": "deee620fb50d29cc1ce03e0cfca0f663b9d7aaa3",
+      "upstream_blob": "deee620fb50d29cc1ce03e0cfca0f663b9d7aaa3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/input_layer/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/input_layer/test_ingestion.py",
+      "local_blob": "5e0497691d1c8043244b03d40c5be208c5a2bce3",
+      "upstream_blob": "5e0497691d1c8043244b03d40c5be208c5a2bce3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/input_layer/test_parsing.py",
+      "local_blob": "b1f6b47520ae56a0206be4e012dcef13c55c6d78",
+      "upstream_blob": "b1f6b47520ae56a0206be4e012dcef13c55c6d78",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/input_layer/test_splitting.py",
+      "local_blob": "db3c31b0cdc1539922923e59e49e0a0dade68bff",
+      "upstream_blob": "db3c31b0cdc1539922923e59e49e0a0dade68bff",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/mock_arrow_exporter.py",
+      "local_blob": "9b10e6efcac499ac3a954edfb653f5c4a92ef6a4",
+      "upstream_blob": "9b10e6efcac499ac3a954edfb653f5c4a92ef6a4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/normalize/conftest.py",
+      "local_blob": "dfd43af47b5a2906fd30ffe31e3ec81bf04099d8",
+      "upstream_blob": "dfd43af47b5a2906fd30ffe31e3ec81bf04099d8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/normalize/test_data_cleaner.py",
+      "local_blob": "83cf1506de27423ec766b696b4a2f5fdfff53bc7",
+      "upstream_blob": "83cf1506de27423ec766b696b4a2f5fdfff53bc7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/normalize/test_heavy_libs.py",
+      "local_blob": "f9815aa357997278a738d634d6edb70129e59dae",
+      "upstream_blob": "f9815aa357997278a738d634d6edb70129e59dae",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/normalize/test_parsers.py",
+      "local_blob": "e3faa1d6d5f3ada1c85687fb890daef8fe4e79d5",
+      "upstream_blob": "e3faa1d6d5f3ada1c85687fb890daef8fe4e79d5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/normalize/test_text_processing.py",
+      "local_blob": "54c91733fc61ba61ebac0f95cb18713dbc2088a5",
+      "upstream_blob": "54c91733fc61ba61ebac0f95cb18713dbc2088a5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/ontology/conftest.py",
+      "local_blob": "82a86c3ed6ea4f2969daf9fac1451f5df51190ba",
+      "upstream_blob": "82a86c3ed6ea4f2969daf9fac1451f5df51190ba",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/ontology/test_inference.py",
+      "local_blob": "2dd714156b3e731e2c8a4f7263d06ad251fc6bb2",
+      "upstream_blob": "2dd714156b3e731e2c8a4f7263d06ad251fc6bb2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/ontology/test_ontology_pipeline.py",
+      "local_blob": "7cd4ed389cb078fbcf65d46b62aef8c5db2cfbda",
+      "upstream_blob": "7cd4ed389cb078fbcf65d46b62aef8c5db2cfbda",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/ontology/test_reuse.py",
+      "local_blob": "2d925d9dc80344d0591c2c2b4e79676cbf365e9d",
+      "upstream_blob": "2d925d9dc80344d0591c2c2b4e79676cbf365e9d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/ontology/test_serialization.py",
+      "local_blob": "6b7615cf85634f36f61431b4c96f36a8b7b2e584",
+      "upstream_blob": "6b7615cf85634f36f61431b4c96f36a8b7b2e584",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/output_orchestration/test_execution_pipeline.py",
+      "local_blob": "86e3faf67ff58395bb8860190255a046a904f538",
+      "upstream_blob": "86e3faf67ff58395bb8860190255a046a904f538",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/output_orchestration/test_parallelism.py",
+      "local_blob": "335b6417cb67b4eb401da7f8cc96dee48b5794c4",
+      "upstream_blob": "335b6417cb67b4eb401da7f8cc96dee48b5794c4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/quality_assurance/test_conflicts.py",
+      "local_blob": "4e7ed23139d0c78a493113ce15b22195c1713dd7",
+      "upstream_blob": "4e7ed23139d0c78a493113ce15b22195c1713dd7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/quality_assurance/test_deduplication.py",
+      "local_blob": "dfad26684cc3fee1be28e02494cfbba332c6a243",
+      "upstream_blob": "dfad26684cc3fee1be28e02494cfbba332c6a243",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/requirements.txt",
+      "local_blob": "5dbebddf35b66bd42cc11f1cab885d49e615b767",
+      "upstream_blob": "5dbebddf35b66bd42cc11f1cab885d49e615b767",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/results/run_20260207_14_52_38.json",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/results/run_20260207_14_53_36.json",
+      "local_blob": "6dc99d50d22abf73481f8004c6ff9abc94ee257b",
+      "upstream_blob": "6dc99d50d22abf73481f8004c6ff9abc94ee257b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/results/run_20260207_15_19_53.json",
+      "local_blob": "2af632ec946549137640bb51fff52647314d9d7f",
+      "upstream_blob": "2af632ec946549137640bb51fff52647314d9d7f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/storage/test_embeddings.py",
+      "local_blob": "92ef879df59e934e93da51aced0b99f6a0aca678",
+      "upstream_blob": "92ef879df59e934e93da51aced0b99f6a0aca678",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/storage/test_graph_store.py",
+      "local_blob": "42b94936ff5cca61746f74f85101dd262e7787a8",
+      "upstream_blob": "42b94936ff5cca61746f74f85101dd262e7787a8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/storage/test_triplet_storage.py",
+      "local_blob": "002142cbb5b0b9f31b6351cd0512a18ed33afa85",
+      "upstream_blob": "002142cbb5b0b9f31b6351cd0512a18ed33afa85",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/storage/test_vector_storage.py",
+      "local_blob": "ec1b4a57a4926a686871e402356883b9f847b80b",
+      "upstream_blob": "ec1b4a57a4926a686871e402356883b9f847b80b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/visualization/conftest.py",
+      "local_blob": "86a72bf1ca9e39a940e1d43aba5b407fc5e2e966",
+      "upstream_blob": "86a72bf1ca9e39a940e1d43aba5b407fc5e2e966",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/visualization/test_analytics_viz.py",
+      "local_blob": "1d596e7fe3746553150d4aeeb3604e4414daef73",
+      "upstream_blob": "1d596e7fe3746553150d4aeeb3604e4414daef73",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/visualization/test_embedding_viz.py",
+      "local_blob": "66242d7d6e62de3da601b19f63b140b0b51230bf",
+      "upstream_blob": "66242d7d6e62de3da601b19f63b140b0b51230bf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/visualization/test_kg_viz.py",
+      "local_blob": "9b3671b98736ce00f0e05e1d6137ccd8bb544a24",
+      "upstream_blob": "9b3671b98736ce00f0e05e1d6137ccd8bb544a24",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "benchmarks/visualization/test_temporal_viz.py",
+      "local_blob": "2cfed4426cd703452ff3e8a757249b7d0434d119",
+      "upstream_blob": "2cfed4426cd703452ff3e8a757249b7d0434d119",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "cookbook/use_cases/biomedical/genomic_variant_kg.graphml",
+      "local_blob": "7a1c717e696378ac0115e16ebfe704b2c5726715",
+      "upstream_blob": "7a1c717e696378ac0115e16ebfe704b2c5726715",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docker-compose.yml",
+      "local_blob": "27503d40a1c577cf4bdfd8ac22953c7e9844ecfa",
+      "upstream_blob": "27503d40a1c577cf4bdfd8ac22953c7e9844ecfa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/change_management.md",
+      "local_blob": "0c2b24b2abb989b62d4791d74f43b74a99e7c99d",
+      "upstream_blob": "0c2b24b2abb989b62d4791d74f43b74a99e7c99d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/conflicts.md",
+      "local_blob": "8a9d051d96f62eb1ad6aa75eaf791fe5c2d70e3c",
+      "upstream_blob": "8a9d051d96f62eb1ad6aa75eaf791fe5c2d70e3c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/context.md",
+      "local_blob": "a66cc0c7fffd113d87069bef9893de2a67427a84",
+      "upstream_blob": "a66cc0c7fffd113d87069bef9893de2a67427a84",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/core.md",
+      "local_blob": "067e86998240c132f48f6a154a3232ed9318f475",
+      "upstream_blob": "067e86998240c132f48f6a154a3232ed9318f475",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/deduplication.md",
+      "local_blob": "dd01e1e02fec1d5ecab10ec5e0c22f8f4e8a3124",
+      "upstream_blob": "dd01e1e02fec1d5ecab10ec5e0c22f8f4e8a3124",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/embeddings.md",
+      "local_blob": "675ce7333ef493bff33781c96fb467283c6599e4",
+      "upstream_blob": "675ce7333ef493bff33781c96fb467283c6599e4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/evals.md",
+      "local_blob": "9ffe8ed65adc292b1350868b60b2025a6b34823e",
+      "upstream_blob": "9ffe8ed65adc292b1350868b60b2025a6b34823e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/export.md",
+      "local_blob": "61b944ab32f78d382c2cb5d86629d2d29e316fc0",
+      "upstream_blob": "61b944ab32f78d382c2cb5d86629d2d29e316fc0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/graph_store.md",
+      "local_blob": "c436ca55c5b65e8a0fb0182eaf0b5826fbb2242a",
+      "upstream_blob": "c436ca55c5b65e8a0fb0182eaf0b5826fbb2242a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/ingest.md",
+      "local_blob": "25fff55a0e8a9d1f8b08ed04a3db324334216009",
+      "upstream_blob": "25fff55a0e8a9d1f8b08ed04a3db324334216009",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/kg.md",
+      "local_blob": "897c6e9cd2121b56f62a25833235cd74c51f2b50",
+      "upstream_blob": "897c6e9cd2121b56f62a25833235cd74c51f2b50",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/llms.md",
+      "local_blob": "c5131e23bdc7e44b8ac96daaec78d2bca9cfbfae",
+      "upstream_blob": "c5131e23bdc7e44b8ac96daaec78d2bca9cfbfae",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/normalize.md",
+      "local_blob": "8b8084ad3f0571f9a54c90cab70d68fe2bade205",
+      "upstream_blob": "8b8084ad3f0571f9a54c90cab70d68fe2bade205",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/ontology.md",
+      "local_blob": "5c46d8164cffb8e237f99fcbda6083191c680584",
+      "upstream_blob": "5c46d8164cffb8e237f99fcbda6083191c680584",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/parse.md",
+      "local_blob": "f39b43f2759dba5b700552e8cbacf27f27bf8e8d",
+      "upstream_blob": "f39b43f2759dba5b700552e8cbacf27f27bf8e8d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/pipeline.md",
+      "local_blob": "74eea1ddabea7aa92671e10e1619ae4a46259b23",
+      "upstream_blob": "74eea1ddabea7aa92671e10e1619ae4a46259b23",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/provenance.md",
+      "local_blob": "1bf609901728ffcd991976dbda113e51ad26a6bc",
+      "upstream_blob": "1bf609901728ffcd991976dbda113e51ad26a6bc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/reasoning.md",
+      "local_blob": "85fe4d3224245c11a3ecf20ad0992850d05785f3",
+      "upstream_blob": "85fe4d3224245c11a3ecf20ad0992850d05785f3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/seed.md",
+      "local_blob": "d43b36bccd94e31c04994f418f8f2ab866d2d540",
+      "upstream_blob": "d43b36bccd94e31c04994f418f8f2ab866d2d540",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/semantic_extract.md",
+      "local_blob": "1cea1d2d2a8fe0e6d770469c4fae9448f20901c8",
+      "upstream_blob": "1cea1d2d2a8fe0e6d770469c4fae9448f20901c8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/split.md",
+      "local_blob": "bb97054d8cbe90ba904736affa5d31eebae7093c",
+      "upstream_blob": "bb97054d8cbe90ba904736affa5d31eebae7093c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/triplet_store.md",
+      "local_blob": "321af524e3a561da291142514e28b95256018bde",
+      "upstream_blob": "321af524e3a561da291142514e28b95256018bde",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/utils.md",
+      "local_blob": "5baa16e9d1f881676e055519a523ab54d724ed24",
+      "upstream_blob": "5baa16e9d1f881676e055519a523ab54d724ed24",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/vector_store.md",
+      "local_blob": "a94b5d467d12127b5b325123d24decd60ce98392",
+      "upstream_blob": "a94b5d467d12127b5b325123d24decd60ce98392",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "docs/reference/visualization.md",
+      "local_blob": "3f472cd2c90b985fad33004ede887160caea0c75",
+      "upstream_blob": "3f472cd2c90b985fad33004ede887160caea0c75",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "examples/arrow_export_example.py",
+      "local_blob": "b399951c2113c9b90e3e5c8add1840122c82c7a0",
+      "upstream_blob": "b399951c2113c9b90e3e5c8add1840122c82c7a0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "examples/capability_gap_context_graphs_example.py",
+      "local_blob": "88d115648cf0c377c4f743be3c931b1e86c92cef",
+      "upstream_blob": "88d115648cf0c377c4f743be3c931b1e86c92cef",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "examples/parquet_export_example.py",
+      "local_blob": "0f47e82cca73cd7e635928f26c2316924375fcec",
+      "upstream_blob": "5dcb0db03c3c3bd7c85512890a5553d512994d55",
+      "mode": "100644",
+      "match": "CRLF-to-LF-only",
+      "upstream_sha256": "199ee03aeb366d92d054676ca59f7ee12a02736c841d4eef04a096fbbd8b2c11",
+      "local_sha256": "b0e506bb7893ac5db0687dd6dfe60f618522c26703bf62acbf3d0f0602fa91b9",
+      "crlf_count": 213
+    },
+    {
+      "path": "integrations/__init__.py",
+      "local_blob": "06219ff50f50351ac941991685a35fba8587c740",
+      "upstream_blob": "06219ff50f50351ac941991685a35fba8587c740",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "mkdocs.yml",
+      "local_blob": "9369bcb13d4d15fd7ae95ef51fce4f80bb8a6c1f",
+      "upstream_blob": "9369bcb13d4d15fd7ae95ef51fce4f80bb8a6c1f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "pyproject.toml",
+      "local_blob": "63ea14f1ba9995787dc71ab3b5c7951dc7ee4c63",
+      "upstream_blob": "63ea14f1ba9995787dc71ab3b5c7951dc7ee4c63",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/__init__.py",
+      "local_blob": "f53ef63778c6c7378784aac6e01ca1fc00db1696",
+      "upstream_blob": "f53ef63778c6c7378784aac6e01ca1fc00db1696",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/__init__.py",
+      "local_blob": "aa3d0281a51b4262c9ca7d6bd17ba4649c34242a",
+      "upstream_blob": "aa3d0281a51b4262c9ca7d6bd17ba4649c34242a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/change_log.py",
+      "local_blob": "3e099a7ba0a8ff29b9a20d858d46f20fac51ac05",
+      "upstream_blob": "3e099a7ba0a8ff29b9a20d858d46f20fac51ac05",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/change_management_usage.md",
+      "local_blob": "dc768d4ab52bc6f9c5125f6c4522c2eaac4cb9e8",
+      "upstream_blob": "dc768d4ab52bc6f9c5125f6c4522c2eaac4cb9e8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/managers.py",
+      "local_blob": "6941c837fd233afda08a9a8a5c86a3ba2b60e5c9",
+      "upstream_blob": "6941c837fd233afda08a9a8a5c86a3ba2b60e5c9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/ontology_version_manager.py",
+      "local_blob": "57cdbf986a62a9b0fa17290e410450c1878e820b",
+      "upstream_blob": "57cdbf986a62a9b0fa17290e410450c1878e820b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/change_management/version_storage.py",
+      "local_blob": "aa2ee87bb5160890a31ed1dee9d4e481a52d7d7f",
+      "upstream_blob": "aa2ee87bb5160890a31ed1dee9d4e481a52d7d7f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/cli.py",
+      "local_blob": "c5c6de9f538a4a5e95fc3b79208eb1ec140b77b0",
+      "upstream_blob": "c5c6de9f538a4a5e95fc3b79208eb1ec140b77b0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/__init__.py",
+      "local_blob": "880c7558580d01a50a55e5141449fec08544c1e0",
+      "upstream_blob": "880c7558580d01a50a55e5141449fec08544c1e0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/config.py",
+      "local_blob": "c258a7c5c12c82bfea312c82a5bb29b258ddee89",
+      "upstream_blob": "c258a7c5c12c82bfea312c82a5bb29b258ddee89",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/conflict_analyzer.py",
+      "local_blob": "07792ce47acef9755d827b14b52f88b0b76a5a74",
+      "upstream_blob": "07792ce47acef9755d827b14b52f88b0b76a5a74",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/conflict_detector.py",
+      "local_blob": "5443e539a1ee1a07f8546a8fb78f599382ceca85",
+      "upstream_blob": "5443e539a1ee1a07f8546a8fb78f599382ceca85",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/conflict_resolver.py",
+      "local_blob": "48e26ea4d686a604261299c24e935e3bfe73b7fc",
+      "upstream_blob": "48e26ea4d686a604261299c24e935e3bfe73b7fc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/conflicts_provenance.py",
+      "local_blob": "b37ab41853cec2b205f556da98de78585e84e3f7",
+      "upstream_blob": "b37ab41853cec2b205f556da98de78585e84e3f7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/conflicts_usage.md",
+      "local_blob": "b05b5ff1729f7d6ce6d299c4111bde46586314c3",
+      "upstream_blob": "b05b5ff1729f7d6ce6d299c4111bde46586314c3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/investigation_guide.py",
+      "local_blob": "a12828dbf214c20048b77a373ffcc84547b653b3",
+      "upstream_blob": "a12828dbf214c20048b77a373ffcc84547b653b3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/methods.py",
+      "local_blob": "e8350f8c1dd50d57d6b11cd4ec64d35935378941",
+      "upstream_blob": "e8350f8c1dd50d57d6b11cd4ec64d35935378941",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/registry.py",
+      "local_blob": "18f7f3cfb4bb66b7552a987ce8b154b73c194ddd",
+      "upstream_blob": "18f7f3cfb4bb66b7552a987ce8b154b73c194ddd",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/conflicts/source_tracker.py",
+      "local_blob": "3a00567f33fd57f074e7e8c992575f0826119d55",
+      "upstream_blob": "3a00567f33fd57f074e7e8c992575f0826119d55",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/__init__.py",
+      "local_blob": "ff50605d2fa17cb1c5d02d0c273dde5e98dc799e",
+      "upstream_blob": "ff50605d2fa17cb1c5d02d0c273dde5e98dc799e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/agent_context.py",
+      "local_blob": "8ee178dd12f96d915de89c74478874eef0ddd577",
+      "upstream_blob": "8ee178dd12f96d915de89c74478874eef0ddd577",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/agent_memory.py",
+      "local_blob": "eeee2bac54f4147fe1629d1d48a45063c6ce8874",
+      "upstream_blob": "eeee2bac54f4147fe1629d1d48a45063c6ce8874",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/causal_analyzer.py",
+      "local_blob": "de4753ea80d758516b3f34e450d39f47deca8692",
+      "upstream_blob": "de4753ea80d758516b3f34e450d39f47deca8692",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/context_graph.py",
+      "local_blob": "b14bfbbcba65ff6b3d2a1d3dc4b4cf8d69cb0dcf",
+      "upstream_blob": "b14bfbbcba65ff6b3d2a1d3dc4b4cf8d69cb0dcf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/context_provenance.py",
+      "local_blob": "4871d525a09989975f3bc176eab2175a341ed3ee",
+      "upstream_blob": "4871d525a09989975f3bc176eab2175a341ed3ee",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/context_retriever.py",
+      "local_blob": "d5faf8d152f764a36bdd4a7fe0b04c9f436c4d7c",
+      "upstream_blob": "d5faf8d152f764a36bdd4a7fe0b04c9f436c4d7c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/context_usage.md",
+      "local_blob": "4e7ac56e8a6d16d366812e0eac9e672fea3433b5",
+      "upstream_blob": "4e7ac56e8a6d16d366812e0eac9e672fea3433b5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/decision_context.py",
+      "local_blob": "9ca2dbc11aa99efcb38dff260eba245345a69b7b",
+      "upstream_blob": "9ca2dbc11aa99efcb38dff260eba245345a69b7b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/decision_methods.py",
+      "local_blob": "6bc76aa37e1f7b4091a74f28e8e582a86168ef27",
+      "upstream_blob": "6bc76aa37e1f7b4091a74f28e8e582a86168ef27",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/decision_models.py",
+      "local_blob": "d068b86dc25935e8d175ce6b83f30d8d5e639751",
+      "upstream_blob": "d068b86dc25935e8d175ce6b83f30d8d5e639751",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/decision_query.py",
+      "local_blob": "75b922fd8dc53aef0d2b22774f1132aead8acdc1",
+      "upstream_blob": "75b922fd8dc53aef0d2b22774f1132aead8acdc1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/decision_recorder.py",
+      "local_blob": "872005aa9f8ccf22f990f3a0696c76ccfce5c831",
+      "upstream_blob": "872005aa9f8ccf22f990f3a0696c76ccfce5c831",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/entity_linker.py",
+      "local_blob": "a008d074c09ca65ff176f1595dff9fbc73727dcf",
+      "upstream_blob": "a008d074c09ca65ff176f1595dff9fbc73727dcf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/graph_schema.py",
+      "local_blob": "6b46e6422d470cda74e53dc998461370f1c24987",
+      "upstream_blob": "6b46e6422d470cda74e53dc998461370f1c24987",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/context/policy_engine.py",
+      "local_blob": "b4d064eec72741a3dde3ac2700028130ebff610e",
+      "upstream_blob": "b4d064eec72741a3dde3ac2700028130ebff610e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/__init__.py",
+      "local_blob": "ea258d06586d61f368905f661dfeeef008ab483f",
+      "upstream_blob": "ea258d06586d61f368905f661dfeeef008ab483f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/config_manager.py",
+      "local_blob": "219bd15731d088dcded7b538e70d03919008f461",
+      "upstream_blob": "219bd15731d088dcded7b538e70d03919008f461",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/core_usage.md",
+      "local_blob": "020bc5a79e73b06de1fddbef55b15d76e30d2599",
+      "upstream_blob": "020bc5a79e73b06de1fddbef55b15d76e30d2599",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/lifecycle.py",
+      "local_blob": "db7eecca72135b7bb87f4c64669c03b8b6f05984",
+      "upstream_blob": "db7eecca72135b7bb87f4c64669c03b8b6f05984",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/methods.py",
+      "local_blob": "50d3ea4b2ddc4747dadbc64a0b241ef1688c2d8d",
+      "upstream_blob": "50d3ea4b2ddc4747dadbc64a0b241ef1688c2d8d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/orchestrator.py",
+      "local_blob": "79abb2824450d92c50cb222ccf77d9dc5eb46735",
+      "upstream_blob": "79abb2824450d92c50cb222ccf77d9dc5eb46735",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/plugin_registry.py",
+      "local_blob": "1d828304743056a74cc4dde58bd19e1cf93b9a94",
+      "upstream_blob": "1d828304743056a74cc4dde58bd19e1cf93b9a94",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/core/registry.py",
+      "local_blob": "c385821e47862eb34973da861e40a459fbc9b326",
+      "upstream_blob": "c385821e47862eb34973da861e40a459fbc9b326",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/__init__.py",
+      "local_blob": "7a0bda5c2f2505927f8347d61bee3603533cad90",
+      "upstream_blob": "7a0bda5c2f2505927f8347d61bee3603533cad90",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/cluster_builder.py",
+      "local_blob": "2d4312ff6ec45b7e34a6e4851cfefc7d7e62fc06",
+      "upstream_blob": "2d4312ff6ec45b7e34a6e4851cfefc7d7e62fc06",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/config.py",
+      "local_blob": "3b919135e0bab9e7ab2ec552e28b9a047cc94636",
+      "upstream_blob": "3b919135e0bab9e7ab2ec552e28b9a047cc94636",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/deduplication_provenance.py",
+      "local_blob": "611f680d730a7034ad28a135da3dbd8da8362a57",
+      "upstream_blob": "611f680d730a7034ad28a135da3dbd8da8362a57",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/deduplication_usage.md",
+      "local_blob": "6adebee6647d9e83a035b41d79fb804eb54e5c65",
+      "upstream_blob": "6adebee6647d9e83a035b41d79fb804eb54e5c65",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/duplicate_detector.py",
+      "local_blob": "fc89dddd31bb873fe6c53e194de48e39187c85a8",
+      "upstream_blob": "fc89dddd31bb873fe6c53e194de48e39187c85a8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/entity_merger.py",
+      "local_blob": "b19447cdc4b14f485a3e9a99027ba4c3396378b4",
+      "upstream_blob": "b19447cdc4b14f485a3e9a99027ba4c3396378b4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/merge_strategy.py",
+      "local_blob": "b5c2b29ec12e78c0ff587f84ec5472a173770fba",
+      "upstream_blob": "b5c2b29ec12e78c0ff587f84ec5472a173770fba",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/methods.py",
+      "local_blob": "e51a1d237bb682699a970bf5c0e4a0175ef55646",
+      "upstream_blob": "e51a1d237bb682699a970bf5c0e4a0175ef55646",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/registry.py",
+      "local_blob": "1088d6bebd634395cf91aa1b90c143e42b49981d",
+      "upstream_blob": "1088d6bebd634395cf91aa1b90c143e42b49981d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/deduplication/similarity_calculator.py",
+      "local_blob": "37e93038d9aa9042ba4c4a65bd3f5fad413a5ef8",
+      "upstream_blob": "37e93038d9aa9042ba4c4a65bd3f5fad413a5ef8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/__init__.py",
+      "local_blob": "f5c1b66ebc41223f80b1e94e127a86f9e3a89d63",
+      "upstream_blob": "f5c1b66ebc41223f80b1e94e127a86f9e3a89d63",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/config.py",
+      "local_blob": "7793a0436e886ce693bef24e251da22c0ce709ee",
+      "upstream_blob": "7793a0436e886ce693bef24e251da22c0ce709ee",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/embedding_generator.py",
+      "local_blob": "ada02c4c15cbca5d3e20d4d885178ffd20b90e13",
+      "upstream_blob": "ada02c4c15cbca5d3e20d4d885178ffd20b90e13",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/embeddings_provenance.py",
+      "local_blob": "378a7017da3c45312c90ab1495cc8028365708ff",
+      "upstream_blob": "378a7017da3c45312c90ab1495cc8028365708ff",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/embeddings_usage.md",
+      "local_blob": "b1baae92cf33b6a7154eb8b3eb873b86b87c20bb",
+      "upstream_blob": "b1baae92cf33b6a7154eb8b3eb873b86b87c20bb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/graph_embedding_manager.py",
+      "local_blob": "da5e5140b0e0ffa196e3e1834f90dc5a6bf49a7a",
+      "upstream_blob": "da5e5140b0e0ffa196e3e1834f90dc5a6bf49a7a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/methods.py",
+      "local_blob": "30c4727912eb59308451438db389b800ffdd1d98",
+      "upstream_blob": "30c4727912eb59308451438db389b800ffdd1d98",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/pooling_strategies.py",
+      "local_blob": "08ef6ca8d7211b6ecd49258842367be61bd12339",
+      "upstream_blob": "08ef6ca8d7211b6ecd49258842367be61bd12339",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/provider_stores.py",
+      "local_blob": "7213c9b6d779e2d365d6b41c1f0de18f904bff5d",
+      "upstream_blob": "7213c9b6d779e2d365d6b41c1f0de18f904bff5d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/registry.py",
+      "local_blob": "f5376ef9a5611e78ff221157360768ee15e8a8bf",
+      "upstream_blob": "f5376ef9a5611e78ff221157360768ee15e8a8bf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/text_embedder.py",
+      "local_blob": "584b8e50e60d8d672a47b42bd4c4c5a487fb4bc3",
+      "upstream_blob": "584b8e50e60d8d672a47b42bd4c4c5a487fb4bc3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/embeddings/vector_embedding_manager.py",
+      "local_blob": "33fcabb455fcbe0ad6772420140267734ed19039",
+      "upstream_blob": "33fcabb455fcbe0ad6772420140267734ed19039",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/evals/__init__.py",
+      "local_blob": "8cc78b9790df64743614197efe91edaceae999b1",
+      "upstream_blob": "8cc78b9790df64743614197efe91edaceae999b1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/__init__.py",
+      "local_blob": "4366544f05610bb6970cb22ee23794b027e3d782",
+      "upstream_blob": "4366544f05610bb6970cb22ee23794b027e3d782",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/arango_aql_exporter.py",
+      "local_blob": "69140481ba8117117ee120cc7f5876b3d022b94c",
+      "upstream_blob": "712cb1d3ca6f02fcda3137808b0bf0e0583d572d",
+      "mode": "100644",
+      "match": "CRLF-to-LF-only",
+      "upstream_sha256": "cf3dce7eee17f3cc51da9a959e4622f370233e3d82311a0870c7cc2fa8abf27b",
+      "local_sha256": "b5c742d432c8ce64074cc8182d91f545445831738d313373e7ed4ad35b9337ab",
+      "crlf_count": 641
+    },
+    {
+      "path": "semantica/export/arrow_exporter.py",
+      "local_blob": "020c2d052dd949a22c95ac4cf7147198973e79b9",
+      "upstream_blob": "020c2d052dd949a22c95ac4cf7147198973e79b9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/config.py",
+      "local_blob": "58680f4cefd78cf43f51bf16ad6a33ebcabfb386",
+      "upstream_blob": "58680f4cefd78cf43f51bf16ad6a33ebcabfb386",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/csv_exporter.py",
+      "local_blob": "058a42d28f944a4411cab2d41f7cefe2b512925b",
+      "upstream_blob": "058a42d28f944a4411cab2d41f7cefe2b512925b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/export_provenance.py",
+      "local_blob": "79a635a470ee377313d9f10f307a11f04da849ef",
+      "upstream_blob": "79a635a470ee377313d9f10f307a11f04da849ef",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/export_usage.md",
+      "local_blob": "c6001823ae7e4cf8d8aa5e302d213ff3adda4a42",
+      "upstream_blob": "c6001823ae7e4cf8d8aa5e302d213ff3adda4a42",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/graph_exporter.py",
+      "local_blob": "8fda0d354288d3599dc587550b21d2e401b1c478",
+      "upstream_blob": "8fda0d354288d3599dc587550b21d2e401b1c478",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/json_exporter.py",
+      "local_blob": "2bca8cbf63d99c09fcc56adc38efdf7844aa3b95",
+      "upstream_blob": "2bca8cbf63d99c09fcc56adc38efdf7844aa3b95",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/lpg_exporter.py",
+      "local_blob": "40f688a5ee210b8b7b80ec7d883378bc42cf4c7e",
+      "upstream_blob": "40f688a5ee210b8b7b80ec7d883378bc42cf4c7e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/methods.py",
+      "local_blob": "7751c7e6fa971a257032e2656470de7ebdd6fa40",
+      "upstream_blob": "7751c7e6fa971a257032e2656470de7ebdd6fa40",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/owl_exporter.py",
+      "local_blob": "7ef02f118468d5a54f08f4992ee7fa74339a33d2",
+      "upstream_blob": "7ef02f118468d5a54f08f4992ee7fa74339a33d2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/parquet_exporter.py",
+      "local_blob": "8934f2e07d5ace2726799b9b3d3738c5b912afe6",
+      "upstream_blob": "b2d6911ee5c66ddb31931a4b9b745650124e7215",
+      "mode": "100644",
+      "match": "CRLF-to-LF-only",
+      "upstream_sha256": "b14adc0e4c051e91fc02f3fcda7ce2d154b915f7b83c7ca1180f09759e4f4f8f",
+      "local_sha256": "081ad9a6c91a8434a41dbf9cf789a85efaaf8b02f4741ef933bcbbb9f6339da0",
+      "crlf_count": 700
+    },
+    {
+      "path": "semantica/export/rdf_exporter.py",
+      "local_blob": "67a8a6cc59d145441e63e45f0786471a220f941e",
+      "upstream_blob": "67a8a6cc59d145441e63e45f0786471a220f941e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/registry.py",
+      "local_blob": "3fceb9cdf441241bc5ca05574dbf10bb2b42ae54",
+      "upstream_blob": "3fceb9cdf441241bc5ca05574dbf10bb2b42ae54",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/report_generator.py",
+      "local_blob": "d4b679205aae8b2093987f375e0b61491d82c085",
+      "upstream_blob": "d4b679205aae8b2093987f375e0b61491d82c085",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/vector_exporter.py",
+      "local_blob": "04e4d0a5f7ade566184041fae31e579bc232d256",
+      "upstream_blob": "04e4d0a5f7ade566184041fae31e579bc232d256",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/export/yaml_exporter.py",
+      "local_blob": "0249ec083e72768e8f2751657bcf913cd20a5b2a",
+      "upstream_blob": "0249ec083e72768e8f2751657bcf913cd20a5b2a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/__init__.py",
+      "local_blob": "51b0225120ac8860d90c61846f4e705d62253f68",
+      "upstream_blob": "51b0225120ac8860d90c61846f4e705d62253f68",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/age_store.py",
+      "local_blob": "1f4ea8b6f29c06a78290ea42d17f7b2fdef1a05b",
+      "upstream_blob": "1f4ea8b6f29c06a78290ea42d17f7b2fdef1a05b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/amazon_neptune.py",
+      "local_blob": "988fc470e730f71e0d12dffbd17f889063562c0b",
+      "upstream_blob": "988fc470e730f71e0d12dffbd17f889063562c0b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/config.py",
+      "local_blob": "20b36aa872625fcdd7da71480d62f2e26a25106a",
+      "upstream_blob": "20b36aa872625fcdd7da71480d62f2e26a25106a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/falkordb_store.py",
+      "local_blob": "6049d3b1814b660c9be3981e4717a60a97f0383c",
+      "upstream_blob": "6049d3b1814b660c9be3981e4717a60a97f0383c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/graph_store.py",
+      "local_blob": "2d185c1931b005a98d45fcabe4eb48244348f521",
+      "upstream_blob": "2d185c1931b005a98d45fcabe4eb48244348f521",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/graph_store_provenance.py",
+      "local_blob": "c3da635d8bc30a6cc63f2524575eb12a99deb5fe",
+      "upstream_blob": "c3da635d8bc30a6cc63f2524575eb12a99deb5fe",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/graph_store_usage.md",
+      "local_blob": "875eb735b6fbaf9c674f5d94ab804c895e27d971",
+      "upstream_blob": "875eb735b6fbaf9c674f5d94ab804c895e27d971",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/methods.py",
+      "local_blob": "03bc4e874efbde0272af5b811ac54714674bf759",
+      "upstream_blob": "03bc4e874efbde0272af5b811ac54714674bf759",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/neo4j_store.py",
+      "local_blob": "da2a8c7533c1cbb18662161a5117b168e57cb581",
+      "upstream_blob": "da2a8c7533c1cbb18662161a5117b168e57cb581",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/graph_store/registry.py",
+      "local_blob": "f6f217d31fc402726e62b6f5d7baef31027ff09f",
+      "upstream_blob": "f6f217d31fc402726e62b6f5d7baef31027ff09f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/__init__.py",
+      "local_blob": "02ea1a2e37c516978aad0e69a9ddf360773822a4",
+      "upstream_blob": "02ea1a2e37c516978aad0e69a9ddf360773822a4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/api_ingestor.py",
+      "local_blob": "30677681234eb56cd493cfea6621b46394ecd7d5",
+      "upstream_blob": "30677681234eb56cd493cfea6621b46394ecd7d5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/config.py",
+      "local_blob": "17a623a24b2cdf5e654b7e226463328e54292ab9",
+      "upstream_blob": "17a623a24b2cdf5e654b7e226463328e54292ab9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/db_ingestor.py",
+      "local_blob": "af23f018b96ace0ed109cc877a6b5960bc95ca74",
+      "upstream_blob": "af23f018b96ace0ed109cc877a6b5960bc95ca74",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/duckdb_ingestor.py",
+      "local_blob": "5e035ff7874a908d85d36400760c48e9666d2dd9",
+      "upstream_blob": "5e035ff7874a908d85d36400760c48e9666d2dd9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/elastic_ingestor.py",
+      "local_blob": "ada28e08e4b1e25ce719d5b6f61e05056f8c3385",
+      "upstream_blob": "ada28e08e4b1e25ce719d5b6f61e05056f8c3385",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/email_ingestor.py",
+      "local_blob": "b626abfd8a8606e5788ed2c26c209356691c386f",
+      "upstream_blob": "b626abfd8a8606e5788ed2c26c209356691c386f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/feed_ingestor.py",
+      "local_blob": "0dc40559a1c2f6ded06e17959fcbd54e07bea60c",
+      "upstream_blob": "0dc40559a1c2f6ded06e17959fcbd54e07bea60c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/file_ingestor.py",
+      "local_blob": "71b734fc291bc9aae9b98ef3ff77d10fc0cc4781",
+      "upstream_blob": "71b734fc291bc9aae9b98ef3ff77d10fc0cc4781",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/gdrive_ingestor.py",
+      "local_blob": "9ce425b25bbeb899952784c47f02c07e99e74602",
+      "upstream_blob": "9ce425b25bbeb899952784c47f02c07e99e74602",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/huggingface_ingestor.py",
+      "local_blob": "c977add06ab62812964ef950fa187be142b185fd",
+      "upstream_blob": "c977add06ab62812964ef950fa187be142b185fd",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/ingest_provenance.py",
+      "local_blob": "b3a977473bca34d74ec73dcbe6285f43956b93df",
+      "upstream_blob": "b3a977473bca34d74ec73dcbe6285f43956b93df",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/ingest_usage.md",
+      "local_blob": "68397cf73fa8cd4034c423f7e85fe2b423d982b2",
+      "upstream_blob": "68397cf73fa8cd4034c423f7e85fe2b423d982b2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/mcp_client.py",
+      "local_blob": "2b33dfe1382141906a7988858614ac8d7430730e",
+      "upstream_blob": "2b33dfe1382141906a7988858614ac8d7430730e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/mcp_ingestor.py",
+      "local_blob": "61352ceff096e0940e24e4bb17aa18401f897414",
+      "upstream_blob": "61352ceff096e0940e24e4bb17aa18401f897414",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/methods.py",
+      "local_blob": "ecc1a90a2d952eed3b0bba49cfcdace928011532",
+      "upstream_blob": "ecc1a90a2d952eed3b0bba49cfcdace928011532",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/mongo_ingestor.py",
+      "local_blob": "eab20132ebe765f8fa5c4aa24fa5ab27237a933c",
+      "upstream_blob": "eab20132ebe765f8fa5c4aa24fa5ab27237a933c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/ontology_ingestor.py",
+      "local_blob": "3b8638f9093b87cbbb5f09769423d6cea0bdc26c",
+      "upstream_blob": "3b8638f9093b87cbbb5f09769423d6cea0bdc26c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/pandas_ingestor.py",
+      "local_blob": "073c07d17b5b83b42f2036fa73cfa5ac1d4dec83",
+      "upstream_blob": "073c07d17b5b83b42f2036fa73cfa5ac1d4dec83",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/registry.py",
+      "local_blob": "2edfbaf9b6c186b6d2b1b1a82cdd7c30ecaa9db8",
+      "upstream_blob": "2edfbaf9b6c186b6d2b1b1a82cdd7c30ecaa9db8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/repo_ingestor.py",
+      "local_blob": "0cadb0d9dad3d00bbf4e0d2ed0acee68301e20d4",
+      "upstream_blob": "0cadb0d9dad3d00bbf4e0d2ed0acee68301e20d4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/snowflake_ingestor.py",
+      "local_blob": "a3cebb4eb8353a68b876c7593f4e57ed8f0b26c6",
+      "upstream_blob": "a3cebb4eb8353a68b876c7593f4e57ed8f0b26c6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/stream_ingestor.py",
+      "local_blob": "3bd7aba3fc1f971864c16485fec6c735ca1a2e4c",
+      "upstream_blob": "3bd7aba3fc1f971864c16485fec6c735ca1a2e4c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ingest/web_ingestor.py",
+      "local_blob": "e542ee39a0d0bd89816242afe4c3ea5df6c541c7",
+      "upstream_blob": "e542ee39a0d0bd89816242afe4c3ea5df6c541c7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/__init__.py",
+      "local_blob": "52c6b52daed4096df6315cf3b4b8397d04589804",
+      "upstream_blob": "52c6b52daed4096df6315cf3b4b8397d04589804",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/centrality_calculator.py",
+      "local_blob": "1fda57a7ef1b3e1b9915ed04522436c7597a30a7",
+      "upstream_blob": "1fda57a7ef1b3e1b9915ed04522436c7597a30a7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/community_detector.py",
+      "local_blob": "2077e4e131acbe40a7644c85fe294b65a92d038f",
+      "upstream_blob": "2077e4e131acbe40a7644c85fe294b65a92d038f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/config.py",
+      "local_blob": "0d6c1228087a1f4a8bc0bcc349db184599c615f7",
+      "upstream_blob": "0d6c1228087a1f4a8bc0bcc349db184599c615f7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/connectivity_analyzer.py",
+      "local_blob": "b15e228e2e63f479955a2d4b7b9da62b102a7f43",
+      "upstream_blob": "b15e228e2e63f479955a2d4b7b9da62b102a7f43",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/entity_resolver.py",
+      "local_blob": "6261986257ceacdc9333119453f04626ea6789fe",
+      "upstream_blob": "6261986257ceacdc9333119453f04626ea6789fe",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/graph_analyzer.py",
+      "local_blob": "dd26cb5fcab373b98bf3657521d61e840836735f",
+      "upstream_blob": "dd26cb5fcab373b98bf3657521d61e840836735f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/graph_builder.py",
+      "local_blob": "6708b1413bb3d8b9febd0e15af5057516ea2d562",
+      "upstream_blob": "6708b1413bb3d8b9febd0e15af5057516ea2d562",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/graph_validator.py",
+      "local_blob": "865917f1f0dd4ef332def5971318afe233562f61",
+      "upstream_blob": "865917f1f0dd4ef332def5971318afe233562f61",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/kg_provenance.py",
+      "local_blob": "29517f535db95ebbc8b2e4be5e0f2333f74f49bd",
+      "upstream_blob": "29517f535db95ebbc8b2e4be5e0f2333f74f49bd",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/kg_usage.md",
+      "local_blob": "47aaf2348f25ccf4411a1fcb906c8aa81195de2a",
+      "upstream_blob": "47aaf2348f25ccf4411a1fcb906c8aa81195de2a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/link_predictor.py",
+      "local_blob": "e811957b6bcbe50b94e20cd0fd01370a0e075860",
+      "upstream_blob": "e811957b6bcbe50b94e20cd0fd01370a0e075860",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/methods.py",
+      "local_blob": "638fc965721b8c98653d5678f3387c1b331a2510",
+      "upstream_blob": "638fc965721b8c98653d5678f3387c1b331a2510",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/node_embeddings.py",
+      "local_blob": "e4018279f8a7ca39461041789e7b3299a0afa6bb",
+      "upstream_blob": "e4018279f8a7ca39461041789e7b3299a0afa6bb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/path_finder.py",
+      "local_blob": "f292df4ae81a8bcbe4f3452f19eaa6b206d6680d",
+      "upstream_blob": "f292df4ae81a8bcbe4f3452f19eaa6b206d6680d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/registry.py",
+      "local_blob": "2da2066f1151bb05bf8edfbec4b38c737dfe7e4a",
+      "upstream_blob": "2da2066f1151bb05bf8edfbec4b38c737dfe7e4a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/seed_manager.py",
+      "local_blob": "425126ec11ef05c37f442bd286090d0389c1b66d",
+      "upstream_blob": "425126ec11ef05c37f442bd286090d0389c1b66d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/similarity_calculator.py",
+      "local_blob": "4fb00b31c5ed9da40d613e9097a09d426a974f48",
+      "upstream_blob": "4fb00b31c5ed9da40d613e9097a09d426a974f48",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/kg/temporal_query.py",
+      "local_blob": "076d9adb55a7af9792b0faad7d4ee8f0d367c143",
+      "upstream_blob": "076d9adb55a7af9792b0faad7d4ee8f0d367c143",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/__init__.py",
+      "local_blob": "da00ff935989953fd65f8bd3355ba5f83217126a",
+      "upstream_blob": "da00ff935989953fd65f8bd3355ba5f83217126a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/groq.py",
+      "local_blob": "e3cbf43e3eaee1cf36d3858d452170f38a314dd7",
+      "upstream_blob": "e3cbf43e3eaee1cf36d3858d452170f38a314dd7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/huggingface.py",
+      "local_blob": "bd5326ce09dbdfdcfcb7333e6002a69989c2887d",
+      "upstream_blob": "bd5326ce09dbdfdcfcb7333e6002a69989c2887d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/litellm.py",
+      "local_blob": "6756ec962cefb209fe3629d6aed5cd8a0bcefb68",
+      "upstream_blob": "6756ec962cefb209fe3629d6aed5cd8a0bcefb68",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/llms_provenance.py",
+      "local_blob": "62b39ffacaaccb3ebabcfafc7bf110d6dffcf1ee",
+      "upstream_blob": "62b39ffacaaccb3ebabcfafc7bf110d6dffcf1ee",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/llms/openai.py",
+      "local_blob": "15a3a8df73b85c243dffa466094ddaa029846e87",
+      "upstream_blob": "15a3a8df73b85c243dffa466094ddaa029846e87",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/__init__.py",
+      "local_blob": "8ee5dd59776f384e66c7b2a82696f8bb8e321966",
+      "upstream_blob": "8ee5dd59776f384e66c7b2a82696f8bb8e321966",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/config.py",
+      "local_blob": "e44750fd070c35983117bdf5af0d3bdf9b1efb88",
+      "upstream_blob": "e44750fd070c35983117bdf5af0d3bdf9b1efb88",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/data_cleaner.py",
+      "local_blob": "38f8fbc3797c5c86f3b03654cc12437eebcf16a0",
+      "upstream_blob": "38f8fbc3797c5c86f3b03654cc12437eebcf16a0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/date_normalizer.py",
+      "local_blob": "f433db7b646a76e57134a0941927359dae99f2be",
+      "upstream_blob": "f433db7b646a76e57134a0941927359dae99f2be",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/encoding_handler.py",
+      "local_blob": "2cefa6a6ff07dd30f1cd75316c5d32899a8cf2d5",
+      "upstream_blob": "2cefa6a6ff07dd30f1cd75316c5d32899a8cf2d5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/entity_normalizer.py",
+      "local_blob": "55af38bade75ccb77491d644764cdf3dd5d8dcc6",
+      "upstream_blob": "55af38bade75ccb77491d644764cdf3dd5d8dcc6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/language_detector.py",
+      "local_blob": "8c7521e2fef3e75a67fcf7885b7bd959b3db564b",
+      "upstream_blob": "8c7521e2fef3e75a67fcf7885b7bd959b3db564b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/methods.py",
+      "local_blob": "5b65ced56e9278102386e499f1315f44908d306a",
+      "upstream_blob": "5b65ced56e9278102386e499f1315f44908d306a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/normalize_provenance.py",
+      "local_blob": "37d8786765b4235315a3f636173a31cb98dddcb3",
+      "upstream_blob": "37d8786765b4235315a3f636173a31cb98dddcb3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/normalize_usage.md",
+      "local_blob": "c13f446c3df73f413a5c59760476e1dfd16a02d9",
+      "upstream_blob": "c13f446c3df73f413a5c59760476e1dfd16a02d9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/number_normalizer.py",
+      "local_blob": "f7876b7c89a48abed6b9484042c4c66f2f783b09",
+      "upstream_blob": "f7876b7c89a48abed6b9484042c4c66f2f783b09",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/registry.py",
+      "local_blob": "088a8ac98235cf432b7f58e137d827aa0910c5eb",
+      "upstream_blob": "088a8ac98235cf432b7f58e137d827aa0910c5eb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/text_cleaner.py",
+      "local_blob": "f97ceb45f13969d1822f1e625793b9237bf6c980",
+      "upstream_blob": "f97ceb45f13969d1822f1e625793b9237bf6c980",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/normalize/text_normalizer.py",
+      "local_blob": "2f55193e0cf19e7e021fdd01e8cc0e1ae8b7f377",
+      "upstream_blob": "2f55193e0cf19e7e021fdd01e8cc0e1ae8b7f377",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/__init__.py",
+      "local_blob": "258717ecfac47cde15e437c541d1745be4b6fb27",
+      "upstream_blob": "258717ecfac47cde15e437c541d1745be4b6fb27",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/associative_class.py",
+      "local_blob": "a7c74a20fb2934ba1e23bb8ca1cafccfb676a66e",
+      "upstream_blob": "a7c74a20fb2934ba1e23bb8ca1cafccfb676a66e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/class_inferrer.py",
+      "local_blob": "08a0aec9aa9a4b7f2fe68941db20b1eee96d5739",
+      "upstream_blob": "08a0aec9aa9a4b7f2fe68941db20b1eee96d5739",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/competency_questions.py",
+      "local_blob": "a8dcb2caa7bdd55c2d4dea91f4cedfaec1e1ec75",
+      "upstream_blob": "a8dcb2caa7bdd55c2d4dea91f4cedfaec1e1ec75",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/config.py",
+      "local_blob": "82bc13b7580463fce1a293aabac83f76f0c7dbb9",
+      "upstream_blob": "82bc13b7580463fce1a293aabac83f76f0c7dbb9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/domain_ontologies.py",
+      "local_blob": "4343ccf7e2111d45b0941f0494ca766399887ff5",
+      "upstream_blob": "4343ccf7e2111d45b0941f0494ca766399887ff5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/engine.py",
+      "local_blob": "6635d03b08cd3b293ae03292e5c56908ed2ecb7d",
+      "upstream_blob": "6635d03b08cd3b293ae03292e5c56908ed2ecb7d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/llm_generator.py",
+      "local_blob": "5b1ed8a81d861ee899c5c88fb3581c04a321fa5f",
+      "upstream_blob": "5b1ed8a81d861ee899c5c88fb3581c04a321fa5f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/methods.py",
+      "local_blob": "e0f483e33e7584b60953255981fef433df7abae7",
+      "upstream_blob": "e0f483e33e7584b60953255981fef433df7abae7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/module_manager.py",
+      "local_blob": "06d0bb4994516dfa9039816631ab9b7bf87df770",
+      "upstream_blob": "06d0bb4994516dfa9039816631ab9b7bf87df770",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/namespace_manager.py",
+      "local_blob": "fdacbfd9932c00f4c1cc84fabdffe9b10a08e54a",
+      "upstream_blob": "fdacbfd9932c00f4c1cc84fabdffe9b10a08e54a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/naming_conventions.py",
+      "local_blob": "f3ebd01ab579f7f888e867f9dac54e97107adee0",
+      "upstream_blob": "f3ebd01ab579f7f888e867f9dac54e97107adee0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_documentation.py",
+      "local_blob": "01752d2c2698b4961de26a8a5b90e98504ab1f74",
+      "upstream_blob": "01752d2c2698b4961de26a8a5b90e98504ab1f74",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_evaluator.py",
+      "local_blob": "78539e1967e07333f3a5d669e69d0ace3ecdf4be",
+      "upstream_blob": "78539e1967e07333f3a5d669e69d0ace3ecdf4be",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_generator.py",
+      "local_blob": "e1559104edfb1a006c0719ec84f53f5d2a83df4a",
+      "upstream_blob": "e1559104edfb1a006c0719ec84f53f5d2a83df4a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_provenance.py",
+      "local_blob": "99c83440cbf92583d953779d43708650696b3f73",
+      "upstream_blob": "99c83440cbf92583d953779d43708650696b3f73",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_usage.md",
+      "local_blob": "85dc6f04569a18adc684cc7679fa4037ba485e44",
+      "upstream_blob": "85dc6f04569a18adc684cc7679fa4037ba485e44",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/ontology_validator.py",
+      "local_blob": "3adb9956afd0c62fecc8ee11af2e9a6f96e4fa86",
+      "upstream_blob": "3adb9956afd0c62fecc8ee11af2e9a6f96e4fa86",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/owl_generator.py",
+      "local_blob": "f9c3dea9e80aece12e052785bf80afe26f9a03e1",
+      "upstream_blob": "f9c3dea9e80aece12e052785bf80afe26f9a03e1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/property_generator.py",
+      "local_blob": "680941b021af50e22e391336af96177257a777aa",
+      "upstream_blob": "680941b021af50e22e391336af96177257a777aa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/registry.py",
+      "local_blob": "2e7462a51ab334858802a0a15a66255eff509406",
+      "upstream_blob": "2e7462a51ab334858802a0a15a66255eff509406",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/requirements_spec.py",
+      "local_blob": "6890d871913d721f8de83d31b51972c6c9ef3cae",
+      "upstream_blob": "6890d871913d721f8de83d31b51972c6c9ef3cae",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/ontology/reuse_manager.py",
+      "local_blob": "2c9b546e879d1187f6be37959a7851496ffaa9d0",
+      "upstream_blob": "2c9b546e879d1187f6be37959a7851496ffaa9d0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/__init__.py",
+      "local_blob": "5091f5628e4d18601444b49722d485bc00151550",
+      "upstream_blob": "5091f5628e4d18601444b49722d485bc00151550",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/code_parser.py",
+      "local_blob": "10360de41a3c14f6f4306f9ede53a809ef0c9a45",
+      "upstream_blob": "10360de41a3c14f6f4306f9ede53a809ef0c9a45",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/config.py",
+      "local_blob": "cc919d76c4542535fafb0161c2ecf8502cf97d8e",
+      "upstream_blob": "cc919d76c4542535fafb0161c2ecf8502cf97d8e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/csv_parser.py",
+      "local_blob": "ec88f9e2a2f49b6f82a7ebd6b6a9d3eccd238d19",
+      "upstream_blob": "ec88f9e2a2f49b6f82a7ebd6b6a9d3eccd238d19",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/docling_parser.py",
+      "local_blob": "7ebb896acb54adfcd7a480d535cfd1685f57baa3",
+      "upstream_blob": "7ebb896acb54adfcd7a480d535cfd1685f57baa3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/document_parser.py",
+      "local_blob": "6ba82fc5112a58bddf708277de448d3753bdd916",
+      "upstream_blob": "6ba82fc5112a58bddf708277de448d3753bdd916",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/docx_parser.py",
+      "local_blob": "9282ddcb4dc724e12b4353306a2ef9824920f5be",
+      "upstream_blob": "9282ddcb4dc724e12b4353306a2ef9824920f5be",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/email_parser.py",
+      "local_blob": "c95bad9b726fbc4069da1f68a23ae78fd8288914",
+      "upstream_blob": "c95bad9b726fbc4069da1f68a23ae78fd8288914",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/excel_parser.py",
+      "local_blob": "efd84aa517b3a4aca653ebc2155f489c17e0cd30",
+      "upstream_blob": "efd84aa517b3a4aca653ebc2155f489c17e0cd30",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/html_parser.py",
+      "local_blob": "44705f38328a6f918b95ed5d3b6476871745de13",
+      "upstream_blob": "44705f38328a6f918b95ed5d3b6476871745de13",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/image_parser.py",
+      "local_blob": "57329a10eb6fb17efb8473b643687e8d00b7fce2",
+      "upstream_blob": "57329a10eb6fb17efb8473b643687e8d00b7fce2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/json_parser.py",
+      "local_blob": "3ef065dc84eb1f17b8aaa2e639d8f48a67135986",
+      "upstream_blob": "3ef065dc84eb1f17b8aaa2e639d8f48a67135986",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/mcp_parser.py",
+      "local_blob": "715897a9858431ab0f6cc5f1f7570754b7fe18ff",
+      "upstream_blob": "715897a9858431ab0f6cc5f1f7570754b7fe18ff",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/media_parser.py",
+      "local_blob": "0916031b3cd05a59af08975926bfe6b8cf4ce5fe",
+      "upstream_blob": "0916031b3cd05a59af08975926bfe6b8cf4ce5fe",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/methods.py",
+      "local_blob": "0fddd60783ff7a52b3e211e7ebad6ce3a88ddfb1",
+      "upstream_blob": "0fddd60783ff7a52b3e211e7ebad6ce3a88ddfb1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/parse_provenance.py",
+      "local_blob": "6c288c18f28c29bdd9ebb7563bc323c311f65642",
+      "upstream_blob": "6c288c18f28c29bdd9ebb7563bc323c311f65642",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/parse_usage.md",
+      "local_blob": "a8fb8fc90c97315e59ae4a8b878ad3c46e5ed499",
+      "upstream_blob": "a8fb8fc90c97315e59ae4a8b878ad3c46e5ed499",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/pdf_parser.py",
+      "local_blob": "4a08730435b15116416dfa9728db5d951162fa9e",
+      "upstream_blob": "4a08730435b15116416dfa9728db5d951162fa9e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/pptx_parser.py",
+      "local_blob": "cd30114c354148c8852ca3edce25379ec70cc6c1",
+      "upstream_blob": "cd30114c354148c8852ca3edce25379ec70cc6c1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/registry.py",
+      "local_blob": "9f39a0cadb4174398341c40542569fe4fce3185f",
+      "upstream_blob": "9f39a0cadb4174398341c40542569fe4fce3185f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/structured_data_parser.py",
+      "local_blob": "ddf202a90c54795c49b46ff15d4674c0554ef901",
+      "upstream_blob": "ddf202a90c54795c49b46ff15d4674c0554ef901",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/web_parser.py",
+      "local_blob": "443c7d0eb5ae27eb7e43c65974f2030ad643508e",
+      "upstream_blob": "443c7d0eb5ae27eb7e43c65974f2030ad643508e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/parse/xml_parser.py",
+      "local_blob": "cbf3b7c9cbb2996c6a3b65a1f90b2801f059a36d",
+      "upstream_blob": "cbf3b7c9cbb2996c6a3b65a1f90b2801f059a36d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/__init__.py",
+      "local_blob": "d86dcd05b60d9c53b77637fa27ab78df0fe54130",
+      "upstream_blob": "d86dcd05b60d9c53b77637fa27ab78df0fe54130",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/execution_engine.py",
+      "local_blob": "2cef1a374a8a0d3edcfbe70705078816547520aa",
+      "upstream_blob": "2cef1a374a8a0d3edcfbe70705078816547520aa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/failure_handler.py",
+      "local_blob": "64812da2a3abb414331a2d4e76b3ea2e4692a57f",
+      "upstream_blob": "64812da2a3abb414331a2d4e76b3ea2e4692a57f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/parallelism_manager.py",
+      "local_blob": "7b5ed2c5105f9ab42d80c6da5d65b8467ec9d1e3",
+      "upstream_blob": "7b5ed2c5105f9ab42d80c6da5d65b8467ec9d1e3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/pipeline_builder.py",
+      "local_blob": "22a2e21c086f350b5be023831a93204fbcb839a1",
+      "upstream_blob": "22a2e21c086f350b5be023831a93204fbcb839a1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/pipeline_provenance.py",
+      "local_blob": "3d5f34c46e59dfa7c9230cc93a44bf9f37b9f0f2",
+      "upstream_blob": "3d5f34c46e59dfa7c9230cc93a44bf9f37b9f0f2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/pipeline_templates.py",
+      "local_blob": "45843140dccf1cd9db4912c9028464db7219b5eb",
+      "upstream_blob": "45843140dccf1cd9db4912c9028464db7219b5eb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/pipeline_usage.md",
+      "local_blob": "0322656c9ccdfb01b3a81d44f9b2d53746108305",
+      "upstream_blob": "0322656c9ccdfb01b3a81d44f9b2d53746108305",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/pipeline_validator.py",
+      "local_blob": "3c845b5f53a302324b0063a047f8dbf8f0cc1619",
+      "upstream_blob": "3c845b5f53a302324b0063a047f8dbf8f0cc1619",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/pipeline/resource_scheduler.py",
+      "local_blob": "0676fbdf05eb94839e66d8e29ed21c702a450fcc",
+      "upstream_blob": "0676fbdf05eb94839e66d8e29ed21c702a450fcc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/__init__.py",
+      "local_blob": "706f804ab07f3fa81256e8b8b618b8e62501c38d",
+      "upstream_blob": "706f804ab07f3fa81256e8b8b618b8e62501c38d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/bridge_axiom.py",
+      "local_blob": "e04f054e04d389cd46aae10a380d3f500a41a71c",
+      "upstream_blob": "e04f054e04d389cd46aae10a380d3f500a41a71c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/integrity.py",
+      "local_blob": "5680d7285bb776664635ad7e6814dd1339d6094d",
+      "upstream_blob": "5680d7285bb776664635ad7e6814dd1339d6094d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/manager.py",
+      "local_blob": "278a64d053b8bdf14a030343e142ee47d7942366",
+      "upstream_blob": "278a64d053b8bdf14a030343e142ee47d7942366",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/provenance_usage.md",
+      "local_blob": "db667038ef41732053b5ac67d7f16c5bfd976a34",
+      "upstream_blob": "db667038ef41732053b5ac67d7f16c5bfd976a34",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/schemas.py",
+      "local_blob": "85853a83cf834d8f1aaea9a2a201f629b758cba2",
+      "upstream_blob": "85853a83cf834d8f1aaea9a2a201f629b758cba2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/provenance/storage.py",
+      "local_blob": "0031fc1320985374d879df8f449ff36dec2aeb6a",
+      "upstream_blob": "0031fc1320985374d879df8f449ff36dec2aeb6a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/__init__.py",
+      "local_blob": "2096d86a51c0c05b82ab81735eb292b491066244",
+      "upstream_blob": "2096d86a51c0c05b82ab81735eb292b491066244",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/abductive_reasoner.py",
+      "local_blob": "63fd88f1098263e09a340842a0cd5a349067c920",
+      "upstream_blob": "63fd88f1098263e09a340842a0cd5a349067c920",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/deductive_reasoner.py",
+      "local_blob": "e3f0f143bd99d51d3ef101a7586c8c28005a8e97",
+      "upstream_blob": "e3f0f143bd99d51d3ef101a7586c8c28005a8e97",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/explanation_generator.py",
+      "local_blob": "e0748aa7ab51fb87adfa7ca15ef32b7b2c412a8a",
+      "upstream_blob": "e0748aa7ab51fb87adfa7ca15ef32b7b2c412a8a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/graph_reasoner.py",
+      "local_blob": "b39468d329b8ad275d1ff32cc4b8e5dc566ac49d",
+      "upstream_blob": "b39468d329b8ad275d1ff32cc4b8e5dc566ac49d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/reasoner.py",
+      "local_blob": "4f49b575428dd3cf8a8085bc40e519e09a58fac2",
+      "upstream_blob": "4f49b575428dd3cf8a8085bc40e519e09a58fac2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/reasoning_provenance.py",
+      "local_blob": "970d960f30a85821a3a55bc7b2f58509f5b73a88",
+      "upstream_blob": "970d960f30a85821a3a55bc7b2f58509f5b73a88",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/reasoning_usage.md",
+      "local_blob": "39a99dda7d6d098fd226adf6cc1d31ccd15f0000",
+      "upstream_blob": "39a99dda7d6d098fd226adf6cc1d31ccd15f0000",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/rete_engine.py",
+      "local_blob": "b6b79359899d7bbf784608dffa6856ce0434b879",
+      "upstream_blob": "b6b79359899d7bbf784608dffa6856ce0434b879",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/reasoning/sparql_reasoner.py",
+      "local_blob": "58e0c3517a378470e6e21f8a9481eb5a5e7f8dd6",
+      "upstream_blob": "58e0c3517a378470e6e21f8a9481eb5a5e7f8dd6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/seed/__init__.py",
+      "local_blob": "2057687fb41262e810c7a56d00747a7dad1d209c",
+      "upstream_blob": "2057687fb41262e810c7a56d00747a7dad1d209c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/seed/seed_manager.py",
+      "local_blob": "0d3bb0461fb8e57947f4c195d771c8c4fa546027",
+      "upstream_blob": "0d3bb0461fb8e57947f4c195d771c8c4fa546027",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/seed/seed_usage.md",
+      "local_blob": "85e78602489bf184b0837ceb2030108bc4f5fe33",
+      "upstream_blob": "85e78602489bf184b0837ceb2030108bc4f5fe33",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/__init__.py",
+      "local_blob": "f0f14204e1d73f085137fbfe09f01407f07248f9",
+      "upstream_blob": "f0f14204e1d73f085137fbfe09f01407f07248f9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/cache.py",
+      "local_blob": "a696de85a30a8be1ac27d2d7db56b6bc2d36ed53",
+      "upstream_blob": "a696de85a30a8be1ac27d2d7db56b6bc2d36ed53",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/config.py",
+      "local_blob": "640ecb3c3fd12bb03c09928c944493c13342670a",
+      "upstream_blob": "640ecb3c3fd12bb03c09928c944493c13342670a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/coreference_resolver.py",
+      "local_blob": "f4a81b6bcf135516a1c8422f60c53fd747cf53cc",
+      "upstream_blob": "f4a81b6bcf135516a1c8422f60c53fd747cf53cc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/event_detector.py",
+      "local_blob": "4ff701432f4f77e93653ca45c3f038997cbacae5",
+      "upstream_blob": "4ff701432f4f77e93653ca45c3f038997cbacae5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/extraction_validator.py",
+      "local_blob": "be315cd4c5e836c6279039797ded9d5a3c5f643e",
+      "upstream_blob": "be315cd4c5e836c6279039797ded9d5a3c5f643e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/llm_extraction.py",
+      "local_blob": "6f2f284a147d692ffacc0405cd7073ff25abacb9",
+      "upstream_blob": "6f2f284a147d692ffacc0405cd7073ff25abacb9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/methods.py",
+      "local_blob": "2418bb0ac1704e4811b9d7813ed130a8fdf66843",
+      "upstream_blob": "2418bb0ac1704e4811b9d7813ed130a8fdf66843",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/named_entity_recognizer.py",
+      "local_blob": "ebe25ed003c5f43bd68dcadcfda3640fec930b88",
+      "upstream_blob": "ebe25ed003c5f43bd68dcadcfda3640fec930b88",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/ner_extractor.py",
+      "local_blob": "a64966363ce3d63ec60dea2d1924bf0fd8d5cb56",
+      "upstream_blob": "a64966363ce3d63ec60dea2d1924bf0fd8d5cb56",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/providers.py",
+      "local_blob": "8163560e50da7baca2ab8b6cad379fb5101f2784",
+      "upstream_blob": "8163560e50da7baca2ab8b6cad379fb5101f2784",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/registry.py",
+      "local_blob": "f7fc9848e3d6fafa6cd5c1b460023fccb4e3cad0",
+      "upstream_blob": "f7fc9848e3d6fafa6cd5c1b460023fccb4e3cad0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/relation_extractor.py",
+      "local_blob": "895a680d29ae740efc7593f58c09092639d168a1",
+      "upstream_blob": "895a680d29ae740efc7593f58c09092639d168a1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/schemas.py",
+      "local_blob": "be105e2341e9a3ca8f4e2f3a6ede4985242f5607",
+      "upstream_blob": "be105e2341e9a3ca8f4e2f3a6ede4985242f5607",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/semantic_analyzer.py",
+      "local_blob": "787f06af8dc5de2e36e265ef9890050803f0f280",
+      "upstream_blob": "787f06af8dc5de2e36e265ef9890050803f0f280",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/semantic_extract_provenance.py",
+      "local_blob": "49b088b3466d87b1eb53cb47885938cf98d4a5cc",
+      "upstream_blob": "49b088b3466d87b1eb53cb47885938cf98d4a5cc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/semantic_extract_usage.md",
+      "local_blob": "f5c2c9a01040bc2742185f51c60ef11c2153ebe7",
+      "upstream_blob": "f5c2c9a01040bc2742185f51c60ef11c2153ebe7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/semantic_network_extractor.py",
+      "local_blob": "1b3dce49928b8add60a888a6e9bebfb255094488",
+      "upstream_blob": "1b3dce49928b8add60a888a6e9bebfb255094488",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/semantic_extract/triplet_extractor.py",
+      "local_blob": "f8d302c0c3a1abb44c9aed57dbb5903afeea1e21",
+      "upstream_blob": "f8d302c0c3a1abb44c9aed57dbb5903afeea1e21",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/server.py",
+      "local_blob": "23afa48faa09bdb9ea6b1a972205ec7736735e02",
+      "upstream_blob": "23afa48faa09bdb9ea6b1a972205ec7736735e02",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/__init__.py",
+      "local_blob": "26dbba1a9fbc0583e686828d548e723815c1d99d",
+      "upstream_blob": "26dbba1a9fbc0583e686828d548e723815c1d99d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/config.py",
+      "local_blob": "1dc1cda0c1712eee7421e25427a3e24f8e4c3d4a",
+      "upstream_blob": "1dc1cda0c1712eee7421e25427a3e24f8e4c3d4a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/kg_chunkers.py",
+      "local_blob": "e1909aecb21f044b7da7f5cd6ca0cfec90cae9a5",
+      "upstream_blob": "e1909aecb21f044b7da7f5cd6ca0cfec90cae9a5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/methods.py",
+      "local_blob": "3c3d11933c061825a3a828766132d02751b923a9",
+      "upstream_blob": "3c3d11933c061825a3a828766132d02751b923a9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/provenance_tracker.py",
+      "local_blob": "e5d0edb4afb71064355c93f5f4636f21014984b9",
+      "upstream_blob": "e5d0edb4afb71064355c93f5f4636f21014984b9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/registry.py",
+      "local_blob": "9956af1a9b8069b5b244ef55d4075bd05b5f45fe",
+      "upstream_blob": "9956af1a9b8069b5b244ef55d4075bd05b5f45fe",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/semantic_chunker.py",
+      "local_blob": "079ba976ad7831012ee158281b4885443ee54783",
+      "upstream_blob": "079ba976ad7831012ee158281b4885443ee54783",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/sliding_window_chunker.py",
+      "local_blob": "1ba3a63026932adedb682b6ff084ce75f3ed4b23",
+      "upstream_blob": "1ba3a63026932adedb682b6ff084ce75f3ed4b23",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/split_usage.md",
+      "local_blob": "7586df79e78b73af4de6bee206a443f43da81222",
+      "upstream_blob": "7586df79e78b73af4de6bee206a443f43da81222",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/splitter.py",
+      "local_blob": "9a6865d2fd8618b03d7a730e4aac9cfe95df9c0c",
+      "upstream_blob": "9a6865d2fd8618b03d7a730e4aac9cfe95df9c0c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/structural_chunker.py",
+      "local_blob": "45b8908fe541f90a806094ad7c790979f13fec36",
+      "upstream_blob": "45b8908fe541f90a806094ad7c790979f13fec36",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/split/table_chunker.py",
+      "local_blob": "0d79a0e4bdc9112913bca0b7d0074d4679a9eef8",
+      "upstream_blob": "0d79a0e4bdc9112913bca0b7d0074d4679a9eef8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/__init__.py",
+      "local_blob": "c59070948cf46b26069b8a5e189d032dbe62e067",
+      "upstream_blob": "c59070948cf46b26069b8a5e189d032dbe62e067",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/blazegraph_store.py",
+      "local_blob": "a6f9e33cd14804d5e9e4d10340141de6860d4f87",
+      "upstream_blob": "a6f9e33cd14804d5e9e4d10340141de6860d4f87",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/bulk_loader.py",
+      "local_blob": "eedfd786c8a253f5f9dcc3c3920a8c1c94510c0c",
+      "upstream_blob": "eedfd786c8a253f5f9dcc3c3920a8c1c94510c0c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/config.py",
+      "local_blob": "0fdef1b55e4d1e5ac4fdc302ce69eb9c07675d37",
+      "upstream_blob": "0fdef1b55e4d1e5ac4fdc302ce69eb9c07675d37",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/jena_store.py",
+      "local_blob": "11bfd7befc90a5b6c3d4219e03660b802f39e8e5",
+      "upstream_blob": "11bfd7befc90a5b6c3d4219e03660b802f39e8e5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/methods.py",
+      "local_blob": "12380aa847f58b00b3e7b5c86ecfc162d18d1354",
+      "upstream_blob": "12380aa847f58b00b3e7b5c86ecfc162d18d1354",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/query_engine.py",
+      "local_blob": "b5ac307c15107dc67bc2d5222a76c2e4b8ecaef7",
+      "upstream_blob": "b5ac307c15107dc67bc2d5222a76c2e4b8ecaef7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/rdf4j_store.py",
+      "local_blob": "3e26d7191f088a2776f540f52bc76e2bf075dda0",
+      "upstream_blob": "3e26d7191f088a2776f540f52bc76e2bf075dda0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/registry.py",
+      "local_blob": "8c8136c5d7be90558ef593099487fb9edd805d34",
+      "upstream_blob": "8c8136c5d7be90558ef593099487fb9edd805d34",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/triplet_store.py",
+      "local_blob": "b689efdf45bb4fa288846f1a3c4b62be25fc2dfa",
+      "upstream_blob": "b689efdf45bb4fa288846f1a3c4b62be25fc2dfa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/triplet_store_provenance.py",
+      "local_blob": "2ac58cff36556871b2ef4d06258ad89f9bc2a99d",
+      "upstream_blob": "2ac58cff36556871b2ef4d06258ad89f9bc2a99d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/triplet_store/triplet_store_usage.md",
+      "local_blob": "bbf33c8592d51aa3e9492d115fe324169a1c7372",
+      "upstream_blob": "bbf33c8592d51aa3e9492d115fe324169a1c7372",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/__init__.py",
+      "local_blob": "0c674daeb91ad65c7d8cb677f1a64b27eef97c56",
+      "upstream_blob": "0c674daeb91ad65c7d8cb677f1a64b27eef97c56",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/constants.py",
+      "local_blob": "3fcf947655469d2d2c41ef1979117735d8d8def1",
+      "upstream_blob": "3fcf947655469d2d2c41ef1979117735d8d8def1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/exceptions.py",
+      "local_blob": "8c6c586c2af3d8876d05691c5ca6cd53ff36ff53",
+      "upstream_blob": "8c6c586c2af3d8876d05691c5ca6cd53ff36ff53",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/helpers.py",
+      "local_blob": "3a23f81be0341cc6802636a8e3b4f5640ca0f24b",
+      "upstream_blob": "3a23f81be0341cc6802636a8e3b4f5640ca0f24b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/logging.py",
+      "local_blob": "f27f4ec33499020f905c67606c008b260e53ee0f",
+      "upstream_blob": "f27f4ec33499020f905c67606c008b260e53ee0f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/progress_tracker.py",
+      "local_blob": "52588f81df3f31ecc70884244c2216ae64230639",
+      "upstream_blob": "52588f81df3f31ecc70884244c2216ae64230639",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/types.py",
+      "local_blob": "11cd7798804d94d68a409372f7c73279199cbcdf",
+      "upstream_blob": "11cd7798804d94d68a409372f7c73279199cbcdf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/utils/validators.py",
+      "local_blob": "89ec958305c9e4073a7646b2854001e06514defa",
+      "upstream_blob": "89ec958305c9e4073a7646b2854001e06514defa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/__init__.py",
+      "local_blob": "635e5b401c975667f87a36f47718f9cb2ba3a035",
+      "upstream_blob": "635e5b401c975667f87a36f47718f9cb2ba3a035",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/config.py",
+      "local_blob": "39064cfdf8f12148cc64c9ffbb8d775641e09ace",
+      "upstream_blob": "39064cfdf8f12148cc64c9ffbb8d775641e09ace",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/decision_embedding_pipeline.py",
+      "local_blob": "2b187064a5d463287b9fb9922b7492cda4242424",
+      "upstream_blob": "2b187064a5d463287b9fb9922b7492cda4242424",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/decision_vector_methods.py",
+      "local_blob": "43543f220d45c054c224604efad5d142aeb33fc1",
+      "upstream_blob": "43543f220d45c054c224604efad5d142aeb33fc1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/faiss_store.py",
+      "local_blob": "2ebf37e8630de1bcb379261c77b327b76539bebc",
+      "upstream_blob": "2ebf37e8630de1bcb379261c77b327b76539bebc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/hybrid_search.py",
+      "local_blob": "f7788da6342537b86e7b347f6bc90f376ada7120",
+      "upstream_blob": "f7788da6342537b86e7b347f6bc90f376ada7120",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/hybrid_similarity.py",
+      "local_blob": "771ef7a7da396eb4f4bbcdc6e44537908984b4c3",
+      "upstream_blob": "771ef7a7da396eb4f4bbcdc6e44537908984b4c3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/metadata_store.py",
+      "local_blob": "ebc174cbe664538caa1b1b81013ab61e664c2270",
+      "upstream_blob": "ebc174cbe664538caa1b1b81013ab61e664c2270",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/methods.py",
+      "local_blob": "d74d763b54c53d2d728df232feab890810501919",
+      "upstream_blob": "d74d763b54c53d2d728df232feab890810501919",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/milvus_store.py",
+      "local_blob": "4f8b6f933a5a45ee5d1246a86e5899129210968f",
+      "upstream_blob": "4f8b6f933a5a45ee5d1246a86e5899129210968f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/namespace_manager.py",
+      "local_blob": "9a7205af67fa393414668f71be6952bda7fbe3e7",
+      "upstream_blob": "9a7205af67fa393414668f71be6952bda7fbe3e7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/pgvector_store.py",
+      "local_blob": "6a646cd8080c7a2fa23205273c52576fd99906bc",
+      "upstream_blob": "6a646cd8080c7a2fa23205273c52576fd99906bc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/pinecone_store.py",
+      "local_blob": "f1cc5135c9282207cab3d250c1665110378721ce",
+      "upstream_blob": "f1cc5135c9282207cab3d250c1665110378721ce",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/qdrant_store.py",
+      "local_blob": "8bc0c35770f911382367476b3c7748d8fae0cc1d",
+      "upstream_blob": "8bc0c35770f911382367476b3c7748d8fae0cc1d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/registry.py",
+      "local_blob": "56e41b2c0da10c0e2dac4c44c2cff04b459702c9",
+      "upstream_blob": "56e41b2c0da10c0e2dac4c44c2cff04b459702c9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/vector_store.py",
+      "local_blob": "1c11ac8394a4c04ab98be8ed8d647cea82edbf48",
+      "upstream_blob": "1c11ac8394a4c04ab98be8ed8d647cea82edbf48",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/vector_store_provenance.py",
+      "local_blob": "a540074f76a39a3743c5fbefd1f8ba3542b9df3b",
+      "upstream_blob": "a540074f76a39a3743c5fbefd1f8ba3542b9df3b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/vector_store_usage.md",
+      "local_blob": "b0a59939e232d15e24346743706e7844b1702d61",
+      "upstream_blob": "b0a59939e232d15e24346743706e7844b1702d61",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/vector_store/weaviate_store.py",
+      "local_blob": "9dd4e9ffbc5b48bdcb5f197a8b90b6f6557a6f6d",
+      "upstream_blob": "9dd4e9ffbc5b48bdcb5f197a8b90b6f6557a6f6d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/__init__.py",
+      "local_blob": "3a1eb7a6d388e09004cd59de13f4d5df0f73f287",
+      "upstream_blob": "3a1eb7a6d388e09004cd59de13f4d5df0f73f287",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/analytics_visualizer.py",
+      "local_blob": "2f5702575e1536481f32e775bfab00d16883376f",
+      "upstream_blob": "2f5702575e1536481f32e775bfab00d16883376f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/config.py",
+      "local_blob": "6f21b7f9f10b01c4223f922caaccc38affa7dcdc",
+      "upstream_blob": "6f21b7f9f10b01c4223f922caaccc38affa7dcdc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/embedding_visualizer.py",
+      "local_blob": "b8671582f4ba9c0fa8397c9ab3e3e08496e004f1",
+      "upstream_blob": "b8671582f4ba9c0fa8397c9ab3e3e08496e004f1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/kg_visualizer.py",
+      "local_blob": "a6187f7ab01a255a4ee1370d1473d3c9a934495f",
+      "upstream_blob": "a6187f7ab01a255a4ee1370d1473d3c9a934495f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/methods.py",
+      "local_blob": "3d596b4729d4d9b89f773c68deccf4cdb13a5451",
+      "upstream_blob": "3d596b4729d4d9b89f773c68deccf4cdb13a5451",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/ontology_visualizer.py",
+      "local_blob": "82e6682a306c735971438ffb0abd758d5e752bf8",
+      "upstream_blob": "82e6682a306c735971438ffb0abd758d5e752bf8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/registry.py",
+      "local_blob": "d60aa16f22baaab595a566cf1cf33d7917015a47",
+      "upstream_blob": "d60aa16f22baaab595a566cf1cf33d7917015a47",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/semantic_network_visualizer.py",
+      "local_blob": "cd860e9c50ef273733f4257f4c60132d6a10099e",
+      "upstream_blob": "cd860e9c50ef273733f4257f4c60132d6a10099e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/temporal_visualizer.py",
+      "local_blob": "a0d519f056ef1238b6147cce642ba21b5d3267df",
+      "upstream_blob": "a0d519f056ef1238b6147cce642ba21b5d3267df",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/utils/__init__.py",
+      "local_blob": "6e4cbc1e97e3eb7d5e0adb3b11387192ffa9ee37",
+      "upstream_blob": "6e4cbc1e97e3eb7d5e0adb3b11387192ffa9ee37",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/utils/color_schemes.py",
+      "local_blob": "a7726529dad72acd2f995d23cae2ceaf4dd6ad35",
+      "upstream_blob": "a7726529dad72acd2f995d23cae2ceaf4dd6ad35",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/utils/export_formats.py",
+      "local_blob": "4fc4e86ef245cce22c068768b44769977291dd64",
+      "upstream_blob": "4fc4e86ef245cce22c068768b44769977291dd64",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/utils/layout_algorithms.py",
+      "local_blob": "d3e1989d24ff930cebbe4e3677baedf09a34300b",
+      "upstream_blob": "d3e1989d24ff930cebbe4e3677baedf09a34300b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/visualization_provenance.py",
+      "local_blob": "82e9d7b2fc1aa010275262929a51f8165741feda",
+      "upstream_blob": "82e9d7b2fc1aa010275262929a51f8165741feda",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/visualization/visualization_usage.md",
+      "local_blob": "005bd1e72f56ab3f19d0f5f7de39f2dcdc5b6f23",
+      "upstream_blob": "005bd1e72f56ab3f19d0f5f7de39f2dcdc5b6f23",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "semantica/worker.py",
+      "local_blob": "a7463bb6fb751bdf6b5f029168d0b484d378e6f0",
+      "upstream_blob": "a7463bb6fb751bdf6b5f029168d0b484d378e6f0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "setup_docs.py",
+      "local_blob": "dd10e20ca5bebef9729d488e5c894ad54718c1f4",
+      "upstream_blob": "dd10e20ca5bebef9729d488e5c894ad54718c1f4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_change_log.py",
+      "local_blob": "69b9af7f6bf8bd835f6af6f30eff4c5ddd68e41f",
+      "upstream_blob": "69b9af7f6bf8bd835f6af6f30eff4c5ddd68e41f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_integration_realworld.py",
+      "local_blob": "4d923f4fcfc2e29a8000c1e9f3c19c19c58507f2",
+      "upstream_blob": "4d923f4fcfc2e29a8000c1e9f3c19c19c58507f2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_managers.py",
+      "local_blob": "2adcf6fed95d1e56a5bc5a052e2ec5cbfd764345",
+      "upstream_blob": "2adcf6fed95d1e56a5bc5a052e2ec5cbfd764345",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_performance.py",
+      "local_blob": "d0bccf2f147547a5ac7df01317dddfe0faeb9f82",
+      "upstream_blob": "d0bccf2f147547a5ac7df01317dddfe0faeb9f82",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_temporal_versioning.py",
+      "local_blob": "1102e8c967c04760d23187603a84427507b0d31e",
+      "upstream_blob": "1102e8c967c04760d23187603a84427507b0d31e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/change_management/test_version_storage.py",
+      "local_blob": "6e1705fcb7a2d65a0ba0120591bee2b9646d7a36",
+      "upstream_blob": "6e1705fcb7a2d65a0ba0120591bee2b9646d7a36",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/conflicts/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/conflicts/test_conflicts.py",
+      "local_blob": "bee5c828b25813e59596edb81070fde665911294",
+      "upstream_blob": "bee5c828b25813e59596edb81070fde665911294",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_agent_context_decisions.py",
+      "local_blob": "e0cb60f3c0e0a53ba3a2216c3a82d20a2add474a",
+      "upstream_blob": "e0cb60f3c0e0a53ba3a2216c3a82d20a2add474a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_agent_context_smoke.py",
+      "local_blob": "51b03250ccfcf4013fd8db518477c36211f9a393",
+      "upstream_blob": "51b03250ccfcf4013fd8db518477c36211f9a393",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_banking_context_graphs_e2e.py",
+      "local_blob": "097a9beb73599bc151e61795ba101f64a85d0358",
+      "upstream_blob": "097a9beb73599bc151e61795ba101f64a85d0358",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_causal_analyzer.py",
+      "local_blob": "f672a5bc6e960217b80d8460b5cc3a69a9237b1c",
+      "upstream_blob": "f672a5bc6e960217b80d8460b5cc3a69a9237b1c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context.py",
+      "local_blob": "d42aea62826a94af2fae1811f6472b245283548b",
+      "upstream_blob": "d42aea62826a94af2fae1811f6472b245283548b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context_graph_decisions.py",
+      "local_blob": "1e050b6c1f032fb73f1e1f93d15cc5fefcf246aa",
+      "upstream_blob": "1e050b6c1f032fb73f1e1f93d15cc5fefcf246aa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context_graph_full_feature_e2e.py",
+      "local_blob": "3cba3217e8971cedd7194fa649a567932b41acda",
+      "upstream_blob": "3cba3217e8971cedd7194fa649a567932b41acda",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context_graphs_examples.py",
+      "local_blob": "58938043a3d7265afbe46d727ae1a69538c10cdc",
+      "upstream_blob": "58938043a3d7265afbe46d727ae1a69538c10cdc",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context_retriever_hybrid.py",
+      "local_blob": "7779e8e7ef4bb112d746743d5408acdd04674536",
+      "upstream_blob": "7779e8e7ef4bb112d746743d5408acdd04674536",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_context_retriever_precedents.py",
+      "local_blob": "fdd1c478c2c25009132bd90baa2e64449b6e9ed6",
+      "upstream_blob": "fdd1c478c2c25009132bd90baa2e64449b6e9ed6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_decision_methods_trace.py",
+      "local_blob": "25bde7f6246f0aaa3f45ebe0b759f917606f8e99",
+      "upstream_blob": "25bde7f6246f0aaa3f45ebe0b759f917606f8e99",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_decision_models.py",
+      "local_blob": "71cb13d3613f767c844973214fd78a8c1334d7c9",
+      "upstream_blob": "71cb13d3613f767c844973214fd78a8c1334d7c9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_decision_query.py",
+      "local_blob": "f4bd6c8ee1c8df320ad757f23e1fe5bc535bba4a",
+      "upstream_blob": "f4bd6c8ee1c8df320ad757f23e1fe5bc535bba4a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_decision_recorder.py",
+      "local_blob": "2a32422dbb64e20374ba450c8501928265828da8",
+      "upstream_blob": "2a32422dbb64e20374ba450c8501928265828da8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_end_to_end_context_integration.py",
+      "local_blob": "220dad93a3b772d7cd92eeecdc5024aa7f05fea2",
+      "upstream_blob": "220dad93a3b772d7cd92eeecdc5024aa7f05fea2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_graph_schema_logging.py",
+      "local_blob": "c22e0391edcb8ebb803e27a685ff10f41604f5e0",
+      "upstream_blob": "c22e0391edcb8ebb803e27a685ff10f41604f5e0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_healthcare_context_graphs_e2e.py",
+      "local_blob": "f9b259d70c9e79a4e4e5feedbe11111d26b774a1",
+      "upstream_blob": "f9b259d70c9e79a4e4e5feedbe11111d26b774a1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_policy_engine.py",
+      "local_blob": "c7152aeedd5a8279a76b17c24f62079cb5dff005",
+      "upstream_blob": "c7152aeedd5a8279a76b17c24f62079cb5dff005",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_policy_engine_fallback.py",
+      "local_blob": "6c163e0985b67cdc5302a5c10cbfac4998436501",
+      "upstream_blob": "6c163e0985b67cdc5302a5c10cbfac4998436501",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/context/test_query_result_unwrap.py",
+      "local_blob": "c790b1f57465608ea8dba09b6f6afac79ff629ad",
+      "upstream_blob": "c790b1f57465608ea8dba09b6f6afac79ff629ad",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/cookbook/test_disease_network_analysis.py",
+      "local_blob": "73ae8548e92584ffe75db0973d02454d53dccaba",
+      "upstream_blob": "73ae8548e92584ffe75db0973d02454d53dccaba",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/core/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/core/test_core.py",
+      "local_blob": "690c7b2d4629ed184c1c83b6c78d3f732410c89a",
+      "upstream_blob": "690c7b2d4629ed184c1c83b6c78d3f732410c89a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/core/test_core_integration.py",
+      "local_blob": "336585319cb61c5cceedd6d59ecc866cc7d35cb1",
+      "upstream_blob": "336585319cb61c5cceedd6d59ecc866cc7d35cb1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/deduplication/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/deduplication/test_deduplication.py",
+      "local_blob": "488f906296e666e6453eab63d44e02504ac2a78d",
+      "upstream_blob": "488f906296e666e6453eab63d44e02504ac2a78d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/embeddings/test_model_switching.py",
+      "local_blob": "69b8c2aef0c1e2b5d6687f42d5fa3498b16c76f6",
+      "upstream_blob": "69b8c2aef0c1e2b5d6687f42d5fa3498b16c76f6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/embeddings/test_text_embedder.py",
+      "local_blob": "35aff3698d02fdd2e7948b515193e96a5c40dfcb",
+      "upstream_blob": "35aff3698d02fdd2e7948b515193e96a5c40dfcb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/graph_store/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/graph_store/test_age_store.py",
+      "local_blob": "16fda47ba4549ce58fb5f66bd30b9666ba7395e3",
+      "upstream_blob": "16fda47ba4549ce58fb5f66bd30b9666ba7395e3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_cookbook_integration.py",
+      "local_blob": "c5120d655e1eec9c79e5e4f7e0df6c001f2792e0",
+      "upstream_blob": "c5120d655e1eec9c79e5e4f7e0df6c001f2792e0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_feed_ingestor.py",
+      "local_blob": "244cc3585c9f0355e08457cf407097261a51e38b",
+      "upstream_blob": "244cc3585c9f0355e08457cf407097261a51e38b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_file_ingestor.py",
+      "local_blob": "dc58c4d6d8d972871cdf9675dbe3c624f162c087",
+      "upstream_blob": "dc58c4d6d8d972871cdf9675dbe3c624f162c087",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_ingest_from_csv().py",
+      "local_blob": "33e46ba53b54e2b3596d123cc93acf28b14979e2",
+      "upstream_blob": "33e46ba53b54e2b3596d123cc93acf28b14979e2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_ingestors.py",
+      "local_blob": "da1392ee5376f8eaffe3c42d622cd587ea2c1e25",
+      "upstream_blob": "da1392ee5376f8eaffe3c42d622cd587ea2c1e25",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_notebook_02.py",
+      "local_blob": "0cbb6a52992f4d37e47cb6d9a18658a5ff91c625",
+      "upstream_blob": "0cbb6a52992f4d37e47cb6d9a18658a5ff91c625",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_notebook_06.py",
+      "local_blob": "61a46201b01bf61cd84bc9eb6079e06d3ba8da3e",
+      "upstream_blob": "61a46201b01bf61cd84bc9eb6079e06d3ba8da3e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_ontology_ingestor.py",
+      "local_blob": "11cc246f155c70f5588b8c67cd9d7ef3dbb5f292",
+      "upstream_blob": "11cc246f155c70f5588b8c67cd9d7ef3dbb5f292",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_submodules.py",
+      "local_blob": "e17cd33007df2123146a2e94939ec0623823f4bf",
+      "upstream_blob": "e17cd33007df2123146a2e94939ec0623823f4bf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ingest/test_web_ingestor.py",
+      "local_blob": "167d3be09d74734ed24fbfbebdc043c96a20bbe5",
+      "upstream_blob": "167d3be09d74734ed24fbfbebdc043c96a20bbe5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/integration/test_relations_groq.py",
+      "local_blob": "c7b05d908525ecb35850edfe78777eee7c607a90",
+      "upstream_blob": "c7b05d908525ecb35850edfe78777eee7c607a90",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_algorithms.py",
+      "local_blob": "c1588abdc7c829a5386c8dc5909b186ad2d69ce3",
+      "upstream_blob": "c1588abdc7c829a5386c8dc5909b186ad2d69ce3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_core_components.py",
+      "local_blob": "8ff919b812b008690f7322f4fd9aa8f18074fc94",
+      "upstream_blob": "8ff919b812b008690f7322f4fd9aa8f18074fc94",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_enhanced_algorithms_e2e.py",
+      "local_blob": "d5536aaa7609d0011abee13c1d7342cd272f6569",
+      "upstream_blob": "d5536aaa7609d0011abee13c1d7342cd272f6569",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_entity_pipeline.py",
+      "local_blob": "ec345286f5740ff7333154aaadde87ce9804da9b",
+      "upstream_blob": "ec345286f5740ff7333154aaadde87ce9804da9b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_graph_builder_external.py",
+      "local_blob": "72a918f6948d1c58889ba3d8ad5e32571db1b0b4",
+      "upstream_blob": "72a918f6948d1c58889ba3d8ad5e32571db1b0b4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_integration_comprehensive.py",
+      "local_blob": "8b7ffe20b6378dd5fa6cac5664481605f9bde94a",
+      "upstream_blob": "8b7ffe20b6378dd5fa6cac5664481605f9bde94a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_kg.py",
+      "local_blob": "1588e38b2cc35764f234c19a1d351eafe0006351",
+      "upstream_blob": "1588e38b2cc35764f234c19a1d351eafe0006351",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_link_predictor.py",
+      "local_blob": "af20297db4ee18e7911eb8a658b169d428d94d8a",
+      "upstream_blob": "af20297db4ee18e7911eb8a658b169d428d94d8a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_methods.py",
+      "local_blob": "006e2aa2e5e1184afaa6f157a0d62aba405012f6",
+      "upstream_blob": "006e2aa2e5e1184afaa6f157a0d62aba405012f6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_methods_wrappers.py",
+      "local_blob": "a0bbbf0b2b12b84b98850ceed569821f6b0e5986",
+      "upstream_blob": "a0bbbf0b2b12b84b98850ceed569821f6b0e5986",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_node_embeddings.py",
+      "local_blob": "8b4e45583cd24574560679b4a4b59d4eb1e39369",
+      "upstream_blob": "8b4e45583cd24574560679b4a4b59d4eb1e39369",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_path_finder.py",
+      "local_blob": "7c76abbd1407a8def67b4d74885c0900cafeb289",
+      "upstream_blob": "7c76abbd1407a8def67b4d74885c0900cafeb289",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_provenance_integration.py",
+      "local_blob": "4460cd12a2ade70be03830244eda01078cf8562f",
+      "upstream_blob": "4460cd12a2ade70be03830244eda01078cf8562f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_provenance_workflows.py",
+      "local_blob": "9ebb34d3fe95df0e29eaa2136b196515f0b40b18",
+      "upstream_blob": "9ebb34d3fe95df0e29eaa2136b196515f0b40b18",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_provenance_workflows_simple.py",
+      "local_blob": "97b8fdd703823e8b3b7134f014a7eb2ebd8472fb",
+      "upstream_blob": "97b8fdd703823e8b3b7134f014a7eb2ebd8472fb",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_real_world_scenarios.py",
+      "local_blob": "52779bc5a2c245ed27935636c4e249644ccddc93",
+      "upstream_blob": "52779bc5a2c245ed27935636c4e249644ccddc93",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_registry.py",
+      "local_blob": "1bb0236cc0bd0def86a16e6414fe1a7f0f91cc34",
+      "upstream_blob": "1bb0236cc0bd0def86a16e6414fe1a7f0f91cc34",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_registry_config.py",
+      "local_blob": "162e5dc1f27226c2a5f4bab06b3925b304d98a70",
+      "upstream_blob": "162e5dc1f27226c2a5f4bab06b3925b304d98a70",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/kg/test_similarity_calculator.py",
+      "local_blob": "1bf82d738ad23be41fe2928cc1b48002052dd4ff",
+      "upstream_blob": "1bf82d738ad23be41fe2928cc1b48002052dd4ff",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_data_cleaner.py",
+      "local_blob": "a196bb44e8fb0b46cde034cf429a1274468154d4",
+      "upstream_blob": "a196bb44e8fb0b46cde034cf429a1274468154d4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_date_normalizer.py",
+      "local_blob": "412d8a5b57bea62caa8b07e54227dc3963870dd5",
+      "upstream_blob": "412d8a5b57bea62caa8b07e54227dc3963870dd5",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_encoding_handler.py",
+      "local_blob": "4d99198a067e3cb22018fce337ec5bcf79eaea03",
+      "upstream_blob": "4d99198a067e3cb22018fce337ec5bcf79eaea03",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_entity_normalizer.py",
+      "local_blob": "5385e53376954ca967180d8df3b7b5b748a24830",
+      "upstream_blob": "5385e53376954ca967180d8df3b7b5b748a24830",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_integration.py",
+      "local_blob": "073bf1914e3aee0db2b6dc9bb40591b03588b954",
+      "upstream_blob": "073bf1914e3aee0db2b6dc9bb40591b03588b954",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_language_detector.py",
+      "local_blob": "ffee337c9cef900ac1cd53d9b06380031c7a8ec8",
+      "upstream_blob": "ffee337c9cef900ac1cd53d9b06380031c7a8ec8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_normalize.py",
+      "local_blob": "4d9c024d29ebffee295c86212e33c779f939418c",
+      "upstream_blob": "4d9c024d29ebffee295c86212e33c779f939418c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_number_normalizer.py",
+      "local_blob": "8af84eca1ff6c73d6f30f7fac679cab26ea27fda",
+      "upstream_blob": "8af84eca1ff6c73d6f30f7fac679cab26ea27fda",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/normalize/test_text_normalizer.py",
+      "local_blob": "84076975251a5ba6dee6b9c95216e24af11cc73b",
+      "upstream_blob": "84076975251a5ba6dee6b9c95216e24af11cc73b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ontology/test_notebook_14.py",
+      "local_blob": "941e45b48607d5b75ac25666599245f23a21412f",
+      "upstream_blob": "941e45b48607d5b75ac25666599245f23a21412f",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ontology/test_ontology_advanced.py",
+      "local_blob": "8371ed7cb77478ba85cf6ed71d4c5b62678701b1",
+      "upstream_blob": "8371ed7cb77478ba85cf6ed71d4c5b62678701b1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ontology/test_ontology_classes.py",
+      "local_blob": "11fb4636d46223ce28abfd0b1f11ac49cbb92483",
+      "upstream_blob": "11fb4636d46223ce28abfd0b1f11ac49cbb92483",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/ontology/test_ontology_comprehensive.py",
+      "local_blob": "954899ce20b4669bbeba9d4d1c79168af867ddc7",
+      "upstream_blob": "954899ce20b4669bbeba9d4d1c79168af867ddc7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/parse/test_docling_parser.py",
+      "local_blob": "7671612726cad4fb873786e7cdd3d6f153d0bad7",
+      "upstream_blob": "7671612726cad4fb873786e7cdd3d6f153d0bad7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/parse/test_notebook_03.py",
+      "local_blob": "944f028f0c558fda238815144feadddbb2de1039",
+      "upstream_blob": "944f028f0c558fda238815144feadddbb2de1039",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/parse/test_parse_comprehensive.py",
+      "local_blob": "9c7212ea7c51c9753e32c7ede7fa3f7860cb9f8a",
+      "upstream_blob": "9c7212ea7c51c9753e32c7ede7fa3f7860cb9f8a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/parse/test_parser.py",
+      "local_blob": "a106a3c41398b0fd2453557efcda6fc511ba5dae",
+      "upstream_blob": "a106a3c41398b0fd2453557efcda6fc511ba5dae",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/pipeline/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/pipeline/test_pipeline.py",
+      "local_blob": "3dc7f5300b7d0fc6cebb556c2381230bbf25f511",
+      "upstream_blob": "3dc7f5300b7d0fc6cebb556c2381230bbf25f511",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/pipeline/test_pipeline_comprehensive.py",
+      "local_blob": "a0b3f826fc06167c258e61a91fb9f4b9660585e1",
+      "upstream_blob": "a0b3f826fc06167c258e61a91fb9f4b9660585e1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/__init__.py",
+      "local_blob": "3e06e7a53e910fd8fd4561fd58e09fec0283ddf7",
+      "upstream_blob": "3e06e7a53e910fd8fd4561fd58e09fec0283ddf7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_all_modules.py",
+      "local_blob": "15bb77f3ef4275d346f2ff706f32ebc325a41dc4",
+      "upstream_blob": "15bb77f3ef4275d346f2ff706f32ebc325a41dc4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_all_provenance_modules.py",
+      "local_blob": "0d5e5bd40ad31fbad3d2d228bcb64cc1f8936ef1",
+      "upstream_blob": "0d5e5bd40ad31fbad3d2d228bcb64cc1f8936ef1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_backward_compat.py",
+      "local_blob": "86e696be62f26e1e2f5dfce6d77f530888b8cafa",
+      "upstream_blob": "86e696be62f26e1e2f5dfce6d77f530888b8cafa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_bridge_axiom.py",
+      "local_blob": "39618fb70a5229e32a6d8b936ba94c6bf23d1a3c",
+      "upstream_blob": "39618fb70a5229e32a6d8b936ba94c6bf23d1a3c",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_integration.py",
+      "local_blob": "78ea3752084baf194e53216d9abf7ae2688d6387",
+      "upstream_blob": "78ea3752084baf194e53216d9abf7ae2688d6387",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_llms_provenance.py",
+      "local_blob": "cb7a6daa155050d0538232e8022b8d03f4258129",
+      "upstream_blob": "cb7a6daa155050d0538232e8022b8d03f4258129",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_llms_real_tracking.py",
+      "local_blob": "94ba8588b10b8fce37857f33bc14946ba99cd203",
+      "upstream_blob": "94ba8588b10b8fce37857f33bc14946ba99cd203",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_manager.py",
+      "local_blob": "99040fad8d2a6df9ef7cf9d8077789c0627b0f1b",
+      "upstream_blob": "99040fad8d2a6df9ef7cf9d8077789c0627b0f1b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_provenance_edge_cases.py",
+      "local_blob": "9d0c1f0ffaa7ca5932440f8ba22aea2198177f20",
+      "upstream_blob": "9d0c1f0ffaa7ca5932440f8ba22aea2198177f20",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_real_module_integration.py",
+      "local_blob": "5dceebedb2c5fec156f955b1fee3c1523a5fa15a",
+      "upstream_blob": "5dceebedb2c5fec156f955b1fee3c1523a5fa15a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_schemas.py",
+      "local_blob": "8afed0e883f417ff5b4ad6e59f9369a4bf63da6b",
+      "upstream_blob": "8afed0e883f417ff5b4ad6e59f9369a4bf63da6b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_semantic_extract_provenance.py",
+      "local_blob": "7f49a40aad916a10dbc9627a3aef915cad8a54b6",
+      "upstream_blob": "7f49a40aad916a10dbc9627a3aef915cad8a54b6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/provenance/test_storage.py",
+      "local_blob": "b21c6bc01688da3700412c1da2608e04254fb32e",
+      "upstream_blob": "b21c6bc01688da3700412c1da2608e04254fb32e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/reasoning/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/reasoning/test_reasoner.py",
+      "local_blob": "8f06ab7489cee9a2658bd87b67cc256e8b6e5481",
+      "upstream_blob": "8f06ab7489cee9a2658bd87b67cc256e8b6e5481",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/reasoning/test_specialized_reasoners.py",
+      "local_blob": "3a5191710708fe3dfb9bd4f764f72ad5a05e39aa",
+      "upstream_blob": "3a5191710708fe3dfb9bd4f764f72ad5a05e39aa",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/reproduce_issue_176.py",
+      "local_blob": "a24ba7c827c8eb177730488962af048f0d618fd9",
+      "upstream_blob": "a24ba7c827c8eb177730488962af048f0d618fd9",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/seed/test_seed_manager.py",
+      "local_blob": "c84f14e2649119465009a4ea34a41520bac7cc60",
+      "upstream_blob": "c84f14e2649119465009a4ea34a41520bac7cc60",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/__init__.py",
+      "local_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "upstream_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/perf_real_use_cases.py",
+      "local_blob": "18c8b99df80764444ae9a564edfeba299cb987ab",
+      "upstream_blob": "18c8b99df80764444ae9a564edfeba299cb987ab",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_extractors.py",
+      "local_blob": "7aee751536ae78e99193c47c19cde55cae355fab",
+      "upstream_blob": "7aee751536ae78e99193c47c19cde55cae355fab",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_groq_real_world.py",
+      "local_blob": "116df6f1cc87cfe27b9cc56152ef0f681f01a24b",
+      "upstream_blob": "116df6f1cc87cfe27b9cc56152ef0f681f01a24b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_llm_smoke_groq.py",
+      "local_blob": "c19f4204bd52c365a62d140799cce589af8557cf",
+      "upstream_blob": "c19f4204bd52c365a62d140799cce589af8557cf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_performance.py",
+      "local_blob": "a98afab7887df90f7dee47eafc645e3650be8dbf",
+      "upstream_blob": "a98afab7887df90f7dee47eafc645e3650be8dbf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_provider_limits.py",
+      "local_blob": "cca9c408307778f300a3b2c2458f111d76407694",
+      "upstream_blob": "cca9c408307778f300a3b2c2458f111d76407694",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_regression_performance_edge_cases.py",
+      "local_blob": "38caabca570906b02aa08d752973e6f0a00161c3",
+      "upstream_blob": "38caabca570906b02aa08d752973e6f0a00161c3",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_retry_logic.py",
+      "local_blob": "7c84fe07c154509706a2931b1c8b0e2a7b3c9d02",
+      "upstream_blob": "7c84fe07c154509706a2931b1c8b0e2a7b3c9d02",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_robustness_fallback.py",
+      "local_blob": "07679e683601a10605bd4a44932d128951af67e2",
+      "upstream_blob": "07679e683601a10605bd4a44932d128951af67e2",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/semantic_extract/test_structured_output.py",
+      "local_blob": "f3750e76408fe203c309b03d1c722c981373606e",
+      "upstream_blob": "f3750e76408fe203c309b03d1c722c981373606e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/split/test_splitter.py",
+      "local_blob": "76cc872f01ed779f7b4c16623fa6c55f7639ac42",
+      "upstream_blob": "76cc872f01ed779f7b4c16623fa6c55f7639ac42",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_all_features.py",
+      "local_blob": "51a446589d45289dc4491017fd3694a6515fd787",
+      "upstream_blob": "51a446589d45289dc4491017fd3694a6515fd787",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_amazon_neptune.py",
+      "local_blob": "40295aad3cc7456ea2e3ac5fbc8f1c76862904d0",
+      "upstream_blob": "40295aad3cc7456ea2e3ac5fbc8f1c76862904d0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_arango_aql_exporter.py",
+      "local_blob": "9a5bb57097206c4ecad58d7ad94b4c4df868854a",
+      "upstream_blob": "36e2e00029fcb9a815a4354c3675caea9520f07d",
+      "mode": "100644",
+      "match": "CRLF-to-LF-only",
+      "upstream_sha256": "ace2a1d4b23cc5879cf2183e584e5dc43364f8d7dafd9c027cfa54d10732fa1e",
+      "local_sha256": "430000f9f496bbf21eedbb64cfb89f828312e6c2ce0b11dbec154861fa8546f2",
+      "crlf_count": 538
+    },
+    {
+      "path": "tests/test_arrow_exporter.py",
+      "local_blob": "4f626241f98cad9b53efbeda01d9a531bceb8431",
+      "upstream_blob": "4f626241f98cad9b53efbeda01d9a531bceb8431",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_embedding_providers.py",
+      "local_blob": "e41de0db2e34bd3a854607997b682e3c4ed6e972",
+      "upstream_blob": "e41de0db2e34bd3a854607997b682e3c4ed6e972",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_export_methods_wrapper.py",
+      "local_blob": "240d23292e0d92a80b1360a6059e4d6d7750dd6d",
+      "upstream_blob": "240d23292e0d92a80b1360a6059e4d6d7750dd6d",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_export_module.py",
+      "local_blob": "b63743eb87985a666c48c07763513ae86bba63ba",
+      "upstream_blob": "b63743eb87985a666c48c07763513ae86bba63ba",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_extractors_dispatch.py",
+      "local_blob": "4229108e83760db1fd3360135b3859cedba59a22",
+      "upstream_blob": "4229108e83760db1fd3360135b3859cedba59a22",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_graph_store.py",
+      "local_blob": "26e40581e62355070b91059a53f615946228d342",
+      "upstream_blob": "26e40581e62355070b91059a53f615946228d342",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_graph_store_methods.py",
+      "local_blob": "23cadfe1d62fb87cd1ddbf3016719a8bba207170",
+      "upstream_blob": "23cadfe1d62fb87cd1ddbf3016719a8bba207170",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_groq_integration.py",
+      "local_blob": "1f46a38f07cc097f04811570c7228ab7871a598a",
+      "upstream_blob": "1f46a38f07cc097f04811570c7228ab7871a598a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_hf_deep_verify.py",
+      "local_blob": "ab0b0fc5dd2c4309a6f1da1186766cbb5d2def21",
+      "upstream_blob": "ab0b0fc5dd2c4309a6f1da1186766cbb5d2def21",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_huggingface_impl.py",
+      "local_blob": "160e73094aa9175708ce05d16125c8d19eb11980",
+      "upstream_blob": "160e73094aa9175708ce05d16125c8d19eb11980",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_import.py",
+      "local_blob": "d3bb4aa86f792eca6cdbe2a373a7999123ede618",
+      "upstream_blob": "d3bb4aa86f792eca6cdbe2a373a7999123ede618",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_llm_extraction_fixes.py",
+      "local_blob": "0b3f3331312e2e35b146eed9a0eace8adc1fe8bf",
+      "upstream_blob": "0b3f3331312e2e35b146eed9a0eace8adc1fe8bf",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_model_selection.py",
+      "local_blob": "0f8484e01d3c26c0ab4f57db5f142b500e5fc225",
+      "upstream_blob": "0f8484e01d3c26c0ab4f57db5f142b500e5fc225",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_ner_configurations.py",
+      "local_blob": "1a395c0748ce4a7bdbf4e1cb1a8c6d6b1e44f740",
+      "upstream_blob": "1a395c0748ce4a7bdbf4e1cb1a8c6d6b1e44f740",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_notebook_15_export.py",
+      "local_blob": "bec2ad107fa85c74d489c4b0dd54f74a85b906a6",
+      "upstream_blob": "bec2ad107fa85c74d489c4b0dd54f74a85b906a6",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_notebooks_plain.py",
+      "local_blob": "e017ce5b5215e5092a06a989e26d25a67eaedb8a",
+      "upstream_blob": "e017ce5b5215e5092a06a989e26d25a67eaedb8a",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_notebooks_repro.py",
+      "local_blob": "ee1960eb36fd566df61caa73dea27ddf1c2b90f1",
+      "upstream_blob": "ee1960eb36fd566df61caa73dea27ddf1c2b90f1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_notebooks_simulation.py",
+      "local_blob": "7b414cea188da4a8f8739f78d2a978c03a981d1b",
+      "upstream_blob": "7b414cea188da4a8f8739f78d2a978c03a981d1b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_notebooks_verification.py",
+      "local_blob": "f03618bbd28abe73ef17514a84df7fa40e55c8a7",
+      "upstream_blob": "f03618bbd28abe73ef17514a84df7fa40e55c8a7",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_parquet_exporter.py",
+      "local_blob": "f8782afac5d48aed441ce0af7dc4ddfb465fb5ea",
+      "upstream_blob": "83ca3a35dddd8fe554d526ab3875209e477f3120",
+      "mode": "100644",
+      "match": "CRLF-to-LF-only",
+      "upstream_sha256": "e31845532291022a251b0d05c01ae256cbc2d7c12edfc7fc44f488e2de50b6da",
+      "local_sha256": "c8ece0ba21277baddce18c43fc10e8cc1d7e2e739db1d90ad1dc13e99a2bc7ff",
+      "crlf_count": 546
+    },
+    {
+      "path": "tests/test_pipeline_orchestration.py",
+      "local_blob": "85de22ccc072eedb5dec20be0da4b7bcda1b601e",
+      "upstream_blob": "85de22ccc072eedb5dec20be0da4b7bcda1b601e",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_relations_llm.py",
+      "local_blob": "a7ff600b2e97365d71657844ff7031106834423b",
+      "upstream_blob": "a7ff600b2e97365d71657844ff7031106834423b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_resource_scheduler_deadlock.py",
+      "local_blob": "658a218e50af9aa48ae39a2b19d4de41f8b256cd",
+      "upstream_blob": "658a218e50af9aa48ae39a2b19d4de41f8b256cd",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_seed_manager.py",
+      "local_blob": "0f73b40d96134a22f92040a5eb6ccc9c5fa70076",
+      "upstream_blob": "0f73b40d96134a22f92040a5eb6ccc9c5fa70076",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_semantic_extract_batch_provenance.py",
+      "local_blob": "558a056d4a23865197371f9d079dee46516b6b06",
+      "upstream_blob": "558a056d4a23865197371f9d079dee46516b6b06",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_semantic_extract_deepdive.py",
+      "local_blob": "932443d4f0d595a042a8f8b10603147d1cb01783",
+      "upstream_blob": "932443d4f0d595a042a8f8b10603147d1cb01783",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_semantic_extract_deepdive_part2.py",
+      "local_blob": "5e96c3057f45d1825a85d9ca7811f084b2c4496b",
+      "upstream_blob": "5e96c3057f45d1825a85d9ca7811f084b2c4496b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_semantic_extract_triplets.py",
+      "local_blob": "3a5a656b6db20c8b4a95aa963cab0895396e1a63",
+      "upstream_blob": "3a5a656b6db20c8b4a95aa963cab0895396e1a63",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/test_snowflake_ingestor.py",
+      "local_blob": "c4e59de5ca38955dbdfb243912d617f9eeaee90b",
+      "upstream_blob": "c4e59de5ca38955dbdfb243912d617f9eeaee90b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/triplet_store/test_jena_store_empty_graph.py",
+      "local_blob": "8cc0f5ca6bc78339ea4cfe322fd272cdc980bc04",
+      "upstream_blob": "8cc0f5ca6bc78339ea4cfe322fd272cdc980bc04",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/triplet_store/test_triplet_store.py",
+      "local_blob": "d6e679ee3178669101584c3570416cc70aadf001",
+      "upstream_blob": "d6e679ee3178669101584c3570416cc70aadf001",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/utils/test_utils.py",
+      "local_blob": "41aec46e7adfbeafa33d1df4c73042b3f21159ce",
+      "upstream_blob": "41aec46e7adfbeafa33d1df4c73042b3f21159ce",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_backward_compatibility.py",
+      "local_blob": "29098ba0c4c64ecbade902450222928622c28317",
+      "upstream_blob": "29098ba0c4c64ecbade902450222928622c28317",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_decision_embedding_pipeline.py",
+      "local_blob": "0572517cb68ed48d59fa12f9411fbf77ee45b4ae",
+      "upstream_blob": "0572517cb68ed48d59fa12f9411fbf77ee45b4ae",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_end_to_end_decision_tracking.py",
+      "local_blob": "a9b6ff8b5a78274d30399d5307f5943edf55e7c8",
+      "upstream_blob": "a9b6ff8b5a78274d30399d5307f5943edf55e7c8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_hybrid_similarity.py",
+      "local_blob": "b550c9933b71edfc44f1b267693ac29553f628a0",
+      "upstream_blob": "b550c9933b71edfc44f1b267693ac29553f628a0",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_kg_integration.py",
+      "local_blob": "80891b50cfabd21295319dd027cd0ff71859816b",
+      "upstream_blob": "80891b50cfabd21295319dd027cd0ff71859816b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_performance_benchmarks.py",
+      "local_blob": "85fb638646adf45c79d8dda0e33021779ee13812",
+      "upstream_blob": "85fb638646adf45c79d8dda0e33021779ee13812",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_pgvector_store.py",
+      "local_blob": "fdcb5acef7e4d9713c001fd1c7710e8116718b36",
+      "upstream_blob": "fdcb5acef7e4d9713c001fd1c7710e8116718b36",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_pinecone_removal.py",
+      "local_blob": "af29668977d4350369f17d0d0d4afaab238c9586",
+      "upstream_blob": "af29668977d4350369f17d0d0d4afaab238c9586",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_pinecone_store.py",
+      "local_blob": "f1a357b503e453e6407720a23164d3552cc8273b",
+      "upstream_blob": "f1a357b503e453e6407720a23164d3552cc8273b",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_simple_end_to_end.py",
+      "local_blob": "95148de39ee23371be22dd248a6ff996cd4455e4",
+      "upstream_blob": "95148de39ee23371be22dd248a6ff996cd4455e4",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_vector_store.py",
+      "local_blob": "3e67681f9ac32c8d386690da1083df8df9cd9442",
+      "upstream_blob": "3e67681f9ac32c8d386690da1083df8df9cd9442",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_vector_store_deepdive.py",
+      "local_blob": "2cd2bf940ad243b66778fb41faffdb3956934d74",
+      "upstream_blob": "2cd2bf940ad243b66778fb41faffdb3956934d74",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/vector_store/test_vector_store_parallel.py",
+      "local_blob": "5cad294125ec2378e273b85e0d0d85ec1302f510",
+      "upstream_blob": "5cad294125ec2378e273b85e0d0d85ec1302f510",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/verify_backends.py",
+      "local_blob": "1982e6f5da5b871e5435e24f76b43e2b53a0e531",
+      "upstream_blob": "1982e6f5da5b871e5435e24f76b43e2b53a0e531",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/verify_context_sync.py",
+      "local_blob": "b9328912f14d34fe1213689fdd73164c61e90947",
+      "upstream_blob": "b9328912f14d34fe1213689fdd73164c61e90947",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/visualization/reproduce_notebooks.py",
+      "local_blob": "48fc39b86029d7a47abb15f72224ebd483948923",
+      "upstream_blob": "48fc39b86029d7a47abb15f72224ebd483948923",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/visualization/test_optional_dependencies.py",
+      "local_blob": "bc390eccb3ecef278713508fcee9ed24147f8eb8",
+      "upstream_blob": "bc390eccb3ecef278713508fcee9ed24147f8eb8",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/visualization/test_visualization.py",
+      "local_blob": "c8288584be79f7ce419ac1dbe73be3ec8ed89cd1",
+      "upstream_blob": "c8288584be79f7ce419ac1dbe73be3ec8ed89cd1",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/visualization/test_visualization_advanced.py",
+      "local_blob": "8d69bd63203f2925a70d20ce2b6ba14201fb6388",
+      "upstream_blob": "8d69bd63203f2925a70d20ce2b6ba14201fb6388",
+      "mode": "100644",
+      "match": "exact"
+    },
+    {
+      "path": "tests/visualization/test_visualization_comprehensive.py",
+      "local_blob": "37db07e83723b794bee609d94705aa28d1863598",
+      "upstream_blob": "37db07e83723b794bee609d94705aa28d1863598",
+      "mode": "100644",
+      "match": "exact"
+    }
+  ]
+}
