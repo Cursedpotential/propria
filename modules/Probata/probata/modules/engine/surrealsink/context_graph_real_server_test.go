@@ -49,8 +49,9 @@ func TestGraphFieldTypeMetadataCompatibility(t *testing.T) {
 // Input is an actual sink request; output is the actual server response. It never
 // substitutes a response or injects a failure; use recoveryRPC for controlled faults.
 type realGraphTransport struct {
-	base   http.RoundTripper
-	writes int
+	base     http.RoundTripper
+	writes   int
+	failures []json.RawMessage
 }
 
 // RoundTrip counts real transaction requests and delegates their unchanged bodies.
@@ -71,7 +72,27 @@ func (r *realGraphTransport) RoundTrip(req *http.Request) (*http.Response, error
 			r.writes++
 		}
 	}
-	return r.base.RoundTrip(req)
+	response, err := r.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	response.Body = io.NopCloser(bytes.NewReader(body))
+	var result rpcResponse
+	if json.Unmarshal(body, &result) == nil {
+		failed := result.Error != nil
+		for _, statement := range result.Result {
+			failed = failed || statement.Status != "OK"
+		}
+		if failed {
+			r.failures = append(r.failures, append(json.RawMessage(nil), body...))
+		}
+	}
+	return response, nil
 }
 
 // realGraphPacket supplies synthetic graph content for the isolated real-server proof.
@@ -197,6 +218,11 @@ func TestContextGraphRealServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	transport := &realGraphTransport{base: c.http.Transport}
+	t.Cleanup(func() {
+		if len(transport.failures) > 0 {
+			saveRealGraphProof(t, dir, phase+"-rpc-failures.json", transport.failures)
+		}
+	})
 	c.http.Transport = transport
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
