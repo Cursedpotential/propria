@@ -1,4 +1,4 @@
-# U17 bounded sink recovery — 25 October 2026
+# U17 bounded sink recovery â€” 25 October 2026
 
 Byline: Codex. Assigned by parent 01a13a49-2627-7e40-809e-7d71d43177b6; parent remains sole integration/release writer. This is the first bounded U17 increment, not completion of the Surreal selection queue and curated graph module.
 
@@ -16,7 +16,7 @@ The parent's finding was confirmed: ProjectContextGraph previously returned imme
 
 After any write attempt, including a lost HTTP response, the existing complete readback compares the expected immutable bundle, payloads, actual relation endpoints, source pins, counts and checkpoint. Only equality produces success. Failed post-write readback returns an empty receipt and errors.Is-compatible ErrContextGraphOutcomeUnknown; cancellation/deadline remains discoverable through the wrapped error. No internal rewrite/retry loop or detached recovery context was added. Schema admission, exact fct/analysis database-auth target, scope and RPC size gates remain intact. The create-once transaction and changed/inactive generation guard are unchanged.
 
-## Exact test evidence
+## Exact test evidence — corrected raw Git proof
 
 Host: authorized ovh-files 100.91.190.107.
 Container: devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857.
@@ -24,17 +24,27 @@ Runtime observed: go1.27.1 linux/amd64.
 Command from modules/Probata/probata/modules/engine:
 `go test -mod=vendor -race -count=1 -timeout=90s -v ./surrealsink`
 
-Final result: PASS; 23 top-level tests and 17 recovery subtests, package time 2.068s. Includes committed write/lost response/exact retry with one total write; genuinely absent commit then explicit retry; unavailable readback with no blind rewrite; changed generation; payload/endpoint/count/checkpoint/scope tamper; inactive generation; invalid null/object/duplicate generation results; cancellation/deadline/transport timeout; prior generation and unrelated-record sentinel byte preservation. Existing auth/target/schema/size tests also passed.
+Final v3 result: PASS, exit 0; 23 top-level tests and 17 recovery subtests, package time 2.081s. Includes committed write/lost response/exact retry with one total write; genuinely absent commit then explicit retry; unavailable readback with no blind rewrite; changed generation; payload/endpoint/count/checkpoint/scope tamper; inactive generation; invalid null/object/duplicate generation results; cancellation/deadline/transport timeout; prior generation and unrelated-record sentinel byte preservation. Existing auth/target/schema/size tests also passed.
 
 The real NewAnalysis/Client.Query/ProjectContextGraph/VerifyContextGraph path talks to a stateful synthetic local /rpc HTTP fixture in the devbox. The fixture stores bound rows and simulates commit/response loss. It is not a SurrealQL interpreter or an actual database acceptance test. No production, canonical case, database or DDL writes occurred.
 
-Raw Git LF archive: .u17-verification/source-v2.tar.
-Archive SHA256: f8f90b5ff8cea6f5378614ce017f0fd00c854435e4399ec58cab39fdf2bef5d0.
-VPS extracted source: /tmp/u17-surreal-recovery-20261025-v2 in the named devbox.
-Independent post-test archive-to-extracted-file SHA256 comparison: 5812 regular files, zero mismatches.
-Final log: .u17-verification/tests-v2.log; SHA256 25baa9015f2d1d81941310456f03aef81d47e359fa1dfe3de100f23172f107c9.
-Readback: .u17-verification/source-readback-v2.json.
-Earlier v1 archive/log remain scratch history; v2 is the final tested source. Scratch archives/logs are untracked and intentionally retained. Source files are committed and clean.
+**Correction to the earlier receipt:** the v2 archive was incorrectly labeled raw Git LF. Parent review found, and this lane independently reproduced, 5,485 exact raw-blob matches and 327 CRLF-only mismatches. The earlier 5,812-file comparison proved archive-to-extraction equality only. Its passing log remains valid for those archived bytes, not exact committed bytes. No newline-normalized comparison is accepted as source proof. All earlier archives and logs remain preserved.
+
+The final v3 archive was explicitly created with:
+`git -c core.autocrlf=false -c core.eol=lf archive --format=tar -o .u17-verification/source-rawgit-v3.tar ce4ebab24cb4c56cd00d8adb29cd25c950a1c700 modules/Probata/probata/modules/engine modules/Probata/probata/modules/forks/sbv`
+
+Every archive member was compared directly with `git cat-file --batch` raw blobs from the selected committed tree: byte equality, length and SHA256, without normalization. All 5,812 regular files match; zero missing, changed, excluded or symlink entries. There are no nonmatching unused assets to exempt. No source code changed for this proof repair.
+
+Final archive SHA256: b56570328bf6fc77dbf302dc02ffd70ee13e32c3d58ea9c83edbbd10f8490f1a.
+VPS extracted source: /tmp/u17-surreal-recovery-20261025-v3 in the named devbox. All 5,812 extracted files matched raw Git hashes and lengths both before and after the focused package test.
+
+Build inputs were inventoried with `go list -mod=vendor -race -deps -test -compiled -json ./surrealsink`: 453 packages, 938 repository inputs/metadata files, all matching raw Git. This includes engine go.mod/go.sum/vendor/modules.txt, SBV go.mod/go.sum, and the selected repository assembly input vendor/golang.org/x/sys/unix/asm_linux_amd64.s. C/assembly/headers selected from the Go toolchain and 14 generated inputs are separately recorded: 1,409 toolchain files plus 14 generated files, none missing. These external bytes have observed hashes, not repository-blob equality claims. Dependency test-file metadata not selected into a test variant is excluded from the final input inventory; the earlier broader inventory is preserved separately.
+
+Final log: .u17-verification/proof-v3/tests-v3.log; SHA256 9bcd8225feb2e6bafc3b90170fb48f5ab941600a9c109b7bdc4aac68a3b96f3a.
+Raw blob manifest: .u17-verification/rawgit-manifest-v3.json.
+Final readback: .u17-verification/proof-v3/readback-after-final-v3.json.
+Build inventory: .u17-verification/proof-v3/build-selected-rawgit-final-v3.json and build-external-files-final-v3.json.
+Committed machine-readable receipt: HANDOFF-2026-10-25-U17-surreal-recovery-rawgit-proof.json. It contains exact commands, hashes, counts, runtime and artifact paths. Scratch archives/logs/manifests/scripts are untracked and intentionally retained; application source remains at ce4ebab24cb4c56cd00d8adb29cd25c950a1c700.
 
 ## Remaining module and release gates
 
@@ -53,3 +63,7 @@ Earlier v1 archive/log remain scratch history; v2 is the final tested source. Sc
 The current shared HANDOFF-CURRENT, COMMON-BRIEF, U17 brief, OWNER-CORRECTIONS-20261024, EARLY-GRAPH-RELEASE and GRAPH-ROUTING-AND-HINDSIGHT packet guided scope. Shared packet remains parent-owned. Root/module/engine instructions and current origin/main source were checked. Memsearch returned historical context, not a newer U17 implementation. The hosted docstore_related_updates(U17) preflight returned HTTP 403 Forbidden on 25 October; no raw database fallback was used.
 
 Docstore governed publication/readback and indexing status are recorded in the adjacent publication receipt after the attempt. MEMSearch/Engram outcome publication is not verified by this handoff. Historical memory/search does not prove current deployment.
+
+## Proof repair publication status
+
+The 25 October proof-repair preflight again returned HTTP 403 for docstore_related_updates(U17). The previous write returned no document ID and its persistence outcome cannot be reconciled through the unavailable read path, so no blind duplicate publication was attempted. Updated hosted persistence/readback and indexing remain unverified; local corrected handoff and proof receipt are committed for parent review.
