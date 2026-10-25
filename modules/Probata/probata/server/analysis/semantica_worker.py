@@ -126,6 +126,13 @@ class SemanticaPatternWorker:
         self._event_detector = EventDetector(method="pattern")
 
     def extract(self, batch: ExtractionBatch) -> CandidateBatch:
+        """Extract each record atomically while retaining successful neighboring records.
+
+        Inputs are immutable record snapshots; outputs are candidates, rejections
+        and one failure for each unsuccessful record. No persistence or provider
+        calls occur. Use this pure worker for pattern extraction; callers own
+        source resolution, result storage and retry scheduling.
+        """
         entities: list[EntityCandidate] = []
         facts: list[FactCandidate] = []
         events: list[EventCandidate] = []
@@ -133,17 +140,22 @@ class SemanticaPatternWorker:
         failures: list[ExtractionFailure] = []
 
         for record in batch.records:
+            record_rejections: list[ExtractionRejection] = []
             try:
-                record_entities, identity_entities, entity_keys = self._entities(record, rejections)
-                entities.extend(record_entities)
-                facts.extend(self._relations(record, identity_entities, entity_keys))
+                record_entities, identity_entities, entity_keys = self._entities(record, record_rejections)
+                record_facts = self._relations(record, identity_entities, entity_keys)
                 record_events, event_rejections = self._events(record)
-                events.extend(record_events)
-                rejections.extend(event_rejections)
+                record_rejections.extend(event_rejections)
             except Exception as error:
                 failures.append(
                     ExtractionFailure(source_raw_id=record.source_raw_id, stage="extract", error=str(error)[:500])
                 )
+            else:
+                # Publish only after every extraction stage for this record succeeds.
+                entities.extend(record_entities)
+                facts.extend(record_facts)
+                events.extend(record_events)
+                rejections.extend(record_rejections)
 
         return CandidateBatch(
             batch_id=batch.batch_id,
