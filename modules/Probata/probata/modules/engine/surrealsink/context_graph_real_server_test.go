@@ -68,7 +68,7 @@ func (r *realGraphTransport) RoundTrip(req *http.Request) (*http.Response, error
 		return nil, err
 	}
 	if len(wire.Params) > 0 {
-		if sql, ok := wire.Params[0].(string); ok && strings.HasPrefix(sql, "BEGIN TRANSACTION;") {
+		if sql, ok := wire.Params[0].(string); ok && strings.HasPrefix(strings.TrimPrefix(sql, graphJSONBindingPrefix), "BEGIN TRANSACTION;") {
 			r.writes++
 		}
 	}

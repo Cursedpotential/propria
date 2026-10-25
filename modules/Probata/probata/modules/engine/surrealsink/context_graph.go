@@ -155,12 +155,23 @@ func (c *Client) graphQuery(ctx context.Context, sql string, vars map[string]any
 	if e := validateAnalysisConfig(c.cfg); e != nil {
 		return nil, e
 	}
+	hasBindings := len(vars) != 0
+	sql, vars, e := contextGraphWirePlan(sql, vars)
+	if e != nil {
+		return nil, errors.New("analysis graph binding encoding failed")
+	}
 	rows, e := c.Query(ctx, sql, vars)
 	if e != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, errors.New("analysis graph query failed")
+	}
+	if hasBindings {
+		if len(rows) == 0 {
+			return nil, errors.New("analysis graph binding result missing")
+		}
+		rows = rows[1:] // The read-only LET prefix contributes one result.
 	}
 	return rows, nil
 }

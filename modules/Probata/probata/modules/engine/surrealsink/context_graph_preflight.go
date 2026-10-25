@@ -4,6 +4,7 @@ package surrealsink
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -48,7 +49,36 @@ func contextGraphProjectionPlan(b ContextGraphBundle) (string, map[string]any, e
 	return sql.String(), vars, nil
 }
 
+const graphJSONBindingPrefix = "LET $graph_rpc_vars = encoding::json::decode($graph_rpc_json);\n"
+
+var graphBoundVariable = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+
+// contextGraphWirePlan protects exact strings from legacy JSON RPC type inference.
+// Inputs are internally generated SQL and its bindings; outputs are equivalent SQL
+// and one encoded JSON object binding. No I/O occurs. Pick for graph Query and RPC
+// sizing together; decoding preserves record-like locators, UUIDs and native strings.
+func contextGraphWirePlan(sql string, vars map[string]any) (string, map[string]any, error) {
+	if len(vars) == 0 {
+		return sql, vars, nil
+	}
+	encoded, err := json.Marshal(vars)
+	if err != nil {
+		return "", nil, err
+	}
+	sql = graphBoundVariable.ReplaceAllStringFunc(sql, func(variable string) string {
+		if _, exists := vars[variable[1:]]; exists {
+			return "$graph_rpc_vars." + variable[1:]
+		}
+		return variable
+	})
+	return graphJSONBindingPrefix + sql, map[string]any{"graph_rpc_json": string(encoded)}, nil
+}
+
 func contextGraphRPCBytes(sql string, vars map[string]any) (int, error) {
+	sql, vars, e := contextGraphWirePlan(sql, vars)
+	if e != nil {
+		return 0, e
+	}
 	raw, e := json.Marshal(rpcRequest{ID: 1, Method: "query", Params: []any{sql, vars}})
 	return len(raw), e
 }

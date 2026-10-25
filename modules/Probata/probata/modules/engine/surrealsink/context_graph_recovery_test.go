@@ -103,8 +103,21 @@ func (f *recoveryRPC) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	sql, _ := req.Params[0].(string)
 	vars, _ := req.Params[1].(map[string]any)
+	encodedBindings := strings.HasPrefix(sql, graphJSONBindingPrefix)
+	if encodedBindings {
+		encoded, ok := vars["graph_rpc_json"].(string)
+		if !ok || json.Unmarshal([]byte(encoded), &vars) != nil {
+			f.t.Error("invalid exact JSON bindings")
+			w.WriteHeader(400)
+			return
+		}
+		sql = strings.ReplaceAll(strings.TrimPrefix(sql, graphJSONBindingPrefix), "$graph_rpc_vars.", "$")
+	}
 	respond := func(values ...any) {
 		results := []map[string]any{}
+		if encodedBindings {
+			results = append(results, map[string]any{"status": "OK", "result": nil})
+		}
 		for _, v := range values {
 			results = append(results, map[string]any{"status": "OK", "result": v})
 		}
