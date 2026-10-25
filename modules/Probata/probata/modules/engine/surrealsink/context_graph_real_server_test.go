@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,8 +146,22 @@ func TestContextGraphRealServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.URL != "http://127.0.0.1:18477" || cfg.User != "u17_synthetic_writer" {
-		t.Fatal("isolated loopback endpoint and synthetic identity required")
+	var target struct {
+		Endpoint string `json:"endpoint"`
+		Name     string `json:"name"`
+		ImageID  string `json:"image_id"`
+	}
+	rawTarget, err := os.ReadFile(filepath.Join(dir, "target-separation-active.json"))
+	if err != nil || json.Unmarshal(rawTarget, &target) != nil {
+		t.Fatal("verified isolated target receipt required")
+	}
+	endpoint, err := url.Parse(cfg.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ip := net.ParseIP(endpoint.Hostname())
+	if cfg.URL != target.Endpoint || target.Name != "u17-surreal-real-20261025" || target.ImageID != "sha256:51baed8709f57f67dcf04b30e3177db846803fa9342dae2be58c6fa5f8d59843" || ip == nil || !ip.IsPrivate() || endpoint.Port() != "8000" || cfg.User != "u17_synthetic_writer" {
+		t.Fatal("verified isolated private endpoint and synthetic identity required")
 	}
 	c, err := NewAnalysis(cfg)
 	if err != nil {
