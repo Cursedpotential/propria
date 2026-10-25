@@ -1,0 +1,18 @@
+{
+  "date": "2026-10-25",
+  "source_commit": "e3584945a789491e9ea5739a9e38422daa8010cb",
+  "document_key": "document:wb_u13_event_support_20261025",
+  "related_updates": "HTTP 403 Forbidden",
+  "capture": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Native Docstore unavailable: HTTPStatusError"
+      }
+    ],
+    "isError": true
+  },
+  "stored": false,
+  "readback_verified": false,
+  "indexed": false
+}
