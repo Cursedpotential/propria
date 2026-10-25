@@ -31,6 +31,16 @@ func (f *projectionRPCFixture) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	sql, _ := request.Params[0].(string)
 	vars, _ := request.Params[1].(map[string]any)
+	encodedBindings := strings.HasPrefix(sql, graphJSONBindingPrefix)
+	if encodedBindings {
+		encoded, ok := vars["graph_rpc_json"].(string)
+		vars = nil
+		if !ok || json.Unmarshal([]byte(encoded), &vars) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		sql = strings.ReplaceAll(strings.TrimPrefix(sql, graphJSONBindingPrefix), "$graph_rpc_vars.", "$")
+	}
 	f.seen = append(f.seen, map[string]any{"sql": sql, "vars": vars})
 	var values []any
 	switch {
@@ -82,6 +92,9 @@ func (f *projectionRPCFixture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response := rpcResponse{}
+	if encodedBindings {
+		response.Result = append(response.Result, statementResult{Status: "OK", Result: json.RawMessage("null")})
+	}
 	for _, value := range values {
 		raw, _ := json.Marshal(value)
 		response.Result = append(response.Result, statementResult{Status: "OK", Result: raw})
