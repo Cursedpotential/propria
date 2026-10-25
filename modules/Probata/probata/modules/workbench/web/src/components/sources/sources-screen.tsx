@@ -7,9 +7,8 @@
 // panel — over the B2 roots, with search built in from step one and ONE
 // Process button. Owner, 2026-09-22 10:48: "I don't have time to neatly sort
 // before ingest, so it needs to happen, or be able to happen, at the same
-// time" — so nothing here gates Process on sorting, on marking a unit, or on
-// moving a file to a canonical home. Those are independent actions, in any
-// order, on any file wherever it sits.
+// time". Context processing remains independent of placement or evidence
+// admission. This release retains its existing single-folder processing contract.
 //
 // Every read is a TanStack Query against a governed BFF route; the surface
 // holds no derived copy of evidence and promotes nothing.
@@ -25,7 +24,7 @@ import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/
 import { HumanProcessStatus } from "@/components/sources/human-process-status";
 import { humanContextAttribution, isSMSContextSource, type HumanContextProgress, type HumanContextSourceRequest } from "@/lib/human-context";
 import { mergeSourcePages, sourceContinuation } from "@/components/sources/source-pages";
-import { linkedSourceKey, pinnedSourceRef, restoreSourceNavigation, saveSourceNavigation } from "@/components/sources/source-navigation";
+import { linkedSourceKey, pinnedSourceRef, resolveCheckedSources, restoreSourceNavigation, saveSourceNavigation, sourceRecoveryState, type CheckedSource } from "@/components/sources/source-navigation";
 import { SourceRowsGrid, type SourceGridRow } from "@/components/sources/source-rows-grid";
 import { SourceSearch } from "@/components/sources/source-search";
 import { ContextSearch } from "@/components/read/context-search";
@@ -94,7 +93,11 @@ function SourcesScreenMode() {
   const [selectedRef, setSelectedRef] = useState<string | null>(restored ? restored.selectedRef : linkedScope ? linkedFile || null : null);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(restored ? restored.selectedFolder : searchParams.get("select_folder") === "1" ? prefix : null);
   const [checkedRefs, setCheckedRefs] = useState<ReadonlySet<string>>(() => new Set(restored?.checkedRefs ?? []));
+  const [checkedSources, setCheckedSources] = useState<CheckedSource[]>(restored?.checkedSources ?? []);
   const [scrollRow, setScrollRow] = useState(restored?.scrollRow ?? 0);
+  const [scrollRef, setScrollRef] = useState<string | null>(restored?.scrollRef ?? null);
+  const [scrollRestore, setScrollRestore] = useState(() => ({ row: restored?.scrollRow ?? 0, ref: restored?.scrollRef ?? null }));
+  const recoveryRequests = useRef(new Set<string>());
   const [handlerOverride, setHandlerOverride] = useState("");
   const [perspectiveChoice, setPerspectiveChoice] = useState<SourcePerspectiveChoice | null>(null);
   const [aiProvider, setAIProvider] = useState<"" | "chatgpt" | "claude" | "gemini_markdown">(restored?.aiProvider ?? "");
@@ -139,6 +142,7 @@ function SourcesScreenMode() {
   const listingQuery = useInfiniteQuery({
     queryKey: ["sources", "listing", mode, rootId, prefix, appliedFilter],
     initialPageParam: undefined as string | undefined,
+    retry: false,
     queryFn: ({ signal, pageParam }) =>
       listProfferSources({
         mode,
@@ -234,15 +238,6 @@ function SourcesScreenMode() {
     retry: false,
   });
 
-  useEffect(() => {
-    saveSourceNavigation(navigationKey, {
-      selectedRef: selectedObject?.source_ref ?? selectedRef, selectedFolder, checkedRefs: [...checkedRefs], selectedObject,
-      providerVersion: inspectionQuery.data?.provider_version_id ?? (restored?.selectedRef === selectedRef ? restored.providerVersion : null),
-      query, appliedFilter, scrollRow,
-      aiExportSelection, aiProvider,
-    });
-  }, [navigationKey, selectedRef, selectedFolder, checkedRefs, selectedObject, inspectionQuery.data, restored, query, appliedFilter, scrollRow, aiExportSelection, aiProvider]);
-
   const manifestQuery = useQuery({
     queryKey: ["sources", "manifest", selectedObject?.source_ref],
     queryFn: ({ signal }) => getDecodedManifest(selectedObject!.source_ref, signal),
@@ -337,18 +332,57 @@ function SourcesScreenMode() {
         }
       : null;
 
-  const selectedFiles = useMemo(
-    () => objects.filter((object) => checkedRefs.has(object.source_ref)),
-    [checkedRefs, objects],
-  );
-  const processTarget = showContentSearch ? null : localSource ? localSource.file.name : selectedFiles.length
-    ? `${selectedFiles.length} file(s)`
+  const checked = useMemo(() => {
+    const resolved = resolveCheckedSources(checkedRefs, checkedSources, objects);
+    return { ...resolved, sources: resolved.sources.map((item) => !item.providerVersion
+      && inspectionQuery.data?.source_ref === item.object.source_ref
+      && inspectionQuery.data.etag === item.object.etag && inspectionQuery.data.byte_length === item.object.byte_length
+      ? { ...item, providerVersion: inspectionQuery.data.provider_version_id } : item) };
+  }, [checkedRefs, checkedSources, objects, inspectionQuery.data]);
+  // Capture newly read metadata before committing this render; retained pins never follow later inspections.
+  if (checked.sources.some((item) => !checkedSources.some((saved) => saved.object === item.object && saved.providerVersion === item.providerVersion))) {
+    setCheckedSources(checked.sources);
+  }
+  const selectedFiles = checked.sources.map((item) => item.object);
+  const unresolvedChecks = checked.unresolved.length > 0;
+  const pendingScroll = scrollRestore.ref ? !objects.some((object) => object.source_ref === scrollRestore.ref) : scrollRestore.row >= objects.length && scrollRestore.row > 0;
+  const recovery = sourceRecoveryState(unresolvedChecks || pendingScroll, listingQuery.isFetching,
+    listingQuery.isError, Boolean(continuation.issue), continuation.complete, continuation.token, recoveryRequests.current.size);
+  const fetchNextPage = listingQuery.fetchNextPage;
+  useEffect(() => {
+    if (recovery !== "pending" || !continuation.token || recoveryRequests.current.has(continuation.token)) return;
+    recoveryRequests.current.add(continuation.token);
+    void fetchNextPage();
+  }, [recovery, continuation.token, fetchNextPage]);
+
+  useEffect(() => {
+    saveSourceNavigation(navigationKey, {
+      selectedRef: selectedObject?.source_ref ?? selectedRef, selectedFolder,
+      checkedRefs: [...checkedRefs], checkedSources: checked.sources, selectedObject,
+      providerVersion: inspectionQuery.data?.provider_version_id ?? (restored?.selectedRef === selectedRef ? restored.providerVersion : null),
+      query, appliedFilter, scrollRow, scrollRef, aiExportSelection, aiProvider,
+    });
+  }, [navigationKey, selectedRef, selectedFolder, checkedRefs, checked.sources, selectedObject,
+    inspectionQuery.data, restored, query, appliedFilter, scrollRow, scrollRef, aiExportSelection, aiProvider]);
+
+  /** Retain exact checked metadata when the visible grid changes its selection.
+   * Inputs: full checked locators. Output: local selection. Effects: tab state only;
+   * choose for row checks, never registered source manifests or case writes.
+   */
+  function updateChecked(refs: string[]) {
+    const next = new Set(refs);
+    setCheckedSources(resolveCheckedSources(next, checked.sources, objects).sources);
+    setCheckedRefs(next);
+    setPerspectiveChoice(null); setLocalSource(null); setSelectedFolder(null);
+  }
+  const processTarget = showContentSearch ? null : localSource ? localSource.file.name : checkedRefs.size
+    ? `${checkedRefs.size} file(s)`
     : selectedFolder
       ? `folder ${selectedFolder} · recursive scope, at most 2,000 files per batch, derived outputs excluded; exact count unknown until inventory`
       : selectedObject
         ? selectedObject.name
         : null;
-  const processFiles = selectedFiles.length ? selectedFiles : selectedObject ? [selectedObject] : [];
+  const processFiles = checkedRefs.size ? selectedFiles : selectedObject ? [selectedObject] : [];
   const unsupportedMedia = [localSource?.file.name, ...processFiles.map((object) => object.name)].filter((name): name is string => Boolean(name))
     .some((name) => /\.(mp4|m4a|mp3|wav|ogg|webm|mov|avi|flac|aac)$/i.test(name) && detectedFormat(name) === "unknown_binary");
   const hasAIProcessTarget = !localSource && processFiles.some((object) => object.source_ref === aiExportSelection);
@@ -380,7 +414,7 @@ function SourcesScreenMode() {
     setPerspectiveChoice(null);
     setSelectedRef(null);
     setSelectedFolder(null);
-    setCheckedRefs(new Set()); setLocalSource(null); setScrollRow(0);
+    setCheckedRefs(new Set()); setCheckedSources([]); setLocalSource(null); setScrollRow(0); setScrollRef(null); setScrollRestore({ row: 0, ref: null }); recoveryRequests.current.clear();
     setSearchSummary(`Names and paths across the entire selected location: “${text}”. Browsed folder: ${prefix || "root"}.`);
   }, [query, prefix]);
 
@@ -388,17 +422,14 @@ function SourcesScreenMode() {
     setQuery("");
     setAppliedFilter("");
     setSearchSummary(null);
-    setSelectedRef(null); setSelectedFolder(null); setCheckedRefs(new Set()); setScrollRow(0);
+    setSelectedRef(null); setSelectedFolder(null); setCheckedRefs(new Set()); setCheckedSources([]); setScrollRow(0); setScrollRef(null); setScrollRestore({ row: 0, ref: null }); recoveryRequests.current.clear();
   }, []);
 
-  /** Browse an exact source location with a bookmarkable URL and fresh selection.
+  /** Browse an exact source location while retaining the departing route's Back state.
    * Inputs: allowlisted root ID and relative prefix. Output: navigation; no evidence writes.
    * Use for folder/root clicks so Back and shared links return to the same location.
    */
   function browse(nextRoot: string, nextPrefix: string) {
-    clearSearch();
-    setPerspectiveChoice(null);
-    setLocalSource(null); setSelectedFolder(null); setSelectedRef(null); setCheckedRefs(new Set());
     void router.navigate({ href: `/sources?${new URLSearchParams({ root: nextRoot, prefix: nextPrefix, mode })}` });
   }
 
@@ -428,7 +459,7 @@ function SourcesScreenMode() {
    * Byline: Codex · GPT-6 · 2026-10-06.
    */
   async function process() {
-    if (processBusy.current || showContentSearch || !processTarget || unsupportedMedia || aiProcessBlocked) return;
+    if (processBusy.current || unresolvedChecks || showContentSearch || !processTarget || unsupportedMedia || aiProcessBlocked) return;
     if (hasAIProcessTarget) {
       await addAIChatToContext();
       return;
@@ -486,13 +517,15 @@ function SourcesScreenMode() {
         setProcessError(result.error);
         return;
       }
-      const files = selectedFiles.length ? selectedFiles : selectedObject ? [selectedObject] : [];
+      const files = processFiles;
       if (files.length) {
         let accepted = 0;
         const submissionErrors: string[] = [];
         const outcomes: string[] = [];
         const duplicates: AlreadyImported[] = [];
         for (const object of files) {
+          const checkedVersion = checked.sources.find((item) => item.object.source_ref === object.source_ref)?.providerVersion;
+          const expectedVersion = checkedVersion ?? (object.source_ref === selectedObject?.source_ref ? inspectionQuery.data?.provider_version_id ?? restored?.providerVersion : undefined);
           const format = handlerOverride || detectedFormat(object.name);
           try {
             if (isSMSContextSource(object.name, format)) {
@@ -500,7 +533,7 @@ function SourcesScreenMode() {
               const key = JSON.stringify([humanCase, mode, object.source_ref, object.etag, object.byte_length, handlerOverride, humanAttribution]);
               if (humanSubmissions.current.get(key)?.response) { accepted += 1; outcomes.push(`${object.name}: already submitted`); continue; }
               const version = await getProfferSourceVersion(object, activeRootId, undefined,
-                object.source_ref === selectedObject?.source_ref ? inspectionQuery.data?.provider_version_id ?? restored?.providerVersion : undefined);
+                expectedVersion);
               await submitHumanSource({
                 contract_version: "context-v1", source_kind: "sms", source_ref: version.source_ref,
                 provider_version_id: version.provider_version_id, declared_format: "smsbackuprestore_xml",
@@ -513,8 +546,11 @@ function SourcesScreenMode() {
             }
             if (!matter || !primaryCourtCase) throw new Error("Legacy processing needs a fixed case.");
             const identity = processingIdentity(registryPeople, perspectiveScope, effectivePerspective, requiresMessagePerspective(object.name, format));
-            const inspected = inspectionQuery.data?.source_ref === object.source_ref ? inspectionQuery.data
-              : await previewProfferSource(object, mode, activeRootId, undefined, object.source_ref === selectedObject?.source_ref ? restored?.providerVersion : undefined);
+            const inspected = inspectionQuery.data?.source_ref === object.source_ref
+              && inspectionQuery.data.etag === object.etag && inspectionQuery.data.byte_length === object.byte_length
+              && (!expectedVersion || inspectionQuery.data.provider_version_id === expectedVersion) ? inspectionQuery.data
+              : await previewProfferSource(object, mode, activeRootId, undefined, expectedVersion);
+            if (expectedVersion && inspected.provider_version_id !== expectedVersion) throw new Error("The source inspection did not confirm the checked provider version.");
             const sourceRef = pinnedSourceRef(object.source_ref, inspected.provider_version_id);
             const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, sourceRef, object.etag, object.byte_length, handlerOverride, identity]);
             let entry = submissions.current.get(key);
@@ -670,15 +706,26 @@ function SourcesScreenMode() {
         )}
         <Button
           size="sm"
-          disabled={processing || !processTarget || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
+          disabled={processing || unresolvedChecks || !processTarget || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
           onClick={() => void process()}
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
         </Button>
         <span className="text-[11px] text-muted-foreground">
-          {hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
+          {unresolvedChecks ? `Process unavailable: ${checked.unresolved.length} checked file(s) have no retained or loaded metadata. Load more or clear the selection.` : hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
         </span>
-        {processFiles.length > 0 && !showContentSearch && <details className="max-w-full text-[11px]"><summary className="cursor-pointer">Exact processing target ({processFiles.length} file{processFiles.length === 1 ? "" : "s"}; no folder recursion)</summary><ul className="max-h-40 overflow-auto">{processFiles.map((object) => <li className="break-all" key={object.source_ref}>{object.name} · {object.source_ref} · {object.byte_length} bytes · ETag {object.etag ?? "not supplied"}</li>)}</ul></details>}
+        {checkedRefs.size > 0 && <div className="flex w-full flex-wrap items-center gap-2 text-xs" data-testid="source-selection-status">
+          <span role="status">{checkedRefs.size} selected; {checked.loaded} loaded; {checked.unresolved.length} unresolved.</span>
+          <Button size="sm" variant="outline" onClick={() => updateChecked([])}>Clear selection</Button>
+          <details className="max-w-full"><summary>Checked source locations and versions</summary><ul className="max-h-40 overflow-auto break-all">
+            {checked.sources.map((item) => <li key={item.object.source_ref}>{item.object.source_ref} · ETag {item.object.etag ?? "not supplied"} · provider version {item.providerVersion ?? "not yet inspected"}</li>)}
+            {checked.unresolved.map((ref) => <li key={ref}>{ref} · unresolved</li>)}
+          </ul></details>
+        </div>}
+        {recovery !== "ready" && <p className="w-full text-xs" role="status" data-testid="source-recovery-status">
+          {recovery === "loading" || recovery === "pending" ? "Restoring saved selection and list position…" : recovery === "error" ? "Restoration paused: listing failed. Retry to continue." : recovery === "stalled" ? "Restoration stalled: the source did not supply a usable continuation." : recovery === "exhausted" ? "Listing exhausted: a saved target is absent. Selection and position remain saved." : "Restoration paused after 5 pages. Load more to continue."}
+        </p>}
+        {processFiles.length > 0 && !showContentSearch && <details className="max-w-full text-[11px]"><summary className="cursor-pointer">{unresolvedChecks ? "Resolved checked metadata" : "Exact processing target"} ({processFiles.length} file{processFiles.length === 1 ? "" : "s"}; no folder recursion)</summary><ul className="max-h-40 overflow-auto">{processFiles.map((object) => <li className="break-all" key={object.source_ref}>{object.name} · {object.source_ref} · {object.byte_length} bytes · ETag {object.etag ?? "not supplied"}</li>)}</ul></details>}
         {localSource && <Button size="icon" variant="ghost" aria-label="Clear local file selection" disabled={processing} onClick={() => { setLocalSource(null); setPerspectiveChoice(null); }}><X className="h-3.5 w-3.5" /></Button>}
         {processMessage && <span className="text-[11px] text-[#17794b] dark:text-[#72d9a1]">{processMessage}</span>}
         {humanWorkflows.map((workflow) => <HumanProcessStatus key={workflow.workflowID} workflowID={workflow.workflowID} name={workflow.name} mode={mode} />)}
@@ -697,7 +744,7 @@ function SourcesScreenMode() {
             <details><summary className="cursor-pointer">Processing failure details</summary><pre className="max-h-40 max-w-full overflow-auto whitespace-pre-wrap break-all">{processError}</pre></details>
           </div>
         )}
-        {canChooseAIProvider && selectedObject && !selectedFolder && !localSource && selectedFiles.length === 0 && !showContentSearch && (
+        {canChooseAIProvider && selectedObject && !selectedFolder && !localSource && checkedRefs.size === 0 && !showContentSearch && (
           <details className="text-[11px]"><summary className="cursor-pointer">Additional source handlers</summary>
           <label className="flex items-center gap-2 py-1"><input type="checkbox" checked={aiExportSelection === selectedObject.source_ref} onChange={(event) => { setAIExportSelection(event.target.checked ? selectedObject.source_ref : null); setAIProvider(""); }} />This selected file is an AI chat export</label>
           {aiExportSelection === selectedObject.source_ref && (
@@ -782,10 +829,12 @@ function SourcesScreenMode() {
                       setSelectedFolder(null);
                       setHandlerOverride("");
                     }}
-                    onToggleChecked={(refs) => { setRestored(null); setPerspectiveChoice(null); setLocalSource(null); setCheckedRefs(new Set(refs)); }}
+                    onToggleChecked={updateChecked}
                     onReachEnd={() => { if (!appliedFilter && !nextPageError) loadNextPage(); }}
-                    initialScrollRow={restored?.scrollRow ?? 0}
-                    onScrollRowChange={setScrollRow}
+                    key={appliedFilter}
+                    initialScrollRow={scrollRestore.row}
+                    initialScrollRef={scrollRestore.ref}
+                    onScrollRowChange={(row, ref) => { setScrollRow(row); setScrollRef(ref); }}
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t px-3 py-1 text-[11px]" role="status">
@@ -793,8 +842,8 @@ function SourcesScreenMode() {
                     {nextPageError || continuation.issue ||
                       (listingQuery.isFetchingNextPage ? "Loading more files…" : appliedFilter ?
                         `${rows.length} matches found${pages?.at(-1)?.search_complete ? "; search complete" : " so far; continue search to scan more"}. ${pages?.reduce((sum, page) => sum + page.scanned_count, 0) ?? 0} objects scanned.${pages?.at(-1)?.scan_limit_reached ? " Scan limit reached for this request." : ""}` :
-                        continuation.complete ? `All ${rows.length} files in this location loaded.` :
-                          `${rows.length} files loaded; more available.`)}
+                        continuation.complete ? `${rows.length} files loaded; listing complete. Total not supplied.` :
+                          `${rows.length} files loaded; total unknown; more available.`)}
                   </span>
                   {(continuation.token || continuation.issue) && (
                     <Button size="sm" variant="outline" disabled={listingQuery.isFetchingNextPage}
