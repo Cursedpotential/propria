@@ -108,9 +108,14 @@ async def unknown_numbers(*, kind: str, limit: int, offset: int, q: str | None) 
     """ONE list of who still needs naming, most frequent first.
 
     - kind "no_person": phone numbers on imported rows that no registry person carries yet (the contacts
-      import and the back-fill work from these); total is how many rows carry the number.
+      import and the back-fill work from these); messages counts participant occurrences,
+      calls counts call-party occurrences, and total is their sum, not distinct records.
     - kind "unconfirmed": people still marked unconfirmed (a placeholder for a number nobody named, or
       a person only a contact export named), ranked by the calls and messages linked to them.
+
+    Inputs: kind, limit, offset and optional query. Output: ranked items and next offset.
+    Effects: cached reads only. Use for the naming queue; number_records provides
+    source-linked records for inspection and has a different counting population.
     """
     people = await asyncio.to_thread(imported._people)
     items: list[dict[str, Any]] = []
@@ -135,7 +140,7 @@ async def unknown_numbers(*, kind: str, limit: int, offset: int, q: str | None) 
                 continue
             items.append({
                 "kind": "no_person", "entity_id": None, "number": number, "label": imported._pretty_phone(number), "name": None, "named": False,
-                "messages": 0, "calls": 0, "total": int(row["n"]), "last_at": None, "candidates": [],
+                "messages": int(row["messages"]), "calls": int(row["calls"]), "total": int(row["n"]), "last_at": None, "candidates": [],
             })
     if q:
         needle = re.sub(r"[^0-9]", "", q)
