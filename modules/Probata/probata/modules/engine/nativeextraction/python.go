@@ -92,3 +92,46 @@ func (p *PythonProducer) Produce(ctx context.Context, in Authorized) (Receipt, e
 	}
 	return r, nil
 }
+
+// Inspect invokes the separate read-only native result inspector with server-resolved authority.
+// Inputs: private observations and exact receipt. Outputs: bounded metadata from actual bytes. Effects: local reads.
+// Choose before registration or cold use; producer stdout alone is never proof of byte/source attribution.
+func (p *PythonProducer) Inspect(ctx context.Context, in Authorized, receipt Receipt) (Inspection, error) {
+	var zero Inspection
+	for _, path := range []string{p.Executable, p.ModuleRoot, p.MasterRoot, p.OriginalRoot, p.ResultRoot} {
+		if !filepath.IsAbs(path) {
+			return zero, nativereview.Dependency("native_inspector_not_configured")
+		}
+	}
+	raw, e := json.Marshal(struct {
+		Authority Authorized `json:"authority"`
+		Receipt   Receipt    `json:"receipt"`
+	}{in, receipt})
+	if e != nil || len(raw) > 2<<20 {
+		return zero, nativereview.Dependency("native_authority_input_limit")
+	}
+	cmd := exec.CommandContext(ctx, p.Executable, "-m", "server.analysis.native_semantica_result")
+	cmd.Dir = p.ModuleRoot
+	cmd.Stdin = bytes.NewReader(raw)
+	cmd.Stderr = io.Discard
+	cmd.Env = append(os.Environ(), "PYTHONPATH="+p.ModuleRoot, "NATIVE_REVIEW_MASTER_ROOT="+p.MasterRoot, "NATIVE_REVIEW_ORIGINAL_ROOT="+p.OriginalRoot, "AI_CONTENT_ROOT="+p.ResultRoot, "PYTHONDONTWRITEBYTECODE=1")
+	var out metadataBuffer
+	cmd.Stdout = &out
+	if e = cmd.Run(); e != nil {
+		return zero, nativereview.Dependency("native_result_inspection_failed")
+	}
+	var result struct {
+		Inspection Inspection `json:"inspection"`
+		Dependency string     `json:"dependency"`
+	}
+	d := json.NewDecoder(bytes.NewReader(out.Bytes()))
+	d.DisallowUnknownFields()
+	if d.Decode(&result) != nil || result.Dependency != "" {
+		return zero, nativereview.Dependency("native_result_inspection_refused")
+	}
+	var trailing any
+	if d.Decode(&trailing) != io.EOF {
+		return zero, nativereview.Dependency("native_result_inspection_invalid")
+	}
+	return result.Inspection, nil
+}

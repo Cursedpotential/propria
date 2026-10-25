@@ -260,8 +260,13 @@ func (s *ContextCollectionRegistry) Read(ctx context.Context, scope collectionre
 // Inputs: trusted worker receipt and owner scope. Outputs: error. Effects: append-only metadata INSERT.
 // No HTTP route exposes this writer; callers must verify actual result bytes/producer attribution first.
 func (s *ContextCollectionRegistry) RegisterResult(ctx context.Context, scope collectionreview.Scope, b collectionreview.ResultBinding) error {
-	if e := collectionreview.ValidateResult(b); e != nil {
+	if e := collectionreview.ValidateRegisteredResult(b); e != nil {
 		return e
+	}
+	if b.Native != nil {
+		if e := s.preflightNativeResult(ctx, scope, b); e != nil {
+			return e
+		}
 	}
 	tx, e := s.beginCollection(ctx, scope, false)
 	if e != nil {
@@ -282,6 +287,11 @@ func (s *ContextCollectionRegistry) RegisterResult(ctx context.Context, scope co
 		}
 		if !found {
 			return collectionreview.ErrConflict
+		}
+	}
+	if b.Native != nil {
+		if e = s.verifyNativeResultTx(ctx, tx, scope, b, snapshot); e != nil {
+			return e
 		}
 	}
 	raw, _ := json.Marshal(b)
@@ -323,8 +333,20 @@ func (s *ContextCollectionRegistry) ResolveResult(ctx context.Context, scope col
 	if json.Unmarshal(raw, &out) != nil {
 		return out, collectionreview.ErrUnavailable
 	}
-	if e = collectionreview.ValidateResult(out); e != nil {
+	if e = collectionreview.ValidateRegisteredResult(out); e != nil {
 		return out, collectionreview.ErrUnavailable
+	}
+	if out.Native != nil {
+		if out.CollectionID != p.CollectionID || out.CollectionRevision != p.CollectionRevision || out.ResultRef != p.ResultRef || out.ResultVersion != p.ResultVersion {
+			return out, collectionreview.ErrConflict
+		}
+		snapshot, e := readCollectionSnapshot(ctx, tx, p.CollectionID, p.CollectionRevision)
+		if e != nil {
+			return out, e
+		}
+		if e = s.verifyNativeResultTx(ctx, tx, scope, out, snapshot); e != nil {
+			return out, e
+		}
 	}
 	return out, nil
 }

@@ -1,6 +1,6 @@
 // Package nativeextraction binds optional external extraction to issued native review authority.
 // Inputs: authenticated collection/native selectors. Outputs: external result receipts only.
-// Effects: authority reads and one worker-local producer; no registration, graph or ingestion gate.
+// Effects: authority reads and worker-local production; explicit optional metadata registration, no graph or ingestion gate.
 package nativeextraction
 
 import (
@@ -75,86 +75,96 @@ type Worker struct {
 // Inputs: trusted request. Outputs: body-free receipt. Effects: scoped reads then external immutable write.
 // Choose for optional native review; no Activity registration or caller-URI result enrollment is performed.
 func (w *Worker) Run(ctx context.Context, in Request) (Receipt, error) {
-	var zero Receipt
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	authorized, _, e := w.authorize(ctx, in)
+	if e != nil {
+		return Receipt{}, e
+	}
+	return w.Producer.Produce(ctx, authorized)
+}
+
+// authorize resolves the same complete native authority for publication, registration and cold verification.
+// Inputs: trusted scope/selectors. Outputs: private observations and metadata members. Effects: scoped reads only.
+func (w *Worker) authorize(ctx context.Context, in Request) (Authorized, []collectionreview.Member, error) {
+	var zero Authorized
 	if collectionreview.ValidateScope(in.Scope) != nil || !nativereview.ValidUUID(in.CollectionID) || in.CollectionRevision < 1 || !nativereview.Bounded(in.RequestID, 200) || len(in.Selections) < 1 || len(in.Selections) > 200 {
-		return zero, collectionreview.ErrInvalid
+		return zero, nil, collectionreview.ErrInvalid
 	}
 	if e := caseidentity.RequireCanonicalWrite(in.Scope.OperatingMode); e != nil {
-		return zero, e
+		return zero, nil, e
 	}
 	seen := map[string]bool{}
 	for _, s := range in.Selections {
 		if s.Kind != collectionreview.MemberNativeAI || collectionreview.ValidateMembershipSelection(s) != nil || seen[s.UnitID] {
-			return zero, collectionreview.ErrInvalid
+			return zero, nil, collectionreview.ErrInvalid
 		}
 		seen[s.UnitID] = true
 	}
 	if w.Registry == nil || w.Members == nil || w.Native == nil || w.Workflows == nil || w.Producer == nil {
-		return zero, collectionreview.ErrUnavailable
+		return zero, nil, collectionreview.ErrUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
 	collection, e := w.Registry.Read(ctx, in.Scope, in.CollectionID, in.CollectionRevision)
 	if e != nil {
-		return zero, e
+		return zero, nil, e
 	}
 	members, e := w.Members.ResolveMembers(ctx, in.Scope, in.Selections)
 	if e != nil {
-		return zero, e
+		return zero, nil, e
 	}
 	if len(members) != len(in.Selections) {
-		return zero, collectionreview.ErrConflict
+		return zero, nil, collectionreview.ErrConflict
 	}
 	authorized := Authorized{Request: in, Units: make([]nativereview.Snapshot, 0, len(members))}
 	var group nativereview.Pin
 	for i, m := range members {
 		selector := in.Selections[i]
 		if m.Kind != selector.Kind || m.UnitID != selector.UnitID || m.UnitRevision != selector.UnitRevision || m.Native == nil {
-			return zero, collectionreview.ErrConflict
+			return zero, nil, collectionreview.ErrConflict
 		}
 		found := false
 		for _, saved := range collection.Members {
 			found = found || collectionreview.EqualMember(m, saved)
 		}
 		if !found {
-			return zero, collectionreview.ErrConflict
+			return zero, nil, collectionreview.ErrConflict
 		}
 		unit, e := w.Native.Read(ctx, in.Scope, m.UnitID, m.UnitRevision)
 		if e != nil {
-			return zero, e
+			return zero, nil, e
 		}
 		if unit.UnitID != m.UnitID || unit.Revision != m.UnitRevision || nativereview.ValidateObservation(unit.Observation) != nil {
-			return zero, collectionreview.ErrConflict
+			return zero, nil, collectionreview.ErrConflict
 		}
 		raw, _ := json.Marshal(unit.Observation)
 		digest := sha256.Sum256(raw)
 		if hex.EncodeToString(digest[:]) != m.Native.ObservationSHA256 {
-			return zero, collectionreview.ErrConflict
+			return zero, nil, collectionreview.ErrConflict
 		}
 		pin := unit.Observation.Pin
 		pin.NativeUnitID = ""
 		if i == 0 {
 			group = pin
 		} else if pin != group {
-			return zero, nativereview.Dependency("native_mixed_master_window")
+			return zero, nil, nativereview.Dependency("native_mixed_master_window")
 		}
 		for _, original := range unit.Observation.Originals {
 			progress, e := w.Workflows.Status(ctx, original.WorkflowID)
 			if e != nil {
-				return zero, nativereview.Dependency("original_workflow_unavailable")
+				return zero, nil, nativereview.Dependency("original_workflow_unavailable")
 			}
 			if progress.ActorSubjectUID != in.Scope.ActorSubjectUID {
-				return zero, nativereview.Dependency("original_not_owned")
+				return zero, nil, nativereview.Dependency("original_not_owned")
 			}
 			actual, e := w.Native.ResolveOriginal(ctx, in.Scope, original.SourceLabel, original.WorkflowID, progress)
 			if e != nil {
-				return zero, e
+				return zero, nil, e
 			}
 			if !reflect.DeepEqual(actual, original) {
-				return zero, nativereview.Dependency("original_authority_changed")
+				return zero, nil, nativereview.Dependency("original_authority_changed")
 			}
 		}
 		authorized.Units = append(authorized.Units, unit)
 	}
-	return w.Producer.Produce(ctx, authorized)
+	return authorized, members, nil
 }

@@ -86,20 +86,21 @@ type Change struct {
 // Inputs: trusted producer references, original support and profile. Outputs: immutable metadata.
 // Effects: none; never use caller-provided file paths as authorized result registration.
 type ResultBinding struct {
-	CollectionID       string   `json:"collection_id"`
-	CollectionRevision Revision `json:"collection_revision"`
-	ResultRef          string   `json:"result_ref"`
-	ResultVersion      string   `json:"result_version"`
-	Profile            string   `json:"profile"`
-	SHA256             string   `json:"sha256"`
-	Bytes              int64    `json:"bytes"`
-	Generation         string   `json:"generation"`
-	SupportRef         string   `json:"support_ref"`
-	Extractor          string   `json:"extractor"`
-	ExtractorVersion   string   `json:"extractor_version"`
-	ToolRevision       string   `json:"tool_revision"`
-	RequestID          string   `json:"request_id"`
-	Members            []Member `json:"members"`
+	CollectionID       string                `json:"collection_id"`
+	CollectionRevision Revision              `json:"collection_revision"`
+	ResultRef          string                `json:"result_ref"`
+	ResultVersion      string                `json:"result_version"`
+	Profile            string                `json:"profile"`
+	SHA256             string                `json:"sha256"`
+	Bytes              int64                 `json:"bytes"`
+	Generation         string                `json:"generation"`
+	SupportRef         string                `json:"support_ref"`
+	Extractor          string                `json:"extractor"`
+	ExtractorVersion   string                `json:"extractor_version"`
+	ToolRevision       string                `json:"tool_revision"`
+	RequestID          string                `json:"request_id"`
+	Members            []Member              `json:"members"`
+	Native             *NativeResultMetadata `json:"native,omitempty"`
 }
 
 // ResultSelection selects a previously registered immutable result, not an arbitrary URI to open.

@@ -328,4 +328,7 @@ func verifyMixedNativeCollection(t *testing.T, ctx context.Context, admin, write
 		t.Fatal("native membership UPDATE privilege exposed")
 	}
 	t.Log("actual mixed document/native collection, same exported originals across native units, exact contributor authority, legacy replay/history, omission, typed refusal, one-connection cold reopen, and second member SQL rollback passed")
+	t.Run("NativeResultRegistration", func(t *testing.T) {
+		verifyNativeResultRegistration(t, ctx, admin, scope, registry, native, resolver, first, second, doc, inspector)
+	})
 }
