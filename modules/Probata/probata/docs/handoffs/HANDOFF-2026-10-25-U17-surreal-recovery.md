@@ -1,5 +1,7 @@
 # U17 bounded sink recovery â€” 25 October 2026
 
+Later authorized actual-server increment: [U17 real-server handoff](HANDOFF-2026-10-25-U17-surreal-real-server.md) and its machine-readable proof record successful isolated SurrealQL projection, exact retry, conflict refusal and separate-process reopen at source e0006b0b2e2d61921cc8260bc0e6ebb66c3b4313. The original no-isolated-target gate below is retained as this earlier receipt's history; it was subsequently resolved by the parent's bounded isolated-server authorization. Application integration and deployment remain open.
+
 Byline: Codex. Assigned by parent 01a13a49-2627-7e40-809e-7d71d43177b6; parent remains sole integration/release writer. This is the first bounded U17 increment, not completion of the Surreal selection queue and curated graph module.
 
 ## Implemented and verified
