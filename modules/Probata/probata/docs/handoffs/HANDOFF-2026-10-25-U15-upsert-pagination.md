@@ -1,5 +1,10 @@
 # U15 deterministic delivery and bounded generation paging
 
+Continuation: [page byte preflight and existing ordering map](HANDOFF-2026-10-25-U15-page-byte-budget.md)
+records source commit `23a2b5bfecfd8b99d4566eb7c678b8712ec360b8`, 42 passing
+focused tests and the added 4 MiB delivery ceiling. Row-only observations below
+describe the earlier pagination increment; its other integration limits remain.
+
 Byline: Codex / U15, 25 October 2026. Parent integration/release owner:
 `01a13a49-2627-7e40-809e-7d71d43177b6` (Audit Probata Workbench UX).
 
