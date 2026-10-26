@@ -1,0 +1,40 @@
+?   	github.com/Cursedpotential/probata/engine/nativereview	[no test files]
+=== RUN   TestCollectionLegacyMemberJSON
+--- PASS: TestCollectionLegacyMemberJSON (0.00s)
+=== RUN   TestCollectionTypedNativeMembers
+--- PASS: TestCollectionTypedNativeMembers (0.00s)
+=== RUN   TestCollectionRevisionWire
+--- PASS: TestCollectionRevisionWire (0.00s)
+=== RUN   TestCollectionResultActivity
+--- PASS: TestCollectionResultActivity (0.09s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/collectionreview	1.145s
+=== RUN   TestContextCollectionRegistryIsolated
+    context_collection_registry_integration_test.go:64: actual source-registration writer UUID/receipt -> pre-processing logical unit -> append-only producer attachment -> exact member resolution passed
+    context_collection_registry_integration_test.go:186: actual PostgreSQL migration, owner RLS, immutable history, exact replay, stale/conflicting CAS, concurrent CAS, DEV refusal and independent cold result readback passed
+--- PASS: TestContextCollectionRegistryIsolated (0.31s)
+=== RUN   TestNativeReviewIsolated
+=== RUN   TestNativeReviewIsolated/MixedCollectionMembership
+    native_review_integration_test.go:347: actual source-registration writer UUID/receipt -> pre-processing logical unit -> append-only producer attachment -> exact member resolution passed
+=== RUN   TestNativeReviewIsolated/MixedCollectionMembership/NativeSemanticaExternalResult
+    context_collection_native_integration_test.go:112: actual actor-owned collection/native SQL authority -> real original/native reopen -> real Semantica -> immutable external bytes -> exact cold replay; no result registration or body in compact receipt
+=== NAME  TestNativeReviewIsolated/MixedCollectionMembership
+    native_review_integration_test.go:347: actual mixed document/native collection, same exported originals across native units, exact contributor authority, legacy replay/history, omission, typed refusal, one-connection cold reopen, and second member SQL rollback passed
+=== NAME  TestNativeReviewIsolated
+    native_review_integration_test.go:349: actual source registration + unchanged catalog SQL + real portable reopen/original comparison + optional original digest authority with nine zero-write refusals + multi-contributor native RLS/CAS/replay/atomic rollback passed; workflow status and catalog B2 placement metadata are synthetic
+--- PASS: TestNativeReviewIsolated (15.36s)
+    --- PASS: TestNativeReviewIsolated/MixedCollectionMembership (8.07s)
+        --- PASS: TestNativeReviewIsolated/MixedCollectionMembership/NativeSemanticaExternalResult (6.88s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/postgres	16.776s
+=== RUN   TestContextCollectionHTTPBoundary
+--- PASS: TestContextCollectionHTTPBoundary (0.01s)
+=== RUN   TestContextDocumentUnitEnsureUsesActorOwnedProgressPinsOnly
+--- PASS: TestContextDocumentUnitEnsureUsesActorOwnedProgressPinsOnly (0.00s)
+=== RUN   TestContextDocumentUnitEnsureHidesForeignActorAndRejectsCallerPins
+--- PASS: TestContextDocumentUnitEnsureHidesForeignActorAndRejectsCallerPins (0.00s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/runtimeapi	1.125s
+testing: warning: no tests to run
+PASS
+ok  	github.com/Cursedpotential/probata/engine/temporal/cmd/starter	1.107s [no tests to run]

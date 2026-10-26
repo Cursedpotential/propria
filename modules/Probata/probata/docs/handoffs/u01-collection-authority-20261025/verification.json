@@ -1,0 +1,41 @@
+{
+  "source_commit": "6e4ae32ba7e54ff0309effab22d8e2db11379509",
+  "python_prerequisite": "9ad4eb6f5b14f8b9a4655411561ddd7e2f5e287c",
+  "go_final_log_host": "/tmp/u01-collections-go-tests-u01_collection_1792910684867633878.log",
+  "go_top_level_tests": 6,
+  "starter": "compiled; no matching tests in filtered run",
+  "python_tests": 31,
+  "python_subtests": 12,
+  "raw_git_blobs_checked": 4357,
+  "source_mismatches": [],
+  "peer_profile_candidate_rows": 8,
+  "fixture": "isolated retained PostgreSQL18.1 minimal source schema plus actual source registration writer; non-super registry role",
+  "production_database_contact": false,
+  "production_migrations_or_grants": false,
+  "graph_write": false,
+  "deployed": false,
+  "owner_accepted": false,
+  "docstore": {
+    "related_updates": "HTTP403",
+    "handoff_write": "Native Docstore unavailable: HTTPStatusError",
+    "readback": false,
+    "indexed": false
+  },
+  "engram": {
+    "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
+    "message_id": "msg_O2ixCj3y1XxVWYBfJpqLT",
+    "stored": true,
+    "readback": "returned matching message ID and source_commit metadata; server redacted commit/path text in body",
+    "exact_body_readback": false
+  },
+  "memsearch": {
+    "stored": true,
+    "local_readback": true,
+    "journal": "2026-10-25.md",
+    "heading": "02:49 \u00b7 Codex \u2014 U01 collection authority source gate",
+    "indexed": true,
+    "search_readback": true,
+    "chunk_hash": "13450654df1cc003",
+    "collection": "agent_session_memory_nemotron3"
+  }
+}

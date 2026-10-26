@@ -1,0 +1,26 @@
+{
+  "source_commit": "90ccec47ff34e9b986a55a0afacda3408b15e336",
+  "docstore": {
+    "related_updates": "403 Forbidden through governed docstore_query",
+    "handoff_write": "Native Docstore unavailable: HTTPStatusError",
+    "published": false,
+    "readback_verified": false,
+    "indexed": false
+  },
+  "memsearch": {
+    "journal": "C:/Users/matts/.memsearch/memory/2026-10-25.md",
+    "local_exact_readback": true,
+    "indexed_note_readback": true,
+    "chunk_hash": "bdffbc0c716afe09",
+    "collection": "agent_session_memory_nemotron3"
+  },
+  "engram": {
+    "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
+    "message_id": "msg_1voHajXN-UDdnI4FW7Ikt",
+    "id_and_commit_metadata_readback": true,
+    "exact_body_readback": false,
+    "limitation": "readback redacts source commit from body; metadata preserves source commit"
+  },
+  "parent_component_acceptance": "pending independent review",
+  "outstanding": "Governed Docstore publication, exact hosted readback and indexing; no bypass"
+}

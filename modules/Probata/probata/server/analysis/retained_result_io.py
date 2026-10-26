@@ -155,6 +155,9 @@ def _binding(bundle: dict, pin: dict, stage: str) -> None:
         raise ResultInvalid("portable result source/operation envelope differs")
     if bundle.get("bundle_fingerprint") != _key({k: v for k, v in bundle.items() if k != "bundle_fingerprint"}):
         raise ResultInvalid("portable result fingerprint differs")
+    if bundle.get("profile") == "retained-native-semantica/v1":
+        from server.analysis.native_semantica import validate_bundle
+        validate_bundle(bundle)
 
 
 def _read(ref: str, pin: dict, stage: str) -> dict:

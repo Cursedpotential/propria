@@ -24,6 +24,7 @@ from server.analysis.semantica_contracts import (
     CandidateProvenance,
     EntityCandidate,
     EventCandidate,
+    EventSourceSupport,
     ExtractionBatch,
     ExtractionFailure,
     ExtractionRecord,
@@ -126,6 +127,15 @@ class SemanticaPatternWorker:
         self._event_detector = EventDetector(method="pattern")
 
     def extract(self, batch: ExtractionBatch) -> CandidateBatch:
+        """Extract each record atomically while retaining successful neighboring records.
+
+        Inputs are immutable record snapshots; outputs are candidates, rejections
+        and one failure for each unsuccessful record. No persistence or provider
+        calls occur. Use this pure worker for pattern extraction; callers own
+        source resolution, result storage and retry scheduling. Failure output
+        is a fixed code: exception strings/objects may contain private source
+        text and must never cross into transport errors or execution history.
+        """
         entities: list[EntityCandidate] = []
         facts: list[FactCandidate] = []
         events: list[EventCandidate] = []
@@ -133,17 +143,26 @@ class SemanticaPatternWorker:
         failures: list[ExtractionFailure] = []
 
         for record in batch.records:
+            record_rejections: list[ExtractionRejection] = []
             try:
-                record_entities, identity_entities, entity_keys = self._entities(record, rejections)
-                entities.extend(record_entities)
-                facts.extend(self._relations(record, identity_entities, entity_keys))
+                record_entities, identity_entities, entity_keys = self._entities(record, record_rejections)
+                record_facts = self._relations(record, identity_entities, entity_keys)
                 record_events, event_rejections = self._events(record)
-                events.extend(record_events)
-                rejections.extend(event_rejections)
-            except Exception as error:
+                record_rejections.extend(event_rejections)
+            except Exception:
                 failures.append(
-                    ExtractionFailure(source_raw_id=record.source_raw_id, stage="extract", error=str(error)[:500])
+                    ExtractionFailure(
+                        source_raw_id=record.source_raw_id,
+                        stage="extract",
+                        error="semantica_record_extraction_failed",
+                    )
                 )
+            else:
+                # Publish only after every extraction stage for this record succeeds.
+                entities.extend(record_entities)
+                facts.extend(record_facts)
+                events.extend(record_events)
+                rejections.extend(record_rejections)
 
         return CandidateBatch(
             batch_id=batch.batch_id,
@@ -272,6 +291,13 @@ class SemanticaPatternWorker:
         return candidates
 
     def _events(self, record: ExtractionRecord) -> tuple[list[EventCandidate], list[ExtractionRejection]]:
+        """Return timed event candidates and unresolved rejections with literal support.
+
+        Input is one immutable record; outputs retain the detector's raw time,
+        trigger and complete source text. No persistence or provider calls occur.
+        Use the existing temporal parser only for supported day/year intervals;
+        relative, unknown and unsupported point times remain rejections.
+        """
         # The vendored progress tracker writes presentation noise to stdout.
         # Capture only that display stream; exceptions still propagate.
         with redirect_stdout(StringIO()):
@@ -279,6 +305,21 @@ class SemanticaPatternWorker:
         candidates: list[EventCandidate] = []
         rejections: list[ExtractionRejection] = []
         for event in raw_events:
+            support = EventSourceSupport(
+                raw_time=event.time,
+                trigger_start=event.start_char,
+                trigger_end=event.end_char,
+                trigger_text=event.text,
+                source=_provenance(
+                    record,
+                    version=self.extractor_version,
+                    config_hash=self.config_sha256,
+                    method="pattern",
+                    span_start=0,
+                    span_end=len(record.content),
+                    evidence_quote=record.content,
+                ),
+            )
             occurred_at, valid_from, valid_to, temporal_confidence = _time_window(event.time)
             if occurred_at is None and valid_from is None:
                 rejections.append(
@@ -287,6 +328,7 @@ class SemanticaPatternWorker:
                         stage="event",
                         reason="unresolved_event_time",
                         detail=f"{event.event_type}:{event.text}",
+                        source_support=support,
                     )
                 )
                 continue
@@ -311,6 +353,7 @@ class SemanticaPatternWorker:
                     temporal_confidence=temporal_confidence,
                     confidence=event.confidence,
                     content_sha256=digest,
+                    source_support=support,
                     provenance=_provenance(
                         record,
                         version=self.extractor_version,

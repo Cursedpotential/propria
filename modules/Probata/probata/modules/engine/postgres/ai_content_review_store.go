@@ -600,6 +600,23 @@ func (s *EntityExtractionStore) DecideAICandidate(ctx context.Context, pin servi
 // Outputs: stable append-only decision ID. Effects: review ledger insert and current receipt update; original candidate is unchanged.
 // Choose for human discovery corrections in the existing owner-review path.
 func (s *EntityExtractionStore) DecideAICandidateWithCorrection(ctx context.Context, pin service.AISourcePin, candidateID, expectedContentSHA256, decision string, actor entities.Actor, digest string, at time.Time, correction *service.AIAvailabilityCorrection) (string, error) {
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	id, err := s.decideAICandidateTx(ctx, tx, pin, candidateID, expectedContentSHA256, decision, actor, digest, at, correction)
+	if err != nil {
+		return "", err
+	}
+	return id, tx.Commit(ctx)
+}
+
+// decideAICandidateTx shares the current decision writer with an enclosing package revision transaction.
+// Inputs: caller-owned transaction and exact source/hash/actor decision pins. Output: stable decision ID.
+// Effects: existing analysis ledger and working receipt updates; caller commits or rolls back.
+// Choose for atomic package corrections; standalone decisions use DecideAICandidateWithCorrection.
+func (s *EntityExtractionStore) decideAICandidateTx(ctx context.Context, tx pgx.Tx, pin service.AISourcePin, candidateID, expectedContentSHA256, decision string, actor entities.Actor, digest string, at time.Time, correction *service.AIAvailabilityCorrection) (string, error) {
 	if err := correction.Validate(); err != nil {
 		return "", service.ErrInvalid{Err: err}
 	}
@@ -614,11 +631,6 @@ func (s *EntityExtractionStore) DecideAICandidateWithCorrection(ctx context.Cont
 	if actor.SubjectUID == "" || actor.Username == "" || len(digest) != 64 || len(expectedContentSHA256) != 64 {
 		return "", service.ErrInvalid{Err: errors.New("actor, request digest and expected content digest are required")}
 	}
-	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	decisionID := flow.DeterministicID("ai_review_decision", candidateID, digest)
 
 	for _, table := range []string{"working.candidate_entity", "working.candidate_event", "working.candidate_fact"} {
@@ -681,7 +693,7 @@ WHERE id=$1::uuid AND source_raw_table='context.source_version' AND source_raw_i
 			if err != nil || storedRationale != string(rationale) || storedTarget != table || storedDecision != aiLedgerDecision(decision) || storedReviewer != actor.Username {
 				return "", entities.ErrConflict
 			}
-			return decisionID, tx.Commit(ctx)
+			return decisionID, nil
 		}
 		if err := validateAIAvailabilityRevision(current, priorDecision, priorReceipt, correction); err != nil {
 			return "", err
@@ -706,7 +718,7 @@ WHERE id=$1::uuid AND source_raw_id=$2`, candidateID, sourceVersionID, decision,
 		if err != nil {
 			return "", err
 		}
-		return decisionID, tx.Commit(ctx)
+		return decisionID, nil
 	}
 	return "", service.ErrNotFound
 }

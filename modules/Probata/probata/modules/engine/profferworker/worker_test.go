@@ -65,12 +65,14 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: reuse an existing verified AI generation after a content-stage failure.
 	// +1: operator-started source-pinned atomic tool action.
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
-	if recorder.workflowCount != 19 {
-		t.Fatalf("workflow registration count = %d, want 19", recorder.workflowCount)
+	// +1: the already registered document-context resume workflow; native extraction remains disabled here.
+	if recorder.workflowCount != 20 {
+		t.Fatalf("workflow registration count = %d, want 20", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
 		proffer.PreviewAdmissionRepairWorkflowName,
+		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
 		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,

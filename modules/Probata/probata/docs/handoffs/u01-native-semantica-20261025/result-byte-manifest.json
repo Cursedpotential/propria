@@ -1,0 +1,204 @@
+[
+  {
+    "file": "actual-sql-native-result-1.json",
+    "original_ref": "file:///home/kasm-user/wb-u01-collections-20261024/native-fixtures/81f7a97d-f187-4916-9cfd-2c38ab1910d8/semantica-results/retained_extraction/be9ed2c3abfc42fd7f7a93dd43c514df8936c8cfed5a70628e3c5d4b9001fcda.json",
+    "sha256": "49fbbdac6c4dfd9025a9ca81434c6b1aef3145e992e134ba1011bf8e5355a90a",
+    "bytes": 11369,
+    "authority_scope": "Actual PostgreSQL-issued units and original registration; synthetic workflow progress/catalog placement and exports.",
+    "coverage": {
+      "counts": {
+        "attempted": 1,
+        "failed": 0,
+        "processed": 1,
+        "rejected": 0,
+        "rejected_records": 0,
+        "selected": 1,
+        "unsupported": 0
+      },
+      "outcomes": [
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 0,
+          "shown_codepoints": 10,
+          "status": "processed",
+          "total_codepoints": 10,
+          "unit_id": "016ada71-1cf0-49a9-8a6c-bd88d6b4c1fb"
+        }
+      ]
+    },
+    "families": {
+      "entities": 1,
+      "facts": 0,
+      "events": 0,
+      "rejections": 0,
+      "failures": 0
+    },
+    "result_version": "49fbbdac6c4dfd9025a9ca81434c6b1aef3145e992e134ba1011bf8e5355a90a"
+  },
+  {
+    "file": "actual-sql-native-result-2.json",
+    "original_ref": "file:///home/kasm-user/wb-u01-collections-20261024/native-fixtures/81f7a97d-f187-4916-9cfd-2c38ab1910d8/semantica-results/retained_extraction/d11baf6d5cb243a79e8e8e2db74d41e80075c504e505c8c9a314e4181b848014.json",
+    "sha256": "7859d77ddf3d228652f24db144f93780188cf6ad7455f8abaf8b485071cefad6",
+    "bytes": 11409,
+    "authority_scope": "Actual PostgreSQL-issued units and original registration; synthetic workflow progress/catalog placement and exports.",
+    "coverage": {
+      "counts": {
+        "attempted": 1,
+        "failed": 0,
+        "processed": 1,
+        "rejected": 0,
+        "rejected_records": 0,
+        "selected": 1,
+        "unsupported": 0
+      },
+      "outcomes": [
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 0,
+          "shown_codepoints": 42,
+          "status": "processed",
+          "total_codepoints": 42,
+          "unit_id": "64c34e66-e316-4aa0-b1a3-cc2c6c4e1528"
+        }
+      ]
+    },
+    "families": {
+      "entities": 1,
+      "facts": 0,
+      "events": 0,
+      "rejections": 0,
+      "failures": 0
+    },
+    "result_version": "7859d77ddf3d228652f24db144f93780188cf6ad7455f8abaf8b485071cefad6"
+  },
+  {
+    "file": "actual-python-full-result.json",
+    "original_ref": "file:///home/kasm-user/wb-u01-collections-20261024/result-fixtures/native-semantica-f8b6f115293d47d4bf99239aa547f36a/results/retained_extraction/06f3595342f8f2b629a7069a4ec2c296c3fdeb81ef33caf73931c839b30833fb.json",
+    "sha256": "cfa92f284ea7285d6576bd4c0ec1c0c3667d730b200673a726d959500a4a514b",
+    "bytes": 73593,
+    "authority_scope": "Explicit fixture authority UUIDs; actual native decode/compose/publish/reopen and Semantica worker. SQL issuance is separately exercised above.",
+    "coverage": {
+      "counts": {
+        "attempted": 3,
+        "failed": 0,
+        "processed": 3,
+        "rejected": 3,
+        "rejected_records": 2,
+        "selected": 4,
+        "unsupported": 1
+      },
+      "outcomes": [
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 2,
+          "shown_codepoints": 471,
+          "status": "processed",
+          "total_codepoints": 471,
+          "unit_id": "2bfa826c-c4c2-417d-b3b1-6496be8465b3"
+        },
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 1,
+          "shown_codepoints": 69,
+          "status": "processed",
+          "total_codepoints": 69,
+          "unit_id": "abad7f6f-9ef7-46ad-bacd-e603b7fcd8d4"
+        },
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 0,
+          "shown_codepoints": 0,
+          "status": "processed",
+          "total_codepoints": 0,
+          "unit_id": "ba1e3bdf-705b-44ef-a308-c240be9db920"
+        },
+        {
+          "attempted": false,
+          "code": "requires_typed_content_adapter",
+          "rejected": 0,
+          "shown_codepoints": 0,
+          "status": "unsupported",
+          "total_codepoints": null,
+          "unit_id": "97e76e52-a5e4-4455-9ed1-e93395b8710d"
+        }
+      ]
+    },
+    "families": {
+      "entities": 38,
+      "facts": 4,
+      "events": 1,
+      "rejections": 3,
+      "failures": 0
+    },
+    "result_version": "cfa92f284ea7285d6576bd4c0ec1c0c3667d730b200673a726d959500a4a514b"
+  },
+  {
+    "file": "actual-python-partial-result.json",
+    "original_ref": "file:///home/kasm-user/wb-u01-collections-20261024/result-fixtures/native-semantica-0699fd1b28d84b21a682d64e92058ad6/results/retained_extraction/10663308fc55389256f6e47c40560094f854bbfe7f777265d9c52c834816b94e.json",
+    "sha256": "38a4691024829e9eed03ea48e488e61f24d314cb2ef9790ab81fa990c4f8d407",
+    "bytes": 36495,
+    "authority_scope": "Explicit fixture authority UUIDs; actual native decode/compose/publish/reopen and Semantica worker. SQL issuance is separately exercised above.",
+    "coverage": {
+      "counts": {
+        "attempted": 3,
+        "failed": 1,
+        "processed": 2,
+        "rejected": 1,
+        "rejected_records": 1,
+        "selected": 4,
+        "unsupported": 1
+      },
+      "outcomes": [
+        {
+          "attempted": true,
+          "code": "semantica_record_extraction_failed",
+          "rejected": 0,
+          "shown_codepoints": 471,
+          "status": "failed",
+          "total_codepoints": 471,
+          "unit_id": "e4d8d3d0-aab5-4dae-9f5b-4a409c852ebb"
+        },
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 1,
+          "shown_codepoints": 69,
+          "status": "processed",
+          "total_codepoints": 69,
+          "unit_id": "1fbaf003-1e2b-4c1e-9aa2-1db6bc4e2580"
+        },
+        {
+          "attempted": true,
+          "code": "",
+          "rejected": 0,
+          "shown_codepoints": 0,
+          "status": "processed",
+          "total_codepoints": 0,
+          "unit_id": "654167c3-20cc-4920-8da0-9a512a0ee2fb"
+        },
+        {
+          "attempted": false,
+          "code": "requires_typed_content_adapter",
+          "rejected": 0,
+          "shown_codepoints": 0,
+          "status": "unsupported",
+          "total_codepoints": null,
+          "unit_id": "4d4b1053-f520-4e66-bf03-8c3f410b534b"
+        }
+      ]
+    },
+    "families": {
+      "entities": 4,
+      "facts": 2,
+      "events": 1,
+      "rejections": 1,
+      "failures": 1
+    },
+    "result_version": "38a4691024829e9eed03ea48e488e61f24d314cb2ef9790ab81fa990c4f8d407"
+  }
+]

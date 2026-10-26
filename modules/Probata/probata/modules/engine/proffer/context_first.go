@@ -30,6 +30,14 @@ const (
 // Inputs: registration and bounded Activity receipts. Outputs: reference-only status.
 // Effects: none; choose for context-first imports, not legacy custody results.
 type ContextSummary struct {
+	SourceRef                 string                       `json:"source_ref,omitempty"`
+	Title                     string                       `json:"title,omitempty"`
+	Attribution               string                       `json:"attribution,omitempty"`
+	SourceWorkflowID          string                       `json:"source_workflow_id,omitempty"`
+	PipelineRecipe            string                       `json:"pipeline_recipe,omitempty"`
+	GenerationRef             string                       `json:"generation_ref,omitempty"`
+	ScanTagRef                string                       `json:"scan_tag_ref,omitempty"`
+	SplitRef                  string                       `json:"split_ref,omitempty"`
 	RetainedRef               string                       `json:"retained_ref,omitempty"`
 	BodyRef                   string                       `json:"body_ref,omitempty"`
 	ChunkerID                 string                       `json:"chunker_id,omitempty"`

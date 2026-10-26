@@ -1,0 +1,32 @@
+[
+  {
+    "file": "go-tests.txt",
+    "sha256": "3c3ebae893772d00e02fe45679d23c73ca0171da3cfcfa23a18a7ede4e05b141",
+    "bytes": 22840
+  },
+  {
+    "file": "python-tests.txt",
+    "sha256": "3c36970d795f241f5bf2c45b20812f7f850af3621cf5e9292f66cf4f48d5a4a4",
+    "bytes": 530
+  },
+  {
+    "file": "baseline-tests.txt",
+    "sha256": "edce3c0f142d19cbc93751be25cda59d650d3247dbfaabedc57be6308b65b817",
+    "bytes": 228
+  },
+  {
+    "file": "initial-tests.txt",
+    "sha256": "9f0bc13635dc266b5a104361de325c4045669f49fc2f19ede27c4848d472a9c1",
+    "bytes": 13389
+  },
+  {
+    "file": "before-baseline-fix-tests.txt",
+    "sha256": "0b9afa40f9444883afb183e75e128cb4ba2566e0f24723530feb6f06e4a26a71",
+    "bytes": 13389
+  },
+  {
+    "file": "before-raw-git-tests.txt",
+    "sha256": "8a8a39b85a5614f7268dc8e0630d7ad61eacc1a6681749f72b884a7d979b3616",
+    "bytes": 13288
+  }
+]

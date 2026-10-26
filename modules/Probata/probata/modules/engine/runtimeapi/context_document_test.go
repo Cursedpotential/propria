@@ -33,7 +33,7 @@ func TestDocumentHTTPReadbackIsActorBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	ref := (&url.URL{Scheme: "file", Path: path}).String()
-	progress := proffer.ContextProgress{ContextSummary: proffer.ContextSummary{ActorSubjectUID: "owner", RetainedRef: "retained", DecodedRef: "decoded", BodyRef: ref, SourceVersionRef: "version", SearchStatus: "not_searchable"}}
+	progress := proffer.ContextProgress{ContextSummary: proffer.ContextSummary{ActorSubjectUID: "owner", RetainedRef: "retained", DecodedRef: "decoded", BodyRef: ref, SourceVersionRef: "version", SearchStatus: "not_searchable", SourceRef: "b2://fixture/story.md", Title: "My account", Attribution: "owner_account", SourceWorkflowID: "context-source:original", RunID: "actual-run"}}
 	for _, actor := range []string{"owner", "another"} {
 		h := &ContextSourceHTTPHandler{workflows: documentStatusFixture{progress}}
 		r := httptest.NewRequest(http.MethodGet, "/reference-import/context/workflows/context-source:fixture/document", nil)
@@ -54,6 +54,9 @@ func TestDocumentHTTPReadbackIsActorBound(t *testing.T) {
 		}
 		if w.Code != http.StatusOK || body["text"] != text || body["source_version_ref"] != "version" {
 			t.Fatalf("lost full text: %d %v", w.Code, body)
+		}
+		if body["title"] != progress.Title || body["attribution"] != progress.Attribution || body["source_ref"] != progress.SourceRef || body["source_workflow_id"] != progress.SourceWorkflowID || body["run_id"] != progress.RunID {
+			t.Fatalf("cold read lost typed original metadata: %v", body)
 		}
 	}
 	outside := filepath.Join(t.TempDir(), "outside.txt")

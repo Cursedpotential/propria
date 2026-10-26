@@ -1,0 +1,188 @@
+{
+  "source_commit": "8261d8de50f69a43b89db2b02ec1e057dfb29e83",
+  "runtime_files": 4371,
+  "raw_git_blobs_checked": 4371,
+  "mismatches": [],
+  "base_manifest": "../u01-collection-authority-20261025/source-verification.json",
+  "base_manifest_sha256": "dcbcbb7fd746f5f93f7e594faf1b91940c032f79a2a3fff84fd6415a21935c56",
+  "source_delta": [
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_context_package_catalog_api.sql",
+      "sha256": "13f07dfc6829a149f6c5c5d8b14c825dc0a66563b8321f8940d865b139b67168",
+      "bytes": 17379,
+      "git_blob": "4f4fde672130bab116ba77c5091aa036c7de3db0"
+    },
+    {
+      "path": "modules/Consignatio/casebible/tools/ai_workproduct_source_occurrence_api.sql",
+      "sha256": "5a7567497b9168299dd6a7e1603e747d3bcb01f44736c3eb79697864336a0850",
+      "bytes": 15020,
+      "git_blob": "4471789a704d2f59e59f9039dfe37c017ca2d28f"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/activity.go",
+      "sha256": "b8b880bcfef59a44a745269d6cd7c370009baeb17e52706b84fdee99fb918396",
+      "bytes": 2838,
+      "git_blob": "39f36e808149e03d2b7afcde09d2f64342e8b2f4"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/contracts.go",
+      "sha256": "b4f4a4261fde4e83dd29b479bd9ac6eff8d2eaebb6f47ba08c2d09f57ff50ce4",
+      "bytes": 10409,
+      "git_blob": "5e9bb4da679a22f7f12ff185e12e588ff1572dc9"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/nativereview/inspector.go",
+      "sha256": "85c94e03ddff0dc970bc34cf573dea9319359198a1e808993243c20f427b3a30",
+      "bytes": 2572,
+      "git_blob": "c9b473d80e3fc70ff3ff4a50d0ace8e2cd630ecf"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review.sql",
+      "sha256": "fae8e467b61b9db4f8798b3cf8de085c23389ea419ed01153015e5a58615dabe",
+      "bytes": 4072,
+      "git_blob": "9c426053ea2cf2ca240ee30c10eb7cbe878b8259"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_authority.go",
+      "sha256": "7f66db7cb0406db0c9e772f95589a16b9257b958ad8e9bb97636312f9ae2ef96",
+      "bytes": 10372,
+      "git_blob": "77c9f194efa23af676415cb532db3c8c5fd7289a"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+      "sha256": "5a688a51ae88d755194d53e31989eed343f05456194bfe93284f51714526ce73",
+      "bytes": 16410,
+      "git_blob": "d3854f1fd92a193714cb48862e26ea9b5851c9d9"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/native_review_store.go",
+      "sha256": "f04ac13a5d73945f280cf4dca0492fb1d126ae1c7974e20dfcb96c9b719a44c1",
+      "bytes": 7847,
+      "git_blob": "5f356fc3032a43275bfd29f4390fc5a74a518bae"
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/native_review.py",
+      "sha256": "5a8d8c727bdf8e910cce78471e54bb2f5e71a083a55fb65f2ddf377dfb32c723",
+      "bytes": 8037,
+      "git_blob": "3db142e20108f8109de9c1c458ab3f8c76afd98b"
+    },
+    {
+      "path": "modules/Probata/probata/tests/native_review_fixture.py",
+      "sha256": "355e3e2153fb8aa7156dc7e35063bc475559f3ee05366ff74f2623d0c4f71e1f",
+      "bytes": 2983,
+      "git_blob": "24461bb6b80b82a63be49fa6f6f6f4e2c5e685f3"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_native_review.py",
+      "sha256": "92eab0be6acf0afc9e003d7fe7ff0abff14e5eb144d23d611ab52de48ae234d7",
+      "bytes": 6130,
+      "git_blob": "f4bc91d8c658a471b4d4a726ffdad5885bea28ee"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_portable_master_profiles.py",
+      "sha256": "f0087930fc2f1bcf3a96a1f30501f7adfc6e73ce9f732590ff39b8d950570f62",
+      "bytes": 20403,
+      "git_blob": "3f7caf0a7c46e1524cc5cad16dd5602b214ecfd1"
+    },
+    {
+      "path": "modules/Probata/probata/tests/test_retained_producer_association.py",
+      "sha256": "63acaea57161226d05bc5dc597a47f7d1bd209664f8c8e8464fdd19f46a942b2",
+      "bytes": 6104,
+      "git_blob": "9b04e591e5e150352a52c3f7abbb8d8cf9b2243e"
+    }
+  ],
+  "go": "go version go1.27.1 linux/amd64",
+  "python_tests_passed": 9,
+  "go_race_integration": "TestNativeReviewIsolated passed",
+  "fixture_database": "u01_native_1792914629466089726",
+  "runner": "/home/kasm-user/wb-u01-collections-20261024",
+  "archives": [
+    {
+      "name": "source.tar",
+      "sha256": "c11504bc72ceaa3fedb2f36b5a16990aebb7794f3fdad7be0d8fbbb9a26448c8",
+      "files": [
+        {
+          "path": "modules/Probata/probata/modules/engine/nativereview/activity.go",
+          "sha256": "b8b880bcfef59a44a745269d6cd7c370009baeb17e52706b84fdee99fb918396",
+          "bytes": 2838
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/nativereview/contracts.go",
+          "sha256": "b4f4a4261fde4e83dd29b479bd9ac6eff8d2eaebb6f47ba08c2d09f57ff50ce4",
+          "bytes": 10409
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/nativereview/inspector.go",
+          "sha256": "85c94e03ddff0dc970bc34cf573dea9319359198a1e808993243c20f427b3a30",
+          "bytes": 2572
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/postgres/native_review.sql",
+          "sha256": "fae8e467b61b9db4f8798b3cf8de085c23389ea419ed01153015e5a58615dabe",
+          "bytes": 4072
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/postgres/native_review_authority.go",
+          "sha256": "7f66db7cb0406db0c9e772f95589a16b9257b958ad8e9bb97636312f9ae2ef96",
+          "bytes": 10372
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/postgres/native_review_integration_test.go",
+          "sha256": "5a688a51ae88d755194d53e31989eed343f05456194bfe93284f51714526ce73",
+          "bytes": 16410
+        },
+        {
+          "path": "modules/Probata/probata/modules/engine/postgres/native_review_store.go",
+          "sha256": "f04ac13a5d73945f280cf4dca0492fb1d126ae1c7974e20dfcb96c9b719a44c1",
+          "bytes": 7847
+        },
+        {
+          "path": "modules/Probata/probata/server/analysis/native_review.py",
+          "sha256": "5a8d8c727bdf8e910cce78471e54bb2f5e71a083a55fb65f2ddf377dfb32c723",
+          "bytes": 8037
+        },
+        {
+          "path": "modules/Probata/probata/tests/native_review_fixture.py",
+          "sha256": "355e3e2153fb8aa7156dc7e35063bc475559f3ee05366ff74f2623d0c4f71e1f",
+          "bytes": 2983
+        },
+        {
+          "path": "modules/Probata/probata/tests/test_native_review.py",
+          "sha256": "92eab0be6acf0afc9e003d7fe7ff0abff14e5eb144d23d611ab52de48ae234d7",
+          "bytes": 6130
+        },
+        {
+          "path": "modules/Consignatio/casebible/tools/ai_context_package_catalog_api.sql",
+          "sha256": "13f07dfc6829a149f6c5c5d8b14c825dc0a66563b8321f8940d865b139b67168",
+          "bytes": 17379
+        },
+        {
+          "path": "modules/Consignatio/casebible/tools/ai_workproduct_source_occurrence_api.sql",
+          "sha256": "5a7567497b9168299dd6a7e1603e747d3bcb01f44736c3eb79697864336a0850",
+          "bytes": 15020
+        }
+      ]
+    },
+    {
+      "name": "test-helper-alignment.tar",
+      "sha256": "fb2bc68ab8bdd5dc09f0f64f8180c6642ac44848de5294b9265387e433b19e94",
+      "files": [
+        {
+          "path": "modules/Probata/probata/tests/test_portable_master_profiles.py",
+          "sha256": "f0087930fc2f1bcf3a96a1f30501f7adfc6e73ce9f732590ff39b8d950570f62",
+          "bytes": 20403
+        }
+      ]
+    }
+  ],
+  "controlled_fixtures": [
+    "workflow Status reader; no live Temporal server",
+    "minimal raw_duck table fixture with actual unchanged catalog SQL functions",
+    "synthetic B2 placement metadata; no remote objects fetched"
+  ],
+  "production_ddl_applied": false,
+  "shared_dispatch_changed": false,
+  "deployed": false,
+  "exact_artifact_authority": false,
+  "docstore_related_updates": "403 Forbidden on governed call"
+}

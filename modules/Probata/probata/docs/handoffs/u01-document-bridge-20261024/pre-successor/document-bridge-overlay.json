@@ -1,0 +1,45 @@
+{
+  "go_directories": [],
+  "files": [
+    {
+      "owner": "U01",
+      "path": "modules/Probata/probata/modules/engine/proffer/context_document_python_test.go",
+      "sha256": "e160e0f7a3dc8a2f5e5e59a10994f28efd066d8741964953e2ddadaa42f6820e"
+    },
+    {
+      "owner": "U01",
+      "path": "modules/Probata/probata/server/temporal/document_context_activities.py",
+      "sha256": "79a050e93e043a78663e2ea1c353d94bde45ffbd9894342ae76cea047ad87ae8"
+    },
+    {
+      "owner": "U01",
+      "path": "modules/Probata/probata/tests/test_document_context_activities.py",
+      "sha256": "42e787ede7e324379c720389767d925c67910980f76c3ad066eef4078a29c8e2"
+    },
+    {
+      "owner": "U01",
+      "path": "modules/Probata/probata/server/analysis/ai_context_segments.py",
+      "sha256": "cb0010bab37eda0f4945f3c00ea715b11d2c70fc6c959084885df79ac873a3cc"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context.py",
+      "sha256": "13e0427256ec346532fba57cd7c2304fb0179080ecfec803598f245f6eaf3f4b"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context_journal.py",
+      "sha256": "624c5c18a81f5766713e16c041099bbf951216bb44c218a1a2967fe29ee76c23"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context_segments.py",
+      "sha256": "b0ca4e8677e7043dc860b017dacaf57309aaaeb8d69dd70e3bc9f87c787bcd20"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/scripts/document_v2_fixture.py",
+      "sha256": "e62988ca90d8ac457c87f7bf4e562b4508ec16e5af74de089bc9345786726d8a"
+    }
+  ]
+}
