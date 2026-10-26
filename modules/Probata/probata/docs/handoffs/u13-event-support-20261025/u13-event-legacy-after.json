@@ -1,0 +1,181 @@
+{
+  "batch_id": "semantica-phase1-fixture-v1",
+  "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+  "entities": [
+    {
+      "confidence": 0.7,
+      "content_sha256": "2f20cdcef64d2632329d36364f6483524f6f779ef90d6a19738ba1bfc42681b5",
+      "entity_type": "organization",
+      "key": "entity:2f20cdcef64d2632329d36364f6483524f6f779ef90d6a19738ba1bfc42681b5",
+      "name": "Apple Inc.",
+      "normalized_name": "apple inc.",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Apple Inc.",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "5a9d5c865275c498a46390703987346eda2cc831916dfddfeb2bf126d46a2ef7",
+        "source_provenance_ref": "fixture://semantica-phase1/record-1",
+        "source_raw_id": "fixture-record-1",
+        "source_raw_table": "working.normalized_record",
+        "span_end": 10,
+        "span_start": 0
+      }
+    },
+    {
+      "confidence": 0.7,
+      "content_sha256": "fe6474cf975ec60e257e16b33b7a134b425158767dba85ca4efe75a6ca497e54",
+      "entity_type": "person",
+      "key": "entity:fe6474cf975ec60e257e16b33b7a134b425158767dba85ca4efe75a6ca497e54",
+      "name": "Steve Jobs",
+      "normalized_name": "steve jobs",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Steve Jobs",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "5a9d5c865275c498a46390703987346eda2cc831916dfddfeb2bf126d46a2ef7",
+        "source_provenance_ref": "fixture://semantica-phase1/record-1",
+        "source_raw_id": "fixture-record-1",
+        "source_raw_table": "working.normalized_record",
+        "span_end": 36,
+        "span_start": 26
+      }
+    },
+    {
+      "confidence": 0.7,
+      "content_sha256": "b935f470d9a14ded4496cfc53bd27d7dd94b3645a54d9b09fa36925dfc380b00",
+      "entity_type": "organization",
+      "key": "entity:b935f470d9a14ded4496cfc53bd27d7dd94b3645a54d9b09fa36925dfc380b00",
+      "name": "Acme Corp",
+      "normalized_name": "acme corp",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Acme Corp",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "7a774244b2b01ff0ecc7e2a8202353dd5312a9ca5a8a8ab47af97cadd72138cf",
+        "source_provenance_ref": "fixture://semantica-phase1/record-2",
+        "source_raw_id": "fixture-record-2",
+        "source_raw_table": "working.normalized_record",
+        "span_end": 9,
+        "span_start": 0
+      }
+    },
+    {
+      "confidence": 0.7,
+      "content_sha256": "3d4d46a8294daa67814612247ce29a9795e01ae2f06ba24574e32f83e9c40f22",
+      "entity_type": "organization",
+      "key": "entity:3d4d46a8294daa67814612247ce29a9795e01ae2f06ba24574e32f83e9c40f22",
+      "name": "Apple Inc.",
+      "normalized_name": "apple inc.",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Apple Inc.",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "7a774244b2b01ff0ecc7e2a8202353dd5312a9ca5a8a8ab47af97cadd72138cf",
+        "source_provenance_ref": "fixture://semantica-phase1/record-2",
+        "source_raw_id": "fixture-record-2",
+        "source_raw_table": "working.normalized_record",
+        "span_end": 36,
+        "span_start": 26
+      }
+    }
+  ],
+  "events": [
+    {
+      "confidence": 0.7,
+      "content_sha256": "867829af22d9776f18dae6d1f6fac8200fcecb0e56d8d5d0c025f264f8ca48c9",
+      "event_type": "acquisition",
+      "key": "event:867829af22d9776f18dae6d1f6fac8200fcecb0e56d8d5d0c025f264f8ca48c9",
+      "occurred_at": null,
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Acme Corp was acquired by Apple Inc. in 2024.",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "7a774244b2b01ff0ecc7e2a8202353dd5312a9ca5a8a8ab47af97cadd72138cf",
+        "source_provenance_ref": "fixture://semantica-phase1/record-2",
+        "source_raw_id": "fixture-record-2",
+        "source_raw_table": "working.normalized_record",
+        "span_end": 22,
+        "span_start": 14
+      },
+      "summary": "Acme Corp was acquired by Apple Inc. in 2024.",
+      "temporal_confidence": 0.5,
+      "valid_from": "2024-01-01T00:00:00Z",
+      "valid_to": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "extractor": "semantica",
+  "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+  "facts": [
+    {
+      "confidence": 0.7,
+      "content_sha256": "25d3937d69f2bd09fa9eb78a6f5adbc95d6256d7eac412458d26c9ed6a9278fa",
+      "key": "fact:25d3937d69f2bd09fa9eb78a6f5adbc95d6256d7eac412458d26c9ed6a9278fa",
+      "object_key": "entity:fe6474cf975ec60e257e16b33b7a134b425158767dba85ca4efe75a6ca497e54",
+      "predicate": "founded_by",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Apple Inc. was founded by Steve Jobs in 1976.",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "5a9d5c865275c498a46390703987346eda2cc831916dfddfeb2bf126d46a2ef7",
+        "source_provenance_ref": "fixture://semantica-phase1/record-1",
+        "source_raw_id": "fixture-record-1",
+        "source_raw_table": "working.normalized_record",
+        "span_end": null,
+        "span_start": null
+      },
+      "statement": "Apple Inc. founded_by Steve Jobs",
+      "subject_key": "entity:2f20cdcef64d2632329d36364f6483524f6f779ef90d6a19738ba1bfc42681b5"
+    },
+    {
+      "confidence": 0.7,
+      "content_sha256": "9e973211d51723caf5303dbc93bfd0bc232743f61900dba387b99ea1bfb22ff0",
+      "key": "fact:9e973211d51723caf5303dbc93bfd0bc232743f61900dba387b99ea1bfb22ff0",
+      "object_key": "entity:3d4d46a8294daa67814612247ce29a9795e01ae2f06ba24574e32f83e9c40f22",
+      "predicate": "acquired_by",
+      "provenance": {
+        "config_sha256": "5d614b5121c2f0720e5e2ace2925f8a228986bc3ff9323795e8da52b8013d70f",
+        "evidence_quote": "Acme Corp was acquired by Apple Inc. in 2024.",
+        "extractor": "semantica",
+        "extractor_version": "vendored-0.3.0-alpha+1a0cd8577673864f",
+        "method": "pattern",
+        "source_content_sha256": "7a774244b2b01ff0ecc7e2a8202353dd5312a9ca5a8a8ab47af97cadd72138cf",
+        "source_provenance_ref": "fixture://semantica-phase1/record-2",
+        "source_raw_id": "fixture-record-2",
+        "source_raw_table": "working.normalized_record",
+        "span_end": null,
+        "span_start": null
+      },
+      "statement": "Acme Corp acquired_by Apple Inc.",
+      "subject_key": "entity:b935f470d9a14ded4496cfc53bd27d7dd94b3645a54d9b09fa36925dfc380b00"
+    }
+  ],
+  "failures": [],
+  "matter_id": "primary",
+  "rejections": [
+    {
+      "detail": "DATE:1976",
+      "reason": "non_identity_entity",
+      "source_raw_id": "fixture-record-1",
+      "stage": "entity"
+    },
+    {
+      "detail": "DATE:2024",
+      "reason": "non_identity_entity",
+      "source_raw_id": "fixture-record-2",
+      "stage": "entity"
+    }
+  ],
+  "source_count": 2
+}

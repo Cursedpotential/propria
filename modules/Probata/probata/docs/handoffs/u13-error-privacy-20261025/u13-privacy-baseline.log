@@ -1,0 +1,198 @@
+Downloading pydantic-core (2.0MiB)
+ Downloaded pydantic-core
+Installed 20 packages in 33ms
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_________ test_source_never_enters_worker_or_adapter_error[validation] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75b1cc45adb0>
+capsys = <_pytest.capture.CaptureFixture object at 0x75b1cc4f5370>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x75b1cc4f1a60>
+mode = 'validation'
+
+    @pytest.mark.parametrize("mode", ("validation", "upstream", "unformattable"))
+    def test_source_never_enters_worker_or_adapter_error(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        caplog: pytest.LogCaptureFixture,
+        mode: str,
+    ) -> None:
+        bad = _record("failed-id", f"{SENTINEL} Acme Corp acquired Apple Inc. in 2024.")
+        good = _record("successful-id", f"😀 Acme Corp acquired Apple Inc. in 2023. {SENTINEL}")
+        worker = SemanticaPatternWorker()
+        expected = worker.extract(_batch(good))
+        original = SemanticaPatternWorker._events
+    
+        class UnformattableError(Exception):
+            def __str__(self) -> str:
+                raise AssertionError("exception text must never be inspected")
+    
+        def fail(self: SemanticaPatternWorker, record: ExtractionRecord):
+            result = original(self, record)
+            if record.source_raw_id != bad.source_raw_id:
+                return result
+            if mode == "upstream":
+                raise RuntimeError(f"upstream leaked input_value={record.content}")
+            if mode == "unformattable":
+                raise UnformattableError(record.content)
+            support = result[0][0].source_support.model_dump()
+            support["raw_time"] = "absent raw time"
+            EventSourceSupport.model_validate(support)
+            raise AssertionError("invalid support unexpectedly passed")
+    
+        monkeypatch.setattr(SemanticaPatternWorker, "_events", fail)
+        partial = worker.extract(_batch(bad, good))
+        assert len(partial.failures) == 1 and partial.source_count == 2
+>       assert partial.failures[0].error == "semantica_record_extraction_failed"
+E       AssertionError: assert '1 validation...v/value_error' == 'semantica_re...action_failed'
+E         
+E         - semantica_record_extraction_failed
+E         + 1 validation error for EventSourceSupport
+E         +   Value error, event raw time is not literal source text [type=value_error, input_value={'raw_time': 'absent raw ...d Apple Inc. in 2024.'}}, input_type=dict]
+E         +     For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+tests/test_semantica_failure_privacy.py:67: AssertionError
+__________ test_source_never_enters_worker_or_adapter_error[upstream] __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75b1cc3b8d40>
+capsys = <_pytest.capture.CaptureFixture object at 0x75b1cc3bac30>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x75b1cc3b9190>
+mode = 'upstream'
+
+    @pytest.mark.parametrize("mode", ("validation", "upstream", "unformattable"))
+    def test_source_never_enters_worker_or_adapter_error(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        caplog: pytest.LogCaptureFixture,
+        mode: str,
+    ) -> None:
+        bad = _record("failed-id", f"{SENTINEL} Acme Corp acquired Apple Inc. in 2024.")
+        good = _record("successful-id", f"😀 Acme Corp acquired Apple Inc. in 2023. {SENTINEL}")
+        worker = SemanticaPatternWorker()
+        expected = worker.extract(_batch(good))
+        original = SemanticaPatternWorker._events
+    
+        class UnformattableError(Exception):
+            def __str__(self) -> str:
+                raise AssertionError("exception text must never be inspected")
+    
+        def fail(self: SemanticaPatternWorker, record: ExtractionRecord):
+            result = original(self, record)
+            if record.source_raw_id != bad.source_raw_id:
+                return result
+            if mode == "upstream":
+                raise RuntimeError(f"upstream leaked input_value={record.content}")
+            if mode == "unformattable":
+                raise UnformattableError(record.content)
+            support = result[0][0].source_support.model_dump()
+            support["raw_time"] = "absent raw time"
+            EventSourceSupport.model_validate(support)
+            raise AssertionError("invalid support unexpectedly passed")
+    
+        monkeypatch.setattr(SemanticaPatternWorker, "_events", fail)
+        partial = worker.extract(_batch(bad, good))
+        assert len(partial.failures) == 1 and partial.source_count == 2
+>       assert partial.failures[0].error == "semantica_record_extraction_failed"
+E       AssertionError: assert 'upstream lea...Inc. in 2024.' == 'semantica_re...action_failed'
+E         
+E         - semantica_record_extraction_failed
+E         + upstream leaked input_value=SECRET42_UNMISTAKABLE_SOURCE_93b8 Acme Corp acquired Apple Inc. in 2024.
+
+tests/test_semantica_failure_privacy.py:67: AssertionError
+_______ test_source_never_enters_worker_or_adapter_error[unformattable] ________
+
+self = <server.analysis.semantica_worker.SemanticaPatternWorker object at 0x75b1cc3b6000>
+record = ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='failed-id', content='SECRET42_UNMISTAKAB...ce69412f5fab8c86b5662e5acd2f7da405ede65093659', provenance_ref='fixture://failure-privacy/failed-id', occurred_at=None)
+
+    def fail(self: SemanticaPatternWorker, record: ExtractionRecord):
+        result = original(self, record)
+        if record.source_raw_id != bad.source_raw_id:
+            return result
+        if mode == "upstream":
+            raise RuntimeError(f"upstream leaked input_value={record.content}")
+        if mode == "unformattable":
+>           raise UnformattableError(record.content)
+E           test_semantica_failure_privacy.test_source_never_enters_worker_or_adapter_error.<locals>.UnformattableError: <exception str() failed>
+
+tests/test_semantica_failure_privacy.py:58: UnformattableError
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x75b1cc4f15e0>
+capsys = <_pytest.capture.CaptureFixture object at 0x75b1cc4f49e0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x75b1cc3b5fd0>
+mode = 'unformattable'
+
+    @pytest.mark.parametrize("mode", ("validation", "upstream", "unformattable"))
+    def test_source_never_enters_worker_or_adapter_error(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        caplog: pytest.LogCaptureFixture,
+        mode: str,
+    ) -> None:
+        bad = _record("failed-id", f"{SENTINEL} Acme Corp acquired Apple Inc. in 2024.")
+        good = _record("successful-id", f"😀 Acme Corp acquired Apple Inc. in 2023. {SENTINEL}")
+        worker = SemanticaPatternWorker()
+        expected = worker.extract(_batch(good))
+        original = SemanticaPatternWorker._events
+    
+        class UnformattableError(Exception):
+            def __str__(self) -> str:
+                raise AssertionError("exception text must never be inspected")
+    
+        def fail(self: SemanticaPatternWorker, record: ExtractionRecord):
+            result = original(self, record)
+            if record.source_raw_id != bad.source_raw_id:
+                return result
+            if mode == "upstream":
+                raise RuntimeError(f"upstream leaked input_value={record.content}")
+            if mode == "unformattable":
+                raise UnformattableError(record.content)
+            support = result[0][0].source_support.model_dump()
+            support["raw_time"] = "absent raw time"
+            EventSourceSupport.model_validate(support)
+            raise AssertionError("invalid support unexpectedly passed")
+    
+        monkeypatch.setattr(SemanticaPatternWorker, "_events", fail)
+>       partial = worker.extract(_batch(bad, good))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_semantica_failure_privacy.py:65: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+server/analysis/semantica_worker.py:152: in extract
+    ExtractionFailure(source_raw_id=record.source_raw_id, stage="extract", error=str(error)[:500])
+                                                                                 ^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = UnformattableError('SECRET42_UNMISTAKABLE_SOURCE_93b8 Acme Corp acquired Apple Inc. in 2024.')
+
+    def __str__(self) -> str:
+>       raise AssertionError("exception text must never be inspected")
+E       AssertionError: exception text must never be inspected
+
+tests/test_semantica_failure_privacy.py:49: AssertionError
+_____________ test_support_validation_message_hides_pydantic_input _____________
+
+    def test_support_validation_message_hides_pydantic_input() -> None:
+        record = _record("support", f"{SENTINEL} Acme Corp acquired Apple Inc. in 2024.")
+        event = SemanticaPatternWorker().extract(_batch(record)).events[0]
+        support = event.source_support.model_dump()
+        support["raw_time"] = "not in source"
+        with pytest.raises(ValidationError) as caught:
+            EventSourceSupport.model_validate(support)
+        assert SENTINEL not in str(caught.value)
+>       assert "input_value" not in str(caught.value)
+E       AssertionError: assert 'input_value' not in '1 validatio.../value_error'
+E         
+E         'input_value' is contained here:
+E           ue_error, input_value={'raw_time': 'not in sour...d Apple Inc. in 2024.'}}, input_type=dict]
+E         ?           +++++++++++
+E               For further information visit https://errors.pydantic.dev/2.13/v/value_error
+
+tests/test_semantica_failure_privacy.py:94: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_semantica_failure_privacy.py::test_source_never_enters_worker_or_adapter_error[validation]
+FAILED tests/test_semantica_failure_privacy.py::test_source_never_enters_worker_or_adapter_error[upstream]
+FAILED tests/test_semantica_failure_privacy.py::test_source_never_enters_worker_or_adapter_error[unformattable]
+FAILED tests/test_semantica_failure_privacy.py::test_support_validation_message_hides_pydantic_input
+4 failed in 1.80s

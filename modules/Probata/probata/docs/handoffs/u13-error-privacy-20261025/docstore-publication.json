@@ -1,0 +1,17 @@
+{
+  "date": "2026-10-25",
+  "source_commit": "7f65ddf958e92a8cef79ecb94351f06c471e485b",
+  "related_updates": "HTTP 403 Forbidden",
+  "capture": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Native Docstore unavailable: HTTPStatusError"
+      }
+    ],
+    "isError": true
+  },
+  "stored": false,
+  "readback_verified": false,
+  "indexed": false
+}
