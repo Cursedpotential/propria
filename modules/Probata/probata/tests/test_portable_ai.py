@@ -105,6 +105,40 @@ class PortableAITests(unittest.TestCase):
     def setUp(self):
         self.manifest, self.units = loaded()
 
+    def test_v2_source_open_uses_shared_strict_resolver_and_never_primary_fallback(self):
+        path = Path(__file__).resolve().parents[1] / "modules/workbench/web/src/lib/fixtures/u04-crossformat-master.json"
+        fixture = json.loads(path.read_text(encoding="utf-8"))
+        manifest, units = fixture["loaded"]["manifest"], fixture["loaded"]["units"]
+        by_id = {unit["id"]: unit for unit in units}
+        row = next(row for row in manifest["extensions"]["propria.locators"]
+                   if row["contract"] == "ai-master-locator/v2" and row["source_version_id"] == "source:html"
+                   and by_id[row["unit_id"]]["content"][0].get("text"))
+        unit = by_id[row["unit_id"]]
+        phrase = unit["content"][0]["text"][:20]
+        locator = next(m for hit in matches(prepared(manifest, units), phrase) for m in hit["matches"]
+                       if m["unit_id"] == unit["id"] and m["block_index"] == 0)
+        opened = open_source(manifest, units, locator)
+        ref = {"source_id": row["source_version_id"], "locator": row["native_locator"]}
+        expected = next(e["value"] for e in fixture["expected"] if e["ref"] == ref)
+        self.assertEqual(next(v["value"] for v in opened["resolved_native_sources"] if v["source_ref"] == ref), expected)
+        self.assertEqual(next(r for r in opened["native_components"] if r["source_version_id"] == ref["source_id"])["conversation_id"], row["conversation_id"])
+        for mode in ("missing", "ambiguous", "missing_shared", "negative"):
+            changed = copy.deepcopy(units)
+            target = next(u for u in changed if u["id"] == unit["id"])
+            target["extensions"]["propria.native"] = "WRONG PRIMARY FALLBACK"
+            contributions = target["extensions"]["propria.contributions"]
+            selected = next(c for c in contributions if c["source_ref"] == ref)
+            if mode == "missing":
+                target["extensions"]["propria.contributions"] = [c for c in contributions if c["source_ref"] != ref]
+            elif mode == "ambiguous":
+                contributions.append(copy.deepcopy(selected))
+            else:
+                selected["text_slots"] = [{"path": [], "parts": [{"unit_id": "missing" if mode == "missing_shared" else unit["id"],
+                    "content_index": -1 if mode == "negative" else 0, "start": 0, "end": 1}]}]
+            self.assertTrue(matches(prepared(manifest, changed), phrase))  # context/search remains available
+            with self.assertRaises(ValueError):
+                open_source(manifest, changed, locator)
+
     def test_retained_scan_tag_split_chunk_stages_are_separate_and_retry_without_model(
         self,
     ):

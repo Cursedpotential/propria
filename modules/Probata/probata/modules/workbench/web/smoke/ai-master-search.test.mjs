@@ -16,7 +16,8 @@ function load(name) {
   const source = readFileSync(path, "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
-  runInNewContext(code, { module, exports: module.exports, require: (id) => id === "@/lib/ai-master-reader-model" ? load("ai-master-reader-model") : require(id) });
+  runInNewContext(code, { module, exports: module.exports, structuredClone, require: (id) => id === "@/lib/ai-master-reader-model" ? load("ai-master-reader-model")
+    : id === "@/lib/ai-master-native-source" ? load("ai-master-native-source") : require(id) });
   cache.set(name, module.exports);
   return module.exports;
 }
@@ -34,6 +35,37 @@ test("exact opening returns U04 pin plus complete U03 unit and native tool field
   assert.deepEqual(JSON.parse(JSON.stringify(returned.pin)), { master_id: "master:synthetic", generation: 1, unit_id: "unit:2", branch_id: "branch:alternative" });
   assert.equal(returned.content_block.text, "Tool result");
   assert.equal(returned.unit.extensions["synthetic.native"].tool_result.code, 0);
+});
+
+test("v2 search opening reuses U04 source resolver with no primary-value substitution", async () => {
+  const fixture = JSON.parse(readFileSync(new URL("../src/lib/fixtures/u04-crossformat-master.json", import.meta.url), "utf8"));
+  const loaded = fixture.loaded;
+  const mapping = loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2"
+    && row.source_version_id === "source:html" && loaded.units.find(unit => unit.id === row.unit_id)?.content[0]?.text);
+  const unit = loaded.units.find(unit => unit.id === mapping.unit_id);
+  const ref = { source_id: mapping.source_version_id, locator: mapping.native_locator };
+  const native = loaded.manifest.extensions["propria.locators"].filter(row => row.unit_id === unit.id);
+  const text = Array.from(unit.content[0].text).slice(0, 20).join("");
+  const source = { ...locator, master_id: loaded.manifest.master_id, generation: loaded.manifest.generation,
+    unit_id: unit.id, branch_id: unit.branch_id ?? null, quote: text, char_end: Array.from(text).length,
+    source_refs: unit.source_refs, native_components: native };
+  const result = resolveMasterSource(loaded, source);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.resolved_native_sources.find(value => value.source_ref.source_id === ref.source_id
+    && value.source_ref.locator === ref.locator).value)), fixture.expected.find(row => row.ref.source_id === ref.source_id && row.ref.locator === ref.locator).value);
+  for (const mode of ["missing", "ambiguous", "negative"]) {
+    const changed = structuredClone(loaded);
+    const target = changed.units.find(value => value.id === unit.id);
+    target.extensions["propria.native"] = "WRONG PRIMARY VALUE";
+    const contributions = target.extensions["propria.contributions"];
+    const selected = contributions.find(value => value.source_ref.source_id === ref.source_id && value.source_ref.locator === ref.locator);
+    if (mode === "missing") target.extensions["propria.contributions"] = [];
+    if (mode === "ambiguous") contributions.push(structuredClone(selected));
+    if (mode === "negative") selected.text_slots = [{ path: [], parts: [{ unit_id: unit.id, content_index: -1, start: 0, end: 1 }] }];
+    let calls = 0;
+    const open = createMasterSourceOpener(() => changed, async () => { calls++; });
+    await assert.rejects(open(source));
+    assert.equal(calls, 0);
+  }
 });
 
 test("current U03 native component rows remain separate from exact retained phrase coordinates", () => {

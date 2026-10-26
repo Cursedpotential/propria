@@ -164,6 +164,17 @@ async def neighbors(
         source_version_id=source_version_id,
         index_conversation_digest=index_conversation_digest,
     )
+    return await _neighbor_page(inspected, vector_name)
+
+
+async def _neighbor_page(inspected: dict, vector_name: str, *, include_vectors: bool = False) -> dict:
+    """Read independently scoped neighbors of an already inspected index object.
+
+    Inputs: checked object, actual vector name and optional numeric return. Output:
+    at most ten neighbors. Effects: one bounded Weaviate read. Reuse for numeric
+    navigation and map input without dispatching an embedder or changing sources.
+    """
+    object_id = inspected["object_id"]
     if vector_name not in inspected["vectors"] or not inspected["vectors"][vector_name]:
         raise imported.ImportedError("The selected stored vector is unavailable.", 422)
     filters = {"matter_id": imported.live_matter(), "record_kind": "ai_chat_chunk"}
@@ -178,6 +189,11 @@ async def neighbors(
         else f",targetVectors:[{json.dumps(vector_name)}]"
     )
     fields = FIELDS.replace("id score", "id distance")
+    if include_vectors:
+        if vector_name != "_default" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", vector_name):
+            raise imported.ImportedError("The vector name cannot be projected safely.", 422)
+        vector_field = "vector" if vector_name == "_default" else f"vectors {{ {vector_name} }}"
+        fields = fields.replace("id distance", f"id distance {vector_field}")
     collection = inspected["collection"]
     graph = f"{{Get{{{collection}(limit:11,nearObject:{{id:{json.dumps(object_id)}{target}}},where:{where}){{{fields}}}}}}}"
     try:
@@ -187,7 +203,7 @@ async def neighbors(
                 json={"query": graph},
             )
         payload = response.json()
-        if response.status_code != 200 or payload.get("errors"):
+        if response.status_code != 200 or payload.get("errors") or len(response.content) > 8 * 1024 * 1024:
             raise ValueError("neighbor query rejected")
         rows = payload["data"]["Get"][collection] or []
         if not isinstance(rows, list) or len(rows) > 11:
@@ -203,7 +219,14 @@ async def neighbors(
             if type(distance) not in (int, float) or not math.isfinite(distance):
                 raise ValueError("invalid vector distance")
             if key not in seen:
-                items.append({**_item(row, ""), "distance": distance})
+                item = {**_item(row, ""), "distance": distance}
+                if include_vectors:
+                    raw = row["_additional"].get("vector") if vector_name == "_default" else row["_additional"].get("vectors", {}).get(vector_name)
+                    selected = _vectors({vector_name: raw})[vector_name]
+                    if not selected or isinstance(selected[0], list):
+                        raise ValueError("map requires one complete vector per object")
+                    item["vector"] = selected
+                items.append(item)
                 seen.add(key)
         return {
             "collection": collection,
@@ -217,6 +240,37 @@ async def neighbors(
         raise imported.ImportedError(
             "AI vector neighbors are unavailable. Retry the neighborhood query."
         ) from None
+
+
+async def vector_map(object_id: str, vector_name: str, *, source_version_id: str | None = None,
+                     index_conversation_digest: str | None = None) -> dict[str, Any]:
+    """Project one scoped stored-vector neighborhood into a source-linked 2D map.
+
+    Inputs: anchor UUID, returned single-vector space and expected source/index
+    bindings. Output: bounded coordinates plus exact per-point index locators.
+    Effects: Weaviate reads and bounded local PCA only; no embedding/provider,
+    PG bodies, consolidation or writes. Choose for the visual map, not a global
+    corpus layout. A read is live and does not claim a collection snapshot.
+    """
+    from app.service.ai_vector_projection import project
+
+    inspected = await inspect_object(object_id, source_version_id=source_version_id,
+                                     index_conversation_digest=index_conversation_digest)
+    vector = inspected["vectors"].get(vector_name)
+    if not vector or isinstance(vector[0], list):
+        raise imported.ImportedError("Choose a stored single-vector space for the map.", 422)
+    nearby = await _neighbor_page(inspected, vector_name, include_vectors=True)
+    items = [inspected["item"], *[{k: v for k, v in item.items() if k != "vector"} for item in nearby["items"]]]
+    vectors = [vector, *[item["vector"] for item in nearby["items"]]]
+    try:
+        coordinates = project(vectors)
+    except (ValueError, ArithmeticError):
+        raise imported.ImportedError("The stored vectors cannot be projected consistently. Retry the map.") from None
+    return {"contract": "ai-vector-map/v1", "collection": inspected["collection"], "anchor_id": object_id,
+            "vector_name": vector_name, "projection": {key: value for key, value in coordinates.items() if key != "points"},
+            "points": [{"object_id": item["object_id"], "x": xy[0], "y": xy[1], "item": item}
+                       for item, xy in zip(items, coordinates["points"], strict=True)],
+            "origin": "ai", "promotion_policy": "forbidden"}
 
 
 def _equal(name: str, value: str) -> str:

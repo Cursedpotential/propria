@@ -1,0 +1,26 @@
+TAP version 13
+# {"width":1280,"mapScreenshot":"/home/kasm-user/wb-u09-narrative-20261024/modules/Probata/probata/modules/workbench/web/u09-vector-map-1280-1792864278583.png","actualReglLasso":true}
+# {"width":1280,"screenshot":"/home/kasm-user/wb-u09-narrative-20261024/modules/Probata/probata/modules/workbench/web/u09-vector-inspection-1280-1792864279362.png","donorInspectionAndNeighbors":true}
+# Subtest: AI search inspection and reviewable human handoff at 1280px
+ok 1 - AI search inspection and reviewable human handoff at 1280px
+  ---
+  duration_ms: 8692.489171
+  type: 'test'
+  ...
+# {"width":390,"mapScreenshot":"/home/kasm-user/wb-u09-narrative-20261024/modules/Probata/probata/modules/workbench/web/u09-vector-map-390-1792864287235.png","actualReglLasso":true}
+# {"width":390,"screenshot":"/home/kasm-user/wb-u09-narrative-20261024/modules/Probata/probata/modules/workbench/web/u09-vector-inspection-390-1792864288051.png","donorInspectionAndNeighbors":true}
+# Subtest: AI search inspection and reviewable human handoff at 390px
+ok 2 - AI search inspection and reviewable human handoff at 390px
+  ---
+  duration_ms: 8783.627321
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 17960.296697

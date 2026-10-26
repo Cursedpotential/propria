@@ -1,0 +1,1 @@
+{"passed": true, "collection": "WbU09VectorInspect20261023R1", "neighbors": 2, "rejected": ["foreign", "human", "changed-source"]}

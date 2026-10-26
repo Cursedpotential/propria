@@ -17,6 +17,7 @@ class Cdp {
         const raw = this.buffer.subarray(0, at).toString(); this.buffer = this.buffer.subarray(at + 1);
         if (!raw) continue;
         const message = JSON.parse(raw), pending = this.pending.get(message.id);
+        if (message.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(message.params.type)) console.log("Browser diagnostic", JSON.stringify(message.params.args.map(arg => arg.description ?? arg.value)).slice(0, 1400));
         if (pending) { clearTimeout(pending.timer); this.pending.delete(message.id); message.error ? pending.reject(new Error(message.error.message)) : pending.resolve(message.result); }
       }
     });
@@ -31,23 +32,31 @@ class Cdp {
   }
 }
 const skip = process.platform === "win32" ? "Browser checks never run on Windows" : !process.env.SMOKE_BROWSER ? "Set SMOKE_BROWSER on VPS only" : false;
-for (const width of [1280, 390]) test(`AI search inspection and reviewable human handoff at ${width}px`, { skip, timeout: 60000 }, async () => {
+for (const width of [1280, 390]) test(`AI search inspection and reviewable human handoff at ${width}px`, { skip, timeout: 90000 }, async () => {
   const requests = [];
   let fail = true;
   let humanPageFail = true;
   let inspectionFail = true;
   let neighborsFail = true;
+  let mapFail = true;
+  let mapUrl;
   const hit = { object_id: "synthetic-topic-a", title: "Synthetic pickup conversation", body: "Owner: original pickup message\nAssistant: check the independent message.", service: "chatgpt", topics: ["history"], score: 1,
     source_version_id: "synthetic-v1", source_uri: "b2://synthetic/export.json", open_unavailable_reason: null,
     locator: { contract: "ai-topic-source/v1", source_version_id: "synthetic-v1", source_uri: "b2://synthetic/export.json", conversation_id: "native-a", index_conversation_digest: "index-a", first_turn: 0, last_turn: 2, master_generation: null, branch_id: null, exact_match_turn: null, precision: "indexed_turn_range", origin: "ai", promotion_policy: "forbidden" } };
   const neighbor = { ...hit, object_id: "synthetic-neighbor", title: "Separate related conversation", source_version_id: "synthetic-v2",
     locator: { ...hit.locator, source_version_id: "synthetic-v2", index_conversation_digest: "index-b", conversation_id: "native-b" }, distance: 0.125 };
-  const root = resolve("dist");
+  const root = resolve(process.env.SMOKE_DIST || "dist");
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://fixture");
     if (url.pathname.startsWith("/api/")) {
       requests.push(url);
       res.setHeader("content-type", "application/json");
+      if (url.pathname.startsWith("/api/imported/ai-topics/") && url.pathname.endsWith("/map")) {
+        if (mapFail) { res.writeHead(503); res.end(JSON.stringify({ detail: "Controlled map interruption" })); return; }
+        res.end(JSON.stringify({ contract: "ai-vector-map/v1", collection: "AiChatChunks20261002", anchor_id: hit.object_id, vector_name: "text_nim",
+          projection: { method: "centered-pca-svd-2d/v1", point_count: 2, input_dimensions: 2, explained_variance: [1, 0] },
+          points: [{ object_id: hit.object_id, x: -0.6, y: -0.2, item: hit }, { object_id: neighbor.object_id, x: 0.6, y: 0.2, item: neighbor }] })); return;
+      }
       if (url.pathname.startsWith("/api/imported/ai-topics/") && url.pathname.endsWith("/inspect")) {
         if (inspectionFail) { res.writeHead(503); res.end(JSON.stringify({ detail: "Controlled inspection interruption" })); return; }
         const active = url.pathname.includes("synthetic-neighbor") ? neighbor : hit;
@@ -81,10 +90,15 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
   const profiles = resolve("../../..", "to_be_deleted");
   await mkdir(profiles, { recursive: true });
   const profile = await mkdtemp(join(profiles, "u09-browser-"));
-  const child = spawn(process.env.SMOKE_BROWSER, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  const browserEnv = { ...process.env };
+  delete browserEnv.DISPLAY; delete browserEnv.WAYLAND_DISPLAY;
+  const child = spawn(process.env.SMOKE_BROWSER, ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader-webgl", "--ozone-platform=headless", "--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--no-first-run", "--no-default-browser-check", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank"], { env: browserEnv, stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
   const cdp = new Cdp(child);
+  let browserDiagnostics = "";
+  child.stderr.on("data", chunk => { if (browserDiagnostics.length < 6000) browserDiagnostics += chunk.toString(); });
   const { targetId } = await cdp.command("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await cdp.command("Target.attachToTarget", { targetId, flatten: true });
+  await cdp.command("Runtime.enable", {}, sessionId);
   const evaluate = async (expression) => {
     const result = await cdp.command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId);
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
@@ -92,6 +106,7 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
   };
   const wait = async (expression) => {
     for (let i = 0; i < 200; i++) { if (await evaluate(expression)) return; await new Promise((r) => setTimeout(r, 75)); }
+    console.log("Browser stderr", browserDiagnostics);
     throw new Error(`Timed out: ${expression}. Body: ${await evaluate("document.body.innerText")}`);
   };
   const click = (text) => evaluate(`(()=>{const e=[...document.querySelectorAll('button')].find(e=>e.textContent.includes(${JSON.stringify(text)})); if(!e) throw Error('Missing button');e.click()})()`);
@@ -130,6 +145,35 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
     await click("Copy vector text_nim");
     await wait("document.body.innerText.includes('Copied complete text_nim vector.')");
     assert.deepEqual(JSON.parse(await evaluate("navigator.clipboard.readText()")), [0.123456789, -0.25]);
+    assert.equal(await evaluate("[...document.querySelectorAll('button')].find(e=>e.textContent==='Map colbert').disabled"), true);
+    await click("Map text_nim");
+    await wait("document.body.innerText.includes('The embedding map is unavailable')");
+    mapFail = false;
+    await click("Try again");
+    await wait("document.querySelector('[aria-label=\"Embedding neighborhood plot\"]')?.dataset.ready === 'true'");
+    assert.equal(requests.find(u => u.pathname.endsWith('/map')).searchParams.get('source_version_id'), 'synthetic-v1');
+    assert.equal(requests.find(u => u.pathname.endsWith('/map')).searchParams.get('index_conversation_digest'), 'index-a');
+    await evaluate("document.querySelector('input[aria-label=\"Select Separate related conversation\"]').click()");
+    await wait("document.querySelector('[aria-label=\"Source-linked embedding map\"]').innerText.includes('2 selected.')");
+    await evaluate("document.querySelector('input[aria-label=\"Select Synthetic pickup conversation\"]').click()");
+    await wait("document.querySelector('[aria-label=\"Source-linked embedding map\"]').innerText.includes('1 selected.')");
+    await click("Lasso selection");
+    await evaluate("document.querySelector('[aria-label=\"Embedding neighborhood plot\"]').scrollIntoView({block:'center'});new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+    const rect = await evaluate("(()=>{const r=document.querySelector('[aria-label=\"Embedding neighborhood plot\"]').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+    const polygon = [[0.02,0.02],[0.98,0.02],[0.98,0.98],[0.02,0.98],[0.02,0.02]];
+    await cdp.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x+rect.w*0.02, y: rect.y+rect.h*0.02 }, sessionId);
+    await cdp.command('Input.dispatchMouseEvent', { type: 'mousePressed', button:'left', buttons:1, clickCount:1, x:rect.x+rect.w*0.02,y:rect.y+rect.h*0.02 },sessionId);
+    for(const [x,y] of polygon) { await new Promise(r=>setTimeout(r,50)); await cdp.command('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:rect.x+rect.w*x,y:rect.y+rect.h*y},sessionId); }
+    await cdp.command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x:rect.x+rect.w*0.02,y:rect.y+rect.h*0.02},sessionId);
+    await wait("document.querySelector('[aria-label=\"Source-linked embedding map\"]').innerText.includes('2 selected.')");
+    mapUrl = await evaluate("location.href");
+    assert.ok(new URL(mapUrl).searchParams.get('map_selected').includes('synthetic-neighbor'));
+    const mapScreenshot = await cdp.command("Page.captureScreenshot", { format: "png" }, sessionId);
+    const mapScreenshotPath = resolve(`u09-vector-map-${width}-${Date.now()}.png`);
+    await writeFile(mapScreenshotPath, Buffer.from(mapScreenshot.data, "base64"));
+    console.log(JSON.stringify({ width, mapScreenshot: mapScreenshotPath, actualReglLasso: true }));
+    await evaluate("document.querySelector('[data-slot=dialog-close]').click()");
+    await wait("!document.querySelector('[role=dialog]')");
     await click("Find neighbors in text_nim");
     await wait("document.body.innerText.includes('AI vector neighbors are unavailable')");
     neighborsFail = false;
@@ -168,6 +212,11 @@ for (const width of [1280, 390]) test(`AI search inspection and reviewable human
     await click("Try again");
     await wait("!!document.querySelector('a[href*=message-b]')");
     assert.equal(await evaluate("!!document.querySelector('a[href*=message-a]')"), true);
+    await cdp.command("Page.navigate", { url: mapUrl }, sessionId);
+    await wait("document.querySelector('[aria-label=\"Embedding neighborhood plot\"]')?.dataset.ready === 'true'");
+    await wait("document.querySelector('[aria-label=\"Source-linked embedding map\"]').innerText.includes('2 selected.')");
+    assert.equal(await evaluate("[...document.querySelectorAll('[aria-label=\"Map sources\"] button')].every(e=>e.disabled)"), true);
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
   } finally {
     await cdp.command("Browser.close").catch(() => {});
     child.unref(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve));

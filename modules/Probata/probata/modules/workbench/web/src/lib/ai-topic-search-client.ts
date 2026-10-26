@@ -72,6 +72,30 @@ export interface AiTopicNeighbors {
   items: Array<AiTopicHit & { distance: number }>;
 }
 
+export interface AiVectorMap {
+  contract: "ai-vector-map/v1";
+  collection: string;
+  anchor_id: string;
+  vector_name: string;
+  projection: { method: string; input_dimensions: number; point_count: number; explained_variance: number[] };
+  points: Array<{ object_id: string; x: number; y: number; item: AiTopicHit & { distance?: number } }>;
+}
+
+/** Read a bounded PCA map from existing stored vectors and exact anchor bindings.
+ * Inputs: UUID, vector name, expected version/digest and abort signal. Output:
+ * source-linked points. Effects: same-origin GET only; never calls a provider.
+ * Use for neighborhood geometry; numeric inspection remains a separate action.
+ */
+export async function inspectAiMap(objectId: string, vectorName: string, sourceVersion: string | null,
+  digest: string | null, signal?: AbortSignal): Promise<AiVectorMap> {
+  const params = new URLSearchParams({ vector_name: vectorName });
+  if (sourceVersion) params.set("source_version_id", sourceVersion);
+  if (digest) params.set("index_conversation_digest", digest);
+  const response = await fetch(`${API_BASE}/api/imported/ai-topics/${encodeURIComponent(objectId)}/map?${params}`, { signal });
+  if (!response.ok) throw new ApiError("The embedding map is unavailable or its source changed. Retry the map.", response.status);
+  return response.json() as Promise<AiVectorMap>;
+}
+
 /** Bind explicit inspector reads to the currently displayed index/source version.
  * Inputs: hit and optional vector space. Output: encoded query. Effects: none.
  * An old index digest stays an index binding and never becomes a master identity.

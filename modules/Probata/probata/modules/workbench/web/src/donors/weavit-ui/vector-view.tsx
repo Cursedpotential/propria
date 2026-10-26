@@ -16,13 +16,14 @@ function preview(vec: number[]): string {
 }
 
 /** Inspect named single/multi vectors using the actual Weavit preview implementation.
- * Inputs: server-returned vectors and optional neighbor action. Output: dimensions,
+ * Inputs: returned vectors and optional neighbor/map actions. Output: dimensions,
  * bounded numeric preview and full-precision copy. Effects: explicit clipboard or
  * host callback only. Existing Button replaces Mantine; no framework is added.
  */
-export function VectorView({ vectors, onNeighbors }: {
+export function VectorView({ vectors, onNeighbors, onMap }: {
   vectors?: Record<string, VectorValue>;
   onNeighbors?: (name: string) => void;
+  onMap?: (name: string) => void;
 }) {
   const entries = Object.entries(vectors ?? {});
   const [outcome, setOutcome] = useState("");
@@ -40,6 +41,7 @@ export function VectorView({ vectors, onNeighbors }: {
             catch { setOutcome(`Copy failed for ${name}. Retry copying.`); }
           }}>Copy vector {name}</Button>
           {onNeighbors ? <Button className="min-h-11" variant="secondary" disabled={dims === 0} onClick={() => onNeighbors(name)}>Find neighbors in {name}</Button> : null}
+          {onMap ? <Button className="min-h-11" variant="outline" disabled={multi || dims === 0} onClick={() => onMap(name)}>Map {name}</Button> : null}
         </div>
         <pre tabIndex={0} className="max-h-28 overflow-auto rounded-md border border-border bg-muted p-3 text-xs"
           aria-label={`Numeric preview ${name}`}>
