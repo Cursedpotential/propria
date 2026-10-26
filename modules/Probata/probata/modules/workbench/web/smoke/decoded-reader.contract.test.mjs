@@ -28,21 +28,29 @@ const Link = ({ href, children }) => React.createElement("a", { href }, children
 
 test("Sources can open the existing donor reader by exact original source without processing", () => {
   const source = "b2://salem-data/path with spaces/sms+original.xml";
+  const params = new URLSearchParams({ decoded_source_ref: source, root: "b2-salem-data", mode: "LIVE" });
   let supplied;
   const { default: ReadPage } = load("../src/app/read/page.tsx", {
+    // Codex · GPT-6 · 2026-10-26: resolve imported siblings, but reject selecting them in this decoded-source fixture.
+    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("must not select package reader"); } },
+    "@/components/sbv/human-context-preview": { HumanContextPreview: () => { throw new Error("must not select human preview"); } },
+    "@/lib/human-context": load("../src/lib/human-context.ts", {}),
+    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
     "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
     "@/components/read/read-workspace": { ReadWorkspace: () => { throw new Error("wrong reader"); } },
     "@/components/read/read-location": { isProcessingPreview: () => { throw new Error("must not start a preview workflow"); } },
     "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => { throw new Error("must not process"); } },
     "@/components/sbv/decoded-source-viewer": { DecodedSourceViewer: ({ sourceRef }) => { supplied = sourceRef; return React.createElement("p", null, "Readable messages"); } },
     "@/components/sbv/source-message-preview": { SourceMessagePreview: () => null },
-    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => new URLSearchParams({ decoded_source_ref: source, root: "b2-salem-data", mode: "LIVE" }) },
+    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => params },
   });
   const html = renderToStaticMarkup(React.createElement(ReadPage));
   assert.equal(supplied, source);
   assert.match(html, /sms\+original.xml/);
   assert.match(html, /Readable messages/);
   assert.match(html, /root=b2-salem-data/);
+  params.set("package", "human-00000000-0000-4000-8000-000000000001");
+  assert.throws(() => renderToStaticMarkup(React.createElement(ReadPage)), /must not select package reader/);
 });
 
 test("decoded reader keeps one message page and exposes explicit next navigation", () => {
