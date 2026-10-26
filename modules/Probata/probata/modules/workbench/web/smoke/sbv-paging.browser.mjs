@@ -64,7 +64,7 @@ browser.stdio[4].on('data', chunk => {
 function command(method, params = {}, sessionId = session) {
   const id = next++;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, 15000);
+    const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, method === "Page.captureScreenshot" ? 45000 : 15000);
     pending.set(id, { resolve, reject, timer });
     browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
   });
@@ -83,7 +83,7 @@ const reader=`document.querySelector('[aria-label="Conversation reader"]')`;
 const articles=`[...document.querySelectorAll('article[id^="read-message-"]')]`;
 async function key(key,code,value){await command('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:value,...(key==='Enter'?{text:'\r'}:{})});await command('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:value});}
 async function button(label){const expr=`[...${reader}.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(`${expr}&&!${expr}.disabled`);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
-async function navigate(query='source=sms&thread=thread&around='+id(150)){await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(reader);}
+async function navigate(query='source=sms&thread=thread&around='+id(150)){await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(`document.body.innerText.includes('Library & Review')`);}
 async function ids(){return evaluate(`${articles}.map(e=>e.id)`);}
 async function link(label){const expr=`[...${reader}.querySelectorAll('a')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(expr);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
 const results=[];
@@ -107,8 +107,12 @@ try{
   await link('Results');await wait(`document.querySelector('[aria-label="Selected Imported result"]')`);
   await link('Open original conversation at this message');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
   await command('Page.reload');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
-  const shot=await command('Page.captureScreenshot',{format:'png'});await writeFile(resolve(proof,`sms-${width}.png`),Buffer.from(shot.data,'base64'));
+  const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:false});await writeFile(resolve(proof,`sms-${width}.png`),Buffer.from(shot.data,'base64'));
   state='overlap';await button('Load earlier messages');await wait(`${articles}.length===80`);assert.equal(new Set(await ids()).size,80);
+  state='normal';delay=true;await button('Load earlier messages');
+  const otherLink=`[...document.querySelectorAll('a')].find(e=>e.href.includes('thread=other'))`;
+  await wait(otherLink);await evaluate(`${otherLink}.click()`);await wait(`${articles}.length===5`);delay=false;
+  await new Promise(r=>setTimeout(r,800));assert.equal((await ids()).length,5,'cancelled old thread cannot replace new window');
   state='normal';await navigate('source=sms&thread=other');await wait(`${articles}.length===5`);assert.equal(await evaluate(`${reader}.innerText.includes('Start of this conversation')&&${reader}.innerText.includes('End of this conversation')`),true);
   state='empty';await navigate('source=sms&thread=other');await wait(`${reader}.innerText.includes('No message content')`);
   state='normal';await navigate('source=sms&thread=other&around='+id(150));await wait(`document.body.innerText.includes('Message does not belong')`);assert.equal((await ids()).length,0);

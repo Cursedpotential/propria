@@ -125,3 +125,48 @@ def test_full_paging_preserves_ties_ordinals_and_direction(real_reads):
     assert [x["id"] for x in seen]==[row_id(n) for n in range(1,302)]
     assert {x["attribution"]["direction"] for x in seen}=={"sent","received","unknown"}
     assert seen[148]["attribution"]["record_ordinal"]==149
+
+
+@pytest.fixture
+def synthetic_repo(monkeypatch):
+    """Exercise actual service window logic with explicit synthetic repository responses.
+
+    This is distinct from real_reads above and proves no SQL or authentication.
+    """
+    from types import SimpleNamespace
+    rows=[]
+    for n in range(1,302):
+        rows.append(dict(id=row_id(n),occurred_at=NOW+timedelta(seconds=n//3),body="Repeated synthetic text",
+                         participants=[],projection_kind=None,attachment_count=0,has_attachments=False,
+                         certainty="exact",record_ordinal=None if n==150 else n))
+    def messages(matter,export,conv,*,ts,row_id,direction,limit,inclusive=False):
+        assert (matter,export,conv)==(MATTER,EXPORT,"thread")
+        found=rows
+        if ts:
+            boundary=(datetime.fromisoformat(ts),row_id)
+            found=[r for r in rows if ((r["occurred_at"],r["id"])<=boundary if inclusive else (r["occurred_at"],r["id"])<boundary)] if direction=="before" else [r for r in rows if ((r["occurred_at"],r["id"])>=boundary if inclusive else (r["occurred_at"],r["id"])>boundary)]
+        return (list(reversed(found)) if direction=="before" else found)[:limit+1]
+    def anchor(matter,record,export,conv):
+        assert (matter,export,conv)==(MATTER,EXPORT,"thread")
+        return next((r for r in rows if r["id"]==record),None)
+    monkeypatch.setattr(service,"pg",SimpleNamespace(messages=messages,message_time=anchor))
+    monkeypatch.setattr(service,"live_matter",lambda:MATTER)
+    monkeypatch.setattr(service,"_people",lambda:service._People([]))
+    async def exports():
+        return [dict(export_key=EXPORT,id="synthetic-source",file_name="synthetic.xml",format="SMS",device=None,owner=None,owner_name=None)],True
+    monkeypatch.setattr(service,"_exports",exports)
+
+
+def test_service_dense_anchor_and_reverse_boundaries(synthetic_repo):
+    """The real service centers an exact row and issues inverse cursors after eviction."""
+    test_dense_anchor_and_bidirectional_roundtrip(None)
+
+@pytest.mark.parametrize("n",[1,301])
+def test_service_edge_and_limit_one(synthetic_repo,n):
+    """The service preserves exact endpoints with the smallest supported window."""
+    test_boundary_anchor_and_single_row_window(None,n)
+
+@pytest.mark.parametrize("anchor",[row_id(302),row_id(999)])
+def test_service_missing_anchor_does_not_fallback(synthetic_repo,anchor):
+    """The service fails before returning unrelated rows if membership lookup fails."""
+    test_foreign_and_absent_anchor_fail(None,anchor)
