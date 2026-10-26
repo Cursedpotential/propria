@@ -1,0 +1,84 @@
+
+> workbench-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.2.2 building client environment for production...
+transforming...
+✓ 2562 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                     1.08 kB │ gzip:   0.53 kB
+dist/assets/dist-CW5sRTxu.css                       8.07 kB │ gzip:   2.00 kB
+dist/assets/index-DDC3yJmz.css                    127.53 kB │ gzip:  21.28 kB
+dist/assets/types-CmJUGvmx.js                       0.12 kB │ gzip:   0.13 kB │ map:    69.17 kB
+dist/assets/circle-DosLmlP8.js                      0.16 kB │ gzip:   0.16 kB │ map:     0.84 kB
+dist/assets/plus-DTpbI49f.js                        0.18 kB │ gzip:   0.17 kB │ map:     0.89 kB
+dist/assets/calls-page-3bA7cSLu.js                  0.20 kB │ gzip:   0.19 kB │ map:     0.39 kB
+dist/assets/arrow-up-right-DeSh3H1c.js              0.20 kB │ gzip:   0.18 kB │ map:     0.95 kB
+dist/assets/review-page-Durv5FDo.js                 0.20 kB │ gzip:   0.18 kB │ map:     0.41 kB
+dist/assets/sources-page-Bri768zM.js                0.21 kB │ gzip:   0.18 kB │ map:     0.40 kB
+dist/assets/play-AToiVA4h.js                        0.22 kB │ gzip:   0.20 kB │ map:     0.90 kB
+dist/assets/circle-x-BrYpUGtV.js                    0.24 kB │ gzip:   0.20 kB │ map:     1.05 kB
+dist/assets/copy-DiYVAjQK.js                        0.26 kB │ gzip:   0.23 kB │ map:     1.05 kB
+dist/assets/history-DvEW5sf7.js                     0.27 kB │ gzip:   0.22 kB │ map:     1.06 kB
+dist/assets/flag-Db1sKeOE.js                        0.28 kB │ gzip:   0.23 kB │ map:     0.97 kB
+dist/assets/eye-C3ocQZkI.js                         0.28 kB │ gzip:   0.23 kB │ map:     1.05 kB
+dist/assets/circle-alert-BQSL707D.js                0.28 kB │ gzip:   0.21 kB │ map:     1.20 kB
+dist/assets/source-page-k_ZWcVtX.js                 0.29 kB │ gzip:   0.23 kB │ map:     0.65 kB
+dist/assets/thread-page-DWWmaR6o.js                 0.30 kB │ gzip:   0.23 kB │ map:     0.63 kB
+dist/assets/review-detail-page-Bg-_FSna.js          0.30 kB │ gzip:   0.23 kB │ map:     0.65 kB
+dist/assets/refresh-cw-D_ZdQW8X.js                  0.35 kB │ gzip:   0.25 kB │ map:     1.22 kB
+dist/assets/unknown-page-BPzPWP2F.js                0.40 kB │ gzip:   0.30 kB │ map:     0.77 kB
+dist/assets/read-location-CdpFdeZQ.js               0.44 kB │ gzip:   0.31 kB │ map:     2.65 kB
+dist/assets/jsx-runtime-4_WcyB3-.js                 0.47 kB │ gzip:   0.33 kB │ map:     2.09 kB
+dist/assets/page-ByloQSqn.js                        0.52 kB │ gzip:   0.33 kB │ map:     1.07 kB
+dist/assets/page-DyaUVnnC.js                        0.58 kB │ gzip:   0.39 kB │ map:     1.13 kB
+dist/assets/circle-dashed-D23OYFHQ.js               0.61 kB │ gzip:   0.32 kB │ map:     1.75 kB
+dist/assets/textarea-CY_8DI8u.js                    0.73 kB │ gzip:   0.45 kB │ map:     1.13 kB
+dist/assets/label-DD56ePaq.js                       0.84 kB │ gzip:   0.53 kB │ map:     2.36 kB
+dist/assets/page-BKduVKdN.js                        0.96 kB │ gzip:   0.52 kB │ map:     1.84 kB
+dist/assets/useInfiniteQuery-ChBpOiJA.js            1.17 kB │ gzip:   0.51 kB │ map:     6.52 kB
+dist/assets/grid-theme-BzITuDvx.js                  1.27 kB │ gzip:   0.63 kB │ map:     3.97 kB
+dist/assets/table-C0M3OjX6.js                       1.34 kB │ gzip:   0.55 kB │ map:     3.62 kB
+dist/assets/useMutation-DTWQyEqt.js                 2.38 kB │ gzip:   1.00 kB │ map:    16.31 kB
+dist/assets/cancel-run-section-Dm1EqjS-.js          2.40 kB │ gzip:   1.10 kB │ map:     5.82 kB
+dist/assets/search-read-target-9JMV8OKd.js          2.60 kB │ gzip:   1.21 kB │ map:    12.32 kB
+dist/assets/unknown-numbers-list-DjmRI24R.js        2.64 kB │ gzip:   1.34 kB │ map:     6.65 kB
+dist/assets/react-dom-CaNdDOAM.js                   3.58 kB │ gzip:   1.37 kB │ map:    12.38 kB
+dist/assets/imported-grid-B6dwx9LX.js               3.74 kB │ gzip:   1.84 kB │ map:    13.18 kB
+dist/assets/data-grid-overlay-editor-DqpGSUgS.js    3.77 kB │ gzip:   1.85 kB │ map:    14.34 kB
+dist/assets/page-OHUXq-GD.js                        3.90 kB │ gzip:   1.53 kB │ map:     8.63 kB
+dist/assets/mobile-ui-QwdXfUv3.js                   3.91 kB │ gzip:   1.59 kB │ map:     9.73 kB
+dist/assets/page-zfrlqMql.js                        5.27 kB │ gzip:   2.04 kB │ map:    14.81 kB
+dist/assets/page-BThkAhKz.js                        5.64 kB │ gzip:   2.30 kB │ map:    13.95 kB
+dist/assets/react-CONbqCpi.js                       8.10 kB │ gzip:   3.14 kB │ map:    27.36 kB
+dist/assets/review-views-yCormtgp.js                9.06 kB │ gzip:   3.00 kB │ map:    21.51 kB
+dist/assets/imported-views-DCY3ID8V.js              9.94 kB │ gzip:   3.59 kB │ map:    26.75 kB
+dist/assets/page-BtQuPpE4.js                       11.54 kB │ gzip:   3.22 kB │ map:    30.02 kB
+dist/assets/identity-dialogs-CWOISzR4.js           14.20 kB │ gzip:   4.81 kB │ map:    41.34 kB
+dist/assets/number-overlay-editor-DKP2sDhg.js      16.09 kB │ gzip:   6.11 kB │ map:    92.80 kB
+dist/assets/page-BC-Kvizk.js                       18.69 kB │ gzip:   5.94 kB │ map:    51.82 kB
+dist/assets/search-page-CCmiffT8.js                19.18 kB │ gzip:   5.77 kB │ map:    52.96 kB
+dist/assets/page-CbJs8xxg.js                       20.30 kB │ gzip:   6.37 kB │ map:    53.85 kB
+dist/assets/page-CvG-SmP8.js                       23.68 kB │ gzip:   6.78 kB │ map:    74.86 kB
+dist/assets/page-BmAdgdmU.js                       24.53 kB │ gzip:   6.23 kB │ map:    70.38 kB
+dist/assets/knowledge-browser-T6iH7iUA.js          28.41 kB │ gzip:   7.61 kB │ map:    76.38 kB
+dist/assets/page-B6D989ru.js                       30.88 kB │ gzip:   8.72 kB │ map:    97.67 kB
+dist/assets/page-Db42j0B_.js                       31.64 kB │ gzip:   8.60 kB │ map:    79.42 kB
+dist/assets/utils-DGGd8ttu.js                      32.18 kB │ gzip:  10.77 kB │ map:   167.63 kB
+dist/assets/conversation-list-DtcjP-8q.js          39.36 kB │ gzip:  12.00 kB │ map:   123.90 kB
+dist/assets/page-Byms6DuG.js                       42.79 kB │ gzip:   9.95 kB │ map:   108.28 kB
+dist/assets/source-message-preview-COGm_-5T.js     43.53 kB │ gzip:  14.44 kB │ map:   166.97 kB
+dist/assets/calls-table-BdcmQERD.js                60.60 kB │ gzip:  18.87 kB │ map:   236.18 kB
+dist/assets/page-Br77x5PQ.js                      107.71 kB │ gzip:  30.45 kB │ map:   314.48 kB
+dist/assets/page-By-lQQez.js                      154.04 kB │ gzip:  40.09 kB │ map: 1,300.13 kB
+dist/assets/dist-D3eEUE9E.js                      300.56 kB │ gzip:  97.01 kB │ map: 1,177.42 kB
+dist/assets/page-CPijvMBt.js                      345.42 kB │ gzip:  88.41 kB │ map: 1,011.70 kB
+dist/assets/index-nHX9v0sp.js                     574.43 kB │ gzip: 172.47 kB │ map: 2,284.35 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.77s

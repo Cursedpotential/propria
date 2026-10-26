@@ -1,0 +1,585 @@
+{
+  "results": [
+    {
+      "width": 390,
+      "initialFailure": true,
+      "emptySuccess": true,
+      "staleEmpty": true,
+      "refreshAndPageRecovery": true,
+      "selectionFilterReopen": true,
+      "keyboard": true,
+      "failureIsolation": true,
+      "lifecycleTruth": true,
+      "statusRemount": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "initialFailure": true,
+      "emptySuccess": true,
+      "staleEmpty": true,
+      "refreshAndPageRecovery": true,
+      "selectionFilterReopen": true,
+      "keyboard": true,
+      "failureIsolation": true,
+      "lifecycleTruth": true,
+      "statusRemount": true,
+      "overflow": false
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "empty",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?cursor=u19-older-cursor&limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?cursor=u19-older-cursor&limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?status=failed&limit=50",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "empty",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?cursor=u19-older-cursor&limit=50",
+      "state": {
+        "list": "fail",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "fail",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?cursor=u19-older-cursor&limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "ok",
+        "source": "fail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "query": "",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/previews/u19_complete_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/source-context",
+      "query": "?mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?limit=50",
+      "state": {
+        "list": "populated",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-review/inbox",
+      "query": "",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/matters",
+      "query": "?limit=50&offset=0&mode=LIVE",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/proffer/operations",
+      "query": "?status=failed&limit=50",
+      "state": {
+        "list": "fail",
+        "page": "ok",
+        "detail": "fail",
+        "source": "ok"
+      }
+    }
+  ],
+  "fixtureOnly": true,
+  "productionComponents": true,
+  "profile": "/home/kasm-user/wb-u19-9e13fe389-r2/modules/Probata/probata/modules/workbench/web/u19-proof/attempt2/to_be_deleted/browser-8r3gWV"
+}
