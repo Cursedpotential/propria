@@ -1,7 +1,9 @@
 """Exercise retained anchor membership and dense paging with actual PostgreSQL queries.
 
-Opt in only to the existing synthetic U11 release database. Creates three small
-U05-owned schemas, retained for readback. SQL schema names are rebound explicitly;
+Opt in only through an explicit parent-assigned U05 target and two empty, owned
+schemas with preconfigured reader privileges. Tables are retained for readback.
+No schema/role allocation, grants, cleanup or rerun fallback is performed.
+SQL schema names are rebound explicitly;
 production repository SELECTs, keysets and service projection run unchanged.
 """
 import asyncio
@@ -12,6 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from .u05_pg_assignment import bind_schemas, load_assignment
 from app.repo import imported_pg as pg
 from app.service import imported as service
 
@@ -26,19 +29,38 @@ def row_id(n):
 
 @pytest.fixture(scope="module")
 def database():
-    """Retain a bounded synthetic dataset in explicitly isolated U05 schemas."""
-    password_file = os.environ.get("WB_U05_PASSWORD_FILE")
-    if not password_file:
-        pytest.skip("requires existing isolated PostgreSQL fixture credentials")
+    """Populate only a parent-assigned empty pair of U05 schemas and retain all rows.
+
+    Inputs: WB_U05_PG_ASSIGNMENT_FILE; separate setup/read password file references.
+    Outputs: validated target. Effects: eight tables and 304 synthetic rows on opt-in.
+    Pick only after explicit target/capacity reservation; never allocate or clean up.
+    """
+    assignment_file = os.environ.get("WB_U05_PG_ASSIGNMENT_FILE")
+    if not assignment_file:
+        pytest.skip("requires explicit parent-owned U05 PostgreSQL assignment; no target defaults")
+    target = load_assignment(assignment_file)
     import psycopg
-    host = "wb-u11-release-pg-20261025"
-    database = "wb_u11_20261025"
-    password = Path(password_file).read_text().strip()
-    with psycopg.connect(host=host, dbname=database, user="postgres", password=password) as conn:
-        assert conn.execute("SELECT current_database()").fetchone()[0] == database
-        conn.execute("""
-        CREATE SCHEMA wb_u05_context;
-        CREATE SCHEMA wb_u05_working;
+    def connect(role):
+        return psycopg.connect(host=target["host"], port=target["port"], dbname=target["database"],
+                              user=target[role + "_role"],
+                              password=Path(target[role + "_password_file"]).read_text().strip(),
+                              connect_timeout=5)
+    # Verify BOTH identities and privilege bounds before any DDL or data write.
+    for role in ("setup", "read"):
+        with connect(role) as conn:
+            identity = conn.execute("SELECT current_database(), current_user, inet_server_addr()::text, inet_server_port()").fetchone()
+            assert identity == (target["database"], target[role + "_role"], target["expected_server_address"], target["port"])
+            privileges = conn.execute("SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname=current_user").fetchone()
+            assert privileges == (False, False, False, False), "administrative roles are forbidden"
+    with connect("setup") as conn:
+        for schema in (target["context_schema"], target["working_schema"]):
+            owner = conn.execute("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname=%s", (schema,)).fetchone()
+            assert owner == (target["setup_role"],), "parent must assign existing U05-owned schemas"
+            assert conn.execute("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=%s", (schema,)).fetchone()[0] == 0, "nonempty schema: refuse rerun"
+            assert conn.execute("SELECT has_schema_privilege(%s,%s,'USAGE')", (target["read_role"], schema)).fetchone()[0], "parent must provision reader usage"
+        def execute(sql, args=None):
+            return conn.execute(bind_schemas(sql, target), args)
+        execute("""
         CREATE TABLE wb_u05_context.source(id uuid PRIMARY KEY, source_key text);
         CREATE TABLE wb_u05_context.source_version(id uuid PRIMARY KEY, source_id uuid, matter_id uuid, acquired_at timestamptz, version_ordinal int);
         CREATE TABLE wb_u05_context.activity_execution(id uuid, source_version_id uuid, activity_name text);
@@ -50,8 +72,8 @@ def database():
         """)
         for n,(matter,key,conv) in enumerate([(MATTER,EXPORT,"thread"),(MATTER,EXPORT,"foreign"),(MATTER,"b2://synthetic/other.xml","thread"),(OTHER_MATTER,EXPORT,"thread")],1):
             sid=str(UUID(int=n))
-            conn.execute("INSERT INTO wb_u05_context.source VALUES (%s,%s)",(sid,f"{key}.derived/threads/{conv}.ndjson"))
-            conn.execute("INSERT INTO wb_u05_context.source_version VALUES (%s,%s,%s,%s,1)",(sid,sid,matter,NOW))
+            execute("INSERT INTO wb_u05_context.source VALUES (%s,%s)",(sid,f"{key}.derived/threads/{conv}.ndjson"))
+            execute("INSERT INTO wb_u05_context.source_version VALUES (%s,%s,%s,%s,1)",(sid,sid,matter,NOW))
         for n in range(1,305):
             source = 1 if n<=301 else n-300
             # A dense window, timestamp ties and identical bodies remain distinct records.
@@ -59,18 +81,22 @@ def database():
             participants=([{"role":"sender","identifier":"self"}] if n%3==0 else
                           [{"role":"sender","identifier":"+12025550100"},{"role":"recipient","identifier":"self"}] if n%3==1 else [])
             payload=json.dumps({"content":{"body":"Repeated synthetic text"},"participants":participants})
-            conn.execute("INSERT INTO wb_u05_context.normalized_record_identity VALUES (%s,%s,%s,%s,%s,'message',%s)",
+            execute("INSERT INTO wb_u05_context.normalized_record_identity VALUES (%s,%s,%s,%s,%s,'message',%s)",
                          (row_id(n),str(UUID(int=source)),str(UUID(int=9001)),None if n==150 else n,at,payload))
-    return host,database,password_file
+        for schema, tables in ((target["context_schema"], ("source", "source_version", "activity_execution", "activity_receipt", "normalized_record_identity", "proffer_preview_snapshot")),
+                               (target["working_schema"], ("message_projection_route", "message"))):
+            for table in tables:
+                assert conn.execute("SELECT has_table_privilege(%s,%s,'SELECT')", (target["read_role"], f"{schema}.{table}")).fetchone()[0], "parent must provision reader default SELECT privileges"
+    return target
 
 @pytest.fixture
 def real_reads(database,monkeypatch):
     """Bind only schema names and source/identity metadata; execute real repository SQL."""
-    host,database,password_file=database
-    for name,value in dict(imported_pg_host=host,imported_pg_database=database,imported_pg_user="postgres",imported_pg_port=5432,imported_pg_password_file=password_file).items():
+    target=database
+    for name,value in dict(imported_pg_host=target["host"],imported_pg_database=target["database"],imported_pg_user=target["read_role"],imported_pg_port=target["port"],imported_pg_password_file=target["read_password_file"]).items():
         monkeypatch.setattr(pg.settings,name,value)
     original=pg._query
-    monkeypatch.setattr(pg,"_query",lambda sql,args: original(sql.replace("context.","wb_u05_context.").replace("working.","wb_u05_working."),args))
+    monkeypatch.setattr(pg,"_query",lambda sql,args: original(sql.replace("context.",target["context_schema"]+".").replace("working.",target["working_schema"]+"."),args))
     monkeypatch.setattr(service,"live_matter",lambda:MATTER)
     monkeypatch.setattr(service,"_people",lambda:service._People([]))
     async def exports():
@@ -170,3 +196,11 @@ def test_service_edge_and_limit_one(synthetic_repo,n):
 def test_service_missing_anchor_does_not_fallback(synthetic_repo,anchor):
     """The service fails before returning unrelated rows if membership lookup fails."""
     test_foreign_and_absent_anchor_fail(None,anchor)
+
+
+def test_legacy_password_switch_cannot_enable_database(monkeypatch):
+    """An old password-only environment setting cannot enable the real PG fixture."""
+    monkeypatch.delenv("WB_U05_PG_ASSIGNMENT_FILE", raising=False)
+    monkeypatch.setenv("WB_U05_PASSWORD_FILE", "must-not-be-read")
+    with pytest.raises(pytest.skip.Exception, match="no target defaults"):
+        database.__wrapped__()

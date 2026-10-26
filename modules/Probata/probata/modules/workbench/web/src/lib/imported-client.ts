@@ -3,6 +3,8 @@
 // The Review decision on a preview stays on the existing Review client (decideProffer).
 import { ApiError } from "@/lib/api-client";
 
+export const IMPORTED_MESSAGE_PAGE_SIZE = 40;
+
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export type SourceStatus = "committed" | "awaiting_review" | "parked" | "failed" | "running" | "not_finished" | "skipped";
@@ -166,10 +168,10 @@ export interface ImportedMessage {
   outgoing: boolean;
   attribution?: {
     raw_sender: string | null; raw_recipients: string[]; raw_participants: Record<string, unknown>[];
-    direction: "sent" | "received" | "unknown"; source_owner: string | null;
+    direction?: "sent" | "received" | "unknown"; source_owner: string | null;
     source_owner_basis: string; acquisition_basis: string; authorship_kind: string;
     basis: string; status: string; scope: string; source_version_id: string | null;
-    generation_id: string | null; record_ordinal: number | null; preview_handle: string | null;
+    generation_id: string | null; record_ordinal?: number | null; preview_handle: string | null;
   };
   party: "first_party" | "third_party" | null;
   attachments: number;
@@ -278,6 +280,23 @@ async function getJson<T>(path: string, params: Record<string, string | number |
   return response.json() as Promise<T>;
 }
 
+/** Validate attribution before rendering a retained message.
+ * Inputs: untrusted optional attribution. Output: whether consumed fields are safe.
+ * Effects: none. Use at the HTTP boundary; missing direction/ordinal remain unknown.
+ */
+function validMessageAttribution(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  const a = value as Record<string, unknown>;
+  if (!(a.raw_sender === null || typeof a.raw_sender === "string")
+    || !Array.isArray(a.raw_recipients) || !a.raw_recipients.every(item => typeof item === "string")) return false;
+  const textFields = ["source_owner", "source_owner_basis", "acquisition_basis", "authorship_kind",
+    "basis", "status", "scope", "source_version_id", "generation_id", "preview_handle"];
+  if (!textFields.every(key => a[key] === undefined || a[key] === null || typeof a[key] === "string")) return false;
+  return (a.direction === undefined || a.direction === null || ["sent", "received", "unknown"].includes(a.direction as string))
+    && (a.record_ordinal === undefined || a.record_ordinal === null || (Number.isSafeInteger(a.record_ordinal) && (a.record_ordinal as number) >= 0));
+}
+
 export const importedApi = {
   summary: (signal?: AbortSignal) => getJson<ImportedSummary>("/api/imported/summary", {}, signal),
   sources: (offset: number, format?: string, signal?: AbortSignal, filters?: { q?: string; status?: string; owner?: string }) =>
@@ -288,14 +307,15 @@ export const importedApi = {
     getJson<ThreadsPage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/threads`, { limit: 25, offset }, signal),
   messages: (threadId: string, params: { cursor?: string | null; around?: string | null; direction?: "before" | "after" }, signal?: AbortSignal) =>
     getJson<MessagesPage>(`/api/imported/threads/${encodeURIComponent(threadId)}/messages`, {
-      limit: 40, direction: params.direction ?? "before", cursor: params.cursor, around: params.around,
+      limit: IMPORTED_MESSAGE_PAGE_SIZE, direction: params.direction ?? "before", cursor: params.cursor, around: params.around,
     }, signal).then((page) => {
       // Reject malformed or miscorrelated windows before the reader renders arbitrary rows.
       if (!page || page.thread_id !== threadId || typeof page.source?.id !== "string"
-        || typeof page.source?.file_name !== "string" || !Array.isArray(page.items) || page.items.length > 100
+        || typeof page.source?.file_name !== "string" || !Array.isArray(page.items) || page.items.length > IMPORTED_MESSAGE_PAGE_SIZE
         || ![page.older_cursor, page.newer_cursor].every(cursor => cursor === null || typeof cursor === "string")
         || page.items.some(message => !message || typeof message.id !== "string" || typeof message.body !== "string"
-          || typeof message.sender?.label !== "string" || !Number.isInteger(message.attachments))) {
+          || typeof message.sender?.label !== "string" || !Number.isInteger(message.attachments)
+          || !validMessageAttribution(message.attribution))) {
         throw new ApiError("The conversation response is incomplete or belongs to another thread.", 502);
       }
       if (params.around && !params.cursor && !page.items.some(message => message.id.toLowerCase() === params.around!.toLowerCase())) {
