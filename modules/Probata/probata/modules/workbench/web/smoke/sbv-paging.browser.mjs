@@ -85,7 +85,7 @@ const reader=`document.querySelector('[aria-label="Conversation reader"]')`;
 const articles=`[...document.querySelectorAll('article[id^="read-message-"]')]`;
 async function key(key,code,value){await command('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:value,...(key==='Enter'?{text:'\r'}:{})});await command('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:value});}
 async function button(label){const expr=`[...${reader}.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(`${expr}&&!${expr}.disabled`);await evaluate(`${expr}.focus()`);const anchor=await evaluate(`${articles}[0] ? {id:${articles}[0].id,top:${articles}[0].getBoundingClientRect().top}:null`);await key('Enter','Enter',13);return anchor;}
-async function navigate(query='source=sms&thread=thread&around='+id(150)){await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(`document.body.innerText.includes('Library & Review')`);}
+async function navigate(query='source=sms&thread=thread&around='+id(150)){await evaluate('window.__u05OldDocument=true');await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(`!window.__u05OldDocument && document.body.innerText.includes('Library & Review')`);}
 async function ids(){return evaluate(`${articles}.map(e=>e.id)`);}
 async function link(label){const expr=`[...${reader}.querySelectorAll('a')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(expr);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
 const results=[];
@@ -109,7 +109,7 @@ try{
   await navigate();await wait(`${articles}.length===40`);
   await link('Results');await wait(`document.querySelector('[aria-label="Selected Imported result"]')`);
   await link('Open original conversation at this message');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
-  await command('Page.reload');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
+  await evaluate('window.__u05OldDocument=true');await command('Page.reload');await wait(`!window.__u05OldDocument && document.activeElement.id==='read-message-${id(150)}'`);
   // Screenshot capture failed in two prior preserved runs; interaction assertions continue independently.
   assert.equal(await evaluate(`${reader}.textContent.includes('version-1')&&${reader}.textContent.includes('generation-1')`),true);
   state='overlap';await button('Load earlier messages');await wait(`${articles}.length===80`);assert.equal(new Set(await ids()).size,80);
