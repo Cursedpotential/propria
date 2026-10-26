@@ -204,7 +204,7 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, gatewayURL
     return { config, env: {}, diagnostics: ['manual catalog unavailable: invalid source tree or bounds; automatic endpoint retained'] };
   }
   if (!routes.length) return { config, env: {}, diagnostics: skipped };
-  const secrets = routes.map((route) => route.api_key);
+  const secrets = [...routes.map((route) => route.api_key), ...(hostedKey ? [hostedKey] : [])];
   const env = {};
   const diagnostics = new Array(routes.length);
   const endpoints = new Array(routes.length);
