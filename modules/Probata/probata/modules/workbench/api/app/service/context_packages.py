@@ -257,6 +257,8 @@ async def snapshot(handle: str, section: str, cursor: str | None, request) -> di
         available.update(upstream.get("available", {}))
     elif native and section != "corrections":
         upstream = await _engine(f"/reference-import/context/previews/{quote(handle, safe='')}", request)
+        if upstream.get("preview_handle") != handle or upstream.get("source_version_ref") != source["source_version_ref"] or upstream.get("source_ref") != source["source_ref"]:
+            raise ProfferError("Native package source/version differs from the registered source", 409)
         binding["reader_revision"] = upstream.get("manifest_ref")
         last = _after(cursor, binding)
         for stage in upstream.get("stages", []):
@@ -297,6 +299,8 @@ async def snapshot(handle: str, section: str, cursor: str | None, request) -> di
         raw_rows = upstream.get("items", [])
         next_key = upstream.get("next_offset")
     elif native and section in {"records", "timeline", "chunks"}:
+        if last != "" and (not str(last).isdigit() or int(last) < 0):
+            raise ProfferError("Cursor has an invalid native page offset", 409)
         query = urlencode({"offset": int(last or 0), "limit": PAGE_SIZE, "section": "chunks" if section == "chunks" else "records"})
         page = await _engine(f"/reference-import/context/previews/{quote(handle,safe='')}/content?{query}", request)
         raw_rows = page.get("items", page.get("records", []))

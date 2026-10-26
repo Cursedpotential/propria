@@ -61,6 +61,7 @@ from app.runtime import (
     tools,
     upload,
 )
+from app.runtime import context_packages
 from app.runtime.auth import authentication_middleware
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -152,6 +153,7 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=authentication_middleware)
 app.include_router(health.router)
 app.include_router(analysis.router)
 app.include_router(context_sources.router)
+app.include_router(context_packages.router)
 app.include_router(intake_discovery.router)
 app.include_router(retrieval.router)
 app.include_router(upload.router)
