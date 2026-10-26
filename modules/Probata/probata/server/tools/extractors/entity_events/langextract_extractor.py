@@ -143,17 +143,47 @@ def window_text(window: list[Message]) -> tuple[str, list[tuple[int, int, str]]]
     return "".join(parts), spans
 
 
-def _message_for(span: tuple[int, int] | None, surface: str, text: str, spans: list[tuple[int, int, str]]) -> str | None:
-    """The record id of the message an extraction came from: by its aligned span, else by where the text occurs."""
+def _message_for(
+    span: tuple[Any, Any] | None, surface: str, text: str, spans: list[tuple[int, int, str]],
+    *, window: list[Message] | None = None,
+) -> str | None:
+    """Return the supporting message only for an exact body occurrence.
+
+    Inputs are the supplied half-open Unicode-codepoint span (None means absent),
+    literal surface, rendered window and body spans. Production callers supply
+    the original Message window to verify source fidelity as well. No I/O occurs.
+    Invalid supplied spans never fall back. Only absent spans may use a unique
+    exact body occurrence, counting overlapping repeats as ambiguous. Use this
+    before PageBuilder, which merges mentions but does not validate support.
+    """
+    if not isinstance(surface, str) or not surface.strip():
+        return None
+    bodies = [text[first:last] for first, last, _ in spans]
+    if window is not None:
+        if len(window) != len(spans) or any(m.record_id != s[2] for m, s in zip(window, spans)):
+            return None
+        bodies = [message.body for message in window]
     if span is not None:
         start, end = span
-        for first, last, record_id in spans:
+        # bool is an int subclass; coercion would also accept floats/strings.
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(text):
+            return None
+        if text[start:end] != surface:
+            return None
+        for (first, last, record_id), body in zip(spans, bodies):
             if first <= start and end <= last:
-                return record_id
-    for first, last, record_id in spans:
-        if surface and surface in text[first:last]:
-            return record_id
-    return None
+                # window_text replaces each LF with one space, preserving length
+                # but not literal quotes. Validate this exact original slice too.
+                return record_id if body[start - first:end - first] == surface else None
+        return None
+    match = None
+    for (_, _, record_id), body in zip(spans, bodies):
+        first = body.find(surface)
+        if first >= 0:
+            if match is not None or body.find(surface, first + 1) >= 0:
+                return None
+            match = record_id
+    return match
 
 
 _CLASS_KIND = {"person": "people", "place": "places", "organization": "organizations"}
@@ -163,15 +193,23 @@ def page_from_extractions(
     extractions: list[Any], window: list[Message], text: str, spans: list[tuple[int, int, str]],
     after_ordinal: int, *, version: str, model_id: str,
 ) -> dict[str, Any]:
-    """Convert LangExtract extractions of one window into the shared page. An extraction that maps to no message is dropped."""
+    """Convert source-grounded LangExtract extractions into the unchanged shared page.
+
+    Inputs are library extractions, original messages, rendered body spans and
+    pagination/model provenance. Returns PageBuilder's entity/event page without
+    I/O or retries. Unsupported or ambiguous support is omitted; it is not a
+    verified empty result or a completeness claim. Use for this adapter's output,
+    not native AI source binding or registration. No offsets are invented.
+    """
     builder = PageBuilder(EXTRACTOR, version, model_id=model_id)
     for extraction in extractions:
-        surface = (getattr(extraction, "extraction_text", "") or "").strip()
+        surface = getattr(extraction, "extraction_text", "")
         interval = getattr(extraction, "char_interval", None)
         span = None
-        if interval is not None and interval.start_pos is not None and interval.end_pos is not None:
-            span = (interval.start_pos, interval.end_pos)
-        record_id = _message_for(span, surface, text, spans)
+        if interval is not None:
+            # A present partial/malformed interval is not an absent alignment.
+            span = (getattr(interval, "start_pos", None), getattr(interval, "end_pos", None))
+        record_id = _message_for(span, surface, text, spans, window=window)
         if record_id is None or not surface:
             continue
         kind = getattr(extraction, "extraction_class", "")
