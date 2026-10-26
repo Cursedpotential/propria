@@ -1,0 +1,181 @@
+TAP version 13
+# Subtest: keeps the native Probata person UUID in the Advocatio return URL
+ok 1 - keeps the native Probata person UUID in the Advocatio return URL
+  ---
+  duration_ms: 3.684837
+  type: 'test'
+  ...
+# Subtest: rejects malformed identities and unsafe configured destinations
+ok 2 - rejects malformed identities and unsafe configured destinations
+  ---
+  duration_ms: 0.724525
+  type: 'test'
+  ...
+# Subtest: renders an external read-only anchor from the PersonCard's native person ID
+ok 3 - renders an external read-only anchor from the PersonCard's native person ID
+  ---
+  duration_ms: 1.12241
+  type: 'test'
+  ...
+# Subtest: every retained JSON/HTML/Markdown/print contribution matches actual U03 Python source_value
+ok 4 - every retained JSON/HTML/Markdown/print contribution matches actual U03 Python source_value
+  ---
+  duration_ms: 8.713945
+  type: 'test'
+  ...
+# Subtest: v2 missing or ambiguous contribution never falls back to an available primary native value
+ok 5 - v2 missing or ambiguous contribution never falls back to an available primary native value
+  ---
+  duration_ms: 7.182864
+  type: 'test'
+  ...
+# Subtest: malformed shared slots fail explicitly while unrelated raw units remain intact
+ok 6 - malformed shared slots fail explicitly while unrelated raw units remain intact
+  ---
+  duration_ms: 32.774504
+  type: 'test'
+  ...
+# Subtest: shared ranges use Unicode codepoints and preserve source representation and absent native IDs
+ok 7 - shared ranges use Unicode codepoints and preserve source representation and absent native IDs
+  ---
+  duration_ms: 2.404357
+  type: 'test'
+  ...
+# Subtest: actual U03 archive projection retains opaque package members without fabricating chat turns
+ok 8 - actual U03 archive projection retains opaque package members without fabricating chat turns
+  ---
+  duration_ms: 14.822498
+  type: 'test'
+  ...
+# Subtest: U03 projection preserves every record and native field without an original hash gate
+ok 9 - U03 projection preserves every record and native field without an original hash gate
+  ---
+  duration_ms: 1.082569
+  type: 'test'
+  ...
+# Subtest: wrong generations, unsupported schemas and evidence classification cannot render
+ok 10 - wrong generations, unsupported schemas and evidence classification cannot render
+  ---
+  duration_ms: 1.057588
+  type: 'test'
+  ...
+# Subtest: missing records and duplicate native identities fail visibly rather than appear complete
+ok 11 - missing records and duplicate native identities fail visibly rather than appear complete
+  ---
+  duration_ms: 0.766985
+  type: 'test'
+  ...
+# Subtest: mapped location verifies branch and generation without interpreting source ranges
+ok 12 - mapped location verifies branch and generation without interpreting source ranges
+  ---
+  duration_ms: 0.946921
+  type: 'test'
+  ...
+# Subtest: U03 load_context remains readable with missing assets and shards and preserves exact issues
+ok 13 - U03 load_context remains readable with missing assets and shards and preserves exact issues
+  ---
+  duration_ms: 0.871719
+  type: 'test'
+  ...
+# Subtest: alternative includes explicit ancestors, repeated text, and no sibling continuation
+ok 14 - alternative includes explicit ancestors, repeated text, and no sibling continuation
+  ---
+  duration_ms: 3.092838
+  type: 'test'
+  ...
+# Subtest: all branches retain tool arguments, unknown native payloads and unit order
+ok 15 - all branches retain tool arguments, unknown native payloads and unit order
+  ---
+  duration_ms: 0.636578
+  type: 'test'
+  ...
+# Subtest: missing ancestors, cycles, duplicates and missing order are reported without crashing
+ok 16 - missing ancestors, cycles, duplicates and missing order are reported without crashing
+  ---
+  duration_ms: 0.640057
+  type: 'test'
+  ...
+# Subtest: adapter pins use exact master generation and native unit/branch identity
+ok 17 - adapter pins use exact master generation and native unit/branch identity
+  ---
+  duration_ms: 0.310582
+  type: 'test'
+  ...
+# Subtest: fixture supplies a full document beyond common preview truncation and explicit coverage gaps
+ok 18 - fixture supplies a full document beyond common preview truncation and explicit coverage gaps
+  ---
+  duration_ms: 0.444229
+  type: 'test'
+  ...
+# Subtest: exact opening returns U04 pin plus complete U03 unit and native tool fields
+ok 19 - exact opening returns U04 pin plus complete U03 unit and native tool fields
+  ---
+  duration_ms: 4.463519
+  type: 'test'
+  ...
+# Subtest: current U03 native component rows remain separate from exact retained phrase coordinates
+ok 20 - current U03 native component rows remain separate from exact retained phrase coordinates
+  ---
+  duration_ms: 4.001399
+  type: 'test'
+  ...
+# Subtest: changed generation, branch, quote, block and native source mapping never open guessed content
+ok 21 - changed generation, branch, quote, block and native source mapping never open guessed content
+  ---
+  duration_ms: 1.828644
+  type: 'test'
+  ...
+# Subtest: codepoint mapping survives emoji before an exact phrase and returns the whole created work
+ok 22 - codepoint mapping survives emoji before an exact phrase and returns the whole created work
+  ---
+  duration_ms: 1.406142
+  type: 'test'
+  ...
+# Subtest: reader rejection propagates and a current package change after search is checked on open
+ok 23 - reader rejection propagates and a current package change after search is checked on open
+  ---
+  duration_ms: 2.18436
+  type: 'test'
+  ...
+# Subtest: actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data
+ok 24 - actual Python Weaviate mapping fixture resolves byte-for-byte equivalent source data # SKIP
+  ---
+  duration_ms: 0.516666
+  type: 'test'
+  ...
+# Subtest: topic result exposes repeated matches without publishing each turn as a separate hit
+ok 25 - topic result exposes repeated matches without publishing each turn as a separate hit
+  ---
+  duration_ms: 560.380923
+  type: 'test'
+  ...
+# Subtest: AI search inspection and reviewable human handoff at 1280px
+not ok 26 - AI search inspection and reviewable human handoff at 1280px
+  ---
+  duration_ms: 62.818246
+  type: 'test'
+  location: '/home/kasm-user/wb-u10-20261023/web/smoke/ai-topic-search.smoke.test.mjs:34:34'
+  failureType: 'testCodeFailure'
+  error: "EACCES: permission denied, mkdir '/home/to_be_deleted'"
+  code: 'EACCES'
+  stack: |-
+    async mkdir (node:internal/fs/promises:858:10)
+    async TestContext.<anonymous> (file:///home/kasm-user/wb-u10-20261023/web/smoke/ai-topic-search.smoke.test.mjs:82:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: AI search inspection and reviewable human handoff at 390px
+not ok 27 - AI search inspection and reviewable human handoff at 390px
+  ---
+  duration_ms: 7.738664
+  type: 'test'
+  location: '/home/kasm-user/wb-u10-20261023/web/smoke/ai-topic-search.smoke.test.mjs:34:34'
+  failureType: 'testCodeFailure'
+  error: "EACCES: permission denied, mkdir '/home/to_be_deleted'"
+  code: 'EACCES'
+  stack: |-
+    async mkdir (node:internal/fs/promises:858:10)
+    async TestContext.<anonymous> (file:///home/kasm-user/wb-u10-20261023/web/smoke/ai-topic-search.smoke.test.mjs:82:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...

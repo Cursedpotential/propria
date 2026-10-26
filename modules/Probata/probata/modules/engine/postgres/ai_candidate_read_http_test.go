@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -33,10 +34,10 @@ func (d *nativeReadHTTPDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, erro
 }
 
 // Query supplies one saved quote-free candidate to the real PostgreSQL review adapter.
-// Inputs: SELECT statement. Outputs: synthetic rows. Effects: records reads and refuses writes.
+// Inputs: source-scoped candidate read query. Outputs: synthetic rows. Effects: records reads and refuses writes.
 func (d *nativeReadHTTPDB) Query(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
 	d.reads++
-	if !strings.HasPrefix(sql, "SELECT ") {
+	if !strings.HasPrefix(sql, "WITH candidates AS (") || !strings.Contains(sql, "FROM page c LEFT JOIN candidates a") {
 		d.writes++
 		return nil, errors.New("HTTP read issued a write")
 	}
@@ -70,7 +71,8 @@ func (r *nativeReadHTTPRows) Next() bool {
 // Scan transfers exact fixed candidate columns into the real store's destinations.
 // Inputs: expected scan destinations. Outputs: nil. Effects: memory assignments only.
 func (r *nativeReadHTTPRows) Scan(dest ...any) error {
-	values := []any{r.row.ID, r.row.Kind, r.row.ReportedKind, r.row.ReviewDomain, r.row.ReviewState, r.row.ContentSHA256, r.row.DecisionID, r.row.Candidate, r.row.ReviewDecision}
+	values := []any{r.row.ID, r.row.Kind, r.row.ReportedKind, r.row.ReviewDomain, r.row.ReviewState, r.row.ContentSHA256, r.row.DecisionID, r.row.Candidate, r.row.ReviewDecision,
+		"", "", "", "", "", "", json.RawMessage(nil)}
 	for i, value := range values {
 		reflect.ValueOf(dest[i]).Elem().Set(reflect.ValueOf(value))
 	}

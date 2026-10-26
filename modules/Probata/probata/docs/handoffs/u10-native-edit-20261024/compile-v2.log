@@ -1,0 +1,9 @@
+# github.com/Cursedpotential/probata/engine/runtimeapi [github.com/Cursedpotential/probata/engine/postgres.test]
+runtimeapi/proffer_batch.go:33:2: "github.com/Cursedpotential/probata/engine/placement" imported and not used
+runtimeapi/proffer_batch.go:135:52: undefined: scheme
+runtimeapi/proffer_batch.go:135:60: undefined: bucket
+runtimeapi/proffer_batch.go:135:68: undefined: prefix
+runtimeapi/proffer_batch.go:166:41: undefined: os
+runtimeapi/proffer_batch.go:171:11: undefined: scheme
+runtimeapi/proffer_batch.go:171:27: undefined: bucket
+runtimeapi/proffer_batch.go:171:43: undefined: prefix
