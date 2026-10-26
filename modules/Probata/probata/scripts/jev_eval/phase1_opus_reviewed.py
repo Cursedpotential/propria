@@ -22,7 +22,10 @@ import sys
 import time
 
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/home/kasm-user/jev-eval")
-sys.argv = [sys.argv[0], str(WORKDIR), "background-v2"]  # build cases exactly as the background-v2 decision run did
+# argv[2]: a phase1_reviewed_sweep mode, default "background-v2"; "whole-day-bg" = the six disputed stretches with the
+# whole day as context plus the background (owner 10-26). Cases are built exactly as that decision-model run built them.
+MODE = sys.argv[2] if len(sys.argv) > 2 else "background-v2"
+sys.argv = [sys.argv[0], str(WORKDIR), MODE]
 import phase1_reviewed_sweep as P1  # noqa: E402
 
 MODEL = "claude-opus-5-5"
@@ -88,6 +91,8 @@ async def main() -> None:
     streams = P1.load_bouts()
     items = json.loads((WORKDIR / "prompts" / "h2h_items_v2.json").read_text(encoding="utf-8"))
     items = [it for it in items if it.get("group") == "reviewed" and it["source"] == "c2024"]
+    if P1.WHOLE_DAY:
+        items = [it for it in items if (it.get("id") or it["bout_id"]) in P1.DISPUTED]
     cases = [P1.build_case(it, streams[it["source"]]) for it in items]
     print("cases:", len(cases), flush=True)
     sem = asyncio.Semaphore(PARALLEL)

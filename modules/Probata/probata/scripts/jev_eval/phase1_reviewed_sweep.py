@@ -28,10 +28,15 @@ import sys
 import phase0_decisions_sweep as P0
 
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
-WITH_T6 = len(sys.argv) > 2 and sys.argv[2] == "t6"
-# argv[2] "background-v2": only the owner's 24 reviewed 2024 stretches, with BACKGROUND_V2 added to the state.
-WITH_BACKGROUND = len(sys.argv) > 2 and sys.argv[2] == "background-v2"
-QUESTION_SET = "phase1-reviewed-v2" + ("+background-v2" if WITH_BACKGROUND else "")
+MODE = sys.argv[2] if len(sys.argv) > 2 else ""
+WITH_T6 = MODE == "t6"
+# "background-v2": only the owner's 24 reviewed 2024 stretches, with BACKGROUND_V2 added to the state.
+# "whole-day" / "whole-day-bg" (owner 10-26): only the six stretches every model read against his call, with every
+# message of the stretch's day as context instead of 10 either side; "-bg" adds BACKGROUND_V2 too.
+WHOLE_DAY = MODE in ("whole-day", "whole-day-bg")
+WITH_BACKGROUND = MODE in ("background-v2", "whole-day-bg")
+DISPUTED = {"c2024-b0084", "c2024-b0085", "c2024-b0140", "c2024-b0179", "c2024-b0181", "c2024-b0211"}
+QUESTION_SET = "phase1-reviewed-v2" + ("+whole-day" if WHOLE_DAY else "") + ("+background-v2" if WITH_BACKGROUND else "")
 # Approved by the owner 2026-10-26: his account of the history, attributed to him, names and years from him
 # ("adam in 21 and 22 and 23, mikey in 23, jake in 24, dennis in 20 and 24, farah throughout the entire relationship").
 # Later events (2025-26) are left out so the 2024 messages are read as lived, not in hindsight.
@@ -53,6 +58,8 @@ MODELS = [
     "~typesafe/jev-latest", "respan/span-02", "respan/span-01", "liquid/d1-ultra", "openai/gpt-6-luna-decisions",
     "cloudflare/clef", "inception/mercury-decide", "microsoft/microsoft-decision-1", "scaledown/classify-1",
 ]
+if WHOLE_DAY:  # the top four on the owner's calls in the +-10 runs
+    MODELS = ["cloudflare/clef", "inception/mercury-decide", "liquid/d1-ultra", "respan/span-02"]
 BOUT_FILES = {"c2024": "bouts/c2024_bouts_v2.jsonl", "f2024": "bouts/f2024_bouts_v1.jsonl"}
 
 noul = P0.noul
@@ -150,9 +157,19 @@ def build_case(item: dict, flat: list) -> dict:
     if item.get("focus_i"):
         idx = idx[item["focus_i"][0]:item["focus_i"][1] + 1]
     lo, hi = idx[0], idx[-1] + 1
-    before = [msg(flat[k][1], flat[k][2], k - lo) for k in range(max(0, lo - CONTEXT), lo)]
+    if WHOLE_DAY:  # every message of the stretch's (first) day, before and after it
+        day = flat[lo][1]
+        b0 = lo
+        while b0 > 0 and flat[b0 - 1][1] == day:
+            b0 -= 1
+        a1 = hi
+        while a1 < len(flat) and flat[a1][1] == day:
+            a1 += 1
+    else:
+        b0, a1 = max(0, lo - CONTEXT), min(len(flat), hi + CONTEXT)
+    before = [msg(flat[k][1], flat[k][2], k - lo) for k in range(b0, lo)]
     stretch = [msg(flat[k][1], flat[k][2], k - lo) for k in range(lo, hi)]
-    after = [msg(flat[k][1], flat[k][2], k - lo) for k in range(hi, min(len(flat), hi + CONTEXT))]
+    after = [msg(flat[k][1], flat[k][2], k - lo) for k in range(hi, a1)]
     state = {"stretch": stretch, "context_before": before, "context_after": after}
     if WITH_BACKGROUND:
         state["background"] = BACKGROUND_V2  # after the stretch, so Clef's ~2K-token read still covers the stretch
@@ -205,8 +222,10 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     streams = load_bouts()
     items = json.loads((WORKDIR / "prompts" / "h2h_items_v2.json").read_text(encoding="utf-8"))
-    if WITH_BACKGROUND:
+    if WITH_BACKGROUND or WHOLE_DAY:
         items = [it for it in items if it.get("group") == "reviewed" and it["source"] == "c2024"]
+    if WHOLE_DAY:
+        items = [it for it in items if (it.get("id") or it["bout_id"]) in DISPUTED]
     cases = [build_case(it, streams[it["source"]]) for it in items]
     if WITH_T6:
         seed = next(s for s in P0.TEXT_SEEDS if s["case"] == "t6_pickup_logistics")
