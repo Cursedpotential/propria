@@ -1771,6 +1771,8 @@ class OpenSearchDataStore:
         event_id: Optional[str] = None,
         flush_interval: Optional[int] = None,
         timeline_id: Optional[int] = None,
+        *,
+        create_if_missing: bool = False,
     ) -> int:
         """Add event to OpenSearch.
 
@@ -1782,10 +1784,33 @@ class OpenSearchDataStore:
             timeline_id: Optional ID number of a Timeline object this event
                 belongs to. If supplied an additional field will be added to
                 the store indicating the timeline this belongs to.
+            create_if_missing: Opt in to deterministic document upsert. Requires
+                a nonempty event_id and a non-script event. Stores timeline_id
+                inside the document; initializes timesketch_label on creation
+                but preserves existing labels during updates. Default False
+                retains the upstream index/update/script request behavior.
 
         Returns:
             The total number of events processed so far in the current session.
+
+        Side effects: queues writes and may flush through the existing bulk API.
+        The count is not a persistence receipt; explicitly flush and get_event
+        to verify stored content. Pick create_if_missing only for callers owning
+        deterministic projection IDs. Canonical version history remains with
+        the caller; this option does not archive overwritten projection fields.
         """
+        if type(create_if_missing) is not bool:
+            raise ValueError("create_if_missing must be a boolean")
+        if create_if_missing:
+            if not isinstance(event_id, str) or not event_id.strip():
+                raise ValueError("create_if_missing requires a deterministic event_id")
+            if not isinstance(event, dict) or not event or "lang" in event:
+                raise ValueError("create_if_missing requires a non-script event")
+            if timeline_id is not None and (type(timeline_id) is not int or timeline_id <= 0):
+                raise ValueError("timeline_id must be a positive integer")
+            event = copy.deepcopy(event)
+            if timeline_id is not None:
+                event["__ts_timeline_id"] = timeline_id
         if event:
             for k, v in event.items():
                 if not isinstance(k, str):
@@ -1807,13 +1832,18 @@ class OpenSearchDataStore:
 
             if event_id:
                 # Event has "lang" defined if there is a script used for import.
-                if event.get("lang"):
+                if create_if_missing:
+                    initial = copy.deepcopy(event)
+                    initial.setdefault("timesketch_label", [])
+                    update = {k: v for k, v in event.items() if k != "timesketch_label"}
+                    event = {"doc": update, "upsert": initial}
+                elif event.get("lang"):
                     event = {"script": event}
                 else:
                     event = {"doc": event}
                 header = update_header
 
-            if timeline_id:
+            if timeline_id and not create_if_missing:
                 event["__ts_timeline_id"] = timeline_id
 
             # Estimate event byte size to avoid hitting OpenSearch HTTP limits.
