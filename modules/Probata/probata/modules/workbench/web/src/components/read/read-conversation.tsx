@@ -37,7 +37,7 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
 }
 
 // Paging/scroll adaptation of SBV MessageThread.jsx fetchItems/fetchOlderItems/fetchNewerItems,
-// imported revision 0f133bac5bb441f9d5b2d02290dda66103926d71, MIT © 2025 lowcarbdev.
+// imported revision 0f133bac5bb441f9d5b2d02290dda66103926d71, MIT (c) 2025 lowcarbdev.
 // Retained license: modules/Probata/probata/modules/forks/sbv/LICENSE.
 // Replaces offset URLs and head/tail slicing with issued keysets and TanStack maxPages.
 /** Render one route-scoped retained window; GET only, at most three 40-message pages. */
@@ -82,16 +82,18 @@ function ConversationWindow({ threadId, around, params }: { threadId: string; ar
   });
   const thread = threads.data?.pages.flatMap((page) => page.items).find((item) => item.id === threadId);
   const focused = useRef(false);
+  const messageView = params.get("message_view");
   const pageCount = query.data?.pages.length ?? 0;
   const focusLoaded = messages.some((message) => message.id === around);
   useEffect(() => {
+    if (messageView === "results") { focused.current = false; return; }
     if (!around || !focusLoaded || focused.current) return;
     const element = document.getElementById(`read-message-${around}`);
     if (!element) return;
     element.scrollIntoView({ block: "center" });
     element.focus({ preventScroll: true });
     focused.current = true;
-  }, [around, focusLoaded, pageCount]);
+  }, [around, focusLoaded, pageCount, messageView]);
   if (query.isPending) return <Loading />;
   if (!head) return <ErrorBox error={query.error ?? new Error("Conversation unavailable")} onRetry={() => void query.refetch()} />;
   // The messages response owns source identity, including when search supplied only a thread.

@@ -1,0 +1,120 @@
+/** Exercise actual retained SMS production UI with controlled synthetic GET responses.
+ * Inputs: built dist, authorized Linux Chrome. Output: private browser receipts.
+ * Effects: loopback HTTP and owned browser only; no live API, mutations or providers.
+ */
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+if(process.platform!=='linux'||!process.env.SMOKE_BROWSER)throw Error('VPS only');
+const root=resolve('dist'),proof=resolve(process.env.U05_PROOF_DIR);
+await mkdir(resolve(proof,'to_be_deleted'),{recursive:true});
+const profile=await mkdtemp(resolve(proof,'to_be_deleted/browser-'));
+const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
+const source={id:'sms',file_name:'Synthetic retained SMS.xml',format:'SMS',device:'Fixture device',owner:'source-owner',owner_name:'Source owner'};
+const rows=Array.from({length:301},(_,i)=>({id:id(i+1),at:new Date(Date.UTC(2026,9,26,12,0,Math.floor(i/3))).toISOString(),body:'Repeated synthetic text',sender:{id:null,label:'Fixture speaker',mine:false,person:null},outgoing:i%3===0,attachments:i===149?1:0,party:null,certainty:'exact',attribution:{direction:i%3===0?'sent':i%3===1?'received':'unknown',raw_sender:null,raw_recipients:[],raw_participants:[],source_owner:'source-owner',source_owner_basis:'Synthetic source owner separate from speaker',basis:'Synthetic retained roles',status:'unresolved',source_version_id:'version-1',generation_id:'generation-1',record_ordinal:i===149?null:i+1,preview_handle:null}}));
+const requests=[],errors=[];let state='normal',delay=false;
+const json=(res,status,data)=>res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify(data));
+const server=createServer(async(req,res)=>{
+ const u=new URL(req.url,'http://localhost');
+ if(u.pathname.startsWith('/api/')){
+  const record={method:req.method,path:u.pathname,query:u.search,state};requests.push(record);
+  if(req.method!=='GET')return json(res,405,{detail:'Mutation forbidden'});
+  if(u.pathname.endsWith('/messages')){
+   if(delay)await new Promise(r=>setTimeout(r,700));
+   if(state==='error'){record.expected_failure=true;return json(res,503,{detail:'Synthetic page unavailable'});}
+   const thread=u.pathname.split('/')[4],anchor=u.searchParams.get('around'),cursor=u.searchParams.get('cursor'),direction=u.searchParams.get('direction');
+   const available=thread==='other'?rows.slice(0,5):rows;
+   if(anchor&&!available.some(r=>r.id===anchor)){record.expected_failure=true;return json(res,404,{detail:'Message does not belong to this conversation'});}
+   let start=available.length-40,end=available.length;
+   if(anchor){start=Math.max(0,available.findIndex(r=>r.id===anchor)-20);end=Math.min(available.length,start+40);}
+   if(cursor){const boundary=Number(cursor);start=direction==='before'?Math.max(0,boundary-40):boundary;end=direction==='before'?boundary:Math.min(available.length,boundary+40);}
+   let items=state==='empty'?[]:available.slice(Math.max(0,start),end);
+   if(state==='overlap'&&cursor&&direction==='before'&&end<available.length)items=[...items,available[end]];
+   return json(res,200,{thread_id:thread,source,conversation:thread,items,older_cursor:items.length&&start>0?String(start):null,newer_cursor:items.length&&end<available.length?String(end):null,focus:anchor});
+  }
+  if(u.pathname.endsWith('/threads'))return json(res,200,{source,items:['thread','other'].map(t=>({id:t,title:t,participants:[{label:'Fixture speaker',mine:false}],messages:301,records:301,calls:0,party:'unclassified',last_message:'Synthetic'})),next_offset:null});
+  if(u.pathname==='/api/imported/sources')return json(res,200,{items:[],total:0,next_offset:null});
+  if(u.pathname.endsWith('/extractions'))return json(res,200,{extractors:[]});
+  if(u.pathname==='/api/flags')return json(res,200,[]);
+  if(u.pathname==='/api/knowledge-review/inbox')return json(res,200,{schema:'propria-knowledge-review-inbox/v1',status:'ready',total:0,items:[],truncated:false});
+  if(u.pathname==='/api/matters')return json(res,200,{data:[{id:'fixture-matter',matter_mode:'LIVE'}],total:1});
+  if(u.pathname==='/api/matters/fixture-matter')return json(res,200,{id:'fixture-matter',matter_mode:'LIVE',court_cases:[],title:'Synthetic case'});
+  errors.push(u.pathname);return json(res,503,{detail:'Unconfigured fixture endpoint'});
+ }
+ let path=resolve(root,'.'+u.pathname);if(!path.startsWith(root+sep))path=resolve(root,'index.html');
+ let body;try{body=await readFile(path);}catch{path=resolve(root,'index.html');body=await readFile(path);}
+ res.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[extname(path)]||'application/octet-stream'}).end(body);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser = spawn(process.env.SMOKE_BROWSER, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+let next = 1, buffer = Buffer.alloc(0), session;
+const pending = new Map();
+browser.stdio[4].on('data', chunk => {
+  buffer = Buffer.concat([buffer, chunk]);
+  let end;
+  while ((end = buffer.indexOf(0)) >= 0) {
+    const raw = buffer.subarray(0, end).toString(); buffer = buffer.subarray(end + 1);
+    if (!raw) continue;
+    const msg = JSON.parse(raw), promise = pending.get(msg.id);
+    if (promise) { pending.delete(msg.id); clearTimeout(promise.timer); msg.error ? promise.reject(Error(JSON.stringify(msg.error))) : promise.resolve(msg.result); }
+  }
+});
+function command(method, params = {}, sessionId = session) {
+  const id = next++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, 15000);
+    pending.set(id, { resolve, reject, timer });
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+  });
+}
+async function evaluate(expression) {
+  const value = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (value.exceptionDetails) throw Error(JSON.stringify(value.exceptionDetails));
+  return value.result?.value;
+}
+async function wait(expression) {
+  for (let i = 0; i < 150; i++) { if (await evaluate(`Boolean(document.body && (${expression}))`)) return; await new Promise(done => setTimeout(done, 100)); }
+  throw Error(`Not rendered: ${expression}`);
+}
+
+const reader=`document.querySelector('[aria-label="Conversation reader"]')`;
+const articles=`[...document.querySelectorAll('article[id^="read-message-"]')]`;
+async function key(key,code,value){await command('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:value,...(key==='Enter'?{text:'\r'}:{})});await command('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:value});}
+async function button(label){const expr=`[...${reader}.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(`${expr}&&!${expr}.disabled`);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
+async function navigate(query='source=sms&thread=thread&around='+id(150)){await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(reader);}
+async function ids(){return evaluate(`${articles}.map(e=>e.id)`);}
+async function link(label){const expr=`[...${reader}.querySelectorAll('a')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(expr);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
+const results=[];
+try{
+ const target=await command('Target.createTarget',{url:'about:blank'});session=(await command('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;await command('Page.enable');
+ for(const width of [390,1440]){
+  state='normal';await command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await navigate();
+  await wait(`${articles}.length===40`);await wait(`document.activeElement.id==='read-message-${id(150)}'`);
+  assert.equal(await evaluate(`document.querySelector('#read-message-${id(150)}').innerText.includes('Ordinal unavailable')`),true);
+  assert.equal(await evaluate(`${reader}.innerText.includes('Direction unavailable')`),true);
+  assert.equal(await evaluate(`${reader}.innerText.includes('#149')`),true);
+  assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth`),true,'no overflow');
+  // Actual Tab traversal starts at the focused source record.
+  await key('Tab','Tab',9);assert.equal(await evaluate('document.activeElement.tagName'), 'SUMMARY');
+  await button('Load earlier messages');await wait(`${articles}.length===80`);
+  await button('Load earlier messages');await wait(`${articles}.length===120`);
+  const before=await ids();await button('Load earlier messages');await wait(`${articles}[0]?.id!==${JSON.stringify(before[0])}`);assert.equal((await ids()).length,120);
+  for(let i=0;i<4;i++){const previous=(await ids()).at(-1);await button('Load newer messages');await wait(`${articles}.at(-1)?.id!==${JSON.stringify(previous)}`);assert((await ids()).length<=120);}
+  assert.equal(new Set(await ids()).size,(await ids()).length);
+  await navigate();await wait(`${articles}.length===40`);
+  await link('Results');await wait(`document.querySelector('[aria-label="Selected Imported result"]')`);
+  await link('Open original conversation at this message');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
+  await command('Page.reload');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
+  const shot=await command('Page.captureScreenshot',{format:'png'});await writeFile(resolve(proof,`sms-${width}.png`),Buffer.from(shot.data,'base64'));
+  state='overlap';await button('Load earlier messages');await wait(`${articles}.length===80`);assert.equal(new Set(await ids()).size,80);
+  state='normal';await navigate('source=sms&thread=other');await wait(`${articles}.length===5`);assert.equal(await evaluate(`${reader}.innerText.includes('Start of this conversation')&&${reader}.innerText.includes('End of this conversation')`),true);
+  state='empty';await navigate('source=sms&thread=other');await wait(`${reader}.innerText.includes('No message content')`);
+  state='normal';await navigate('source=sms&thread=other&around='+id(150));await wait(`document.body.innerText.includes('Message does not belong')`);assert.equal((await ids()).length,0);
+  results.push({width,real_components:true,exact_focus:true,paging_both_directions:true,max_dom_rows:120,overlap_by_id_only:true,unknown_direction:true,missing_ordinal:true,results_return:true,reload:true,tab_traversal:true,no_overflow:true});
+ }
+ assert.equal(errors.length,0,JSON.stringify(errors));assert(requests.every(r=>r.method==='GET'));assert(requests.filter(r=>r.path.endsWith('/messages')).every(r=>new URLSearchParams(r.query).get('limit')==='40'));
+ await writeFile(resolve(proof,'browser.json'),JSON.stringify({scope:'Production bundle with controlled synthetic HTTP fixtures; not live authentication or PostgreSQL acceptance',results,requests,unexpected_endpoints:errors},null,2));console.log(JSON.stringify(results));
+}catch(error){await writeFile(resolve(proof,'failure.txt'),String(error)+'\n'+await evaluate('document.body.innerText'));await writeFile(resolve(proof,'requests.json'),JSON.stringify(requests));throw error;}
+finally{await command('Browser.close').catch(()=>{});server.close();}
