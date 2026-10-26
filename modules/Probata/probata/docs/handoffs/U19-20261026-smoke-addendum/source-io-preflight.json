@@ -1,0 +1,264 @@
+{
+  "candidate_commit": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "raw_git_source_manifest_verified": 346,
+  "source_manifest_sha256": "e7ab8723804399b13292cdf74739a942442b06c6ae8c735116272b01acd9dc45",
+  "test_files": 49,
+  "tests": [
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/advocatio-link.contract.test.mjs",
+      "sha256": "0bde35ef1689e2f1f73919e680305a6edf67b05a39f9aae4eaa23113a1a8ff59",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/atomic-tools-monitored.contract.test.mjs",
+      "sha256": "aa8702cb807af88c46b0d391539eaffdaf43172ea4e4377749323a677182d810",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/canonical-upload.contract.test.mjs",
+      "sha256": "0a6c20d51a93384fadb94c9927904ec416e9a4ef9a94b7722307c91d37fb1f26",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/context-flow-rail.contract.test.mjs",
+      "sha256": "d235f7d4c588ac23cb62cab859baf9f67fa36a4d222fec9a614363428511aa10",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/conversation-action-outcome.contract.test.mjs",
+      "sha256": "538abfb91c710278bb8222293b8f9f38b6069d4722c018673067e6c961734c99",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/conversation-actions.contract.test.mjs",
+      "sha256": "3bb39cbfcba8db6f95f616781c4e3db64bd252cd8c7835627d5e1fb0ee12f7ca",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/conversation-retry-preflight.test.mjs",
+      "sha256": "4a73d0895757f60b79e626ffd2db210ed8e8dfbf50e8e6a7e580af9367dc7576",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/conversation-usability.contract.test.mjs",
+      "sha256": "2a5ac609b0ef1bc44f079528eda6677550533411c54f1911fb110612b7c00abe",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs",
+      "sha256": "3c26796656b511db1848dd8e6df30fa07c5ddf91d7d8d6c27a9261f3266132dd",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/discovery-explorer.test.mjs",
+      "sha256": "700b24299e22e9b9cdaf0dcaadf8d8daebc8e7e67b74ee2a935b890d2ba77165",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/entities-panel.contract.test.mjs",
+      "sha256": "3ec2719d717af202a91e61d66fa2cf9803f4e94aac7d27d3c1270df0a269342b",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/extraction-workload.contract.test.mjs",
+      "sha256": "cd2512558f5483fc9615b27c64560baacd38e3fdf98bc70a91327b361d126184",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/graph-reference.test.mjs",
+      "sha256": "56a2771b535ea230c105ad32465f5565edc4bad4e76f8110e8624a9d026bb674",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/imported-library.contract.test.mjs",
+      "sha256": "295f6f17997aae211f0b16593a3cf7f9e9ebe80fd256e96cfba40fe35bd64a39",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/imported-message-results.contract.test.mjs",
+      "sha256": "b04ca29a38da868d52bddd0e5ed2a54e5277664d5c8be8b89740ea08c04c571d",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/ingest-stage-label.contract.test.mjs",
+      "sha256": "a41e3c588bf2b07654e1780bf943507696b57c37c4a912d266a429bbd280e637",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/intake-source-browser.contract.test.mjs",
+      "sha256": "353d76321761d002301477b0999893d002a3f6441d9490dd20b404f665584aac",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/knowledge-search-boundary.contract.test.mjs",
+      "sha256": "8ff6a65d6e51fc43ea9161c0109b5cad019f56dd068b4522cd10fac47309c827",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/long-message-and-pdf.contract.test.mjs",
+      "sha256": "d0f123d1da633f802d2c1b79bf107cdb5302a7acc96975278c7ac8c39562f924",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/matter-flow.smoke.test.mjs",
+      "sha256": "95f53b7c6a32fa0b64146eea01751824566669c40f035036d6c70d293b26bdf8",
+      "io_review": "four browser cases at lines 583,709 (two loop cases),762 all skip BROWSER_SKIP; unset SMOKE_BROWSER makes skip truthy"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/matter-mode-isolation.contract.test.mjs",
+      "sha256": "d42a27b85420f2c5f2b3b32291d2ef39b49885e179e5e2c3ee0b98a0a7b73536",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/missing-payload-flag.contract.test.mjs",
+      "sha256": "69520eaeb746865a4f34053b856f3bdfe676d8c99e99050ec26eb6ebe263154c",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/mobile-shell.contract.test.mjs",
+      "sha256": "66ed659ac4732821b84b7c33776b0cc31143282ec9a4963cdb33360ebc145016",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/native-reader-admission.test.mjs",
+      "sha256": "e53c60b6b2f5d66b6340321ec83443f1205600c2c9a1930a552ff21178511978",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/operation-notifications.contract.test.mjs",
+      "sha256": "ccba5ecbee595b07998c9b08f2923be9eceb69ffa43ae7735249cba9b695074e",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/proffer-artifact-availability.test.mjs",
+      "sha256": "8875ad82c73672d9854dc6a8168aa9a9764021916bf75927d834c1871dfd5683",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/proffer-operations.contract.test.mjs",
+      "sha256": "17c5de64a1fd34d9108901af54cbee1d7ea1e44bd94d4ca396ee0bc8325452ad",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/proffer-operator-surface.contract.test.mjs",
+      "sha256": "cdefd58b5252c5850865685fdf1ee9616495b69bacd7ceeb2c767ab5f859ccac",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/proffer-repair-gate.contract.test.mjs",
+      "sha256": "e283ff38576509b52d8f6c4e158e03609ff63978ff52a39b51085741a04d9248",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/repair-builder.contract.test.mjs",
+      "sha256": "4b1e6db4f65fb66b7ba6feda02adcbc28ce8e1f3c11f3f4ce67ded3f1fbfda48",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/review-actions.contract.test.mjs",
+      "sha256": "f3a92fbd62b8e34f9c117d567d897e36faef9ecdb7ee6f27a6eb186ed0b129bb",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/review-overlays.contract.test.mjs",
+      "sha256": "d516ed2df950b8ed58fc61b252a049d1525a9f55cf6c425f3747004a529d7e87",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/sbv-preview-boundary.contract.test.mjs",
+      "sha256": "d75ecafa49ad4faad74ce7039708fba27a13ea84043e30a95ab3a45042092379",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/single-case-operating-mode.contract.test.mjs",
+      "sha256": "b9a03d59914d36cc55b728c6a8f397f5ec4d1f6ac3ed6c915b2c8824b2e08478",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-media-preview.test.mjs",
+      "sha256": "b9ee9e0ef3d5829cead37463ca79aaf44cba09e4f1f835f254f38a262104f6ef",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-navigation.test.mjs",
+      "sha256": "204f7eb28d4e9dbcb0ceeafcd21815b25e36409b8cac00c9aee4258aecb2e926",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-pages.test.mjs",
+      "sha256": "b5c93954e3d9628051f915ab863932f4f5655023bc9c8c58640e9ca5d17eb9bf",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-perspective.contract.test.mjs",
+      "sha256": "86bf2bd08fdba15388c393ded6c4de5f95dfa360c32feef9bd8c16f08ae53c81",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-search-feedback.test.mjs",
+      "sha256": "ac6165f0d93334318ea995e902eeee418b5879a76ed4e681b612546a7ef72949",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/source-version-history.test.mjs",
+      "sha256": "aa91c457f19f541ed2420472e58c8b90aca54f239394904aa3af96ffbac2a102",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/sources-screen.contract.test.mjs",
+      "sha256": "c6ae4942beb41a298c1facbae90af93725f8be6fbc12f89d6bf371a94d291abe",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/unified-intake-anatomy.contract.test.mjs",
+      "sha256": "6c66d09eebb89680484e97b17c2b7731d5ffa92ef50d16173d7a5a3ef298c013",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/workflow-links.test.mjs",
+      "sha256": "3296b1e4b9ecc32ac39ef3bdb2b57338fe7c221e9c9796dc4faa3780d1c30b0a",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/mobile/mobile-providers.test.mjs",
+      "sha256": "af520162726152cf5395577b801d83f915d03224fd9747a1869ac449d1c40b2f",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/read/read-location.test.mjs",
+      "sha256": "90ebb8ff5c4739e38e89d24027025ec81b37f993f638126cfbdbe72395b78298",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/read/read-render.test.mjs",
+      "sha256": "3210571a989f79021fc228d26394cd0687628ddf6d9a55db5e75d16c7963d7c6",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/read/read-selection.test.mjs",
+      "sha256": "2483427a654a4b698dd41a8050ba14eb52294a2341f22595e9a2b07b69ebcac4",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/process-selection.test.mjs",
+      "sha256": "4ea6aa02d5891861bad6ff4e6265df5f2d1b766c5dd697133276ec0c8d88b826",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/components/sources/source-perspective.test.mjs",
+      "sha256": "c304f6b4b5b574e5d8f3c595a5d50b273b1c77ec9ac62a5735ab4a673fa06b2e",
+      "io_review": "source inspection: static source contract, pure helper or explicit in-memory transport; four browser cases skipped"
+    }
+  ],
+  "script": "npm run build && node --test --test-concurrency=1 smoke/*.test.mjs",
+  "build": "tsc --noEmit && vite build",
+  "findings": [
+    "No unmocked external I/O identified in default executed smoke paths.",
+    "matter-flow fixture servers and spawn calls only occur inside four opt-in skipped browser test callbacks.",
+    "repair-builder loader substitutes API client with throwing neverCalled functions and uses server-side static rendering.",
+    "conversation-action-outcome supplies in-memory fetch; single-case-operating-mode supplies explicit fetch fixture; canonical-upload supplies fake XMLHttpRequest.",
+    "Vite config proxy addresses are development-server settings; build does not start that server.",
+    "Standalone *.browser.mjs and browser-preflight.mjs are outside the *.test.mjs smoke glob."
+  ],
+  "inspection_scope": "committed smoke test imports, loader transports and browser gates; no dependency source security audit implied"
+}

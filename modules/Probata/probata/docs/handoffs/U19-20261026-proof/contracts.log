@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: starting without lifecycle evidence does not invent a running checkpoint
+ok 1 - starting without lifecycle evidence does not invent a running checkpoint
+  ---
+  duration_ms: 3.002148
+  type: 'test'
+  ...
+# Subtest: an explicit live checkpoint can run and a terminal lifecycle clears stale running state
+ok 2 - an explicit live checkpoint can run and a terminal lifecycle clears stale running state
+  ---
+  duration_ms: 0.850733
+  type: 'test'
+  ...
+# Subtest: upstream completion survives downstream failure and unavailable projection counts stay unknown
+ok 3 - upstream completion survives downstream failure and unavailable projection counts stay unknown
+  ---
+  duration_ms: 1.39431
+  type: 'test'
+  ...
+# Subtest: Activity presents the durable Proffer ledger rather than legacy Workbench runs
+ok 4 - Activity presents the durable Proffer ledger rather than legacy Workbench runs
+  ---
+  duration_ms: 3.214154
+  type: 'test'
+  ...
+# Subtest: the ledger uses the engine-backed operation list and detail projections
+ok 5 - the ledger uses the engine-backed operation list and detail projections
+  ---
+  duration_ms: 1.087578
+  type: 'test'
+  ...
+# Subtest: refresh merges the latest first page without dropping older loaded rows
+ok 6 - refresh merges the latest first page without dropping older loaded rows
+  ---
+  duration_ms: 1.555869
+  type: 'test'
+  ...
+# Subtest: filters and selected operation stay in the Activity URL
+ok 7 - filters and selected operation stay in the Activity URL
+  ---
+  duration_ms: 0.49325
+  type: 'test'
+  ...
+# Subtest: folder Activity reads durable server status and links each item to its exact attempt
+ok 8 - folder Activity reads durable server status and links each item to its exact attempt
+  ---
+  duration_ms: 0.491788
+  type: 'test'
+  ...
+# Subtest: cancellation appears only after the exact mode-scoped operator snapshot is confirmed
+ok 9 - cancellation appears only after the exact mode-scoped operator snapshot is confirmed
+  ---
+  duration_ms: 0.244616
+  type: 'test'
+  ...
+# Subtest: source labels and attempt links use filenames and canonical mode-scoped Read
+ok 10 - source labels and attempt links use filenames and canonical mode-scoped Read
+  ---
+  duration_ms: 0.687163
+  type: 'test'
+  ...
+# Subtest: invalid selected handles exit loading and older-page requests abort on unmount
+ok 11 - invalid selected handles exit loading and older-page requests abort on unmount
+  ---
+  duration_ms: 0.218674
+  type: 'test'
+  ...
+# Subtest: list availability is established by a successful response, with independent page recovery
+ok 12 - list availability is established by a successful response, with independent page recovery
+  ---
+  duration_ms: 1.031983
+  type: 'test'
+  ...
+# Subtest: new exported Activity units carry bylines and interface documentation
+ok 13 - new exported Activity units carry bylines and interface documentation
+  ---
+  duration_ms: 0.727983
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 984.066791

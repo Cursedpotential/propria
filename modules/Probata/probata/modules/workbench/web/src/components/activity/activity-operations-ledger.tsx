@@ -101,11 +101,13 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
   const selectedHandle = searchParams.get("preview_handle") ?? searchParams.get("operation") ?? "";
 
   const [operations, setOperations] = useState<ProfferOperationSummary[]>([]);
+  const [hasLoadedSnapshot, setHasLoadedSnapshot] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
   const listBusyRef = useRef(false);
   const listAbortRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -137,6 +139,7 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
       }, controller.signal);
       if (controller.signal.aborted) return;
       setOperations((current) => reset ? response.items : mergeOperationRows(current, response.items));
+      setHasLoadedSnapshot(true);
       if (reset || pageCountRef.current <= 1) setNextCursor(response.next_cursor ?? null);
       setListError(null);
     } catch (error) {
@@ -208,9 +211,9 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
       setOperations((current) => mergeOperationRows(response.items, current));
       setNextCursor(response.next_cursor ?? null);
       pageCountRef.current += 1;
-      setListError(null);
+      setPageError(null);
     } catch (error) {
-      if (!controller.signal.aborted) setListError(requestErrorText(error));
+      if (!controller.signal.aborted) setPageError(requestErrorText(error));
     } finally {
       if (loadMoreAbortRef.current === controller) {
         loadMoreAbortRef.current = null;
@@ -239,7 +242,7 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
               {OPERATION_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
             </select>
           </label>
-          <Button type="button" size="sm" variant="outline" className="h-9" disabled={refreshing} onClick={() => void refresh()}>
+          <Button type="button" size="sm" variant="outline" className="h-9" disabled={refreshing || loadingMore} onClick={() => void refresh()}>
             <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin motion-reduce:animate-none" : ""}`} /> Refresh
           </Button>
         </div>
@@ -261,17 +264,32 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
       {listError && (
         <div className="flex items-start gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0 flex-1">The activity list could not be refreshed: {listError}</span>
-          <button type="button" className="text-xs font-semibold underline" onClick={() => void refresh()}>Try again</button>
+          <span className="min-w-0 flex-1">The activity list could not be loaded: {listError}</span>
+          <button type="button" className="text-xs font-semibold underline" disabled={refreshing || loadingMore} onClick={() => void refresh()}>Try again</button>
         </div>
+      )}
+      {pageError && (
+        <div className="flex items-start gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 flex-1">Older imports could not be loaded: {pageError}</span>
+          <button type="button" className="text-xs font-semibold underline" disabled={refreshing || loadingMore} onClick={() => void loadMore()}>Try older imports again</button>
+        </div>
+      )}
+      {hasLoadedSnapshot && (listError || pageError) && (
+        <p className="border-b px-4 py-3 text-sm text-muted-foreground" role="status">Showing the last loaded snapshot. Current activity and list completeness could not be confirmed.</p>
       )}
 
       {loading ? (
         <div className="flex items-center gap-2 px-4 py-12 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Loading imports…</div>
+      ) : !hasLoadedSnapshot ? (
+        <div className="px-5 py-12" role="status">
+          <h3 className="text-base font-semibold">Imports unavailable</h3>
+          <p className="mt-1 max-w-lg text-sm text-muted-foreground">No activity snapshot has loaded. Try again to check for imports.</p>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="px-5 py-12">
-          <h3 className="text-base font-semibold">{operations.length ? "No imports match these filters" : "No imports yet"}</h3>
-          <p className="mt-1 max-w-lg text-sm text-muted-foreground">{operations.length ? "Clear the source or status filter to see the loaded activity." : "Imports started from Sources will appear here with status that survives refresh and navigation."}</p>
+          <h3 className="text-base font-semibold">{operations.length || sourceFilter || statusFilter !== "all" ? "No matching imports in the loaded snapshot" : "No imports in the loaded snapshot"}</h3>
+          <p className="mt-1 max-w-lg text-sm text-muted-foreground">{nextCursor ? "Older imports are still available to load." : "This describes the last successful load. Refresh to check for newer activity."}</p>
         </div>
       ) : (
         <ul aria-label="Proffer imports" className="divide-y">
@@ -304,10 +322,10 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
         </ul>
       )}
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:px-5">
+      {hasLoadedSnapshot && <footer className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:px-5">
         <span>{filtered.length} of {operations.length} loaded imports shown</span>
-        {nextCursor ? <Button type="button" size="sm" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />} Load older imports</Button> : <span>All available imports are loaded</span>}
-      </footer>
+        {nextCursor ? <Button type="button" size="sm" variant="outline" disabled={loadingMore || refreshing} onClick={() => void loadMore()}>{loadingMore && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />} Load older imports</Button> : !listError && !pageError && <span>No older imports in the last loaded page</span>}
+      </footer>}
     </section>
   );
 }
