@@ -1,0 +1,50 @@
+{
+  "tree": "9aef6a962c139012a268f3acc038d34ee1af44b9",
+  "git_blob_matches_before_and_after": 479,
+  "checks": [
+    {
+      "check": "unit",
+      "exit_code": 0,
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_retained_graph.py",
+        "-v"
+      ]
+    },
+    {
+      "check": "typecheck",
+      "exit_code": 0,
+      "command": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ]
+    },
+    {
+      "check": "lint",
+      "exit_code": 0,
+      "command": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "src/components/entities/retained-graph-inspector.tsx"
+      ]
+    },
+    {
+      "check": "browser",
+      "exit_code": 0,
+      "command": [
+        "node",
+        "--test",
+        "smoke/retained-graph.browser.test.mjs"
+      ]
+    }
+  ],
+  "database_writes": false,
+  "whole_suites_rerun": false
+}

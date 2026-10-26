@@ -1,0 +1,59 @@
+{
+  "tested_tree": "fe8d2ed26442c4fc155914d71f019a8d98be8fa6",
+  "raw_sources_before": 1095,
+  "raw_sources_after": 1095,
+  "checks": [
+    {
+      "check": "unit",
+      "command": [
+        "/opt/venv/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_retained_graph.py",
+        "-v"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "typecheck",
+      "command": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "lint",
+      "command": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "src/components/entities/retained-graph-inspector.tsx"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "browser",
+      "command": [
+        "node",
+        "--test",
+        "smoke/retained-graph.browser.test.mjs"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "graph",
+      "command": [
+        "/opt/venv/bin/python",
+        "tests/probe_retained_graph_v3_live.py",
+        "/home/kasm-user/wb-u16-v3-revision-20261024/synthetic-state.json"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "whole_suite": false
+}
