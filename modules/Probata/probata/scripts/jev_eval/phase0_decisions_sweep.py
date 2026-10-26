@@ -40,6 +40,7 @@ WEAVIATE = "http://100.91.190.107:8082"
 COLLECTION = "MsgEvents20260918"
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
 RERUN_FORMATS = len(sys.argv) > 2 and sys.argv[2] == "rerun-formats"  # argv[2]: only re-ask format-affected calls
+RERUN_SPAN01 = len(sys.argv) > 2 and sys.argv[2] == "rerun-span01"  # argv[2]: Span-01 family, text, yes/no only
 KEYFILE = pathlib.Path("/data/probata/secrets/jev-eval/openrouter.env")
 QUESTION_SET = "phase0-real-behaviour-v1"
 WINDOW_MIN = 40  # minutes either side of the seed message
@@ -252,6 +253,9 @@ def answers_of(raw: str) -> tuple[dict | None, dict]:
 # These endpoints refuse a JSON-object state ("state must be a string or an object with only input/text"),
 # so their text cases are sent as the same conversation rendered to plain text.
 STRING_STATE_MODELS = {"respan/span-01", "respan/span-01-lite", "respan/span-01-lite:free", "scaledown/classify-1"}
+# Span-01 answers only yes/no questions with plain-string instructions and criteria ("Respan only accepts
+# noul questions"), so its score and choice questions are dropped and counted as not asked, not missed.
+NOUL_ONLY_MODELS = {"respan/span-01", "respan/span-01-lite", "respan/span-01-lite:free"}
 
 
 def as_text_state(state: dict) -> str:
@@ -265,7 +269,10 @@ def run_one(key: str, model: str, case: dict) -> dict:
     state = case["state"]
     if model in STRING_STATE_MODELS and isinstance(state, dict) and "conversation" in state:
         state = as_text_state(state)
-    body = {"model": model, "state": state, "questions": case["questions"]}
+    questions = case["questions"]
+    if model in NOUL_ONLY_MODELS:
+        questions = {q: v for q, v in questions.items() if v["type"] == "noul"}
+    body = {"model": model, "state": state, "questions": questions}
     attempts = []
     for route in ROUTES:
         status, raw, ms = post(key, route, body)
@@ -284,7 +291,7 @@ def run_one(key: str, model: str, case: dict) -> dict:
         "request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "provider": "openrouter",
         "model": model, "priority": model in PRIORITY, "case": case["case"], "question_set_version": QUESTION_SET,
         "attempts": attempts, "route_used": final["route"], "http_status": final["http_status"],
-        "latency_ms": final["latency_ms"], "answered": sorted(flat), "missing": sorted(set(case["questions"]) - set(answers or {})),
+        "latency_ms": final["latency_ms"], "answered": sorted(flat), "missing": sorted(set(questions) - set(answers or {})),
         "values": flat, **meta, "error_head": None if answers else final["response_raw"][:300],
     }
 
@@ -300,7 +307,9 @@ def main() -> None:
         [{k: v for k, v in c.items() if k != "questions"} | {"question_ids": sorted(c["questions"])} for c in cases],
         indent=1), encoding="utf-8")
     print("cases:", [(c["case"], c.get("n_messages", c.get("jpeg_bytes"))) for c in cases], flush=True)
-    if RERUN_FORMATS:
+    if RERUN_SPAN01:
+        jobs = [(m, c) for m in sorted(NOUL_ONLY_MODELS) for c in cases if c["case"].startswith("t")]
+    elif RERUN_FORMATS:
         # Only the calls the first run got wrong by request format: every model on the images (now
         # top-level state items) and the string-state models on the text cases.
         jobs = [(m, c) for m in PRIORITY + OTHERS for c in cases
