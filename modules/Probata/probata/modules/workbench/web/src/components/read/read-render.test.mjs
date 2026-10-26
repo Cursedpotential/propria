@@ -78,7 +78,7 @@ function conversation(head, threadResult = {}, params = "source=wrong&thread=ori
     "@tanstack/react-query": { useInfiniteQuery: (value) => {
       if (value.queryKey[0] === "m-threads") { threadOptions = value; return threadResult; }
       options = value;
-      return { data: { pages: [head] }, hasNextPage: true };
+      return { data: { pages: [head] }, hasPreviousPage: true, hasNextPage: true };
     } },
     "@/lib/imported-client": { importedApi: {
       messages: (...args) => { calls.push(args); return Promise.resolve(head); },
@@ -147,8 +147,8 @@ test("focused reading uses around only on the first page and canonical source fo
   ], older_cursor: "older" };
   const { html, options, calls } = conversation(head);
   const signal = new AbortController().signal;
-  await options.queryFn({ pageParam: null, signal });
-  await options.queryFn({ pageParam: "older", signal });
+  await options.queryFn({ pageParam: options.initialPageParam, signal });
+  await options.queryFn({ pageParam: { cursor: "older", direction: "before" }, signal });
   assert.equal(calls[0][0], "original-thread");
   assert.equal(calls[0][1].around, "original-record");
   assert.equal(calls[1][1].around, null);
