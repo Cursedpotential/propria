@@ -1,0 +1,25 @@
+Downloading sqlalchemy (4.5MiB)
+ Downloaded sqlalchemy
+Installed 19 packages in 64ms
+
+==================================== ERRORS ====================================
+__________ ERROR collecting tests/test_semantica_worker_atomicity.py ___________
+ImportError while importing test module '/home/kasm-user/wb-u13-semantica-20261024/modules/Probata/probata/tests/test_semantica_worker_atomicity.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_semantica_worker_atomicity.py:15: in <module>
+    from server.analysis.semantica_worker import SemanticaPatternWorker
+server/analysis/semantica_worker.py:33: in <module>
+    from server.vendored.semantica.semantica.semantic_extract import event_detector as _event_module
+server/vendored/semantica/semantica/semantic_extract/__init__.py:104: in <module>
+    from .semantic_network_extractor import (
+server/vendored/semantica/semantica/semantic_extract/semantic_network_extractor.py:61: in <module>
+    import yaml
+E   ModuleNotFoundError: No module named 'yaml'
+=========================== short test summary info ============================
+ERROR tests/test_semantica_worker_atomicity.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.95s

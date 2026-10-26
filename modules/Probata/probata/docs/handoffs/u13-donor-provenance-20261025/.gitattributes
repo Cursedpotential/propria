@@ -1,0 +1,3 @@
+# Preserve upstream raw bytes used to prove the five newline-only differences.
+* text eol=lf
+upstream-crlf/** binary

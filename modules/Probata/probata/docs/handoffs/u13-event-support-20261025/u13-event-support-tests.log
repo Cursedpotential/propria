@@ -1,0 +1,43 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.7.0 -- /home/kasm-user/.cache/uv/builds-v0/.tmpMjDVHP/bin/python
+cachedir: .pytest_cache
+rootdir: /home/kasm-user/wb-u13-semantica-20261024/event-support/modules/Probata/probata
+configfile: pyproject.toml
+plugins: anyio-4.15.1
+collecting ... collected 33 items
+
+tests/test_semantica_event_support.py::test_real_detector_preserves_complete_literal_support[in 2024-2024-366] PASSED [  3%]
+tests/test_semantica_event_support.py::test_real_detector_preserves_complete_literal_support[on January 2, 2024-January 2, 2024-1] PASSED [  6%]
+tests/test_semantica_event_support.py::test_real_detector_preserves_complete_literal_support[on 01/02/2024-01/02/2024-1] PASSED [  9%]
+tests/test_semantica_event_support.py::test_real_detector_preserves_complete_literal_support[yesterday-None-None] PASSED [ 12%]
+tests/test_semantica_event_support.py::test_real_detector_preserves_complete_literal_support[at an unknown time-None-None] PASSED [ 15%]
+tests/test_semantica_event_support.py::test_relative_phrase_outside_detector_window_survives_without_guessed_time PASSED [ 18%]
+tests/test_semantica_event_support.py::test_recorded_detector_values_are_retained_without_new_temporal_interpretation[yesterday] PASSED [ 21%]
+tests/test_semantica_event_support.py::test_recorded_detector_values_are_retained_without_new_temporal_interpretation[2024-01-02T10:30:00Z] PASSED [ 24%]
+tests/test_semantica_event_support.py::test_recorded_detector_values_are_retained_without_new_temporal_interpretation[sometime later] PASSED [ 27%]
+tests/test_semantica_event_support.py::test_recorded_detector_values_are_retained_without_new_temporal_interpretation[None] PASSED [ 30%]
+tests/test_semantica_event_support.py::test_invalid_literal_support_fails_atomically_and_keeps_neighbor[trigger_text] PASSED [ 33%]
+tests/test_semantica_event_support.py::test_invalid_literal_support_fails_atomically_and_keeps_neighbor[trigger_bounds] PASSED [ 36%]
+tests/test_semantica_event_support.py::test_invalid_literal_support_fails_atomically_and_keeps_neighbor[raw_time] PASSED [ 39%]
+tests/test_semantica_event_support.py::test_old_event_and_rejection_payloads_remain_readable PASSED [ 42%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_entities] PASSED [ 45%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_relations] PASSED [ 48%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_events] PASSED [ 51%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_entities] PASSED [ 54%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_relations] PASSED [ 57%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_events] PASSED [ 60%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_entities] PASSED [ 63%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_relations] PASSED [ 66%]
+tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_events] PASSED [ 69%]
+tests/test_semantica_worker_atomicity.py::test_all_failed_records_have_only_failure_accounting PASSED [ 72%]
+tests/test_semantica_worker_atomicity.py::test_successful_unicode_spans_and_unresolved_event_rejection_are_preserved PASSED [ 75%]
+tests/test_semantica_phase1_worker.py::test_real_vendored_semantica_emits_candidates_and_provenance PASSED [ 78%]
+tests/test_semantica_phase1_worker.py::test_fixture_replay_is_deterministic PASSED [ 81%]
+tests/test_semantica_phase1_worker.py::test_batch_is_immutable_horizon_blind_and_hash_attested PASSED [ 84%]
+tests/test_semantica_phase1_worker.py::test_fabricated_adjacency_causes_visible_batch_failure PASSED [ 87%]
+tests/test_semantica_phase1_worker.py::test_disposable_submission_populates_only_named_pending_candidate_tables PASSED [ 90%]
+tests/test_semantica_phase1_worker.py::test_postgres_adapter_executes_only_working_candidate_allowlist PASSED [ 93%]
+tests/test_semantica_phase1_worker.py::test_worker_source_has_no_persistence_provider_or_projection_door PASSED [ 96%]
+tests/test_semantica_phase1_worker.py::test_repository_refuses_explicit_failed_batch PASSED [100%]
+
+============================== 33 passed in 1.24s ==============================

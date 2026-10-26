@@ -1,0 +1,194 @@
+[
+  {
+    "cell": null,
+    "code": "I001",
+    "end_location": {
+      "column": 86,
+      "row": 36
+    },
+    "filename": "/home/kasm-user/wb-u13-semantica-20261024/final/modules/Probata/probata/server/analysis/semantica_worker.py",
+    "fix": {
+      "applicability": "safe",
+      "edits": [
+        {
+          "content": "from __future__ import annotations\n\nimport json\nimport re\nfrom contextlib import redirect_stdout\nfrom datetime import datetime, timedelta, timezone\nfrom hashlib import sha256\nfrom io import StringIO\nfrom pathlib import Path\nfrom typing import Any, cast\n\nfrom server.analysis.semantica_contracts import (\n    CandidateBatch,\n    CandidateProvenance,\n    EntityCandidate,\n    EventCandidate,\n    ExtractionBatch,\n    ExtractionFailure,\n    ExtractionRecord,\n    ExtractionRejection,\n    FactCandidate,\n)\nfrom server.vendored.semantica.semantica.semantic_extract import event_detector as _event_module\nfrom server.vendored.semantica.semantica.semantic_extract import methods as _methods\nfrom server.vendored.semantica.semantica.semantic_extract.event_detector import Event, EventDetector\nfrom server.vendored.semantica.semantica.semantic_extract.ner_extractor import Entity\n\n",
+          "end_location": {
+            "column": 1,
+            "row": 39
+          },
+          "location": {
+            "column": 1,
+            "row": 11
+          }
+        }
+      ],
+      "message": "Organize imports"
+    },
+    "location": {
+      "column": 1,
+      "row": 11
+    },
+    "message": "Import block is un-sorted or un-formatted",
+    "name": "unsorted-imports",
+    "noqa_row": 11,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/unsorted-imports"
+  },
+  {
+    "cell": null,
+    "code": "UP017",
+    "end_location": {
+      "column": 61,
+      "row": 109
+    },
+    "filename": "/home/kasm-user/wb-u13-semantica-20261024/final/modules/Probata/probata/server/analysis/semantica_worker.py",
+    "fix": {
+      "applicability": "safe",
+      "edits": [
+        {
+          "content": "from datetime import datetime, timedelta, timezone, UTC",
+          "end_location": {
+            "column": 51,
+            "row": 14
+          },
+          "location": {
+            "column": 1,
+            "row": 14
+          }
+        },
+        {
+          "content": "UTC",
+          "end_location": {
+            "column": 61,
+            "row": 109
+          },
+          "location": {
+            "column": 49,
+            "row": 109
+          }
+        }
+      ],
+      "message": "Convert to `datetime.UTC` alias"
+    },
+    "location": {
+      "column": 49,
+      "row": 109
+    },
+    "message": "Use `datetime.UTC` alias",
+    "name": "datetime-timezone-utc",
+    "noqa_row": 109,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/datetime-timezone-utc"
+  },
+  {
+    "cell": null,
+    "code": "UP017",
+    "end_location": {
+      "column": 77,
+      "row": 110
+    },
+    "filename": "/home/kasm-user/wb-u13-semantica-20261024/final/modules/Probata/probata/server/analysis/semantica_worker.py",
+    "fix": {
+      "applicability": "safe",
+      "edits": [
+        {
+          "content": "from datetime import datetime, timedelta, timezone, UTC",
+          "end_location": {
+            "column": 51,
+            "row": 14
+          },
+          "location": {
+            "column": 1,
+            "row": 14
+          }
+        },
+        {
+          "content": "UTC",
+          "end_location": {
+            "column": 77,
+            "row": 110
+          },
+          "location": {
+            "column": 65,
+            "row": 110
+          }
+        }
+      ],
+      "message": "Convert to `datetime.UTC` alias"
+    },
+    "location": {
+      "column": 65,
+      "row": 110
+    },
+    "message": "Use `datetime.UTC` alias",
+    "name": "datetime-timezone-utc",
+    "noqa_row": 110,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/datetime-timezone-utc"
+  },
+  {
+    "cell": null,
+    "code": "UP017",
+    "end_location": {
+      "column": 80,
+      "row": 113
+    },
+    "filename": "/home/kasm-user/wb-u13-semantica-20261024/final/modules/Probata/probata/server/analysis/semantica_worker.py",
+    "fix": {
+      "applicability": "safe",
+      "edits": [
+        {
+          "content": "from datetime import datetime, timedelta, timezone, UTC",
+          "end_location": {
+            "column": 51,
+            "row": 14
+          },
+          "location": {
+            "column": 1,
+            "row": 14
+          }
+        },
+        {
+          "content": "UTC",
+          "end_location": {
+            "column": 80,
+            "row": 113
+          },
+          "location": {
+            "column": 68,
+            "row": 113
+          }
+        }
+      ],
+      "message": "Convert to `datetime.UTC` alias"
+    },
+    "location": {
+      "column": 68,
+      "row": 113
+    },
+    "message": "Use `datetime.UTC` alias",
+    "name": "datetime-timezone-utc",
+    "noqa_row": 113,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/datetime-timezone-utc"
+  },
+  {
+    "cell": null,
+    "code": "BLE001",
+    "end_location": {
+      "column": 29,
+      "row": 149
+    },
+    "filename": "/home/kasm-user/wb-u13-semantica-20261024/final/modules/Probata/probata/server/analysis/semantica_worker.py",
+    "fix": null,
+    "location": {
+      "column": 20,
+      "row": 149
+    },
+    "message": "Do not catch blind exception: `Exception`",
+    "name": "blind-except",
+    "noqa_row": 149,
+    "severity": "error",
+    "url": "https://docs.astral.sh/ruff/rules/blind-except"
+  }
+]

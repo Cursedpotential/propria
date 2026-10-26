@@ -1,0 +1,90 @@
+{
+  "scope": "Evidence and notices; manifest excludes itself",
+  "files": [
+    {
+      "path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U13-donor-provenance.md",
+      "sha256": "5edeac78ce387f4a6ec57a278617c6799c3f5872c6e1595348ef27aeed288aaa",
+      "bytes": 6709
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/.gitattributes",
+      "sha256": "aaf140a721d6aab2ec27f1738a67bc4815f873ae1a43bc4a6222a70bea7e6191",
+      "bytes": 117
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/comparison.json",
+      "sha256": "888effb49b20277f15e1eb6bbfe553dce1354e18ed9dadcbeb285af1bd69a5c5",
+      "bytes": 152296
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/publication.json",
+      "sha256": "73caad209e88bd8ae0e4dfabb0c9dee8f8c89631c5b0bc60f7cc5f1bb54b3ae5",
+      "bytes": 939
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/repository.json",
+      "sha256": "b5636df480b75bd9f0d6b40eff7923c653af2132dfe50779ed77455f95961305",
+      "bytes": 6871
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-commit.json",
+      "sha256": "6c3568d78bc96ee9fe6161ae89eb70a866c54c13a5c3f4d4357825ca97d3175c",
+      "bytes": 33788
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-crlf/examples/parquet_export_example.py",
+      "sha256": "199ee03aeb366d92d054676ca59f7ee12a02736c841d4eef04a096fbbd8b2c11",
+      "bytes": 7425
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-crlf/semantica/export/arango_aql_exporter.py",
+      "sha256": "cf3dce7eee17f3cc51da9a959e4622f370233e3d82311a0870c7cc2fa8abf27b",
+      "bytes": 22519
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-crlf/semantica/export/parquet_exporter.py",
+      "sha256": "b14adc0e4c051e91fc02f3fcda7ce2d154b915f7b83c7ca1180f09759e4f4f8f",
+      "bytes": 27484
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-crlf/tests/test_arango_aql_exporter.py",
+      "sha256": "ace2a1d4b23cc5879cf2183e584e5dc43364f8d7dafd9c027cfa54d10732fa1e",
+      "bytes": 19628
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-crlf/tests/test_parquet_exporter.py",
+      "sha256": "e31845532291022a251b0d05c01ae256cbc2d7c12edfc7fc44f488e2de50b6da",
+      "bytes": 21862
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-license-guide.md",
+      "sha256": "a810a1bc8b719f8f923c25b1a5d1ac638c9e2da76eb82c5d12cdc2fdd88cca05",
+      "bytes": 2467
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/upstream-tree.json",
+      "sha256": "b60ca5d74aa40cb7a691363c9c2f3392f7193acbd459d4e2a4ad114ebcb57c88",
+      "bytes": 225484
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/verification.json",
+      "sha256": "27397b9e32916b9ecef676c42e098d215af6f7250336da8a7219f69906402faa",
+      "bytes": 162
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u13-donor-provenance-20261025/verify.py",
+      "sha256": "7969e93ee8dfacfb58a8797814a6c6274a444fa92321cfcffa6cf7a1210d2f4f",
+      "bytes": 3462
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/semantica/LICENSE",
+      "sha256": "b0e183e6f349a6b13ad498a17b6dd9ef1b1cb67bc7be302fd9578704056b5172",
+      "bytes": 1069
+    },
+    {
+      "path": "modules/Probata/probata/server/vendored/semantica/UPSTREAM.md",
+      "sha256": "013b0573cfb51800c81b4851ae1193b0de54516806749e365912b633e015e774",
+      "bytes": 2252
+    }
+  ]
+}

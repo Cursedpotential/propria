@@ -1,0 +1,550 @@
+Installed 20 packages in 20ms
+FFFFFFFFFF.                                                              [100%]
+=================================== FAILURES ===================================
+_ test_failed_record_publishes_no_products_and_preserves_successes[0-_entities] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d0467396ab0>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_entities', failed_position = 0
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (ExtractionRe...='DATE:1976')) == (ExtractionRe...='DATE:1976'))
+E             
+E             At index 0 diff: ExtractionRejection(source_raw_id='failure', stage='entity', reason='non_identity_entity', detail='DATE:2023') != ExtractionRejection(source_raw_id='human', stage='entity', reason='non_identity_entity', detail='DATE:2024')
+E             Left contains one more item: ExtractionRejection(source_raw_id='raw-ai-text', stage='entity', reason='non_identity_entity', detail='DATE:1976')
+E             Use -v to get more diff
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[0-_relations] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d04671c38c0>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_relations', failed_position = 0
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Steve Jobs'))) == (EntityCandid...Steve Jobs')))
+E             
+E             At index 0 diff: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organization', name='Acme Corp', normalized_name='acme corp', confidence=0.7, content_sha256='ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', provenance=CandidateProvenance(source_raw_table='working.normalized_record', source_raw_id='failure', source_content_sha256='927deb983232a8e06235cc3da56c9536ad7e3eb46511982cc086b94055d13d07', source_provenance_ref='fixture://u13/failure', extractor='semantica', extractor_version='vendored-...
+E             
+E             ...Full output truncated (3 lines hidden), use '-vv' to show
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[0-_events] __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d04673a6b40>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_events', failed_position = 0
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Steve Jobs'))) == (EntityCandid...Steve Jobs')))
+E             
+E             At index 0 diff: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organization', name='Acme Corp', normalized_name='acme corp', confidence=0.7, content_sha256='ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', provenance=CandidateProvenance(source_raw_table='working.normalized_record', source_raw_id='failure', source_content_sha256='927deb983232a8e06235cc3da56c9536ad7e3eb46511982cc086b94055d13d07', source_provenance_ref='fixture://u13/failure', extractor='semantica', extractor_version='vendored-...
+E             
+E             ...Full output truncated (3 lines hidden), use '-vv' to show
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[1-_entities] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d0467b883b0>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_entities', failed_position = 1
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (ExtractionRe...='DATE:1976')) == (ExtractionRe...='DATE:1976'))
+E             
+E             At index 1 diff: ExtractionRejection(source_raw_id='failure', stage='entity', reason='non_identity_entity', detail='DATE:2023') != ExtractionRejection(source_raw_id='raw-ai-text', stage='entity', reason='non_identity_entity', detail='DATE:1976')
+E             Left contains one more item: ExtractionRejection(source_raw_id='raw-ai-text', stage='entity', reason='non_identity_entity', detail='DATE:1976')
+E             Use -v to get more diff
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[1-_relations] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d0467b4a510>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_relations', failed_position = 1
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Steve Jobs'))) == (EntityCandid...Steve Jobs')))
+E             
+E             At index 2 diff: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organization', name='Acme Corp', normalized_name='acme corp', confidence=0.7, content_sha256='ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', provenance=CandidateProvenance(source_raw_table='working.normalized_record', source_raw_id='failure', source_content_sha256='927deb983232a8e06235cc3da56c9536ad7e3eb46511982cc086b94055d13d07', source_provenance_ref='fixture://u13/failure', extractor='semantica', extractor_version='vendored-...
+E             
+E             ...Full output truncated (3 lines hidden), use '-vv' to show
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[1-_events] __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d04671c4a40>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_events', failed_position = 1
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Steve Jobs'))) == (EntityCandid...Steve Jobs')))
+E             
+E             At index 2 diff: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organization', name='Acme Corp', normalized_name='acme corp', confidence=0.7, content_sha256='ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', provenance=CandidateProvenance(source_raw_table='working.normalized_record', source_raw_id='failure', source_content_sha256='927deb983232a8e06235cc3da56c9536ad7e3eb46511982cc086b94055d13d07', source_provenance_ref='fixture://u13/failure', extractor='semantica', extractor_version='vendored-...
+E             
+E             ...Full output truncated (3 lines hidden), use '-vv' to show
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[2-_entities] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d0467b4ae40>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_entities', failed_position = 2
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (ExtractionRe...='DATE:2023')) == (ExtractionRe...='DATE:1976'))
+E             
+E             Left contains one more item: ExtractionRejection(source_raw_id='failure', stage='entity', reason='non_identity_entity', detail='DATE:2023')
+E             Use -v to get more diff
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[2-_relations] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d046738af60>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_relations', failed_position = 2
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Apple Inc.'))) == (EntityCandid...Steve Jobs')))
+E             
+E             Left contains 2 more items, first extra item: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organizati...2ace2925f8a228986bc3ff9323795e8da52b8013d70f', method='pattern', span_start=0, span_end=9, evidence_quote='Acme Corp'))
+E             Use -v to get more diff
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_ test_failed_record_publishes_no_products_and_preserves_successes[2-_events] __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d04671c5610>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+stage = '_events', failed_position = 2
+
+    @pytest.mark.parametrize("stage", ("_entities", "_relations", "_events"))
+    @pytest.mark.parametrize("failed_position", (0, 1, 2))
+    def test_failed_record_publishes_no_products_and_preserves_successes(
+        monkeypatch: pytest.MonkeyPatch,
+        records: tuple[ExtractionRecord, ...],
+        stage: str,
+        failed_position: int,
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        good = (records[0], records[2])
+        ordered = list(good)
+        ordered.insert(failed_position, records[1])
+        complete = worker.extract(_batch(tuple(ordered)))
+        expected = worker.extract(_batch(good))
+        assert complete.ok and expected.ok
+        assert all(getattr(expected, family) for family in FAMILIES)
+        original = getattr(worker, stage)
+        visits: list[str] = []
+    
+        def fail_after_extract(record: ExtractionRecord, *args: object) -> object:
+            products = original(record, *args)
+            visits.append(record.source_raw_id)
+            if record.source_raw_id == "failure":
+                raise RuntimeError(f"injected after {stage}")
+            return products
+    
+        with monkeypatch.context() as patch:
+            patch.setattr(worker, stage, fail_after_extract)
+            partial = worker.extract(_batch(tuple(ordered)))
+            retry = worker.extract(_batch(tuple(ordered)))
+    
+        assert partial.model_dump(mode="json") == retry.model_dump(mode="json")
+        assert partial.ok is False
+        assert partial.source_count == 3
+        assert len(partial.failures) == 1
+        assert partial.failures[0].model_dump() == {
+            "source_raw_id": "failure",
+            "stage": "extract",
+            "error": f"injected after {stage}",
+        }
+        assert visits == [record.source_raw_id for record in ordered] * 2
+        for family in FAMILIES:
+            # Equality includes order, exact provenance, keys, quotes and all spans.
+>           assert getattr(partial, family) == getattr(expected, family)
+E           AssertionError: assert (EntityCandid...Apple Inc.'))) == (EntityCandid...Steve Jobs')))
+E             
+E             Left contains 2 more items, first extra item: EntityCandidate(key='entity:ad99fd5a12a6f4b6705688117a4b850683129e57f972140bc01435077dc1587d', entity_type='organizati...2ace2925f8a228986bc3ff9323795e8da52b8013d70f', method='pattern', span_start=0, span_end=9, evidence_quote='Acme Corp'))
+E             Use -v to get more diff
+
+tests/test_semantica_worker_atomicity.py:86: AssertionError
+_____________ test_all_failed_records_have_only_failure_accounting _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d04673a4fe0>
+records = (ExtractionRecord(source_raw_table='working.normalized_record', source_raw_id='human', content='😀 Acme Corp was acquir...ee6d2fbdb4b98be597ebd7deeeda981bbfcd878ab734d55606eb46', provenance_ref='fixture://u13/raw-ai-text', occurred_at=None))
+
+    def test_all_failed_records_have_only_failure_accounting(
+        monkeypatch: pytest.MonkeyPatch, records: tuple[ExtractionRecord, ...]
+    ) -> None:
+        worker = SemanticaPatternWorker()
+        original = worker._events
+    
+        def fail_after_events(record: ExtractionRecord) -> None:
+            original(record)
+            raise RuntimeError("event conversion failed")
+    
+        monkeypatch.setattr(worker, "_events", fail_after_events)
+        result = worker.extract(_batch(records))
+        assert result.source_count == len(result.failures) == 3
+        assert [failure.source_raw_id for failure in result.failures] == [record.source_raw_id for record in records]
+        assert not result.ok
+>       assert all(getattr(result, family) == () for family in FAMILIES)
+E       assert False
+E        +  where False = all(<generator object test_all_failed_records_have_only_failure_accounting.<locals>.<genexpr> at 0x7d0466f983c0>)
+
+tests/test_semantica_worker_atomicity.py:113: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_entities]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_relations]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[0-_events]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_entities]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_relations]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[1-_events]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_entities]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_relations]
+FAILED tests/test_semantica_worker_atomicity.py::test_failed_record_publishes_no_products_and_preserves_successes[2-_events]
+FAILED tests/test_semantica_worker_atomicity.py::test_all_failed_records_have_only_failure_accounting
+10 failed, 1 passed in 0.86s
