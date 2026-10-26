@@ -23,6 +23,13 @@ from .filesystem_search import (
 from .image_search import ImageSearchError
 from .image_search_api import ImageSearchRequest, ImageSearchResponse, search_images
 from .ledger import last_commit, read_stage_receipts
+from .message_search import (
+    MessageSearchError,
+    MessageSearchRequest,
+    MessageSearchResponse,
+    parse_collections,
+    search_messages,
+)
 from .models import LakeQueryRequest, SearchRequest, SearchResponse
 from .nim import NimClient, NimError
 from .projections.runtime import connect_graph
@@ -39,8 +46,8 @@ from .search import (
     run_lake_query,
 )
 from .secrets import get_secret
-from .snapshots import newest_snapshot
 from .shared_placement import router as placement_router
+from .snapshots import newest_snapshot
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -405,6 +412,49 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         except (ChunkSearchError, NimError, ValueError) as exc:
             raise HTTPException(
                 status_code=503, detail="Chunk search unavailable: " + type(exc).__name__
+            ) from None
+
+    # Message events (Claude Code · Opus 5.5 · 2026-10-26, owner option A): individual messages in
+    # Proffer's message-event collections, which no other lane reads.
+    @api.post("/messages/search", response_model=MessageSearchResponse)
+    async def messages_search(request: MessageSearchRequest) -> MessageSearchResponse:
+        """Search individual messages across the configured message-event collections.
+
+        Inputs: bounded query, mode, and optional sender/platform/direction/date filters.
+        Output: hits merged by score, each naming its collection and source locators, or HTTP 503.
+        Side effects: query embedding and Weaviate reads. Pick this for texts, iMessages, calls.
+        """
+        try:
+            collections = parse_collections(os.getenv("INTAKE_MESSAGE_COLLECTIONS", ""))
+            vector = None
+            dimensions = None
+            if request.mode == "hybrid":
+                api_key = get_secret("NVIDIA_API_KEY")
+                if not api_key:
+                    raise ValueError("NVIDIA_API_KEY is not configured")
+                dimensions = config.embed_dimensions
+                async with NimClient(
+                    api_key=api_key,
+                    base_url=config.nim_base_url,
+                    embed_model=config.embed_model,
+                    summary_model=config.summary_model,
+                    dimensions=config.embed_dimensions,
+                    timeout_seconds=config.timeout_seconds,
+                    max_retries=config.max_retries,
+                    max_concurrency=config.max_concurrency,
+                ) as client:
+                    vector = await client.embed_query(request.query)
+            return await search_messages(
+                os.getenv("INTAKE_WEAVIATE_URL", ""),
+                collections,
+                request,
+                vector=vector,
+                dimensions=dimensions,
+                api_key=get_secret("INTAKE_WEAVIATE_API_KEY") or "",
+            )
+        except (MessageSearchError, NimError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503, detail="Message search unavailable: " + type(exc).__name__
             ) from None
 
     # Image index (Claude Code · Sonnet 5.5 · 2026-10-03): screenshots, photos and scanned pages by
