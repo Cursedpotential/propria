@@ -31,26 +31,28 @@ test('hosted Portkey uses cloud auth for discovery and manual routes, without wr
   const calls = [];
   const result = await build(leaf('google', 'synthetic-google-provider-key'), {
     gatewayURL: 'https://api.portkey.ai/v1',
-    gatewayAPIKey: 'pk-synthetic-cloud',
-    fetchImpl: async (url, options) => { calls.push({ url, options }); return response(['gemini-flash-latest', 'pk-synthetic-cloud']); },
+    gatewayAPIKey: 'synthetic-opaque-service-key',
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return response(['gemini-flash-latest', 'synthetic-opaque-service-key']); },
   });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.portkey.ai/v1/models');
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer pk-synthetic-cloud');
-  assert.equal(calls[0].options.headers['x-portkey-api-key'], 'pk-synthetic-cloud');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer synthetic-google-provider-key');
+  assert.equal(calls[0].options.headers['x-portkey-api-key'], 'synthetic-opaque-service-key');
   assert.equal(JSON.parse(calls[0].options.headers['x-portkey-config']).api_key, 'synthetic-google-provider-key');
   assert.equal(result.config.endpoints.custom[1].apiKey, '${PORTKEY_API_KEY}');
+  assert.equal(result.config.endpoints.custom[0].headers['x-portkey-api-key'], '${PORTKEY_API_KEY}');
+  assert.equal(result.config.endpoints.custom[1].headers['x-portkey-api-key'], '${PORTKEY_API_KEY}');
   assert.equal(result.env.LIBRECHAT_ROUTE_1_KEY, undefined);
   assert.deepEqual(result.config.endpoints.custom[1].models.default, ['gemini-flash-latest']);
   assert.equal(JSON.parse(result.env.LIBRECHAT_ROUTE_1_CONFIG).api_key, 'synthetic-google-provider-key');
-  assert(!JSON.stringify(result.config).includes('pk-synthetic-cloud'));
+  assert(!JSON.stringify(result.config).includes('synthetic-opaque-service-key'));
 });
 
 test('hosted Portkey fails closed without a cloud key or with plaintext transport', async () => {
   for (const options of [
     { gatewayURL: 'https://api.portkey.ai/v1' },
     { gatewayURL: 'https://api.portkey.ai/v1', gatewayAPIKey: 'portkey' },
-    { gatewayURL: 'http://api.portkey.ai/v1', gatewayAPIKey: 'pk-synthetic-cloud' },
+    { gatewayURL: 'http://api.portkey.ai/v1', gatewayAPIKey: 'synthetic-opaque-service-key' },
   ]) {
     await assert.rejects(build(leaf(), { ...options, fetchImpl: async () => assert.fail('never contact unready gateway') }), /Hosted Portkey requires HTTPS and a dedicated cloud API key/);
   }
