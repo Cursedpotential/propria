@@ -289,7 +289,20 @@ export const importedApi = {
   messages: (threadId: string, params: { cursor?: string | null; around?: string | null; direction?: "before" | "after" }, signal?: AbortSignal) =>
     getJson<MessagesPage>(`/api/imported/threads/${encodeURIComponent(threadId)}/messages`, {
       limit: 40, direction: params.direction ?? "before", cursor: params.cursor, around: params.around,
-    }, signal),
+    }, signal).then((page) => {
+      // Reject malformed or miscorrelated windows before the reader renders arbitrary rows.
+      if (!page || page.thread_id !== threadId || typeof page.source?.id !== "string"
+        || typeof page.source?.file_name !== "string" || !Array.isArray(page.items) || page.items.length > 100
+        || ![page.older_cursor, page.newer_cursor].every(cursor => cursor === null || typeof cursor === "string")
+        || page.items.some(message => !message || typeof message.id !== "string" || typeof message.body !== "string"
+          || typeof message.sender?.label !== "string" || !Number.isInteger(message.attachments))) {
+        throw new ApiError("The conversation response is incomplete or belongs to another thread.", 502);
+      }
+      if (params.around && !params.cursor && !page.items.some(message => message.id.toLowerCase() === params.around!.toLowerCase())) {
+        throw new ApiError("The requested message was not returned by this conversation.", 404);
+      }
+      return page;
+    }),
   calls: (cursor: string | null, signal?: AbortSignal) => getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
   search: (q: string, offset: number, signal?: AbortSignal) => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset }, signal),
   identity: (signal?: AbortSignal) => getJson<{ people: KnownPerson[] }>("/api/imported/identity", {}, signal),
