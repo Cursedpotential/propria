@@ -1,0 +1,42 @@
+{
+  "contracts": {
+    "command": [
+      "node",
+      "--test",
+      "smoke/proffer-operations.contract.test.mjs",
+      "smoke/proffer-artifact-availability.test.mjs"
+    ],
+    "exit_code": 0
+  },
+  "lint": {
+    "command": [
+      "npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 0
+  },
+  "build": {
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit_code": 0
+  },
+  "storybook": {
+    "command": [
+      "npm",
+      "run",
+      "build-storybook"
+    ],
+    "exit_code": 0
+  },
+  "browser": {
+    "command": [
+      "node",
+      "smoke/activity-ledger.browser.mjs"
+    ],
+    "exit_code": 0
+  }
+}
