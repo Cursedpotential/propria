@@ -177,3 +177,19 @@
   - Images (resent correctly): Jev 1.13, 1.14 and latest, d1-ultra, Luna, Span-02 and Clef got all five apps right; Clef Flash, Clef Omni, d1 and Decider v1.2 got 4/5; Mercury got 3/5. Every image-capable model got is_screenshot right. Text-only (they refuse image parts): Mammoth, Elephant, Kev, Microsoft-Decision-1, Drex (all three), Classify-1, Solar, Span-01.
   - Span-01 / Span-01 Lite take only yes/no questions with plain-string criteria, and only a string or `{input}` state. On cursing at Matt they sat just under 0.5 (0.45–0.49) in t1 and t5.
   - Limits: six stretches picked by keyword are the easy end. Child-as-leverage, blocking time and information gatekeeping were barely exercised. A reference by one reader is a signal, not a verdict.
+
+## 2026-10-26 — Phase 1: shortlist on the owner's reviewed stretches
+
+> _Byline: Claude Code · Opus 5.5 · 2026-10-26._
+
+- **Owner:** "run the shortlist (Jev, Span-02, Span-01, d1-ultra, Luna, Clef, Mercury, Microsoft, Classify-1) on the 35 stretches I already reviewed, with my notes as the reference, and reword the blocks-time question first."
+- **Run:** `scripts/jev_eval/phase1_reviewed_sweep.py`, question set `phase1-reviewed-v2`, 9 models × 36 stretches (35 items from `prompts/h2h_items_v2.json` plus the Phase 0 pickup stretch as a wording check), 324 calls, 0–2 failures per model. Raw: devbox `raw/phase1_reviewed_20261026T093018Z`. Each stretch was sent first, followed by up to 10 messages of context either side.
+- **Reference:** `scripts/jev_eval/owner_reference_phase1_v1.json` maps the owner's calls (neutral ×7, tense ×6, "some attitude, not much" ×2, distressed, hostile, affectionate, b0211 "a conflict, but not by me") to yes/no, tone, tension-level and who-escalates checks. That mapping was done by Claude. The 10 hostile stretches are scored separately against Opus's tone pass. Five no-call stretches, b0274 and the Messenger stretch were run but not scored. Scorer: `score_phase1_reviewed.py`.
+- **Results (checks agreeing with the owner's calls / Opus hostile stretches / median latency):** Clef 43/63, 40/40, 0.46 s · Mercury 43/63, 36/36, 1.8 s · Span-02 39/63, 39/40, 2.1 s · d1-ultra 39/63, 40/40, 0.28 s · Luna 34/61, 36/36, 0.18 s · Microsoft-Decision-1 33/63, 40/40, 0.58 s · Jev latest 32/63, 40/40, 0.13 s · Classify-1 26/63, 35/40, 0.87 s · Span-01 11/27 (yes/no only), 20/20, 17.8 s.
+- **Reworded blocks-time:** all nine now answer no on the pickup stretch (0.00–0.44). The rewording fixed the Phase 0 false positive.
+- **Patterns:**
+  - Every model catches open hostility.
+  - Of the six stretches the owner called tense (b0076, b0084, b0085, b0140, b0179, b0181), most models called all but b0076 neutral. The tension sits in subtext (the pending move, "I'll be there soon" after two missed arrivals, the camera), not in the words.
+  - Jev latest leans the other way on the neutral calls: it marked 6 of 7 of them tense (b0062, b0118, b0141, b0180, b0230, b0276).
+  - **b0211:** all nine said Matt escalates. With ±10 messages of context the visible escalation is Matt's ("Bills ????? wtf", "Wow dude just never mind") after Katrina's "Money for what?" / "What bills tho". The owner's reading (not his conflict) depends on what was owed, which the text does not state.
+- **Reading:** as a cheap first pass these models are reliable for overt hostility and specific acts. On subtle tone and on who started a conflict they read the surface and disagree with the owner about a third of the time or more; those judgments need relationship background or a reasoning model. Untested so far: whether a short neutral background in the state lifts the subtle calls (owner 09-24: the model "needs some context on the relationship and the case, not so much as to bias it").
