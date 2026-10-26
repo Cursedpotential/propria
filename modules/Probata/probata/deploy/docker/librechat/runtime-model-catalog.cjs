@@ -172,7 +172,7 @@ async function discover(route, gatewayURL, { fetchImpl, signal, timeoutMs, secre
       (async () => {
         const response = await fetchImpl(`${gatewayURL.replace(/\/$/, '')}/models`, {
           method: 'GET', redirect: 'error', signal: controller.signal,
-          headers: { Authorization: `Bearer ${hostedKey || route.api_key}`, ...(hostedKey ? { 'x-portkey-api-key': hostedKey } : {}), 'x-portkey-config': JSON.stringify(discoveryConfig(route)) },
+          headers: { Authorization: `Bearer ${route.api_key}`, ...(hostedKey ? { 'x-portkey-api-key': hostedKey } : {}), 'x-portkey-config': JSON.stringify(discoveryConfig(route)) },
         });
         return catalogModels(await readCatalog(response), secrets, { nativeGoogle: route.provider === 'google' });
       })(),
@@ -196,6 +196,8 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, gatewayURL
     throw new Error('Hosted Portkey requires HTTPS and a dedicated cloud API key');
   }
   const hostedKey = isHosted ? credential(gatewayAPIKey) : undefined;
+  // Portkey Cloud authenticates via x-portkey-api-key, independently of upstream provider keys.
+  if (hostedKey) auto.headers['x-portkey-api-key'] = '${PORTKEY_API_KEY}';
   let routes;
   const skipped = [];
   try {
@@ -243,7 +245,7 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, gatewayURL
       endpoints[index] = {
         name: `Manual ${index + 1}: ${route.label}`,
         apiKey: hostedKey ? '${PORTKEY_API_KEY}' : '${' + prefix + '_KEY}', baseURL: auto.baseURL,
-        headers: { 'x-portkey-config': '${' + prefix + '_CONFIG}' },
+        headers: { 'x-portkey-config': '${' + prefix + '_CONFIG}', ...(hostedKey ? { 'x-portkey-api-key': '${PORTKEY_API_KEY}' } : {}) },
         models: { default: models, fetch: false },
         titleConvo: false, modelDisplayLabel: `${route.label} (${status})`,
       };
