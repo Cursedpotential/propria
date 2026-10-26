@@ -107,9 +107,10 @@ test("Process is one button and never auto-starts, and no sort or mark gates it"
   assert.ok(clicked);
   assert.equal(processCalls.length, 1, "Process is invoked only by its button, never automatically");
   assert.ok(processCalls[0].pos >= clicked.pos && processCalls[0].end <= clicked.end);
-  const ready = { documentProcessBlocked: false, hasDocumentProcessTarget: false, mode: "LIVE", processing: false, processTarget: "selected-file", folderPlan: { issue: null }, unsupportedMedia: false, aiProcessBlocked: false, hasNativeProcessTarget: false, matter: { id: "existing-matter" }, primaryCourtCase: { id: "existing-case" } };
+  const ready = { documentProcessBlocked: false, hasDocumentProcessTarget: false, mode: "LIVE", processing: false, processTarget: "selected-file", folderPlan: { issue: null }, unsupportedMedia: false, aiProcessBlocked: false, hasNativeProcessTarget: false, matter: { id: "existing-matter" }, primaryCourtCase: { id: "existing-case" }, unresolvedChecks: false };
   const isDisabled = (changes = {}) => runInNewContext(disabled.getText(ast), { ...ready, ...changes });
   assert.equal(isDisabled(), false);
+  assert.equal(isDisabled({ unresolvedChecks: true }), true, "all checked references must resolve before Process");
   assert.equal(isDisabled({ processing: true }), true);
   assert.equal(isDisabled({ processTarget: "" }), true);
   assert.equal(isDisabled({ folderPlan: { issue: "Selected folders overlap" } }), true);

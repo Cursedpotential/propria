@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useTheme } from "@/components/layout/theme-provider";
 import { SOURCE_STATE_LABEL, formatBytes, type SourceState } from "@/components/sources/source-state";
+import { mergeVisibleChecks } from "@/components/sources/source-navigation";
 
 import "@glideapps/glide-data-grid/dist/index.css";
 
@@ -109,6 +110,7 @@ export function SourceRowsGrid({
   onToggleChecked,
   onReachEnd,
   initialScrollRow = 0,
+  initialScrollRef,
   onScrollRowChange,
 }: {
   rows: readonly SourceGridRow[];
@@ -118,18 +120,21 @@ export function SourceRowsGrid({
   onToggleChecked: (sourceRefs: string[]) => void;
   onReachEnd: () => void;
   initialScrollRow?: number;
-  onScrollRowChange?: (row: number) => void;
+  initialScrollRef?: string | null;
+  onScrollRowChange?: (row: number, sourceRef: string | null) => void;
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [semantic, setSemantic] = useState(false);
   const editor = useRef<DataEditorRef>(null);
   const restoredScroll = useRef(false);
+  const restoreTarget = initialScrollRef ? rows.findIndex((row) => row.sourceRef === initialScrollRef) : initialScrollRow;
   const theme = useGridTheme(host);
   useEffect(() => {
-    if (!theme || !rows.length || restoredScroll.current) return;
-    editor.current?.scrollTo(0, Math.min(initialScrollRow, rows.length - 1));
-    restoredScroll.current = true;
-  }, [initialScrollRow, rows.length, theme]);
+    if (!theme || !editor.current || restoredScroll.current || restoreTarget < 0 || restoreTarget >= rows.length) return;
+    editor.current.scrollTo(0, restoreTarget, "vertical", 0, 0, { vAlign: "start" });
+    // The visible-region callback confirms the scroll before saving any new position.
+    if (restoreTarget === 0) restoredScroll.current = true;
+  }, [restoreTarget, rows.length, theme, semantic]);
 
   const getCellContent = useCallback(
     ([column, row]: Item): GridCell => {
@@ -180,9 +185,9 @@ export function SourceRowsGrid({
         const row = rows[index];
         if (row) marked.push(row.sourceRef);
       }
-      onToggleChecked(marked);
+      onToggleChecked(mergeVisibleChecks(checkedRefs, rows.map((row) => row.sourceRef), marked));
     },
-    [onSelectIndex, onToggleChecked, rows],
+    [checkedRefs, onSelectIndex, onToggleChecked, rows],
   );
 
   return (
@@ -218,8 +223,12 @@ export function SourceRowsGrid({
           smoothScrollY
           keybindings={{ search: false }}
           onVisibleRegionChanged={(range) => {
-            onScrollRowChange?.(Math.floor(range.y));
-            if (range.y > 0 && range.y + range.height + PREFETCH_ROW_MARGIN >= rows.length) onReachEnd();
+            if (!restoredScroll.current && restoreTarget >= 0 && restoreTarget < rows.length
+                && range.y <= restoreTarget && range.y + range.height > restoreTarget) restoredScroll.current = true;
+            if (restoredScroll.current) {
+              onScrollRowChange?.(Math.floor(range.y), rows[Math.floor(range.y)]?.sourceRef ?? null);
+              if (range.y > 0 && range.y + range.height + PREFETCH_ROW_MARGIN >= rows.length) onReachEnd();
+            }
           }}
         /></div>
       )}
