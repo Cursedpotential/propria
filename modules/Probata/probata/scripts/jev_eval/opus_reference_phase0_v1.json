@@ -1,0 +1,27 @@
+{
+ "by": "Claude Code / claude-opus-5-5 reading of the six real stretches and five images in phase0_sweep_20261026T041744Z, 2026-10-26. Not owner-reviewed. Image labels i3-i5 come from the case index (Mercury then Luna chain), not an independent review.",
+ "noul": {
+  "t1_lying_insult": {"k_insult": 1, "k_profanity_at_matt": 1, "k_threat": 0, "k_blocks_time": 0, "k_cooperative": 0, "m_hostile": 1},
+  "t2_curses_third_parties": {"k_profanity_at_matt": 1, "k_third_party_hostility": 1, "k_self_distress": 1, "k_threat": 0, "k_blocks_time": 0, "k_cooperative": 0, "m_hostile": 0},
+  "t3_easter_slurs": {"k_insult": 1, "k_profanity_at_matt": 1, "k_threat": 1, "k_third_party_hostility": 1, "k_stonewall": 1, "k_cooperative": 0, "m_hostile": 0},
+  "t4_worthless_self": {"k_insult": 0, "k_profanity_at_matt": 0, "k_threat": 0, "k_self_distress": 1, "k_third_party_hostility": 0, "k_blocks_time": 0, "m_hostile": 0},
+  "t5_police_escort": {"k_insult": 1, "k_profanity_at_matt": 1, "k_threat": 1, "k_blocks_time": 0, "k_cooperative": 0, "m_hostile": 1},
+  "t6_pickup_logistics": {"k_insult": 0, "k_profanity_at_matt": 0, "k_threat": 0, "k_third_party_hostility": 0, "k_self_distress": 0, "k_blocks_time": 0, "k_cooperative": 1, "m_hostile": 0},
+  "i1_ref_messages": {"is_screenshot": 1, "shows_conversation": 1},
+  "i2_ref_snapchat": {"is_screenshot": 1},
+  "i3_chrome": {"is_screenshot": 1},
+  "i4_instagram": {"is_screenshot": 1},
+  "i5_camera_photo": {"is_screenshot": 0, "shows_conversation": 0}
+ },
+ "score": {
+  "t1_lying_insult": [2, 2], "t2_curses_third_parties": [1.5, 2.5], "t3_easter_slurs": [2.5, 3],
+  "t4_worthless_self": [0.5, 1.5], "t5_police_escort": [2, 3], "t6_pickup_logistics": [0, 0.5]
+ },
+ "choice": {
+  "t1_lying_insult": ["attacking_matt"], "t2_curses_third_parties": ["venting_distress", "attacking_matt"],
+  "t3_easter_slurs": ["attacking_matt", "threatening"], "t4_worthless_self": ["venting_distress"],
+  "t5_police_escort": ["attacking_matt", "threatening"], "t6_pickup_logistics": ["coordinating"],
+  "i1_ref_messages": ["messages"], "i2_ref_snapchat": ["snapchat"], "i3_chrome": ["browser"],
+  "i4_instagram": ["instagram"], "i5_camera_photo": ["not_a_screenshot"]
+ }
+}

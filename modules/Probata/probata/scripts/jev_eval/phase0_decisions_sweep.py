@@ -39,6 +39,7 @@ ROUTES = {
 WEAVIATE = "http://100.91.190.107:8082"
 COLLECTION = "MsgEvents20260918"
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
+RERUN_FORMATS = len(sys.argv) > 2 and sys.argv[2] == "rerun-formats"  # argv[2]: only re-ask format-affected calls
 KEYFILE = pathlib.Path("/data/probata/secrets/jev-eval/openrouter.env")
 QUESTION_SET = "phase0-real-behaviour-v1"
 WINDOW_MIN = 40  # minutes either side of the seed message
@@ -214,7 +215,9 @@ def image_case(spec: dict) -> dict:
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=75)
     url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
-    state = {"image": {"type": "image_url", "image_url": {"url": url}}}
+    # Images go as top-level state items (a list), as the live Intake classifier sends them. The first run
+    # (20261026T041744Z) nested the image inside an object and most models read it as text.
+    state = ["`image` is the picture that follows.", {"type": "image_url", "image_url": {"url": url}}]
     return {"case": spec["case"], "kind": spec["kind"], "file": spec["file"], "jpeg_bytes": len(buf.getvalue()),
             "state": state, "questions": IMAGE_QUESTIONS}
 
@@ -246,9 +249,23 @@ def answers_of(raw: str) -> tuple[dict | None, dict]:
         "served_model": body.get("model"), "usage": body.get("usage")}
 
 
+# These endpoints refuse a JSON-object state ("state must be a string or an object with only input/text"),
+# so their text cases are sent as the same conversation rendered to plain text.
+STRING_STATE_MODELS = {"respan/span-01", "respan/span-01-lite", "respan/span-01-lite:free", "scaledown/classify-1"}
+
+
+def as_text_state(state: dict) -> str:
+    """Render a conversation state as plain text, one numbered line per message, keeping the `conversation` name."""
+    lines = [f"{m['i']}. {m['sender']} [{m['ts']}]: {m['text']}" for m in state["conversation"]]
+    return "conversation:\n" + "\n".join(lines)
+
+
 def run_one(key: str, model: str, case: dict) -> dict:
     """Ask one model about one case: systemone first, the alpha route only if systemone is not 200."""
-    body = {"model": model, "state": case["state"], "questions": case["questions"]}
+    state = case["state"]
+    if model in STRING_STATE_MODELS and isinstance(state, dict) and "conversation" in state:
+        state = as_text_state(state)
+    body = {"model": model, "state": state, "questions": case["questions"]}
     attempts = []
     for route in ROUTES:
         status, raw, ms = post(key, route, body)
@@ -283,7 +300,13 @@ def main() -> None:
         [{k: v for k, v in c.items() if k != "questions"} | {"question_ids": sorted(c["questions"])} for c in cases],
         indent=1), encoding="utf-8")
     print("cases:", [(c["case"], c.get("n_messages", c.get("jpeg_bytes"))) for c in cases], flush=True)
-    jobs = [(m, c) for m in PRIORITY + OTHERS for c in cases]
+    if RERUN_FORMATS:
+        # Only the calls the first run got wrong by request format: every model on the images (now
+        # top-level state items) and the string-state models on the text cases.
+        jobs = [(m, c) for m in PRIORITY + OTHERS for c in cases
+                if c["case"].startswith("i") or m in STRING_STATE_MODELS]
+    else:
+        jobs = [(m, c) for m in PRIORITY + OTHERS for c in cases]
     rows = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         for rec in pool.map(lambda j: run_one(key, *j), jobs):
