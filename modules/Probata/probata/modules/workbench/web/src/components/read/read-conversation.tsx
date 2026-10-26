@@ -59,7 +59,13 @@ function ConversationWindow({ threadId, around, params }: { threadId: string; ar
     const saved = scrollAnchor.current;
     if (!saved || query.isFetching) return;
     const element = document.getElementById(`read-message-${saved.id}`);
-    if (element) window.scrollBy(0, element.getBoundingClientRect().top - saved.top);
+    if (element) {
+      const delta = element.getBoundingClientRect().top - saved.top;
+      let container = element.parentElement;
+      while (container && !/(auto|scroll)/.test(getComputedStyle(container).overflowY)) container = container.parentElement;
+      if (container) container.scrollTop += delta;
+      else window.scrollBy(0, delta);
+    }
     scrollAnchor.current = null;
   }, [query.data, query.isFetching]);
   const loadPage = (direction: "before" | "after") => {
