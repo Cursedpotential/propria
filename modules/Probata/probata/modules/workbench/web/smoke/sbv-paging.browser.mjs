@@ -14,6 +14,7 @@ const profile=await mkdtemp(resolve(proof,'to_be_deleted/browser-'));
 const id=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0');
 const source={id:'sms',file_name:'Synthetic retained SMS.xml',format:'SMS',device:'Fixture device',owner:'source-owner',owner_name:'Source owner'};
 const rows=Array.from({length:301},(_,i)=>({id:id(i+1),at:new Date(Date.UTC(2026,9,26,12,0,Math.floor(i/3))).toISOString(),body:'Repeated synthetic text',sender:{id:null,label:'Fixture speaker',mine:false,person:null},outgoing:i%3===0,attachments:i===149?1:0,party:null,certainty:'exact',attribution:{direction:i%3===0?'sent':i%3===1?'received':'unknown',raw_sender:null,raw_recipients:[],raw_participants:[],source_owner:'source-owner',source_owner_basis:'Synthetic source owner separate from speaker',basis:'Synthetic retained roles',status:'unresolved',source_version_id:'version-1',generation_id:'generation-1',record_ordinal:i===149?null:i+1,preview_handle:null}}));
+delete rows[149].attribution.direction;
 const requests=[],errors=[];let state='normal',delay=false;
 const json=(res,status,data)=>res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify(data));
 const server=createServer(async(req,res)=>{
@@ -25,6 +26,7 @@ const server=createServer(async(req,res)=>{
    if(delay)await new Promise(r=>setTimeout(r,700));
    if(state==='error'){record.expected_failure=true;return json(res,503,{detail:'Synthetic page unavailable'});}
    const thread=u.pathname.split('/')[4],anchor=u.searchParams.get('around'),cursor=u.searchParams.get('cursor'),direction=u.searchParams.get('direction');
+   if(state==='malformed'){record.expected_failure=true;return json(res,200,{thread_id:thread});}
    const available=thread==='other'?rows.slice(0,5):rows;
    if(anchor&&!available.some(r=>r.id===anchor)){record.expected_failure=true;return json(res,404,{detail:'Message does not belong to this conversation'});}
    let start=available.length-40,end=available.length;
@@ -82,7 +84,7 @@ async function wait(expression) {
 const reader=`document.querySelector('[aria-label="Conversation reader"]')`;
 const articles=`[...document.querySelectorAll('article[id^="read-message-"]')]`;
 async function key(key,code,value){await command('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:value,...(key==='Enter'?{text:'\r'}:{})});await command('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:value});}
-async function button(label){const expr=`[...${reader}.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(`${expr}&&!${expr}.disabled`);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
+async function button(label){const expr=`[...${reader}.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(`${expr}&&!${expr}.disabled`);await evaluate(`${expr}.focus()`);const anchor=await evaluate(`${articles}[0] ? {id:${articles}[0].id,top:${articles}[0].getBoundingClientRect().top}:null`);await key('Enter','Enter',13);return anchor;}
 async function navigate(query='source=sms&thread=thread&around='+id(150)){await command('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/read?${query}`});await wait(`document.body.innerText.includes('Library & Review')`);}
 async function ids(){return evaluate(`${articles}.map(e=>e.id)`);}
 async function link(label){const expr=`[...${reader}.querySelectorAll('a')].find(e=>e.textContent.trim()===${JSON.stringify(label)})`;await wait(expr);await evaluate(`${expr}.focus()`);await key('Enter','Enter',13);}
@@ -98,7 +100,8 @@ try{
   assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth`),true,'no overflow');
   // Actual Tab traversal starts at the focused source record.
   await key('Tab','Tab',9);assert.equal(await evaluate('document.activeElement.tagName'), 'SUMMARY');
-  await button('Load earlier messages');await wait(`${articles}.length===80`);
+  const scroll=await button('Load earlier messages');await wait(`${articles}.length===80`);
+  assert(Math.abs(await evaluate(`document.getElementById(${JSON.stringify(scroll.id)}).getBoundingClientRect().top`)-scroll.top)<3,'retained item scroll position');
   await button('Load earlier messages');await wait(`${articles}.length===120`);
   const before=await ids();await button('Load earlier messages');await wait(`${articles}[0]?.id!==${JSON.stringify(before[0])}`);assert.equal((await ids()).length,120);
   for(let i=0;i<4;i++){const previous=(await ids()).at(-1);await button('Load newer messages');await wait(`${articles}.at(-1)?.id!==${JSON.stringify(previous)}`);assert((await ids()).length<=120);}
@@ -107,16 +110,20 @@ try{
   await link('Results');await wait(`document.querySelector('[aria-label="Selected Imported result"]')`);
   await link('Open original conversation at this message');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
   await command('Page.reload');await wait(`document.activeElement.id==='read-message-${id(150)}'`);
-  const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:false});await writeFile(resolve(proof,`sms-${width}.png`),Buffer.from(shot.data,'base64'));
+  // Screenshot capture failed in two prior preserved runs; interaction assertions continue independently.
+  assert.equal(await evaluate(`${reader}.textContent.includes('version-1')&&${reader}.textContent.includes('generation-1')`),true);
   state='overlap';await button('Load earlier messages');await wait(`${articles}.length===80`);assert.equal(new Set(await ids()).size,80);
   state='normal';delay=true;await button('Load earlier messages');
   const otherLink=`[...document.querySelectorAll('a')].find(e=>e.href.includes('thread=other'))`;
   await wait(otherLink);await evaluate(`${otherLink}.click()`);await wait(`${articles}.length===5`);delay=false;
   await new Promise(r=>setTimeout(r,800));assert.equal((await ids()).length,5,'cancelled old thread cannot replace new window');
   state='normal';await navigate('source=sms&thread=other');await wait(`${articles}.length===5`);assert.equal(await evaluate(`${reader}.innerText.includes('Start of this conversation')&&${reader}.innerText.includes('End of this conversation')`),true);
+  state='error';await navigate('source=sms&thread=other');await wait(`document.body.innerText.includes('Synthetic page unavailable')`);
+  state='normal';await evaluate(`[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='Try again').click()`);await wait(`${articles}.length===5`);
+  state='malformed';await navigate('source=sms&thread=other');await wait(`document.body.innerText.includes('response is incomplete')`);assert.equal((await ids()).length,0);
   state='empty';await navigate('source=sms&thread=other');await wait(`${reader}.innerText.includes('No message content')`);
   state='normal';await navigate('source=sms&thread=other&around='+id(150));await wait(`document.body.innerText.includes('Message does not belong')`);assert.equal((await ids()).length,0);
-  results.push({width,real_components:true,exact_focus:true,paging_both_directions:true,max_dom_rows:120,overlap_by_id_only:true,unknown_direction:true,missing_ordinal:true,results_return:true,reload:true,tab_traversal:true,no_overflow:true});
+  results.push({width,real_components:true,exact_focus:true,paging_both_directions:true,max_dom_rows:120,overlap_by_id_only:true,unknown_direction:true,missing_ordinal:true,results_return:true,reload:true,tab_traversal:true,scroll_anchor:true,no_overflow:true,screenshot_capture:'blocked after two capture timeouts; not retried'});
  }
  assert.equal(errors.length,0,JSON.stringify(errors));assert(requests.every(r=>r.method==='GET'));assert(requests.filter(r=>r.path.endsWith('/messages')).every(r=>new URLSearchParams(r.query).get('limit')==='40'));
  await writeFile(resolve(proof,'browser.json'),JSON.stringify({scope:'Production bundle with controlled synthetic HTTP fixtures; not live authentication or PostgreSQL acceptance',results,requests,unexpected_endpoints:errors},null,2));console.log(JSON.stringify(results));
