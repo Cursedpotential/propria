@@ -1,0 +1,147 @@
+{
+  "date": "2026-10-24",
+  "implementation_commit": "33429900ebe5fff391216c7f1e272d6d05cf0fe2",
+  "tested_source_commit": "8f7722de386bfe0ae8c936edb690850823472894",
+  "previous_increment": "963e165893c7bcd34baeaad315ec8037af334d61",
+  "test_host": "100.91.190.107",
+  "container": "devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857",
+  "test_directory": "/home/kasm-user/wb-u12-kimi-20261024-v8",
+  "go_version": "go1.27.1 linux/amd64",
+  "top_level_tests": 44,
+  "tests_including_subtests": 73,
+  "packages_passed": 3,
+  "source_matches": 26,
+  "vocabulary": {
+    "root_source_sha256": "9b821f7dd616ac19205d89ea7fdf82c4cb5f109b609b4b6cf83425e04dd01197",
+    "catalog_sha256": "3a38ce9cc43cb2f4013d06fdbfa55aa52cf37f7bf65e47237f958449cdafe859",
+    "subset_sha256": "a6ab94d65c806f8d87c5ce72c4aecaa93df2b2767ab29fe9249c502015a33a1d",
+    "families": 2,
+    "predicates": 32,
+    "exact_catalog_membership": "verified",
+    "root_source_hash": "verified"
+  },
+  "verification": {
+    "unit_tests": "passed",
+    "vet": "passed",
+    "synthetic_graph_fixture": "exact_output_verified",
+    "human_regression": "passed",
+    "native_opener_integration": "not_run",
+    "durable_writer_and_temporal": "U01_dependency",
+    "graph_endpoint_mapping": "U16_U17_dependency",
+    "production_model_binding": "unverified",
+    "paid_inference": "not_run",
+    "production_mutations": "none",
+    "deployed": false,
+    "indexed": false,
+    "owner_accepted": false,
+    "docstore_publication": "parent_owned",
+    "writer_ownership": "released_after_final_handoff",
+    "module_complete": false
+  },
+  "sources": [
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/address.go",
+      "sha256": "c3c010daba9106de1bdccd67669c27193e7f2be7af54f86806bce948a450afbe"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/corrections.go",
+      "sha256": "372a0fee10a1458c3da9e744102742b98598b57e7c7f7bbe57064f2ff58b6bf2"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/entities_test.go",
+      "sha256": "5949df5108b8c8dea3842d4043a2cafc3dfee6b81c48c3f9a52c6d2d3b24e2ed"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/mentions.go",
+      "sha256": "d852d77e859dd24f024fbfc889506fe1edd124d29601735701912f6758c9d48b"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/names.go",
+      "sha256": "1002cd058ad71299f86dbf0796331fd2079162f9a4a123a9892656c1fb2b1da6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/proposal.go",
+      "sha256": "ed4fe7beaf3ed32694f175511f18bb7c3c42690b0db67e9eda2c70708c78fa94"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/reconcile.go",
+      "sha256": "c4e9c585be33fe95d5b9b9edd2bf249d20a1fd536888da3173a32571098b5921"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/rules.go",
+      "sha256": "41ee0762ec838636120a2016e80c54b62c23c0763a430a14a4390a5f00d366bf"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/events/corrections.go",
+      "sha256": "cd381bebd42ed5cbdb4c6055b7fafe0f4109a04161838316e6b6ff4b4fa5b952"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/events/event.go",
+      "sha256": "50cc9d4bc96483b282d31be11ff4cf898302f161368a57e95d1197ee0a8320a3"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/events/events_test.go",
+      "sha256": "a5730961b7e78678ba96a8620e20acf180ad5c5603d6da8692fd1991129fbd71"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/client.go",
+      "sha256": "ce83d1d05012f4c22bc9d46ee0dcc6c5c784d836b7464e03ff3619a0522759cd"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/external.go",
+      "sha256": "aec0bf63c3d01af1d88c8afc420d682f6b5be851055ad0190eea63c689218045"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/external_test.go",
+      "sha256": "434677abdda0fe84c6cc0a5c4335d8c72e905e3ed529b3a78b4bab95ec35aac3"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/extract.go",
+      "sha256": "e966f08689ed41c455219accacf8e47213abd9b6fc0231e21ab2cf0a6b1aab0a"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/model_test.go",
+      "sha256": "9c3f9869859d55adde7563c8714a37ea6733e4588c36ea857b3f6649d7522f99"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained_claims.go",
+      "sha256": "2825e6d7f0f24462b22dd71ea94f34932cdb4720d58e5de8794fd419d6e4a0df"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained_claims_test.go",
+      "sha256": "876963c21ae2cf72fb43b0f373b5438803cc20c8e9673f69ea0293d61f65570a"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained.go",
+      "sha256": "3f0881f6348f11e75074e5d923ac6446afedb478d23c5f02c87c8c3cb4234610"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained_test.go",
+      "sha256": "362ad8c5d48884c6cedbad6b57973229288d8e312390892ddca316f7faa0b74a"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained-vocabulary.json",
+      "sha256": "a6ab94d65c806f8d87c5ce72c4aecaa93df2b2767ab29fe9249c502015a33a1d"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/testdata/retained-claims-reply.json",
+      "sha256": "3120c3798db2ff1b54c35e62214b76419cc6198c5a795a7db65195e78163ace8"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/testdata/retained-graph-result.json",
+      "sha256": "4da86e437d11f052cbb7ff45ad9474a41c2d3533957e254f0f4873d3c5772141"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/extraction/model/testdata/retained-graph-source.json",
+      "sha256": "9449dc17533caf4d4937518b81d66ac7a7f880cee8812e79cdcd7cb102b9cf68"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/go.mod",
+      "sha256": "b0718e0666f557784da2ed50d13f869b3c59ef1d97e238fdf7b9e478e587dbcd"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/go.sum",
+      "sha256": "f2ae4fc0e07fd2ddd85e9ea3c95a1fcbca162c41aca13896d1d16aa0f8dddca1"
+    }
+  ]
+}

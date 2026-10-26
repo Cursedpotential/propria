@@ -1,0 +1,109 @@
+{
+  "verification": {
+    "unit_tests": "passed",
+    "deployed": false,
+    "durable_retry": "not_implemented",
+    "production_mutations": "none",
+    "configured_kimi_binding": "unverified",
+    "vet": "passed",
+    "owner_accepted": false,
+    "paid_inference": "not_run",
+    "indexed": false,
+    "native_opener_integration": "not_run",
+    "docstore_publication": "parent_owned",
+    "temporal": "not_run"
+  },
+  "tests_run_date": "2026-10-23",
+  "container": "devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857",
+  "base_commit": "57965da2bd6da460b42f011add7a1bd315f9e530",
+  "test_count_including_subtests": 52,
+  "test_directory": "/home/kasm-user/wb-u12-kimi-20261023-v2",
+  "test_count": 38,
+  "handoff_finalized_date": "2026-10-24",
+  "sources": [
+    {
+      "sha256": "b0718e0666f557784da2ed50d13f869b3c59ef1d97e238fdf7b9e478e587dbcd",
+      "path": "modules/Probata/probata/modules/engine/go.mod"
+    },
+    {
+      "sha256": "f2ae4fc0e07fd2ddd85e9ea3c95a1fcbca162c41aca13896d1d16aa0f8dddca1",
+      "path": "modules/Probata/probata/modules/engine/go.sum"
+    },
+    {
+      "sha256": "ce83d1d05012f4c22bc9d46ee0dcc6c5c784d836b7464e03ff3619a0522759cd",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/client.go"
+    },
+    {
+      "sha256": "aec0bf63c3d01af1d88c8afc420d682f6b5be851055ad0190eea63c689218045",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/external.go"
+    },
+    {
+      "sha256": "434677abdda0fe84c6cc0a5c4335d8c72e905e3ed529b3a78b4bab95ec35aac3",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/external_test.go"
+    },
+    {
+      "sha256": "2479c857d753df223049ca16d08a0e4fc358be06b947dd2239b803b4414e0752",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/extract.go"
+    },
+    {
+      "sha256": "9c3f9869859d55adde7563c8714a37ea6733e4588c36ea857b3f6649d7522f99",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/model_test.go"
+    },
+    {
+      "sha256": "62ccca019d7e464b19ce0dc73822ecde449f306817c01f2b436e410d4731d4c4",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained.go"
+    },
+    {
+      "sha256": "cb491c5484025e93ab30ae3fc4fdef6764b29e2e8cf00096fa6514495253ad2e",
+      "path": "modules/Probata/probata/modules/engine/extraction/model/retained_test.go"
+    },
+    {
+      "sha256": "c3c010daba9106de1bdccd67669c27193e7f2be7af54f86806bce948a450afbe",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/address.go"
+    },
+    {
+      "sha256": "372a0fee10a1458c3da9e744102742b98598b57e7c7f7bbe57064f2ff58b6bf2",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/corrections.go"
+    },
+    {
+      "sha256": "5949df5108b8c8dea3842d4043a2cafc3dfee6b81c48c3f9a52c6d2d3b24e2ed",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/entities_test.go"
+    },
+    {
+      "sha256": "d852d77e859dd24f024fbfc889506fe1edd124d29601735701912f6758c9d48b",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/mentions.go"
+    },
+    {
+      "sha256": "1002cd058ad71299f86dbf0796331fd2079162f9a4a123a9892656c1fb2b1da6",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/names.go"
+    },
+    {
+      "sha256": "ed4fe7beaf3ed32694f175511f18bb7c3c42690b0db67e9eda2c70708c78fa94",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/proposal.go"
+    },
+    {
+      "sha256": "c4e9c585be33fe95d5b9b9edd2bf249d20a1fd536888da3173a32571098b5921",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/reconcile.go"
+    },
+    {
+      "sha256": "41ee0762ec838636120a2016e80c54b62c23c0763a430a14a4390a5f00d366bf",
+      "path": "modules/Probata/probata/modules/engine/extraction/entities/rules.go"
+    },
+    {
+      "sha256": "cd381bebd42ed5cbdb4c6055b7fafe0f4109a04161838316e6b6ff4b4fa5b952",
+      "path": "modules/Probata/probata/modules/engine/extraction/events/corrections.go"
+    },
+    {
+      "sha256": "50cc9d4bc96483b282d31be11ff4cf898302f161368a57e95d1197ee0a8320a3",
+      "path": "modules/Probata/probata/modules/engine/extraction/events/event.go"
+    },
+    {
+      "sha256": "a5730961b7e78678ba96a8620e20acf180ad5c5603d6da8692fd1991129fbd71",
+      "path": "modules/Probata/probata/modules/engine/extraction/events/events_test.go"
+    }
+  ],
+  "implementation_commit": "afaf1f64b78a841dcf56991c81e3d722fb79ec71",
+  "test_host": "100.91.190.107",
+  "source_matches": 20,
+  "go_version": "go1.27.1 linux/amd64"
+}
