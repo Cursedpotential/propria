@@ -32,7 +32,7 @@ test('hosted Portkey uses cloud auth for discovery and manual routes, without wr
   const result = await build(leaf('google', 'synthetic-google-provider-key'), {
     gatewayURL: 'https://api.portkey.ai/v1',
     gatewayAPIKey: 'pk-synthetic-cloud',
-    fetchImpl: async (url, options) => { calls.push({ url, options }); return response(['gemini-flash-latest']); },
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return response(['gemini-flash-latest', 'pk-synthetic-cloud']); },
   });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.portkey.ai/v1/models');
@@ -41,6 +41,7 @@ test('hosted Portkey uses cloud auth for discovery and manual routes, without wr
   assert.equal(JSON.parse(calls[0].options.headers['x-portkey-config']).api_key, 'synthetic-google-provider-key');
   assert.equal(result.config.endpoints.custom[1].apiKey, '${PORTKEY_API_KEY}');
   assert.equal(result.env.LIBRECHAT_ROUTE_1_KEY, undefined);
+  assert.deepEqual(result.config.endpoints.custom[1].models.default, ['gemini-flash-latest']);
   assert.equal(JSON.parse(result.env.LIBRECHAT_ROUTE_1_CONFIG).api_key, 'synthetic-google-provider-key');
   assert(!JSON.stringify(result.config).includes('pk-synthetic-cloud'));
 });
