@@ -1,0 +1,141 @@
+{
+  "checks": [
+    {
+      "name": "client-contract",
+      "command": [
+        "node",
+        "--test",
+        "smoke/imported-window.contract.test.mjs"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
+      "exit_code": 0,
+      "log_sha256": "4d394ce07d41a570fbf77a97bce2fb4b09c4a71f5b910fd2a0f6cb7e368fdac4"
+    },
+    {
+      "name": "reader-render",
+      "command": [
+        "node",
+        "--test",
+        "src/components/read/read-render.test.mjs"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
+      "exit_code": 0,
+      "log_sha256": "5181db4de0fc02c073057b665dad82428af9c30fd60ae368fd78e8c8499ec9a5"
+    },
+    {
+      "name": "typescript",
+      "command": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "client-lint",
+      "command": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "src/lib/imported-client.ts"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "browser-harness-syntax",
+      "command": [
+        "node",
+        "--check",
+        "smoke/sbv-paging.browser.mjs"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "assignment-contract",
+      "command": [
+        "C:\\Users\\matts\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+        "-m",
+        "pytest",
+        "-c",
+        ".local/u05-review-fixes/pytest.ini",
+        "--noconftest",
+        "-p",
+        "no:cacheprovider",
+        "modules/Probata/probata/modules/workbench/api/tests/test_u05_pg_assignment.py",
+        "-q"
+      ],
+      "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026",
+      "exit_code": 0,
+      "log_sha256": "fe1db914ccd61b301fe0d1e5f103767d337b66630356ca40c822bac49e32f796"
+    }
+  ],
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "node": "v26.7.0",
+  "python_syntax": "3 files compiled without import or execution",
+  "dependency_source": "existing shared checkout node_modules via local junction; no install",
+  "api_suite": "not collected: local boto3 missing; ancestor pytest reporter unavailable without explicit config",
+  "database": "not connected; eight real cases remain disabled; no target assigned",
+  "browser": "syntax only; no new browser or VPS execution",
+  "source_commit": "834584cbc1b91f75ef66079b03442fef394affcb",
+  "source_files": [
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_imported_window_pg.py",
+      "git_bytes": 12653,
+      "git_sha256": "feb2b1b5733711b2861d0b255ff30aa98cea230d2c31a554fae84e2c760bd9ab",
+      "tested_worktree_bytes": 12859,
+      "tested_worktree_sha256": "a38afc1309392a36861b8f02b89f18a849ee3ad54d3029666cd05ba11d2a6f5e",
+      "raw_equal": false,
+      "lf_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/test_u05_pg_assignment.py",
+      "git_bytes": 2168,
+      "git_sha256": "bd1964159cb923eb8b4e44cafbc1d6ed8992a2bb21477a424fa92d3f6f18aa84",
+      "tested_worktree_bytes": 2206,
+      "tested_worktree_sha256": "f2fff9e03ed385eb50ec6653b21186be476a1994b0d8ce48d27ab4031165cc1d",
+      "raw_equal": false,
+      "lf_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/api/tests/u05_pg_assignment.py",
+      "git_bytes": 2710,
+      "git_sha256": "6d139d6d3c3e5b2c1ac4450f9cfa6a8ca5c3764d29d77a3e3bc6214505d7e2fc",
+      "tested_worktree_bytes": 2756,
+      "tested_worktree_sha256": "b0c0a631d809145077b5f479efe2562998e9081d1d32e68313b1b7d9de90f7e5",
+      "raw_equal": false,
+      "lf_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/imported-window.contract.test.mjs",
+      "git_bytes": 5505,
+      "git_sha256": "12bc162698753584e4c4473e54d93f70fca6b27b860f73c2f573075f1447a73e",
+      "tested_worktree_bytes": 5579,
+      "tested_worktree_sha256": "df1391771bb15b4df81d9ee6c50f24e44fe2e7736fc09ec5641c6d799d0234b6",
+      "raw_equal": false,
+      "lf_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs",
+      "git_bytes": 17320,
+      "git_sha256": "09d5b0921c10d9d3378ed2257c903ecdc1f8ee6a69d7690c325154665466b954",
+      "tested_worktree_bytes": 17490,
+      "tested_worktree_sha256": "e743fd30efa88d295efd46b562acc6b988f1af1b213cac01577c2e36ab8bd100",
+      "raw_equal": false,
+      "lf_equal": true
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/lib/imported-client.ts",
+      "git_bytes": 13457,
+      "git_sha256": "be1064eff6d81f26d5da133e2188c93f5e1bd2296ea04efaf021a9a64bb76d39",
+      "tested_worktree_bytes": 13796,
+      "tested_worktree_sha256": "8bf7bbe5023093a628243972b7fc7f721678ab51fab2200fecd8a79743d68a36",
+      "raw_equal": false,
+      "lf_equal": true
+    }
+  ]
+}
