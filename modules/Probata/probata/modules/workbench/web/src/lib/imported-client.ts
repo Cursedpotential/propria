@@ -286,9 +286,9 @@ export const importedApi = {
     getJson<ImportedSourceHistory>(`/api/imported/sources/${encodeURIComponent(sourceId)}/history`, { limit: 30, offset }, signal),
   threads: (sourceId: string, offset: number, signal?: AbortSignal) =>
     getJson<ThreadsPage>(`/api/imported/sources/${encodeURIComponent(sourceId)}/threads`, { limit: 25, offset }, signal),
-  messages: (threadId: string, params: { cursor?: string | null; around?: string | null }, signal?: AbortSignal) =>
+  messages: (threadId: string, params: { cursor?: string | null; around?: string | null; direction?: "before" | "after" }, signal?: AbortSignal) =>
     getJson<MessagesPage>(`/api/imported/threads/${encodeURIComponent(threadId)}/messages`, {
-      limit: 40, direction: "before", cursor: params.cursor, around: params.around,
+      limit: 40, direction: params.direction ?? "before", cursor: params.cursor, around: params.around,
     }, signal),
   calls: (cursor: string | null, signal?: AbortSignal) => getJson<CallsPage>("/api/imported/calls", { limit: 40, cursor }, signal),
   search: (q: string, offset: number, signal?: AbortSignal) => getJson<SearchPage>("/api/imported/search", { q, limit: 20, offset }, signal),

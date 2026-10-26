@@ -15,12 +15,12 @@
 import { NumberIdentity } from "@/components/identity/number-status";
 import { AttachmentPreview } from "@/components/sbv/attachment-preview";
 import { BUBBLE_TEXT_LIMIT, CollapsibleText } from "@/components/sbv/collapsible-text";
-import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
+import type { MessageDisplayRow } from "@/hooks/use-preview-messages";
 import type { MatterMode } from "@/lib/shared/types";
 import { cn } from "@/lib/utils";
 
 interface MessageBubbleProps {
-  row: PreviewMessageRow;
+  row: MessageDisplayRow;
   previewHandle: string;
   mode: MatterMode;
   /** True when this preview has more than two distinct participants overall. */
@@ -81,7 +81,7 @@ export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highl
             )}
           >
             <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
-            <span className="font-mono opacity-70">#{message.ordinal}</span>
+            <span className="font-mono opacity-70">{message.ordinal === undefined ? "Ordinal unavailable" : `#${message.ordinal}`}</span>
             {direction === "unknown" && <span>Direction unavailable</span>}
           </div>
         </div>

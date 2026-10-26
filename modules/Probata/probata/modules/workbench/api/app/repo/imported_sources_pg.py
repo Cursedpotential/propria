@@ -111,10 +111,18 @@ def messages(
     row_id: str | None,
     direction: str,
     limit: int,
+    inclusive: bool = False,
 ) -> list[dict[str, Any]]:
-    """One keyset page of a thread's messages. `before` is newest-first, `after` is oldest-first."""
+    """Read one bounded message page within a matter, export and conversation.
+
+    Inputs: scoped keyset, direction, limit and optional inclusive anchor boundary.
+    Output: at most limit+1 rows; effects: SELECT only. Use inclusive only for the
+    anchor half of an exact-message window; ordinary paging remains exclusive.
+    """
     older = direction == "before"
     comparison = "<" if older else ">"
+    if inclusive:
+        comparison += "="
     order = "DESC" if older else "ASC"
     return pg._query(
         f"""WITH {pg._SV}, sel AS (SELECT id FROM sv WHERE export_key = %(export)s AND conv = %(conv)s)
@@ -138,17 +146,19 @@ def messages(
     )
 
 
-def message_time(matter: str, row_id: str) -> dict[str, Any] | None:
-    """Read the Imported message time projection.
-    Inputs: the read scope and pagination arguments in this signature.
-    Output: the unchanged Imported projection; effects: read-only upstream calls.
-    Pick this domain read for its corresponding Imported view.
+def message_time(matter: str, row_id: str, export_key: str, conv: str) -> dict[str, Any] | None:
+    """Resolve an exact message anchor within the requested conversation.
+
+    Inputs: matter, retained message ID, export and conversation. Output: anchor
+    timestamp or None; effects: SELECT only. Pick before forming an around window
+    so a foreign message cannot supply another thread's navigation boundary.
     """
     rows = pg._query(
         f"""WITH {pg._SV}
         SELECT n.occurred_at FROM context.normalized_record_identity n JOIN sv ON sv.id = n.source_version_id
-        WHERE n.id = %(row)s::uuid""",
-        {"matter": matter, "row": row_id},
+        WHERE n.id = %(row)s::uuid AND n.record_type = 'message'
+          AND sv.export_key = %(export)s AND sv.conv = %(conv)s""",
+        {"matter": matter, "row": row_id, "export": export_key, "conv": conv},
     )
     return rows[0] if rows else None
 

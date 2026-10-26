@@ -1,6 +1,6 @@
 // Byline: Codex · GPT-6 · 2026-10-06
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { ConversationToolbar } from "@/components/conversations/conversation-actions";
 import { toMessageRow } from "@/components/imported/record-rows";
@@ -33,13 +33,42 @@ function conversationTitle(participants: readonly Participant[], format: string,
  * Pick for imported records; preview attempts stay in ProfferPreviewClient.
  */
 export function ReadConversation({ threadId, around, params }: { threadId: string; around: string | null; params: URLSearchParams }) {
+  return <ConversationWindow key={`${threadId}:${params.get("source") ?? ""}:${around ?? ""}`} threadId={threadId} around={around} params={params} />;
+}
+
+// Paging/scroll adaptation of SBV MessageThread.jsx fetchItems/fetchOlderItems/fetchNewerItems,
+// imported revision 0f133bac5bb441f9d5b2d02290dda66103926d71, MIT � 2025 lowcarbdev.
+// Retained license: modules/Probata/probata/modules/forks/sbv/LICENSE.
+// Replaces offset URLs and head/tail slicing with issued keysets and TanStack maxPages.
+/** Render one route-scoped retained window; GET only, at most three 40-message pages. */
+function ConversationWindow({ threadId, around, params }: { threadId: string; around: string | null; params: URLSearchParams }) {
   const query = useInfiniteQuery({
-    queryKey: ["m-messages", threadId, around],
-    queryFn: ({ pageParam, signal }) => importedApi.messages(threadId, { cursor: pageParam, around: pageParam ? null : around }, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (last) => last.older_cursor ?? undefined,
+    queryKey: ["read-message-window", threadId, params.get("source"), around],
+    queryFn: ({ pageParam, signal }) => importedApi.messages(threadId, { ...pageParam, around: pageParam.cursor ? null : around }, signal),
+    initialPageParam: { cursor: null, direction: "before" } as { cursor: string | null; direction: "before" | "after" },
+    getPreviousPageParam: (first) => first.older_cursor ? { cursor: first.older_cursor, direction: "before" as const } : undefined,
+    getNextPageParam: (last) => last.newer_cursor ? { cursor: last.newer_cursor, direction: "after" as const } : undefined,
+    maxPages: 3,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
   });
-  const messages = [...(query.data?.pages ?? [])].reverse().flatMap((page) => page.items);
+  // Deduplicate overlap by retained ID only; identical text/time with different IDs survives.
+  const messages = [...new Map((query.data?.pages ?? []).flatMap(page => page.items).map(message => [message.id, message])).values()];
+  const scrollAnchor = useRef<{ id: string; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const saved = scrollAnchor.current;
+    if (!saved || query.isFetching) return;
+    const element = document.getElementById(`read-message-${saved.id}`);
+    if (element) window.scrollBy(0, element.getBoundingClientRect().top - saved.top);
+    scrollAnchor.current = null;
+  }, [query.data, query.isFetching]);
+  const loadPage = (direction: "before" | "after") => {
+    if (query.isFetching) return;
+    const boundary = direction === "before" ? messages[0] : messages[messages.length - 1];
+    const element = boundary && document.getElementById(`read-message-${boundary.id}`);
+    if (element) scrollAnchor.current = { id: boundary.id, top: element.getBoundingClientRect().top };
+    void (direction === "before" ? query.fetchPreviousPage() : query.fetchNextPage());
+  };
   const head = query.data?.pages[0];
   const sourceId = head?.source.id;
   // Messages headers omit participants. Reuse the sidebar's paged thread query for exact-thread
@@ -57,7 +86,10 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
   const focusLoaded = messages.some((message) => message.id === around);
   useEffect(() => {
     if (!around || !focusLoaded || focused.current) return;
-    document.getElementById(`read-message-${around}`)?.scrollIntoView({ block: "center" });
+    const element = document.getElementById(`read-message-${around}`);
+    if (!element) return;
+    element.scrollIntoView({ block: "center" });
+    element.focus({ preventScroll: true });
     focused.current = true;
   }, [around, focusLoaded, pageCount]);
   if (query.isPending) return <Loading />;
@@ -96,16 +128,16 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
           </details>
         </header>
         {query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : null}
-        {around && !focusLoaded ? <p className="p-4 text-sm" role="status">The requested message is not in this loaded window. Load earlier messages or jump to the latest messages.</p> : null}
-        {query.hasNextPage ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} label="Load earlier messages" />
+        {around && !focusLoaded ? <p className="p-4 text-sm" role="status">The requested message is outside this loaded window. Reopen its link to return to it.</p> : null}
+        {query.hasPreviousPage ? <LoadMore onClick={() => loadPage("before")} loading={query.isFetching} label="Load earlier messages" />
           : <p className="p-3 text-center text-xs text-muted-foreground">Start of this conversation</p>}
         {!messages.length ? <Empty>No message content is available for this conversation.</Empty> : null}
-        {results ? <ReadMessageResults pages={query.data?.pages ?? []} threadId={threadId} params={readingParams} /> : <div className="space-y-3 p-3" aria-label="Messages">
+        {results ? <ReadMessageResults pages={[{ ...head, items: messages }]} threadId={threadId} params={readingParams} /> : <div className="space-y-3 p-3" aria-label="Messages">
           {messages.map((message, index) => (
-            <article key={message.id} id={`read-message-${message.id}`} aria-label={`Message from ${message.sender.label}`}>
+            <article key={message.id} id={`read-message-${message.id}`} tabIndex={-1} aria-label={`Message from ${message.sender.label}`}>
               {index === 0 || formatDate(message.at) !== formatDate(messages[index - 1].at) ? <p className="py-2 text-center text-xs text-muted-foreground">{formatDate(message.at)}</p> : null}
               <p className="px-2 text-xs font-medium">Speaker: {message.sender.label} · {message.attribution?.direction ?? "direction unknown"} relative to source account/device</p>
-              <MessageBubble row={toMessageRow(message, index)} previewHandle="" mode="LIVE" showSenderLabel highlighted={message.id === around} />
+              <MessageBubble row={toMessageRow(message)} previewHandle="" mode="LIVE" showSenderLabel highlighted={message.id === around} />
               <ReadAttribution message={message} />
               {!message.body.trim() && message.attachments === 0 ? <p className={`mt-1 px-2 text-xs text-muted-foreground ${message.outgoing ? "text-right" : ""}`}>No text in this record</p> : null}
               <details className="mt-1 px-2 text-xs text-muted-foreground">
@@ -122,6 +154,8 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
             </article>
           ))}
         </div>}
+        {query.hasNextPage ? <LoadMore onClick={() => loadPage("after")} loading={query.isFetching} label="Load newer messages" />
+          : <p className="p-3 text-center text-xs text-muted-foreground">End of this conversation</p>}
         {around ? <div className="p-4"><Button asChild variant="outline"><AppLink href={readHref(readingParams, { around: null })}>Jump to latest messages</AppLink></Button></div> : null}
       </div>
       <ReadContext threadId={threadId} params={readingParams} />
