@@ -1,0 +1,53 @@
+{
+  "contract_version": "1.0.0",
+  "source_document": "Complete Custody-Analysis Graph and Agent System Design.md",
+  "source_sha256": "9b821f7dd616ac19205d89ea7fdf82c4cb5f109b609b4b6cf83425e04dd01197",
+  "status": "source_defined_vocabulary_not_deployable_ddl",
+  "endpoint_mapping_policy": "Explicit mapping required; no new global types or predicates without owner approval.",
+  "graph_families": [
+    {
+      "name": "Account and proposition graph",
+      "node_description": "statements, propositions, quotations, denials, allegations, commitments, corrections, retractions, event accounts.",
+      "edges": [
+        "asserts",
+        "denies",
+        "alleges",
+        "quotes",
+        "reports",
+        "describes",
+        "attributes_to",
+        "spoken_by_asserted",
+        "supported_by",
+        "conflicted_by",
+        "qualified_by",
+        "superseded_by",
+        "repeats_from",
+        "independent_of"
+      ]
+    },
+    {
+      "name": "Parent-child relationship graph",
+      "node_description": "parents, child, relationship, parenting-time episodes, contact requests, exchanges, child statements, child reactions, information obligations, school/medical information, protective concerns, orders, third-party influence accounts.",
+      "edges": [
+        "parent_of",
+        "relationship_between",
+        "requested_contact",
+        "facilitated_contact",
+        "restricted_contact",
+        "failed_to_facilitate_reportedly",
+        "provided_alternative_contact",
+        "conditioned_contact_on",
+        "communicated_through_child",
+        "asked_child_to_choose_reportedly",
+        "disparaged_parent_to_child_reportedly",
+        "withheld_parenting_information_reportedly",
+        "supported_relationship_with",
+        "documented_safety_concern",
+        "claimed_protective_reason",
+        "protective_reason_supported_by",
+        "protective_reason_conflicted_by",
+        "affected_child_reportedly"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+[
+  {
+    "body": "Zoë outside the account. 😀 Zoë says Alex might not visit next Tuesday. Zoë says Alex might not visit next Tuesday.",
+    "support": {
+      "master_id": "master:test",
+      "generation": 2,
+      "unit_id": "unit:a",
+      "source_refs": [
+        {
+          "source_id": "html-v2",
+          "locator": "/messages/1"
+        }
+      ],
+      "content_pointer": "/content/0/text",
+      "text_length": 114,
+      "branch_id": "branch:a",
+      "time": {
+        "kind": "unknown",
+        "raw": null
+      },
+      "order": 1,
+      "native_component_locators": [
+        {
+          "branch_id": "branch:a",
+          "contract": "ai-master-locator/v2",
+          "conversation_id": null,
+          "generation": 2,
+          "master_id": "master:test",
+          "native_locator": "/messages/1",
+          "native_resolver": "source-native-value/v1",
+          "native_value_pointer": "/extensions/propria.contributions",
+          "precision": "native_component",
+          "source_version_id": "html-v2",
+          "unit_id": "unit:a"
+        }
+      ],
+      "text_origin": "retained_content_projection"
+    }
+  },
+  {
+    "body": "Alex says the visit is tomorrow.",
+    "support": {
+      "master_id": "master:test",
+      "generation": 2,
+      "unit_id": "unit:b",
+      "source_refs": [
+        {
+          "source_id": "html-v2",
+          "locator": "/messages/2"
+        }
+      ],
+      "content_pointer": "/content/0/text",
+      "text_length": 32,
+      "branch_id": "branch:a",
+      "time": {
+        "kind": "unknown",
+        "raw": null
+      },
+      "order": 2,
+      "native_component_locators": [
+        {
+          "branch_id": "branch:a",
+          "contract": "ai-master-locator/v2",
+          "conversation_id": null,
+          "generation": 2,
+          "master_id": "master:test",
+          "native_locator": "/messages/2",
+          "native_resolver": "source-native-value/v1",
+          "native_value_pointer": "/extensions/propria.contributions",
+          "precision": "native_component",
+          "source_version_id": "html-v2",
+          "unit_id": "unit:b"
+        }
+      ],
+      "text_origin": "retained_content_projection"
+    }
+  },
+  {
+    "body": "Alex denies being Sam's parent.",
+    "support": {
+      "master_id": "master:test",
+      "generation": 2,
+      "unit_id": "unit:c",
+      "source_refs": [
+        {
+          "source_id": "html-v2",
+          "locator": "/messages/3"
+        }
+      ],
+      "content_pointer": "/content/0/text",
+      "text_length": 31,
+      "branch_id": "branch:a",
+      "time": {
+        "kind": "unknown",
+        "raw": null
+      },
+      "order": 3,
+      "native_component_locators": [
+        {
+          "branch_id": "branch:a",
+          "contract": "ai-master-locator/v2",
+          "conversation_id": null,
+          "generation": 2,
+          "master_id": "master:test",
+          "native_locator": "/messages/3",
+          "native_resolver": "source-native-value/v1",
+          "native_value_pointer": "/extensions/propria.contributions",
+          "precision": "native_component",
+          "source_version_id": "html-v2",
+          "unit_id": "unit:c"
+        }
+      ],
+      "text_origin": "retained_content_projection"
+    }
+  }
+]
