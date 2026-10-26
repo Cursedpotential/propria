@@ -1,0 +1,150 @@
+{
+  "all": {
+    "items": [
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550100",
+        "label": "(202) 555-0100",
+        "name": null,
+        "named": false,
+        "messages": 4,
+        "calls": 3,
+        "total": 7,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "unconfirmed",
+        "entity_id": "pending",
+        "number": "2025550191",
+        "label": "(202) 555-0191",
+        "name": "Fixture Pending",
+        "named": true,
+        "messages": 2,
+        "calls": 1,
+        "total": 3,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550101",
+        "label": "(202) 555-0101",
+        "name": null,
+        "named": false,
+        "messages": 1,
+        "calls": 0,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550102",
+        "label": "(202) 555-0102",
+        "name": null,
+        "named": false,
+        "messages": 0,
+        "calls": 1,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550103",
+        "label": "(202) 555-0103",
+        "name": null,
+        "named": false,
+        "messages": 1,
+        "calls": 0,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      }
+    ],
+    "total": 5,
+    "next_offset": null
+  },
+  "no_person": {
+    "items": [
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550100",
+        "label": "(202) 555-0100",
+        "name": null,
+        "named": false,
+        "messages": 4,
+        "calls": 3,
+        "total": 7,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550101",
+        "label": "(202) 555-0101",
+        "name": null,
+        "named": false,
+        "messages": 1,
+        "calls": 0,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550102",
+        "label": "(202) 555-0102",
+        "name": null,
+        "named": false,
+        "messages": 0,
+        "calls": 1,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      },
+      {
+        "kind": "no_person",
+        "entity_id": null,
+        "number": "2025550103",
+        "label": "(202) 555-0103",
+        "name": null,
+        "named": false,
+        "messages": 1,
+        "calls": 0,
+        "total": 1,
+        "last_at": null,
+        "candidates": []
+      }
+    ],
+    "total": 4,
+    "next_offset": null
+  },
+  "unconfirmed": {
+    "items": [
+      {
+        "kind": "unconfirmed",
+        "entity_id": "pending",
+        "number": "2025550191",
+        "label": "(202) 555-0191",
+        "name": "Fixture Pending",
+        "named": true,
+        "messages": 2,
+        "calls": 1,
+        "total": 3,
+        "last_at": null,
+        "candidates": []
+      }
+    ],
+    "total": 1,
+    "next_offset": null
+  }
+}
