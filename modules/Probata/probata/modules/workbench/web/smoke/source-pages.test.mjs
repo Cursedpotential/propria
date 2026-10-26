@@ -28,6 +28,14 @@ test("terminal page has no next request", () => {
   assert.deepEqual(state, { complete: true });
 });
 
+test("three 200-row pages preserve distinct same-name paths while overlapping locators deduplicate", () => {
+  const pages = [0, 1, 2].map((pageIndex) => page(Array.from({ length: 200 }, (_, i) => `folder-${pageIndex * 200 + i}/same.pdf`), pageIndex < 2 ? `page-${pageIndex + 2}` : null, pageIndex < 2));
+  const merged = mergeSourcePages(pages);
+  assert.equal(merged.objects.length, 600);
+  assert.equal(merged.objects[450].source_ref, "r2://bucket/folder-450/same.pdf");
+  assert.equal(sourceContinuation(pages, [undefined, "page-2", "page-3"]).complete, true);
+});
+
 test("failed next page leaves its token available for a deliberate retry", () => {
   const state = sourceContinuation([page(["a"], "page-2", true)], [undefined]);
   assert.equal(state.token, "page-2");

@@ -11,7 +11,48 @@ runInNewContext(ts.transpileModule(text, { compilerOptions: { module: ts.ModuleK
   module, exports: module.exports, sessionStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
   URL,
 });
-const { saveSourceNavigation, restoreSourceNavigation, pinnedSourceRef, linkedSourceKey } = module.exports;
+const { saveSourceNavigation, restoreSourceNavigation, pinnedSourceRef, linkedSourceKey, resolveCheckedSources, mergeVisibleChecks, sourceRecoveryState } = module.exports;
+
+test("checked membership retains off-page objects and old provider versions without an inspected fallback", () => {
+  const a = { source_ref: "b2://fixture/a/same.pdf", key: "a/same.pdf", name: "same.pdf", etag: "old", byte_length: 10 };
+  const b = { ...a, source_ref: "b2://fixture/b/same.pdf", key: "b/same.pdf" };
+  const missing = "b2://fixture/missing/same.pdf";
+  const currentA = { ...a, etag: "new", byte_length: 20 };
+  const resolved = resolveCheckedSources(new Set([a.source_ref, b.source_ref, missing]), [{ object: a, providerVersion: "provider-v1" }], [currentA, b]);
+  assert.equal(resolved.sources[0].object, a);
+  assert.equal(resolved.sources[0].providerVersion, "provider-v1");
+  assert.equal(resolved.sources[1].object, b);
+  assert.equal(resolved.loaded, 2);
+  assert.deepEqual([...resolved.unresolved], [missing]);
+  assert.deepEqual([...resolveCheckedSources(new Set([missing]), [], [a]).sources], []);
+  const checks = mergeVisibleChecks(new Set([a.source_ref, missing]), [a.source_ref, b.source_ref], [b.source_ref]);
+  assert.deepEqual([...checks], [missing, b.source_ref]);
+  assert.deepEqual([...resolveCheckedSources(new Set(), resolved.sources, [a]).sources], []);
+});
+
+test("reopen retains checked version pins and rejects malformed or unrelated metadata", () => {
+  const object = { source_ref: "b2://fixture/a.pdf", key: "a.pdf", name: "a.pdf", byte_length: 10, etag: "v1" };
+  const state = { selectedRef: null, selectedFolder: null, selectedObject: null, providerVersion: null,
+    query: "", appliedFilter: "", scrollRow: 450, scrollRef: "b2://fixture/row450.pdf", checkedRefs: [object.source_ref],
+    checkedSources: [{ object, providerVersion: "provider-v1" }] };
+  saveSourceNavigation("checks", state);
+  assert.deepEqual(JSON.parse(JSON.stringify(restoreSourceNavigation("checks"))), state);
+  for (const checkedSources of [[{ object: { ...object, source_ref: "b2://unrelated" }, providerVersion: null }],
+    [{ object, providerVersion: 123 }], [state.checkedSources[0], state.checkedSources[0]]]) {
+    storage.set("sources-navigation-v1:bad-checks", JSON.stringify({ ...state, checkedSources }));
+    assert.equal(restoreSourceNavigation("bad-checks"), null);
+  }
+});
+
+test("recovery stops on errors, exhausted and repeated continuation, and a five-page budget", () => {
+  assert.equal(sourceRecoveryState(false, false, false, false, true, undefined, 0), "ready");
+  assert.equal(sourceRecoveryState(true, true, false, false, false, "next", 0), "loading");
+  assert.equal(sourceRecoveryState(true, false, false, false, false, "next", 0), "pending");
+  assert.equal(sourceRecoveryState(true, false, true, false, false, "next", 0), "error");
+  assert.equal(sourceRecoveryState(true, false, false, true, false, undefined, 0), "stalled");
+  assert.equal(sourceRecoveryState(true, false, false, false, true, undefined, 0), "exhausted");
+  assert.equal(sourceRecoveryState(true, false, false, false, false, "next", 5), "paused");
+});
 
 test("linked files resolve one recorded key rather than a duplicate basename in another folder", () => {
   assert.equal(linkedSourceKey("recorded/photos/", "same.jpg"), "recorded/photos/same.jpg");
@@ -50,7 +91,7 @@ test("fresh deep links browse the exact folder, while explicit Find file still s
     listProfferSources: async (request) => { requests.push(request); },
     setAppliedFilter: (value) => { context.appliedFilter = value; },
     setSelectedRef: (value) => { context.selectedRef = value; },
-    setPerspectiveChoice() {}, setSelectedFolder() {}, setSelectedFolders() {}, setCheckedRefs() {}, setLocalSource() {}, setScrollRow() {}, setSearchSummary() {},
+    setCheckedSources() {}, setScrollRef() {}, setScrollRestore() {}, recoveryRequests: { current: new Set() }, setPerspectiveChoice() {}, setSelectedFolder() {}, setSelectedFolders() {}, setCheckedRefs() {}, setLocalSource() {}, setScrollRow() {}, setSearchSummary() {},
   };
   const code = Object.entries(callbacks).map(([name, node]) => `globalThis.${name} = ${node.getText(ast)};`).join("\n");
   runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
