@@ -49,7 +49,7 @@ const server = createServer(async (req, res) => {
         : json(res, 200, rows.find(row => url.pathname.endsWith(row.preview_handle)) || rows[0]);
       if (url.pathname.endsWith('/source-context')) return state.source === 'fail'
         ? json(res, 503, { detail: 'U19 source context unavailable' })
-        : json(res, 200, { registration: { original_filename: 'Retained source name.json' } });
+        : json(res, 200, { preview_handle: url.pathname.split('/')[4], matter_mode: url.searchParams.get('mode'), registration: { original_filename: 'Retained source name.json' } });
       if (url.pathname === '/api/knowledge-review/inbox') return json(res, 200, { schema: 'propria-knowledge-review-inbox/v1', status: 'ready', total: 0, items: [], truncated: false });
       if (url.pathname === '/api/flags') return json(res, 200, []);
       // Unrelated shell reads fail explicitly; no live service is contacted.
