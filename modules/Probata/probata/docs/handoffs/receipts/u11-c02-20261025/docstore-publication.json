@@ -1,0 +1,16 @@
+{
+  "operation": "docstore_handoff_write",
+  "status": "failed",
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Native Docstore unavailable: HTTPStatusError"
+      }
+    ],
+    "isError": true
+  },
+  "stored": false,
+  "readback_verified": false,
+  "indexed": false
+}

@@ -1,0 +1,8 @@
+{
+  "unchanged_from_base": {
+    "modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs": true,
+    "modules/Probata/probata/modules/workbench/web/src/app/read/page.tsx": true
+  },
+  "failure": "decoded-reader harness lacks dependency mapping for ai-context-package-workspace",
+  "altered": false
+}
