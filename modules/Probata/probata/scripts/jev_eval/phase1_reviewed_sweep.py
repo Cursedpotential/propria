@@ -29,7 +29,25 @@ import phase0_decisions_sweep as P0
 
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
 WITH_T6 = len(sys.argv) > 2 and sys.argv[2] == "t6"
-QUESTION_SET = "phase1-reviewed-v2"
+# argv[2] "background-v2": only the owner's 24 reviewed 2024 stretches, with BACKGROUND_V2 added to the state.
+WITH_BACKGROUND = len(sys.argv) > 2 and sys.argv[2] == "background-v2"
+QUESTION_SET = "phase1-reviewed-v2" + ("+background-v2" if WITH_BACKGROUND else "")
+# Approved by the owner 2026-10-26: his account of the history, attributed to him, names and years from him
+# ("adam in 21 and 22 and 23, mikey in 23, jake in 24, dennis in 20 and 24, farah throughout the entire relationship").
+# Later events (2025-26) are left out so the 2024 messages are read as lived, not in hindsight.
+BACKGROUND_V2 = (
+    "Matt and Katrina are the parents of a daughter born around January 2020. They have been together and apart more "
+    "than once since about 2019. In 2024 they lived together for stretches and split household bills (rent, utilities, "
+    "internet). Money, housing, work, moving and family members come up often. "
+    "Matt's account of the history: Katrina has been unfaithful and had other relationships while they were together: "
+    "Dennis (2020 and 2024), Adam (2021 to 2023), Mikey (2023), Jake (2024), and Farah throughout. She drinks, and her "
+    "behaviour is worse when she does. She demeans, insults and isolates him. He describes the abuse as going both ways. "
+    "Jealousy runs through their arguments; Katrina often accuses Matt over his friend Kristen. Both have accused the "
+    "other of physical aggression. At times one of them blocked the other's number, and there were periods when one "
+    "parent could not reach the other or see their daughter. "
+    "These messages are from Katrina's phone, 2024. Read both people the same way. Use this background only to "
+    "understand what the messages refer to, and judge only what the messages show."
+)
 CONTEXT = 10  # messages of context on each side of the stretch
 MODELS = [
     "~typesafe/jev-latest", "respan/span-02", "respan/span-01", "liquid/d1-ultra", "openai/gpt-6-luna-decisions",
@@ -136,6 +154,8 @@ def build_case(item: dict, flat: list) -> dict:
     stretch = [msg(flat[k][1], flat[k][2], k - lo) for k in range(lo, hi)]
     after = [msg(flat[k][1], flat[k][2], k - lo) for k in range(hi, min(len(flat), hi + CONTEXT))]
     state = {"stretch": stretch, "context_before": before, "context_after": after}
+    if WITH_BACKGROUND:
+        state["background"] = BACKGROUND_V2  # after the stretch, so Clef's ~2K-token read still covers the stretch
     return {"case": item.get("id") or item["bout_id"], "group": item.get("group"), "why": item.get("why"),
             "n_stretch": len(stretch), "state": state, "questions": QUESTIONS}
 
@@ -144,7 +164,8 @@ def as_text_state(state: dict) -> str:
     """Plain-text rendering for string-state models, keeping the `stretch` / context names the questions point at."""
     def block(name: str, rows: list) -> str:
         return name + ":\n" + "\n".join(f"{m['i']}. {m['sender']} [{m['ts']}]: {m['text']}" for m in rows)
-    return "\n\n".join(block(n, state[n]) for n in ("stretch", "context_before", "context_after") if state[n])
+    text = "\n\n".join(block(n, state[n]) for n in ("stretch", "context_before", "context_after") if state[n])
+    return text + ("\n\nbackground:\n" + state["background"] if state.get("background") else "")
 
 
 def run_one(key: str, model: str, case: dict) -> dict:
@@ -184,6 +205,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     streams = load_bouts()
     items = json.loads((WORKDIR / "prompts" / "h2h_items_v2.json").read_text(encoding="utf-8"))
+    if WITH_BACKGROUND:
+        items = [it for it in items if it.get("group") == "reviewed" and it["source"] == "c2024"]
     cases = [build_case(it, streams[it["source"]]) for it in items]
     if WITH_T6:
         seed = next(s for s in P0.TEXT_SEEDS if s["case"] == "t6_pickup_logistics")
