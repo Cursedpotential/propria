@@ -27,6 +27,34 @@ function response(ids = ['advertised-model']) { return new Response(JSON.stringi
 /** Invoke the generator with a materialized synthetic tree and overridable test transport. */
 function build(tree, extra = {}) { return buildRuntimeConfig({ sourceConfig: source(), materializedConfig: JSON.stringify(tree), fetchImpl: async () => response(), ...extra }); }
 
+test('hosted Portkey uses cloud auth for discovery and manual routes, without writing the key in YAML', async () => {
+  const calls = [];
+  const result = await build(leaf('google', 'synthetic-google-provider-key'), {
+    gatewayURL: 'https://api.portkey.ai/v1',
+    gatewayAPIKey: 'pk-synthetic-cloud',
+    fetchImpl: async (url, options) => { calls.push({ url, options }); return response(['gemini-flash-latest']); },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.portkey.ai/v1/models');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer pk-synthetic-cloud');
+  assert.equal(calls[0].options.headers['x-portkey-api-key'], 'pk-synthetic-cloud');
+  assert.equal(JSON.parse(calls[0].options.headers['x-portkey-config']).api_key, 'synthetic-google-provider-key');
+  assert.equal(result.config.endpoints.custom[1].apiKey, '${PORTKEY_API_KEY}');
+  assert.equal(result.env.LIBRECHAT_ROUTE_1_KEY, undefined);
+  assert.equal(JSON.parse(result.env.LIBRECHAT_ROUTE_1_CONFIG).api_key, 'synthetic-google-provider-key');
+  assert(!JSON.stringify(result.config).includes('pk-synthetic-cloud'));
+});
+
+test('hosted Portkey fails closed without a cloud key or with plaintext transport', async () => {
+  for (const options of [
+    { gatewayURL: 'https://api.portkey.ai/v1' },
+    { gatewayURL: 'https://api.portkey.ai/v1', gatewayAPIKey: 'portkey' },
+    { gatewayURL: 'http://api.portkey.ai/v1', gatewayAPIKey: 'pk-synthetic-cloud' },
+  ]) {
+    await assert.rejects(build(leaf(), { ...options, fetchImpl: async () => assert.fail('never contact unready gateway') }), /Hosted Portkey requires HTTPS and a dedicated cloud API key/);
+  }
+});
+
 test('manual endpoint preserves selected model and automatic lane, deduplicating repeated leaves', async () => {
   const tree = { strategy: { mode: 'fallback' }, targets: [leaf(), { strategy: { mode: 'loadbalance' }, targets: [leaf('openai', 'synthetic-credential-one', 'second')] }] };
   const original = source();
