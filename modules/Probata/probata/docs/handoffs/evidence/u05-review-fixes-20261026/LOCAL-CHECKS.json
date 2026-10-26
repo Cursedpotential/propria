@@ -9,7 +9,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
       "exit_code": 0,
-      "log_sha256": "4d394ce07d41a570fbf77a97bce2fb4b09c4a71f5b910fd2a0f6cb7e368fdac4"
+      "log_sha256": "4d394ce07d41a570fbf77a97bce2fb4b09c4a71f5b910fd2a0f6cb7e368fdac4",
+      "raw_capture_base64": "4pyUIGJlZm9yZSBhbmQgYWZ0ZXIgdXNlIGlzc3VlZCBjdXJzb3JzLCBzYW1lLW9yaWdpbiBHRVQgYW5kIHRoZSBjYWxsZXIgQWJvcnRTaWduYWwgKDQxLjMzNDJtcykK4pyUIHJlamVjdCBmb3JlaWduIHRocmVhZCAoMjEuMjA5N21zKQrinJQgcmVqZWN0IG1pc3NpbmcgYm9keSAoMTYuMjY0M21zKQrinJQgcmVqZWN0IG1pc3NpbmcgaXRlbXMgKDE2LjMwNDltcykK4pyUIHJlamVjdCA0MSByb3dzICgxNC40MDExbXMpCuKclCBhIG1pc3NpbmcgcmVxdWVzdGVkIGFuY2hvciBmYWlscyB3aXRob3V0IGEgZmFsbGJhY2sgcGFnZSAoMTkuMjEyM21zKQrinJQgdW5rbm93biBzdGF5cyB1bmtub3duIGFuZCBhIGxvYWRlZCBpbmRleCBuZXZlciBiZWNvbWVzIGFuIG9yZGluYWwgKDAuMzc0OG1zKQrinJQgcmV0YWluZWQgZGlyZWN0aW9uIGFuZCB2YWxpZCB6ZXJvL25vbnplcm8gb3JkaW5hbHMgc3Vydml2ZSB2ZXJiYXRpbSAoMC4yNzk3bXMpCuKclCBhY2NlcHQgZXhhY3RseSB0aGUgcmVxdWVzdGVkIDQwIHJvd3MgKDE5LjgxNDVtcykK4pyUIHJlamVjdCBhdHRyaWJ1dGlvbiBtaXNzaW5nIHJlY2lwaWVudHMgYmVmb3JlIHJlbmRlcmluZyAoMTMuMjMyOW1zKQrinJQgcmVqZWN0IGF0dHJpYnV0aW9uIG1pc3Npbmcgc2VuZGVyIGJlZm9yZSByZW5kZXJpbmcgKDExLjY4OW1zKQrinJQgcmVqZWN0IGF0dHJpYnV0aW9uIG5vbnN0cmluZyByZWNpcGllbnQgYmVmb3JlIHJlbmRlcmluZyAoMTUuNDcyMm1zKQrinJQgcmVqZWN0IGF0dHJpYnV0aW9uIG5vbnN0cmluZyBzZW5kZXIgYmVmb3JlIHJlbmRlcmluZyAoMTMuNDc5bXMpCuKclCByZWplY3QgYXR0cmlidXRpb24gb2JqZWN0IGRpc3BsYXkgZmllbGQgYmVmb3JlIHJlbmRlcmluZyAoMTEuMjU3N21zKQrinJQgYWN0dWFsIGF0dHJpYnV0aW9uIHJlbmRlcmVyIGFjY2VwdHMgYWJzZW50IGRpcmVjdGlvbiBhbmQgb3JkaW5hbCAoMzMuMjA0OW1zKQrihLkgdGVzdHMgMTUK4oS5IHN1aXRlcyAwCuKEuSBwYXNzIDE1CuKEuSBmYWlsIDAK4oS5IGNhbmNlbGxlZCAwCuKEuSBza2lwcGVkIDAK4oS5IHRvZG8gMArihLkgZHVyYXRpb25fbXMgODA3LjEzNjIK",
+      "committed_log_sha256": "4d394ce07d41a570fbf77a97bce2fb4b09c4a71f5b910fd2a0f6cb7e368fdac4",
+      "committed_log_raw_equal": true
     },
     {
       "name": "reader-render",
@@ -20,7 +23,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
       "exit_code": 0,
-      "log_sha256": "5181db4de0fc02c073057b665dad82428af9c30fd60ae368fd78e8c8499ec9a5"
+      "log_sha256": "5181db4de0fc02c073057b665dad82428af9c30fd60ae368fd78e8c8499ec9a5",
+      "raw_capture_base64": "4pyUIHNoYXJlZCBjb250ZW50IHNlYXJjaCBwcmVzZXJ2ZXMgYWJvcnQsIHNlbGVjdGVkIGluZGV4ZXMgYW5kIHN1cHBsaWVkIG9yaWdpbmFsIHJlY29yZCBsaW5rcyAoMTAwLjM3ODJtcykK4pyUIHNlYXJjaCByZXBvcnRzIHBlbmRpbmcsIHVuYXZhaWxhYmxlIGFuZCBzdWNjZXNzZnVsIGVtcHR5IHN0YXRlcyBkaXN0aW5jdGx5ICgxNjguNTQwOW1zKQrinJQgdW5tYXBwZWQgc2VhcmNoIHJlc3VsdHMgcmV0YWluIGRlY2xhcmVkIHNvdXJjZSBraW5kcyB3aXRob3V0IGludmVudGluZyBjb252ZXJzYXRpb24gbGlua3MgKDk3LjU4OTltcykK4pyUIGZvY3VzZWQgcmVhZGluZyB1c2VzIGFyb3VuZCBvbmx5IG9uIHRoZSBmaXJzdCBwYWdlIGFuZCBjYW5vbmljYWwgc291cmNlIGZvciBjaXRhdGlvbnMgKDI4LjYwNjJtcykK4pyUIFJlYWQgaGVhZGluZyB1c2VzIG9ubHkgZXhhY3QtdGhyZWFkIEFQSSBwYXJ0aWNpcGFudHMgYW5kIHJldXNlcyB0aGUgY2Fub25pY2FsIHNvdXJjZSBxdWVyeSAoMzQuODUyNG1zKQrinJQgUmVhZCB0aXRsZSB1c2VzIHJldHVybmVkIHNlbmRlcnMgd2hpbGUgdGhyZWFkIHBhcnRpY2lwYW50cyBhcmUgdW5hdmFpbGFibGUgYW5kIG5ldmVyIHByb21vdGVzIHRoZSBpbnRlcm5hbCBrZXkgKDEyOS42Mjk4bXMpCuKclCBwYXJ0aWNpcGFudCBoZWFkaW5ncyByZXRhaW4gdGhyZWFkLWxpc3QgZ3JvdXAgYW5kIEZhY2Vib29rIHBvbGljaWVzICg0OC40NDY3bXMpCuKclCBlbXB0eSBvcmlnaW5hbCByZWNvcmRzIGtlZXAgdGhlaXIgYm9kaWVzIGFuZCBjaXRhdGlvbiBJRHMgd2l0aCBhIGNvbXBhY3QgZXhwbGFuYXRpb24gb25seSB3aGVuIGF0dGFjaG1lbnQtZnJlZSAoMzEuNzU4OW1zKQrinJQgUmVhZCByb3V0ZSBzd2l0Y2hlcyBwcmV2aWV3IGFsaWFzZXMgd2l0aG91dCByZW1vdW50aW5nIHByZXZpZXcgc3RhdGUgb24gcXVlcnkgY2hhbmdlcyAoODMuOTYybXMpCuKclCBleHRyYWN0ZWQgY29udGV4dCByZXRhaW5zIHJ1biB2ZXJzaW9ucyBhbmQgbGlua3Mgc3VwcGxpZWQgZW50aXR5L2V2ZW50IHJlY29yZCBjaXRhdGlvbnMgKDE0LjU0M21zKQrihLkgdGVzdHMgMTAK4oS5IHN1aXRlcyAwCuKEuSBwYXNzIDEwCuKEuSBmYWlsIDAK4oS5IGNhbmNlbGxlZCAwCuKEuSBza2lwcGVkIDAK4oS5IHRvZG8gMArihLkgZHVyYXRpb25fbXMgMTIzMy4xNzUxCg==",
+      "committed_log_sha256": "5181db4de0fc02c073057b665dad82428af9c30fd60ae368fd78e8c8499ec9a5",
+      "committed_log_raw_equal": true
     },
     {
       "name": "typescript",
@@ -31,7 +37,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
       "exit_code": 0,
-      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_capture_base64": "",
+      "committed_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "committed_log_raw_equal": true
     },
     {
       "name": "client-lint",
@@ -42,7 +51,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
       "exit_code": 0,
-      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_capture_base64": "",
+      "committed_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "committed_log_raw_equal": true
     },
     {
       "name": "browser-harness-syntax",
@@ -53,7 +65,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\workbench\\web",
       "exit_code": 0,
-      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_capture_base64": "",
+      "committed_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "committed_log_raw_equal": true
     },
     {
       "name": "assignment-contract",
@@ -71,7 +86,10 @@
       ],
       "cwd": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026",
       "exit_code": 0,
-      "log_sha256": "fe1db914ccd61b301fe0d1e5f103767d337b66630356ca40c822bac49e32f796"
+      "log_sha256": "fe1db914ccd61b301fe0d1e5f103767d337b66630356ca40c822bac49e32f796",
+      "raw_capture_base64": "Li4uLi4uLi4uLi4uLiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFsxMDAlXQ0KMTMgcGFzc2VkIGluIDAuMjhzDQo=",
+      "committed_log_sha256": "daeeeae4bf8d68b762163d903b7ff852a3427aabd71376a6286207fc2514bc75",
+      "committed_log_raw_equal": false
     }
   ],
   "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
