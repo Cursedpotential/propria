@@ -107,7 +107,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		seen[key] = true
 		counts[entry.Kind]++
 	}
-	if counts["workflow"] != 39 || counts["activity"] != 145 {
+	if counts["workflow"] != 40 || counts["activity"] != 147 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -123,12 +123,31 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	if err := json.Unmarshal(data, &expected); err != nil {
 		t.Fatal(err)
 	}
+	// Preserve the release inventory and name each unconditional U01 addition.
+	// Optional transport, native extraction and placement groups remain nil in
+	// assemblyGroups; their conditional registrations are not expected here.
+	expected = append(expected,
+		assemblyRegistration{Kind: "activity", Name: "freeze_batch_unit_activity"},
+		assemblyRegistration{Kind: "activity", Name: "source_placement_admission_activity"},
+		assemblyRegistration{Kind: "workflow", Name: "portable_ai_context_workflow_v1"},
+	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))
 	}
+	expectedNames := make(map[string]bool, len(expected))
 	for _, entry := range expected {
-		if !seen[entry.Kind+":"+entry.Name] {
+		key := entry.Kind + ":" + entry.Name
+		if expectedNames[key] {
+			t.Fatalf("duplicate expected registration %s", key)
+		}
+		expectedNames[key] = true
+		if !seen[key] {
 			t.Errorf("missing %s:%s", entry.Kind, entry.Name)
+		}
+	}
+	for key := range seen {
+		if !expectedNames[key] {
+			t.Errorf("unexpected registration %s", key)
 		}
 	}
 	sort.Slice(r.entries, func(i, j int) bool {

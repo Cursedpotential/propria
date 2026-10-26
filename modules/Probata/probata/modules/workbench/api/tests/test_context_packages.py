@@ -160,7 +160,9 @@ def test_metadata_landing_keeps_all_fields_and_paginated_history(monkeypatch):
 
     async def engine(*_, **__):
         """Return real-shaped native progress without normalized identifiers."""
-        return {"manifest_ref": "file:///native/manifest", "stages": [{"records": 3}, {"records": 0, "chunks": 2}]}
+        return {"preview_handle": "human-" + SOURCE["source_version_ref"],
+                "source_version_ref": SOURCE["source_version_ref"], "source_ref": SOURCE["source_ref"],
+                "manifest_ref": "file:///native/manifest", "stages": [{"records": 3}, {"records": 0, "chunks": 2}]}
 
     monkeypatch.setattr(service, "_engine", engine)
     value = asyncio.run(service.snapshot("human-" + SOURCE["source_version_ref"], "allmetadata", None, None))
