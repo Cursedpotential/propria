@@ -1,0 +1,176 @@
+{
+  "schema": "u02-nav-live-increment/v1",
+  "base": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+  "source_commit": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "branch": "codex/wb-sources-nav-live-increment-20261025",
+  "archive_path": ".local/u02/live-increment/final-source-raw.tar",
+  "archive_sha256": "1a49019e3580dc4a019ca0d64c584a9f6632fe63c79812b52cdbe9fe1b5b1ea1",
+  "raw_git_files_verified_before_and_after": 345,
+  "non_owned_files_unchanged": 337,
+  "production_files_changed": 3,
+  "test_files_changed": 5,
+  "document_context_entry_present": false,
+  "folder_submit_and_mark_blocks_unchanged": true,
+  "tests": {
+    "focused_passed": 53,
+    "focused_failed": 0,
+    "sources_subset": 47,
+    "read_results_native_subset": 6,
+    "lint_errors": 0,
+    "lint_warnings": 24,
+    "typecheck_production_build": "passed",
+    "navigation_browser": {
+      "cases": 9,
+      "http": 213,
+      "pinned_synthetic_starts": 2
+    },
+    "sms_read_results_browser": {
+      "widths": [
+        390,
+        1440
+      ],
+      "get_requests": 28,
+      "write_requests": 0,
+      "exact_original_conversation_return": true
+    },
+    "full_suite": "not_repeated",
+    "storybook": "not_repeated"
+  },
+  "known_limits": [
+    "Existing raw/decoded Messages Back to Sources links omit directory prefix and provider pin (src/app/read/page.tsx:36,47); unchanged.",
+    "Existing Sources mobile three-pane clipping; full phone/touch/tab acceptance open."
+  ],
+  "preserved_branches": {
+    "codex/wb-sources-collections-20261025": "f289ab2b56e5c0f72ca16bd56bb0fa03c29a19b8",
+    "codex/wb-sources-release-adaptation-20261025": "36b4fbb9e63a26a50cbc6085b6256ad06ff66e32"
+  },
+  "docstore": {
+    "key": "note:u02_sources_nav_live_increment_20261025",
+    "related_updates": "HTTP 403 Forbidden",
+    "pre_write_read": "Native Docstore unavailable: HTTPStatusError",
+    "capture": "Native Docstore unavailable: HTTPStatusError",
+    "independent_readback": "Native Docstore unavailable: HTTPStatusError",
+    "publication_verified": false,
+    "indexing_triggered": false,
+    "indexed_body_verified": false
+  },
+  "pushed": false,
+  "merged": false,
+  "deployed": false,
+  "owner_accepted": false,
+  "whole_u02_complete": false,
+  "receipt_root": ".local/u02/live-increment/receipts",
+  "handoff_sha256": "88024bc396cc2f2a4e12a23d6add1553e98c2c040772054bbb8934f5a667fb1f",
+  "receipts": [
+    {
+      "path": "browser/baseline.png",
+      "bytes": 190146,
+      "sha256": "fcf2d96107491b4f859907387d57e93b55bcd847acaaa8821a69738ae763d308"
+    },
+    {
+      "path": "browser/restored-1440.png",
+      "bytes": 190146,
+      "sha256": "fcf2d96107491b4f859907387d57e93b55bcd847acaaa8821a69738ae763d308"
+    },
+    {
+      "path": "browser/result.json",
+      "bytes": 516996,
+      "sha256": "5995d1256f7d8881ec294d6b2f066b1e0f24e0a58d314bfc8cde02ce58ae28fb"
+    },
+    {
+      "path": "browser/retained-selection-1440.png",
+      "bytes": 226770,
+      "sha256": "c5fa5674222ea091e20ebbb45aa937a22dc48c30712f7752b3b4b24d6976490e"
+    },
+    {
+      "path": "browser/retained-selection-390.png",
+      "bytes": 108725,
+      "sha256": "e084841d309fb823a72b618756638cd1a448e18d0069ec59d9a49727f0201090"
+    },
+    {
+      "path": "browser/unresolved-1440.png",
+      "bytes": 187699,
+      "sha256": "655c82805edff0ad034bdda4d38237cdd7c30f4943e77321ccc131c3b88a5810"
+    },
+    {
+      "path": "browser/unresolved-390.png",
+      "bytes": 86969,
+      "sha256": "3d3458d7e95e6bf5a506a4e92a2455b81e3ac7d7c1391833974d5fd48abcebe5"
+    },
+    {
+      "path": "browser.log",
+      "bytes": 558,
+      "sha256": "ecdb87bda82665a2071582f2f827ae8930cb1df6709af1471419891d6478dbf6"
+    },
+    {
+      "path": "build.log",
+      "bytes": 7189,
+      "sha256": "2b61bccb9db39a5309c950c8b5a7b19756060fcae58b430c4c96d2f43b3a1f15"
+    },
+    {
+      "path": "checks.sh",
+      "bytes": 1435,
+      "sha256": "e8f30b92e619a3b7df283c62bfe034cec84b7ca0ca75091ac13baabdad1b4feb"
+    },
+    {
+      "path": "dependencies.json",
+      "bytes": 383905,
+      "sha256": "ae53b98b7667ca441289046ca408940d0c1c191b71aab30da762eb91a59d4087"
+    },
+    {
+      "path": "focused.log",
+      "bytes": 12575,
+      "sha256": "6b4483c2e6b837bad590dcfccafdaef60a517c93de87d8a67ef4e6e7302f5092"
+    },
+    {
+      "path": "lint.log",
+      "bytes": 6848,
+      "sha256": "a3fdecffab5099ff749cf28bcbee2f3fbd776ac69a053a4a53be9307964dc06e"
+    },
+    {
+      "path": "PRESERVATION.json",
+      "bytes": 67822,
+      "sha256": "6fbec020f2c899a2fa0127bbae6f3ce33d19389ba81f4f8c93353504c791338a"
+    },
+    {
+      "path": "read-results/browser.json",
+      "bytes": 4879,
+      "sha256": "9272b574381a83958362f845cddf3963131ed10295a0633e1cc96a22cff97814"
+    },
+    {
+      "path": "read-results/imported-results-1440.png",
+      "bytes": 182696,
+      "sha256": "97402f9026273c7e1d3759864585140d04b71c9883700b3566deb2e39dcbbe54"
+    },
+    {
+      "path": "read-results/imported-results-390.png",
+      "bytes": 76300,
+      "sha256": "a46143e0fff59d08513d55af04a80823cb6b5c7ce3eb4864afdb59e3f1af2eb6"
+    },
+    {
+      "path": "read-results.log",
+      "bytes": 673,
+      "sha256": "eedc6a8a93274883ef4dabcd402d26afffe7e828d9a70a83f2aa49e0b8b52d24"
+    },
+    {
+      "path": "source-after.json",
+      "bytes": 163,
+      "sha256": "aa0a0c8013b1fbc49d46098f49b0b4de75d8516402b9a3aa20a12feb8e93fbc4"
+    },
+    {
+      "path": "source-before.json",
+      "bytes": 163,
+      "sha256": "aa0a0c8013b1fbc49d46098f49b0b4de75d8516402b9a3aa20a12feb8e93fbc4"
+    },
+    {
+      "path": "SOURCE-MANIFEST.json",
+      "bytes": 98667,
+      "sha256": "2600495cc4cf11c138f34c4e2b2a6f0cc78695f59aeeebdb9d030e00cd4b4d47"
+    },
+    {
+      "path": "verify-source.py",
+      "bytes": 848,
+      "sha256": "e156ab1481c83dbfc0717b821c79b759d3919301e205e244603d3b8741f85b43"
+    }
+  ]
+}
