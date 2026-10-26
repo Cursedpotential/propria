@@ -100,6 +100,18 @@ test("invalid selected handles exit loading and older-page requests abort on unm
   assert.match(ledger, /mergeOperationRows\(response\.items, current\)/);
 });
 
+test("list availability is established by a successful response, with independent page recovery", () => {
+  assert.match(ledger, /\[hasLoadedSnapshot, setHasLoadedSnapshot\] = useState\(false\)/);
+  assert.match(ledger, /setHasLoadedSnapshot\(true\)/);
+  assert.match(ledger, /!hasLoadedSnapshot \? \(/);
+  assert.match(ledger, /hasLoadedSnapshot && <footer/);
+  assert.match(ledger, /Showing the last loaded snapshot/);
+  assert.doesNotMatch(ledger, /No imports yet|All available imports are loaded/);
+  const paging = ledger.slice(ledger.indexOf("async function loadMore()"), ledger.indexOf("return (", ledger.indexOf("async function loadMore()")));
+  assert.match(paging, /setPageError\(null\)/);
+  assert.doesNotMatch(paging, /setListError|setOperations\(\[\]\)|replaceSearch/);
+});
+
 test("new exported Activity units carry bylines and interface documentation", () => {
   for (const source of [activityPage, activity, ledger, batch, cancel, stateSource, compatibilityTable]) {
     assert.match(source, /Byline: Codex · GPT-6 · 2026-10-06/);
