@@ -353,8 +353,45 @@ try {
   await tab("Files");
   await waitFor(`document.body.textContent.includes('Synthetic missing binding')`);
   results.push({ u03ColdReadArchive: true, sixPackageUnitsRetained: true, opaqueMembersDistinctFromTurns: true, missingBindingVisible: true, noInferredContributionDecision: true });
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-context-page--chunk-result-inspection&viewMode=story` }, session);
+    await waitFor(`document.querySelector('[data-testid="context-package-workspace"]') && [...document.querySelectorAll('button')].some(e => e.textContent === 'Results')`);
+    await activate("Results");
+    await waitFor(`document.querySelector('[aria-label="Chunk and result inspection"] [data-result-id="result:exact"]')`);
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:exact"] [aria-label="Result text"]').textContent.endsWith('RESULT-END <script>literal content</script>')`), true);
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:exact"] [aria-label="Result text"] script') === null`), true);
+    await activate("Preview");
+    assert.equal(await evaluate(`Boolean(document.querySelector('[data-result-id="result:exact"] .line-clamp-4'))`), true);
+    await activate("Full text");
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:exact"] .line-clamp-4') === null`), true);
+    await evaluate(`document.querySelector('[data-result-id="result:exact"] summary').focus()`);
+    await key("Enter", "Enter", 13);
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:exact"] details').textContent.includes('receipt:synthetic:chunk:1')`), true);
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:exact"] details').textContent.includes('portable-ai-source/v1')`), true);
+    await activate("Load next section page");
+    await waitFor(`document.body.textContent.includes('Synthetic next result page interrupted')`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-result-id]').length`), 2);
+    await activate("Load next section page");
+    await waitFor(`document.querySelector('[data-result-id="result:page2"]')`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-result-id]').length`), 3);
+    await evaluate(`document.querySelector('[data-result-id="result:page2"] button').focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor(`document.querySelector('[data-result-id="result:page2"] button').getAttribute('aria-pressed') === 'true'`);
+    await activate("Read this result in source");
+    await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+    await activate("Back to package results");
+    await waitFor(`document.querySelector('[data-result-id="result:page2"] button').getAttribute('aria-pressed') === 'true'`);
+    assert.equal(await evaluate(`document.activeElement.textContent`), "Read this result in source");
+    await activate("Items");
+    await activate("Results");
+    assert.equal(await evaluate(`document.querySelector('[data-result-id="result:page2"] button').getAttribute('aria-pressed')`), "true");
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    await screenshot(`chunk-results-${width}.png`);
+    results.push({ width, actualRagflowCards: true, completeLiteralText: true, exactStageReceiptAndSource: true, pageFailureAndRetry: true, distinctRepeatedResults: true, sourceReturnAndReopen: true });
+  }
   const crossformat = JSON.parse(await readFile("src/lib/fixtures/u04-crossformat-master.json", "utf8"));
-  const nativeMapping = crossformat.loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2" && row.source_version_id === "source:html");
+  const nativeMapping = crossformat.loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2" && row.source_version_id === "source:html" && row.native_locator === "dom:role/0");
   const expectedNative = crossformat.expected.find(row => row.ref.source_id === nativeMapping.source_version_id && row.ref.locator === nativeMapping.native_locator);
   for (const width of [390, 1440]) {
     await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);

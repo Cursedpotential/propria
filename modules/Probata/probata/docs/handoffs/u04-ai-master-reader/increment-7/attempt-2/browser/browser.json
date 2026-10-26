@@ -1,0 +1,116 @@
+{
+  "scope": "Actual reader components/router/query hooks/HTTP clients; isolated synthetic HTTP records; no production writes",
+  "results": [
+    {
+      "width": 390,
+      "actualCategoryLanding": true,
+      "actualNativeHumanViewer": true,
+      "actualPackageWorkspace": true,
+      "actualDecodedViewer": true,
+      "originalLinkPreserved": true,
+      "pageReplacement": true,
+      "noComponentOrClientSubstitution": true
+    },
+    {
+      "width": 1440,
+      "actualCategoryLanding": true,
+      "actualNativeHumanViewer": true,
+      "actualPackageWorkspace": true,
+      "actualDecodedViewer": true,
+      "originalLinkPreserved": true,
+      "pageReplacement": true,
+      "noComponentOrClientSubstitution": true
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/categories?"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/packages?category=synthetic-category&domain=context"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/packages/human-00000000-0000-4000-8000-000000000004?"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004/content?offset=0&limit=25"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004/content?offset=0&limit=25"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/manifest?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=0&limit=200"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=1&limit=200"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=0&limit=200"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/categories?"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/packages?category=synthetic-category&domain=context"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/packages/human-00000000-0000-4000-8000-000000000004?"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004/content?offset=0&limit=25"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/context/previews/human-00000000-0000-4000-8000-000000000004/content?offset=0&limit=25"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/manifest?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=0&limit=200"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=1&limit=200"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:37727/api/proffer/decoded/thread?source_ref=b2%3A%2F%2Fsynthetic%2Fpath+with+spaces%2Fsms%2Boriginal.xml&file=thread.ndjson&offset=0&limit=200"
+    }
+  ],
+  "profileRetained": "/home/kasm-user/wb-u04-continuation-20261023/test-browser-profiles/u04-browser-i02iUr"
+}

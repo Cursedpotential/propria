@@ -1,5 +1,10 @@
 // Byline: Codex · GPT-6 · 2026-10-06
 import type { ReactElement } from "react";
+import { DocumentReader } from "@/components/read/document-reader";
+import { CategoryLanding } from "@/components/packages/category-landing";
+import { HumanContextPreview } from "@/components/sbv/human-context-preview";
+import { isHumanPreviewHandle } from "@/lib/human-context";
+import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AICandidateReview } from "@/components/review/ai-candidate-review";
 import { AiContextPackageWorkspace, type AiPackageReadBinding } from "@/components/packages/ai-context-package-workspace";
 import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
@@ -20,12 +25,23 @@ export default function ReadPage({ resolveAiPackage }: {
   resolveAiPackage?: (handle: string) => AiPackageReadBinding | undefined;
 } = {}): ReactElement {
   const params = useBrowserSearchParams();
+  const mode = useOperatingMode();
+  const nativeResource = params.get("resource") ?? params.get("preview_handle") ?? "";
+  const documentWorkflow = params.get("document_workflow");
+  if (documentWorkflow) return <DocumentReader key={documentWorkflow} location={{ workflow: documentWorkflow, version: params.get("document_version") ?? undefined,
+    start: params.has("document_start") ? Number(params.get("document_start")) : undefined,
+    end: params.has("document_end") ? Number(params.get("document_end")) : undefined, quote: params.get("document_quote") ?? undefined, bodyRef: params.get("document_body_ref") ?? undefined, returnTo: params.get("return_to") ?? undefined }} />;
   const selectedPackage = params.get("package");
   if (selectedPackage) {
     const binding = resolveAiPackage?.(selectedPackage);
     return binding ? <AiContextPackageWorkspace handle={selectedPackage} binding={binding} />
-      : <ContextPackageWorkspace key={selectedPackage} handle={selectedPackage} />;
+      : <ContextPackageWorkspace key={selectedPackage} handle={selectedPackage}
+          original={isHumanPreviewHandle(selectedPackage) ? <HumanContextPreview key={selectedPackage} handle={selectedPackage} mode={mode} /> : undefined} />;
   }
+  if (isHumanPreviewHandle(nativeResource)) return <div className="space-y-3 p-4">
+    <AppLink className="inline-block text-sm underline" href={`/read?${new URLSearchParams({ package: nativeResource, mode })}`}>Open full extracted package</AppLink>
+    <HumanContextPreview key={nativeResource} handle={nativeResource} mode={mode} />
+  </div>;
   const rawSource = params.get("raw_message_source");
   if (rawSource) {
     const bytes = Number(params.get("bytes"));
@@ -56,7 +72,7 @@ export default function ReadPage({ resolveAiPackage }: {
       <AppLink href="/sources" className="text-sm underline underline-offset-4">Back to Sources</AppLink></header>
     <AICandidateReview key={contextWorkflow} workflowId={contextWorkflow} />
   </div>;
-  if (!isProcessingPreview(params)) return <ReadWorkspace />;
+  if (!isProcessingPreview(params)) return params.has("source") || params.has("thread") || params.has("q") ? <ReadWorkspace /> : <CategoryLanding />;
   return (
     <div className="space-y-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">

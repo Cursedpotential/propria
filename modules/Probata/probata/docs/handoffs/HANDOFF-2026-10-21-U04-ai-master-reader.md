@@ -230,3 +230,49 @@ Source and handwritten-document whitespace checks pass; preserved raw test logs 
 Increment 4 passed the actual Read-page/retained-reader/result-return browser journey at 390px and 1440px; source hashes and exact integration limits are in increment-4/VERIFICATION.json and READ-INTEGRATION-CONTRACT.md. Raw opening survives extraction failure and archive members remain separate from conversation turns.
 
 U03 13b03627b subsequently introduced v2 contributions. U04 owns the single shared TypeScript `resolveNativeContribution` export in `web/src/lib/ai-master-native-source.ts`, documented in increment-5/SHARED-RESOLVER-CONTRACT.md. U09 should use this implementation rather than a second template resolver. Exact Python parity and focused v2 browser verification are pending for this checkpoint.
+
+## Consolidated continuation and actual chunk/result adoption — 23 October 2026
+
+Resumed in codex/wb-ai-package-reader-continuation-20261023 from verified origin/main 57965da2bd6da460b42f011add7a1bd315f9e530. The retired worktree was not restored. All four prior delivered reader/resolver commits survive in this base; 23 of 28 files match the old increment-5 saved manifest, with all five differences retained and recorded. The shared resolver's exact committed pin is 37990e7fac21428ab162763f1106612a4d318f0c, web/src/lib/ai-master-native-source.ts#resolveNativeContribution, SHA256 ebe6ba1e02cfa0a792e2f606f2df9cf6f3ccaf4696e7ce29ba18f5ef6c28ed9e. Its implementation is unchanged.
+
+The saved browser failure was an incorrect representation expectation: dom:document is parsed_html_dom. The corrected story opens dom:role/0, an actual rendered_text contribution. All 30 Python parity values and rejection tests pass; the actual source inspector passes at 390px and 1440px, including missing-v2 rejection without primary-value fallback and return to readable context.
+
+Actual Apache-2.0 RAGFlow dataflow-result ChunkCard/ChunkerContainer source from bcbfc676f32168aa16ee9f25231231d31d70b69c is retained with hashes and adapted into the existing package page's Results view. Full text, preview, selected-card navigation, every supplied result/stage/receipt/source field, opaque paging, failed-read retry and source-return/reopen use the existing package/editor/reader contracts. This is imported runtime code, not only a story or inventory; it introduces no dataset service, framework or alternate writer. See increment-6/ADOPTION.md for exact adaptation and excluded incompatible parts.
+
+Consolidated smoke revealed the Read route had lost the category landing and human resource/original branches preserved in f3f92aeff1d0ea323fd09cd751903365a27ce926. These were restored beside the AI package binding using the existing optional operating-mode accessor. Newer retry guards and mapper source remain intact.
+
+Final isolated VPS gates: lint zero errors/25 existing warnings; TypeScript/Vite; smoke 302 total, 294 pass, zero fail, eight opt-in skips; Storybook; full reader and new chunk/result browser journeys at 390/1440px. All 477 transferred web files independently match their tested bytes with no local drift. Phone/desktop result and phone native-inspector screenshots were visually inspected. No non-GET browser requests occurred. The existing partial-reader color-contrast automated check remains incomplete; host checks have zero violations and zero incomplete checks. Failed runs remain preserved. See increment-6/VERIFICATION.json and attempt-2/.
+
+Production master/asset transport, U09 projection integration, U10 saved mark integration, U03 generation-history/undo publication, parent-coordinated assembly/deployment and representative live acceptance remain open. The verified U03 recomposition relay b3e29996d/cf3c5c8fd is a dependency, not a claim of reader history integration. No production/canonical write, paid processing, push/merge/deployment, desktop browser, deletion or host lifecycle action occurred. Docstore related retrieval returned HTTP 502 twice; local receipt delivery is distinct from governed hosted readback/indexing.
+
+Byline: Codex · GPT-6 · 2026-10-23.
+
+Source commit: 758b19e53ecbea80fbe891935e2a25f7e617da8c. Governed docstore_handoff_write returned "Native Docstore unavailable: HTTPStatusError"; no record ID/readback or indexing confirmation. Exact submitted body and failure are preserved in increment-6/DOCSTORE-DELIVERY.json.
+
+## Owner correction: remove Read-route component substitutes — 23 October 2026
+
+The two ReadPage route tests no longer replace AiContextPackageWorkspace or the other child viewers. They now invoke the real ReadPage/router/query client and actual package, native-human and decoded readers in VPS Chromium at 390px and 1440px. Actual HTTP clients read isolated synthetic HTTP records. Category/package/original navigation, exact native handle and package link, decoded source/back-link, and next/previous message replacement all pass; human routes never render the AI workspace. This is component/client integration, not deployed-backend acceptance.
+
+Lint, TypeScript/Vite and Storybook pass. The initial full smoke run has 292 passes/one new browser timing failure/eight skips. The final focused suite after correcting the wait passes all six tests with zero skips. All 479 source hashes match; screenshots and both attempts are preserved under increment-7. Existing unrelated paging/cancellation unit mocks remain; only the two substituted Read-route tests were replaced. Docstore related retrieval returned 403 Forbidden, so hosted storage/indexing are unconfirmed. No publication or deployment occurred.
+
+Byline: Codex · GPT-6 · 2026-10-23.
+
+## Narrative Sources and full document reader — 24 October 2026
+
+Implemented paste/original UTF-8 upload, typed reference-only submission with stable retry, full document read and Unicode passage return, explicit terminal recovery, optional cold source metadata and actor-bound BFF lineage/resume forwarding. Server rejects Dev submit/resume before dispatch. See increment-8/CONTRACT.md for exact routes, U01/U09 ownership and assembly dependencies.
+
+VPS gates: full smoke294pass/0fail/8skip before final metadata; final focused7/7, TypeScript/Vite, Storybook and lint0errors/25existingwarnings. Actual BFF outbound HTTP checks pass. 485web+224API+1runner hashes match710/710. Synthetic phone screenshots inspected; failed harness attempts retained with explanations. Original human Read routes continue using actual components, no throwing workspace replacement.
+
+Production upload→Temporal→search acceptance and coordinated release remain parent-owned and unverified by these synthetic checks. Selected B2 document adapter is the next assigned bounded increment; native Intake Rust adapter is separately owned/open. Docstore related403; local receipt is not hosted readback/indexing. No production write or publication occurred.
+
+Byline: Codex · GPT-6 · 2026-10-24.
+
+## Selected B2 text documents and reader search entry — 24 October 2026
+
+Sources Process now routes one selected text/Markdown document through the typed document entry. Existing metadata-only version HEAD preserves allowlisted root/key/size/ETag and exact historical provider pins. Retry/reload preserves the resolved source/version and accepted execution; failed or mismatched version resolution dispatches nothing. Explicit AI-chat selection remains distinct. Multi-document selections are explicitly refused in this bounded increment; native Intake Rust selection remains separately owned/open.
+
+Reader Search this document carries actual current workflow, source-version and body references to U09 search. Final VPS fullsmoke294pass/0fail/8skip, lint0errors/25existingwarnings, TypeScript/Vite/Storybook,24real-browser scenarios at390/1440,485/485hashmatches and no local drift. Phone selected-document and desktop reader screenshots inspected. See increment-9/CONTRACT.md and VERIFICATION.json. Existing non-document unit-state fixtures were extended with false/null selection values, with assertions retained and no new component/function substitutes.
+
+These synthetic checks do not establish production B2/Temporal/search, legacy resource status integration, deployment or owner acceptance. Parent owns assembly/release; U01 cold metadata07033482a and paired U09 producer remain dependencies. Governed increment8 handoff write failed with Native Docstore unavailable: HTTPStatusError; receipt retained.
+
+Byline: Codex · GPT-6 · 2026-10-24.

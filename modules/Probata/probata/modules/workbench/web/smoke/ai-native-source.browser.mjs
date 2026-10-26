@@ -1,0 +1,194 @@
+// Byline: Codex · GPT-6 · 2026-10-20.
+// VPS-only synthetic Storybook journey. No API writes; browser profiles are retained.
+// Run after build-storybook: SMOKE_BROWSER=/opt/google/chrome/chrome node smoke/review-controls.browser.mjs
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+
+if (process.platform === "win32" || !process.env.SMOKE_BROWSER) {
+  throw new Error("U04 browser checks require an explicitly configured VPS browser; Windows is prohibited.");
+}
+const root = resolve("storybook-static");
+const receiptRoot = resolve(process.env.U04_RECEIPTS_DIR || "u04-receipts");
+await mkdir(receiptRoot, { recursive: true });
+await mkdir("test-browser-profiles", { recursive: true });
+const profile = await mkdtemp(resolve("test-browser-profiles/u04-browser-"));
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+const server = createServer(async (request, response) => {
+  try {
+    const path = resolve(root, `.${decodeURIComponent(new URL(request.url, "http://localhost").pathname)}`);
+    if (!path.startsWith(root + sep)) { response.writeHead(403).end(); return; }
+    const data = await readFile(path);
+    response.writeHead(200, { "content-type": mime[extname(path)] || "application/octet-stream" }).end(data);
+  } catch { response.writeHead(404).end(); }
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const browser = spawn(process.env.SMOKE_BROWSER, [
+  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+  "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank",
+], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+
+// Same pipe protocol as the retained matter-flow.smoke.test.mjs sibling.
+let nextId = 1;
+let buffer = Buffer.alloc(0);
+const pending = new Map();
+const requests = [];
+const browserErrors = [];
+browser.stderr.on("data", (chunk) => browserErrors.push(chunk.toString()));
+// Reject pending protocol requests if Chrome cannot start (e.g. wrong container user).
+for (const stream of [browser.stdio[3], browser.stdio[4]]) {
+  stream.on("error", (error) => {
+    for (const waiter of pending.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error(`${error.message}\n${browserErrors.join("")}`));
+    }
+    pending.clear();
+  });
+}
+browser.stdio[4].on("data", (chunk) => {
+  buffer = Buffer.concat([buffer, chunk]);
+  let end;
+  while ((end = buffer.indexOf(0)) !== -1) {
+    const raw = buffer.subarray(0, end).toString();
+    buffer = buffer.subarray(end + 1);
+    if (!raw) continue;
+    const message = JSON.parse(raw);
+    if (message.method === "Network.requestWillBeSent") requests.push({ method: message.params.request.method, url: message.params.request.url });
+    const waiter = pending.get(message.id);
+    if (waiter) {
+      pending.delete(message.id);
+      clearTimeout(waiter.timer);
+      if (message.error) waiter.reject(new Error(JSON.stringify(message.error)));
+      else waiter.accept(message.result);
+    }
+  }
+});
+
+/** Send one bounded browser command; returns its result and rejects timeout/protocol errors. */
+function command(method, params = {}, sessionId) {
+  const id = nextId++;
+  return new Promise((accept, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 15000);
+    pending.set(id, { accept, reject, timer });
+    browser.stdio[3].write(`${JSON.stringify({ id, method, params, sessionId })}\0`);
+  });
+}
+let session;
+/** Evaluate fixture DOM state in the VPS browser; exceptions fail the journey. */
+async function evaluate(expression) {
+  const result = await command("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, session);
+  if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+  return result.result?.value;
+}
+/** Await a specific rendered condition without treating elapsed time as success. */
+async function waitFor(expression) {
+  const until = Date.now() + 15000;
+  while (Date.now() < until) {
+    if (await evaluate(`Boolean(${expression})`)) return;
+    await new Promise((done) => setTimeout(done, 75));
+  }
+  throw new Error(`Condition not met: ${expression}`);
+}
+/** Deliver an actual keyboard event to the focused control, including modifier state. */
+async function key(key, code, virtualKey, modifiers = 0) {
+  await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey, modifiers,
+    ...(key === "Enter" ? { text: "\r", unmodifiedText: "\r" } : {}),
+  }, session);
+  await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: virtualKey, modifiers }, session);
+}
+/** Load one static synthetic story and wait for its source text to render. */
+async function story(name) {
+  await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-ai-master-reader--${name}&viewMode=story` }, session);
+  await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+}
+/** Capture the actual viewport as a durable visual-check artifact. */
+async function screenshot(name) {
+  await evaluate(`Promise.allSettled(document.getAnimations().map(animation => animation.finished)).then(() => true)`);
+  const image = await command("Page.captureScreenshot", { format: "png" }, session);
+  await writeFile(join(receiptRoot, name), Buffer.from(image.data, "base64"));
+}
+
+const results = [];
+const require = createRequire(import.meta.url);
+const axeSource = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
+/** Serialize with Storybook's own accessibility addon; only its explicit busy error is retried. */
+async function accessibilityCheck() {
+  const deadline = Date.now() + 15000;
+  while (true) {
+    try { return await evaluate(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })), incomplete: r.incomplete.map(v => v.id) }))`); }
+    catch (error) {
+      if (!String(error).includes("Axe is already running") || Date.now() >= deadline) throw error;
+      await new Promise(done => setTimeout(done, 100));
+    }
+  }
+}
+/** Activate a rendered button with a real Enter keystroke. */
+async function activate(text) {
+  await evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent.trim() === ${JSON.stringify(text)}).focus()`);
+  await key("Enter", "Enter", 13);
+}
+/** Activate an existing tab by keyboard; wait for its actual selected state. */
+async function tab(label) {
+  await evaluate(`[...document.querySelectorAll('[role="tab"]')].find(e => e.textContent === ${JSON.stringify(label)}).focus()`);
+  await key("Enter", "Enter", 13);
+  await waitFor(`document.querySelector('[role="tab"][aria-selected="true"]').textContent === ${JSON.stringify(label)}`);
+}
+/** Open a source using its native locator and the current generation. */
+async function openSource() {
+  await evaluate(`document.querySelector('article details summary').focus()`);
+  await key("Enter", "Enter", 13);
+  await waitFor(`document.querySelector('article details').open`);
+  await evaluate(`document.querySelector('article [data-reader-focus]').focus()`);
+  const top = await evaluate(`[...document.querySelectorAll('[data-testid="ai-master-reader"] div')].find(e => getComputedStyle(e).overflowY === 'auto').scrollTop`);
+  await key("Enter", "Enter", 13);
+  await waitFor(`document.querySelector('[data-testid="opened-source"]')`);
+  return top;
+}
+try {
+  const target = await command("Target.createTarget", { url: "about:blank" });
+  session = (await command("Target.attachToTarget", { targetId: target.targetId, flatten: true })).sessionId;
+  await command("Page.enable", {}, session);
+  await command("Network.enable", {}, session);
+  const crossformat = JSON.parse(await readFile("src/lib/fixtures/u04-crossformat-master.json", "utf8"));
+  const nativeMapping = crossformat.loaded.manifest.extensions["propria.locators"].find(row => row.contract === "ai-master-locator/v2" && row.source_version_id === "source:html" && row.native_locator === "dom:role/0");
+  const expectedNative = crossformat.expected.find(row => row.ref.source_id === nativeMapping.source_version_id && row.ref.locator === nativeMapping.native_locator);
+  for (const width of [390, 1440]) {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
+    for (const scenario of ["cross-format", "missing-contribution"]) {
+      await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/iframe.html?id=packages-native-source-contribution--${scenario}&viewMode=story` }, session);
+      await waitFor(`document.querySelector('[data-testid="ai-master-reader"]')`);
+      await evaluate(`[...document.querySelectorAll('[data-master-unit]')].find(e => e.dataset.masterUnit === ${JSON.stringify(nativeMapping.unit_id)}).querySelector('details summary').focus()`);
+      await key("Enter", "Enter", 13);
+      await evaluate(`[...document.querySelectorAll('button[data-native-source-id]')].find(e => e.dataset.nativeSourceId === ${JSON.stringify(nativeMapping.source_version_id)} && e.dataset.nativeLocator === ${JSON.stringify(nativeMapping.native_locator)}).focus()`);
+      await key("Enter", "Enter", 13);
+      await waitFor(`document.querySelector('[aria-label="Source inspection"]')`);
+      if (scenario === "cross-format") {
+        assert.deepEqual(await evaluate(`JSON.parse(document.querySelector('[data-testid="native-source-value"]').textContent)`), expectedNative.value);
+        assert.equal(await evaluate(`document.querySelector('[aria-label="Retained source contribution"]').textContent.includes('rendered_text')`), true);
+        assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+        await screenshot(`native-v2-${width}.png`);
+      } else {
+        assert.equal(await evaluate(`Boolean(document.querySelector('[data-testid="native-source-value"]'))`), false);
+        assert.equal(await evaluate(`document.querySelector('[aria-label="Source inspection"]').textContent.includes('contribution is missing or ambiguous')`), true);
+      }
+      await activate("Back to reading position");
+      await waitFor(`document.activeElement.dataset.nativeSourceId === 'source:html'`);
+      assert.ok(await evaluate(`document.querySelectorAll('[data-master-unit]').length > 0`));
+    }
+    results.push({ width, nativeV2MatchesPythonValue: true, nativeAndRenderedCoordinatesRemainDistinct: true, missingV2NeverUsesPrimaryValue: true, rawContextSurvivesContributionFailure: true });
+  }
+  assert.deepEqual(requests.filter(request => request.method !== "GET"), [], "opening and reading must not start processing");
+  await writeFile(join(receiptRoot, "browser.json"), JSON.stringify({ scope: "Synthetic portable master and read-only adapter journey; no writer or live API integration", results, requests, profileRetained: profile }, null, 2));
+  console.log(JSON.stringify({ passed: true, results }, null, 2));
+} catch (error) {
+  const page = await evaluate(`({ text: document.body.innerText, focused: document.activeElement?.outerHTML })`).catch(() => null);
+  await screenshot("failure.png").catch(() => {});
+  await writeFile(join(receiptRoot, "browser-failure.json"), JSON.stringify({ error: String(error), page, browserErrors: browserErrors.slice(-5), results }, null, 2));
+  throw error;
+} finally {
+  await command("Browser.close").catch(() => browser.kill());
+  server.close();
+}
