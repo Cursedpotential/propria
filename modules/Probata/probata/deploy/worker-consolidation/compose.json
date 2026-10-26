@@ -68,51 +68,6 @@
         "retries": 3,
         "start_period": "30s"
       }
-    },
-    "superindex": {
-      "image": "local/preserved-superindex:20261020",
-      "pull_policy": "never",
-      "user": "10001:999",
-      "init": true,
-      "restart": "unless-stopped",
-      "stop_grace_period": "5m",
-      "working_dir": "/app",
-      "command": [
-        "/opt/worker-consolidation/supervise.py"
-      ],
-      "entrypoint": [
-        "python"
-      ],
-      "volumes": [
-        "/data/consignatio/volumes/superindex/home:/home/superindex:rw",
-        "/data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro",
-        "/data/consignatio/volumes/superindex/output:/var/lib/superindex/output:rw",
-        "/data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool:rw",
-        "/data/consignatio/volumes/superindex/state:/var/lib/superindex/state:rw",
-        "/data/probata/config/worker-consolidation-20261020/superindex:/run/worker-processes:ro",
-        "/data/probata/config/worker-consolidation-20261020/supervise.py:/opt/worker-consolidation/supervise.py:ro"
-      ],
-      "networks": [
-        "f12skzwshwp85b1k4lbgm0pp"
-      ],
-      "healthcheck": {
-        "test": [
-          "CMD",
-          "python",
-          "/opt/worker-consolidation/supervise.py",
-          "--health"
-        ],
-        "interval": "20s",
-        "timeout": "8s",
-        "retries": 3,
-        "start_period": "30s"
-      },
-      "ports": [
-        "100.91.190.107:8765:8765"
-      ],
-      "mem_limit": "4608m",
-      "memswap_limit": "4608m",
-      "cpus": 3
     }
   },
   "networks": {

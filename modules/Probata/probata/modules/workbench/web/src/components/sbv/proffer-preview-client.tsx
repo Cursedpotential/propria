@@ -66,7 +66,10 @@ export function ProfferPreviewClient() {
   const { mode } = useFixedCase();
   const params = useBrowserSearchParams();
   const handle = (params.get("resource") ?? params.get("preview_handle") ?? params.get("attempt"))?.trim() ?? "";
-  if (isHumanPreviewHandle(handle)) return <HumanContextPreview key={`${mode}:${handle}`} handle={handle} mode={mode} />;
+  if (isHumanPreviewHandle(handle)) return <div className="space-y-3">
+    <AppLink className="inline-block text-sm underline underline-offset-4" href={`/read?${new URLSearchParams({ package: handle, mode })}`}>Open full package</AppLink>
+    <HumanContextPreview key={`${mode}:${handle}`} handle={handle} mode={mode} />
+  </div>;
   return <ModeScopedPreviewClient key={mode} mode={mode} />;
 }
 

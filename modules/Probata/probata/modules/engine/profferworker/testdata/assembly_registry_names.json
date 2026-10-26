@@ -1,0 +1,738 @@
+[
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_catalog_authenticate_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_catalog_readback_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_catalog_register_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_copy_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_inspect_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "ai_workproduct_readback_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "assess_source_integrity_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "assess_source_repair_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "begin_external_extraction_run_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "bind_import_operation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "capture_filesystem_metadata_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "catalog_ai_context_package_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_call_log_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_entities_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_entity_aliases_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_entity_mentions_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_event_candidates_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_first_party_context_threads_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_first_party_messages_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "commit_timeline_members_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "confirm_first_party_context_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_fetch_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_manifest_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_parse_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_people_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_placeholders_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_relink_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "contacts_zip_members_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "context_register_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "derive_sms_threads_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "execute_parser_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "execute_structured_elt_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "extract_context_human_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "extract_embedded_metadata_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "extract_entities_events_model_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "finalize_approved_walk_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "finalize_extraction_commit_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "find_import_bindings_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "fingerprint_raw_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "fingerprint_raw_records_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "fingerprint_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "finish_external_extraction_run_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "frame_context_human_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "hash_normalized_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "hash_normalized_records_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "hash_raw_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "hash_raw_records_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "hash_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "index_context_human_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "inventory_container_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "list_batch_folder_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "match_message_occurrences_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_plan_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_recompute_thread_versions_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_remove_first_party_messages_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_remove_third_party_messages_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_remove_thread_memberships_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_repoint_occurrences_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "message_dedupe_verify_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "normalize_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "persist_lineage_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "persist_normalized_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "persist_raw_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "plan_surreal_send_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "prepare_approved_walk_step_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "project_approved_ai_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "project_approved_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "project_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "propose_entities_rules_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "propose_first_party_context_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "publish_context_search_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "publish_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "publish_preview_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "read_approved_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "read_import_operation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "read_raw_source_preview_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "recommend_handler_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "reconcile_byte_coverage_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "reconcile_entity_proposals_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "reconcile_record_accounting_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "record_auto_approval_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "recover_handler_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "register_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_preview_admission_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_record_step_receipt_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_validate_plan_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair.find_other_version"
+  },
+  {
+    "kind": "activity",
+    "name": "repair.lenient_decode"
+  },
+  {
+    "kind": "activity",
+    "name": "repair.salvage_truncated_xml"
+  },
+  {
+    "kind": "activity",
+    "name": "resolve_context_participants_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "resolve_conversations_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "resolve_source_repair_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "retain_ai_context_package_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "retain_original_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "run_n8n_flow_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "run_source_pinned_atomic_tool_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "seal_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "select_parser_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "select_structured_elt_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "stage_ai_candidate_bundle_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "stage_external_extraction_page_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_catalog_readback_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_catalog_register_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_catalog_verify_metadata_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_content_placement_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_ledger_comparison_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_binding_import_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_ack_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_claim_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_current_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_extract_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_failure_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_hash_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_hash_version_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_history_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_hydrate_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_list_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_observe_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_prepare_payload_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_refresh_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_retain_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_seen_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_sync_write_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_validation_claim_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_validation_prepare_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_validation_receipt_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_library_validation_snapshot_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_package_conditional_write_probe_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_package_inventory_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_package_preservation_copy_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_package_preservation_verify_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_selected_text_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_working_catalog_readback_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "toolkit_working_catalog_register_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "traverse_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "upsert_conversation_to_surreal_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "upsert_extractions_to_surreal_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "validate_extraction_commit_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "validate_handler_selection_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "validate_raw_lineage_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "verify_context_graph_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "verify_context_human_source_index_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "verify_normalized_generation_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "verify_raw_coverage_against_source_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "verify_surreal_send_activity"
+  },
+  {
+    "kind": "workflow",
+    "name": "AIContentResumeWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "AIWorkproductCatalogWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "AIWorkproductPlacementWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_ai_context_graph_projection_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_context_graph_projection_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_context_graph_query_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_context_walk_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "contacts_import_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "context_graph_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "document_context_resume_workflow_v1"
+  },
+  {
+    "kind": "workflow",
+    "name": "entity_extraction_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "external_extraction_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "extraction_commit_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "extraction_request_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "message_dedupe_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "PreviewAdmissionRepairWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_batch_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_call_log_backfill_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_conversation_chunks_backfill_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_conversation_chunks_removal_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_source_integrity_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ProfferWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "RepairPlanWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "send_to_surreal_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "source_pinned_atomic_tool_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "SourceReadPreviewWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "SuperIndexCycleWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitCatalogRegistrationWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitContentPlacementWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitLedgerComparisonWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitLibraryBindingWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitLibrarySyncCycleWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitLibrarySyncWriteWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitLibraryValidationWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitPackageConditionalWriteProbeWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitPackageInventoryWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitPackagePreservationWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitSelectedTextWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "ToolkitWorkingCatalogWorkflow"
+  }
+]

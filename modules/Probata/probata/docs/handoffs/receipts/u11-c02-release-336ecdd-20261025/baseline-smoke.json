@@ -1,0 +1,17 @@
+{
+  "files": [
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs",
+      "baseline_blob": "75e1fe3161d0f17aaf68778014d678e0f65b995a",
+      "variant_blob": "75e1fe3161d0f17aaf68778014d678e0f65b995a",
+      "accepted_original_blob": "76376ea577675596764cf97fa44515faf4da3611"
+    },
+    {
+      "path": "modules/Probata/probata/modules/workbench/web/src/app/read/page.tsx",
+      "baseline_blob": "f13a6cbb6491535e56f6417cae4e66c125c69e2a",
+      "variant_blob": "f13a6cbb6491535e56f6417cae4e66c125c69e2a",
+      "accepted_original_blob": "e98993661df45be44da6c0692aa647f1a34c26f6"
+    }
+  ],
+  "note": "Unrelated read-page and harness are unmodified by C02; observe targeted test results without altering the harness."
+}

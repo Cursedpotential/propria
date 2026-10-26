@@ -22,6 +22,7 @@ func (s *legacyAIBatchStub) StartBatch(context.Context, proffer.BatchInput) (str
 	s.starts++
 	return "", "", nil
 }
+
 // BatchStatus satisfies the fixture boundary with no runtime lookup.
 // Inputs: ignored ID. Outputs: empty status. Effects: none; choose only for admission fixtures.
 func (s *legacyAIBatchStub) BatchStatus(context.Context, string) (proffer.BatchStatus, error) {
