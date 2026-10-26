@@ -1,0 +1,38 @@
+{
+  "source_commit": "63b27bf528a9a9207ccfba63b0ec132bb66f1be6",
+  "docstore": {
+    "id": "document:h2qcakfxkfejwehqow0x",
+    "exact_final_file_body": true,
+    "indexing_triggered": false,
+    "qualification": "API trimmed one terminal LF; final local handoff normalized to stored body. Original pre-normalization file retained in scratch.",
+    "handoff_sha256": "cc5e96b4408380269acd01bebbec3bd9fe96c28baf7edc5971da2a1355585329",
+    "hybrid_search_returned_exact_handoff": false,
+    "indexing_status": "Not confirmed: governed write did not trigger indexing and follow-up hybrid search did not return this handoff."
+  },
+  "memsearch": {
+    "journal": "C:/Users/matts/.memsearch/memory/2026-10-26.md",
+    "local_exact_note_readback": true,
+    "collection": "agent_session_memory_nemotron3",
+    "source_lines": [
+      92,
+      93
+    ],
+    "indexed_chunks": [
+      "70c37c90b1c20fbf",
+      "f93f84772d215b5b",
+      "6370218a9ffa56e2"
+    ],
+    "indexing_status": "Heading, first and final content chunks independently returned by search. Expanded first chunk is not claimed to be the full note."
+  },
+  "engram": {
+    "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
+    "message_id": "msg_fqX165RE4S98Lpgc0BuXr",
+    "append_count": 1,
+    "metadata_readback": true,
+    "exact_body": false,
+    "qualification": "Service returns content with [REDACTED] replacements. Message identity and full source metadata verified; verbatim body and independent search indexing not claimed."
+  },
+  "prior_docstore_association_readback": "document:7uopxytwj8di4x6s12r3",
+  "deployment": false,
+  "production_namespace_execution": false
+}

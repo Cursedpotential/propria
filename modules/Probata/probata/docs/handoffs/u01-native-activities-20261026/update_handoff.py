@@ -1,0 +1,3 @@
+from pathlib import Path
+p=Path('modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-activities.md')
+s=p.read_text();s+='\nGoverned related-update retrieval and full readback on 26 October also confirm the prior association handoff now exists as `document:7uopxytwj8di4x6s12r3`. Its dated body retains the earlier failed-publication observation; current readback resolves that storage uncertainty without rewriting the historical receipt. This new Activity increment does not supersede unrelated lanes or the retained detailed producer/association evidence.\n';p.write_text(s,encoding='utf-8')
