@@ -36,7 +36,7 @@ func TestContextGraphPreflightMatchesActualRPCSerialization(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	_, _ = client.Query(context.Background(), sql, vars)
+	_, _ = client.graphQuery(context.Background(), sql, vars)
 	if wireBytes != measured.RequestBytes {
 		t.Fatalf("wire bytes %d differ from measured %d", wireBytes, measured.RequestBytes)
 	}
