@@ -1,0 +1,23 @@
+=== RUN   TestCollectionRevisionWire
+--- PASS: TestCollectionRevisionWire (0.00s)
+=== RUN   TestCollectionResultActivity
+--- PASS: TestCollectionResultActivity (0.08s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/collectionreview	1.137s
+=== RUN   TestContextCollectionRegistryIsolated
+    context_collection_registry_integration_test.go:64: actual source-registration writer UUID/receipt -> pre-processing logical unit -> append-only producer attachment -> exact member resolution passed
+    context_collection_registry_integration_test.go:186: actual PostgreSQL migration, owner RLS, immutable history, exact replay, stale/conflicting CAS, concurrent CAS, DEV refusal and independent cold result readback passed
+--- PASS: TestContextCollectionRegistryIsolated (0.29s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/postgres	1.383s
+=== RUN   TestContextCollectionHTTPBoundary
+--- PASS: TestContextCollectionHTTPBoundary (0.01s)
+=== RUN   TestContextDocumentUnitEnsureUsesActorOwnedProgressPinsOnly
+--- PASS: TestContextDocumentUnitEnsureUsesActorOwnedProgressPinsOnly (0.00s)
+=== RUN   TestContextDocumentUnitEnsureHidesForeignActorAndRejectsCallerPins
+--- PASS: TestContextDocumentUnitEnsureHidesForeignActorAndRejectsCallerPins (0.00s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/runtimeapi	1.117s
+testing: warning: no tests to run
+PASS
+ok  	github.com/Cursedpotential/probata/engine/temporal/cmd/starter	1.085s [no tests to run]

@@ -1,0 +1,6 @@
+=== RUN   TestPackageReviewDurableTransitions
+=== RUN   TestPackageReviewDurableTransitions/native_canonical_candidate
+    source_package_candidate_integration_test.go:92: native candidate lacks external evidence bundle
+--- FAIL: TestPackageReviewDurableTransitions (0.14s)
+    --- FAIL: TestPackageReviewDurableTransitions/native_canonical_candidate (0.05s)
+FAIL

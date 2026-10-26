@@ -1,0 +1,78 @@
+{
+  "source_commit": "63b27bf528a9a9207ccfba63b0ec132bb66f1be6",
+  "docstore": {
+    "id": "document:6xsgnzlynn2nwde7dq0h",
+    "supersedes": [
+      "document:h2qcakfxkfejwehqow0x"
+    ],
+    "status": "active",
+    "exact_final_file_body": true,
+    "handoff_sha256": "4bee39272269e5ad0d90c24c7829a5f7fe8d403c912ecd70ae2cde0e7f9d4cb4",
+    "indexing_triggered": false,
+    "indexing_status": "Not established by write/readback; no new semantic-index claim."
+  },
+  "memsearch": {
+    "journal": "C:/Users/matts/.memsearch/memory/2026-10-26.md",
+    "local_exact_note_readback": true,
+    "collection": "agent_session_memory_nemotron3",
+    "source_lines": [
+      92,
+      93
+    ],
+    "indexed_chunks": [
+      "70c37c90b1c20fbf",
+      "f93f84772d215b5b",
+      "6370218a9ffa56e2"
+    ],
+    "indexing_status": "Heading, first and final content chunks independently returned by search. Expanded first chunk is not claimed to be the full note."
+  },
+  "engram": {
+    "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
+    "message_id": "msg_fqX165RE4S98Lpgc0BuXr",
+    "append_count": 1,
+    "metadata_readback": true,
+    "exact_body": false,
+    "qualification": "Service returns content with [REDACTED] replacements. Message identity and full source metadata verified; verbatim body and independent search indexing not claimed."
+  },
+  "prior_docstore_association_readback": "document:7uopxytwj8di4x6s12r3",
+  "deployment": false,
+  "production_namespace_execution": false,
+  "prior_docstore_publications": [
+    {
+      "id": "document:h2qcakfxkfejwehqow0x",
+      "exact_final_file_body": true,
+      "indexing_triggered": false,
+      "qualification": "API trimmed one terminal LF; final local handoff normalized to stored body. Original pre-normalization file retained in scratch.",
+      "handoff_sha256": "cc5e96b4408380269acd01bebbec3bd9fe96c28baf7edc5971da2a1355585329",
+      "hybrid_search_returned_exact_handoff": false,
+      "indexing_status": "Not confirmed: governed write did not trigger indexing and follow-up hybrid search did not return this handoff."
+    }
+  ],
+  "skip_qualification": {
+    "receipt": "skip-qualification.json",
+    "go_top_level_pass_markers": 30,
+    "go_named_pass_markers": 52,
+    "go_named_skips": 16,
+    "top_level_skips": 3,
+    "child_skips": 13,
+    "passing_umbrella_children_all_skipped": true,
+    "product_source_unchanged": true,
+    "new_tests_run": false,
+    "prior_proof_preserved": true,
+    "memsearch": {
+      "journal": "C:/Users/matts/.memsearch/memory/2026-10-26.md",
+      "exact_local_note_readback": true,
+      "indexed_chunk": "55bec6713919d776",
+      "source_lines": [
+        122,
+        124
+      ]
+    },
+    "engram": {
+      "message_id": "msg_fGPVTc_ygrKJje2Vir902",
+      "metadata_readback": true,
+      "body_redacted": true,
+      "verbatim_body_claim": false
+    }
+  }
+}

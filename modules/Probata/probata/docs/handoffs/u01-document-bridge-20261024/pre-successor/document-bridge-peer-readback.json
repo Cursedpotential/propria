@@ -1,0 +1,26 @@
+{
+  "matched": true,
+  "files": [
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context.py",
+      "sha256": "13e0427256ec346532fba57cd7c2304fb0179080ecfec803598f245f6eaf3f4b"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context_journal.py",
+      "sha256": "624c5c18a81f5766713e16c041099bbf951216bb44c218a1a2967fe29ee76c23"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/server/analysis/document_context_segments.py",
+      "sha256": "b0ca4e8677e7043dc860b017dacaf57309aaaeb8d69dd70e3bc9f87c787bcd20"
+    },
+    {
+      "owner": "U09-checkpoint",
+      "path": "modules/Probata/probata/scripts/document_v2_fixture.py",
+      "sha256": "e62988ca90d8ac457c87f7bf4e562b4508ec16e5af74de089bc9345786726d8a"
+    }
+  ],
+  "errors": []
+}

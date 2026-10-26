@@ -21,6 +21,7 @@ func TestDocumentContextStages(t *testing.T) {
 		t.Run("failure_"+fail, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
+			env.OnGetVersion(contextDocumentV2ChangeID, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
 			var order []string
 			env.RegisterActivityWithOptions(func(context.Context, ContextSourceRegistrationRequest) (ContextSourceRegistrationResult, error) {
 				order = append(order, "registered")

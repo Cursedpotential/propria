@@ -1,0 +1,52 @@
+{
+  "source_commit": "0c5231bc6aa1a56e7c89c5aa4245ae1f4dcaf4b6",
+  "database": "u01_native_1792924859252612539",
+  "sql_rows": 3,
+  "exact_external_files": 3,
+  "issued_native_units_per_result": 2,
+  "original_contributors_per_unit": 2,
+  "actual_stored_metadata_and_external_pins_compared": true,
+  "forbidden_body_support_fields_absent": true,
+  "files": [
+    {
+      "file": "sql-readback.json",
+      "sha256": "e018eec76a83707c9ae10f90314e817cce43b4db287deffa182aaa81f8249fe0",
+      "bytes": 12190
+    },
+    {
+      "file": "registered-native-binding.json",
+      "sha256": "9362222dee4219bbb17f364f363f82b0480ccaf5db48247da4ab1d2498a70dd8",
+      "bytes": 3558
+    },
+    {
+      "file": "registered-native-receipt.json",
+      "sha256": "38a6775ad31b147c766c277d56661fc5f5e803daf8b9b95b623af32fffa1e80a",
+      "bytes": 1269
+    }
+  ],
+  "unchanged_producer_and_writer_files": [
+    {
+      "path": "modules/Probata/probata/server/analysis/native_semantica.py",
+      "sha256": "60f1b8728bfca5389325b98e50e6508b85e56c0c3791b0f77891083e8b812adc",
+      "bytes": 28947
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/retained_result_io.py",
+      "sha256": "86cd8b0cb9e86cdf99018e11f4a955bc718142b9072ac0e9299f85f7d459f434",
+      "bytes": 10697
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_worker.py",
+      "sha256": "811852f8098d855da6b90541ace10d6eb869c982297a3794d375deb472686a1a",
+      "bytes": 15064
+    },
+    {
+      "path": "modules/Probata/probata/server/analysis/semantica_contracts.py",
+      "sha256": "95901966e9508910740b1cef78e0de17cf494f77f781dddabbca1e6ba6c0f349",
+      "bytes": 7378
+    }
+  ],
+  "producer_baseline_commit": "5f6f4544055d456513fe5856962155a561b951d9",
+  "schema_changes": false,
+  "semantic_enforcement": "Private worker and repository. Existing SQL provides RLS, revision FK, size constraints and append-only grants; no native SQL shape guard exists."
+}

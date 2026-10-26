@@ -1,0 +1,23 @@
+{
+  "source_commit": "5e1bb7473c3860cc5ab80d8ccdc23594248f13c7",
+  "handoff_commit": "0779713ec825c565a5240b059559ea593e753685",
+  "docstore": {
+    "write": "Native Docstore unavailable: HTTPStatusError",
+    "stored": false,
+    "readback": false,
+    "indexed": false
+  },
+  "engram": {
+    "conversation_id": "conv_t_i9NFpsJRHMHs4sxjfgW",
+    "message_id": "msg_HzaoJBDZT11v-0fp1XaYk",
+    "stored": true,
+    "id_and_metadata_readback": true,
+    "body": "server redacted commit strings; exact body fidelity unconfirmed"
+  },
+  "memsearch": {
+    "journal": "2026-10-25.md",
+    "local_write_readback": true,
+    "hosted_index": "unconfirmed; first search did not return new note"
+  },
+  "parent_handoff_delivered": true
+}

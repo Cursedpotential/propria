@@ -1,0 +1,59 @@
+{
+  "base_commit": "57965da2bd6da460b42f011add7a1bd315f9e530",
+  "branch": "codex/wb-workflow-contracts-continuation-20261023",
+  "host": "ovh-files",
+  "runner": "/home/kasm-user/wb-u01-transport-20261023",
+  "test_command": "GOMAXPROCS=2 GOFLAGS=-mod=vendor go test -count=1 -race -p 2 -json ./extraction/portabletransport",
+  "tests_passed": 13,
+  "race_detection": true,
+  "matched_source_files": 109,
+  "matched_go_directories": 10,
+  "u03_strict_reopen": true,
+  "real_b2": false,
+  "live_temporal": false,
+  "production_g12_adapter": false,
+  "production_worker_registration": false,
+  "deployment": false,
+  "receipts": [
+    {
+      "name": ".gitattributes",
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    {
+      "name": "source-readback-final.json",
+      "sha256": "c2b27952b82c16f9ae32f81d3d9f7b4ae3307cb11143850a37f6e8b5d853267b"
+    },
+    {
+      "name": "tests-current-final.jsonl",
+      "sha256": "05845949745bc32ab4f9bc89f924199f86e5c31474ffbdc3b906e2299561816c"
+    },
+    {
+      "name": "tests-final.jsonl",
+      "sha256": "a1ed5351b288fced9f4c6cd79eb009316e738fc10b0c3c74b79ab1ca45b6eef3"
+    },
+    {
+      "name": "tests-initial.jsonl",
+      "sha256": "762ddf546b119bab7146f223f692a921c3f0d3ca1e3e9ae4bac3eecd3b0009fa"
+    },
+    {
+      "name": "tests-native-final.jsonl",
+      "sha256": "1e0af09cfa4702fb3806a1d902b9e2054386bce84a8cb17e48707467a6de07ec"
+    },
+    {
+      "name": "u03-interop-final.json",
+      "sha256": "ff33ad87dba511e6fed2728372036dbbc05cefd007c232a2ce12212d62710a2a"
+    },
+    {
+      "name": "verified-source-manifest.json",
+      "sha256": "b9e95440b5431ecb04fa15e34e442b25bde7efea3ea2caf764a2ee066f6e4ac8"
+    },
+    {
+      "name": "verify-interop.py",
+      "sha256": "72d88761779ef50b786c23cc5c12b1ddee2180f384ea67e0e2d6582676fbce39"
+    },
+    {
+      "name": "verify-sources.py",
+      "sha256": "18028e627f689975aee0283b3270da2f1d3834bb584c66dc74580e03f45e3ff4"
+    }
+  ]
+}

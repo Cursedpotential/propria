@@ -1,0 +1,6 @@
+?   	github.com/Cursedpotential/probata/engine/nativereview	[no test files]
+=== RUN   TestNativeReviewIsolated
+    native_review_integration_test.go:346: actual source registration + unchanged catalog SQL + real portable reopen/original comparison + optional original digest authority with nine zero-write refusals + multi-contributor native RLS/CAS/replay/atomic rollback passed; workflow status and catalog B2 placement metadata are synthetic
+--- PASS: TestNativeReviewIsolated (7.40s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/postgres	8.507s

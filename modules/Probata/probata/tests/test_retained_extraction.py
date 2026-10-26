@@ -25,6 +25,7 @@ from temporalio.testing import ActivityEnvironment
 from test_portable_master_reopen import fixture, save
 
 from server.analysis import ai_content
+from server.analysis import retained_result_io
 from server.analysis.portable_master.reopen import MasterInvalid, digest, reopen
 from server.analysis.retained_extraction import _ground_page, run_retained_page
 from server.analysis.retained_extraction_contracts import RetainedPageRequest, RetainedSourceRef
@@ -135,7 +136,7 @@ class RetainedExecutionTests(unittest.TestCase):
             self.request.operating_mode = mode
             with self.subTest(mode=mode), patch("server.analysis.retained_extraction.reopen") as reader, \
                     patch.object(semantica_extractor, "extract_page") as extract, \
-                    patch.object(ai_content, "_save") as writer, self.assertRaises(MasterInvalid):
+                    patch.object(retained_result_io, "_save") as writer, self.assertRaises(MasterInvalid):
                 run_retained_page(self.request)
             reader.assert_not_called()
             extract.assert_not_called()
@@ -175,11 +176,11 @@ class RetainedExecutionTests(unittest.TestCase):
         asyncio.run(roundtrip())
 
     def test_reply_loss_after_committed_effect_reopens_without_reexecution(self):
-        original = ai_content._save
+        original = retained_result_io._save
         def commit_then_lose_reply(*args, **kwargs):
             original(*args, **kwargs)
             raise OSError("synthetic reply loss")
-        with patch.object(ai_content, "_save", side_effect=commit_then_lose_reply), self.assertRaises(OSError):
+        with patch.object(retained_result_io, "_save", side_effect=commit_then_lose_reply), self.assertRaises(OSError):
             run_retained_page(self.request)
         with patch.object(semantica_extractor, "extract_page", side_effect=AssertionError("must not run")):
             result = run_retained_page(self.request)

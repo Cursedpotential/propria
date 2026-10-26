@@ -14,6 +14,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 // TestDocumentActualPythonStages checks Go/JSON/Python stage compatibility with installed Chonkie and NIM.
@@ -35,6 +36,7 @@ func TestDocumentActualPythonStages(t *testing.T) {
 	t.Setenv("DOCUMENT_CONTEXT_ROOT", filepath.Join(root, "derived"))
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	env.OnGetVersion(contextDocumentV2ChangeID, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
 	env.SetTestTimeout(5 * time.Minute)
 	env.RegisterActivityWithOptions(func(context.Context, ContextSourceRegistrationRequest) (ContextSourceRegistrationResult, error) {
 		return ContextSourceRegistrationResult{Status: "registered", SourceVersionRef: "3d267a43-2427-451d-9514-00d3543cab36", ReceiptRef: "synthetic-registration"}, nil

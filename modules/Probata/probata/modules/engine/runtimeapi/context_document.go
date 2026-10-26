@@ -53,7 +53,17 @@ func (h *ContextSourceHTTPHandler) document(w http.ResponseWriter, r *http.Reque
 		BodyRef          string `json:"body_ref"`
 		Text             string `json:"text"`
 		SearchStatus     string `json:"search_status"`
-	}{id, progress.SourceVersionRef, progress.BodyRef, body, progress.SearchStatus})
+		SourceRef        string `json:"source_ref"`
+		Title            string `json:"title"`
+		Attribution      string `json:"attribution"`
+		SourceWorkflowID string `json:"source_workflow_id"`
+		PipelineRecipe   string `json:"pipeline_recipe,omitempty"`
+		GenerationRef    string `json:"generation_ref,omitempty"`
+		ChunkerID        string `json:"chunker_id,omitempty"`
+		RunID            string `json:"run_id"`
+	}{id, progress.SourceVersionRef, progress.BodyRef, body, progress.SearchStatus,
+		progress.SourceRef, progress.Title, progress.Attribution, progress.SourceWorkflowID,
+		progress.PipelineRecipe, progress.GenerationRef, progress.ChunkerID, progress.RunID})
 }
 
 // readContextDocument resolves a receipt-pinned body inside the configured shared context root.

@@ -1,0 +1,5 @@
+........................................................................ [ 65%]
+......................................                                   [100%]
+= durable reports: tests/_reports/pytest-20261026T080932932482Z-2eb92c38.json | tests/_reports/pytest-20261026T080932932482Z-2eb92c38.html (latest.* refreshed) =
+110 passed in 25.59s
+{"dependency_receipt": "/home/kasm-user/wb-u01-collections-20261024/native-activities-pytest-dependencies.json", "distributions": 51, "installed_files": 6798, "loaded_module_files": 646}

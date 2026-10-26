@@ -97,7 +97,7 @@ def test_fabricated_adjacency_causes_visible_batch_failure(monkeypatch: pytest.M
 
     assert result.ok is False
     assert len(result.failures) == 2
-    assert all("fabricated adjacency" in failure.error for failure in result.failures)
+    assert all(failure.error == "semantica_record_extraction_failed" for failure in result.failures)
     with pytest.raises(CandidateSubmissionError, match="failures"):
         InMemoryCandidateRepository().submit(result)
 

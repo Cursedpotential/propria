@@ -27,7 +27,9 @@ import (
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/extraction/portabletransport"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/nativeextraction"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/parser"
@@ -48,6 +50,9 @@ import (
 // implement all 26 Proffer stages. Filesystem and embedded observation bodies are
 // separate values so extractor provenance cannot cross activity boundaries.
 type Registrations struct {
+	// PortableTransport holds optional bounded exact-version transport on shared scratch.
+	// Inputs: explicit root/limits/native resolver; outputs: receipts; effects only when invoked.
+	PortableTransport *portabletransport.Activities
 	// PreviewAdmissionRepair appends an explicit source-bound receipt only inside Temporal.
 	// Inputs: current owner intent and source pins. Outputs: receipt. Effects: registered Activity writes one event.
 	PreviewAdmissionRepair func(context.Context, proffer.PreviewAdmissionRepairInput) (proffer.PreviewAdmissionRepairResult, error)
@@ -115,6 +120,9 @@ type Registrations struct {
 	// Inputs are sealed source refs; outputs are verified checkpoints. Registration
 	// alone has no data effects and does not add an intake requirement.
 	ContextGraph *activities.ContextGraphActivities
+	// NativeExtraction enables optional association and independent cold verification.
+	// Inputs: deployment-fixed dependencies. Outputs: named group. Effects: none until invoked.
+	NativeExtraction *nativeextraction.Activities
 	// ContextSearch is publish_context_search_activity, the Weaviate-first
 	// stage every new Proffer run schedules before the owner's approval.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -207,6 +215,8 @@ func RegisterAll(registrar interface {
 	RegisterWorkflow(interface{})
 	RegisterWorkflowWithOptions(interface{}, workflow.RegisterOptions)
 }, registrations Registrations) {
+	RegisterPortableTransport(registrar, registrations.PortableTransport)
+	RegisterNativeExtraction(registrar, registrations.NativeExtraction)
 	registrar.RegisterWorkflowWithOptions(sourcepreview.Workflow, workflow.RegisterOptions{Name: sourcepreview.WorkflowName})
 	if registrations.SourcePreview != nil {
 		registrar.RegisterActivityWithOptions(registrations.SourcePreview.Read, activity.RegisterOptions{Name: sourcepreview.ActivityName})
@@ -224,6 +234,7 @@ func RegisterAll(registrar interface {
 	}
 	RegisterSourcePlacement(registrar, registrations.SourcePlacement)
 	registrar.RegisterWorkflow(proffer.ProfferWorkflow)
+	registrar.RegisterWorkflowWithOptions(proffer.DocumentContextResumeWorkflow, workflow.RegisterOptions{Name: proffer.DocumentContextResumeWorkflowName})
 	// The new context branch uses a separate registration body outside legacy case admission.
 	// Inputs: context-v1 source coordinates. Outputs: durable version and receipt refs.
 	// Effects: named Activity registration; choose before Python decode or chunk work.
@@ -842,6 +853,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	// One store resolver serves the derive route and the repair tools, so
 	// both publish through the same configured clients.
 	objectStores := derivationStores(stores)
+	portableTransport, err := configurePortableTransport(cfg.DeriveScratchDir, os.Getenv, objectStores)
+	if err != nil {
+		return Registrations{}, err
+	}
 	repairPlan, err := buildRepairPlanActivities(pool, cfg, stores, derivedRoots, objectStores, catalog)
 	if err != nil {
 		return Registrations{}, err
@@ -854,6 +869,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		return Registrations{}, err
 	}
 	conversation, err := buildConversationActivities(pool, nil)
+	if err != nil {
+		return Registrations{}, err
+	}
+	nativeExtraction, err := buildNativeExtraction(pool, temporalClient, cfg.TemporalTaskQueue, os.Getenv)
 	if err != nil {
 		return Registrations{}, err
 	}
@@ -916,10 +935,12 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		MessageDedupe:           activities.NewMessageDedupeActivities(messageDedupeStore),
 		RepairPlan:              repairPlan,
 		Extraction:              extraction,
+		PortableTransport:       portableTransport,
 		AICandidates:            activities.AICandidateStagingActivities{DerivedRoot: filepath.Join(cfg.DeriveScratchDir, "ai-content"), Store: aiReviewStore},
 		Conversation:            conversation,
 		AtomicTool:              atomictool.Activities{Client: toolsClient},
 		ContextGraph:            contextGraph,
+		NativeExtraction:        nativeExtraction,
 		Lifecycle:               activities.NewSourceLifecycleActivities(lifecycleRepo),
 		FilesystemObservation:   activities.NewSourceObservationActivities(filesystemExtractor, nil, observationRepo),
 		InventoryObservation:    activities.NewSourceObservationActivities(nil, memberEnumerator, observationRepo),

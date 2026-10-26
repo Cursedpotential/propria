@@ -1,0 +1,132 @@
+{
+  "checked_at": "2026-10-24T16:30:25.869789+00:00",
+  "host": "ovh-files",
+  "processes": [
+    {
+      "pid": "8",
+      "comm": "python",
+      "env": {
+        "CONTEXT_CHUNKS_WEAVIATE_URL": "http://100.91.190.107:8082",
+        "AI_CONTENT_ROOT": "/data/proffer/derive-scratch/ai-content",
+        "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+        "TEMPORAL_TASK_QUEUE": "evidence-pipeline",
+        "TEMPORAL_NAMESPACE": "default"
+      },
+      "absent": [
+        "DOCUMENT_CONTEXT_ROOT",
+        "CONTEXT_SEARCH_DOCUMENT_COLLECTION",
+        "CONTEXT_SEARCH_WEAVIATE_URL",
+        "AI_MASTER_ROOT",
+        "AI_CONTEXT_MASTER_ROOT",
+        "DERIVE_SCRATCH_DIR",
+        "DERIVED_ROOTS_JSON",
+        "AI_CONTEXT_CATALOG_DATABASE_URL_FILE",
+        "SOURCE_PLACEMENT_DATABASE_URL_FILE",
+        "SOURCE_PLACEMENT_BUCKET",
+        "SOURCE_PLACEMENT_PREFIX",
+        "TOOLKIT_VALIDATION_B2_BUCKET",
+        "TOOLKIT_VALIDATION_B2_PREFIX"
+      ],
+      "object_store_credential_paths_only": {}
+    },
+    {
+      "pid": "9",
+      "comm": "proffer-worker",
+      "env": {
+        "CONTEXT_SEARCH_DOCUMENT_COLLECTION": "DocEvents20261001",
+        "CONTEXT_SEARCH_WEAVIATE_URL": "http://100.91.190.107:8082",
+        "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+        "DERIVE_SCRATCH_DIR": "/data/proffer/derive-scratch",
+        "DERIVED_ROOTS_JSON": "",
+        "TEMPORAL_TASK_QUEUE": "proffer-v1",
+        "TEMPORAL_NAMESPACE": "default",
+        "AI_CONTEXT_CATALOG_DATABASE_URL_FILE": "/run/secrets/ai-context-catalog-database-url",
+        "TOOLKIT_VALIDATION_B2_BUCKET": "salem-data",
+        "TOOLKIT_VALIDATION_B2_PREFIX": "consignatio/casevault/DerivedKnowledge/family-court/library-validation"
+      },
+      "absent": [
+        "DOCUMENT_CONTEXT_ROOT",
+        "CONTEXT_CHUNKS_WEAVIATE_URL",
+        "AI_MASTER_ROOT",
+        "AI_CONTENT_ROOT",
+        "AI_CONTEXT_MASTER_ROOT",
+        "SOURCE_PLACEMENT_DATABASE_URL_FILE",
+        "SOURCE_PLACEMENT_BUCKET",
+        "SOURCE_PLACEMENT_PREFIX"
+      ],
+      "object_store_credential_paths_only": {
+        "b2": "/run/secrets/casebible-b2.json"
+      }
+    }
+  ],
+  "containers": [
+    {
+      "name": "proffer-evidence-f6kiic6d1upammgioqqz2q3h",
+      "image": "local/proffer-evidence-consolidated:20261020",
+      "image_id": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+      "started_at": "2026-10-21T12:43:06.173647381Z",
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch",
+          "destination": "/data/proffer/derive-scratch",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/inventory-manifests",
+          "destination": "/data/proffer/inventory-manifests",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/library-validation",
+          "destination": "/data/proffer/library-validation",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/normalized-bundles",
+          "destination": "/data/proffer/normalized-bundles",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/parser-bundles",
+          "destination": "/data/proffer/parser-bundles",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/source-objects",
+          "destination": "/data/proffer/source-objects",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch/ai-content",
+          "destination": "/data/proffer/derive-scratch/ai-content",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch/human-context",
+          "destination": "/data/proffer/derive-scratch/human-context",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "proffer-starter-r1084s1lsm80fsv4ol9ocij0-20261016T125816",
+      "image": "platform-proffer-starter:latest",
+      "image_id": "sha256:6be2d7b4121e916785e4dbe8bc9eeed982a44ca08c669e352a60a088049ac232",
+      "started_at": "2026-10-16T13:05:34.625693701Z",
+      "mounts": [
+        {
+          "source": "/data/probata/volumes/proffer/source-objects",
+          "destination": "/data/proffer/source-objects",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch/human-context",
+          "destination": "/data/proffer/derive-scratch/human-context",
+          "rw": false
+        }
+      ]
+    }
+  ],
+  "credential_files_read": false,
+  "provider_or_database_calls": false
+}

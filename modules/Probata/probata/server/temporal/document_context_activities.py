@@ -1,4 +1,4 @@
-"""Expose six atomic document context stages to the Go-owned Temporal workflow.
+"""Expose eight atomic document stages while preserving the six legacy Activity names.
 
 Inputs and outputs contain references only. Effects belong to the named stage;
 choose these Activities for text documents, independently of AI chat decoding.
@@ -18,6 +18,12 @@ class DocumentContextParams:
     """Carry bounded document source and stage references; input JSON, output typed request, no effects."""
 
     contract_version: str = "document-context-v1"
+    pipeline_recipe: str = ""
+    generation_ref: str = ""
+    chunker_id: str = ""
+    source_workflow_id: str = ""
+    scan_tag_ref: str = ""
+    split_ref: str = ""
     source_ref: str = ""
     source_sha256: str = ""
     provider_version_id: str | None = None
@@ -49,7 +55,7 @@ def _run(stage: str, params: DocumentContextParams) -> dict[str, Any]:
     try:
         with _heartbeats() as beat:
             function = getattr(document_context, stage)
-            if stage in {"publish", "verify"}:
+            if stage in {"scan_tag", "publish", "verify"}:
                 return function(asdict(params), beat=beat)
             return function(asdict(params))
     except document_context.ContextInvalid as error:
@@ -74,6 +80,26 @@ def document_context_chunk_activity(params: DocumentContextParams) -> dict[str, 
     return _run("chunk", params)
 
 
+@activity.defn(name="document_context_scan_tag_activity")
+def document_context_scan_tag_activity(params: DocumentContextParams) -> dict[str, Any]:
+    """Scan and tag one retained document; input decoded/generation refs, output scan_tag receipt.
+
+    Effects: the producer's bounded document scan and retained tags only. Choose before
+    the separate split Activity; this wrapper never chunks or publishes source text.
+    """
+    return _run("scan_tag", params)
+
+
+@activity.defn(name="document_context_split_activity")
+def document_context_split_activity(params: DocumentContextParams) -> dict[str, Any]:
+    """Partition a scanned document; input decoded/scan_tag refs, output split receipt.
+
+    Effects: retained source-span partition only. Choose after scan/tag and before the
+    independent Chonkie Activity; no model embedding or search publication occurs here.
+    """
+    return _run("split", params)
+
+
 @activity.defn(name="document_context_embed_activity")
 def document_context_embed_activity(params: DocumentContextParams) -> dict[str, Any]:
     """Embed ordered complete passages; input prepared ref, output embedded ref, effects NIM call and bundle write."""
@@ -95,6 +121,8 @@ def document_context_verify_activity(params: DocumentContextParams) -> dict[str,
 DOCUMENT_CONTEXT_ACTIVITIES = (
     document_context_retain_activity,
     document_context_decode_activity,
+    document_context_scan_tag_activity,
+    document_context_split_activity,
     document_context_chunk_activity,
     document_context_embed_activity,
     document_context_publish_activity,

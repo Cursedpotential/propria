@@ -1,0 +1,29 @@
+{
+  "verified_at": "2026-10-24T17:28:05.7995716Z",
+  "producer_commit": "8726a08d47efad6a6d3fcb72310d15b99b5edd5b",
+  "files": [
+    {
+      "git_blob": "4e9c1c205075c49b121c7f3e323531c38f736453",
+      "sha256": "8de967ce8df364554c4b07e7d18d8aee5cf3043a520199c4dd5414dc3506d756",
+      "path": "modules/Probata/probata/server/analysis/document_context.py"
+    },
+    {
+      "git_blob": "030b0cc0f019bed46ee538752f8b9ab53849c9e1",
+      "sha256": "a255de7c11e6e11e9378cbbb3de14f347bf0b5b3657175f26ec77ab74359d980",
+      "path": "modules/Probata/probata/server/analysis/document_context_journal.py"
+    },
+    {
+      "git_blob": "72ca70af9ae699e3758b8ccb38e7aefbee3d596f",
+      "sha256": "d266e6b9e357bcc8692d8e212200459de43f9c594d8a238a8940009e9829d45d",
+      "path": "modules/Probata/probata/server/analysis/document_context_segments.py"
+    },
+    {
+      "git_blob": "a9dac03be52bd09d0a6059b23fb2533bdff0f124",
+      "sha256": "bb3e90ea3672bd469168ab8e32ce19ed18fb32c5000f062901082cbbc67da828",
+      "path": "modules/Probata/probata/scripts/document_v2_fixture.py"
+    }
+  ],
+  "producer_predecessor": "fba5c51a8026a5a07387ba70331751dc208d2cca",
+  "producer_checkout": "E:/AI_Workspace/Projects/Propria/_worktrees/wb-context-search-continuation-20261023",
+  "matches_tested_server_bytes": true
+}
