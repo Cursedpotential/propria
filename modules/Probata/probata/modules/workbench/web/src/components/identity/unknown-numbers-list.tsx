@@ -43,6 +43,7 @@ export function UnknownNumbersList({ className }: { className?: string }) {
         ))}
       </div>
       <p className="px-4 pt-2 text-xs text-muted-foreground">{total === undefined ? "Loading" : `${count.format(total)} to name, most frequent first. Tap one to name it.`}</p>
+      {kind !== "unconfirmed" ? <p className="px-4 pt-2 text-xs text-muted-foreground">For “No person yet”, counts are occurrences: message participants and call parties. Repeated appearances count separately.</p> : null}
       {query.isError ? <p className="p-4 text-sm text-destructive" role="alert">Could not load this list.</p> : null}
       <ImportedGrid
         className="h-[calc(100dvh-17rem)] min-h-96"
