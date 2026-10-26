@@ -2,6 +2,13 @@
 
 Byline: Codex, GPT-6, 2026-10-21. Owner authorized live, data-safe consolidation.
 
+**Current state (2026-10-26, Claude Code · Opus 5.5; owner decision "Back to its own app"):**
+the service now runs only `proffer-evidence`. SuperIndex (API and worker) left it and runs
+again as its own git-built Coolify application `superindex` (`f12skzwshwp85b1k4lbgm0pp`,
+branch `main`), because the preserved image had no build step for new code. The live service
+compose is `compose.json` without its `superindex` entry. The SuperIndex paragraphs below
+describe the 2026-10-21 cutover; the log entry is in `modules/Consignatio/docs/LOG.md`.
+
 The live Coolify service `temporal-workers-consolidated` (`f6kiic6d1upammgioqqz2q3h`)
 on ovh-files now runs two healthy non-root containers. `proffer-evidence` supervises
 the original Python evidence worker and original Go Proffer binary as independent

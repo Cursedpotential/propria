@@ -1134,3 +1134,7 @@ _Byline: Codex · GPT-6 · 2026-10-06._
 - **Completed: documented additive Maps repair and full April/indexed-Google payload verification.** Added 295 missing native members at the existing B2 home, all 297 member readbacks match verified native bodies, and all originals/companions remain retained. All 23 April ZIP payloads  / 18,655 members passed CRC/size checks; all 1,894 references covered. All 255 Google paths  / 360 occurrences verified, with 105 matching SHA256 overlaps and separate native parents retained. HEIC recovery decoding passed 47 occurrences  / 31 paths; full platform viewing/search remains open. [Receipt](receipts/2026-10-11-maps-package-repair-and-payload-verification.md). _Codex · GPT-6 · 2026-10-11._
 
 - **Completed: earlier PDF/Takeout governed documentation registration and independent readback.** Exact body/hash 7219f458beebdb0a55dc937c2152f7f885d98d57229cca2f1a7e2d22dabd4d4b, generation 1; no indexing triggered. Proof is DOCSTORE-PREVIOUS-RECEIPT-REGISTRATION.json in the current delivery. Historical pending-route receipts remain retained. _Codex · GPT-6 · 2026-10-11._
+
+### 2026-10-26 — SuperIndex message search (Claude Code · Opus 5.5)
+
+- [x] **Decide where message search lives for agents.** Owner chose option A (messages lane in the SuperIndex API). Done 2026-10-26: `POST :8765/messages/search` (Propria `5f0ca9192`), plugin tool `superindex_messages_search` (propria-plugins `209509c`); live proof in [LOG.md](LOG.md), 2026-10-26 "SuperIndex messages lane" entry.
