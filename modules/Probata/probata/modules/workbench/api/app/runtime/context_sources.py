@@ -1,9 +1,9 @@
-"""Submit an explicitly selected AI-chat source to the Go context workflow.
+"""Submit a typed AI-chat, human-message or document source to the Go context workflow.
 
 Inputs: verified Workbench actor, original source/version refs and idempotency key.
 Outputs: Temporal execution IDs and actor-bound status. Side effects: delegates
 to the Go engine; no Python extraction, database write, custody or evidence action.
-Choose this for supported AI context ingestion, not the legacy message parser.
+Choose this for supported context ingestion with original source references.
 
 Byline: Codex · GPT-6 · 2026-10-08.
 """

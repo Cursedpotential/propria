@@ -145,7 +145,7 @@ def members(version: str, after: str, limit: int) -> list[dict[str, Any]]:
     Inputs: source version/keyset. Output: whole member and object metadata.
     Effects: bounded SELECT, preserving export membership and original locations.
     """
-    return pg._query("""SELECT m.object_id::text AS id,jsonb_build_object('member',to_jsonb(m),'object',to_jsonb(o)) AS fields
+    return pg._query("""SELECT m.object_id::text AS id,jsonb_build_object('member',to_jsonb(m),'object',jsonb_build_object('id',o.id,'storage_class',o.storage_class,'object_uri',o.object_uri,'content_sha256',encode(o.content_sha256,'hex'),'byte_length',o.byte_length,'immutable_at',o.immutable_at,'created_at',o.created_at)) AS fields
       FROM context.source_version_object m JOIN context.retained_object o ON o.id=m.object_id
       WHERE m.source_version_id=%(version)s::uuid AND m.object_id::text>%(after)s
       ORDER BY m.object_id LIMIT %(limit)s""", {"version": version, "after": after, "limit": limit + 1})

@@ -247,8 +247,8 @@ test("Process sends three selected units through one durable package batch and k
   const errors = [];
   const alreadyImported = [{ source_ref: "previous-import" }];
   const context = {
-    documentProcessBlocked: false, selectedDocument: null, unresolvedChecks: false, processFiles: [],
-    processBusy: { current: false }, showContentSearch: false, processTarget: "3 separate folder units",
+    checked: { sources: [] }, unresolvedChecks: false, documentProcessBlocked: false, selectedDocument: null,
+    processFiles: [], processBusy: { current: false }, showContentSearch: false, processTarget: "3 separate folder units",
     folderPlan: folderSelectionPlan("b2://fixture/vault/", folders), unsupportedMedia: false, aiProcessBlocked: false, hasAIProcessTarget: false,
     matter: { id: "actual-matter" }, primaryCourtCase: { id: "actual-case" }, localSource: null, selectedFiles: [], selectedObject: null,
     selectedFolders: new Set(folders), listing: {}, mode: "LIVE", handlerOverride: "", batchRequests: { current: new Map() },

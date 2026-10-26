@@ -171,6 +171,30 @@ try{
    assert.equal(await evaluate(`${button('Process')}.disabled`),true);
    assert.equal(await evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)})).scrollRow`),450);
    assert.ok(await evaluate(`document.body.innerText.includes('2 selected; 1 loaded; 1 unresolved')`));
+   // Exercise the actual parent's DocumentContextEntry without submitting or uploading.
+   await waitFor(`document.querySelector('[data-testid="document-context-entry"] summary')`);
+   const beforeEntry=await evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)}))`);
+   await evaluate(`document.querySelector('[data-testid="document-context-entry"] summary').focus()`);
+   await key('Enter','Enter',13);
+   await waitFor(`document.querySelector('[data-testid="document-context-entry"]').open && document.querySelector('[data-testid="document-context-entry"] textarea')`);
+   await evaluate(`document.querySelector('[data-testid="document-context-entry"] textarea').focus()`);
+   await command('Input.insertText',{text:'Synthetic UI coexistence check; never submitted.'},session);
+   await key('Tab','Tab',9);
+   assert.equal(await evaluate(`document.activeElement.closest('label').textContent.trim()`),'Title (optional)');
+   await command('Input.insertText',{text:'Synthetic unsubmitted title'},session);
+   await evaluate(`document.querySelector('[data-testid="document-context-entry"] input[type="radio"]').focus()`);
+   await key('ArrowRight','ArrowRight',39);
+   await waitFor(`document.querySelector('[data-testid="document-context-entry"] input[type="file"]')`);
+   await key('ArrowLeft','ArrowLeft',37);
+   await waitFor(`document.querySelector('[data-testid="document-context-entry"] textarea')`);
+   assert.equal(await evaluate(`document.querySelector('[data-testid="document-context-entry"] textarea').value`),'Synthetic UI coexistence check; never submitted.');
+   assert.equal(await evaluate(`${button('Process')}.disabled`),true);
+   assert.deepEqual((await evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)}))`)).checkedRefs,beforeEntry.checkedRefs);
+   await screenshot(`document-entry-${width}.png`);
+   await evaluate(`document.querySelector('[data-testid="document-context-entry"] summary').focus()`);
+   await key('Enter','Enter',13);
+   await waitFor(`!document.querySelector('[data-testid="document-context-entry"]').open`);
+   results.push({case:'document-entry-keyboard-coexistence-no-submission',width});
    const requestsBefore=http.length;
    await evaluate(`${button('Process')}.click()`);
    assert.equal(http.slice(requestsBefore).filter(r=>r.method==='POST'&&!r.url.includes('/exists')&&!r.url.includes('unit-lookup')).length,0);
@@ -191,6 +215,13 @@ try{
    await waitFor(`window.u02SeedReady===${reloadMarker} && document.body.innerText.includes('2 selected;')`);
    await command('Page.removeScriptToEvaluateOnNewDocument',{identifier:reloadScript.identifier},session);
    await waitFor(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)})).scrollRow >= 440`);
+   assert.ok(await evaluate(`document.querySelector('[data-testid="document-context-entry"] summary').textContent.includes('Add narrative or document')`));
+   await evaluate(`document.querySelector('[data-testid="document-context-entry"] summary').focus()`);
+   await key('Enter','Enter',13);
+   await waitFor(`document.querySelector('[data-testid="document-context-entry"] textarea')`);
+   assert.equal(await evaluate(`document.querySelector('[data-testid="document-context-entry"] textarea').value`),'');
+   await key('Enter','Enter',13);
+   await waitFor(`!document.querySelector('[data-testid="document-context-entry"]').open`);
    await activate('Clear selection');
    await waitFor(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)})).checkedRefs.length===0`);
    // An off-page retained old version and an absent legacy check must survive a real Glide click.
