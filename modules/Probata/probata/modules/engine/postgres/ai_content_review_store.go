@@ -556,17 +556,23 @@ func verifyAINativeClock(document any, format string, candidate service.AICandid
 
 // ListAICandidates reads retained-source proposal rows across the existing entity/event/fact review tables.
 // Inputs: source version UUID and result limit. Outputs: bounded pending and decided proposal views.
-// Effects: read-only. Choose for AI review, never normalized-message review.
-// Native quotes are hydrated only in this response from digest-verified external evidence; saved candidate digests remain unchanged.
+// Effects: one source-scoped SQL snapshot and bounded external reads. Choose for AI review, never normalized-message review.
+// Original anchors are joined independently of pagination; response-only quotes preserve each replacement's current fields/digest.
 func (s *EntityExtractionStore) ListAICandidates(ctx context.Context, sourceVersionID, afterID string, limit int) ([]service.AIReviewRow, error) {
 	if limit < 1 || limit > 500 {
 		limit = 500
 	}
-	rows, err := s.db.Query(ctx, `SELECT id::text, kind, coalesce(attrs->>'reported_kind',kind), coalesce(attrs->>'review_domain',''), review_state, encode(content_sha256,'hex'), coalesce(attrs->'review_decision'->>'decision_id',''), attrs->'candidate', coalesce(attrs->'review_decision','{}'::jsonb) FROM (
+	rows, err := s.db.Query(ctx, `WITH candidates AS (
  SELECT id, 'entity' AS kind, review_state, content_sha256, attrs FROM working.candidate_entity WHERE source_raw_table='context.source_version' AND source_raw_id=$1
  UNION ALL SELECT id, 'event', review_state, content_sha256, attrs FROM working.candidate_event WHERE source_raw_table='context.source_version' AND source_raw_id=$1
  UNION ALL SELECT id, 'fact', review_state, content_sha256, attrs FROM working.candidate_fact WHERE source_raw_table='context.source_version' AND source_raw_id=$1
-) candidates WHERE id::text > $2 ORDER BY id LIMIT $3`, sourceVersionID, afterID, limit)
+), page AS (SELECT * FROM candidates WHERE id::text > $2 ORDER BY id LIMIT $3)
+SELECT c.id::text,c.kind,coalesce(c.attrs->>'reported_kind',c.kind),coalesce(c.attrs->>'review_domain',''),c.review_state,
+ encode(c.content_sha256,'hex'),coalesce(c.attrs->'review_decision'->>'decision_id',''),c.attrs->'candidate',coalesce(c.attrs->'review_decision','{}'::jsonb),
+ coalesce(c.attrs->>'package_review_item_id',''),coalesce(a.id::text,''),coalesce(a.kind,''),coalesce(a.attrs->>'reported_kind',a.kind,''),
+ coalesce(a.attrs->>'review_domain',''),coalesce(encode(a.content_sha256,'hex'),''),a.attrs->'candidate'
+FROM page c LEFT JOIN candidates a ON a.kind=c.kind AND c.attrs->>'package_review_item_id'='candidate_'||a.kind||':'||a.id::text
+ORDER BY c.id`, sourceVersionID, afterID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -575,10 +581,13 @@ func (s *EntityExtractionStore) ListAICandidates(ctx context.Context, sourceVers
 	evidence := newNativeCandidateReadPage()
 	for rows.Next() {
 		var row service.AIReviewRow
-		if err := rows.Scan(&row.ID, &row.Kind, &row.ReportedKind, &row.ReviewDomain, &row.ReviewState, &row.ContentSHA256, &row.DecisionID, &row.Candidate, &row.ReviewDecision); err != nil {
+		var anchor service.AIReviewRow
+		var itemID string
+		if err := rows.Scan(&row.ID, &row.Kind, &row.ReportedKind, &row.ReviewDomain, &row.ReviewState, &row.ContentSHA256, &row.DecisionID, &row.Candidate, &row.ReviewDecision,
+			&itemID, &anchor.ID, &anchor.Kind, &anchor.ReportedKind, &anchor.ReviewDomain, &anchor.ContentSHA256, &anchor.Candidate); err != nil {
 			return nil, err
 		}
-		row, err = evidence.hydrate(sourceVersionID, row)
+		row, err = evidence.hydrateReplacement(sourceVersionID, row, itemID, anchor)
 		if err != nil {
 			return nil, err
 		}

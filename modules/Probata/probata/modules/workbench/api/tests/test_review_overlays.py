@@ -15,14 +15,21 @@ import json
 
 import httpx
 import pytest
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
+
+from app.runtime import operating_mode
 from app.runtime import review_overlays as runtime
 from app.service import context_review, source_metadata, source_sidecars
 from app.service.proffer_errors import ProfferError
 from app.types.context_review import ContextReviewRequest, ForeshadowingRequest
 from app.types.proffer import ProfferDecisionActor
-from app.types.source_metadata import MetadataCorrectionRequest, MetadataRow, Sidecar, SidecarLookup
-from fastapi import FastAPI, Request
-from fastapi.testclient import TestClient
+from app.types.source_metadata import (
+    MetadataCorrectionRequest,
+    MetadataRow,
+    Sidecar,
+    SidecarLookup,
+)
 
 HANDLE = "review_overlay_handle_abcdefghijklmnop"
 MESSAGE = "0190a000-0000-7000-8000-0000000000e1"
@@ -250,6 +257,17 @@ def _client() -> TestClient:
 
 
 def test_as_lived_http_answer_has_no_foreshadowing_key(monkeypatch) -> None:
+    # This self-contained route unit also runs with --noconftest. Supply the
+    # same synthetic case boundary as the shared fixture; never contact a live
+    # engine to test response serialization. Operating-mode validation stays real.
+    checked_modes = []
+
+    async def verified_test_scope(mode):
+        """Record synthetic scope verification; return no data and perform no I/O."""
+        checked_modes.append(mode)
+
+    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_test_scope)
+
     async def fake_read(handle, message_id, *, mode, horizon):
         return context_review.ContextReviewView.model_validate({**_review(horizon=horizon), "matter_mode": mode})
 
@@ -266,6 +284,13 @@ def test_as_lived_http_answer_has_no_foreshadowing_key(monkeypatch) -> None:
         json={"foreshadowing": True, "change_reason": "smuggled"},
     )
     assert bad.status_code == 422
+    assert checked_modes == ["LIVE", "LIVE", "LIVE"]
+    dev = _client().post(
+        f"/api/proffer/previews/{HANDLE}/messages/{MESSAGE}/context-review?mode=DEV",
+        json={"change_reason": "must not dispatch"},
+    )
+    assert dev.status_code == 409
+    assert checked_modes == ["LIVE", "LIVE", "LIVE"], "Dev writes stop before scope I/O"
 
 
 def test_sidecar_classification_and_flattening() -> None:

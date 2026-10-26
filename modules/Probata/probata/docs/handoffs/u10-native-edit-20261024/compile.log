@@ -1,0 +1,4 @@
+# ./postgres
+open /home/kasm-user/.cache/go-build/aa/aab4b8a099714c38d4082381ad0e0f23fe0f1b07bd0d414bafed0dd3b3d0f495-d: permission denied
+FAIL	./postgres [setup failed]
+FAIL

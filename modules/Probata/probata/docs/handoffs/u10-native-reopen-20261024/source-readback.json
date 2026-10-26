@@ -1,0 +1,7 @@
+{
+  "matched_exact_linux_inputs": 862,
+  "mismatches": [],
+  "expected_byte_policy": "LF Go/SQL checkout export; go.mod/go.sum copied byte-for-byte with existing CRLF; exact U01 blob for runtimeapi/proffer_batch.go; U01 store blob with only current U10 ListAICandidates comment/function section substituted",
+  "comparison": "SHA256 of expected Linux bytes equals raw SHA256 of actual effective compile input; no normalization of received Linux bytes",
+  "dependency_commit": "c1d778a35db9b2e26fcc72e485fa7feaf89fd398"
+}

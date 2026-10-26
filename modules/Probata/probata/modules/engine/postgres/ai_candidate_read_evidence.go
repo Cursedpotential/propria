@@ -70,19 +70,12 @@ func newNativeCandidateReadPage() *nativeCandidateReadPage {
 // Effects: bounded read-only external file access; no database adapter is available to this helper.
 // Choose for native SourceRef candidates; legacy retained-object rows pass through byte-for-byte.
 func (p *nativeCandidateReadPage) hydrate(sourceVersionID string, row service.AIReviewRow) (service.AIReviewRow, error) {
-	var candidate service.AICandidate
-	if err := json.Unmarshal(row.Candidate, &candidate); err != nil {
-		return row, service.ErrInvalid{Err: errors.New("candidate review metadata is malformed")}
-	}
-	if candidate.SourceRef == "" {
-		return row, nil
+	candidate, err := nativeCandidateReadValue(sourceVersionID, row)
+	if err != nil || candidate.SourceRef == "" {
+		return row, err
 	}
 	invalid := func() (service.AIReviewRow, error) {
 		return row, service.ErrInvalid{Err: errors.New("native candidate external evidence does not match its saved source or content")}
-	}
-	digest := service.AICandidateDigest(candidate)
-	if candidate.SourceVersionID != sourceVersionID || candidate.SourceObjectID != "" || candidate.PreparedRef == "" || candidate.EvidenceQuote != "" || candidate.EvidenceBundleRef == "" || !aicontextsource.ValidDigest(candidate.EvidenceBundleSHA256) || hex.EncodeToString(digest[:]) != row.ContentSHA256 || candidate.Kind != row.Kind || candidate.ReportedKind != row.ReportedKind || candidate.ReviewDomain != row.ReviewDomain {
-		return invalid()
 	}
 	evidence, ok := p.bundles[candidate.EvidenceBundleRef]
 	if !ok {
@@ -102,6 +95,65 @@ func (p *nativeCandidateReadPage) hydrate(sourceVersionID string, row service.AI
 	}
 	candidate.EvidenceQuote = quote
 	response, err := json.Marshal(candidate)
+	if err != nil {
+		return row, err
+	}
+	row.Candidate = response
+	return row, nil
+}
+
+// nativeCandidateReadValue validates saved native metadata and its current digest before any quote reconstruction.
+// Inputs: requested source and stored row. Output: decoded quote-free native candidate or unchanged legacy value.
+// Effects: none; choose for both original and replacement reads so their source/content checks stay identical.
+func nativeCandidateReadValue(sourceVersionID string, row service.AIReviewRow) (service.AICandidate, error) {
+	var candidate service.AICandidate
+	if err := json.Unmarshal(row.Candidate, &candidate); err != nil {
+		return candidate, service.ErrInvalid{Err: errors.New("candidate review metadata is malformed")}
+	}
+	if candidate.SourceRef == "" {
+		return candidate, nil
+	}
+	digest := service.AICandidateDigest(candidate)
+	if candidate.SourceVersionID != sourceVersionID || candidate.SourceObjectID != "" || candidate.PreparedRef == "" || candidate.EvidenceQuote != "" || candidate.EvidenceBundleRef == "" || !aicontextsource.ValidDigest(candidate.EvidenceBundleSHA256) || hex.EncodeToString(digest[:]) != row.ContentSHA256 || candidate.Kind != row.Kind || candidate.ReportedKind != row.ReportedKind || candidate.ReviewDomain != row.ReviewDomain {
+		return candidate, service.ErrInvalid{Err: errors.New("native candidate external evidence does not match its saved source or content")}
+	}
+	return candidate, nil
+}
+
+// hydrateReplacement verifies original support while returning the current replacement assertion and saved digest.
+// Inputs: requested source, current row, immutable package item and source-scoped original anchor from one SQL snapshot.
+// Output: response-only quote attached to current fields; effects: bounded page-cached external reads, no database writes.
+// Choose for package replacements; unmarked rows retain hydrate's original and legacy behavior.
+func (p *nativeCandidateReadPage) hydrateReplacement(sourceVersionID string, row service.AIReviewRow, itemID string, anchor service.AIReviewRow) (service.AIReviewRow, error) {
+	if itemID == "" {
+		return p.hydrate(sourceVersionID, row)
+	}
+	current, err := nativeCandidateReadValue(sourceVersionID, row)
+	if err != nil {
+		return row, err
+	}
+	if current.SourceRef == "" || anchor.ID == "" || anchor.Kind != row.Kind || itemID != "candidate_"+row.Kind+":"+anchor.ID {
+		return row, service.ErrInvalid{Err: errors.New("native replacement original anchor is missing or mismatched")}
+	}
+	original, err := nativeCandidateReadValue(sourceVersionID, anchor)
+	if err != nil {
+		return row, err
+	}
+	if !reflect.DeepEqual(packageCandidateSupport(current), packageCandidateSupport(original)) {
+		return row, service.ErrInvalid{Err: errors.New("native replacement changes immutable original support")}
+	}
+	hydrated, err := p.hydrate(sourceVersionID, anchor)
+	if err != nil {
+		return row, err
+	}
+	if err := json.Unmarshal(hydrated.Candidate, &original); err != nil {
+		return row, err
+	}
+	current.EvidenceQuote = original.EvidenceQuote
+	if _, err := packageCandidateEdit(current, nil); err != nil {
+		return row, service.ErrInvalid{Err: err}
+	}
+	response, err := json.Marshal(current)
 	if err != nil {
 		return row, err
 	}
