@@ -1,8 +1,9 @@
 import { masterUnitPin, type AiMasterPackage, type MasterSourceRef, type MasterUnitPin } from "@/lib/ai-master-reader-model";
+import { resolveNativeContribution } from "@/lib/ai-master-native-source";
 
 /** U03's native component precision stays separate from retained-block phrase offsets. */
 export interface AiNativeComponent {
-  contract: "ai-master-locator/v1";
+  contract: "ai-master-locator/v1" | "ai-master-locator/v2";
   source_version_id: string;
   native_locator: string;
   master_id: string;
@@ -11,7 +12,8 @@ export interface AiNativeComponent {
   branch_id: string | null;
   native_node_id: string | null;
   conversation_id: string | null;
-  native_value_pointer: "/extensions/propria.native";
+  native_value_pointer: "/extensions/propria.native" | "/extensions/propria.contributions";
+  native_resolver?: "source-native-value/v1";
   precision: "native_component";
 }
 
@@ -40,6 +42,7 @@ export interface MasterSourceResult {
   quote: string | null;
   source_refs: MasterSourceRef[];
   native_components: AiNativeComponent[];
+  resolved_native_sources?: Array<{ source_ref: MasterSourceRef; value: unknown }>;
 }
 
 function stable(value: unknown): string {
@@ -70,9 +73,11 @@ export function resolveMasterSource(loaded: Pick<AiMasterPackage, "manifest" | "
   const rows = extensions?.["propria.locators"] ?? [];
   if (!Array.isArray(rows)) throw new Error("The native component mapping is unavailable.");
   const native = rows.filter(row => row?.unit_id === unit.id) as AiNativeComponent[];
-  if (native.some(row => row.contract !== "ai-master-locator/v1" || row.master_id !== source.master_id
+  if (native.some(row => !["ai-master-locator/v1", "ai-master-locator/v2"].includes(row.contract) || row.master_id !== source.master_id
     || row.generation !== source.generation || row.branch_id !== source.branch_id
-    || row.precision !== "native_component" || row.native_value_pointer !== "/extensions/propria.native"
+    || row.precision !== "native_component"
+    || (row.contract === "ai-master-locator/v1" && row.native_value_pointer !== "/extensions/propria.native")
+    || (row.contract === "ai-master-locator/v2" && (row.native_value_pointer !== "/extensions/propria.contributions" || row.native_resolver !== "source-native-value/v1"))
     || !unit.source_refs.some(ref => ref.source_id === row.source_version_id && ref.locator === row.native_locator))
     || stable(native) !== stable(source.native_components ?? [])) {
     throw new Error("The exact native component source-version mapping differs.");
@@ -89,7 +94,12 @@ export function resolveMasterSource(loaded: Pick<AiMasterPackage, "manifest" | "
     && source.char_start === null && source.char_end === null && source.quote === null)) {
     throw new Error("The source coordinate mapping is unsupported.");
   }
-  return { pin: masterUnitPin(loaded.manifest, unit), unit, content_block: block, quote: source.quote, source_refs: unit.source_refs, native_components: native };
+  const resolved = native.filter(row => row.contract === "ai-master-locator/v2").map(row => {
+    const ref = { source_id: row.source_version_id, locator: row.native_locator };
+    return { source_ref: ref, value: resolveNativeContribution(loaded, ref).value };
+  });
+  return { pin: masterUnitPin(loaded.manifest, unit), unit, content_block: block, quote: source.quote, source_refs: unit.source_refs,
+    native_components: native, ...(resolved.length ? { resolved_native_sources: resolved } : {}) };
 }
 
 /** Create the exact source-open callback without assuming a successful reader action.

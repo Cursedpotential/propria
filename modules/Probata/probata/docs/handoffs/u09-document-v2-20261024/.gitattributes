@@ -1,0 +1,3 @@
+*.txt -text -whitespace
+*.sha256 -text -whitespace
+.gitattributes -text

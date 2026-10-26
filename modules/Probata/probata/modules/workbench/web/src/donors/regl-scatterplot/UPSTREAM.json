@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/flekschas/regl-scatterplot",
+  "package": "regl-scatterplot",
+  "version": "1.16.0",
+  "release_git_head": "ad48bb5a75a0734e16d97e6a477ee60e79d1912a",
+  "npm_integrity": "sha512-LSNRzihkLgaSEALZv95+w02nX1c6slJJahqHqMNY0YOkE3L6Bk1e38GJaGatW2w8PlB1tOdvq3Cj0tPPrBhpsA==",
+  "license": "MIT",
+  "license_file": "LICENSE",
+  "verified_at": "2026-10-23",
+  "integration": "Actual package runtime imported by neighborhood-plot.tsx; application adapter binds PCA coordinates and selections to independent source IDs. Renderer remains the pinned upstream package, installed with lifecycle scripts disabled.",
+  "review_reference_commit": "006339a51f730a1ed216327bd04c379bf1f17dc0",
+  "release_verification": "npm view gitHead and integrity; installed package source/types and release LICENSE checked independently. The review reference is not represented as the npm release commit."
+}

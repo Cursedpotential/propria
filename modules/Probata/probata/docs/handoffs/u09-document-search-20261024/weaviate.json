@@ -1,0 +1,408 @@
+{
+  "passed": true,
+  "collection": "WbU09Narrative20261024R1",
+  "schema_added": [
+    "body",
+    "search_text",
+    "source_version_id",
+    "source_format",
+    "record_kind",
+    "origin_system",
+    "extractor",
+    "ingest_run_id",
+    "embed_model",
+    "provenance"
+  ],
+  "stages": [
+    {
+      "contract_version": "document-context-v1",
+      "stage": "retained",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/retained.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "records": 0
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "decoded",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/decoded.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "records": 1
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "scan_tag",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/scan_tag.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "records": 1,
+      "paragraphs": 361,
+      "untagged_windows": 10,
+      "model_calls": 0
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "split",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/split.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "records": 1,
+      "segments": 10,
+      "untagged_windows": 10
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "prepared",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "records": 1,
+      "chunks": 10
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "embedded",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/embedded.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "model_id": "synthetic-document-2048",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "chunks": 10,
+      "records": 1,
+      "vectors": 10,
+      "dimensions": 2048,
+      "model_calls": 3
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "published",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/published.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "chunks": 10,
+      "records": 1,
+      "objects_written": 10
+    },
+    {
+      "contract_version": "document-context-v1",
+      "stage": "verified",
+      "status": "complete",
+      "bundle_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/verified.json",
+      "attempt": {
+        "request_id": "WbU09Narrative20261024R1-request",
+        "workflow_id": "context-source:synthetic-original"
+      },
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "chunker_id": "document-scan-split-chonkie/v2|chonkie=1.7.0|paragraph-headings/v1|SentenceChunker(character,6000,0)|unicode_codepoint",
+      "pipeline_recipe": "document-scan-split-chonkie/v2",
+      "generation_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b",
+      "source_workflow_id": "context-source:synthetic-original",
+      "chunks": 10,
+      "objects_written": 10,
+      "records": 1,
+      "objects_verified": 10
+    }
+  ],
+  "search": {
+    "contract": "context-document-search/v1",
+    "binding": {
+      "workflow_id": "context-source:synthetic-resumed-attempt",
+      "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+      "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+      "source_workflow_id": "context-source:synthetic-original"
+    },
+    "query": "needle",
+    "collection": "WbU09Narrative20261024R1",
+    "items": [
+      {
+        "object_id": "857b0f5f-9249-54c7-8257-81f1c3430d3c",
+        "text": "# Opening needle 😀\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035267714,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 0,
+          "end": 1740,
+          "quote": "# Opening needle 😀\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "0e1252c0-3f8e-5745-8783-b97dbecc7b3e",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 8620,
+          "end": 10340,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "4340641d-0a84-5145-9687-2bb0b0cb1e1e",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 10340,
+          "end": 12060,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "46bf128c-5edc-5476-aae3-fe426acb49e3",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 3460,
+          "end": 5180,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "630e378c-345c-5dbd-91cf-c7368dad63f4",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 6900,
+          "end": 8620,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "920cfa98-efe3-529e-aa26-fc4e3d91b95e",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 12060,
+          "end": 13780,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "af627fc8-3e02-5d89-9547-3cfae1764b8e",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 13780,
+          "end": 15500,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "afc245e7-2359-5430-a68d-9750e4d92815",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 5180,
+          "end": 6900,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "e290d9a5-dce6-5eb6-ab97-3b4ea86025f3",
+        "text": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+        "score": 0.035247974,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 1740,
+          "end": 3460,
+          "quote": "Full retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\nFull retained café 漢字 needle paragraph.\r\n\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      },
+      {
+        "object_id": "5d90582b-ea23-53e3-b066-55414b6a7953",
+        "text": "# Ending needle 🧭\r\nComplete closing source.\r\n",
+        "score": 0.02754663,
+        "locator": {
+          "contract": "context-document-passage/v1",
+          "workflow_id": "context-source:synthetic-resumed-attempt",
+          "source_version_ref": "c084fa36-31ae-59b7-80eb-940ca6043291",
+          "body_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/body.raw",
+          "source_workflow_id": "context-source:synthetic-original",
+          "coordinate_system": "unicode_codepoints",
+          "start": 15500,
+          "end": 15545,
+          "quote": "# Ending needle 🧭\r\nComplete closing source.\r\n",
+          "source_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/source.md",
+          "provider_version_id": null,
+          "source_kind": "narrative",
+          "source_format": "markdown",
+          "attribution": "owner_account",
+          "prepared_ref": "file:///home/kasm-user/wb-u09-narrative-20261024/real-weaviate-r1/derived/1a1e432b-7c1c-5546-aaa7-f4c01807cb6b/prepared.json"
+        }
+      }
+    ],
+    "next_cursor": null,
+    "window_limit_reached": false,
+    "note": "Passages from this exact retained document. Attribution remains source metadata, not verification of its claims."
+  },
+  "publication_count": 10,
+  "excluded_sentinel_count": 3,
+  "sentinels_unchanged": true,
+  "external_provider_calls": 0,
+  "source_codepoints": 15545,
+  "limits": [
+    "Synthetic real Weaviate HTTP proof; fixed vectors, no semantic quality claim",
+    "Actor authorization is separately tested through the actual BFF route",
+    "No production deployment, PG, case corpus, delete or paid provider call"
+  ]
+}

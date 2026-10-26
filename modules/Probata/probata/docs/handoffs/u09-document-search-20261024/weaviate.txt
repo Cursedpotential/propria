@@ -1,0 +1,2 @@
+Installed 38 packages in 119ms
+{"passed": true, "collection": "WbU09Narrative20261024R1", "publication_count": 10, "excluded_sentinel_count": 3, "sentinels_unchanged": true, "external_provider_calls": 0}

@@ -28,7 +28,7 @@ async def verify(base_url: str, collection: str, output: Path) -> dict:
     explicit isolated Weaviate writes followed by BFF reads; temporary process-only
     settings bind the synthetic matter, never a persisted alternate case identity.
     """
-    if not re.fullmatch(r"WbU09VectorInspect20261021[A-Za-z0-9]*", collection):
+    if not re.fullmatch(r"WbU09VectorInspect202610(?:21|23)[A-Za-z0-9]*", collection):
         raise ValueError("an isolated U09 verification class is required")
     text_fields = [
         "text",
@@ -114,6 +114,11 @@ async def verify(base_url: str, collection: str, output: Path) -> dict:
             ids["other"],
         }, adjacent
         assert adjacent["items"][0]["object_id"] == ids["neighbor"]
+        mapped = await search.vector_map(ids["source"], "text_fixture", source_version_id=ids["source"],
+                                         index_conversation_digest="synthetic-index-generation-1")
+        assert mapped["projection"]["point_count"] == 3, mapped
+        assert {point["object_id"] for point in mapped["points"]} == {ids["source"], ids["neighbor"], ids["other"]}
+        assert all(point["item"]["locator"]["source_version_id"] == point["object_id"] for point in mapped["points"])
         rejected = []
         for name in ("foreign", "human"):
             try:
@@ -137,6 +142,7 @@ async def verify(base_url: str, collection: str, output: Path) -> dict:
         "retained_object_count": store.count(),
         "inspected": inspected,
         "neighbors": adjacent,
+        "map": mapped,
         "rejected": rejected,
         "limits": [
             "Five synthetic objects and fixed2D vectors; no semantic quality claim",

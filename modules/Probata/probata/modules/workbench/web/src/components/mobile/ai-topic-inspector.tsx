@@ -5,14 +5,17 @@ import { Button } from "@/components/ui/button";
 import { PropertyInspector } from "@/donors/turbopuffer-gui/property-inspector";
 import { VectorView } from "@/donors/weavit-ui/vector-view";
 import { inspectAiNeighbors, inspectAiTopic, type AiTopicHit, type OpenAiTopicSource } from "@/lib/ai-topic-search-client";
+import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 
 /** Inspect scoped index properties/vectors and navigate their actual neighborhoods.
  * Inputs: search hit and optional exact source opener. Output: adapted donor
  * controls and independent neighboring hits. Effects: explicit BFF reads/clipboard
  * and host source opening only; no providers, merge, evidence or store writes.
- * This numeric inspector is separate from the later visual embedding map.
+ * Numeric inspection can open the separate source-linked embedding map.
  */
 export function AiTopicInspector({ hit, onOpenSource }: { hit: AiTopicHit; onOpenSource?: OpenAiTopicSource }) {
+  const navigate = useAppNavigate();
+  const searchParams = useBrowserSearchParams();
   const [selected, setSelected] = useState<AiTopicHit | null>(null);
   const [neighborRequest, setNeighborRequest] = useState<{ hit: AiTopicHit; name: string } | null>(null);
   const [openOutcome, setOpenOutcome] = useState("");
@@ -37,6 +40,14 @@ export function AiTopicInspector({ hit, onOpenSource }: { hit: AiTopicHit; onOpe
       <p className="text-xs break-all text-muted-foreground">{inspection.data.collection} / {inspection.data.object_id}</p>
       <PropertyInspector key={active.object_id} document={inspection.data.properties} />
       <VectorView key={active.object_id} vectors={inspection.data.vectors}
+        onMap={(name) => {
+          const params = new URLSearchParams(searchParams);
+          params.set("map_object", active.object_id); params.set("map_vector", name);
+          if (active.source_version_id) params.set("map_version", active.source_version_id); else params.delete("map_version");
+          if (active.locator?.index_conversation_digest) params.set("map_digest", active.locator.index_conversation_digest); else params.delete("map_digest");
+          params.delete("map_selected");
+          void navigate.push(`/m/search?${params}`);
+        }}
         onNeighbors={(name) => setNeighborRequest({ hit: active, name })} />
       {inspection.data.item.locator ? <Button className="min-h-11" variant="outline" disabled={!onOpenSource} onClick={async () => {
         try { await onOpenSource?.(inspection.data.item.locator!); setOpenOutcome("Opened indexed source range."); }
