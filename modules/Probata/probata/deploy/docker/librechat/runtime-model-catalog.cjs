@@ -158,7 +158,7 @@ function catalogModels(body, secrets, { nativeGoogle = false } = {}) {
 }
 
 /** Discover one account through Portkey with real bearer auth and abortable deadline. */
-async function discover(route, gatewayURL, { fetchImpl, signal, timeoutMs, secrets }) {
+async function discover(route, gatewayURL, { fetchImpl, signal, timeoutMs, secrets, hostedKey }) {
   const controller = new AbortController();
   let rejectAbort;
   const aborted = new Promise((_, reject) => { rejectAbort = reject; });
@@ -172,7 +172,7 @@ async function discover(route, gatewayURL, { fetchImpl, signal, timeoutMs, secre
       (async () => {
         const response = await fetchImpl(`${gatewayURL.replace(/\/$/, '')}/models`, {
           method: 'GET', redirect: 'error', signal: controller.signal,
-          headers: { Authorization: `Bearer ${route.api_key}`, 'x-portkey-config': JSON.stringify(discoveryConfig(route)) },
+          headers: { Authorization: `Bearer ${hostedKey || route.api_key}`, ...(hostedKey ? { 'x-portkey-api-key': hostedKey } : {}), 'x-portkey-config': JSON.stringify(discoveryConfig(route)) },
         });
         return catalogModels(await readCatalog(response), secrets, { nativeGoogle: route.provider === 'google' });
       })(),
@@ -185,10 +185,17 @@ async function discover(route, gatewayURL, { fetchImpl, signal, timeoutMs, secre
 }
 
 /** Append manual endpoints, returning derived secrets only in a separate child environment map. */
-async function buildRuntimeConfig({ sourceConfig, materializedConfig, fetchImpl = fetch, signal = new AbortController().signal, timeoutMs = 5000, totalTimeoutMs = 20000, concurrency = 4 }) {
+async function buildRuntimeConfig({ sourceConfig, materializedConfig, gatewayURL: configuredGatewayURL, gatewayAPIKey, fetchImpl = fetch, signal = new AbortController().signal, timeoutMs = 5000, totalTimeoutMs = 20000, concurrency = 4 }) {
   const config = structuredClone(sourceConfig);
   const auto = config?.endpoints?.custom?.find((endpoint) => endpoint.headers?.['x-portkey-config'] === '${PORTKEY_CHAT_CONFIG}');
   if (!auto) throw new Error('Baked Platform Portkey endpoint is missing');
+  const gatewayURL = hostURL(configuredGatewayURL || auto.baseURL);
+  const address = new URL(gatewayURL);
+  const isHosted = address.hostname === 'api.portkey.ai';
+  if (isHosted && (address.protocol !== 'https:' || !gatewayAPIKey || gatewayAPIKey === 'portkey')) {
+    throw new Error('Hosted Portkey requires HTTPS and a dedicated cloud API key');
+  }
+  const hostedKey = isHosted ? credential(gatewayAPIKey) : undefined;
   let routes;
   const skipped = [];
   try {
@@ -198,7 +205,6 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, fetchImpl 
   }
   if (!routes.length) return { config, env: {}, diagnostics: skipped };
   const secrets = routes.map((route) => route.api_key);
-  const gatewayURL = hostURL(auto.baseURL);
   const env = {};
   const diagnostics = new Array(routes.length);
   const endpoints = new Array(routes.length);
@@ -219,7 +225,7 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, fetchImpl 
       let failure;
       try {
         if (controller.signal.aborted) throw catalogError('timeout-or-cancelled');
-        models = await discover(route, gatewayURL, { fetchImpl, signal: controller.signal, timeoutMs, secrets });
+        models = await discover(route, gatewayURL, { fetchImpl, signal: controller.signal, timeoutMs, secrets, hostedKey });
         status = 'provider list; chat unproven';
       } catch (error) {
         // Provider bodies, exceptions, URLs and credentials are deliberately never logged.
@@ -232,11 +238,11 @@ async function buildRuntimeConfig({ sourceConfig, materializedConfig, fetchImpl 
         continue;
       }
       const prefix = `LIBRECHAT_ROUTE_${index + 1}`;
-      env[`${prefix}_KEY`] = route.api_key;
+      if (!hostedKey) env[`${prefix}_KEY`] = route.api_key;
       env[`${prefix}_CONFIG`] = JSON.stringify(manualConfig(route));
       endpoints[index] = {
         name: `Manual ${index + 1}: ${route.label}`,
-        apiKey: '${' + prefix + '_KEY}', baseURL: auto.baseURL,
+        apiKey: hostedKey ? '${PORTKEY_API_KEY}' : '${' + prefix + '_KEY}', baseURL: auto.baseURL,
         headers: { 'x-portkey-config': '${' + prefix + '_CONFIG}' },
         models: { default: models, fetch: false },
         titleConvo: false, modelDisplayLabel: `${route.label} (${status})`,
