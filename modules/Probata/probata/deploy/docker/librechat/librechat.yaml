@@ -26,8 +26,8 @@ endpoints:
     - name: "Platform (Portkey)"
       # Preserve the existing automatic chat lane's bearer and materialized header.
       # Manual endpoints use their actual route key (Portkey generic GET needs it).
-      apiKey: "portkey"
-      baseURL: "http://100.72.169.40:8787/v1"
+      apiKey: "${PORTKEY_API_KEY}"
+      baseURL: "${PORTKEY_BASE_URL}"
       headers:
         x-portkey-config: "${PORTKEY_CHAT_CONFIG}"
       models:
