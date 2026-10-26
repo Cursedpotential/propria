@@ -809,6 +809,9 @@
           "items": {
             "type": "object",
             "properties": {
+              "parent_ref": {
+                "$ref": "#/$defs/source_ref"
+              },
               "source_ref": {
                 "$ref": "#/$defs/source_ref"
               },

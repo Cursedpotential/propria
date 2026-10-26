@@ -167,9 +167,15 @@ def compose(exports: list[NativeExport], *, created_at: str, previous: MasterDra
         aid = ("asset:" + digest(data)["value"] if data is not None
                else identity("asset", ref))
         occurrence = {"source_ref": ref, "original_name": attachment["name"], "role": attachment.get("role", "attachment"),
-                      "native_media_type": attachment["media_type"]}
+                      "native_media_type": attachment["media_type"], "parent_ref": node_ref}
         descriptor = assets.setdefault(aid, {"id": aid, "status": "stored" if data is not None else "unresolved",
                                              "media_type": attachment["media_type"], "occurrences": []})
+        for existing in descriptor["occurrences"]:
+            if existing["source_ref"] == ref:
+                if (any(existing.get(k) != occurrence[k] for k in occurrence if k != "parent_ref")
+                        or existing.get("parent_ref", node_ref) != node_ref):
+                    raise MasterInvalid("attachment occurrence metadata changed within the same source version")
+                existing.setdefault("parent_ref", copy.deepcopy(node_ref))
         if occurrence not in descriptor["occurrences"]:
             descriptor["occurrences"].append(copy.deepcopy(occurrence))
         if data is not None:

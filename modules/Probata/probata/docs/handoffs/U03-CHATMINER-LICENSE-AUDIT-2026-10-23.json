@@ -1,0 +1,759 @@
+{
+  "audit_date": "2026-10-23",
+  "overall_status": "provenance_narrowed_license_closure_unresolved",
+  "adoption_approved": false,
+  "files": {
+    "examined_commit": "cf3c5c8fd79a3a45fec0404ce44232e16fabdd37",
+    "initial_commit": "ebcdc62cd59e14d2f5dc255f0b471262f19c75be",
+    "initial_subtree": "chatminer/",
+    "current_subtree": "modules/Probata/probata/server/vendored/chatminer/",
+    "files": [
+      {
+        "path": "server/vendored/chatminer/__init__.py",
+        "status": "namespace_or_line_endings_only",
+        "initial_sha256": "349e3f843b77c65f952165d69bbfa3e82d703fbb0df74da6523e834edeea1f72",
+        "current_sha256": "0b578f176b655ca774624d8d298f37932941e234f9b5e0434090350bbcce699e",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": [
+          "server.vendored.chatminer.core.artifacts",
+          "server.vendored.chatminer.core.pipeline",
+          "server.vendored.chatminer.core.types"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/cli/__init__.py",
+        "status": "unchanged",
+        "initial_sha256": "3a98b307de05dbb1b3886c661edd58e86782943b3e1b0bacc266743ef993685e",
+        "current_sha256": "3a98b307de05dbb1b3886c661edd58e86782943b3e1b0bacc266743ef993685e",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": []
+      },
+      {
+        "path": "server/vendored/chatminer/cli/main.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "20efa000b12f3c31df8f42162249c74caa3162f269bfc8ceffb0fb426a3044fa",
+        "current_sha256": "a41be7407971436aab16496479e48c3f5b034f2fedb3a8ad95e707411b94d1bf",
+        "lines_added": 4,
+        "lines_removed": 9,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "argparse",
+          "collections",
+          "json",
+          "logging",
+          "pathlib",
+          "server.vendored.chatminer.core.artifacts",
+          "server.vendored.chatminer.core.types",
+          "server.vendored.chatminer.parsers",
+          "server.vendored.chatminer.parsers.discovery",
+          "server.vendored.chatminer.segmenters",
+          "sys"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/core/__init__.py",
+        "status": "unchanged",
+        "initial_sha256": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844",
+        "current_sha256": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": []
+      },
+      {
+        "path": "server/vendored/chatminer/core/artifacts.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "25142731932c4e2cbf9adcfd4071529dd91ca299b3f38fb5c888df1ba53491b7",
+        "current_sha256": "86ce40f6547f96213ef9341b248d969d553dc1b9c2146b065dae95de8c1270ed",
+        "lines_added": 8,
+        "lines_removed": 9,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.types",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/core/base.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "5084547630a0be077a6e859a03e28829f10c27ef00c158e68dbc3a4b6cc258e0",
+        "current_sha256": "9618f51cd326ead15e3f106664c61baf4f34349a91a786f55360dc53b5a77902",
+        "lines_added": 7,
+        "lines_removed": 11,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "abc",
+          "dataclasses",
+          "hashlib",
+          "logging",
+          "pathlib",
+          "server.vendored.chatminer.core.types",
+          "typing"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/core/pipeline.py",
+        "status": "added_after_initial_snapshot",
+        "initial_sha256": null,
+        "current_sha256": "a504d523bfbec3e600ff7763fa92c94c38e560743d0322081b48346de7252c68",
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "pathlib",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "server.vendored.chatminer.parsers"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/core/types.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "f6d2f4055c6d67abebab45d32a3e7fd3c95afb8038ead39339bf021632f69580",
+        "current_sha256": "38b6ff5a57dc25fdda17e14c190d87500357b9e39ddc315459222adea7d75e52",
+        "lines_added": 54,
+        "lines_removed": 44,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "dataclasses",
+          "datetime",
+          "enum",
+          "hashlib",
+          "json",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/__init__.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "563b3c8bf3ffc94d33b3234eb7b360c4fed0958c34fcfdf8f64956ba710bbf2e",
+        "current_sha256": "08f3eeb4659fab491e80a687f117847832d04f7e8b2f8f631e3d27401946cecf",
+        "lines_added": 17,
+        "lines_removed": 10,
+        "attribution_locators": [],
+        "imports": [
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.parsers.chatgpt_official",
+          "server.vendored.chatminer.parsers.chatgpt_share",
+          "server.vendored.chatminer.parsers.claude_code",
+          "server.vendored.chatminer.parsers.claude_md",
+          "server.vendored.chatminer.parsers.gemini_chrome",
+          "server.vendored.chatminer.parsers.gemini_json",
+          "server.vendored.chatminer.parsers.generic_md",
+          "server.vendored.chatminer.parsers.perplexity_gdpr",
+          "server.vendored.chatminer.parsers.perplexity_md",
+          "server.vendored.chatminer.parsers.perplexity_plugin",
+          "typing"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/chatgpt_official.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "e2c74b05bdc70956b69ace25e1f67441173be96634c01664fb338c6b68da3a6e",
+        "current_sha256": "64d2da0b9916707d72b46fd9ac52f3d2764c1d8083d351c632b57f9d20fdd132",
+        "lines_added": 36,
+        "lines_removed": 16,
+        "attribution_locators": [
+          25
+        ],
+        "imports": [
+          "datetime",
+          "json",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/chatgpt_share.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "93dd0bc70f36c606d99a1fbfb140b168c5a875f4ebaef34b7ae409079c9de845",
+        "current_sha256": "22aa740b17f1698723801620c50e58bd7112f76ad3602ce1026c6ac6f9248b09",
+        "lines_added": 3,
+        "lines_removed": 3,
+        "attribution_locators": [
+          22
+        ],
+        "imports": [
+          "__future__",
+          "datetime",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/claude_code.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "980cc6e5fb38236c4fb14830d71170b6d211eec4fd990c33b7059b7b57c40b8a",
+        "current_sha256": "1ad733433fdeae169ba7e443fe2efcb178478d18dbc9e03d2302228bf4e4579d",
+        "lines_added": 1,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": [
+          "datetime",
+          "json",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/claude_md.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "54d8dee05a836c3665e34dd45ba34b20cfefe896d929d57222ee55f4f500bb8e",
+        "current_sha256": "bdf023392bacc054baf4a0573939d4cff89499c66cac367dffd2bd7c12235a22",
+        "lines_added": 2,
+        "lines_removed": 3,
+        "attribution_locators": [],
+        "imports": [
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/discovery.py",
+        "status": "added_after_initial_snapshot",
+        "initial_sha256": null,
+        "current_sha256": "3577f32e350871966342da35d1f05947bace88a27485b6ff5e06ce4e4d2b7d5d",
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "dataclasses",
+          "pathlib",
+          "server.vendored.chatminer.parsers"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/gemini_chrome.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "52017fe864aadf358cb3bc61e71b25f0366f53e9add2af22a9b713f1fd75757c",
+        "current_sha256": "bf92056c2e74a8e7f0ed69c2d0733e9d334385bb5660dbf9566d7bb065a51ffe",
+        "lines_added": 4,
+        "lines_removed": 10,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "datetime",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/gemini_json.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "f6e8e9cd45781cf5e716c3b503dd80f79419ae5fb23c6f3d21a7c8ef2aef4534",
+        "current_sha256": "0eaaae76c252f07ab32b31bc61d3b9c6a8dae3517395ed80aefbe1c61fc0a542",
+        "lines_added": 1,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": [
+          "datetime",
+          "json",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/generic_md.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "410f14a2378010f5f4ca63dd28ac59f4d91e7f542e10729443b402d7b97cf875",
+        "current_sha256": "20580f783e13de849f7038a113e59ea63714bb79f2e64283687998ee7944cfa5",
+        "lines_added": 18,
+        "lines_removed": 6,
+        "attribution_locators": [],
+        "imports": [
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/perplexity_gdpr.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "eaf7b91b515cc917cf073d1f25479bae9b2eec1a80a670e2b559d693fc01df43",
+        "current_sha256": "e7e670343008156ef71a28f3abba9d0741c1f8a1593be98c654bfdd62d839122",
+        "lines_added": 2,
+        "lines_removed": 1,
+        "attribution_locators": [
+          9,
+          32
+        ],
+        "imports": [
+          "datetime",
+          "json",
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/perplexity_md.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "6a0d31d141f82433baf1f4923f999f54bdb4e5e820cece07e34e7c5d628f87a3",
+        "current_sha256": "c9dead4e506cdfb5da357de9892c08acdb2de58e95dd03b13e1f997df6e9f713",
+        "lines_added": 1,
+        "lines_removed": 2,
+        "attribution_locators": [],
+        "imports": [
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "server.vendored.chatminer.parsers.generic_md",
+          "typing"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/parsers/perplexity_plugin.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "c11be5a8e74dd301bc7739e7609fc04497f05aa0e4141c6da71c031ffe63c256",
+        "current_sha256": "14a76ab69ab67ee0e925ff8bb551bf7846efde80925a1156544f2b1c527ecfaf",
+        "lines_added": 4,
+        "lines_removed": 5,
+        "attribution_locators": [
+          23
+        ],
+        "imports": [
+          "logging",
+          "re",
+          "server.vendored.chatminer.core.base",
+          "server.vendored.chatminer.core.types",
+          "typing",
+          "uuid"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/segmenters/__init__.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "c0b67685f55b4409f6ffabad121d6a567f54888bb31b9d9fdafa3aa2c98b5df1",
+        "current_sha256": "fbc3e77640502a34e830b7ff54de9a43aefc38759dc516fecf221a3beeceb4a6",
+        "lines_added": 4,
+        "lines_removed": 4,
+        "attribution_locators": [],
+        "imports": [
+          "server.vendored.chatminer.segmenters.segmenter_configurable",
+          "server.vendored.chatminer.segmenters.segmenter_local"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/segmenters/segmenter_configurable.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "d5823c6ad9a1b5dcbeb18c8da82e4b214fc8019adc49c05c863c87c818ea39e5",
+        "current_sha256": "9fbe09f410c3f0fcbd6ac64a111838bb8232fff17cb8da85828034a67d1ca5f1",
+        "lines_added": 6,
+        "lines_removed": 5,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "google.generativeai",
+          "logging",
+          "numpy",
+          "openai",
+          "os",
+          "requests",
+          "server.vendored.chatminer.core.types",
+          "server.vendored.chatminer.segmenters.segmenter_local",
+          "typing"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/segmenters/segmenter_local.py",
+        "status": "content_changes_beyond_namespace_or_line_endings",
+        "initial_sha256": "eb3d9bb48471eed36f224c087962077a9b6a7e0ebb2e8f74f8e88795d1dd6c10",
+        "current_sha256": "e04883cb789a63926a6020d64de03e807219eaad2f4486f289364c917a332d39",
+        "lines_added": 165,
+        "lines_removed": 37,
+        "attribution_locators": [],
+        "imports": [
+          "__future__",
+          "collections",
+          "dataclasses",
+          "logging",
+          "numpy",
+          "os",
+          "pathlib",
+          "sentence_transformers",
+          "server.vendored.chatminer.core.types",
+          "sklearn.metrics.pairwise",
+          "torch",
+          "typing",
+          "uuid",
+          "yaml"
+        ]
+      },
+      {
+        "path": "server/vendored/chatminer/skills/__init__.py",
+        "status": "unchanged",
+        "initial_sha256": "f68c721647ac077b4ac0f834e6a0992fc9f40b08b1cbb9b46013ffb8858e4a89",
+        "current_sha256": "f68c721647ac077b4ac0f834e6a0992fc9f40b08b1cbb9b46013ffb8858e4a89",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": [],
+        "imports": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/artifact_extraction.md",
+        "status": "unchanged",
+        "initial_sha256": "fd8fe9b8a81a4eb7224f715440753cb2736ec4075d044c012cc7d49ba27f2b6c",
+        "current_sha256": "fd8fe9b8a81a4eb7224f715440753cb2736ec4075d044c012cc7d49ba27f2b6c",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/chat_discovery.md",
+        "status": "unchanged",
+        "initial_sha256": "a67e7a226d70c62d2d4141cffe22447af24ace1a22e505d64cd88bcac71838dd",
+        "current_sha256": "a67e7a226d70c62d2d4141cffe22447af24ace1a22e505d64cd88bcac71838dd",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/code_extraction.md",
+        "status": "unchanged",
+        "initial_sha256": "064368ac16ad53aef40a5be2a8e0e78487d88014a585ece1fc431bec64a589d0",
+        "current_sha256": "064368ac16ad53aef40a5be2a8e0e78487d88014a585ece1fc431bec64a589d0",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/format_identification.md",
+        "status": "unchanged",
+        "initial_sha256": "cd8929dee958675371528e5ee7213ef9a0815330db66abd940c2e6fad6582c5c",
+        "current_sha256": "cd8929dee958675371528e5ee7213ef9a0815330db66abd940c2e6fad6582c5c",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/personal_evidence_extraction.md",
+        "status": "unchanged",
+        "initial_sha256": "edfa0d01c1122b0b00ec28adce7abaaf3fe2cf102b49fa96e7ef1da094391e96",
+        "current_sha256": "edfa0d01c1122b0b00ec28adce7abaaf3fe2cf102b49fa96e7ef1da094391e96",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/privacy_handling.md",
+        "status": "unchanged",
+        "initial_sha256": "a5d942255eee8f2a0e53c46107c824721efeb1b9db626edf4a78e6fd79ef10b9",
+        "current_sha256": "a5d942255eee8f2a0e53c46107c824721efeb1b9db626edf4a78e6fd79ef10b9",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/timeline_construction.md",
+        "status": "unchanged",
+        "initial_sha256": "93aa5caf6467ecdca0ba123c5a0bf4b62aef4284458e2874ceaf4990a6d95722",
+        "current_sha256": "93aa5caf6467ecdca0ba123c5a0bf4b62aef4284458e2874ceaf4990a6d95722",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      },
+      {
+        "path": "server/vendored/chatminer/skills/topic_segmentation.md",
+        "status": "unchanged",
+        "initial_sha256": "7f55956e5d2a0df88f702e92cceb07aeccb81cd73d937f40989e6b69a63822f1",
+        "current_sha256": "7f55956e5d2a0df88f702e92cceb07aeccb81cd73d937f40989e6b69a63822f1",
+        "lines_added": 0,
+        "lines_removed": 0,
+        "attribution_locators": []
+      }
+    ],
+    "file_count": 32,
+    "summary": {
+      "added_after_initial_snapshot": 2,
+      "content_changes_beyond_namespace_or_line_endings": 18,
+      "namespace_or_line_endings_only": 1,
+      "unchanged": 11
+    },
+    "grant_status": "not_established_for_complete_retained_package"
+  },
+  "upstream_primary_evidence": [
+    {
+      "repository": "gavi/chatgpt-markdown",
+      "role": "attributed_candidate",
+      "default_branch": "main",
+      "current_license_detection": null,
+      "examined_revision_at_or_before_initial_import": "b844df972f86df42a3dedfd15aadd77581f3240c",
+      "revision_is_proven_import_source": false,
+      "tree_truncated": false,
+      "license_notice_paths": [],
+      "notices": [],
+      "readme_sha256": "21bb0fcc358ba0e982243c11def8b26a0def82a7be9670c296b9fad3e86fea70",
+      "examined_file_count": 3,
+      "attributed_revision_known": false,
+      "readme_license_declaration": "MIT",
+      "full_license_file_found": false,
+      "readme_url": "https://github.com/gavi/chatgpt-markdown/blob/b844df972f86df42a3dedfd15aadd77581f3240c/README.md"
+    },
+    {
+      "repository": "pionxzh/chatgpt-exporter",
+      "role": "attributed_candidate",
+      "default_branch": "master",
+      "current_license_detection": {
+        "key": "mit",
+        "name": "MIT License",
+        "spdx_id": "MIT",
+        "url": "https://api.github.com/licenses/mit",
+        "node_id": "MDc6TGljZW5zZTEz"
+      },
+      "examined_revision_at_or_before_initial_import": "e579f4f6766f5eb6bad4bad858ffc13e1c683fff",
+      "revision_is_proven_import_source": false,
+      "tree_truncated": false,
+      "license_notice_paths": [
+        "LICENSE"
+      ],
+      "notices": [
+        {
+          "path": "LICENSE",
+          "sha256": "0c02a1e9e2388ca5954933e9e8b77c7497cfef9c1464a34ebb3ca39ae3bdff81",
+          "url": "https://github.com/pionxzh/chatgpt-exporter/blob/e579f4f6766f5eb6bad4bad858ffc13e1c683fff/LICENSE"
+        }
+      ],
+      "examined_file_count": 75,
+      "attributed_revision_known": false
+    },
+    {
+      "repository": "rashidazarang/chatgpt-chat-exporter",
+      "role": "attributed_candidate",
+      "default_branch": "master",
+      "current_license_detection": {
+        "key": "mit",
+        "name": "MIT License",
+        "spdx_id": "MIT",
+        "url": "https://api.github.com/licenses/mit",
+        "node_id": "MDc6TGljZW5zZTEz"
+      },
+      "examined_revision_at_or_before_initial_import": "c0639244f8dd53c2ee300ff2b3905cf5b0a06d5d",
+      "revision_is_proven_import_source": false,
+      "tree_truncated": false,
+      "license_notice_paths": [
+        "LICENSE"
+      ],
+      "notices": [
+        {
+          "path": "LICENSE",
+          "sha256": "0db512a88e720b74c8b8e1f20dd5cee1cf4c53148b4d768d1f001364c50cec7c",
+          "url": "https://github.com/rashidazarang/chatgpt-chat-exporter/blob/c0639244f8dd53c2ee300ff2b3905cf5b0a06d5d/LICENSE"
+        }
+      ],
+      "examined_file_count": 61,
+      "attributed_revision_known": false
+    },
+    {
+      "repository": "FraYoshi/perplexity-export-convert",
+      "role": "attributed_candidate",
+      "default_branch": "main",
+      "current_license_detection": {
+        "key": "gpl-2.0",
+        "name": "GNU General Public License v2.0",
+        "spdx_id": "GPL-2.0",
+        "url": "https://api.github.com/licenses/gpl-2.0",
+        "node_id": "MDc6TGljZW5zZTg="
+      },
+      "examined_revision_at_or_before_initial_import": "40e588e6c48e9695ff5b4598fe3176cd66fe64d7",
+      "revision_is_proven_import_source": false,
+      "tree_truncated": false,
+      "license_notice_paths": [
+        "LICENSE.md"
+      ],
+      "notices": [
+        {
+          "path": "LICENSE.md",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+          "url": "https://github.com/FraYoshi/perplexity-export-convert/blob/40e588e6c48e9695ff5b4598fe3176cd66fe64d7/LICENSE.md"
+        }
+      ],
+      "examined_file_count": 7,
+      "attributed_revision_known": false
+    },
+    {
+      "repository": "joweich/chat-miner",
+      "role": "same_name_not_attributed",
+      "default_branch": "main",
+      "current_license_detection": {
+        "key": "mit",
+        "name": "MIT License",
+        "spdx_id": "MIT",
+        "url": "https://api.github.com/licenses/mit",
+        "node_id": "MDc6TGljZW5zZTEz"
+      },
+      "examined_revision_at_or_before_initial_import": "8270643201c841a5cce3ed71ff63aae72a74885a",
+      "revision_is_proven_import_source": false,
+      "tree_truncated": false,
+      "license_notice_paths": [
+        "LICENSE"
+      ],
+      "notices": [
+        {
+          "path": "LICENSE",
+          "sha256": "4d1e55b11442e00f14a99956ef29cea6ab193614efe4d8b4e53c73a0384a4231",
+          "url": "https://github.com/joweich/chat-miner/blob/8270643201c841a5cce3ed71ff63aae72a74885a/LICENSE"
+        }
+      ],
+      "examined_file_count": 42,
+      "attributed_revision_known": false
+    }
+  ],
+  "additional_candidate": {
+    "name": "Perplexity.ai Chat Exporter",
+    "url": "https://greasyfork.org/en/scripts/518844-perplexity-ai-chat-exporter/code",
+    "observed_version": "2.7.3",
+    "author": "Chris Kephart",
+    "namespace": "https://github.com/ckep1/pplxport",
+    "declared_license": "MIT",
+    "exact_match_to_generic_local_attribution": false
+  },
+  "runtime_import_probe": {
+    "operation": "import portable_master.native only; no parser/model invocation",
+    "loaded_modules": [
+      {
+        "module": "server.vendored.chatminer",
+        "path": "server/vendored/chatminer/__init__.py",
+        "sha256": "0b578f176b655ca774624d8d298f37932941e234f9b5e0434090350bbcce699e"
+      },
+      {
+        "module": "server.vendored.chatminer.core",
+        "path": "server/vendored/chatminer/core/__init__.py",
+        "sha256": "6567837ee4aa17d0fd0047c947f3c320cf07535a7c2a0bfcb438550ada8e2844"
+      },
+      {
+        "module": "server.vendored.chatminer.core.artifacts",
+        "path": "server/vendored/chatminer/core/artifacts.py",
+        "sha256": "86ce40f6547f96213ef9341b248d969d553dc1b9c2146b065dae95de8c1270ed"
+      },
+      {
+        "module": "server.vendored.chatminer.core.base",
+        "path": "server/vendored/chatminer/core/base.py",
+        "sha256": "9618f51cd326ead15e3f106664c61baf4f34349a91a786f55360dc53b5a77902"
+      },
+      {
+        "module": "server.vendored.chatminer.core.pipeline",
+        "path": "server/vendored/chatminer/core/pipeline.py",
+        "sha256": "a504d523bfbec3e600ff7763fa92c94c38e560743d0322081b48346de7252c68"
+      },
+      {
+        "module": "server.vendored.chatminer.core.types",
+        "path": "server/vendored/chatminer/core/types.py",
+        "sha256": "38b6ff5a57dc25fdda17e14c190d87500357b9e39ddc315459222adea7d75e52"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers",
+        "path": "server/vendored/chatminer/parsers/__init__.py",
+        "sha256": "08f3eeb4659fab491e80a687f117847832d04f7e8b2f8f631e3d27401946cecf"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.chatgpt_official",
+        "path": "server/vendored/chatminer/parsers/chatgpt_official.py",
+        "sha256": "64d2da0b9916707d72b46fd9ac52f3d2764c1d8083d351c632b57f9d20fdd132"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.chatgpt_share",
+        "path": "server/vendored/chatminer/parsers/chatgpt_share.py",
+        "sha256": "22aa740b17f1698723801620c50e58bd7112f76ad3602ce1026c6ac6f9248b09"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.claude_code",
+        "path": "server/vendored/chatminer/parsers/claude_code.py",
+        "sha256": "1ad733433fdeae169ba7e443fe2efcb178478d18dbc9e03d2302228bf4e4579d"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.claude_md",
+        "path": "server/vendored/chatminer/parsers/claude_md.py",
+        "sha256": "bdf023392bacc054baf4a0573939d4cff89499c66cac367dffd2bd7c12235a22"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.gemini_chrome",
+        "path": "server/vendored/chatminer/parsers/gemini_chrome.py",
+        "sha256": "bf92056c2e74a8e7f0ed69c2d0733e9d334385bb5660dbf9566d7bb065a51ffe"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.gemini_json",
+        "path": "server/vendored/chatminer/parsers/gemini_json.py",
+        "sha256": "0eaaae76c252f07ab32b31bc61d3b9c6a8dae3517395ed80aefbe1c61fc0a542"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.generic_md",
+        "path": "server/vendored/chatminer/parsers/generic_md.py",
+        "sha256": "20580f783e13de849f7038a113e59ea63714bb79f2e64283687998ee7944cfa5"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.perplexity_gdpr",
+        "path": "server/vendored/chatminer/parsers/perplexity_gdpr.py",
+        "sha256": "e7e670343008156ef71a28f3abba9d0741c1f8a1593be98c654bfdd62d839122"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.perplexity_md",
+        "path": "server/vendored/chatminer/parsers/perplexity_md.py",
+        "sha256": "c9dead4e506cdfb5da357de9892c08acdb2de58e95dd03b13e1f997df6e9f713"
+      },
+      {
+        "module": "server.vendored.chatminer.parsers.perplexity_plugin",
+        "path": "server/vendored/chatminer/parsers/perplexity_plugin.py",
+        "sha256": "14a76ab69ab67ee0e925ff8bb551bf7846efde80925a1156544f2b1c527ecfaf"
+      }
+    ],
+    "perplexity_gdpr_imported": true,
+    "direct_parser_bindings": [
+      "ChatGptOfficialParser",
+      "ChatGptShareParser",
+      "ClaudeCodeParser",
+      "ClaudeMdParser",
+      "GeminiJsonParser"
+    ],
+    "all_observed_import_hashes_match_local": true
+  },
+  "source_changes_this_audit": false,
+  "docstore": {
+    "read_operation": "docstore_related_updates",
+    "term": "ChatMiner",
+    "status": "failed",
+    "error": "502 Bad Gateway from hosted MCP endpoint",
+    "write_attempted": false,
+    "indexing_triggered": false
+  },
+  "verification_receipt": "U03-RECOMPOSITION-VERIFICATION-2026-10-23.json"
+}
