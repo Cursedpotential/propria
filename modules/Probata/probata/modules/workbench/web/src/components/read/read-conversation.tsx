@@ -6,6 +6,7 @@ import { ConversationToolbar } from "@/components/conversations/conversation-act
 import { toMessageRow } from "@/components/imported/record-rows";
 import { formatDate } from "@/components/mobile/mobile-format";
 import { Empty, ErrorBox, LoadMore, Loading } from "@/components/mobile/mobile-ui";
+import { ReadMessageResults } from "@/components/read/read-message-results";
 import { ReadContext } from "@/components/read/read-context";
 import { ReadAttribution } from "@/components/read/read-attribution";
 import { readHref } from "@/components/read/read-location";
@@ -65,6 +66,8 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
   const readingParams = new URLSearchParams(params);
   readingParams.set("source", head.source.id);
   readingParams.set("thread", threadId);
+  const humanMessages = head.source.format === "SMS" || head.source.format === "Facebook";
+  const results = humanMessages && params.get("message_view") === "results";
   return (
     <section className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]" aria-label="Conversation reader">
       <div className="min-w-0 rounded-lg border border-border bg-card">
@@ -73,6 +76,10 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
           <p className="break-words text-sm text-muted-foreground">{[head.source.file_name, head.source.format, head.source.device, head.source.owner_name].filter(Boolean).join(" · ")}</p>
           <AppLink href={readHref(readingParams, { around: null })} className="inline-block text-sm underline underline-offset-4">Browse this source’s conversations</AppLink>
           {params.get("source") && params.get("source") !== head.source.id ? <p className="text-sm text-amber-700 dark:text-amber-300">This thread belongs to the source shown here. The source selection in the URL differs; use the link above to align it.</p> : null}
+          {humanMessages && <div role="group" aria-label="Message display" className="flex flex-wrap gap-2">
+            <Button asChild variant={results ? "outline" : "secondary"}><AppLink href={readHref(readingParams, { message_view: null })} aria-current={!results ? "page" : undefined}>Conversation</AppLink></Button>
+            <Button asChild variant={results ? "secondary" : "outline"}><AppLink href={readHref(readingParams, { message_view: "results" })} aria-current={results ? "page" : undefined}>Results</AppLink></Button>
+          </div>}
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">Source and conversation details</summary>
             <dl className="mt-2 space-y-1 break-all text-xs text-muted-foreground">
@@ -93,7 +100,7 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
         {query.hasNextPage ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} label="Load earlier messages" />
           : <p className="p-3 text-center text-xs text-muted-foreground">Start of this conversation</p>}
         {!messages.length ? <Empty>No message content is available for this conversation.</Empty> : null}
-        <div className="space-y-3 p-3" aria-label="Messages">
+        {results ? <ReadMessageResults pages={query.data?.pages ?? []} threadId={threadId} params={readingParams} /> : <div className="space-y-3 p-3" aria-label="Messages">
           {messages.map((message, index) => (
             <article key={message.id} id={`read-message-${message.id}`} aria-label={`Message from ${message.sender.label}`}>
               {index === 0 || formatDate(message.at) !== formatDate(messages[index - 1].at) ? <p className="py-2 text-center text-xs text-muted-foreground">{formatDate(message.at)}</p> : null}
@@ -114,7 +121,7 @@ export function ReadConversation({ threadId, around, params }: { threadId: strin
               </details>
             </article>
           ))}
-        </div>
+        </div>}
         {around ? <div className="p-4"><Button asChild variant="outline"><AppLink href={readHref(readingParams, { around: null })}>Jump to latest messages</AppLink></Button></div> : null}
       </div>
       <ReadContext threadId={threadId} params={readingParams} />

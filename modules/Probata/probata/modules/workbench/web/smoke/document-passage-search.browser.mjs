@@ -30,11 +30,12 @@ class Cdp {
   }
 }
 const skip = process.platform === "win32" ? "VPS browser only" : !process.env.SMOKE_BROWSER ? "Set SMOKE_BROWSER on the authorized VPS" : false;
-for (const width of [1280, 390]) test(`retained document -> passage search -> actual full reader -> exact return at ${width}px`, { skip, timeout: 90000 }, async () => {
+for (const width of [1440, 390]) test(`retained document -> passage search -> actual full reader -> exact return at ${width}px`, { skip, timeout: 90000 }, async () => {
   const workflow = "context-source:synthetic-current-attempt", original = "context-source:synthetic-original";
   const version = "f085575c-fddb-4b13-a707-fc3b15fd825b", bodyRef = "file:///synthetic/retained/body.raw";
   const text = "# Opening pickup 😀\r\nOwner account, with café and 漢字.\r\n" + "A complete middle paragraph remains available.\r\n\r\n".repeat(220) + "# Closing pickup 🧭\r\nThis ending remains in the complete source.\r\n";
   const points = Array.from(text), requests = [];
+  const uploads = [], submissions = []; let uploadedText = "";
   const passage = (id, start, end) => ({ object_id: id, text: points.slice(start, end).join(""), score: 1,
     locator: { contract: "context-document-passage/v1", workflow_id: workflow, source_workflow_id: original,
       source_version_ref: version, body_ref: bodyRef, coordinate_system: "unicode_codepoints", start, end,
@@ -48,6 +49,24 @@ for (const width of [1280, 390]) test(`retained document -> passage search -> ac
     if (url.pathname.startsWith("/api/")) {
       requests.push({ url, method: req.method }); res.setHeader("content-type", "application/json");
       const failure = (status, detail) => { res.writeHead(status); res.end(JSON.stringify({ detail })); };
+      if (url.pathname === "/api/proffer/upload" && req.method === "POST") {
+        const chunks = []; for await (const chunk of req) chunks.push(chunk);
+        uploadedText = Buffer.concat(chunks).toString("utf8"); uploads.push(uploadedText);
+        res.writeHead(201); res.end(JSON.stringify({ acquisition_ref: "upload://" + "a".repeat(64), sha256: "a".repeat(64), byte_length: Buffer.byteLength(uploadedText), matter_mode: "LIVE" })); return;
+      }
+      if (url.pathname === "/api/context/sources" && req.method === "POST") {
+        const chunks = []; for await (const chunk of req) chunks.push(chunk);
+        submissions.push({ key: req.headers["idempotency-key"], body: JSON.parse(Buffer.concat(chunks).toString()) });
+        if (submissions.length === 1) return failure(503, "Controlled starter interruption");
+        res.writeHead(202); res.end(JSON.stringify({ workflow_id: "context-source:submitted", run_id: "synthetic-run" })); return;
+      }
+      if (url.pathname === "/api/matters") { res.end(JSON.stringify({ data: [], total: 0 })); return; }
+      if (url.pathname === "/api/proffer/sources") { res.end(JSON.stringify({ matter_mode: "LIVE", objects: [], prefixes: [], available_roots: [], active_root_id: null, is_truncated: false })); return; }
+      if (url.pathname === "/api/proffer/resources") { res.end(JSON.stringify({ items: [] })); return; }
+      if (url.pathname.includes("context-source%3Asubmitted") || url.pathname.includes("context-source:submitted")) {
+        res.end(JSON.stringify({ workflow_id: "context-source:submitted", run_id: "synthetic-run", status: "complete", source_version_ref: version, body_ref: bodyRef, text: uploadedText, search_status: "verified", verification_ref: "file:///synthetic/verified.json" })); return;
+      }
+
       if (url.pathname.startsWith("/api/imported/documents/") && url.pathname.endsWith("/search")) {
         if (searchFail) return failure(503, "Controlled passage-search interruption");
         if (staleSearch) return failure(409, "The retained source changed. Reopen the document.");
@@ -91,9 +110,51 @@ for (const width of [1280, 390]) test(`retained document -> passage search -> ac
   const initial = origin + "/read?" + new URLSearchParams({ document_workflow: workflow, document_version: version, document_body_ref: bodyRef, mode: "LIVE" });
   try {
     await cdp.command("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 }, sessionId);
+    await navigate(origin + "/sources?mode=LIVE");
+    await wait("!!document.querySelector('[data-testid=\"document-context-entry\"] summary')");
+    await evaluate("document.querySelector('[data-testid=\"document-context-entry\"] summary').focus()");
+    const enter = async () => {
+      await cdp.command("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" }, sessionId);
+      await cdp.command("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }, sessionId);
+    };
+    await enter();
+    const prose = "# Synthetic account 😀\r\nUser: remains document prose.\r\n<script>literal text</script>";
+    await wait("document.querySelector('[data-testid=\"document-context-entry\"]').open");
+    if (width === 390) {
+      await evaluate("document.querySelector('textarea').focus()");
+      await cdp.command("Input.insertText", { text: prose }, sessionId);
+    } else {
+      await evaluate("document.querySelectorAll('[name=\"document-input\"]')[1].click()");
+      await wait("!!document.querySelector('[data-testid=\"document-context-entry\"] input[type=file]')");
+      const source = join(profile, "synthetic-original.md"); await writeFile(source, prose);
+      const dom = await cdp.command("DOM.getDocument", {}, sessionId);
+      const node = await cdp.command("DOM.querySelector", { nodeId: dom.root.nodeId, selector: '[data-testid="document-context-entry"] input[type=file]' }, sessionId);
+      await cdp.command("DOM.setFileInputFiles", { nodeId: node.nodeId, files: [source] }, sessionId);
+    }
+    await evaluate("[...document.querySelectorAll('button')].find(e=>e.textContent==='Add document to context').focus()"); await enter();
+    await wait("document.body.innerText.includes('Controlled starter interruption')");
+    await click("Retry document submission");
+    await wait("document.body.innerText.includes('Search publication verified')");
+    assert.equal(uploads.length, 1); assert.equal(submissions.length, 2);
+    assert.deepEqual(submissions[0], submissions[1]);
+    assert.equal(submissions[0].body.source_ref, "upload://" + "a".repeat(64));
+    assert.equal(submissions[0].body.source_kind, "narrative");
+    assert.ok(!("text" in submissions[0].body) && !("source_sha256" in submissions[0].body));
+    const expected = width === 390 ? prose.replaceAll("\r\n", "\n") : prose;
+    assert.equal(uploads[0], expected);
+    await evaluate("window.__narrativeReloadPending=true");
+    await cdp.command("Page.reload", {}, sessionId);
+    await wait("!window.__narrativeReloadPending && document.body.textContent.includes('Search publication verified')");
+    assert.equal(submissions.length, 2);
+    await evaluate("document.querySelector('[data-testid=\"document-context-entry\"] summary').focus()"); await enter();
+    await wait("document.querySelector('[data-testid=\"document-context-entry\"]').open");
+    await click("Open full document");
+    await wait("!!document.querySelector('[aria-label=\"Full document text\"]')");
+    assert.equal(await evaluate("document.querySelector('[aria-label=\"Full document text\"]').textContent"), expected);
+    assert.equal(await evaluate("document.querySelectorAll('article script').length"), 0);
     await navigate(initial);
     await cdp.command("Page.bringToFront", {}, sessionId);
-    await wait("!!document.querySelector('[aria-label=\"Full document text\"]')");
+    await wait(`document.querySelector('[aria-label="Full document text"]')?.textContent===${JSON.stringify(text)}`);
     assert.equal(await evaluate("document.querySelector('[aria-label=\"Full document text\"]').textContent"), text);
     await click("Search this document");
     await wait("!!document.querySelector('[aria-label=\"Search retained document\"]')");
@@ -145,9 +206,9 @@ for (const width of [1280, 390]) test(`retained document -> passage search -> ac
     staleBody = false; staleSearch = true; await navigate(returnUrl);
     await wait("document.body?.innerText.includes('retained source changed')");
     assert.equal(await evaluate("!!document.getElementById('document-result-opening')"), false);
-    assert.ok(requests.every(request => request.method === "GET"));
+    assert.ok(requests.every(request => request.method === "GET" || ["/api/proffer/upload", "/api/context/sources", "/api/proffer/decoded/exists", "/api/intake/discovery/unit-lookup"].includes(request.url.pathname)));
     assert.ok(requests.every(request => !request.url.pathname.includes("ai-topics") && !request.url.pathname.endsWith("/imported/search")));
-    console.log(JSON.stringify({ width, screenshot, actualU04Reader: true, originalWorkflowDistinct: true, fullCodepoints: points.length, requests: requests.length, mutations: 0 }));
+    console.log(JSON.stringify({ width, screenshot, actualU04Reader: true, originalWorkflowDistinct: true, fullCodepoints: points.length, requests: requests.length, syntheticUploads: uploads.length, stableSubmitAttempts: submissions.length, productionMutations: 0 }));
   } finally {
     await cdp.command("Browser.close").catch(() => {}); child.kill(); await new Promise(resolve => server.close(resolve));
   }

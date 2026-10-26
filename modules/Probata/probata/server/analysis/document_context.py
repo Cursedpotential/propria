@@ -475,9 +475,12 @@ def _source_bytes(params):
                 "GET", f"{origin}/acquisition/upload/{uri.netloc}"
             ) as response,
         ):
-            if (
-                response.status_code != 200
-                or response.headers.get("etag", "").strip('"') != uri.netloc
+            # The existing sealed-upload handler returns Content-Length without
+            # ETag. Its upload locator is verified against the actual bytes below;
+            # a supplied conflicting ETag still indicates a changed response.
+            etag = response.headers.get("etag")
+            if response.status_code != 200 or (
+                etag is not None and etag.strip('"') != uri.netloc
             ):
                 raise ContextInvalid(
                     "uploaded source receipt is unavailable or changed"

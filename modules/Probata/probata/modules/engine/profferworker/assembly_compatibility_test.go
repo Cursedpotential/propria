@@ -1,0 +1,161 @@
+package profferworker
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"reflect"
+	"runtime"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/Cursedpotential/probata/engine/activities"
+	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
+	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
+	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourcepreview"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
+)
+
+type assemblyRegistration struct {
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Signature string `json:"signature"`
+}
+
+// assemblyRegistrar records exact executable signatures and validates them with the real SDK registry.
+// Inputs: actual registration calls. Outputs: typed inventory. Effects: memory only.
+// Choose for the prospective assembly, without starting a worker or opening a connection.
+type assemblyRegistrar struct {
+	env     *testsuite.TestWorkflowEnvironment
+	entries []assemblyRegistration
+}
+
+func (r *assemblyRegistrar) RegisterWorkflow(fn interface{}) {
+	name := runtime.FuncForPC(reflect.ValueOf(fn).Pointer()).Name()
+	name = name[strings.LastIndex(name, ".")+1:]
+	r.entries = append(r.entries, assemblyRegistration{"workflow", name, reflect.TypeOf(fn).String()})
+	r.env.RegisterWorkflow(fn)
+}
+
+func (r *assemblyRegistrar) RegisterWorkflowWithOptions(fn interface{}, options workflow.RegisterOptions) {
+	r.entries = append(r.entries, assemblyRegistration{"workflow", options.Name, reflect.TypeOf(fn).String()})
+	r.env.RegisterWorkflowWithOptions(fn, options)
+}
+
+func (r *assemblyRegistrar) RegisterActivityWithOptions(fn interface{}, options activity.RegisterOptions) {
+	r.entries = append(r.entries, assemblyRegistration{"activity", options.Name, reflect.TypeOf(fn).String()})
+	r.env.RegisterActivityWithOptions(fn, options)
+}
+
+// assemblyGroups configures all runtime-preserved groups without invoking their I/O bodies.
+// Inputs: test root. Outputs: real typed activity groups. Effects: memory only.
+// Choose for registry coverage; every transport is deliberately uncalled.
+func assemblyGroups(t *testing.T) Registrations {
+	working := activities.NewToolkitWorkingCatalogActivities(workingWorkerRoot(t), &workerWorkingFixture{})
+	return Registrations{
+		SourcePreview: &sourcepreview.Activity{}, HumanContext: &humancontext.Activities{},
+		PreviewAdmissionRepair: func(context.Context, proffer.PreviewAdmissionRepairInput) (proffer.PreviewAdmissionRepairResult, error) {
+			panic("registration executed repair")
+		},
+		HandlerSelection: HandlerSelectionActivities{
+			Recommend: func(context.Context, proffer.StageRequest) (proffer.HandlerRecommendationResult, error) {
+				panic("registration executed handler")
+			},
+			Validate: func(context.Context, proffer.StageRequest) (proffer.HandlerSelectionValidationResult, error) {
+				panic("registration executed handler")
+			},
+			Recover: func(context.Context, proffer.HandlerRecoveryRequest) (proffer.HandlerRecommendationResult, error) {
+				panic("registration executed handler")
+			},
+		},
+		ContextGraph:            &activities.ContextGraphActivities{},
+		ToolkitContentPlacement: &activities.ToolkitContentPlacementActivities{},
+		AIWorkproductPlacement:  &activities.AIWorkproductPlacementActivities{},
+		AIWorkproductCatalog:    &activities.AIWorkproductCatalogActivities{},
+		ToolkitCatalog:          &activities.ToolkitCatalogRegistrationActivities{},
+		ToolkitWorkingCatalog:   &working,
+		ToolkitValidation:       &activities.ToolkitLibraryValidationActivities{Service: &libraryvalidation.Service{}},
+		ToolkitSync:             &activities.ToolkitLibrarySyncActivities{Service: &librarysync.Service{}},
+		ToolkitBindings:         &activities.ToolkitLibraryBindingActivities{},
+	}
+}
+
+// TestAssemblyCompleteRegistry executes every real registrar with all preserved configured groups.
+// Inputs: typed non-I/O groups and independently pinned name inventory. Outputs: names/signatures/duplicates.
+// Effects: SDK in-memory registration; no Run, worker poll, provider, DB or transport calls.
+func TestAssemblyCompleteRegistry(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	r := &assemblyRegistrar{env: suite.NewTestWorkflowEnvironment()}
+	groups := assemblyGroups(t)
+	RegisterAll(r, groups)
+	RegisterExtraction(r, groups.Extraction)
+	RegisterConversationExtraction(r, groups.Conversation)
+	RegisterApprovedGraph(r, &ApprovedGraphGroup{})
+	RegisterApprovedAIGraph(r, &activities.ApprovedAIContextGraphActivities{})
+	seen := map[string]bool{}
+	counts := map[string]int{}
+	for _, entry := range r.entries {
+		key := entry.Kind + ":" + entry.Name
+		if seen[key] {
+			t.Fatalf("duplicate registration %s", key)
+		}
+		seen[key] = true
+		counts[entry.Kind]++
+	}
+	if counts["workflow"] != 40 || counts["activity"] != 147 {
+		t.Fatalf("actual configured registry: %v", counts)
+	}
+	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
+		if seen["activity:"+name] {
+			t.Fatalf("Python activity registered on Go queue: %s", name)
+		}
+	}
+	var expected []assemblyRegistration
+	data, err := os.ReadFile("testdata/assembly_registry_names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &expected); err != nil {
+		t.Fatal(err)
+	}
+	// Preserve the release inventory and name each unconditional U01 addition.
+	// Optional transport, native extraction and placement groups remain nil in
+	// assemblyGroups; their conditional registrations are not expected here.
+	expected = append(expected,
+		assemblyRegistration{Kind: "activity", Name: "freeze_batch_unit_activity"},
+		assemblyRegistration{Kind: "activity", Name: "source_placement_admission_activity"},
+		assemblyRegistration{Kind: "workflow", Name: "portable_ai_context_workflow_v1"},
+	)
+	if len(expected) != len(r.entries) {
+		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))
+	}
+	expectedNames := make(map[string]bool, len(expected))
+	for _, entry := range expected {
+		key := entry.Kind + ":" + entry.Name
+		if expectedNames[key] {
+			t.Fatalf("duplicate expected registration %s", key)
+		}
+		expectedNames[key] = true
+		if !seen[key] {
+			t.Errorf("missing %s:%s", entry.Kind, entry.Name)
+		}
+	}
+	for key := range seen {
+		if !expectedNames[key] {
+			t.Errorf("unexpected registration %s", key)
+		}
+	}
+	sort.Slice(r.entries, func(i, j int) bool {
+		return r.entries[i].Kind+":"+r.entries[i].Name < r.entries[j].Kind+":"+r.entries[j].Name
+	})
+	data, err = json.MarshalIndent(r.entries, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("EXECUTED_REGISTRY %s", data)
+}

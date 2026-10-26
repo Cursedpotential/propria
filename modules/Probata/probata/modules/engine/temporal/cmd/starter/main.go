@@ -142,10 +142,6 @@ func run() error {
 	rawPreviewMux.Handle("POST /reference-import/source-preview/", rawPreviewHandler.Routes())
 	rawPreviewMux.Handle("/", routes)
 	routes = rawPreviewMux
-	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
-	if err != nil {
-		return err
-	}
 	sourceContextStore, err := platformpostgres.NewSourceContextStore(pool)
 	if err != nil {
 		return err
@@ -260,14 +256,11 @@ func run() error {
 	if routes, err = mountApprovedGraphProjectionsRoutes(routes, projectionRoutes); err != nil {
 		return err
 	}
-	// Context-first intake reuses this Go starter's Temporal client, queue and service token.
-	// Inputs: native source pointer and actor-bound polling. Output: mounted API.
-	// Effects: route registration only; choose for context-v1 before legacy preview gates.
-	contextRoutes, err := contextSourceHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	// Native viewer routes precede context starts and status, mounted together once.
+	// Inputs: shared clients, bundle root and token. Outputs: guarded human/document routes.
+	// Effects: route configuration only; choose beside graph tools and collection metadata.
+	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if err != nil {
-		return err
-	}
-	if routes, err = mountContextSourceRoutes(routes, contextRoutes); err != nil {
 		return err
 	}
 	if routes, err = mountContextCollectionRegistry(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
