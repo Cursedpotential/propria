@@ -1,0 +1,15 @@
+{
+  "error": "Error: {\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":91,\"scriptId\":\"70\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of undefined (reading 'focus')\\n    at <anonymous>:1:92\",\"objectId\":\"-4047707922500450924.2.2\"}}",
+  "page": {
+    "text": "Context review categories\n\nDomain unresolved / Category unresolved\n\nsynthetic-human.xml\n\nhuman_sms · 1 loaded items in Messages\n\nRefresh package\nExtracted package\nsynthetic-human.xml\n\nProcessed source messages\n\nRefresh processing status\nSource and processing details\n\nSOURCE MESSAGES\n\nMessages\nLoading rows…\nConversation\nTable\n0 records on this page\nRefresh messages\nPrevious messages\nPage 1 · 0 messages on this page\nNext messages\n\nLoading message rows…\n\nSelect a message row\n\nArrow keys move the selection; this panel follows it.\n\nPROVENANCE\n\nSource and custody\nSELECTED MESSAGE\n\nNo row is selected.\n\nRETAINED PACKAGE\n\nThe package projection has not been returned for this attempt.\n\nRead-only projection · PostgreSQL remains canonical",
+    "focused": "<button data-slot=\"button\" data-variant=\"outline\" data-size=\"sm\" class=\"inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&amp;_svg]:pointer-events-none [&amp;_svg:not([class*='size-'])]:size-4 shrink-0 [&amp;_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 h-8 rounded-md gap-1.5 px-3 has-[&gt;svg]:px-2.5\" aria-pressed=\"true\">Extracted package</button>"
+  },
+  "browserErrors": [
+    "[543127:543127:1023/193048.663878:ERROR:ui/gl/angle_platform_impl.cc:34] Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\nERR: Display.cpp:1187 (initialize): ANGLE Display::initialize error 0: Not initialized.\n",
+    "[543127:543127:1023/193048.664058:ERROR:ui/gl/egl_util.cc:92] EGL Driver message (Critical) eglInitialize: Not initialized.\n[543127:543127:1023/193048.664377:ERROR:ui/gl/gl_display.cc:630] eglInitialize SwANGLE failed with error EGL_NOT_INITIALIZED\n",
+    "[543127:543127:1023/193048.664794:ERROR:ui/gl/gl_display.cc:665] Initialization of all (1) EGL display types failed.\n",
+    "[543127:543127:1023/193048.665476:ERROR:ui/ozone/common/gl_ozone_egl.cc:26] GLDisplayEGL::Initialize failed.\n",
+    "[543127:543127:1023/193048.671631:ERROR:components/viz/service/main/viz_main_impl.cc:190] Exiting GPU process due to errors during initialization\n"
+  ],
+  "results": []
+}

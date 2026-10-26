@@ -14,6 +14,16 @@
     {
       "path": "web/src/utils/file-util.ts",
       "sha256": "c091bc690d4ea2eecab57894f4865431ae7c25718f6d893ef7480006c81d8247"
+    },
+    {
+      "path": "web/src/pages/dataflow-result/components/chunk-card/index.tsx",
+      "sha256": "b6f00e3a82ff97dfbe8c0cbe6bb4430036e0f8bcdc30b823852ee3bea827747e",
+      "retained_as": "upstream/dataflow-chunk-card.tsx.txt"
+    },
+    {
+      "path": "web/src/pages/dataflow-result/chunker.tsx",
+      "sha256": "9201e44de2fa8ee6cf6ef2a7f5d737744d6d987a8d5ee6b53f772d71118f14b7",
+      "retained_as": "upstream/dataflow-chunker.tsx.txt"
     }
   ],
   "adaptations": [
@@ -21,6 +31,8 @@
     "Reuse Markdown preview cancellation boundary and existing Probata notices/buttons/tokens.",
     "Reuse BOM/strict UTF-8 decoder; remove guessed GBK fallback unless the caller explicitly supplies known encoding.",
     "Do not interpret legitimate JSON file content with code/message fields as a RAGFlow service error.",
-    "No dataset/document service, vector store, parser control or UI framework imported."
+    "No dataset/document service, vector store, parser control or UI framework imported.",
+    "Fork functional dataflow-result ChunkCard and ChunkerContainer card composition, selected chunk callback and full/ellipse text mode into chunk-results.tsx. Existing ContextPackageWorkspace owns selection, opaque-cursor paging, failures/retry and complete item editor.",
+    "Replace RAGFlow dataset requests, switch/edit/delete handlers, CSS modules and HTML injection with exact Propria package items, read-only card navigation, current tokens and literal text. No source fields, locators or receipt fields are dropped; no synthetic active-state or review writer."
   ]
 }

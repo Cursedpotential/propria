@@ -19,6 +19,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from app.runtime.analysis import _actor_headers
+from app.runtime.operating_mode import DEV_WRITE_DENIED
 from app.runtime import ai_candidate_review
 from app.service import proffer
 from app.service.proffer_errors import ProfferError
@@ -98,6 +99,8 @@ class DocumentContextSource(BaseModel):
     provider_version_id: str = Field(default="", max_length=512)
     source_kind: Literal["narrative", "document", "ai_derived_document"]
     declared_format: Literal["plain_text", "markdown"]
+    historical_source_version_id: str | None = Field(default=None, max_length=36)
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     title: str = Field(default="", max_length=512)
     attribution: Literal["unspecified", "owner_account", "ai_derived", "mixed"] = "unspecified"
     matter_id: str = Field(default="", max_length=160)
@@ -107,17 +110,35 @@ class DocumentContextSource(BaseModel):
     max_chunks: int | None = Field(default=None, ge=1, le=256)
 
 
+    @model_validator(mode="after")
+    def validate_document_lineage(self) -> "DocumentContextSource":
+        """Preserve optional historical lineage while allowing ordinary unhashed context.
+
+        Inputs: optional historical UUID and digest. Output: unchanged fields.
+        Effects: none; use only when reconciling an existing source version.
+        """
+        if self.historical_source_version_id is not None:
+            if not self.source_sha256:
+                raise ValueError("historical_source_version_id requires its original source_sha256")
+            if str(UUID(self.historical_source_version_id)) != self.historical_source_version_id:
+                raise ValueError("historical_source_version_id must be a canonical UUID")
+        return self
+
+
 @router.post("/sources", status_code=202)
 async def submit_ai_context_source(
     body: AIContextSource | HumanContextSource | DocumentContextSource,
     request: Request,
     idempotency_key: str = Header(alias="Idempotency-Key"),
+    mode: Literal["DEV", "LIVE"] = "LIVE",
 ) -> dict[str, str]:
     """Start or join the Go context workflow for an explicitly typed source.
 
-    Inputs: actor, key and original source/version/package refs. Output: real
+    Inputs: actor, mode, key and original source/version/package refs. Output: real
     workflow/run IDs. Effect: Go Temporal start only; no direct Python reader.
     """
+    if mode == "DEV":
+        raise HTTPException(status_code=409, detail=DEV_WRITE_DENIED)
     headers = _actor_headers(request, idempotency_key)
     try:
         response = await proffer._request(
@@ -273,3 +294,40 @@ async def _native_bounded_get(path: str, headers: dict[str, str]) -> httpx.Respo
     if response.status_code >= 400:
         raise ProfferError(proffer._detail(response) or "Native reader rejected request", response.status_code)
     return response
+
+
+class DocumentResumeRequest(BaseModel):
+    """Pin document recovery to an existing run and source version without accepting new generation inputs.
+
+    Inputs: last observed run/version. Output: bounded Go resume request. Effects: none.
+    """
+    model_config = {"extra": "forbid"}
+    run_id: str = Field(min_length=1, max_length=160)
+    source_version_ref: str = Field(min_length=1, max_length=160)
+
+
+@router.post("/sources/workflows/{workflow_id}/document/resume", status_code=202)
+async def resume_context_document(workflow_id: str, body: DocumentResumeRequest, request: Request,
+                                  idempotency_key: str = Header(alias="Idempotency-Key"),
+                                  mode: Literal["DEV", "LIVE"] = "LIVE") -> dict[str, str]:
+    """Resume a terminal document attempt using the actor-bound Go recovery contract.
+
+    Inputs: exact workflow/run/version, active mode and stable retry key. Output: actual execution IDs.
+    Effects: one Go resume POST; Go derives retained inputs/history and stable generation identity.
+    Pick for partial document processing, never candidate extraction retry or a new import.
+    """
+    if mode == "DEV":
+        raise HTTPException(status_code=409, detail=DEV_WRITE_DENIED)
+    if not workflow_id or len(workflow_id) > 160 or any(char in workflow_id for char in "/?#"):
+        raise HTTPException(status_code=404, detail="unknown context workflow")
+    try:
+        response = await proffer._request(
+            "POST", f"/reference-import/context/workflows/{workflow_id}/document/resume",
+            json=body.model_dump(), headers=_actor_headers(request, idempotency_key),
+        )
+        payload = proffer._json_payload(response, "Document context resume")
+    except ProfferError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from None
+    if not isinstance(payload, dict) or not all(isinstance(payload.get(key), str) and payload[key] for key in ("workflow_id", "run_id")):
+        raise HTTPException(status_code=502, detail="Go document resume returned no execution IDs")
+    return {"workflow_id": payload["workflow_id"], "run_id": payload["run_id"]}

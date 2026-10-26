@@ -1,0 +1,3 @@
+smoke/decoded-reader.contract.test.mjs: OK
+smoke/reader-routing.browser.mjs: OK
+src/surfaces/reader-routing.stories.tsx: OK

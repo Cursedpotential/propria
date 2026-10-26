@@ -1,0 +1,71 @@
+{
+  "date": "2026-10-24",
+  "baseline": "49fbc1c07a8e8ade58700b930cd6212604a0d344",
+  "scope": "Actual Sources/Read/router/clients and actual Python BFF with isolated synthetic HTTP upstream; no production pipeline acceptance",
+  "host": "ovh-files devbox, kasm-user",
+  "gates": {
+    "lint": {
+      "errors": 0,
+      "warnings": 25,
+      "receipt": "attempt-4/lint.txt"
+    },
+    "typescript_vite": "attempt-4/build.txt",
+    "storybook": "attempt-4/storybook.txt",
+    "full_smoke": {
+      "tests": 302,
+      "pass": 294,
+      "fail": 0,
+      "skip": 8,
+      "receipt": "attempt-3/smoke.txt",
+      "scope": "before final cold metadata rendering"
+    },
+    "final_focused": {
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skip": 0,
+      "receipt": "attempt-6/focused.txt"
+    },
+    "http_relay": {
+      "passed": true,
+      "upstream_requests": 8,
+      "receipt": "api-http.txt"
+    },
+    "source_hashes": {
+      "web": 485,
+      "api": 224,
+      "runner": 1,
+      "matched": 710,
+      "receipt": "source-match.txt"
+    },
+    "visual_review": [
+      "attempt-6/browser/document-sources-390.png",
+      "attempt-6/browser/document-full-390.png"
+    ]
+  },
+  "retained_failures": [
+    {
+      "attempt": 2,
+      "reason": "Harness sessionStorage access on initial about:blank; corrected to clear only after navigation"
+    },
+    {
+      "attempt": 4,
+      "reason": "Title assertion selected hidden Storybook heading; scoped to real reader"
+    },
+    {
+      "attempt": 5,
+      "reason": "Existing human browser wait dereferenced missing document.body during navigation; corrected conditional wait"
+    }
+  ],
+  "dependencies": [
+    "U09 upload resolver and Python document stages",
+    "U01 cold metadata and Go recovery f993bafa7",
+    "parent coordinated worker/starter/BFF/web assembly and live authenticated acceptance"
+  ],
+  "limits": [
+    "No case data, paid model calls, publish, merge or deployment",
+    "Existing unrelated unit mocks retained; no child replacements in actual Read-route/browser tests",
+    "Synthetic Sources root listing is intentionally empty; original object browser acceptance not claimed",
+    "Docstore related retrieval403; hosted storage/indexing unconfirmed"
+  ]
+}
