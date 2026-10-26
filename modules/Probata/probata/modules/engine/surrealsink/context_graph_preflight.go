@@ -4,9 +4,14 @@ package surrealsink
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
+// contextGraphProjectionPlan builds the bounded create-once transaction and bindings.
+// Input is a complete validated bundle; outputs are SQL, variables or a contract
+// error. No I/O occurs. Pick for both RPC sizing and projection so their exact
+// request bytes agree; dynamic RELATE expressions require parentheses.
 func contextGraphProjectionPlan(b ContextGraphBundle) (string, map[string]any, error) {
 	if e := b.Validate(); e != nil {
 		return "", nil, e
@@ -38,13 +43,42 @@ func contextGraphProjectionPlan(b ContextGraphBundle) (string, map[string]any, e
 		vars[key+"_key"] = graphRecordKey(base, e.EdgeID)
 		vars[key+"_from"] = graphRecordKey(base, e.FromNodeID)
 		vars[key+"_to"] = graphRecordKey(base, e.ToNodeID)
-		fmt.Fprintf(&sql, "RELATE type::record('%s', $%s_from)->type::record('%s', $%s_key)->type::record('%s', $%s_to) CONTENT $%s;\n", nodes[e.FromNodeID].Kind, key, e.Kind, key, nodes[e.ToNodeID].Kind, key, key)
+		fmt.Fprintf(&sql, "RELATE (type::record('%s', $%s_from))->(type::record('%s', $%s_key))->(type::record('%s', $%s_to)) CONTENT $%s;\n", nodes[e.FromNodeID].Kind, key, e.Kind, key, nodes[e.ToNodeID].Kind, key, key)
 	}
 	sql.WriteString("CREATE type::record('ana_projection_generation', $generation_key) CONTENT $generation;\n};\nCOMMIT TRANSACTION;")
 	return sql.String(), vars, nil
 }
 
+const graphJSONBindingPrefix = "LET $graph_rpc_vars = encoding::json::decode($graph_rpc_json);\n"
+
+var graphBoundVariable = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+
+// contextGraphWirePlan protects exact strings from legacy JSON RPC type inference.
+// Inputs are internally generated SQL and its bindings; outputs are equivalent SQL
+// and one encoded JSON object binding. No I/O occurs. Pick for graph Query and RPC
+// sizing together; decoding preserves record-like locators, UUIDs and native strings.
+func contextGraphWirePlan(sql string, vars map[string]any) (string, map[string]any, error) {
+	if len(vars) == 0 {
+		return sql, vars, nil
+	}
+	encoded, err := json.Marshal(vars)
+	if err != nil {
+		return "", nil, err
+	}
+	sql = graphBoundVariable.ReplaceAllStringFunc(sql, func(variable string) string {
+		if _, exists := vars[variable[1:]]; exists {
+			return "$graph_rpc_vars." + variable[1:]
+		}
+		return variable
+	})
+	return graphJSONBindingPrefix + sql, map[string]any{"graph_rpc_json": string(encoded)}, nil
+}
+
 func contextGraphRPCBytes(sql string, vars map[string]any) (int, error) {
+	sql, vars, e := contextGraphWirePlan(sql, vars)
+	if e != nil {
+		return 0, e
+	}
 	raw, e := json.Marshal(rpcRequest{ID: 1, Method: "query", Params: []any{sql, vars}})
 	return len(raw), e
 }
