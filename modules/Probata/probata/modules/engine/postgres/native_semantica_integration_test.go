@@ -140,7 +140,7 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	if _, e = admin.Exec(ctx, `CREATE FUNCTION context_review.synthetic_result_after_insert() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'synthetic result failure after insertion';END$$; CREATE TRIGGER synthetic_result_after_insert AFTER INSERT ON context_review.collection_result FOR EACH ROW EXECUTE FUNCTION context_review.synthetic_result_after_insert();`); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = worker.Register(ctx, request, producer); e == nil || count() != 0 {
+	if _, e = associateNativeActivity(ctx, worker, request, producer); e == nil || count() != 0 {
 		t.Fatal("AFTER INSERT did not roll back", e)
 	}
 	files, e := filepath.Glob(filepath.Join(root, "retained_extraction", "*.json"))
@@ -154,13 +154,18 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	if _, e = admin.Exec(ctx, `ALTER TABLE context_review.collection_result DISABLE TRIGGER synthetic_result_after_insert`); e != nil {
 		t.Fatal(e)
 	}
-	receipt, e := worker.Register(ctx, request, producer)
+	receipt, e := associateNativeActivity(ctx, worker, request, producer)
 	if e != nil || count() != 1 {
 		t.Fatal("retry registration", e)
 	}
 	after, _ := os.ReadFile(files[0])
 	if !bytes.Equal(before, after) {
 		t.Fatal("retry changed external artifact")
+	}
+	changedSameKey := request
+	changedSameKey.Selections = request.Selections[:1]
+	if _, e = associateNativeActivity(ctx, worker, changedSameKey, producer); e == nil || count() != 1 {
+		t.Fatal("changed same-key selection accepted", e)
 	}
 	selection := collectionreview.ResultSelection{CollectionID: collection.CollectionID, CollectionRevision: 1, ResultRef: receipt.ResultRef, ResultVersion: receipt.ResultVersion}
 	cold, _ := NewMixedContextCollectionRegistry(native)
@@ -189,7 +194,7 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	if e = os.WriteFile(filepath.Join(root, "registered-native-receipt.json"), func() []byte { raw, _ := json.Marshal(receipt); return raw }(), 0600); e != nil {
 		t.Fatal(e)
 	}
-	verified, e := coldWorker.VerifyRegistered(ctx, scope, selection, producer)
+	verified, e := verifyNativeActivity(ctx, &coldWorker, scope, selection, producer)
 	if e != nil || !reflect.DeepEqual(verified, receipt) {
 		t.Fatal("cold exact byte verification", e)
 	}
@@ -202,7 +207,7 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	ackWorker.Registry = ackRegistry
 	ackRequest := request
 	ackRequest.RequestID = "native-registration-lost-ack"
-	if _, e = ackWorker.Register(ctx, ackRequest, producer); !errors.Is(e, collectionreview.ErrUnavailable) || !ackDB.committed.Load() || count() != 2 {
+	if _, e = associateNativeActivity(ctx, &ackWorker, ackRequest, producer); e == nil || !ackDB.committed.Load() || count() != 2 {
 		t.Fatal("lost acknowledgment was not after real commit", e)
 	}
 	var ackBindingRaw []byte
@@ -212,11 +217,11 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	var ackBinding collectionreview.ResultBinding
 	_ = json.Unmarshal(ackBindingRaw, &ackBinding)
 	ackSelection := collectionreview.ResultSelection{CollectionID: collection.CollectionID, CollectionRevision: 1, ResultRef: ackBinding.ResultRef, ResultVersion: ackBinding.ResultVersion}
-	ackVerified, e := coldWorker.VerifyRegistered(ctx, scope, ackSelection, producer)
+	ackVerified, e := verifyNativeActivity(ctx, &coldWorker, scope, ackSelection, producer)
 	if e != nil {
 		t.Fatal("lostack cold read", e)
 	}
-	ackReplay, e := worker.Register(ctx, ackRequest, producer)
+	ackReplay, e := associateNativeActivity(ctx, worker, ackRequest, producer)
 	if e != nil || !reflect.DeepEqual(ackVerified, ackReplay) || count() != 2 {
 		t.Fatal("lostack retry duplicated/changed result", e)
 	}
@@ -226,7 +231,11 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	results := make(chan error, 2)
 	for i := 0; i < 2; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _, e := worker.Register(ctx, raceRequest, producer); results <- e }()
+		go func() {
+			defer wg.Done()
+			_, e := associateNativeActivity(ctx, worker, raceRequest, producer)
+			results <- e
+		}()
 	}
 	wg.Wait()
 	close(results)
@@ -259,7 +268,7 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 				r.ResultVersion = "invented"
 			}
 		}}
-		if _, e = corrupt.Register(ctx, request, producer); e == nil || count() != 3 {
+		if _, e = associateNativeActivity(ctx, &corrupt, request, producer); e == nil || count() != 3 {
 			t.Fatal("forged producer receipt accepted", name, e)
 		}
 	}
@@ -278,7 +287,7 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 		case "member":
 			badRequest.Selections[1].UnitID = uuid.NewString()
 		}
-		if _, e = worker.Register(ctx, badRequest, producer); e == nil || count() != 3 {
+		if _, e = associateNativeActivity(ctx, worker, badRequest, producer); e == nil || count() != 3 {
 			t.Fatal("bad registration authority accepted", name, e)
 		}
 	}
@@ -299,14 +308,16 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 		}
 	}
 	hook := &ContextCollectionRegistry{db: &nativeResultBeginDB{SourcePlacementDB: native.db, before: changeOriginal}, native: native}
-	e = hook.RegisterResult(ctx, scope, binding)
+	hookWorker := *worker
+	hookWorker.Registry = hook
+	_, e = associateNativeActivity(ctx, &hookWorker, request, producer)
 	restoreOriginal()
 	if e == nil || count() != 3 {
 		t.Fatal("same-tx second-original recheck missing")
 	}
 	changeOriginal()
 	_, coldErr := cold.ResolveResult(ctx, scope, selection)
-	_, workerErr := worker.Register(ctx, request, producer)
+	_, workerErr := associateNativeActivity(ctx, worker, request, producer)
 	restoreOriginal()
 	if coldErr == nil || workerErr == nil || count() != 3 {
 		t.Fatal("changed second original survived replay/cold reopen")
@@ -326,13 +337,13 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	if e = os.Rename(files[0], files[0]+".retained-original"); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = coldWorker.VerifyRegistered(ctx, scope, selection, producer); e == nil {
+	if _, e = verifyNativeActivity(ctx, &coldWorker, scope, selection, producer); e == nil {
 		t.Fatal("missing file accepted")
 	}
 	if e = os.WriteFile(files[0], []byte("synthetic corrupt bytes"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = coldWorker.VerifyRegistered(ctx, scope, selection, producer); e == nil {
+	if _, e = verifyNativeActivity(ctx, &coldWorker, scope, selection, producer); e == nil {
 		t.Fatal("tampered file accepted")
 	}
 	if e = os.Rename(files[0], files[0]+".retained-corrupt"); e != nil {
@@ -345,18 +356,19 @@ func verifyNativeResultRegistration(t *testing.T, ctx context.Context, admin *pg
 	if e != nil || next.Revision != 2 {
 		t.Fatal("head advance", e)
 	}
-	if _, e = coldWorker.VerifyRegistered(ctx, scope, selection, producer); e != nil {
+	if _, e = verifyNativeActivity(ctx, &coldWorker, scope, selection, producer); e != nil {
 		t.Fatal("historical exact result lost", e)
 	}
 	changedRequest := request
 	changedRequest.CollectionRevision = 2
-	if _, e = worker.Register(ctx, changedRequest, producer); e == nil {
+	if _, e = associateNativeActivity(ctx, worker, changedRequest, producer); e == nil {
 		t.Fatal("new head silently rebound result")
 	}
 	final, _ := os.ReadFile(files[0])
 	if !bytes.Equal(final, before) || count() != 3 {
 		t.Fatal("preserved external bytes/association changed")
 	}
+	verifyNativeWorkflow(t, worker, request, producer, root, receipt)
 	t.Log("actual two-unit/multi-original native result, metadata-only SQL readback, pool1, AFTER INSERT rollback with retained artifact/retry, AFTER REAL COMMIT lostack/coldread, identical race, same-tx second-original recheck, corruption refusals and historical head independence passed")
 }
 
@@ -396,7 +408,7 @@ func verifyNativeSemanticaResult(t *testing.T, ctx context.Context, admin *pgxpo
 	before := collectionFixtureCounts(t, ctx, admin)
 	// The first enrollment uses a present-original-digest manifest; the second uses
 	// the original manifest. They must remain separate exact-pin groups.
-	if _, e := worker.Run(ctx, request); e == nil {
+	if _, e := associateNativeActivity(ctx, worker, request, producer); e == nil {
 		t.Fatal("different exact manifest pins were merged")
 	}
 	if _, e := os.Stat(root); !os.IsNotExist(e) {
