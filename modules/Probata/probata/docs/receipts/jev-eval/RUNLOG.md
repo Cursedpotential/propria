@@ -150,3 +150,19 @@
 - **v3 4-model test:** Sonnet 5 25/25, Opus 5.5 24/25. Gemini 3 Flash Preview (24) and Kimi K3 (22) failures were all `Temporary failure in name resolution`: the devbox lost DNS while Docker restarted during the ovh-files disk-move attempts, not model failures. Page version 3 published from it.
 - **Owner 00:31** ("worst year of my entire life ... this isn't a mix"): the 25 were all reviewed Tone-Disagreement/Bout-Review stretches, subtle by design. `h2h_hostile_stretches.sql` ranks 2024 bouts by Opus `hostile` messages (144 bouts have some; up to 518 of 803 in one conversation). `build_h2h_items.py` (d2a5ba2) adds 10 (one per day; Katrina 3, Matt 3, both 4), each the first 30 messages of the bout's longest hostile stretch plus 25 either side, and attaches the owner's own words from the Tone Disagreements (`conflicts`, 29) and Bout Review (`bouts`, 5) pages to the reviewed items (24 of 25 have notes). Notes and items stay on the devbox (`prompts/owner_notes`, `prompts/h2h_items_v2.json`).
 - **Full run:** prompt v3 (sha f7506e08dcfd), 35 stretches × 26 models → `raw/h2h_v4`, then an automatic retry pass (`h2h_v4_retry.log`). The 100 finished v3 answers were copied in and are not re-asked.
+
+## 2026-10-26 — handoff re-shared; owner answers; decision-model shortlist
+
+> _Byline: Claude Code · Opus 5.5 · 2026-10-26._
+
+- **Owner re-shared the original 09-23 handoff** (`F:/Users/matts/Downloads/jev-eval-handoff.md`, text identical to `docs/handoffs/HANDOFF-2026-09-23-jev-tier1-eval.md` minus the 09-23 owner-decision notes). Nothing was run.
+- **Owner answers (03:50 EDT):**
+  - Provider: OpenRouter only for now (same as 09-23; TypeSafe direct still has no key).
+  - Opus reference labels: the long-lived Claude Code token through the Claude Agent SDK (same as 09-23: `~/.secrets/anthropic.env`, devbox `/data/probata/secrets/jev-eval/claude.env`).
+  - Model pin: **recorded as** `~typesafe/jev-latest` on OpenRouter, replacing the handoff's pinned `jev-1.13.0`. Every raw response keeps the served model id, so a version change is visible in the data.
+  - Scope widened: test every decision model on OpenRouter, not Jev alone. The owner mentioned one model that seemed particularly suited to this deployment and did not name it; not self-hosted.
+- **Correction to a claim made in this session:** Codex chose Perplexity Decider V1.1 for the SuperIndex screenshot classifier at 10-15 12:51 on a two-image test, without asking. The owner then directed a chain at 17:52–18:00 ("have Mercury decide if it's a screenshot or not, and then have Luna classify the app ... that's the way for now"). `main` carries that chain (`1e8e212b8`, `a07664db1`: `inception/mercury-decide:free` then `openai/gpt-6-luna-decisions`). Perplexity is no longer the live model.
+- **Shortlist from the owner's 10-26 OpenRouter listing** (System One / Decisions API, text state):
+  TypeSafe Jev (latest, 1.14, 1.13) · Baseten Mammoth 1 and Elephant 1 (free) · Nace.AI Drex Max, v2.0, v1.5 · Perplexity Decider V1.2 and Decider Flash V1.2 · Respan Span-02, Span-01, Span-01 Lite (behaviour scoring over a conversation span) · Liquid d1-ultra and d1 · ScaleDown Classify-1 · Microsoft-Decision-1 · Cloudflare Clef, Clef Flash, Clef Omni (Workers AI reads only the first ~2K tokens of text state) · Upstage Solar Decide and Solar Decide Flash · OpenAI GPT-6 Luna Decisions · Inception Mercury Decide (free and paid) · Jared Palmer Kev 4B.
+  Not compatible as listed: Together Tev1 4B (chat completions, one choice per call; it cannot take the 16-question set).
+- **Open:** the owner paused per-message tagging on 09-23 17:17 ("individual messages is really not the way to go") and moved to conversation stretches. Before Phase 4 the owner chooses the unit for the multi-model run: the handoff's per-message tags-v0, or the later conversation-stretch labels.
