@@ -368,3 +368,85 @@ async def project_accepted_unit(
         plan.pinned_original_count,
         plan.unresolved_member_count,
     )
+
+
+async def inspect_projected_unit(
+    fs: WorkspaceFilesystem,
+    authority: AcceptedUnitReader,
+    *,
+    unit_id: str,
+    revision: str,
+    base_path: str,
+) -> UnitProjectionReceipt:
+    """Cold-read one complete logical unit against its current accepted PG revision.
+
+    Inputs: actor-scoped SurrealFS and accepted-catalog readers, exact unit/revision.
+    Output: verified pointer counts; effects: reads only, never a B2 GET or writer.
+    Choose for post-restart unit integrity inspection, not immediate publish receipts.
+    """
+    unit_id, revision = _unit_id(unit_id), _revision(revision)
+    accepted = await authority.read_accepted_unit(unit_id, revision)
+    if accepted is None:
+        raise UnitProjectionError("accepted catalog unit/revision unavailable on readback")
+    plan = prepare_unit_projection(
+        accepted, requested_unit_id=unit_id, requested_revision=revision, base_path=base_path
+    )
+    verified = 0
+    for path, expected in plan.files:
+        if not await fs.exists(path):
+            raise UnitProjectionError("persisted SurrealFS unit projection is incomplete")
+        if await fs.read_text(path) != expected:
+            raise UnitProjectionConflict("persisted SurrealFS unit differs from accepted catalog")
+        verified += 1
+    return UnitProjectionReceipt(
+        plan.unit_id,
+        plan.revision,
+        plan.manifest_ref,
+        plan.base_path,
+        verified,
+        plan.member_count,
+        plan.pinned_original_count,
+        plan.unresolved_member_count,
+        status="verified",
+    )
+
+
+async def read_projected_member(
+    fs: WorkspaceFilesystem,
+    authority: AcceptedUnitReader,
+    *,
+    unit_id: str,
+    revision: str,
+    base_path: str,
+    member_id: str,
+) -> dict[str, Any]:
+    """Read a selected original-source pointer only after exact PG/SurrealFS comparison.
+
+    Inputs: authorized accepted catalog reader, persisted SurrealFS and stable member ID.
+    Output: stored pointer with provider/version/native locator; effects: reads only.
+    Choose for an operator's Open Original action; a separate authorized B2 resolver
+    must verify current availability and return bytes for that exact provider version.
+    """
+    unit_id, revision = _unit_id(unit_id), _revision(revision)
+    member_id = _text(member_id, "member ID", 512)
+    accepted = await authority.read_accepted_unit(unit_id, revision)
+    if accepted is None:
+        raise UnitProjectionError("accepted catalog unit/revision unavailable on source return")
+    plan = prepare_unit_projection(
+        accepted, requested_unit_id=unit_id, requested_revision=revision, base_path=base_path
+    )
+    manifest_path, manifest_data = plan.files[-1]
+    if not await fs.exists(manifest_path):
+        raise UnitProjectionError("persisted SurrealFS manifest is incomplete")
+    if await fs.read_text(manifest_path) != manifest_data:
+        raise UnitProjectionConflict("persisted SurrealFS manifest differs from accepted catalog")
+    for path, expected in plan.files[:-1]:
+        pointer = json.loads(expected)
+        if pointer["member_id"] != member_id:
+            continue
+        if not await fs.exists(path):
+            raise UnitProjectionError("selected SurrealFS source pointer is absent")
+        if await fs.read_text(path) != expected:
+            raise UnitProjectionConflict("selected SurrealFS pointer differs from accepted catalog")
+        return pointer
+    raise UnitProjectionError("member is not in this accepted catalog revision")

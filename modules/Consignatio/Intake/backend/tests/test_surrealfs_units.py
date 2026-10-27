@@ -12,8 +12,10 @@ import pytest
 from casebible_index.projections.surrealfs_units import (
     UnitProjectionConflict,
     UnitProjectionError,
+    inspect_projected_unit,
     prepare_unit_projection,
     project_accepted_unit,
+    read_projected_member,
 )
 
 UNIT_ID = "b06c64ae-a3f1-400c-aabe-94d3523b2001"
@@ -267,3 +269,108 @@ def test_conflict_preflight_cannot_add_partial_new_member():
             fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
         ))
     assert fs.nodes == saved
+
+
+def test_cold_read_after_reopen_verifies_complete_unit_without_any_new_writes():
+    """A newly opened reader can verify a persisted unit without re-running publication."""
+    pg, fs = FakePG(accepted()), FakeFS()
+    run(project_accepted_unit(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    reopened = FakeFS()
+    reopened.nodes = copy.deepcopy(fs.nodes)
+    first = run(inspect_projected_unit(
+        reopened, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    assert first.status == "verified" and first.files_verified == 6
+    assert first.member_count == 5
+    assert reopened.writes == 0
+    assert len(pg.reads) == 2
+
+
+def test_selected_member_returns_exact_version_pinned_pointer_without_reading_b2():
+    """Source return needs explicit native locators and B2 version, never a guessed path."""
+    pg, fs = FakePG(accepted()), FakeFS()
+    run(project_accepted_unit(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    pointer = run(read_projected_member(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units",
+        member_id="unit-member-04",
+    ))
+    assert pointer["source_kind"] == "screenshot"
+    assert pointer["native_locator"] == "fixture:archive/entry#4"
+    assert pointer["originals"] == [{
+        "provider": "b2", "bucket": "synthetic-private-case-vault",
+        "key": "source/4/screenshot.bin", "provider_version_id": "4_fixture_version_4",
+    }]
+    assert pointer["read_mode"] == "source_return_via_authorized_resolver"
+    assert fs.writes == 6
+
+
+def test_cold_read_rejects_incomplete_or_modified_file_without_repairing_it():
+    """Cold reads cannot conceal an absent original pointer by regenerating it."""
+    pg, fs = FakePG(accepted()), FakeFS()
+    run(project_accepted_unit(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    pointer_path = next(p for p in fs.nodes if p.endswith("/members/000000.source.json"))
+    original = fs.nodes.pop(pointer_path)
+    with pytest.raises(UnitProjectionError, match="incomplete"):
+        run(inspect_projected_unit(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+        ))
+    assert pointer_path not in fs.nodes
+    fs.nodes[pointer_path] = original + " "
+    with pytest.raises(UnitProjectionConflict):
+        run(inspect_projected_unit(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+        ))
+    assert fs.writes == 6
+
+
+def test_source_open_rejects_incomplete_manifest_and_forged_member():
+    """No selection by basename or stale B2 identity can bypass the accepted manifest."""
+    pg, fs = FakePG(accepted()), FakeFS()
+    run(project_accepted_unit(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    manifest_path = next(p for p in fs.nodes if p.endswith("/revisions/7/manifest.json"))
+    manifest = fs.nodes.pop(manifest_path)
+    with pytest.raises(UnitProjectionError, match="incomplete"):
+        run(read_projected_member(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units",
+            member_id="unit-member-01",
+        ))
+    fs.nodes[manifest_path] = manifest
+    with pytest.raises(UnitProjectionError, match="not in"):
+        run(read_projected_member(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units",
+            member_id="image.jpg",
+        ))
+    fs.nodes[manifest_path] = manifest.replace("accepted", "unverified", 1)
+    with pytest.raises(UnitProjectionConflict):
+        run(read_projected_member(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units",
+            member_id="unit-member-01",
+        ))
+
+
+def test_cold_read_fails_if_pg_acceptance_was_changed_or_is_no_longer_visible():
+    """Accepted PG membership is rechecked on every independent SurrealFS read."""
+    snapshot = accepted()
+    pg, fs = FakePG(snapshot), FakeFS()
+    run(project_accepted_unit(
+        fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+    ))
+    pg.snapshot = None
+    with pytest.raises(UnitProjectionError):
+        run(inspect_projected_unit(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+        ))
+    pg.snapshot = accepted()
+    pg.snapshot["members"][0]["originals"][0]["provider_version_id"] = "4_modified"
+    with pytest.raises(UnitProjectionConflict):
+        run(inspect_projected_unit(
+            fs, pg, unit_id=UNIT_ID, revision="7", base_path="/home/test/units"
+        ))
