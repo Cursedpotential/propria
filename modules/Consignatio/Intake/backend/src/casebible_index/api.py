@@ -22,6 +22,7 @@ from .filesystem_search import (
 )
 from .image_search import ImageSearchError
 from .image_search_api import ImageSearchRequest, ImageSearchResponse, search_images
+from .intake_selection import IntakeSelectionPreviewRequest, intake_selection_preview
 from .ledger import last_commit, read_stage_receipts
 from .message_search import (
     MessageSearchError,
@@ -119,6 +120,11 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         description="Review-only semantic search over derived Parquet artifacts.",
     )
     api.include_router(placement_router)
+
+    @api.post("/intake/selection/preview")
+    def preview_intake_selection(request: IntakeSelectionPreviewRequest) -> dict:
+        """Review explicit external search hits; never dispatch processing or placement."""
+        return intake_selection_preview(request)
 
     @api.get("/health")
     def health() -> dict[str, object]:
@@ -475,29 +481,60 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
     @api.get("/index/cycles")
     def index_cycles(limit: int = 20) -> dict[str, object]:
-        """Read the automatic cycle's committed watermark and recent stage receipts.
+        """Inspect automatic index-cycle receipts, including unreadable or corrupt entries.
 
-        Inputs: requested cycle count, capped at 100. Output: watermark and recent cycle metadata.
-        Side effects: reads retained receipts. Pick this to inspect indexing progress without
-        starting work.
+        A missing/denied stage receipt cannot make the entire status endpoint fail
+        or be silently reported as a successful commit. Source receipts are never
+        modified by inspection.
         """
         root = config.output_dir / "cycles"
         recent: list[dict[str, object]] = []
+        issues: list[dict[str, str]] = []
+        selected: list[object] = []
         if root.is_dir():
-            for folder in sorted(root.glob("*"), reverse=True)[: min(max(limit, 1), 100)]:
+            try:
+                selected = sorted(root.glob("*"), reverse=True)[: min(max(limit, 1), 100)]
+            except OSError as exc:
+                issues.append({"cycle_id": "<cycle-directory>", "error_type": type(exc).__name__})
+        for folder in selected:
+            if not folder.is_dir():
+                continue
+            try:
                 receipts = read_stage_receipts(config.output_dir, folder.name)
-                recent.append(
-                    {
-                        "cycle_id": folder.name,
-                        "stages": [r.get("stage") for r in receipts],
-                        "committed": any(r.get("stage") == "commit" for r in receipts),
-                        "changed": next(
-                            (r.get("changed") for r in receipts if r.get("stage") == "discover"),
-                            None,
-                        ),
-                    }
-                )
-        return {"last_commit": last_commit(config.output_dir), "recent": recent}
+            except (OSError, ValueError) as exc:
+                # A protected or damaged receipt is not an empty or successful cycle.
+                kind = type(exc).__name__
+                issues.append({"cycle_id": folder.name, "error_type": kind})
+                recent.append({
+                    "cycle_id": folder.name,
+                    "stages": [],
+                    "committed": None,
+                    "changed": None,
+                    "inspection": "unavailable",
+                    "error_type": kind,
+                })
+                continue
+            recent.append({
+                "cycle_id": folder.name,
+                "stages": [r.get("stage") for r in receipts],
+                "committed": any(r.get("stage") == "commit" for r in receipts),
+                "changed": next(
+                    (r.get("changed") for r in receipts if r.get("stage") == "discover"),
+                    None,
+                ),
+                "inspection": "readable",
+            })
+        try:
+            committed = last_commit(config.output_dir)
+        except (OSError, ValueError) as exc:
+            committed = None
+            issues.append({"cycle_id": "<latest-commit>", "error_type": type(exc).__name__})
+        return {
+            "last_commit": committed,
+            "recent": recent,
+            "inspection_status": "degraded" if issues else "ok",
+            "inspection_errors": issues,
+        }
 
     return api
 
