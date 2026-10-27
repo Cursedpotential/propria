@@ -136,9 +136,19 @@ def accepted_from_placement(
         })
     if set(by_id) != seen.intersection(by_id):
         raise UnitProjectionError("finalized receipt mentions a member outside the accepted unit")
+    unit_metadata = {
+        field: _text(unit.get(field), field, 512)
+        for field in ("unit_slug", "boundary", "category", "decision_ref")
+    }
+    unit_metadata["identity_ref"] = identity_ref
+    if unit.get("package_format"):
+        unit_metadata["package_format"] = _text(
+            unit["package_format"], "package format", 512
+        )
     return {
         "unit_id": unit_id,
         "revision": revision,
+        "unit_metadata": unit_metadata,
         "member_revision": member_revision,
         "content_version": content_version,
         "acceptance_state": "accepted",

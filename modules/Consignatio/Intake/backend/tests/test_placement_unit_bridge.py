@@ -32,6 +32,7 @@ def accepted_pair():
         "boundary": "atomic-package",
         "category": "exports",
         "package_format": "facebook_export",
+        "decision_ref": "synthetic:declare",
         "members": [
             {
                 "member_id": "member-1",
@@ -95,6 +96,13 @@ def test_reuses_opaque_stable_placement_ids_and_real_receipt():
     assert first["originals"][0]["provider_version_id"] == "4_fixture_exact-b2"
     assert first["native_locator"] == "messages/inbox/a/message_1.json"
     assert first["read_mode"] == "source_return_via_authorized_resolver"
+    manifest = json.loads(plan.files[-1][1])
+    assert manifest["unit_metadata"]["boundary"] == "atomic-package"
+    assert manifest["unit_metadata"]["category"] == "exports"
+    assert manifest["unit_metadata"]["package_format"] == "facebook_export"
+    assert manifest["unit_metadata"]["decision_ref"] == "synthetic:declare"
+    assert manifest["member_revision"] == "3"
+    assert manifest["content_version"] == "content-v1"
     assert "/unit-synthetic-001/revisions/8/" in plan.files[0][0]
 
 

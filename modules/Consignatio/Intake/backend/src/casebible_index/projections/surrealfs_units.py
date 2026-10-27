@@ -177,6 +177,16 @@ def prepare_unit_projection(
     content_version = accepted.get("content_version")
     if content_version is not None:
         content_version = _text(content_version, "content version")
+    incoming_metadata = accepted.get("unit_metadata", {})
+    if not isinstance(incoming_metadata, Mapping):
+        raise UnitProjectionError("invalid authoritative unit metadata")
+    if set(incoming_metadata) - {
+        "unit_slug", "boundary", "category", "package_format", "decision_ref", "identity_ref"
+    }:
+        raise UnitProjectionError("unrecognized authoritative unit metadata")
+    unit_metadata: dict[str, str] = {}
+    for field, value in incoming_metadata.items():
+        unit_metadata[field] = _text(value, field, 512)
     nested = [_unit_id(child) for child in _string_list(
         accepted.get("nested_unit_ids", []), "nested unit reference"
     )]
@@ -284,6 +294,7 @@ def prepare_unit_projection(
         "authority_kind": authority_kind,
         "member_revision": member_revision,
         "content_version": content_version,
+        "unit_metadata": unit_metadata,
         "members": summaries,
         "member_count": len(members),
         "missing_member_refs": missing,
