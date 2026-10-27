@@ -77,6 +77,9 @@ def verify(
     if status != 200 or not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         print("AUTH_OR_CATALOG_NOT_VERIFIED")
         return 1
+    if not payload["data"]:
+        print("AUTHENTICATED_BUT_NO_MODELS_CONFIGURED")
+        return 1
     print(f"CATALOG_VERIFIED listed={len(payload['data'])}")
     if provider_slug is None or model is None:
         print("COMPLETION_NOT_TESTED: supply an existing hosted provider slug and model")
