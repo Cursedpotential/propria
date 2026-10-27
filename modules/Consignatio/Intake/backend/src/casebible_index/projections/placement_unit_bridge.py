@@ -7,6 +7,7 @@ reader. A finalized receipt proves earlier placement verification, not present B
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -206,3 +207,37 @@ class PlacementAcceptedReader:
         if receipt is None:
             raise UnitProjectionError("finalized placement receipt unavailable")
         return accepted_from_placement(unit, receipt)
+
+
+@dataclass(frozen=True)
+class ExistingIntakePlacementReader:
+    """Reuse the already installed authenticated Intake -> Go placement relay.
+
+    Calls only existing GET /reference-import/placement/units and /receipts.
+    No new HTTP client, token reader, table permission or service is created.
+    """
+
+    mode: str = "LIVE"
+
+    def __post_init__(self) -> None:
+        """Require an explicit supported operating-mode read context."""
+        if self.mode not in {"LIVE", "DEV"}:
+            raise UnitProjectionError("invalid source placement operating mode")
+
+    async def read_unit(self, unit_id: str) -> Mapping[str, Any] | None:
+        """Read an exact current unit through the reused shared placement service."""
+        # The relay already validates and authenticates this path; check locally first.
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", _unit_id(unit_id)):
+            raise UnitProjectionError("unit ID is not valid for the existing relay")
+        from ..shared_placement import shared_placement_request
+
+        return await shared_placement_request("GET", f"/units/{unit_id}", mode=self.mode)
+
+    async def read_receipt(self, receipt_id: str) -> Mapping[str, Any] | None:
+        """Read one finalized receipt through the same restricted source authority."""
+        receipt_id = _text(receipt_id, "finalized receipt", 256)
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", receipt_id):
+            raise UnitProjectionError("receipt ID is not valid for the existing relay")
+        from ..shared_placement import shared_placement_request
+
+        return await shared_placement_request("GET", f"/receipts/{receipt_id}", mode=self.mode)

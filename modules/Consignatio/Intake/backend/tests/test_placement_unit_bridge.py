@@ -8,6 +8,7 @@ import json
 import pytest
 
 from casebible_index.projections.placement_unit_bridge import (
+    ExistingIntakePlacementReader,
     PlacementAcceptedReader,
     accepted_from_placement,
 )
@@ -181,3 +182,43 @@ def test_placement_reader_uses_existing_restricted_read_methods():
     missing_revision = asyncio.run(reader.read_accepted_unit(UNIT, "9"))
     assert missing_revision is None
     assert client.requests[-1] == ("read_unit", UNIT)
+
+
+def test_reuses_existing_intake_http_relay_without_new_client_or_writer(monkeypatch):
+    """Prove only existing authenticated GET methods are called with exact IDs."""
+    import asyncio
+
+    import casebible_index.shared_placement as existing
+
+    unit, receipt = accepted_pair()
+    called = []
+
+    async def fake_relay(method, path, body=None, *, mode="LIVE"):
+        called.append((method, path, body, mode))
+        if path == "/units/" + UNIT:
+            return copy.deepcopy(unit)
+        if path == "/receipts/placement-receipt-1":
+            return copy.deepcopy(receipt)
+        raise AssertionError("new/unknown placement endpoint invoked")
+
+    monkeypatch.setattr(existing, "shared_placement_request", fake_relay)
+    reader = PlacementAcceptedReader(
+        ExistingIntakePlacementReader(mode="DEV"), receipt["receipt_id"]
+    )
+    saved = asyncio.run(reader.read_accepted_unit(UNIT, "8"))
+    assert saved is not None and saved["pg_manifest_ref"] == "placement-receipt-1"
+    assert called == [
+        ("GET", "/units/unit-synthetic-001", None, "DEV"),
+        ("GET", "/receipts/placement-receipt-1", None, "DEV"),
+    ]
+
+
+def test_relay_rejects_invalid_receipt_path_without_network_calls():
+    """Reject path injection before the existing token-protected relay is invoked."""
+    import asyncio
+
+    relay = ExistingIntakePlacementReader(mode="LIVE")
+    with pytest.raises(UnitProjectionError):
+        asyncio.run(relay.read_receipt("../bad"))
+    with pytest.raises(UnitProjectionError):
+        asyncio.run(relay.read_unit("unsafe/member"))
