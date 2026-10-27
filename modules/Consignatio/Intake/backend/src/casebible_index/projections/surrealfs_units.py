@@ -8,6 +8,7 @@ SurrealFS files contain source pointers and metadata, not copies of original fil
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -75,16 +76,19 @@ class UnitProjectionReceipt:
     status: str = "projected"
 
 
-def _uuid(value: object) -> str:
-    """Validate a canonical existing unit ID without inventing another source identity."""
-    if not isinstance(value, str):
-        raise UnitProjectionError("unit ID must be an existing UUID")
+_SAFE_UNIT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,299}$")
+
+
+def _unit_id(value: object) -> str:
+    """Retain established placement string IDs and canonical UUIDs without path injection."""
+    if not isinstance(value, str) or value in {".", ".."} or not _SAFE_UNIT_ID.fullmatch(value):
+        raise UnitProjectionError("invalid existing stable unit ID")
     try:
-        result = UUID(value)
-    except (ValueError, AttributeError) as exc:
-        raise UnitProjectionError("unit ID must be an existing UUID") from exc
-    if result.int == 0 or str(result) != value:
-        raise UnitProjectionError("unit ID must be a canonical nonzero UUID")
+        parsed = UUID(value)
+    except (ValueError, AttributeError):
+        return value  # Placement's existing stable IDs include non-UUID forms such as unit-foo.
+    if parsed.int == 0 or str(parsed) != value:
+        raise UnitProjectionError("noncanonical UUID unit ID")
     return value
 
 
@@ -151,7 +155,7 @@ def prepare_unit_projection(
     Output: deterministic virtual pointer files and directories. Effects: none.
     Choose before any SurrealFS write; never use caller-submitted membership as authority.
     """
-    unit_id, revision = _uuid(requested_unit_id), _revision(requested_revision)
+    unit_id, revision = _unit_id(requested_unit_id), _revision(requested_revision)
     base_path = _path(base_path)
     if not isinstance(accepted, Mapping):
         raise UnitProjectionError("accepted catalog revision is unavailable")
@@ -164,7 +168,16 @@ def prepare_unit_projection(
     if not isinstance(members, list):
         raise UnitProjectionError("authoritative membership list is unavailable")
     missing = _string_list(accepted.get("missing_member_refs", []), "missing member reference")
-    nested = [_uuid(child) for child in _string_list(
+    authority_kind = _text(
+        accepted.get("authority_kind", "accepted_pg_catalog_revision"), "authority kind", 128
+    )
+    member_revision = accepted.get("member_revision")
+    if member_revision is not None:
+        member_revision = _revision(member_revision)
+    content_version = accepted.get("content_version")
+    if content_version is not None:
+        content_version = _text(content_version, "content version")
+    nested = [_unit_id(child) for child in _string_list(
         accepted.get("nested_unit_ids", []), "nested unit reference"
     )]
     if len(set(nested)) != len(nested) or unit_id in nested:
@@ -222,14 +235,38 @@ def prepare_unit_projection(
             pinned += 1
         if not source_occurrences:
             unresolved += 1
+        received_source = member.get("received_source")
+        if received_source is not None:
+            if not isinstance(received_source, Mapping):
+                raise UnitProjectionError("invalid received source location")
+            received_source = {
+                "provider": _text(received_source.get("provider"), "received provider", 100),
+                "bucket": received_source.get("bucket", ""),
+                "key": _text(received_source.get("key"), "received source key"),
+                "provider_version_id": (
+                    _text(received_source["provider_version_id"], "received source version")
+                    if received_source.get("provider_version_id")
+                    else None
+                ),
+            }
+            if (
+                not isinstance(received_source["bucket"], str)
+                or len(received_source["bucket"]) > 256
+            ):
+                raise UnitProjectionError("invalid received source bucket")
         pointer_path = f"members/{len(summaries):06d}.source.json"
         pointer = {
             "member_id": member_id,
+            "identity_domain": _text(
+                member.get("identity_domain", "registered_context_source"),
+                "identity domain", 128,
+            ),
             "source_ref": source_ref,
             "source_version_ref": source_version_ref,
             "source_kind": source_kind,
             "native_locator": native_locator,
             "originals": source_occurrences,
+            "received_source": received_source,
             "read_mode": "source_return_via_authorized_resolver",
             "source_availability": (
                 "version_reference_recorded" if source_occurrences
@@ -244,6 +281,9 @@ def prepare_unit_projection(
         "revision": revision,
         "acceptance_state": "accepted",
         "pg_manifest_ref": manifest_ref,
+        "authority_kind": authority_kind,
+        "member_revision": member_revision,
+        "content_version": content_version,
         "members": summaries,
         "member_count": len(members),
         "missing_member_refs": missing,
@@ -283,7 +323,7 @@ async def project_accepted_unit(
     Choose after accepted source-unit registration; never copy B2 bytes or replace PG authority.
     A caller must serialize writers for the same unit/revision; SurrealFS exposes no CAS here.
     """
-    unit_id, revision = _uuid(unit_id), _revision(revision)
+    unit_id, revision = _unit_id(unit_id), _revision(revision)
     accepted = await authority.read_accepted_unit(unit_id, revision)
     if accepted is None:
         raise UnitProjectionError("accepted PG unit or revision unavailable")
