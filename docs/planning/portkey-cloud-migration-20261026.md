@@ -37,3 +37,11 @@
 - `node --test tests/test_librechat_runtime_model_catalog.cjs`: **16 passed**, including cloud-auth and missing-key fail-closed cases.
 - `python -m pytest -q tests/test_librechat_platform_mcp_deploy_contract.py`: **3 passed**.
 - These are offline tests using synthetic credentials and mock responses, not live cloud or production acceptance.
+
+## 2026-10-27 verification update
+- Portkey CLI `npx portkey status` on Cursed-WS reports **Portkey API key not set**; `npx portkey verify` stops before making an authenticated gateway call.
+- LibreChat remains **running:healthy** on the original git/ref and local gateway. OSS Portkey is **running:healthy**.
+- Coolify LibreChat env now contains `PORTKEY_API_KEY` (copied internally from the previously staged service-key candidate) and `PORTKEY_BASE_URL=https://api.portkey.ai/v1`; **both are explicitly `is_runtime=false` and `is_buildtime=false`**, so the running app cannot consume them. No redeploy occurred.
+- A previous attempt to run a secured, authenticated probe using existing Coolify candidate secrets was blocked by the client execution safety controls, not returned as an authentication error by Portkey. Do **not** treat this as evidence the key is valid or invalid. A successful authorized test of the hosted API or a connected signed-in Portkey account is still required.
+- `scripts/portkey_cloud_acceptance.py` provides a key-redacting, hosted-URL-locked acceptance check for an authorized environment. It first GETs the hosted catalog; when provided an existing `--provider-slug` and `--model`, it additionally makes one tiny synthetic chat completion. It never prints credentials or response bodies. Offline suite `pytest tests/test_portkey_cloud_acceptance.py`: **6 passed**. Without credentials, the CLI correctly exits with `CONFIGURATION_BLOCKED`.
+- **Not done:** hosted integration provisioning, authenticated catalog read, actual completion, cross-provider fallback, 4096-dimensional embeddings, Graphiti and other consumer routing, and live cutover. Do not mark the migration complete, merge automatically, or retire the OSS container until those pass.
