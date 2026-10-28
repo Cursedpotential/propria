@@ -294,13 +294,15 @@ function configureTarget(id) {
   return configuredTargets.get(id);
 }
 
-/** Recognize read-only Chrome-bundled CSS/JS required by the native PDF viewer.
+/** Recognize read-only Chrome-bundled CSS/JS and two observed PDF viewer font resources.
  * Input: intercepted CDP request. Output: allowlist decision. Effects: none.
  * Use only for browser-internal resources; this cannot authorize HTTP, other Chrome pages or writes.
  */
 function isBrowserInternalResource(request) {
   return request.method === 'GET'
-    && /^chrome:\/\/resources\/[A-Za-z0-9_./-]+\.(?:css|js)$/.test(request.url);
+    && (/^chrome:\/\/resources\/[A-Za-z0-9_./-]+\.(?:css|js)$/.test(request.url)
+      || request.url === 'chrome://resources/roboto/roboto-regular.woff2'
+      || request.url === 'chrome://resources/roboto/roboto-medium.woff2');
 }
 
 /** Handle protocol responses and guarded subtargets without performing any product substitution. */
