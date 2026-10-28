@@ -172,7 +172,7 @@ revision `1`, with receipt `receipt:pivot-fixture-689b-operation-v1`. Preparatio
 GET reopen and repeated POST returned equal workspace results. Both originals
 and their first-ten-byte range responses matched. DEV write requests returned 409.
 The source correction used the preserved Go/API implementation from `9afc74868`
-with the subsequent `e534` recovery composition; exact source manifests are owned
+with the subsequent `e5341a54cd97a669d5cfdd4537e3c5e9371c1e0c` recovery composition; exact source manifests are owned
 by implementation chat `01a18259-689b-7812-a006-f688a238ed7e`.
 
 Independent verification after runtime shutdown read the complete PG unit/receipt,
