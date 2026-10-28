@@ -24,7 +24,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     PYTHONDONTWRITEBYTECODE=1
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes libimage-exiftool-perl tesseract-ocr
+    && apt-get install --no-install-recommends --yes git libimage-exiftool-perl tesseract-ocr
 
 WORKDIR /app
 
