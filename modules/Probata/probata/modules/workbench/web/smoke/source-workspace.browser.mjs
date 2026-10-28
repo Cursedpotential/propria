@@ -34,6 +34,8 @@ const requests = [], results = [], blocked = [], browserErrors = [], limitations
 ];
 const states = { inspection: false, provenance: false, runs: false, manifest: false };
 const originalFailures = new Set();
+const focusDiagnostics = [];
+let failureScreenshot = null, failureScreenshotBytes = null;
 let browser, rootIdentity, server, session, origin, stopping = false, nextId = 1, buffer = Buffer.alloc(0);
 let currentVersion = 'v1', navigation = 0, runError = null, cleanup = null, timer;
 const pending = new Map();
@@ -306,11 +308,57 @@ async function wait(expression, ms = 12_000) {
   }
   throw Error(`Condition not met: ${expression}`);
 }
-/** Dispatch trusted keyboard events, including Shift-Tab, to the verified focused DOM control. */
-async function key(value, code, virtualKey, modifiers = 0) {
-  await command('Input.dispatchKeyEvent', { type: 'keyDown', key: value, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey, modifiers,
-    ...(value === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}) });
-  await command('Input.dispatchKeyEvent', { type: 'keyUp', key: value, code, windowsVirtualKeyCode: virtualKey, modifiers });
+/** Observe focus and trusted key delivery without changing focus, handling keys or substituting components.
+ * Inputs: current page DOM. Output: bounded focus/modal snapshot and captured events, drained per read.
+ * Effects: passive diagnostic listeners only. Use around trusted input to distinguish lost document focus.
+ */
+async function observeFocus() {
+  return evaluate(`(()=>{
+    if (!window.h06FocusProbe) {
+      const events=[]; let dropped=0;
+      const describe=e=>{
+        if (!(e instanceof Element)) return {tag:e===window?'window':e===document?'document':null};
+        const path=[]; for(let n=e;n&&path.length<12;n=n.parentElement){
+          const siblings=n.parentElement?[...n.parentElement.children]:[];
+          path.unshift(n.localName+':nth-child('+(siblings.indexOf(n)+1)+')');
+        }
+        return {tag:e.localName,id:e.id.slice(0,160),role:e.getAttribute('role'),label:e.getAttribute('aria-label')?.slice(0,160)??null,path:path.join(' > '),tabIndex:e.tabIndex};
+      };
+      const snapshot=()=>{
+        const d=document.querySelector('dialog[open][data-workspace-dialog]');
+        const active=document.activeElement;
+        return {activeElement:describe(active),documentHasFocus:document.hasFocus(),visibility:document.visibilityState,
+          contained:Boolean(d?.contains(active)),modal:d?{panel:d.dataset.workspaceDialog,open:d.open,matchesModal:d.matches(':modal')}:null,
+          dialogs:[...document.querySelectorAll('dialog[data-workspace-dialog]')].slice(0,3).map(e=>({panel:e.dataset.workspaceDialog,open:e.open,matchesModal:e.matches(':modal')}))};
+      };
+      const record=e=>{
+        if(events.length>=64){dropped++;return;}
+        events.push({type:e.type,key:e.key??null,code:e.code??null,shiftKey:e.shiftKey??null,isTrusted:e.isTrusted,
+          target:describe(e.target),eventPath:e.composedPath().slice(0,12).map(describe),...snapshot()});
+      };
+      for(const type of ['keydown','keyup','focusin','focusout']) document.addEventListener(type,record,{capture:true,passive:true});
+      for(const type of ['focus','blur']) window.addEventListener(type,record,{passive:true});
+      window.h06FocusProbe={read:()=>{const result={...snapshot(),events:events.splice(0),dropped};dropped=0;return result;}};
+    }
+    return window.h06FocusProbe.read();
+  })()`);
+}
+
+/** Dispatch trusted keyboard input and retain bounded passive before/after observations.
+ * Inputs: CDP key fields and optional journey step. Output: none. Effects: trusted input and diagnostics.
+ * Use for existing activation/traversal; diagnostics never repair focus or relax assertions.
+ */
+async function key(value, code, virtualKey, modifiers = 0, step = null) {
+  const diagnostic = { navigation, step, key: value, modifiers };
+  if (focusDiagnostics.length < 2000) focusDiagnostics.push(diagnostic);
+  try { diagnostic.before = await observeFocus(); } catch (error) { diagnostic.beforeError = String(error); }
+  try {
+    await command('Input.dispatchKeyEvent', { type: 'keyDown', key: value, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey, modifiers,
+      ...(value === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}) });
+    await command('Input.dispatchKeyEvent', { type: 'keyUp', key: value, code, windowsVirtualKeyCode: virtualKey, modifiers });
+  } finally {
+    try { diagnostic.after = await observeFocus(); } catch (error) { diagnostic.afterError = String(error); }
+  }
 }
 const button = (text, scope = 'document') => `[...${scope}.querySelectorAll('button')].find(e => e.getClientRects().length && (e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute('aria-label') === ${JSON.stringify(text)}))`;
 /** Refuse activation if a modal trap or hidden control prevented focus reaching the intended button. */
@@ -357,6 +405,22 @@ async function screenshot(name) {
   await writeFile(join(proof, `${name}.png`), Buffer.from(shot.data, 'base64'));
 }
 
+/** Capture a bounded failure viewport in memory before closure, leaving persistence until after cleanup.
+ * Inputs: live owned CDP session. Output: screenshot metadata/bytes in closure state.
+ * Effects: read-only capture, at most two seconds; skip when stopping. Use only on failed journeys.
+ */
+async function captureFailureScreenshot() {
+  failureScreenshot = { status: 'SKIPPED', reason: 'No active session or cancellation already stopping', captureMs: 2000 };
+  if (stopping || !session || !browser?.pid || browser.exitCode !== null || browser.signalCode !== null) return;
+  try {
+    const shot = await bounded(command('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }), 2000, 'failure screenshot');
+    if (typeof shot.data !== 'string' || shot.data.length > 12 * 1024 * 1024) throw Error('Failure screenshot exceeded encoded size bound');
+    failureScreenshotBytes = Buffer.from(shot.data, 'base64');
+    failureScreenshot = { status: 'CAPTURED', path: join(proof, 'failure-before-close.png'), bytes: failureScreenshotBytes.length,
+      sha256: sha(failureScreenshotBytes), captureMs: 2000, persistedAfterCleanup: false };
+  } catch (error) { failureScreenshot = { status: 'CAPTURE_FAILED', error: String(error), captureMs: 2000 }; }
+}
+
 /** Assert native modal containment, exact compact return, retained reader DOM and nested scrolling. */
 async function cycle(id, title, readerSelector, width) {
   const trigger = button(`Expand ${title}`);
@@ -369,7 +433,7 @@ async function cycle(id, title, readerSelector, width) {
   const count = await evaluate(`[...${modal}.querySelectorAll('button,a[href],select,input,textarea,iframe,[tabindex="0"]')].filter(e=>e.getClientRects().length&&!e.disabled).length`);
   assert.ok(count > 0 && count < 60);
   for (const modifiers of [0, 8]) for (let i = 0; i < count + 2; i++) {
-    await key('Tab', 'Tab', 9, modifiers);
+    await key('Tab', 'Tab', 9, modifiers, `Tab containment ${id}/${width}/${modifiers}/${i}`);
     assert.equal(await evaluate(`${modal}.contains(document.activeElement)`), true, `Tab containment ${id}/${width}/${modifiers}/${i}`);
   }
   assert.equal(await evaluate(`(()=>{${trigger}.focus({preventScroll:true});return ${modal}.contains(document.activeElement)})()`), true, 'Native modality prevents background focus');
@@ -590,7 +654,10 @@ try {
   rootIdentity = browser.pid ? await bounded(identity(browser.pid), 1500, 'initial child identity') : null;
   timer = setTimeout(() => requestStop(Error('H06 whole-run deadline exceeded')), RUN_MS);
   await Promise.race([journey(), cancellation]);
-} catch (error) { runError = String(error.stack || error); }
+} catch (error) {
+  runError = String(error.stack || error);
+  await captureFailureScreenshot();
+}
 finally {
   stopping = true; clearTimeout(timer); rejectPending(Error('H06 run ended'));
   // Cleanup precedes every receipt write; failed evidence persistence cannot suppress child closure.
@@ -600,8 +667,14 @@ finally {
   if (server) { server.closeAllConnections(); try { await bounded(new Promise(done => server.close(done)), 3000, 'fixture close'); } catch (error) { runError ||= String(error); } }
   if (!cleanup?.absenceProven) runError ||= 'Owned browser absence was not proven';
   if (stopRequested) runError ||= stopReason;
+  if (failureScreenshotBytes) {
+    try {
+      await bounded(writeFile(failureScreenshot.path, failureScreenshotBytes), 5000, 'failure screenshot persistence');
+      failureScreenshot.persistedAfterCleanup = true;
+    } catch (error) { failureScreenshot.persistenceError = String(error); }
+  }
   const report = { status: runError ? 'FAIL' : 'PASS_BOUNDED_SYNTHETIC', runError, cancellationReason: stopReason, proof, profile, rootIdentity, inputProof,
-    limits: { commandMs: COMMAND_MS, runMs: RUN_MS, closeMs: CLOSE_MS }, results, requests, blocked, limitations, cleanup, browserErrors,
+    limits: { commandMs: COMMAND_MS, runMs: RUN_MS, closeMs: CLOSE_MS }, results, requests, blocked, limitations, cleanup, browserErrors, focusDiagnostics, failureScreenshot,
     fixtures: [...formats].map(([kind, value]) => ({ kind, path: join(proof, `synthetic-original-${kind}.${value.extension}`), bytes: value.bytes.length, sha256: sha(value.bytes) })) };
   await bounded(writeFile(join(proof, 'result.json'), JSON.stringify(report, null, 2)), 5000, 'result persistence');
   await bounded(writeFile(join(proof, 'cleanup.json'), JSON.stringify(cleanup, null, 2)), 5000, 'cleanup persistence');
