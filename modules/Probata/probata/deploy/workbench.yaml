@@ -113,6 +113,9 @@ services:
       # Shared service credential for authenticated preview/start/context calls.
       # The value is runtime-read on every request so rotation needs no rebuild.
       PROFFER_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
+      # The existing Superindex service owns actor-private SurrealFS workspaces.
+      PROPRIA_WORKSPACE_URL: ${PROPRIA_WORKSPACE_URL:-http://100.91.190.107:8765}
+      PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE: /run/secrets/propria-workspace-token
       # Byline: Codex, orchestrator, 2026-10-05. One approved identity in Dev and Live.
       # Set the neutral pair in Coolify before deploying; neither operating mode nor
       # authentication feature flags select another case. Missing values fail closed.
@@ -205,6 +208,7 @@ services:
       - /data/probata/secrets/progress-board/metabase-ro:/run/secrets/intake-catalog-readonly:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
       - /data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro
+      - /data/probata/secrets/workspace/service-token:/run/secrets/propria-workspace-token:ro
       - /data/probata/secrets/workbench/pg-reader:/run/secrets/workbench-pg-reader:ro
     ports:
       # The one door for both svc:workbench and Traefik (see EDGE in the header),
