@@ -48,6 +48,7 @@ from .search import (
 from .secrets import get_secret
 from .shared_placement import router as placement_router
 from .snapshots import newest_snapshot
+from .surrealfs_api import router as workspace_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -119,6 +120,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         description="Review-only semantic search over derived Parquet artifacts.",
     )
     api.include_router(placement_router)
+    api.include_router(workspace_router)
 
     @api.get("/health")
     def health() -> dict[str, object]:

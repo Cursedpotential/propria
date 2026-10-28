@@ -25,6 +25,7 @@ def test_activity_names_match_the_go_workflow_constants():
     if not GO.is_file():
         pytest.skip("Go engine not in this checkout")
     source = GO.read_text(encoding="utf-8")
+    source += GO.with_name("workspace.go").read_text(encoding="utf-8")
     go_names = set(re.findall(r'\w+ActivityName\s*=\s*"(superindex_[a-z_]+)"', source))
     assert go_names == set(tw.ACTIVITY_NAMES)
     assert (

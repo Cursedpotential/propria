@@ -43,6 +43,8 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
+from .surrealfs_activity import WORKSPACE_ACTIVITY, prepare_unit_workspace_activity
+
 DISCOVER_ACTIVITY = "superindex_discover_activity"
 EXTRACT_ACTIVITY = "superindex_extract_activity"
 SUMMARIZE_ACTIVITY = "superindex_summarize_activity"
@@ -57,6 +59,7 @@ IMAGE_EMBED_ACTIVITY = "superindex_image_embed_activity"
 IMAGE_PUBLISH_ACTIVITY = "superindex_image_publish_activity"
 
 ACTIVITY_NAMES = (
+    WORKSPACE_ACTIVITY,
     DISCOVER_ACTIVITY,
     EXTRACT_ACTIVITY,
     SUMMARIZE_ACTIVITY,
@@ -257,6 +260,7 @@ async def superindex_image_publish_activity(request: StageRequest) -> dict[str, 
 
 
 ACTIVITIES = [
+    prepare_unit_workspace_activity,
     superindex_discover_activity,
     superindex_extract_activity,
     superindex_summarize_activity,
