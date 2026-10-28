@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { MessageBubbleContent } from "@/components/sbv/message-bubble";
 import { getSourceMessagePreview, type PreviewSelection } from "@/lib/source-message-preview-client";
 
 /** Render one bounded original-file message page using the SBV donor bubble layout.
@@ -54,20 +55,21 @@ function SourceMessagePages({ selection }: { selection: PreviewSelection }) {
         }}>First messages</Button></div> :
       <div className="max-h-[65dvh] space-y-3 overflow-auto" aria-label="Message preview page">
         {query.data.messages.map((message) => {
-          const outgoing = ["outgoing", "sent", "out"].includes(message.direction);
+          const direction = ["outgoing", "sent", "out"].includes(message.direction) ? "out"
+            : ["incoming", "received", "in"].includes(message.direction) ? "in" : "unknown";
           const date = typeof message.date_ms === "number" ? new Date(message.date_ms) : null;
-          return <article key={message.id} className={`flex ${outgoing ? "justify-end" : "justify-start"}`}>
-            <div className="max-w-[90%] space-y-1">
-              <p className="break-words text-xs text-muted-foreground">{outgoing ? "You" : message.participants.join(" · ") || "Unknown participant"}</p>
-              <div className={`space-y-2 rounded-2xl px-3 py-2 text-sm ${outgoing ? "bg-primary text-primary-foreground" : "border bg-card"}`}>
-                <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                {message.body_truncated && <p className="text-xs">Message shortened for this preview.</p>}
-                {message.metadata_truncated && <p className="text-xs">Some details shortened for this preview.</p>}
-                {message.attachments.map((attachment, index) => <p key={index} className="break-words text-xs">Attachment: {attachment.name || attachment.content_type || "unnamed"} · available after processing</p>)}
-              </div>
-              <p className="text-[10px] text-muted-foreground">{date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : "Time unknown"}</p>
-            </div>
-          </article>;
+          const sentAt = date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined;
+          const timeLabel = date && sentAt ? date.toLocaleString() : "Time unknown";
+          return <MessageBubbleContent key={message.id} messageId={message.id} direction={direction}
+            body={message.body} senderLabel={message.participants.join(" · ") || "Unknown participant"}
+            footer={<div className="mt-1 flex flex-wrap gap-2 text-[11px] opacity-70">
+              <time dateTime={sentAt}>{timeLabel}</time>
+              {direction === "unknown" && <span>Direction unavailable</span>}
+            </div>}>
+            {message.body_truncated && <p className="text-xs">Message shortened for this preview.</p>}
+            {message.metadata_truncated && <p className="text-xs">Some details shortened for this preview.</p>}
+            {message.attachments.map((attachment, index) => <p key={index} className="break-words text-xs">Attachment: {attachment.name || attachment.content_type || "unnamed"} · available after processing</p>)}
+          </MessageBubbleContent>;
         })}
         {!query.data.messages.length && <p className="text-sm text-muted-foreground">No messages in this section of the file.</p>}
         {query.data.truncation_reason && <p role="status" className="text-xs text-muted-foreground">This page reached its preview limit. Continue with Next messages when available.</p>}
