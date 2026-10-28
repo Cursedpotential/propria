@@ -143,3 +143,76 @@ owner. Its failed log and process-closure receipt are retained. Source/dependenc
 repair and the actual API/browser journeys remain in progress; the image transfer,
 fixture provisioning and prepared independent store/Temporal readers do not
 establish end-to-end acceptance or a production application deployment.
+
+## Actual API journey and independent persistence proof — 28 October, 16:00 UTC
+
+The second real-component API run passed using the retained synthetic fixture.
+It exercised the compiled Go placement API and Temporal workflow, actual PostgreSQL,
+B2, Python workspace Activity, SurrealFS, and the authenticated Workbench BFF.
+The existing Workbench image ran with reviewed candidate API and built UI files
+mounted read-only. This was an isolated execution of actual components, not a new
+production application image or a browser-acceptance result.
+
+The first attempt failed before the BFF started because a nested static mount was
+under a read-only API mount. Independent readback confirmed all twelve PG table
+counts unchanged, one Surreal home seed, zero B2 objects and zero Temporal
+executions. Recovery preserved the same eight sealed original/credential inputs,
+used separate attempt receipts, and corrected the mount. Eight focused Linux
+recovery/shutdown tests passed. No fixture was deleted or silently reseeded.
+
+The Go build history also remains preserved: the first command bypassed the
+committed vendor tree; the corrected offline build then hit its 180-second limit.
+The final build reused that compilation cache and finished in 23 seconds within
+its 600-second bound. All 95 required dependency versions matched the committed
+vendor manifest, including SBV. Binary size: 53,638,184 bytes; SHA-256:
+`2cf70b525b9388879c0759324183d4a2a6b7f3189f6f068c4bb177f948e8ddb5`.
+
+The successful journey registered and placed unit `pivot-fixture-689b-source-v1`,
+revision `1`, with receipt `receipt:pivot-fixture-689b-operation-v1`. Preparation,
+GET reopen and repeated POST returned equal workspace results. Both originals
+and their first-ten-byte range responses matched. DEV write requests returned 409.
+The source correction used the preserved Go/API implementation from `9afc74868`
+with the subsequent `e534` recovery composition; exact source manifests are owned
+by implementation chat `01a18259-689b-7812-a006-f688a238ed7e`.
+
+Independent verification after runtime shutdown read the complete PG unit/receipt,
+the actual three persisted SurrealFS files, and each exact B2 file version through
+the native download API. PG matched the API after only the documented revision
+string conversion; every persisted pointer named the PG receipt's exact version.
+
+| Original | Bytes | Independently downloaded SHA-256 |
+|---|---:|---|
+| `conversation.json` | 348 | `8439299e1eb67a8f4be5f9bba3d86dcc2b7da82bc0f6ecae405a26eb645c32a4` |
+| `draft.md` | 88 | `908d996ced99cefdff2d7d585d14499b87e0b267d226cb6a8342b55c9147c20b` |
+
+The API receipt SHA-256 is
+`f717eefb8a20c45967ff546142596a1f382502c624b511f2ab59c883e0d31215`.
+Independent PG state SHA-256 is
+`b6da760f87af0e74689180f916ab0efdd52cc8cfd34ed811e9b1560901901415`.
+The comparison first held raw values in memory; a subsequent read-only extraction
+retained the raw PG JSON and exact SurrealFS text, all matching the prior hashes.
+
+Actual Temporal histories were independently captured from the unique fixture
+queue. All three executions completed: placement (41 events), first workspace
+preparation (11 events), and repeated preparation (11 events). Their run IDs are
+`01a1833b-b2ed-757f-90fd-a0ab1777187c`,
+`01a1833b-cc36-78e7-9969-d0d45b6f7e56`, and
+`01a1833c-0080-7330-881b-38859bad8472`. Full bounded history files remain private.
+At 16:00:44 UTC, independent inspection found all four owned process groups absent,
+the exact test container stopped, and all three test listener ports absent.
+
+The retained backup is `/data/probata/backups/workspace-first-api-20261028`.
+Eleven safe artifacts, including both failed/successful launcher receipts, the
+actual PG dump, SurrealQL export, API/readback/closure receipts and full Temporal
+histories, were copied to
+`b2:salem-data/db_backups/propria-pivot/20261028-first-workspace-api/` and each was
+independently downloaded and hash-matched. Four subsequently captured raw readback
+files were also copied and byte-matched. Credential directories were excluded.
+The backup manifest itself was uploaded and byte-matched, SHA-256
+`bc125d89f6c1f05fc17bbe97e8ac731ac8ce10b87c705b8bc0be3ca7739c52b0`.
+This new fixture backup has not yet undergone a full restoration drill.
+
+The actual browser journey, production application release, extraction of complete
+AI branches and created works, investigation/legal adoption, and broad data
+migration remain separate work. The live SurrealDB upgrade is complete; this API
+proof does not substitute for those remaining outcomes or authorize a cutover.
