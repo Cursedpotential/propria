@@ -101,4 +101,3 @@ Actual app acceptance must use production components with synthetic HTTP only at
 - Brain/Synapse/Taro, SurrealFS placement/BFF, Dremio, full RAGFlow/Timesketch and cross-module source-return adapters are not integrated by this composition. H04's dirty peer work was not copied or edited.
 - Source/runtime validation is still required for native modal behavior, hidden-mounted readers, CSS dimensions, screen reader/phone usability and all five fixture families. No visual acceptance screenshot was produced in this allocation.
 - No external handoff publication or memory/index write was attempted because this allocation forbids external publication. This local handoff and source commit are ready for parent review/publication; Docstore delivery, MEMSearch/Engram records and semantic indexing of this increment are outstanding, not failed or verified.
-
