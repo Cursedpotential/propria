@@ -397,7 +397,7 @@ if __name__ == "__main__":
             run()
             outcome = "passed"
         except Exception as error:
-            events.append({"failure_type": type(error).__name__})
+            events.append({"failure_type": type(error).__name__, "message": str(error)[:2048]})
         finally:
             try:
                 finish_owned()
