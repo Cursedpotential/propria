@@ -238,14 +238,9 @@ def run():
         "--entrypoint",
         "python",
         IMAGE,
-        "-m",
-        "uvicorn",
-        "main:app",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "18800",
-        "--no-access-log",
+        "-c",
+        "import signal,uvicorn; signal.alarm(900); "
+        "uvicorn.run('main:app',host='127.0.0.1',port=18800,access_log=False)",
     ]
     # Only the exact successful create response grants stop authority to this invocation.
     # A retained cidfile is output, never input to cleanup ownership.
