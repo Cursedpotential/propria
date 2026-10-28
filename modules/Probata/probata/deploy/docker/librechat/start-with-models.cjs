@@ -33,7 +33,9 @@ async function start({ env = process.env, sourcePath = env.CONFIG_PATH || '/app/
   process.on('SIGINT', onInt);
   try {
     const sourceConfig = yaml.load(await fs.readFile(sourcePath, 'utf8'));
-    const result = await buildRuntimeConfig({ sourceConfig, materializedConfig: env.PORTKEY_CHAT_CONFIG, signal: controller.signal });
+    const result = env.LITELLM_MASTER_KEY
+      ? { config: sourceConfig, env: {}, diagnostics: ['LiteLLM model routes selected; Portkey discovery disabled'] }
+      : await buildRuntimeConfig({ sourceConfig, materializedConfig: env.PORTKEY_CHAT_CONFIG, signal: controller.signal });
     if (shutdownSignal) return { signal: shutdownSignal };
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'librechat-models-'));
     const configPath = path.join(directory, 'librechat.yaml');
