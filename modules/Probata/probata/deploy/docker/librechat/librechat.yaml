@@ -20,11 +20,11 @@ endpoints:
       apiKey: "${LITELLM_MASTER_KEY}"
       baseURL: "http://100.72.169.40:4110/v1"
       models:
-        default: ["oss-coder", "nemotron-fast"]
+        default: ["nemotron-fast", "oss-coder"]
         fetch: false
       titleConvo: true
       titleModel: "current_model"
-      modelDisplayLabel: "Platform chat (LiteLLM OSS)"
+      modelDisplayLabel: "Platform chat (Nemotron default)"
 
 # MCP tools come from ContextForge, the platform's one MCP front door (owner rule
 # 2026-09-14: every MCP client connects to ContextForge). Each entry below is one
