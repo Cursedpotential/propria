@@ -235,3 +235,21 @@ and browser acceptance remain pending the separate real browser composition.
 Host receipt: `/var/tmp/propria-browser-image-probe-20261028-r1/result.json`.
 The locally retrieved 27,391-byte receipt matched SHA-256
 `97f918e0c05fb2b59c24e8c4df44bc2c78b6378b514bbcd737ce1f22e0adc83a`.
+
+## Current continuation — use existing services
+
+Later on 28 October, the release coordinator applied the owner's direct instruction in
+chat `01a17251-d7d0-7210-94c0-3e418ef896fc`, message
+`01a18372-3054-70b2-a898-169acc73faff`, to simplify verification around existing
+infrastructure. This infrastructure lane independently read that human message.
+The owner's immediate correction stopped an extra database/two-container helper
+approach for eight SQL tests in another lane. The coordinator also directed H04
+to preserve its prepared browser stack without executing it and move to minimal
+integration into existing Workbench, Go, Superindex and Temporal services.
+
+H04 browser source `e38f11f8e` and its handoff `fb44435d0` remain preserved,
+unexecuted. No additional test stack is being prepared or started by this lane.
+The completed real API/store proofs, native upgrade restore drills, backups and
+closed image prerequisite remain valid within their stated scope. Actual browser
+acceptance and production activation of the SurrealFS application routes remain
+open; the continuation is existing-service integration, not the extra composition.
