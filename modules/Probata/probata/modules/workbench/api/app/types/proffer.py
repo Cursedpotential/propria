@@ -96,6 +96,8 @@ class ProfferStartResponse(BaseModel):
 class ProfferUploadResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     acquisition_ref: NonBlank
+    acquisition_id: NonBlank | None = None
+    validation_ref: NonBlank | None = None
     sha256: Sha256Digest
     byte_length: Annotated[int, Field(ge=0)]
     matter_mode: MatterMode

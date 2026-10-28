@@ -955,6 +955,8 @@ export interface MatterDetail extends Matter {
 }
 
 export interface ProfferUploadResponse {
+  acquisition_id?: string | null;
+  validation_ref?: string | null;
   acquisition_ref: string;
   matter_mode: MatterMode;
   sha256: string;

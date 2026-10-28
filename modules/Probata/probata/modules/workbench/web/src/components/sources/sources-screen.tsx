@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
+import { SourcePlacementPanel, type UploadedLanding } from "@/components/sources/source-placement-panel";
 import { HumanProcessStatus } from "@/components/sources/human-process-status";
 import { humanContextAttribution, isSMSContextSource, type HumanContextProgress, type HumanContextSourceRequest } from "@/lib/human-context";
 import { mergeSourcePages, sourceContinuation } from "@/components/sources/source-pages";
@@ -132,6 +133,55 @@ function SourcesScreenMode() {
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
   const localUploads = useRef(new Map<string, ProfferUploadResponse>());
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [workspaceLanding, setWorkspaceLanding] = useState<UploadedLanding | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(() => searchParams.has("unit") || searchParams.has("operation"));
+  const [workspacePreparing, setWorkspacePreparing] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const workspaceAttempt = useRef(0);
+  const workspaceBusy = useRef(false);
+  const ignoreWorkspaceProcessing = useCallback(() => {}, []);
+  useEffect(() => {
+    const generation = ++workspaceAttempt.current;
+    workspaceBusy.current = false;
+    queueMicrotask(() => {
+      if (generation !== workspaceAttempt.current) return;
+      setWorkspacePreparing(false);
+      setWorkspaceError(null);
+      setWorkspaceLanding(null);
+    });
+    return () => { workspaceAttempt.current += 1; };
+  }, [localSource?.requestId]);
+
+  /** Retain the explicitly selected local package and open its existing placement workflow.
+   * Inputs: selected File and current mode. Output: signed upload landing for catalog preparation.
+   * Effects: one cached acquisition upload; no processing, evidence promotion or source move.
+   */
+  async function prepareWorkspace() {
+    if (!localSource || processBusy.current || workspaceBusy.current || mode === "DEV") return;
+    const selected = localSource;
+    if (workspaceLanding?.selectionId === selected.requestId) { setWorkspaceOpen(true); return; }
+    const generation = ++workspaceAttempt.current;
+    workspaceBusy.current = true;
+    setWorkspacePreparing(true);
+    setWorkspaceError(null);
+    try {
+      const receipt = localUploads.current.get(selected.requestId) ?? await uploadProfferSource(selected.file, mode);
+      localUploads.current.set(selected.requestId, receipt);
+      if (generation !== workspaceAttempt.current) return;
+      if (!receipt.acquisition_id || !receipt.validation_ref || !receipt.acquisition_ref) {
+        throw new Error("The upload service did not return its acquisition proof. The original upload is retained; workspace registration has not started.");
+      }
+      setWorkspaceLanding({ receipt, name: selected.file.name, selectionId: selected.requestId });
+      setWorkspaceOpen(true);
+    } catch (error) {
+      if (generation === workspaceAttempt.current) setWorkspaceError(errorText(error));
+    } finally {
+      if (generation === workspaceAttempt.current) {
+        workspaceBusy.current = false;
+        setWorkspacePreparing(false);
+      }
+    }
+  }
 
   // --- reads ---------------------------------------------------------------
   const identityQuery = useQuery({
@@ -459,7 +509,7 @@ function SourcesScreenMode() {
    * Byline: Codex · GPT-6 · 2026-10-06.
    */
   async function process() {
-    if (processBusy.current || unresolvedChecks || showContentSearch || !processTarget || unsupportedMedia || aiProcessBlocked) return;
+    if (processBusy.current || workspaceBusy.current || unresolvedChecks || showContentSearch || !processTarget || unsupportedMedia || aiProcessBlocked) return;
     if (hasAIProcessTarget) {
       await addAIChatToContext();
       return;
@@ -688,6 +738,11 @@ function SourcesScreenMode() {
             event.target.value = "";
           }} />
         <Button size="sm" variant="outline" disabled={processing} onClick={() => fileInput.current?.click()}><Upload className="h-3.5 w-3.5" /> Add file</Button>
+        {localSource && <Button size="sm" variant="outline" disabled={processing || workspacePreparing || mode === "DEV"} onClick={() => void prepareWorkspace()}>
+          {workspacePreparing ? "Retaining package…" : workspaceLanding?.selectionId === localSource.requestId ? "Open package workspace" : "Prepare workspace"}
+        </Button>}
+        {!localSource && <Button size="sm" variant="outline" onClick={() => setWorkspaceOpen((open) => !open)}>{workspaceOpen ? "Close package workspace" : "Reopen saved package"}</Button>}
+        {workspaceError && <p role="alert" className="text-xs text-destructive">{workspaceError}</p>}
         {needsPerspective && !showContentSearch && (
           <label className="flex items-center gap-2 text-[11px]">
             Whose phone/export?
@@ -706,7 +761,7 @@ function SourcesScreenMode() {
         )}
         <Button
           size="sm"
-          disabled={processing || unresolvedChecks || !processTarget || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
+          disabled={processing || workspacePreparing || unresolvedChecks || !processTarget || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
           onClick={() => void process()}
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
@@ -778,6 +833,15 @@ function SourcesScreenMode() {
           </details>
         )}
       </div>
+
+      {workspaceOpen && (!localSource || workspaceLanding?.selectionId === localSource.requestId) && <SourcePlacementPanel
+        key={localSource?.requestId ?? "saved-package"}
+        landing={localSource ? workspaceLanding : null}
+        mode={mode}
+        onSelection={ignoreWorkspaceProcessing}
+        contextSearch={searchParams.toString()}
+        onContextChange={(search) => { void router.navigate({ href: `/sources${search.startsWith("?") ? search : `?${search}`}` }); }}
+      />}
 
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
