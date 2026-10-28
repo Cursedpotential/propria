@@ -113,3 +113,33 @@ SHA-256: `b477c789629cc81de70defe4c6f50469e0484a8e6a6386c50732868ccfe144d0`.
 This verifies the archive readback, not a full dump restoration. The original
 test database remains available. The production placement API, Go registration,
 application deployment and full browser journey remain separate pending gates.
+
+## Retained coexistence infrastructure and exact image transport
+
+The additive application fixture uses the same retained PostgreSQL test database,
+with login `placement_fixture_writer_20261028` inheriting only the existing
+function-based writer role and no direct placement-table privileges. Its separate
+Surreal database is `intake/workspaces_fixture_20261028`, with database-scoped
+editor `workspace_fixture`. Private credential files and a persistent same-host
+lock directory are provisioned; no production case schema or identity changes.
+
+The existing Workbench image was exported by exact image ID on ovh-app, streamed
+to ovh-files, independently hashed there, imported and inspected by exact ID:
+`sha256:fe6c3254ccd1b7fec58993ed1fc0fbd015f3a1bd962675dc3bbf833d8ab70d09`.
+Both hosts retain `/var/tmp/propria-workbench-image-20261028/workbench-fe6c3254.tar`.
+Archive size is 306,214,912 bytes; SHA-256 is
+`985312066cde91077e98a5782f87f748ba4e9a43223c157d996b87055804042d`.
+This operation started or stopped no container and changed no production route.
+
+A bounded read-only, version-inclusive listing of
+`b2:salem-data/validation/propria-pivot-20261028/SourceCorpus/` returned an empty
+array with exit zero before the proposed fixture run. No original object or
+source-return proof existed under that prefix at that observation. The
+implementation owner is responsible for the real synthetic seed and API run.
+
+The first offline Go build subsequently failed on an omitted local SBV replacement
+directory and missing pinned module-cache entries, as reported by its execution
+owner. Its failed log and process-closure receipt are retained. Source/dependency
+repair and the actual API/browser journeys remain in progress; the image transfer,
+fixture provisioning and prepared independent store/Temporal readers do not
+establish end-to-end acceptance or a production application deployment.
