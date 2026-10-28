@@ -6,6 +6,7 @@ const config: StorybookConfig = {
   stories: [
     "../src/platform-ui/**/*.stories.@(ts|tsx)",
     "../src/surfaces/**/*.stories.@(ts|tsx)",
+    "../src/components/sources/source-workspace.stories.tsx",
   ],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   framework: {
