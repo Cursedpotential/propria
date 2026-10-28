@@ -456,7 +456,7 @@ export function SourceFileWorkspace({
             {manifest.media_objects.toLocaleString()} media · {manifest.rejected.toLocaleString()} rejected
             {manifest.decoder ? ` · ${manifest.decoder}` : ""}
           </p>
-          {manifest.rejected > 0 && <p className="mt-1 text-xs text-muted-foreground">Partial decode: rejected records are not included in the reader.</p>}
+          {manifest.rejected > 0 && <p className="mt-1 text-xs text-muted-foreground">Decode reported rejected records; compare the reader with the original.</p>}
           <Button asChild variant="outline" size="sm" className="mt-2">
             <AppLink href={`/read?${new URLSearchParams({ decoded_source_ref: object.source_ref, root: inspection?.root_id ?? "", mode })}`}>Open message viewer</AppLink>
           </Button></>
