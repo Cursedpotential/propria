@@ -33,6 +33,7 @@ const requests = [], results = [], blocked = [], browserErrors = [], limitations
   'Route departure/Back/reload remains the existing source-navigation journey; this harness checks compact/full return and row reselection.',
 ];
 const states = { inspection: false, provenance: false, runs: false, manifest: false };
+const originalFailures = new Set();
 let browser, rootIdentity, server, session, origin, stopping = false, nextId = 1, buffer = Buffer.alloc(0);
 let currentVersion = 'v1', navigation = 0, runError = null, cleanup = null, timer;
 const pending = new Map();
@@ -104,11 +105,13 @@ async function stopOwnedBrowser() {
   const signalOwned = async signal => {
     if (!browser.pid || ended()) return;
     if (rootIdentity) {
-      const now = await bounded(identity(browser.pid), 1500, 'owned PID identity');
+      let now = null;
+      try { now = await bounded(identity(browser.pid), 1500, 'owned PID identity'); }
+      catch (error) { observations.push(`${signal} identity observation failed; retaining exact returned-child authority: ${error}`); }
       if (now && now.start !== rootIdentity.start) throw Error('Owned PID identity changed; refusing signal');
     }
     const waiting = waitExit();
-    browser.kill(signal);
+    try { browser.kill(signal); } catch (error) { observations.push(`${signal} returned-child signal failed: ${error}`); }
     await waiting;
   };
   await signalOwned('SIGTERM');
@@ -162,7 +165,7 @@ async function serve(req, res) {
     const chunks = []; let size = 0;
     for await (const chunk of req) { size += chunk.length; if (size > 65536) throw Error('Request body exceeded fixture bound'); chunks.push(chunk); }
     const body = Buffer.concat(chunks).toString();
-    const entry = { method: req.method, path: url.pathname, query: url.search, range: req.headers.range ?? null, body, state: { ...states } };
+    const entry = { method: req.method, path: url.pathname, query: url.search, range: req.headers.range ?? null, body, state: { ...states, originalFailures: [...originalFailures] } };
     if (requests.length >= 5000) throw Error('H06 request bound exceeded');
     requests.push(entry);
     const readPost = ['/api/proffer/decoded/exists', '/api/intake/discovery/unit-lookup'].includes(url.pathname);
@@ -175,6 +178,10 @@ async function serve(req, res) {
       if (!object || !format || url.searchParams.get('root_id') !== 'synthetic-root'
         || !['v1', 'v2'].includes(url.searchParams.get('version_id')) || url.searchParams.get('etag') !== object.etag
         || url.searchParams.get('expected_byte_length') !== String(format.bytes.length)) return json(res, 409, { detail: 'Synthetic original pin mismatch' });
+      if (originalFailures.has(object.fixtureKind)) {
+        Object.assign(entry, { status: 503, controlledOriginalFailure: object.fixtureKind, version: url.searchParams.get('version_id'), etag: object.etag });
+        return json(res, 503, { detail: `H06 controlled ${object.fixtureKind} original unavailable` });
+      }
       const bytes = format.bytes; let start = 0, end = bytes.length - 1, status = 200;
       if (req.headers.range) {
         const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
@@ -402,6 +409,57 @@ async function originalTransport(object) {
   results.push({ case: 'original-and-download-transport', source: object.source_ref, sample });
 }
 
+/** Fail actual original delivery, then recover through the existing reader's own retry control.
+ * Inputs: synthetic source and width. Output: request/pin recovery assertion receipt.
+ * Effects: fixture failure state and trusted keyboard activation only; no product replacements.
+ * Use for original delivery failures; query-card failures have their separate journey below.
+ */
+async function originalRecovery(object, width) {
+  const kind = object.fixtureKind;
+  if (kind === 'pdf') {
+    results.push({ case: 'original-reader-retry', width, kind, status: 'NOT_COVERED', reason: 'Existing PDF iframe has no application retry control; plugin-specific recovery requires separate observation.' });
+    return;
+  }
+  const start = requests.length;
+  currentVersion = 'v1';
+  Object.keys(states).forEach(key => { states[key] = false; });
+  originalFailures.add(kind);
+  await navigate(object, width);
+  await activate(button('Expand Source Package / Original'));
+  const retry = button(kind === 'text' ? 'Retry text preview' : 'Retry media', modal);
+  await wait(`${modal}?.querySelector('[role="alert"]') && ${retry}`);
+  const pin = await evaluate(`${workspace}.dataset.sourceWorkspacePin`);
+  // Only original delivery fails: metadata and processing queries retain their actual successful state.
+  await wait(`document.querySelector('[data-workspace-card="metadata"] > div').textContent.includes('catalog occurrence') && document.querySelector('[data-workspace-card="workflow"] > div').textContent.includes('No matching run in returned history')`);
+  const healthy = await evaluate(`(()=>{const m=document.querySelector('[data-workspace-card="metadata"] > div');const w=document.querySelector('[data-workspace-card="workflow"] > div');return {metadata:m.textContent,workflow:w.textContent}})()`);
+  assert.doesNotMatch(healthy.metadata, /H06 provenance unavailable/);
+  assert.doesNotMatch(healthy.workflow, /H06 history unavailable/);
+  assert.match(healthy.metadata, /catalog occurrence/);
+  assert.match(healthy.workflow, /No matching run in returned history/);
+  originalFailures.delete(kind);
+  await activate(retry);
+  const reader = ({ text: 'pre', image: 'img', audio: 'audio', video: 'video' })[kind];
+  if (kind === 'text') await wait(`${modal}.querySelector('pre')?.textContent.includes('line 300')`);
+  else if (kind === 'image') await wait(`${modal}.querySelector('img')?.complete && ${modal}.querySelector('img').naturalWidth > 0`);
+  else await wait(`${modal}.querySelector(${JSON.stringify(reader)})?.readyState >= 1`);
+  await wait(`!${modal}.querySelector('[role="alert"]')`);
+  assert.equal(await evaluate(`${workspace}.dataset.sourceWorkspacePin`), pin);
+  const contentRequests = requests.slice(start).filter(item => item.path === '/api/proffer/source-content' && new URLSearchParams(item.query).get('key') === object.key);
+  assert.ok(contentRequests.some(item => item.controlledOriginalFailure === kind && item.status === 503));
+  const recovered = contentRequests.filter(item => [200, 206].includes(item.status));
+  assert.ok(recovered.length > 0, 'The actual retry must request successful original bytes');
+  for (const item of contentRequests) {
+    const query = new URLSearchParams(item.query);
+    assert.equal(query.get('key'), object.key); assert.equal(query.get('version_id'), 'v1');
+    assert.equal(query.get('etag'), object.etag); assert.equal(query.get('expected_byte_length'), String(object.byte_length));
+  }
+  if (kind !== 'text') assert.ok(recovered.some(item => new URLSearchParams(item.query).get('_preview_retry') === '1'), 'Real media retry advances cache-buster without changing identity');
+  await originalTransport(object);
+  await screenshot(`${width}-${kind}-original-recovery`);
+  await activate(button('Back to workspace', modal));
+  results.push({ case: 'original-reader-retry', width, kind, status: 'RECOVERED', source: object.source_ref, pin, contentRequests, healthy });
+}
+
 /** Generate small synthetic WebM bytes with the browser encoder, or report its concrete unsupported capability. */
 async function prepareVideo() {
   const generated = await evaluate(`(async()=>{const mime='video/webm;codecs=vp8';if(!globalThis.MediaRecorder||!MediaRecorder.isTypeSupported(mime)||!HTMLCanvasElement.prototype.captureStream)return {supported:false,reason:'Browser lacks canvas VP8 MediaRecorder'};const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='#123456';ctx.fillRect(0,0,64,64);const stream=canvas.captureStream(10);let recorder,paint;try{const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime});const stopped=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>chunks.push(e.data);recorder.onstop=resolve;recorder.onerror=e=>reject(Error(e.error?.message||'encoder failed'));});let frame=0;paint=setInterval(()=>{ctx.fillStyle=frame++%2?'#123456':'#345678';ctx.fillRect(0,0,64,64);},60);recorder.start();await new Promise(r=>setTimeout(r,600));recorder.stop();await stopped;const bytes=new Uint8Array(await new Blob(chunks,{type:mime}).arrayBuffer());let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);return {supported:true,data:btoa(raw)};}finally{clearInterval(paint);if(recorder&&recorder.state!=='inactive')recorder.stop();for(const track of stream.getTracks())track.stop();}})()`);
@@ -447,6 +505,7 @@ async function journey() {
         await cycle('metadata', 'Metadata / Provenance', 'dl', width);
         await cycle('workflow', 'Processing / Workflow', 'select', width);
       }
+      await originalRecovery(object, width);
     }
     // Independent actual query failures/retry, with no runtime query-client injection.
     states.inspection = true; states.provenance = true; states.runs = true; states.manifest = true;
@@ -501,10 +560,27 @@ async function journey() {
 }
 
 const inputProof = { harnessSha256: sha(await readFile(new URL(import.meta.url))), distIndexSha256: sha(await readFile(join(dist, 'index.html'))), dist };
+let cancelRun, stopRequested = false, stopReason = null;
+const cancellation = new Promise((_, reject) => { cancelRun = reject; });
+// A stop during bounded setup is handled before the race is installed, without an unhandled rejection.
+void cancellation.catch(() => {});
+/** Route parent SIGTERM/SIGINT and the internal deadline through the same idempotent finally path.
+ * Input: stop reason. Output: none. Effects: latch cancellation and reject pending protocol work.
+ * Use for whole-run cancellation; ordinary journey failures propagate directly to the same finally.
+ */
+function requestStop(reason) {
+  if (stopRequested) return;
+  stopRequested = true; stopping = true; stopReason = String(reason);
+  rejectPending(reason); cancelRun(reason);
+}
+const onTerm = () => requestStop(Error('Parent requested H06 cancellation: SIGTERM'));
+const onInt = () => requestStop(Error('Parent requested H06 cancellation: SIGINT'));
+process.on('SIGTERM', onTerm); process.on('SIGINT', onInt);
 try {
   server = createServer((req, res) => { void serve(req, res); });
   server.requestTimeout = 10_000; server.headersTimeout = 10_000;
   await bounded(new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); }), 5000, 'fixture listen');
+  if (stopRequested) throw Error('H06 cancelled during setup before browser spawn');
   origin = `http://127.0.0.1:${server.address().port}`;
   browser = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   verifyOwnedBinding();
@@ -512,19 +588,24 @@ try {
   browser.stderr.on('data', chunk => { if (browserErrors.join('').length < 1_000_000) browserErrors.push(chunk.toString()); });
   browser.stdio[3].on('error', rejectPending); browser.stdio[4].on('error', rejectPending); browser.stdio[4].on('data', receive);
   rootIdentity = browser.pid ? await bounded(identity(browser.pid), 1500, 'initial child identity') : null;
-  await Promise.race([journey(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error('H06 whole-run deadline exceeded')), RUN_MS); })]);
+  timer = setTimeout(() => requestStop(Error('H06 whole-run deadline exceeded')), RUN_MS);
+  await Promise.race([journey(), cancellation]);
 } catch (error) { runError = String(error.stack || error); }
 finally {
   stopping = true; clearTimeout(timer); rejectPending(Error('H06 run ended'));
   // Cleanup precedes every receipt write; failed evidence persistence cannot suppress child closure.
   try { cleanup = await stopOwnedBrowser(); } catch (error) { cleanup = { closed: false, absenceProven: false, error: String(error), profileRetained: true }; }
+  // Release only our own pipe/ChildProcess event-loop handles after the closure attempt; never signal another PID.
+  browser?.stdio[3]?.destroy(); browser?.stdio[4]?.destroy(); browser?.stderr?.destroy(); browser?.unref();
   if (server) { server.closeAllConnections(); try { await bounded(new Promise(done => server.close(done)), 3000, 'fixture close'); } catch (error) { runError ||= String(error); } }
   if (!cleanup?.absenceProven) runError ||= 'Owned browser absence was not proven';
-  const report = { status: runError ? 'FAIL' : 'PASS_BOUNDED_SYNTHETIC', runError, proof, profile, rootIdentity, inputProof,
+  if (stopRequested) runError ||= stopReason;
+  const report = { status: runError ? 'FAIL' : 'PASS_BOUNDED_SYNTHETIC', runError, cancellationReason: stopReason, proof, profile, rootIdentity, inputProof,
     limits: { commandMs: COMMAND_MS, runMs: RUN_MS, closeMs: CLOSE_MS }, results, requests, blocked, limitations, cleanup, browserErrors,
     fixtures: [...formats].map(([kind, value]) => ({ kind, path: join(proof, `synthetic-original-${kind}.${value.extension}`), bytes: value.bytes.length, sha256: sha(value.bytes) })) };
   await bounded(writeFile(join(proof, 'result.json'), JSON.stringify(report, null, 2)), 5000, 'result persistence');
   await bounded(writeFile(join(proof, 'cleanup.json'), JSON.stringify(cleanup, null, 2)), 5000, 'cleanup persistence');
   console.log(JSON.stringify({ status: report.status, proof, profileRetained: true, cases: results.length, absenceProven: cleanup.absenceProven }));
   process.exitCode = runError ? 1 : 0;
+  process.off('SIGTERM', onTerm); process.off('SIGINT', onInt);
 }
