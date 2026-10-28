@@ -882,7 +882,12 @@ function SourcesScreenMode() {
             runs={selectedObject ? sourceRunHistory(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id).exact : []}
             unpinnedRuns={selectedObject ? sourceRunHistory(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id).unpinned : []}
             provenance={provenanceQuery.data ?? null}
-            provenanceMissing={Boolean(provenanceQuery.error) || provenanceQuery.data?.items.length === 0}
+            provenanceMissing={!provenanceQuery.error && provenanceQuery.data?.items.length === 0}
+            workspaceReads={{
+              manifest: { loading: manifestQuery.isFetching, error: manifestQuery.error ? errorText(manifestQuery.error) : null, retry: () => void manifestQuery.refetch() },
+              provenance: { loading: provenanceQuery.isFetching, error: provenanceQuery.error ? errorText(provenanceQuery.error) : null, retry: () => void provenanceQuery.refetch() },
+              runs: { loading: runsQuery.isFetching, error: runsQuery.error ? errorText(runsQuery.error) : null, retry: () => void runsQuery.refetch() },
+            }}
             handlerOverride={handlerOverride}
             onHandlerOverrideChange={setHandlerOverride}
             unitProposal={proposal}
