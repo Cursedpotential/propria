@@ -139,7 +139,6 @@ function SourcesScreenMode() {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const workspaceAttempt = useRef(0);
   const workspaceBusy = useRef(false);
-  const ignoreWorkspaceProcessing = useCallback(() => {}, []);
   useEffect(() => {
     const generation = ++workspaceAttempt.current;
     workspaceBusy.current = false;
@@ -838,7 +837,6 @@ function SourcesScreenMode() {
         key={localSource?.requestId ?? "saved-package"}
         landing={localSource ? workspaceLanding : null}
         mode={mode}
-        onSelection={ignoreWorkspaceProcessing}
         contextSearch={searchParams.toString()}
         onContextChange={(search) => { void router.navigate({ href: `/sources${search.startsWith("?") ? search : `?${search}`}` }); }}
       />}
