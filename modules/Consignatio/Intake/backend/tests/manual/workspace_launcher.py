@@ -12,12 +12,15 @@ import os
 import secrets
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path("/var/tmp/propria-pivot-20261028/coexistence")
+RUN_ROOT = ROOT
+RESUME_RUN1 = False
 PRIVATE = Path("/data/probata/secrets/workspace-placement-test-20261028")
 IMAGE = "sha256:fe6c3254ccd1b7fec58993ed1fc0fbd015f3a1bd962675dc3bbf833d8ab70d09"
 NAME = "pivot-workspace-coexistence-689b-r1"
@@ -53,7 +56,7 @@ def start(label, args, env):
 
     Inputs: fixed command/environment. Output: child. Effects: new process and retained log only.
     """
-    log = (ROOT / (label + ".log")).open("xb")
+    log = (RUN_ROOT / (label + ".log")).open("xb")
     logs.append(log)
     child = subprocess.Popen(
         args, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
@@ -81,6 +84,49 @@ def wait_port(port, child, host="127.0.0.1"):
     raise RuntimeError("fixture listener readiness timed out")
 
 
+def verify_retained_fixture(config):
+    """Verify the sealed run-one inputs before resuming its unstarted API journey.
+
+    Inputs: reviewed byte/owner/mode pins for the same eight fixture files and failed receipt.
+    Output: none. Effects: reads only; rejects changed inputs or any prior journey dispatch.
+    Pick only for the assigned mount-failure recovery, never to reseed or repair old state.
+    """
+    receipt_path = ROOT / "launcher-receipt.json"
+    if hashlib.sha256(receipt_path.read_bytes()).hexdigest() != config["retained_receipt_sha256"]:
+        raise RuntimeError("retained failure receipt changed")
+    receipt = json.loads(receipt_path.read_text())
+    if receipt["status"] != "failed" or any(
+        event.get("start") == "journey" for event in receipt["events"]
+    ) or (ROOT / "api-journey-receipt.json").exists():
+        raise RuntimeError("this recovery requires an unstarted API journey")
+    registration = ROOT / "registration.json"
+    members = json.loads(registration.read_text())["members"]
+    if len(members) != 2:
+        raise RuntimeError("retained two-member fixture required")
+    expected = {
+        str(registration), str(PRIVATE / "fixture-placement-token"),
+        str(PRIVATE / "fixture-acquisition-key"),
+        *(str(ROOT / "bff-secrets" / name) for name in ("placement-token", "workspace-token", "b2.json")),
+    }
+    for member in members:
+        digest = member["sha256"]
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise RuntimeError("retained original digest invalid")
+        expected.add(str(ROOT / "uploads/objects/sha256" / digest[:2] / (digest + ".source")))
+    if set(config["retained_fixture"]) != expected or len(expected) != 8:
+        raise RuntimeError("complete retained fixture pins required")
+    for name, pin in config["retained_fixture"].items():
+        path = Path(name)
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or any(parent.is_symlink() for parent in path.parents):
+            raise RuntimeError("retained fixture must contain regular unlinked paths")
+        actual = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "size": info.st_size,
+                  "mode": stat.S_IMODE(info.st_mode), "uid": info.st_uid, "gid": info.st_gid}
+        if actual != pin:
+            raise RuntimeError("retained fixture bytes or ownership changed")
+    events.append({"retained_fixture_verified": len(expected), "seed_reused": True})
+
+
 def run():
     """Verify a reviewed closure then execute only the API journey in the retained fixture.
 
@@ -90,7 +136,7 @@ def run():
     global owned_container
     if sys.platform != "linux" or os.geteuid() != 0:
         raise RuntimeError("assigned Linux fixture host required")
-    config = json.loads((ROOT / "reviewed-launch.json").read_text())
+    config = json.loads((ROOT / ("reviewed-launch-r2.json" if RESUME_RUN1 else "reviewed-launch.json")).read_text())
     # This file is an execution receipt input, not a product authentication/approval flag.
     for raw_path, expected in config["files"].items():
         path = Path(raw_path)
@@ -127,25 +173,28 @@ def run():
         raise RuntimeError("reviewed existing image unavailable")
     if command(["docker", "ps", "-aq", "--filter", f"name=^/{NAME}$"]).stdout.strip():
         raise RuntimeError("retained container name already exists")
-    if (ROOT / "bff.cid").exists():
+    if (RUN_ROOT / "bff.cid").exists():
         raise RuntimeError("retained container receipt already exists")
     addresses = [("100.91.190.107", 18791), ("127.0.0.1", 18765), ("127.0.0.1", 18800)]
     for host, port in addresses:
         with socket.socket() as probe:
             probe.bind((host, port))
     events.append({"preflight": "source/image/name/ports verified", "addresses": addresses})
-    exclusive(PRIVATE / "fixture-placement-token", secrets.token_hex(32).encode())
-    exclusive(PRIVATE / "fixture-acquisition-key", secrets.token_bytes(32))
-    for name in ("uploads", "scratch", "bff-state", "bff-secrets"):
-        (ROOT / name).mkdir(mode=0o700)
-    os.chown(ROOT / "bff-state", 10001, 10001)
-    (ROOT / "bff-secrets").chmod(0o711)
-    for source_file, name in (
-        (PRIVATE / "fixture-placement-token", "placement-token"),
-        (PRIVATE / "workspace-service-token", "workspace-token"),
-        (Path("/data/probata/secrets/casebible-b2.json"), "b2.json"),
-    ):
-        exclusive(ROOT / "bff-secrets" / name, source_file.read_bytes(), uid=10001)
+    if RESUME_RUN1:
+        verify_retained_fixture(config)
+    else:
+        exclusive(PRIVATE / "fixture-placement-token", secrets.token_hex(32).encode())
+        exclusive(PRIVATE / "fixture-acquisition-key", secrets.token_bytes(32))
+        for name in ("uploads", "scratch", "bff-state", "bff-secrets"):
+            (ROOT / name).mkdir(mode=0o700)
+        os.chown(ROOT / "bff-state", 10001, 10001)
+        (ROOT / "bff-secrets").chmod(0o711)
+        for source_file, name in (
+            (PRIVATE / "fixture-placement-token", "placement-token"),
+            (PRIVATE / "workspace-service-token", "workspace-token"),
+            (Path("/data/probata/secrets/casebible-b2.json"), "b2.json"),
+        ):
+            exclusive(ROOT / "bff-secrets" / name, source_file.read_bytes(), uid=10001)
     env = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "HOME": "/root",
@@ -166,7 +215,8 @@ def run():
             "TEMPORAL_NAMESPACE": "default",
         }
     )
-    command([str(binary), "seed"], env=env)
+    if not RESUME_RUN1:
+        command([str(binary), "seed"], env=env)
     go = start("go", [str(binary)], env)
     wait_port(18791, go, "100.91.190.107")
     env.update(
@@ -189,7 +239,7 @@ def run():
     wait_port(18765, python)
     bff_env = {
         "PYTHONDONTWRITEBYTECODE": "1",
-        "STATIC_DIR": "/app/static",
+        "STATIC_DIR": "/fixture-static",
         "LANCEDB_PATH": "/tmp/lancedb",
         "PROFFER_STARTER_URL": "http://100.91.190.107:18791",
         "PROFFER_SERVICE_TOKEN_FILE": "/fixture-secrets/placement-token",
@@ -229,7 +279,7 @@ def run():
         args += ["-e", key + "=" + value]
     for host, target in (
         (api, "/app:ro"),
-        (static, "/app/static:ro"),
+        (static, "/fixture-static:ro"),
         (ROOT / "bff-state", "/tmp"),
         (ROOT / "bff-secrets", "/fixture-secrets:ro"),
     ):
@@ -253,7 +303,7 @@ def run():
         raise RuntimeError("new container creation identity unverified")
     owned_container = {"id": cid, "created": state["Created"], "nonce": owner_nonce}
     events.append({"created_container": cid, "created": state["Created"]})
-    exclusive(ROOT / "bff.cid", cid.encode())
+    exclusive(RUN_ROOT / "bff.cid", cid.encode())
     bff = start("bff", ["docker", "start", "-a", cid], env)
     wait_port(18800, bff)
     driver = start("journey", [PYTHON, str(backend / "tests/manual/workspace_journey.py")], env)
@@ -332,10 +382,17 @@ def finish_owned():
 
 if __name__ == "__main__":
     # Caller must first place this command in the reviewed finite cgroup/slot.
+    if sys.argv[1:] == ["--resume-run1"]:
+        RESUME_RUN1 = True
+        RUN_ROOT = ROOT / "attempt-r2"
+        NAME = "pivot-workspace-coexistence-689b-r2"
+        RUN_ROOT.mkdir(mode=0o700)
+    elif sys.argv[1:]:
+        raise SystemExit("only the explicit --resume-run1 recovery is supported")
     outcome = "failed"
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
-    with (ROOT / "launcher-receipt.json").open("x", encoding="utf-8") as receipt:
+    with (RUN_ROOT / "launcher-receipt.json").open("x", encoding="utf-8") as receipt:
         try:
             run()
             outcome = "passed"
