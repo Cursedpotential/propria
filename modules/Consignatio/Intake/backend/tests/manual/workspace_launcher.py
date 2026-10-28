@@ -1,0 +1,308 @@
+"""Run the reviewed API-only coexistence proof with owned-child shutdown and retained receipts.
+
+Inputs: prebuilt fixture binary, exact source/config manifest and assigned Linux resource slot.
+Outputs: runtime/stop receipt plus per-component logs. Effects: temporary fixture listeners,
+real synthetic API operations and retained private state. Never runs a browser, builds images,
+applies DDL, deletes files, stops another service or changes a production application.
+"""
+
+import hashlib
+import json
+import os
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path("/var/tmp/propria-pivot-20261028/coexistence")
+PRIVATE = Path("/data/probata/secrets/workspace-placement-test-20261028")
+IMAGE = "sha256:fe6c3254ccd1b7fec58993ed1fc0fbd015f3a1bd962675dc3bbf833d8ab70d09"
+NAME = "pivot-workspace-coexistence-689b-r1"
+PYTHON = "/var/tmp/propria-pivot-20261028/venv/bin/python"
+children = []
+logs = []
+events = []
+
+
+def command(args, **kwargs):
+    """Execute one finite preparation/readback command without logging secret arguments or output.
+
+    Inputs: fixed argv. Output: completed result. Effects: the selected bounded command only.
+    """
+    return subprocess.run(args, check=True, capture_output=True, timeout=30, **kwargs)
+
+
+def exclusive(path, data, uid=None):
+    """Create one retained private file without overwriting any prior state.
+
+    Inputs: exact owned path/bytes. Output: none. Effects: exclusive file creation and permissions.
+    """
+    with path.open("xb") as stream:
+        stream.write(data)
+    path.chmod(0o400)
+    if uid is not None:
+        os.chown(path, uid, uid)
+
+
+def start(label, args, env):
+    """Start one owned child group, recording its PID and Linux start time before further work.
+
+    Inputs: fixed command/environment. Output: child. Effects: new process and retained log only.
+    """
+    log = (ROOT / (label + ".log")).open("xb")
+    logs.append(log)
+    child = subprocess.Popen(
+        args, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+    )
+    children.append(child)
+    start_ticks = Path(f"/proc/{child.pid}/stat").read_text().split(")", 1)[1].split()[19]
+    events.append({"start": label, "pid": child.pid, "start_ticks": start_ticks})
+    return child
+
+
+def wait_port(port, child):
+    """Wait at most thirty seconds for an owned loopback listener, failing on child exit.
+
+    Inputs: port and owned child. Output: none. Effects: local TCP connection probes only.
+    """
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if child.poll() is not None:
+            raise RuntimeError("owned component exited before readiness")
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                return
+        except OSError:
+            time.sleep(0.25)
+    raise RuntimeError("fixture listener readiness timed out")
+
+
+def run():
+    """Verify a reviewed closure then execute only the API journey in the retained fixture.
+
+    Inputs: reviewed-launch.json with absolute source/static/binary paths and SHA256 files.
+    Output: successful driver exit. Effects: explicit scoped children and synthetic data only.
+    """
+    if sys.platform != "linux" or os.geteuid() != 0:
+        raise RuntimeError("assigned Linux fixture host required")
+    config = json.loads((ROOT / "reviewed-launch.json").read_text())
+    # This file is an execution receipt input, not a product authentication/approval flag.
+    for raw_path, expected in config["files"].items():
+        path = Path(raw_path)
+        if (
+            not path.is_absolute()
+            or path.is_symlink()
+            or hashlib.sha256(path.read_bytes()).hexdigest() != expected
+        ):
+            raise RuntimeError("reviewed source closure mismatch")
+    source = Path(config["source_root"])
+    backend = source / "modules/Consignatio/Intake/backend"
+    api = source / "modules/Probata/probata/modules/workbench/api"
+    binary = Path(config["go_binary"])
+    static = Path(config["static_root"])
+    if str(binary) not in config["files"] or str(static / "index.html") not in config["files"]:
+        raise RuntimeError("binary and built static closure required")
+    if (
+        command(["docker", "image", "inspect", "--format", "{{.Id}}", IMAGE])
+        .stdout.decode()
+        .strip()
+        != IMAGE
+    ):
+        raise RuntimeError("reviewed existing image unavailable")
+    if command(["docker", "ps", "-aq", "--filter", f"name=^/{NAME}$"]).stdout.strip():
+        raise RuntimeError("retained container name already exists")
+    for port in (18791, 18765, 18800):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", port))
+    events.append({"preflight": "source/image/name/ports verified", "ports": [18791, 18765, 18800]})
+    exclusive(PRIVATE / "fixture-placement-token", secrets.token_hex(32).encode())
+    exclusive(PRIVATE / "fixture-acquisition-key", secrets.token_bytes(32))
+    for name in ("uploads", "scratch", "bff-state", "bff-secrets"):
+        (ROOT / name).mkdir(mode=0o700)
+    os.chown(ROOT / "bff-state", 10001, 10001)
+    (ROOT / "bff-secrets").chmod(0o711)
+    for source_file, name in (
+        (PRIVATE / "fixture-placement-token", "placement-token"),
+        (PRIVATE / "workspace-service-token", "workspace-token"),
+        (Path("/data/probata/secrets/casebible-b2.json"), "b2.json"),
+    ):
+        exclusive(ROOT / "bff-secrets" / name, source_file.read_bytes(), uid=10001)
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": "/root",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "GOMAXPROCS": "2",
+        "GOMEMLIMIT": "512MiB",
+    }
+    env.update(
+        {
+            "SOURCE_PLACEMENT_DATABASE_URL_FILE": str(PRIVATE / "writer-dsn"),
+            "SOURCE_PLACEMENT_BUCKET": "salem-data",
+            "SOURCE_PLACEMENT_PREFIX": "validation/propria-pivot-20261028/SourceCorpus",
+            "SOURCE_OBJECT_DIR": str(ROOT / "uploads"),
+            "SOURCE_PLACEMENT_SCRATCH_ROOT": str(ROOT / "scratch"),
+            "SOURCE_PLACEMENT_MAX_BYTES": "1048576",
+            "OBJECT_STORES_JSON": '{"b2":"/data/probata/secrets/casebible-b2.json"}',
+            "TEMPORAL_ADDRESS": "100.91.190.107:7233",
+            "TEMPORAL_NAMESPACE": "default",
+        }
+    )
+    command([str(binary), "seed"], env=env)
+    go = start("go", [str(binary)], env)
+    wait_port(18791, go)
+    env.update(
+        {
+            "PYTHONPATH": str(backend / "src"),
+            "PROPRIA_WORKSPACE_ENDPOINT": "ws://100.91.190.107:8472/rpc",
+            "PROPRIA_WORKSPACE_NAMESPACE": "intake",
+            "PROPRIA_WORKSPACE_DATABASE": "workspaces_fixture_20261028",
+            "PROPRIA_WORKSPACE_USERNAME": "workspace_fixture",
+            "PROPRIA_WORKSPACE_PASSWORD_FILE": str(PRIVATE / "surreal-password"),
+            "PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE": str(PRIVATE / "workspace-service-token"),
+            "PROPRIA_WORKSPACE_LOCK_DIR": "/var/tmp/propria-pivot-20261028/coexistence-locks",
+            "PROPRIA_WORKSPACE_WORKFLOW_QUEUE": "pivot-surrealfs-proof-20261028-689b-go",
+            "TEMPORAL_TASK_QUEUE": "pivot-surrealfs-proof-20261028-689b-python",
+            "PROFFER_PLACEMENT_URL": "http://127.0.0.1:18791",
+            "PROFFER_PLACEMENT_SERVICE_TOKEN_FILE": str(PRIVATE / "fixture-placement-token"),
+        }
+    )
+    python = start("python", [PYTHON, str(backend / "tests/manual/workspace_coexistence.py")], env)
+    wait_port(18765, python)
+    bff_env = {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "STATIC_DIR": "/app/static",
+        "LANCEDB_PATH": "/tmp/lancedb",
+        "PROFFER_STARTER_URL": "http://127.0.0.1:18791",
+        "PROFFER_SERVICE_TOKEN_FILE": "/fixture-secrets/placement-token",
+        "PROPRIA_WORKSPACE_URL": "http://127.0.0.1:18765",
+        "PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE": "/fixture-secrets/workspace-token",
+        "SOURCE_ROOTS_JSON": '[{"id":"fixture","label":"Retained synthetic sources","url":"b2://salem-data/validation/propria-pivot-20261028/SourceCorpus/"}]',
+        "OBJECT_STORES_JSON": '{"b2":"/fixture-secrets/b2.json"}',
+        "TRUSTED_TAILSCALE_SERVE_PROXY_CIDRS": "127.0.0.1/32",
+        "TAILNET_AUTH_BYPASS_ENABLED": "false",
+        "MACHINE_JWT_AUDIENCE": "propria-workbench-api",
+        "MACHINE_JWT_ALLOWED_GROUPS": "propria-machines",
+        "MACHINE_JWT_ISSUERS": "https://authentik.tilapia-skilift.ts.net/application/o/workbench-api/,https://auth.int.mitechconsult.com/application/o/workbench-api/",
+        "MACHINE_JWT_JWKS_URL": "https://authentik.tilapia-skilift.ts.net/application/o/workbench-api/jwks/",
+    }
+    args = [
+        "docker",
+        "run",
+        "--pull=never",
+        "--name",
+        NAME,
+        "--cidfile",
+        str(ROOT / "bff.cid"),
+        "--network",
+        "host",
+        "--read-only",
+        "--user",
+        "10001:10001",
+        "--memory",
+        "768m",
+        "--cpus",
+        "0.5",
+        "--pids-limit",
+        "64",
+    ]
+    for key, value in bff_env.items():
+        args += ["-e", key + "=" + value]
+    for host, target in (
+        (api, "/app:ro"),
+        (static, "/app/static:ro"),
+        (ROOT / "bff-state", "/tmp"),
+        (ROOT / "bff-secrets", "/fixture-secrets:ro"),
+    ):
+        args += ["-v", f"{host}:{target}"]
+    args += [
+        "--entrypoint",
+        "python",
+        IMAGE,
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "18800",
+        "--no-access-log",
+    ]
+    bff = start("bff", args, env)
+    wait_port(18800, bff)
+    driver = start("journey", [PYTHON, str(backend / "tests/manual/workspace_journey.py")], env)
+    if driver.wait(timeout=660) != 0:
+        raise RuntimeError("journey failed; inspect retained safe receipt")
+
+
+def stop_owned():
+    """Stop only the captured container and child groups, retaining artifacts and proving closure.
+
+    Inputs: this run's CID/PIDs. Output: stop events. Effects: owned termination/wait only.
+    """
+    failed = False
+    try:
+        cidfile = ROOT / "bff.cid"
+        if cidfile.is_file():
+            cid = cidfile.read_text().strip()
+            state = json.loads(command(["docker", "inspect", cid]).stdout)[0]
+            if state["Name"] != "/" + NAME or state["Image"] != IMAGE:
+                raise RuntimeError("owned container identity mismatch; no stop attempted")
+            command(["docker", "stop", "--time", "10", cid])
+            running = json.loads(command(["docker", "inspect", cid]).stdout)[0]["State"]["Running"]
+            events.append({"stop_container": cid, "running": running})
+            failed = running
+    except Exception as error:
+        failed = True
+        events.append({"container_stop_failure": type(error).__name__})
+    for child in reversed(children):
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGTERM)
+            try:
+                child.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait(timeout=5)
+        try:
+            os.killpg(child.pid, 0)
+        except ProcessLookupError:
+            absent = True
+        else:
+            absent = False
+        events.append(
+            {"stop_pid": child.pid, "returncode": child.returncode, "group_absent": absent}
+        )
+        failed = failed or not absent
+    for log in logs:
+        log.close()
+    if failed:
+        raise RuntimeError("owned runtime closure is unverified")
+
+
+def interrupted(signum, frame):
+    """Route assigned-run termination through the same owned shutdown and receipt path."""
+    raise RuntimeError("fixture run interrupted")
+
+
+if __name__ == "__main__":
+    # Caller must first place this command in the reviewed finite cgroup/slot.
+    outcome = "failed"
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGINT, interrupted)
+    with (ROOT / "launcher-receipt.json").open("x", encoding="utf-8") as receipt:
+        try:
+            run()
+            outcome = "passed"
+        except Exception as error:
+            events.append({"failure_type": type(error).__name__})
+        finally:
+            try:
+                stop_owned()
+            except Exception as error:
+                outcome = "failed"
+                events.append({"stop_failure_type": type(error).__name__})
+            json.dump({"status": outcome, "events": events}, receipt, indent=2)
+    print("fixture launcher " + outcome + "; retained receipts available")
+    raise SystemExit(0 if outcome == "passed" else 1)
