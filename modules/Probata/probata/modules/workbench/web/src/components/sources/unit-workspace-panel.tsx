@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import type { PlacementReceipt, PlacementUnit } from "@/lib/placement-client";
@@ -12,7 +12,7 @@ interface WorkspaceMember {
 interface Workspace {
   status: "verified";
   files_verified: number;
-  manifest: { revision: string; pg_manifest_ref: string; missing_member_refs: string[] };
+  manifest: { unit_id: string; revision: string; pg_manifest_ref: string; missing_member_refs: string[] };
   members: WorkspaceMember[];
 }
 
@@ -20,29 +20,46 @@ interface Workspace {
  * Inputs: backend package/receipt and mode. Output: member browser. Effects: explicit
  * API calls and exact original streams. Parent keys this component by exact selection.
  */
-export function UnitWorkspacePanel({ unit, receipt, mode }: {
+export function UnitWorkspacePanel(props: {
+  unit: PlacementUnit; receipt: PlacementReceipt; mode: MatterMode;
+}) {
+  return <WorkspaceSelection key={JSON.stringify([props.unit.unit_id, props.unit.revision, props.receipt.receipt_id, props.mode])} {...props} />;
+}
+
+/** Retain the last verified selection across failed reads of this exact package revision.
+ * Inputs: keyed catalog selection. Output: qualified saved view. Effects: explicit API reads
+ * or preparation; stale in-flight responses are ignored after unmount or a newer attempt.
+ */
+function WorkspaceSelection({ unit, receipt, mode }: {
   unit: PlacementUnit; receipt: PlacementReceipt; mode: MatterMode;
 }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<WorkspaceMember | null>(null);
-  const exactRevision = Number.isSafeInteger(unit.revision) && unit.revision > 0;
+  const attempt = useRef(0);
+  useEffect(() => () => { attempt.current += 1; }, []);
+  const exactRevision = typeof unit.revision === "string" && /^[1-9][0-9]{0,18}$/.test(unit.revision) && BigInt(unit.revision) <= 9223372036854775807n;
   const base = `/api/proffer/workspaces/units/${encodeURIComponent(unit.unit_id)}/revisions/${unit.revision}`;
   const query = new URLSearchParams({ receipt_id: receipt.receipt_id, mode });
 
   async function open(publish: boolean) {
+    const current = ++attempt.current;
     setBusy(true);
     setError("");
-    setWorkspace(null);
-    setSelected(null);
     try {
       if (!exactRevision) throw new Error("Catalog revision precision is unavailable; no request was sent.");
-      setWorkspace(await apiFetch<Workspace>(`${base}?${query}`, { method: publish ? "POST" : "GET" }));
+      const next = await apiFetch<Workspace>(`${base}?${query}`, { method: publish ? "POST" : "GET" });
+      if (next.status !== "verified" || next.manifest?.unit_id !== unit.unit_id || next.manifest.revision !== unit.revision || next.manifest.pg_manifest_ref !== receipt.receipt_id || !Array.isArray(next.members) || !Array.isArray(next.manifest.missing_member_refs) || next.members.some((member) => typeof member.member_id !== "string" || typeof member.native_locator !== "string" || !Array.isArray(member.originals))) {
+        throw new Error("Workspace response did not confirm this exact selection.");
+      }
+      if (current !== attempt.current) return;
+      setWorkspace(next);
+      setSelected((previous) => previous ? next.members.find((member) => member.member_id === previous.member_id) ?? null : null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Workspace unavailable. Retry this revision.");
+      if (current === attempt.current) setError(cause instanceof Error ? cause.message : "Workspace unavailable. Retry this revision.");
     } finally {
-      setBusy(false);
+      if (current === attempt.current) setBusy(false);
     }
   }
 
@@ -65,7 +82,7 @@ export function UnitWorkspacePanel({ unit, receipt, mode }: {
     {busy && <p role="status">Checking package authority and saved source references…</p>}
     {error && <p role="alert" className="my-2 text-destructive">{error}</p>}
     {workspace && <>
-      <p role="status" className="my-2">Verified revision {workspace.manifest.revision} · {workspace.files_verified} saved reference files</p>
+      <p role="status" className="my-2">{busy || error ? "Last verified view; current readback is unconfirmed. " : "Verified "}Revision {workspace.manifest.revision} · {workspace.files_verified} saved reference files</p>
       <ul className="space-y-2">{workspace.members.map((member) => <li key={member.member_id} className="rounded border p-2">
         <span className="break-all">{member.native_locator}</span>
         {member.originals.length === 1 ? <>

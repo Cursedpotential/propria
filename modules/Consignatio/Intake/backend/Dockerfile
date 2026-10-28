@@ -35,6 +35,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY src ./src
 COPY main.py ./main.py
+COPY third_party /usr/share/doc/propria/third_party
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 

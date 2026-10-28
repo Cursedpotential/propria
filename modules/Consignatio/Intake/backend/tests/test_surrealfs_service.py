@@ -4,14 +4,59 @@ import asyncio
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 
 from casebible_index import surrealfs_api
 from casebible_index.projections.surrealfs_runtime import SurrealWorkspaceBinding
 from casebible_index.projections.surrealfs_service import workspace_write_lock
+
+
+@pytest.mark.parametrize(
+    "kind", ["missing", "directory", "short", "large", "utf8", "symlink", "unreadable", "growing"]
+)
+def test_secret_read_fails_closed_without_exposing_file_content(monkeypatch, tmp_path, kind):
+    """Malformed mounts, links, permission errors and growth produce a bounded safe 503."""
+    path = tmp_path / "credential"
+    if kind == "directory":
+        path.mkdir()
+    elif kind != "missing":
+        data = b"s" * 40
+        if kind == "short":
+            data = b"s"
+        elif kind == "large":
+            data = b"s" * 4099
+        elif kind == "utf8":
+            data = b"\xff" * 40
+        path.write_bytes(data)
+    if kind == "symlink":
+        link = tmp_path / "link"
+        link.symlink_to(path)
+        path = link
+    if kind == "unreadable":
+
+        def denied(*args, **kwargs):
+            raise PermissionError("do not expose secret path or content")
+
+        monkeypatch.setattr(surrealfs_api.os, "open", denied)
+    if kind == "growing":
+        original = Path.lstat
+
+        def growing(self, *args, **kwargs):
+            info = original(self, *args, **kwargs)
+            if self == path:
+                self.write_bytes(b"s" * 9000)
+            return info
+
+        monkeypatch.setattr(Path, "lstat", growing)
+    monkeypatch.setenv("FIXTURE_SECRET", str(path))
+    with pytest.raises(HTTPException) as error:
+        surrealfs_api.workspace_secret("FIXTURE_SECRET")
+    assert error.value.status_code == 503
+    assert error.value.detail == "Workspace credentials are unavailable"
 
 
 def test_route_auth_and_dev_fail_before_catalog_or_filesystem(monkeypatch, tmp_path):
@@ -133,6 +178,7 @@ def test_dispatch_joins_same_selection_without_credential_or_source_payload(monk
     monkeypatch.setattr(Client, "connect", connect)
     monkeypatch.setenv("TEMPORAL_ADDRESS", "127.0.0.1:7233")
     monkeypatch.setenv("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "proffer-v1")
+    monkeypatch.setenv("TEMPORAL_TASK_QUEUE", "superindex-fixture")
 
     async def check():
         for _ in range(2):
@@ -148,6 +194,7 @@ def test_dispatch_joins_same_selection_without_credential_or_source_payload(monk
         "revision": "9007199254740993",
         "receipt_id": "receipt",
         "mode": "LIVE",
+        "activity_task_queue": "superindex-fixture",
     }
     assert options["id_conflict_policy"] == WorkflowIDConflictPolicy.USE_EXISTING
     assert options["id_reuse_policy"] == WorkflowIDReusePolicy.ALLOW_DUPLICATE

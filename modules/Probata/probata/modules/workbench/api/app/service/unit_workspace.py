@@ -6,8 +6,9 @@ or source preview. Effects: Superindex/placement reads and allowlisted object HE
 
 import os
 import re
+import stat
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 
@@ -15,6 +16,7 @@ from app.repo.object_store_client import SOURCE_ROOTS
 from app.service.placement import placement_request
 from app.service.source_inspection import SourceInspectionError, preview_source
 from app.types.source_inspection import SourceInspectionRequest
+from app.types.source_roots import in_configured_root
 
 
 def workspace_headers(subject: str) -> dict[str, str]:
@@ -24,14 +26,69 @@ def workspace_headers(subject: str) -> dict[str, str]:
     Choose for the workspace relay; browser-supplied identity headers are never forwarded.
     """
     path = Path(os.environ.get("PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE", ""))
-    if not path.is_absolute() or not path.is_file() or not 32 <= path.stat().st_size <= 4098:
-        raise SourceInspectionError(503, "Workspace service authentication is not configured")
-    token = path.read_text(encoding="utf-8").rstrip("\r\n")
-    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{32,4096}", token):
-        raise SourceInspectionError(503, "Workspace service authentication is invalid")
+    try:
+        info = path.lstat()
+        if not path.is_absolute() or not stat.S_ISREG(info.st_mode) or not 32 <= info.st_size <= 4098:
+            raise ValueError("invalid token file")
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                raise ValueError("token file changed")
+            data = stream.read(4099)
+        if len(data) > 4098:
+            raise ValueError("token file grew")
+        token = data.rstrip(b"\r\n").decode("utf-8")
+        if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{32,4096}", token):
+            raise ValueError("invalid token")
+    except (OSError, ValueError, UnicodeError):
+        raise SourceInspectionError(503, "Workspace service authentication is unavailable") from None
     if not subject or len(subject) > 512 or any(ord(c) < 32 for c in subject):
         raise SourceInspectionError(401, "Authenticated workspace subject is unavailable")
     return {"Authorization": "Bearer " + token, "X-Propria-Subject": subject}
+
+
+async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: str, *, mode: str) -> None:
+    """Apply the existing operator application's configured source roots before workspace access.
+
+    Inputs: exact catalog selection after middleware authentication. Output: none on success.
+    Effects: two authoritative placement reads. This is source-root authorization, not an
+    actor-home ACL or evidence admission; use before both read and preparation dispatch.
+    """
+    unit = await placement_request("GET", f"/units/{unit_id}", mode=mode)
+    receipt = await placement_request("GET", f"/receipts/{receipt_id}", mode=mode)
+    members = receipt.get("members")
+    if (
+        unit.get("unit_id") != unit_id
+        or unit.get("identity_verified") is not True
+        or type(unit.get("revision")) is not int
+        or str(unit["revision"]) != revision
+        or receipt.get("receipt_id") != receipt_id
+        or receipt.get("unit_id") != unit_id
+        or receipt.get("member_revision") != unit.get("member_revision")
+        or receipt.get("content_version") != unit.get("content_version")
+        or receipt.get("home") != unit.get("final_home")
+        or not isinstance(members, list)
+        or not members
+        or members != unit.get("final_members")
+    ):
+        raise SourceInspectionError(409, "Catalog no longer confirms the selected workspace")
+    for member in members:
+        if not isinstance(member, dict) or member.get("verified") is not True:
+            raise SourceInspectionError(409, "Catalog source verification is unavailable")
+        location = member.get("location", {}) if isinstance(member, dict) else {}
+        key = location.get("key")
+        version = location.get("version_id")
+        if (
+            not isinstance(key, str)
+            or not isinstance(version, str)
+            or not version
+            or not in_configured_root(
+                f"{location.get('provider')}://{location.get('bucket')}/{quote(key, safe='/')}?"
+                + urlencode({"versionId": version})
+            )
+        ):
+            raise SourceInspectionError(403, "Workspace source is outside the configured source roots")
 
 
 async def workspace_request(
@@ -71,6 +128,7 @@ async def workspace_request(
     ):
         raise SourceInspectionError(503, "Workspace service origin is not configured")
     headers = workspace_headers(subject)
+    await authorize_workspace_source(unit_id, revision, receipt_id, mode=mode)
     try:
         async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
             response = await client.request(
@@ -81,9 +139,7 @@ async def workspace_request(
             )
         data = response.json()
     except (httpx.HTTPError, ValueError):
-        raise SourceInspectionError(
-            503, "Workspace unavailable; preserve selection and retry"
-        ) from None
+        raise SourceInspectionError(503, "Workspace unavailable; preserve selection and retry") from None
     if response.status_code != 200:
         raise SourceInspectionError(
             response.status_code if 400 <= response.status_code < 600 else 502,

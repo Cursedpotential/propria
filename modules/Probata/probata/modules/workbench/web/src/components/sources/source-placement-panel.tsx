@@ -265,7 +265,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       const saved = await placementCall<PlacementUnit>("/units", "POST", {
         unit_id: id, unit_slug: id, identity_ref: `acquisition:${landing.receipt.acquisition_id}`,
         identity_provenance: { kind: "new-upload", acquisition_id: landing.receipt.acquisition_id, acquisition_ref: landing.receipt.acquisition_ref, validation_ref: landing.receipt.validation_ref },
-        content_version: contentVersion, member_revision: 1, revision: 1, boundary, category,
+        content_version: contentVersion, member_revision: "1", revision: "1", boundary, category,
         package_format: format, decision_ref: decision, members,
       });
       if (generation !== requestGeneration.current) return;

@@ -17,11 +17,12 @@ const WorkspaceActivityName = "superindex_prepare_unit_workspace_activity"
 // Inputs: authenticated subject and exact catalog references. Output: Activity request.
 // Effects: none; choose for explicit workspace prepare/retry, never context admission.
 type WorkspaceRequest struct {
-	Subject   string `json:"subject"`
-	UnitID    string `json:"unit_id"`
-	Revision  string `json:"revision"`
-	ReceiptID string `json:"receipt_id"`
-	Mode      string `json:"mode"`
+	Subject           string `json:"subject"`
+	UnitID            string `json:"unit_id"`
+	Revision          string `json:"revision"`
+	ReceiptID         string `json:"receipt_id"`
+	Mode              string `json:"mode"`
+	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
 }
 
 // WorkspaceResult records a verified pointer projection, never original-byte or evidence acceptance.
@@ -46,8 +47,15 @@ func PrepareUnitWorkspaceWorkflow(ctx workflow.Context, request WorkspaceRequest
 		request.Subject == "" || len(request.Subject) > 512 || request.Mode != "LIVE" {
 		return result, temporal.NewNonRetryableApplicationError("invalid exact workspace selection", "WorkspaceSelection", nil)
 	}
+	queue := request.ActivityTaskQueue
+	if queue == "" {
+		queue = TaskQueue
+	}
+	if !regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`).MatchString(queue) {
+		return result, temporal.NewNonRetryableApplicationError("invalid workspace Activity queue", "WorkspaceSelection", nil)
+	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue: TaskQueue, StartToCloseTimeout: 60 * time.Second,
+		TaskQueue: queue, StartToCloseTimeout: 60 * time.Second,
 		ScheduleToCloseTimeout: 3 * time.Minute,
 		RetryPolicy:            &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 10 * time.Second, MaximumAttempts: 3},
 	})

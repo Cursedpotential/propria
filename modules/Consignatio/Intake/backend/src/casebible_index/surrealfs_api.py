@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import json
 import os
+import stat
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -49,6 +50,7 @@ async def dispatch_workspace(subject: str, unit_id: str, revision: str, receipt_
         "revision": revision,
         "receipt_id": receipt_id,
         "mode": "LIVE",
+        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
     }
     key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
     client = await asyncio.wait_for(
@@ -75,12 +77,33 @@ def workspace_secret(variable: str) -> str:
     Choose for workspace-only credentials; never accept a filename from a request.
     """
     path = Path(os.environ.get(variable, ""))
-    if not path.is_absolute() or not path.is_file() or not 32 <= path.stat().st_size <= 4098:
-        raise HTTPException(503, "Workspace credentials are not configured")
-    value = path.read_text(encoding="utf-8").rstrip("\r\n")
-    if not 32 <= len(value) <= 4096 or any(c.isspace() for c in value):
-        raise HTTPException(503, "Workspace credentials are invalid")
-    return value
+    try:
+        info = path.lstat()
+        if (
+            not path.is_absolute()
+            or not stat.S_ISREG(info.st_mode)
+            or not 32 <= info.st_size <= 4098
+        ):
+            raise ValueError("invalid secret file")
+        fd = os.open(
+            path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        )
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (
+                info.st_dev,
+                info.st_ino,
+            ):
+                raise ValueError("secret file changed")
+            data = stream.read(4099)
+        if len(data) > 4098:
+            raise ValueError("secret file grew")
+        value = data.rstrip(b"\r\n").decode("utf-8")
+        if not 32 <= len(value) <= 4096 or any(c.isspace() or ord(c) < 32 for c in value):
+            raise ValueError("invalid secret")
+        return value
+    except (OSError, ValueError, UnicodeError):
+        raise HTTPException(503, "Workspace credentials are unavailable") from None
 
 
 def actor_binding(authorization: str, subject: str) -> SurrealWorkspaceBinding:

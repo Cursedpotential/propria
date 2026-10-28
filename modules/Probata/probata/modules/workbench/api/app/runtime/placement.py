@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from app.service.placement import placement_request
 from app.service.proffer_errors import ProfferError
 from app.types.matter_mode import MatterMode
+from app.types.placement_revisions import placement_browser_record
 from app.types.placement import AdmissionRequest, PlanRequest, RegisterUnit, UnitEdit
 
 router = APIRouter(prefix="/placement", tags=["placement"])
@@ -22,7 +23,10 @@ async def _relay(method: str, path: str, body=None, mode: MatterMode = "LIVE"):
     if mode == "DEV" and method in {"POST", "PATCH"}:
         raise HTTPException(409, "Development writes require an isolated data workspace; no canonical placement write was dispatched")
     try:
-        return await placement_request(method, path, body.model_dump(mode="json", exclude_none=True) if body else None, mode=mode)
+        record = await placement_request(method, path, body.model_dump(mode="json", exclude_none=True) if body else None, mode=mode)
+        return placement_browser_record(path, record)
+    except ValueError:
+        raise HTTPException(502, "Placement response contains an invalid revision") from None
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.payload or error.detail) from None
 
