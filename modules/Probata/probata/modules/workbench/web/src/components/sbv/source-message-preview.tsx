@@ -11,12 +11,22 @@ import { getSourceMessagePreview, type PreviewSelection } from "@/lib/source-mes
  * extraction, indexing, case admission or attachment downloads. Pick before Process.
  */
 export function SourceMessagePreview({ selection }: { selection: PreviewSelection }) {
+  return <SourceMessagePages key={JSON.stringify([selection.root_id, selection.source_ref, selection.key,
+    selection.etag, selection.byte_length, selection.provider_version_id ?? null])} selection={selection} />;
+}
+
+/** Keep page history within one selected file version and release it on version changes.
+ * Input: original-file metadata. Output: message pages with previous/next and retry controls.
+ * Effects: existing preview requests only; use inside the version-keyed reader.
+ */
+function SourceMessagePages({ selection }: { selection: PreviewSelection }) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [pageIndex, setPageIndex] = useState(0);
   const [firstPage, setFirstPage] = useState(1);
   const cursor = cursors[pageIndex] ?? null;
   const query = useQuery({
-    queryKey: ["source-message-preview", selection.source_ref, selection.etag, cursor],
+    queryKey: ["source-message-preview", selection.root_id, selection.source_ref, selection.key,
+      selection.etag, selection.byte_length, selection.provider_version_id ?? null, cursor],
     queryFn: ({ signal }) => getSourceMessagePreview(selection, cursor, signal),
     gcTime: 0, retry: false, staleTime: Infinity,
   });
