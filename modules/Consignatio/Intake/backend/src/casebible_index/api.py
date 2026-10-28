@@ -13,6 +13,7 @@ from .chunk_search import (
     search_chunks,
 )
 from .config import Settings
+from .context.api import router as context_router
 from .filesystem_search import (
     FilesystemSearchError,
     FilesystemSearchRequest,
@@ -119,6 +120,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         description="Review-only semantic search over derived Parquet artifacts.",
     )
     api.include_router(placement_router)
+    api.include_router(context_router)
 
     @api.get("/health")
     def health() -> dict[str, object]:

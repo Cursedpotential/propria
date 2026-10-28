@@ -1,0 +1,131 @@
+"""Actual normalized-context routes inside the existing Intake application."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+from secrets import compare_digest
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+
+from ..shared_placement import _service_headers
+from .models import ContextBatch
+from .runtime import connect_context_store
+from .store import ContextConflict, ContextStore, ContextStoreError
+
+
+async def require_context_service(request: Request) -> None:
+    """Check the existing placement service credential without returning it to clients."""
+    headers = _service_headers(os.getenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", ""))
+    actual = request.headers.get("Authorization", "")
+    if not compare_digest(actual.encode(), headers["Authorization"].encode()):
+        raise HTTPException(401, "Context service authentication required")
+
+
+router = APIRouter(
+    prefix="/context", tags=["context"], dependencies=[Depends(require_context_service)]
+)
+
+
+async def context_store(request: Request) -> AsyncIterator[ContextStore]:
+    """Use an injected dedicated store or the real configured server, never invented local state."""
+    try:
+        existing = getattr(request.app.state, "context_store", None)
+        if existing is not None:
+            if not isinstance(existing, ContextStore):
+                raise HTTPException(503, "Invalid context store binding")
+            yield existing
+        else:
+            async with connect_context_store() as repository:
+                yield repository
+    except (HTTPException, RequestValidationError):
+        raise
+    except Exception as exc:
+        raise HTTPException(503, "Context database unavailable") from exc
+
+
+Store = Annotated[ContextStore, Depends(context_store)]
+
+
+def _store_error(exc: ContextStoreError) -> HTTPException:
+    """Distinguish real conflicts from outages without exposing query or credential details."""
+    if isinstance(exc, ContextConflict):
+        return HTTPException(
+            409, "Stored context identity has different content; use a new generation"
+        )
+    return HTTPException(503, "Context database operation failed")
+
+
+@router.post("/batches")
+async def ingest_context_batch(batch: ContextBatch, request: Request, store: Store) -> dict:
+    """Persist one parsed batch; this does not claim whole-import completion or promote evidence."""
+    header_mode = request.headers.get("X-Propria-Operating-Mode")
+    query_mode = request.query_params.get("mode")
+    if header_mode and query_mode and header_mode != query_mode:
+        raise HTTPException(409, "Operating modes disagree")
+    mode = header_mode or query_mode or "LIVE"
+    if mode not in {"LIVE", "DEV"}:
+        raise HTTPException(422, "Operating mode must be LIVE or DEV")
+    if mode == "DEV":
+        raise HTTPException(409, "Development writes require an explicitly isolated workspace")
+    try:
+        return await store.ingest_batch(batch)
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+
+
+@router.get("/source")
+async def read_context_source(
+    store: Store, matter_id: str, occurrence_id: str, version_id: str
+) -> dict:
+    """Read exact source metadata for one matter/occurrence/version."""
+    try:
+        source = await store.get_source(matter_id, occurrence_id, version_id)
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+    if source is None:
+        raise HTTPException(404, "Context source not found")
+    return source.model_dump(mode="json")
+
+
+@router.get("/generation")
+async def read_context_generation(
+    store: Store, matter_id: str, occurrence_id: str, version_id: str, generation_id: str
+) -> dict:
+    """Read a pinned parser generation without substituting a guessed latest version."""
+    try:
+        generation = await store.get_generation(matter_id, occurrence_id, version_id, generation_id)
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+    if generation is None:
+        raise HTTPException(404, "Context generation not found")
+    return generation.model_dump(mode="json")
+
+
+@router.get("/records")
+async def read_context_records(
+    store: Store,
+    matter_id: str,
+    occurrence_id: str,
+    version_id: str,
+    generation_id: str,
+    after_ordinal: Annotated[int, Query(ge=-1)] = -1,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> dict:
+    """Page actual normalized records in source order within an exact generation."""
+    try:
+        generation = await store.get_generation(matter_id, occurrence_id, version_id, generation_id)
+        if generation is None:
+            raise HTTPException(404, "Context generation not found")
+        return await store.list_records(
+            matter_id,
+            occurrence_id,
+            version_id,
+            generation_id,
+            after_ordinal=after_ordinal,
+            limit=limit,
+        )
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
