@@ -105,6 +105,17 @@ def run():
     api = source / "modules/Probata/probata/modules/workbench/api"
     binary = Path(config["go_binary"])
     static = Path(config["static_root"])
+    required = {str(binary)}
+    for tree in (source, static):
+        if not tree.is_absolute() or not tree.is_dir() or tree.is_symlink():
+            raise RuntimeError("reviewed source/static directory required")
+        for path in tree.rglob("*"):
+            if path.is_symlink():
+                raise RuntimeError("source/static closure contains a symbolic link")
+            if path.is_file():
+                required.add(str(path))
+    if set(config["files"]) != required:
+        raise RuntimeError("reviewed manifest must cover every source/static file and binary")
     if str(binary) not in config["files"] or str(static / "index.html") not in config["files"]:
         raise RuntimeError("binary and built static closure required")
     if (
