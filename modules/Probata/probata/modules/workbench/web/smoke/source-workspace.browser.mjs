@@ -14,7 +14,7 @@ import { extname, join, resolve, sep } from 'node:path';
 
 const CHROME = '/opt/google/chrome/chrome';
 const PRIVATE_ROOT = '/home/kasm-user/.private/wb-u02-h06-20261028';
-const COMMAND_MS = 10_000, RUN_MS = 420_000, CLOSE_MS = 3_000;
+const COMMAND_MS = 10_000, RUN_MS = 420_000, CLOSE_MS = 3_000, ABSENCE_MS = 6_000;
 if (process.platform !== 'linux') throw Error('H06 requires a separately authorized Linux runner; never run on Windows');
 const dist = await realpath(resolve('dist'));
 await mkdir(PRIVATE_ROOT, { recursive: true, mode: 0o700 });
@@ -35,6 +35,7 @@ const requests = [], results = [], blocked = [], browserErrors = [], limitations
 const states = { inspection: false, provenance: false, runs: false, manifest: false };
 const originalFailures = new Set();
 const focusDiagnostics = [];
+const browserInternalRequests = [];
 let failureScreenshot = null, failureScreenshotBytes = null;
 let browser, rootIdentity, server, session, origin, stopping = false, nextId = 1, buffer = Buffer.alloc(0);
 let currentVersion = 'v1', navigation = 0, runError = null, cleanup = null, timer;
@@ -81,6 +82,7 @@ function verifyOwnedBinding() {
 
 /** Close/wait only the returned child, then prove exact-profile and observed descendant absence.
  * Inputs: closure-bound child/profile identity. Output: cleanup evidence. Effects: TERM/KILL to that child only.
+ * Poll exact observed identities/profile for at most ABSENCE_MS after closure; census results never grant signal authority.
  * Pattern adapted from parent's browser-lifecycle-activity-v3; audit writes occur after this function.
  */
 async function stopOwnedBrowser() {
@@ -119,12 +121,35 @@ async function stopOwnedBrowser() {
   await signalOwned('SIGTERM');
   let forced = false;
   if (browser.pid && !ended()) { forced = true; await signalOwned('SIGKILL'); }
-  let after = [], censusOK = true;
-  try { after = await bounded(census(), 4000, 'post-close census'); } catch (error) { censusOK = false; observations.push(String(error)); }
-  const remaining = after.filter(row => row.argv.includes(`--user-data-dir=${profile}`)
-    || observed.some(saved => saved.pid === row.pid && saved.start === row.start)).map(({ pid, start }) => ({ pid, start }));
+  const pollStarted = Date.now(), absencePolls = [];
+  const tracked = new Map(observed.map(row => [`${row.pid}:${row.start}`, row]));
+  let remaining = [...observed], censusOK = false;
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const budget = ABSENCE_MS - (Date.now() - pollStarted);
+    if (budget <= 0) break;
+    try {
+      const after = await bounded(census(), Math.min(4000, budget), 'post-close census');
+      // Retain any exact-profile identity first seen after root exit, even if it later drops that argument.
+      for (const row of after) if (row.argv.includes(`--user-data-dir=${profile}`)) {
+        tracked.set(`${row.pid}:${row.start}`, { pid: row.pid, start: row.start });
+      }
+      remaining = after.filter(row => tracked.has(`${row.pid}:${row.start}`)).map(({ pid, start }) => ({ pid, start }));
+      censusOK = true;
+      absencePolls.push({ elapsedMs: Date.now() - pollStarted, remaining });
+    } catch (error) {
+      censusOK = false; observations.push(String(error));
+      absencePolls.push({ elapsedMs: Date.now() - pollStarted, error: String(error) });
+      break;
+    }
+    if (remaining.length === 0) break;
+    const delay = Math.min(250, ABSENCE_MS - (Date.now() - pollStarted));
+    if (delay <= 0) break;
+    await pause(delay);
+  }
   return { ownedChildOnly: true, pid: browser.pid ?? null, spawned: Boolean(browser.pid), closed: !browser.pid || ended(), forced,
-    profile, profileRetained: true, observed, remaining, observations, absenceProven: censusOK && observations.length === 0 && remaining.length === 0 && (!browser.pid || ended()) };
+    profile, profileRetained: true, observed, tracked: [...tracked.values()], remaining, observations, absencePolls,
+    absenceDeadlineMs: ABSENCE_MS, absenceElapsedMs: Date.now() - pollStarted,
+    absenceProven: censusOK && observations.length === 0 && remaining.length === 0 && (!browser.pid || ended()) };
 }
 
 /** Produce a valid, synthetic one-page PDF with byte-correct xref offsets. */
@@ -269,6 +294,15 @@ function configureTarget(id) {
   return configuredTargets.get(id);
 }
 
+/** Recognize read-only Chrome-bundled CSS/JS required by the native PDF viewer.
+ * Input: intercepted CDP request. Output: allowlist decision. Effects: none.
+ * Use only for browser-internal resources; this cannot authorize HTTP, other Chrome pages or writes.
+ */
+function isBrowserInternalResource(request) {
+  return request.method === 'GET'
+    && /^chrome:\/\/resources\/[A-Za-z0-9_./-]+\.(?:css|js)$/.test(request.url);
+}
+
 /** Handle protocol responses and guarded subtargets without performing any product substitution. */
 function receive(chunk) {
   buffer = Buffer.concat([buffer, chunk]);
@@ -281,8 +315,12 @@ function receive(chunk) {
     try { event = JSON.parse(raw); } catch (error) { rejectPending(error); continue; }
     if (event.method === 'Fetch.requestPaused') {
       const url = event.params.request.url;
-      const permitted = url.startsWith(origin + '/') || /^(data:|blob:|about:|chrome-extension:)/.test(url);
-      if (!permitted) blocked.push({ reason: 'external-request', url });
+      const internal = url.startsWith('chrome:');
+      const internalAllowed = internal && browserInternalRequests.length < 5000 && isBrowserInternalResource(event.params.request);
+      if (internal && browserInternalRequests.length < 5000) browserInternalRequests.push({ ...event.params,
+        sessionId: event.sessionId, classification: 'browser-internal-resource', allowed: internalAllowed });
+      const permitted = internalAllowed || url.startsWith(origin + '/') || /^(data:|blob:|about:|chrome-extension:)/.test(url);
+      if (!permitted) blocked.push({ reason: internal ? 'browser-internal-not-allowlisted-or-evidence-bound' : 'external-request', url });
       void command(permitted ? 'Fetch.continueRequest' : 'Fetch.failRequest', { requestId: event.params.requestId,
         ...(permitted ? {} : { errorReason: 'BlockedByClient' }) }, event.sessionId).catch(rejectPending);
     } else if (event.method === 'Target.attachedToTarget') {
@@ -606,7 +644,8 @@ async function journey() {
     results.push({ case: 'independent-query-recovery', width, decode404: 'unavailable, not successful empty' });
     // Reselecting the same row clears restored pin; v2 is another provider version of identical bytes/ETag.
     await activate(button('Expand Source Package / Original'));
-    await evaluate(`window.h06OldReader=${modal}.querySelector('pre');window.h06OldPin=${workspace}.dataset.sourceWorkspacePin`);
+    // Keep DOM references in-page; setup must not return a node through CDP returnByValue.
+    await evaluate(`(()=>{window.h06OldReader=${modal}.querySelector('pre');window.h06OldPin=${workspace}.dataset.sourceWorkspacePin;})()`);
     await activate(button('Back to workspace', modal));
     currentVersion = 'v2';
     await activate(button('Use accessible file list'));
@@ -615,12 +654,12 @@ async function journey() {
     await wait(`${workspace}.dataset.sourceWorkspacePin.includes('v2')`);
     assert.equal(await evaluate('window.h06OldReader.isConnected'), false);
     assert.equal(await evaluate(`${workspace}.dataset.sourceWorkspacePin === window.h06OldPin`), false);
-    assert.equal(await evaluate(modal), null);
+    assert.equal(await evaluate(`Boolean(${modal})`), false);
     const retained = await evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(navKey)}))`);
     assert.equal(retained.providerVersion, 'v2');
     assert.equal(retained.checkedSources[0].providerVersion, 'v1', 'A checked older version must not follow a new inspection');
     const image = originals.find(item => item.fixtureKind === 'image');
-    await evaluate(`window.h06PreviousWorkspace=${workspace}`);
+    await evaluate(`void (window.h06PreviousWorkspace=${workspace})`);
     await activate(`[...document.querySelectorAll('ul[aria-label="Source files"] li')].find(e=>e.textContent.includes(${JSON.stringify(image.source_ref)})).querySelector('button')`);
     await wait(`${workspace}.dataset.sourceWorkspacePin.includes(${JSON.stringify(image.source_ref)})`);
     assert.equal(await evaluate('window.h06PreviousWorkspace.isConnected'), false);
@@ -680,7 +719,7 @@ finally {
     } catch (error) { failureScreenshot.persistenceError = String(error); }
   }
   const report = { status: runError ? 'FAIL' : 'PASS_BOUNDED_SYNTHETIC', runError, cancellationReason: stopReason, proof, profile, rootIdentity, inputProof,
-    limits: { commandMs: COMMAND_MS, runMs: RUN_MS, closeMs: CLOSE_MS }, results, requests, blocked, limitations, cleanup, browserErrors, focusDiagnostics, failureScreenshot,
+    limits: { commandMs: COMMAND_MS, runMs: RUN_MS, closeMs: CLOSE_MS, absenceMs: ABSENCE_MS }, results, requests, blocked, browserInternalRequests, limitations, cleanup, browserErrors, focusDiagnostics, failureScreenshot,
     fixtures: [...formats].map(([kind, value]) => ({ kind, path: join(proof, `synthetic-original-${kind}.${value.extension}`), bytes: value.bytes.length, sha256: sha(value.bytes) })) };
   await bounded(writeFile(join(proof, 'result.json'), JSON.stringify(report, null, 2)), 5000, 'result persistence');
   await bounded(writeFile(join(proof, 'cleanup.json'), JSON.stringify(cleanup, null, 2)), 5000, 'cleanup persistence');
