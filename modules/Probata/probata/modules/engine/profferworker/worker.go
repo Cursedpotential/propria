@@ -528,12 +528,9 @@ func Run(ctx context.Context, cfg Config) error {
 	// Inputs: explicit sync environment and configured validator; outputs: optional Activity group.
 	// Effects: bounded configuration reads; no scheduling, source writes or live worker changes.
 	// Byline: Codex · GPT-6.1 · 2026-10-05.
-	toolkitSync, err := configureToolkitSync(ctx, toolkitValidation)
+	toolkitSync, err := configureToolkitSyncForQueue(ctx, cfg.TemporalTaskQueue, toolkitValidation)
 	if err != nil {
 		return err
-	}
-	if toolkitSync != nil && cfg.TemporalTaskQueue != librarysync.TaskQueue {
-		return errors.New("proffer worker: toolkit sync requires proffer-v1 task queue")
 	}
 	// Reuse the configured analysis sink for genuinely approved native AI candidates.
 	// Inputs: existing DB and graph group. Output: optional Activity group.

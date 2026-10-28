@@ -20,6 +20,23 @@ func configureToolkitSync(ctx context.Context, validation *activities.ToolkitLib
 	return configureToolkitSyncWithFactory(ctx, os.Getenv(librarysync.EnvBackendURL), validation, librarysync.NewServiceFromEnv)
 }
 
+// configureToolkitSyncForQueue excludes legacy toolkit sync from desktop-only workers.
+// Inputs: task queue and existing validator; outputs: the optional legacy sync group.
+// Effects: none for desktop workers; on other queues, reads existing sync configuration.
+func configureToolkitSyncForQueue(ctx context.Context, taskQueue string, validation *activities.ToolkitLibraryValidationActivities) (*activities.ToolkitLibrarySyncActivities, error) {
+	if taskQueue == "proffer-desktop-v1" {
+		return nil, nil
+	}
+	group, err := configureToolkitSync(ctx, validation)
+	if err != nil {
+		return nil, err
+	}
+	if group != nil && taskQueue != librarysync.TaskQueue {
+		return nil, errors.New("proffer worker: toolkit sync requires proffer-v1 task queue")
+	}
+	return group, nil
+}
+
 // configureToolkitSyncWithFactory checks explicit opt-in and dependency admission before invoking the sync constructor.
 // Inputs: context, optional HTTPS origin, configured validator and injected factory; outputs: optional group or sanitized startup error.
 // Effects: constructor only when admitted; canceled/configuration failures cannot silently fall back or expose credentials.

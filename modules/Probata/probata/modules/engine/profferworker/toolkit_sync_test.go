@@ -137,6 +137,27 @@ func TestToolkitSyncProductionOptInRejectsMissingMount(t *testing.T) {
 	}
 }
 
+// TestToolkitSyncDesktopQueueIgnoresInheritedLegacyConfiguration ensures the
+// desktop-only worker can start with the host's legacy library-sync opt-in
+// without registering sync on its separate queue. The old queue still admits it.
+// Inputs: synthetic opt-in environment; outputs: nil/error checks; effects: none.
+func TestToolkitSyncDesktopQueueIgnoresInheritedLegacyConfiguration(t *testing.T) {
+	t.Setenv(librarysync.EnvBackendURL, "https://synthetic-familycourt.example")
+	t.Setenv(librarysync.EnvTokenFile, "unavailable-token-file")
+	group, err := configureToolkitSyncForQueue(context.Background(), "proffer-desktop-v1", nil)
+	if err != nil || group != nil {
+		t.Fatalf("desktop queue must omit legacy sync without constructing it: %v", err)
+	}
+	group, err = configureToolkitSyncForQueue(context.Background(), librarysync.TaskQueue, nil)
+	if err == nil || group != nil {
+		t.Fatal("legacy queue must still validate explicitly enabled sync")
+	}
+	group, err = configureToolkitSyncForQueue(context.Background(), "unexpected-queue", nil)
+	if err == nil || group != nil {
+		t.Fatal("unrecognized queue must not silently admit explicitly enabled sync")
+	}
+}
+
 // TestToolkitSyncRegistryAddsExactlyTwoWorkflowsAndSixteenActivities preserves all validator/catalog registration siblings.
 // Inputs: baseline and configured Activity groups. Outputs: exact registry delta/uniqueness assertions. Effects: in-memory registrars only.
 // Choose instead of a live worker/Temporal deployment to prove optional registration.
