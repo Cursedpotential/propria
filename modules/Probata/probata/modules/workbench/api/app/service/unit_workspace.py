@@ -48,10 +48,10 @@ def workspace_headers(subject: str) -> dict[str, str]:
     return {"Authorization": "Bearer " + token, "X-Propria-Subject": subject}
 
 
-async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: str, *, mode: str) -> None:
+async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: str, *, mode: str) -> tuple[dict, dict]:
     """Apply the existing operator application's configured source roots before workspace access.
 
-    Inputs: exact catalog selection after middleware authentication. Output: none on success.
+    Inputs: exact catalog selection after middleware authentication. Output: verified unit and receipt.
     Effects: two authoritative placement reads. This is source-root authorization, not an
     actor-home ACL or evidence admission; use before both read and preparation dispatch.
     """
@@ -89,6 +89,7 @@ async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: st
             )
         ):
             raise SourceInspectionError(403, "Workspace source is outside the configured source roots")
+    return unit, receipt
 
 
 async def workspace_request(

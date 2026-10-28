@@ -13,7 +13,9 @@ from app.runtime.source_inspection import source_content_endpoint
 from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import SourceInspectionError
 from app.service.unit_workspace import workspace_original, workspace_request
+from app.service.workspace_selection import resolve_workspace_selection
 from app.types.matter_mode import MatterMode
+from app.types.workspace_selection import WorkspaceSelectionRequest
 
 router = APIRouter(prefix="/workspaces", tags=["unit-workspaces"])
 
@@ -24,6 +26,24 @@ def _subject(request: Request) -> str:
     if not isinstance(subject, str) or not subject:
         raise HTTPException(401, "Authenticated workspace subject is unavailable")
     return subject
+
+
+@router.post("/selection")
+async def selection_endpoint(
+    request: Request,
+    body: WorkspaceSelectionRequest,
+    mode: Annotated[MatterMode, Query()] = "LIVE",
+):
+    """Resolve selected source pins to existing package candidates under normal authentication.
+
+    Inputs: source metadata and optional explicit choice. Outputs: exact workspace selection.
+    Effects: provider/catalog reads only; POST carries structured pins and performs no mutation.
+    """
+    _subject(request)
+    try:
+        return await resolve_workspace_selection(body, mode=mode)
+    except (SourceInspectionError, ProfferError) as error:
+        raise HTTPException(error.status_code, error.detail) from None
 
 
 @router.api_route("/units/{unit_id}/revisions/{revision}", methods=["GET", "POST"])
