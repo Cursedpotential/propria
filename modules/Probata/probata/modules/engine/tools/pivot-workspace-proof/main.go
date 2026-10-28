@@ -101,7 +101,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:18791")
+	listener, err := net.Listen("tcp", "100.91.190.107:18791")
 	if err != nil {
 		return errors.New("fixture port unavailable")
 	}
@@ -113,7 +113,7 @@ func run() error {
 	server := &http.Server{Handler: h.Routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second}
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
-	fmt.Println("fixture placement API ready on 127.0.0.1:18791; private queue active")
+	fmt.Println("fixture placement API ready on 100.91.190.107:18791; private queue active")
 	select {
 	case err = <-result:
 	case <-ctx.Done():

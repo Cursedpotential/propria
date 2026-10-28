@@ -25,6 +25,7 @@ PYTHON = "/var/tmp/propria-pivot-20261028/venv/bin/python"
 children = []
 logs = []
 events = []
+owned_container = None
 
 
 def command(args, **kwargs):
@@ -63,7 +64,7 @@ def start(label, args, env):
     return child
 
 
-def wait_port(port, child):
+def wait_port(port, child, host="127.0.0.1"):
     """Wait at most thirty seconds for an owned loopback listener, failing on child exit.
 
     Inputs: port and owned child. Output: none. Effects: local TCP connection probes only.
@@ -73,7 +74,7 @@ def wait_port(port, child):
         if child.poll() is not None:
             raise RuntimeError("owned component exited before readiness")
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=1):
+            with socket.create_connection((host, port), timeout=1):
                 return
         except OSError:
             time.sleep(0.25)
@@ -86,6 +87,7 @@ def run():
     Inputs: reviewed-launch.json with absolute source/static/binary paths and SHA256 files.
     Output: successful driver exit. Effects: explicit scoped children and synthetic data only.
     """
+    global owned_container
     if sys.platform != "linux" or os.geteuid() != 0:
         raise RuntimeError("assigned Linux fixture host required")
     config = json.loads((ROOT / "reviewed-launch.json").read_text())
@@ -114,10 +116,13 @@ def run():
         raise RuntimeError("reviewed existing image unavailable")
     if command(["docker", "ps", "-aq", "--filter", f"name=^/{NAME}$"]).stdout.strip():
         raise RuntimeError("retained container name already exists")
-    for port in (18791, 18765, 18800):
+    if (ROOT / "bff.cid").exists():
+        raise RuntimeError("retained container receipt already exists")
+    addresses = [("100.91.190.107", 18791), ("127.0.0.1", 18765), ("127.0.0.1", 18800)]
+    for host, port in addresses:
         with socket.socket() as probe:
-            probe.bind(("127.0.0.1", port))
-    events.append({"preflight": "source/image/name/ports verified", "ports": [18791, 18765, 18800]})
+            probe.bind((host, port))
+    events.append({"preflight": "source/image/name/ports verified", "addresses": addresses})
     exclusive(PRIVATE / "fixture-placement-token", secrets.token_hex(32).encode())
     exclusive(PRIVATE / "fixture-acquisition-key", secrets.token_bytes(32))
     for name in ("uploads", "scratch", "bff-state", "bff-secrets"):
@@ -152,7 +157,7 @@ def run():
     )
     command([str(binary), "seed"], env=env)
     go = start("go", [str(binary)], env)
-    wait_port(18791, go)
+    wait_port(18791, go, "100.91.190.107")
     env.update(
         {
             "PYTHONPATH": str(backend / "src"),
@@ -165,7 +170,7 @@ def run():
             "PROPRIA_WORKSPACE_LOCK_DIR": "/var/tmp/propria-pivot-20261028/coexistence-locks",
             "PROPRIA_WORKSPACE_WORKFLOW_QUEUE": "pivot-surrealfs-proof-20261028-689b-go",
             "TEMPORAL_TASK_QUEUE": "pivot-surrealfs-proof-20261028-689b-python",
-            "PROFFER_PLACEMENT_URL": "http://127.0.0.1:18791",
+            "PROFFER_PLACEMENT_URL": "http://100.91.190.107:18791",
             "PROFFER_PLACEMENT_SERVICE_TOKEN_FILE": str(PRIVATE / "fixture-placement-token"),
         }
     )
@@ -175,7 +180,7 @@ def run():
         "PYTHONDONTWRITEBYTECODE": "1",
         "STATIC_DIR": "/app/static",
         "LANCEDB_PATH": "/tmp/lancedb",
-        "PROFFER_STARTER_URL": "http://127.0.0.1:18791",
+        "PROFFER_STARTER_URL": "http://100.91.190.107:18791",
         "PROFFER_SERVICE_TOKEN_FILE": "/fixture-secrets/placement-token",
         "PROPRIA_WORKSPACE_URL": "http://127.0.0.1:18765",
         "PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE": "/fixture-secrets/workspace-token",
@@ -188,14 +193,15 @@ def run():
         "MACHINE_JWT_ISSUERS": "https://authentik.tilapia-skilift.ts.net/application/o/workbench-api/,https://auth.int.mitechconsult.com/application/o/workbench-api/",
         "MACHINE_JWT_JWKS_URL": "https://authentik.tilapia-skilift.ts.net/application/o/workbench-api/jwks/",
     }
+    owner_nonce = secrets.token_hex(16)
     args = [
         "docker",
-        "run",
+        "create",
         "--pull=never",
         "--name",
         NAME,
-        "--cidfile",
-        str(ROOT / "bff.cid"),
+        "--label",
+        "propria.fixture.owner=" + owner_nonce,
         "--network",
         "host",
         "--read-only",
@@ -230,7 +236,19 @@ def run():
         "18800",
         "--no-access-log",
     ]
-    bff = start("bff", args, env)
+    # Only the exact successful create response grants stop authority to this invocation.
+    # A retained cidfile is output, never input to cleanup ownership.
+    cid = command(args, env=env).stdout.decode().strip()
+    state = json.loads(command(["docker", "inspect", cid]).stdout)[0]
+    if (
+        state["Image"] != IMAGE
+        or state["Config"]["Labels"].get("propria.fixture.owner") != owner_nonce
+    ):
+        raise RuntimeError("new container creation identity unverified")
+    owned_container = {"id": cid, "created": state["Created"], "nonce": owner_nonce}
+    events.append({"created_container": cid, "created": state["Created"]})
+    exclusive(ROOT / "bff.cid", cid.encode())
+    bff = start("bff", ["docker", "start", "-a", cid], env)
     wait_port(18800, bff)
     driver = start("journey", [PYTHON, str(backend / "tests/manual/workspace_journey.py")], env)
     if driver.wait(timeout=660) != 0:
@@ -244,11 +262,16 @@ def stop_owned():
     """
     failed = False
     try:
-        cidfile = ROOT / "bff.cid"
-        if cidfile.is_file():
-            cid = cidfile.read_text().strip()
+        if owned_container is not None:
+            cid = owned_container["id"]
             state = json.loads(command(["docker", "inspect", cid]).stdout)[0]
-            if state["Name"] != "/" + NAME or state["Image"] != IMAGE:
+            if (
+                state["Name"] != "/" + NAME
+                or state["Image"] != IMAGE
+                or state["Created"] != owned_container["created"]
+                or state["Config"]["Labels"].get("propria.fixture.owner")
+                != owned_container["nonce"]
+            ):
                 raise RuntimeError("owned container identity mismatch; no stop attempted")
             command(["docker", "stop", "--time", "10", cid])
             running = json.loads(command(["docker", "inspect", cid]).stdout)[0]["State"]["Running"]
@@ -258,23 +281,27 @@ def stop_owned():
         failed = True
         events.append({"container_stop_failure": type(error).__name__})
     for child in reversed(children):
-        if child.poll() is None:
-            os.killpg(child.pid, signal.SIGTERM)
-            try:
-                child.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                os.killpg(child.pid, signal.SIGKILL)
-                child.wait(timeout=5)
         try:
-            os.killpg(child.pid, 0)
-        except ProcessLookupError:
-            absent = True
-        else:
-            absent = False
-        events.append(
-            {"stop_pid": child.pid, "returncode": child.returncode, "group_absent": absent}
-        )
-        failed = failed or not absent
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                try:
+                    child.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    os.killpg(child.pid, signal.SIGKILL)
+                    child.wait(timeout=5)
+            try:
+                os.killpg(child.pid, 0)
+            except ProcessLookupError:
+                absent = True
+            else:
+                absent = False
+            events.append(
+                {"stop_pid": child.pid, "returncode": child.returncode, "group_absent": absent}
+            )
+            failed = failed or not absent
+        except Exception as error:
+            failed = True
+            events.append({"stop_pid": child.pid, "failure_type": type(error).__name__})
     for log in logs:
         log.close()
     if failed:
@@ -284,6 +311,17 @@ def stop_owned():
 def interrupted(signum, frame):
     """Route assigned-run termination through the same owned shutdown and receipt path."""
     raise RuntimeError("fixture run interrupted")
+
+
+def finish_owned():
+    """Defer repeated termination signals while closing every independently owned child.
+
+    Inputs: this invocation's captured ownership. Output: closure or explicit error.
+    Effects: temporary signal deferral and bounded owned cleanup, never retained-CID adoption.
+    """
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    stop_owned()
 
 
 if __name__ == "__main__":
@@ -299,7 +337,7 @@ if __name__ == "__main__":
             events.append({"failure_type": type(error).__name__})
         finally:
             try:
-                stop_owned()
+                finish_owned()
             except Exception as error:
                 outcome = "failed"
                 events.append({"stop_failure_type": type(error).__name__})

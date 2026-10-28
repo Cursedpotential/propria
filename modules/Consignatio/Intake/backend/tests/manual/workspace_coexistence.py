@@ -29,7 +29,7 @@ EXPECTED = {
     "TEMPORAL_TASK_QUEUE": "pivot-surrealfs-proof-20261028-689b-python",
     "TEMPORAL_ADDRESS": "100.91.190.107:7233",
     "TEMPORAL_NAMESPACE": "default",
-    "PROFFER_PLACEMENT_URL": "http://127.0.0.1:18791",
+    "PROFFER_PLACEMENT_URL": "http://100.91.190.107:18791",
     "PROFFER_PLACEMENT_SERVICE_TOKEN_FILE": PREFIX + "fixture-placement-token",
 }
 

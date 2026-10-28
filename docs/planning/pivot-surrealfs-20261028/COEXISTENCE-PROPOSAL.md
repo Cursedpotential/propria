@@ -94,11 +94,17 @@ Temporal existing namespace `default` at100.91.190.107:7233; Go queue
 from server configuration, never browser input. No pollers on shared proffer-v1
 or superindex queues. Workflow execution deadlines are four minutes.
 
-Candidate listeners on ovh-files only: Go127.0.0.1:18791,
+Candidate listeners on ovh-files only: Go100.91.190.107:18791,
 Python127.0.0.1:18765, actual BFF/static127.0.0.1:18800. Read-only socket inventory
 found all three absent on28October; repeat immediately before a run. Refuse occupied
 ports, reused container/systemd names, existing outcome files, unexpected source
 hashes, changed fixture DB principal or any conflicting parent-assigned job.
+
+The Go listener and both placement clients use the exact assigned tailnet address,
+because the unchanged `servicepeer.FromEnvironment` policy admits tailnet direct
+peers and rejects loopback. No peer-policy override, fake peer or widened CIDR is
+used. Bind collision/readiness checks use that same address; the earlier loopback
+Go proposal at1217544da is superseded and was never run.
 
 One finite owned transient cgroup should cap the full run at3GiB, CPU200%,
 TasksMax256 and20minutes. Go/ Python self-expire at15minutes; driver deadline10minutes.
@@ -113,6 +119,15 @@ verify absence. Never kill by process name, stop shared services, delete profile
 remove containers. Go/Python gracefully close owned listeners/pollers; Temporal runs
 remain durable until their own bounded timeout/completion. Preserve unfinished states
 for the same-operation recovery test. No host restart/power action.
+
+The launcher now captures container ownership only from this invocation's successful
+Docker create response, exact creation timestamp and unique owner label. Its retained
+cidfile is output only. Rejected preflight cannot adopt or stop an older container.
+Each child cleanup is independent; repeated TERM/INT is deferred during bounded
+finally cleanup. Four Linux unit checks passed against command/signal doubles,
+covering retained-CID refusal, changed creation identity, sibling cleanup after one
+signal failure, and repeated signal deferral. These checks started no container,
+listener, worker or workflow and are not a live stop receipt.
 
 The launcher and browser driver are still pending source review. No launch is implied
 by this document or by successful compilation of the two command entrypoints.
