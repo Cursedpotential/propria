@@ -216,3 +216,22 @@ The actual browser journey, production application release, extraction of comple
 AI branches and created works, investigation/legal adoption, and broad data
 migration remain separate work. The live SurrealDB upgrade is complete; this API
 proof does not substitute for those remaining outcomes or authorize a cutover.
+
+## Browser image prerequisite — 16:34 UTC
+
+One assigned no-network probe completed in 5.416 seconds using the existing exact
+devbox image `sha256:0c2aa34d674197af334af48d7eb4bdb6d051b3a986cbef711d8eee8037ddc21b`.
+The image itself contains the reviewed Node 22.23.3 and Chrome 154.0.8037.97 binary
+bytes. All resolved dynamic libraries were hashed; none were missing. This checks
+image contents independently of the existing devbox's writable container layer.
+
+The probe ran as UID/GID 1000 with no network, a read-only root, 512 MiB memory,
+0.5 CPU and 128 PIDs. Its exact retained container
+`97afd472323e6deff6f3ba2cae144322fe25c1bfbef1c6addf1f05ede9a964e1`
+was independently confirmed exited with code zero. No browser, application request,
+installation or image pull occurred. Actual Chrome sandbox/mount compatibility
+and browser acceptance remain pending the separate real browser composition.
+
+Host receipt: `/var/tmp/propria-browser-image-probe-20261028-r1/result.json`.
+The locally retrieved 27,391-byte receipt matched SHA-256
+`97f918e0c05fb2b59c24e8c4df44bc2c78b6378b514bbcd737ce1f22e0adc83a`.
