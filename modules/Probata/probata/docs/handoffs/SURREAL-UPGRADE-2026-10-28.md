@@ -89,3 +89,27 @@ registration. The running placement endpoint returned route-level 404; the
 real PG-to-workspace-to-original browser journey remains pending that reviewed
 release. No original case package, evidence promotion or production app cutover
 is claimed here.
+
+## Subsequent real PostgreSQL prerequisite, 28 October
+
+Read-only production inventory confirmed that Case Bible had no placement API
+schema, tables or writer role. A separate retained database was therefore created
+on the existing PostgreSQL 18 service using `platform_dba` / `platform_migrator`:
+`probata_placement_test_20261011_01a12983`. The fixture has a restricted login,
+the required non-login writer role, and the test's exact guard. No canonical
+Case Bible schema or data was changed.
+
+The implementation owner ran the existing `TestSourcePlacementDisposable` with
+the actual migration: PASS in 0.39 seconds. Independent readback confirmed 12
+placement tables, 11 functions, 6 units, 3 operations, 2 receipts, and zero direct
+table privileges for `source_placement_writer`. All synthetic rows are retained.
+SQL source SHA-256:
+`032f832a2aa3efb09823e414da973c7a97cf0fc9a7996100ec7cb68150745bc5`.
+
+A custom-format `pg_dump` (72,327 bytes) was read through `pg_restore --list`,
+uploaded to B2 and independently downloaded for hashing:
+`b2:salem-data/db_backups/postgresql/propria-pivot/20261028-retained-placement-test/placement.dump`.
+SHA-256: `b477c789629cc81de70defe4c6f50469e0484a8e6a6386c50732868ccfe144d0`.
+This verifies the archive readback, not a full dump restoration. The original
+test database remains available. The production placement API, Go registration,
+application deployment and full browser journey remain separate pending gates.
