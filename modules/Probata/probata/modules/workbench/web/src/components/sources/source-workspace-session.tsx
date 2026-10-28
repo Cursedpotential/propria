@@ -36,6 +36,36 @@ export function restoreWorkspacePosition(position: Position | null) {
   }
 }
 
+/** Wrap native traversal at a retained dialog boundary without intercepting reader keyboard events.
+ * Inputs: open dialog and destination edge. Output: none. Effects: focus only, without scrolling.
+ * Use from internal focus guards; native traversal still owns media/iframe internals and shortcuts.
+ */
+function focusWorkspaceEdge(modal: HTMLDialogElement | null, edge: "first" | "last") {
+  if (!modal?.open || !modal.matches(":modal")) return;
+  const candidates = [...modal.querySelectorAll<HTMLElement>("*")].filter(element => {
+    if (element.hasAttribute("data-workspace-focus-guard") || element.closest("[hidden], [inert]")
+      || element.matches(":disabled, input[type='hidden']") || !element.getClientRects().length) return false;
+    if (element.checkVisibility && !element.checkVisibility({ checkVisibilityCSS: true })) return false;
+    const style = getComputedStyle(element);
+    if (style.visibility === "hidden" || style.visibility === "collapse") return false;
+    // Explicit negative tabindex remains an opt-out. Chromium also tabs to overflowing PREs
+    // with no tabindex attribute, whose tabIndex property is still -1 (H06 run2 receipt).
+    if (element.hasAttribute("tabindex")) return element.tabIndex >= 0;
+    if (element.tabIndex >= 0 || element.matches("audio[controls], video[controls]")) return true;
+    return ((style.overflowY === "auto" || style.overflowY === "scroll") && element.scrollHeight > element.clientHeight)
+      || ((style.overflowX === "auto" || style.overflowX === "scroll") && element.scrollWidth > element.clientWidth);
+  });
+  // A scroll container with focusable descendants is not an extra reader stop. Keep leaf
+  // scrollers such as PRE; do not replace native controls with their scrollable ancestors.
+  const stops = candidates.filter(element => element.tabIndex >= 0 || element.matches("audio[controls], video[controls]")
+    || !candidates.some(other => other !== element && element.contains(other)));
+  if (edge === "last") stops.reverse();
+  for (const element of stops) {
+    element.focus({ preventScroll: true });
+    if (modal.ownerDocument.activeElement === element) return;
+  }
+}
+
 /** Render compact cards and their continuously mounted full panels for one source version.
  * Inputs: real summaries and existing panels. Output: cards with native modal expansion.
  * Effects: local visibility, focus and scroll only. The host keys this session by source/version.
@@ -99,6 +129,11 @@ function WorkspaceCard({ panel, expanded, onExpand, onReturn }: {
       className="dark fixed inset-0 m-auto h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[1440px] overflow-hidden rounded-xl border border-slate-700 bg-slate-950 p-0 text-slate-100 shadow-2xl backdrop:bg-black/70"
       onCancel={event => { event.preventDefault(); onReturn(); }}
       onClose={() => { if (dialog.current && !dialog.current.open && expanded) onReturn(); }}>
+      {/* Internal guards catch native Tab exits, including scroll PRE and iframe/media boundaries.
+          They never intercept keyboard events or replace the mounted reader subtree. */}
+      <span tabIndex={0} data-workspace-focus-guard="start"
+        className="pointer-events-none fixed h-px w-px opacity-0 outline-none"
+        onFocus={() => focusWorkspaceEdge(dialog.current, "last")} />
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex flex-wrap items-center gap-2 border-b border-slate-700 p-3">
           <Button ref={returnButton} variant="outline" size="sm" onClick={onReturn}><ArrowLeft aria-hidden="true" className="h-4 w-4" />Back to workspace</Button>
@@ -110,6 +145,9 @@ function WorkspaceCard({ panel, expanded, onExpand, onReturn }: {
           {panel.content}
         </div>
       </div>
+      <span tabIndex={0} data-workspace-focus-guard="end"
+        className="pointer-events-none fixed h-px w-px opacity-0 outline-none"
+        onFocus={() => focusWorkspaceEdge(dialog.current, "first")} />
     </dialog>
   </section>;
 }

@@ -432,10 +432,16 @@ async function cycle(id, title, readerSelector, width) {
   assert.equal(await evaluate(`${modal}.contains(document.activeElement)`), true);
   const count = await evaluate(`[...${modal}.querySelectorAll('button,a[href],select,input,textarea,iframe,[tabindex="0"]')].filter(e=>e.getClientRects().length&&!e.disabled).length`);
   assert.ok(count > 0 && count < 60);
+  const textReaderVisited = { forward: false, reverse: false };
   for (const modifiers of [0, 8]) for (let i = 0; i < count + 2; i++) {
     await key('Tab', 'Tab', 9, modifiers, `Tab containment ${id}/${width}/${modifiers}/${i}`);
     assert.equal(await evaluate(`${modal}.contains(document.activeElement)`), true, `Tab containment ${id}/${width}/${modifiers}/${i}`);
+    assert.equal(await evaluate(`document.activeElement.hasAttribute('data-workspace-focus-guard')`), false, 'Boundary guards must not strand focus');
+    if (readerSelector === 'pre' && await evaluate(`document.activeElement === ${modal}.querySelector('pre')`)) {
+      textReaderVisited[modifiers ? 'reverse' : 'forward'] = true;
+    }
   }
+  if (readerSelector === 'pre') assert.deepEqual(textReaderVisited, { forward: true, reverse: true }, 'Both native traversal directions must reach the actual scrollable text reader');
   assert.equal(await evaluate(`(()=>{${trigger}.focus({preventScroll:true});return ${modal}.contains(document.activeElement)})()`), true, 'Native modality prevents background focus');
   const dimensions = await evaluate(`(()=>{const d=${modal};const r=d.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,overflow:d.scrollWidth-d.clientWidth}})()`);
   assert.ok(dimensions.left >= -1 && dimensions.right <= dimensions.width + 1 && dimensions.overflow <= 2, JSON.stringify(dimensions));
