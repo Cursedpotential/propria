@@ -44,6 +44,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Neural chunker needs torch: the CPU wheel, not the 2 GB CUDA one. These installs come AFTER `uv sync`, which would
 # remove them as extraneous. The model is baked in so a cold container never depends on huggingface.co.
 COPY --from=probata_server context_chunks /app/server/context_chunks
+# Reuse lossless native decoders without a second runtime or source-tree fork.
+COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
+COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
 RUN touch /app/server/__init__.py \
     && uv pip install --python /app/.venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch \
     && uv pip install --python /app/.venv/bin/python "chonkie[neural]==1.7.0"

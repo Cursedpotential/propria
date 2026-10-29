@@ -14,6 +14,7 @@ dependencies = [
     # convert TIMESTAMPTZ columns (source_created_at etc.) via fetchone/fetchall.
     "fastapi>=0.116.0",
     "httpx>=0.28.0",
+    "jsonschema>=4.0,<5",  # retained native-export decoder validation
     "numpy>=2.0.0",
     "pillow>=11.0.0",  # image stage: decode, thumbnail, synthetic bench (Claude Code · Sonnet 5.5 · 2026-10-03)
     "pillow-heif==1.8.1",  # HEIC/HEIF Pillow decoder for the image lane

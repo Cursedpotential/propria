@@ -4,15 +4,21 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
 from secrets import compare_digest
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 from ..shared_placement import _service_headers
+from .imports import ImportInvalid, NativeImport, import_source
 from .models import ContextBatch
 from .runtime import connect_context_store
+from .sources import PinnedSourceReader, SourceReadError
 from .store import ContextConflict, ContextStore, ContextStoreError
 
 
@@ -61,15 +67,7 @@ def _store_error(exc: ContextStoreError) -> HTTPException:
 @router.post("/batches")
 async def ingest_context_batch(batch: ContextBatch, request: Request, store: Store) -> dict:
     """Persist one parsed batch; this does not claim whole-import completion or promote evidence."""
-    header_mode = request.headers.get("X-Propria-Operating-Mode")
-    query_mode = request.query_params.get("mode")
-    if header_mode and query_mode and header_mode != query_mode:
-        raise HTTPException(409, "Operating modes disagree")
-    mode = header_mode or query_mode or "LIVE"
-    if mode not in {"LIVE", "DEV"}:
-        raise HTTPException(422, "Operating mode must be LIVE or DEV")
-    if mode == "DEV":
-        raise HTTPException(409, "Development writes require an explicitly isolated workspace")
+    require_live_context(request)
     try:
         return await store.ingest_batch(batch)
     except ContextStoreError as exc:
@@ -129,3 +127,89 @@ async def read_context_records(
         )
     except ContextStoreError as exc:
         raise _store_error(exc) from exc
+
+
+def require_live_context(request: Request) -> None:
+    """Apply the existing operating-mode contract before any import or source fetch."""
+    header_mode = request.headers.get("X-Propria-Operating-Mode")
+    query_mode = request.query_params.get("mode")
+    if header_mode and query_mode and header_mode != query_mode:
+        raise HTTPException(409, "Operating modes disagree")
+    mode = header_mode or query_mode or "LIVE"
+    if mode not in {"LIVE", "DEV"}:
+        raise HTTPException(422, "Operating mode must be LIVE or DEV")
+    if mode == "DEV":
+        raise HTTPException(409, "Development writes require an explicitly isolated workspace")
+
+
+async def context_source_reader(request: Request) -> AsyncIterator[PinnedSourceReader]:
+    """Bind the existing configured source store; injection is only an explicit app binding."""
+    reader = getattr(request.app.state, "context_source_reader", None)
+    if reader is not None:
+        if not isinstance(reader, PinnedSourceReader):
+            raise HTTPException(503, "Invalid original-source reader binding")
+        yield reader
+        return
+    async with httpx.AsyncClient(timeout=60) as client:
+        yield PinnedSourceReader.configured(client)
+
+
+Reader = Annotated[PinnedSourceReader, Depends(context_source_reader)]
+
+
+@router.post("/imports")
+async def import_native_context(
+    payload: NativeImport, request: Request, store: Store, reader: Reader
+) -> dict:
+    """Import a retained original through a real parser into the new context database."""
+    require_live_context(request)
+    try:
+        return await import_source(payload, store, reader)
+    except SourceReadError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    except ImportInvalid as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+    except ImportError as exc:
+        raise HTTPException(503, "The retained native decoder is unavailable") from exc
+
+
+@router.get("/original")
+async def open_context_original(
+    store: Store, reader: Reader, matter_id: str, occurrence_id: str, version_id: str
+) -> StreamingResponse:
+    """Stream the exact original attached to the retained occurrence, without copying it."""
+    try:
+        source = await store.get_source(matter_id, occurrence_id, version_id)
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+    if source is None:
+        raise HTTPException(404, "Context source not found")
+    stack = AsyncExitStack()
+    try:
+        response = await stack.enter_async_context(reader.open(source))
+    except SourceReadError as exc:
+        await stack.aclose()
+        raise HTTPException(exc.status, str(exc)) from exc
+
+    async def chunks():
+        """Yield provider bytes and close the connection on completion or disconnect."""
+        try:
+            async for chunk in response.aiter_raw():
+                yield chunk
+        finally:
+            await stack.aclose()
+
+    headers = {
+        key: response.headers[key]
+        for key in ("content-length", "etag", "x-amz-version-id")
+        if key in response.headers
+    }
+    headers["Content-Disposition"] = "attachment"
+    return StreamingResponse(
+        chunks(),
+        media_type="application/octet-stream",
+        headers=headers,
+        background=BackgroundTask(stack.aclose),
+    )

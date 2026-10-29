@@ -109,6 +109,31 @@ class ContextStore:
             raise ContextStoreError(message)
         return [s.get("result") for s in statements]
 
+    async def register_source(self, source: SourceVersion) -> str:
+        """Retain an original reference before parsing, without accepting facts or copying bytes.
+
+        Inputs: existing occurrence/version metadata. Output: stable source key.
+        Effects: one idempotent reference write; no generation, parser or approval gate.
+        """
+        key = source_key(source.matter_id, source.occurrence_id, source.version_id)
+        payload = source.model_dump(mode="json")
+        await self._query(
+            """
+            BEGIN TRANSACTION;
+            LET $old = (SELECT * FROM ONLY $record);
+            IF $old != NONE AND $old.digest != $document.digest {
+                THROW 'context_source_conflict';
+            };
+            IF $old = NONE { CREATE $record CONTENT $document; };
+            COMMIT TRANSACTION;
+            """,
+            {
+                "record": RecordID("context_source", key),
+                "document": {"digest": _digest(payload), "payload": payload},
+            },
+        )
+        return key
+
     async def ingest_batch(self, batch: ContextBatch) -> dict[str, Any]:
         """Atomically retain a batch, allowing exact retries but never overwriting old content.
 
