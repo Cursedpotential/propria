@@ -107,7 +107,13 @@ const desktopTree = desktopRoute.addChildren([
   applicationRoute("unknown-numbers", () => import("@/app/unknown-numbers/page")),
 ]);
 
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree]);
+// The unified Unit Workspace is the portal entry; existing tools retain their routes.
+const unitWorkspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "workspace",
+  component: lazyRouteComponent(() => import("@/app/unit-workspace/page")),
+});
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute]);
 
 export const router = createRouter({
   routeTree,
