@@ -221,6 +221,11 @@
         siteMonitor: http://100.72.169.40:9074/api/health
 
 - Operations:
+    - LiteLLM:
+        href: https://litellm.tilapia-skilift.ts.net/ui/
+        description: Model gateway console · Tailscale access required
+        icon: mdi-boom-gate
+        siteMonitor: http://100.72.169.40:4110/health/liveliness
     - Project progress:
         href: https://progress.int.mitechconsult.com/
         description: Lanes in flight, done and upcoming, catalog and migration reports
