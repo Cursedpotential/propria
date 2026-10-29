@@ -177,7 +177,12 @@ async def import_native_context(
 
 @router.get("/original")
 async def open_context_original(
-    store: Store, reader: Reader, matter_id: str, occurrence_id: str, version_id: str
+    request: Request,
+    store: Store,
+    reader: Reader,
+    matter_id: str,
+    occurrence_id: str,
+    version_id: str,
 ) -> StreamingResponse:
     """Stream the exact original attached to the retained occurrence, without copying it."""
     try:
@@ -187,11 +192,13 @@ async def open_context_original(
     if source is None:
         raise HTTPException(404, "Context source not found")
     stack = AsyncExitStack()
+    range_values = request.headers.getlist("range")
+    byte_range = range_values[0] if len(range_values) == 1 else ",".join(range_values) or None
     try:
-        response = await stack.enter_async_context(reader.open(source))
+        response = await stack.enter_async_context(reader.open(source, byte_range=byte_range))
     except SourceReadError as exc:
         await stack.aclose()
-        raise HTTPException(exc.status, str(exc)) from exc
+        raise HTTPException(exc.status, str(exc), headers=exc.headers) from exc
 
     async def chunks():
         """Yield provider bytes and close the connection on completion or disconnect."""
@@ -206,10 +213,14 @@ async def open_context_original(
         for key in ("content-length", "etag", "x-amz-version-id")
         if key in response.headers
     }
+    headers["Accept-Ranges"] = "bytes"
+    if response.status_code == 206:
+        headers["Content-Range"] = response.headers["content-range"]
     headers["Content-Disposition"] = "attachment"
     return StreamingResponse(
         chunks(),
         media_type="application/octet-stream",
         headers=headers,
+        status_code=response.status_code,
         background=BackgroundTask(stack.aclose),
     )
