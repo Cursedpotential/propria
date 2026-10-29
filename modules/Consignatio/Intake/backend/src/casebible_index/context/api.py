@@ -88,6 +88,26 @@ async def read_context_source(
     return source.model_dump(mode="json")
 
 
+@router.get("/sources")
+async def list_context_sources(
+    store: Store,
+    matter_id: str,
+    after_key: Annotated[str | None, Query(max_length=4096)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> dict:
+    """List retained source versions for a matter with deterministic bounded pagination.
+
+    Scoped strictly to the given matter_id. Returns source versions with their exact
+    occurrence/version locators and a cursor for the next page.
+    """
+    try:
+        return await store.list_sources(matter_id, after_key=after_key, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(422, "Invalid source cursor") from exc
+    except ContextStoreError as exc:
+        raise _store_error(exc) from exc
+
+
 @router.get("/generation")
 async def read_context_generation(
     store: Store, matter_id: str, occurrence_id: str, version_id: str, generation_id: str

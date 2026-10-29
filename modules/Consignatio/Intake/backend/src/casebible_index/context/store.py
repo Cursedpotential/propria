@@ -115,8 +115,8 @@ class ContextStore:
         Inputs: existing occurrence/version metadata. Output: stable source key.
         Effects: one idempotent reference write; no generation, parser or approval gate.
         """
-        key = source_key(source.matter_id, source.occurrence_id, source.version_id)
         payload = source.model_dump(mode="json")
+        key = source_key(source.matter_id, source.occurrence_id, source.version_id)
         await self._query(
             """
             BEGIN TRANSACTION;
@@ -193,6 +193,88 @@ class ContextStore:
             },
         )
         return SourceVersion.model_validate(results[0]) if results[0] is not None else None
+
+    async def list_sources(
+        self,
+        matter_id: str,
+        *,
+        after_key: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """List retained source versions for a matter with deterministic bounded pagination.
+
+        Inputs: exact matter scope, optional cursor key and page size. Outputs: source
+        versions with their exact occurrence/version locators and next cursor or None.
+        Effects: one database read scoped to matter_id; no cross-matter leakage.
+
+        Cursor format: a JSON array of occurrence, version and source key for pagination
+        aligned with ORDER BY payload.occurrence_id, payload.version_id, id.
+        """
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise ValueError("Page size must be an integer from 1 to 200")
+        if after_key is not None and not isinstance(after_key, str):
+            raise ValueError("Cursor must be a string key or None")
+
+        after_occurrence = after_version = after_id = None
+        if after_key is not None:
+            try:
+                parts = json.loads(after_key)
+                if not isinstance(parts, list) or len(parts) != 3:
+                    raise ValueError
+                if not all(isinstance(value, str) and value for value in parts):
+                    raise ValueError
+                after_occurrence, after_version, after_id = parts
+                if len(after_id) != 64 or any(c not in "0123456789abcdef" for c in after_id):
+                    raise ValueError
+            except (ValueError, TypeError) as exc:
+                raise ValueError("Invalid source cursor") from exc
+
+        # Build WHERE clause for cursor-based pagination aligned with ORDER BY
+        where_clause = "payload.matter_id = $matter"
+        params: dict[str, Any] = {"matter": matter_id, "limit": limit + 1}
+
+        if after_occurrence is not None:
+            # Compare the occurrence/version/key tuple in the same order as the page.
+            where_clause += """ AND (
+                payload.occurrence_id > $after_occ
+                OR (payload.occurrence_id = $after_occ AND payload.version_id > $after_ver)
+                OR (payload.occurrence_id = $after_occ
+                    AND payload.version_id = $after_ver AND id > $after_id)
+            )"""
+            params["after_occ"] = after_occurrence
+            params["after_ver"] = after_version
+            params["after_id"] = RecordID("context_source", after_id)
+
+        results = await self._query(
+            f"""
+            SELECT id, payload, payload.occurrence_id, payload.version_id FROM context_source
+            WHERE {where_clause}
+            ORDER BY payload.occurrence_id, payload.version_id, id
+            LIMIT $limit;
+        """,
+            params,
+        )
+        rows = results[0]
+        items = []
+        for row in rows[:limit]:
+            source = SourceVersion.model_validate(row["payload"])
+            items.append(
+                {
+                    "source_key": source_key(
+                        source.matter_id, source.occurrence_id, source.version_id
+                    ),
+                    "source": source.model_dump(mode="json"),
+                }
+            )
+        next_after_key = None
+        if len(rows) > limit:
+            # Resume after the last returned row, never after the extra lookahead row.
+            last = items[-1]
+            next_after_key = json.dumps(
+                [last["source"]["occurrence_id"], last["source"]["version_id"], last["source_key"]],
+                separators=(",", ":"),
+            )
+        return {"items": items, "next_after_key": next_after_key}
 
     async def get_generation(
         self, matter_id: str, occurrence_id: str, version_id: str, generation_id: str
