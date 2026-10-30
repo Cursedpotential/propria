@@ -30,8 +30,8 @@ const idPath = (id: string) => `/${encodeURIComponent(id)}`;
  * Inputs: relative route, method/body/signal. Output: parsed response. Effects: one HTTP call.
  * Pick for dataset operations; never follows a legacy source-catalog fallback.
  */
-async function request<T>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const response = await fetch(`${base}${path}`, { method: options.method || "GET", credentials: "same-origin", signal: options.signal, headers: options.body === undefined ? undefined : { "Content-Type": "application/json" }, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
+async function request<T>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal; idempotencyKey?: string } = {}): Promise<T> {
+  const response = await fetch(`${base}${path}`, { method: options.method || "GET", credentials: "same-origin", signal: options.signal, headers: { ...(options.body === undefined ? {} : { "Content-Type": "application/json" }), ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}) }, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const record = body && typeof body === "object" ? body as Fields : {};
@@ -76,7 +76,7 @@ export const datasetsClient = {
   originalUrl: (id: string, doc: string) => `${base}${idPath(id)}/documents${idPath(doc)}/original`,
   updateDocument: (id: string, doc: string, body: { expected_revision: number; name?: string; enabled?: boolean; parser_id?: string; parser_config?: Fields; metadata?: Fields }) => request<RevisionedDocument>(`${idPath(id)}/documents${idPath(doc)}`, { method: "PATCH", body }),
   removeDocument: (id: string, doc: string, revision: number) => request<RevisionedDocument>(`${idPath(id)}/documents${idPath(doc)}${query({ expected_revision: revision })}`, { method: "DELETE" }),
-  process: (id: string, doc: string, revision: number, operation: string) => request<unknown>(`${idPath(id)}/documents${idPath(doc)}/process`, { method: "POST", body: { expected_revision: revision, operation } }),
+  process: (id: string, doc: string, revision: number, operation: string) => request<unknown>(`${idPath(id)}/documents${idPath(doc)}/process`, { method: "POST", idempotencyKey: `datasets-v1:${id}:${doc}:${revision}:${operation}`, body: { expected_revision: revision, operation } }),
   processing: (id: string, doc: string, signal?: AbortSignal) => request<Fields>(`${idPath(id)}/documents${idPath(doc)}/processing`, { signal }),
   cancel: (id: string, doc: string, revision: number) => request<Fields>(`${idPath(id)}/documents${idPath(doc)}/cancel`, { method: "POST", body: { expected_revision: revision } }),
   chunks: (id: string, documentId?: string, cursor?: string, signal?: AbortSignal) => request<DatasetPage<DatasetChunk>>(`${idPath(id)}/chunks${query({ document_id: documentId, cursor, limit: 50 })}`, { signal }),
@@ -87,7 +87,7 @@ export const datasetsClient = {
   metadata: (id: string, signal?: AbortSignal) => request<MetadataResponse>(`${idPath(id)}/metadata`, { signal }),
   saveMetadata: (id: string, revision: number, fields: MetadataField[]) => request<MetadataResponse>(`${idPath(id)}/metadata`, { method: "PUT", body: { expected_revision: revision, fields } }),
   retrieve: (id: string, body: { query: string; mode: string; top_k: number; document_ids?: string[]; include_disabled?: boolean; metadata_filter?: Fields; min_score?: number; vector_weight?: number }) => request<RetrievalResponse>(`${idPath(id)}/retrieval`, { method: "POST", body }),
-  compile: (id: string, revision: number) => request<{ workflow_id: string; run_id: string }>(`${idPath(id)}/compile`, { method: "POST", body: { expected_revision: revision } }),
+  compile: (id: string, revision: number) => request<{ workflow_id: string; run_id: string }>(`${idPath(id)}/compile`, { method: "POST", idempotencyKey: `datasets-v1:${id}:compile:${revision}`, body: { expected_revision: revision } }),
   compilation: (id: string, workflow: string, signal?: AbortSignal) => request<Fields>(`${idPath(id)}/compilations${idPath(workflow)}`, { signal }),
   artifacts: (id: string, cursor?: string, signal?: AbortSignal) => request<DatasetPage<DatasetArtifact>>(`${idPath(id)}/artifacts${query({ cursor, limit: 40 })}`, { signal }),
   artifact: (id: string, artifact: string, signal?: AbortSignal) => request<DatasetArtifact>(`${idPath(id)}/artifacts${idPath(artifact)}`, { signal }),
