@@ -65,7 +65,7 @@ func fixture(t *testing.T, raw []byte) (Spool, Source, *fakeVersions) {
 	t.Helper()
 	root := os.Getenv("U01_TEST_RETAIN_ROOT")
 	if root == "" {
-		t.Fatal("U01_TEST_RETAIN_ROOT must explicitly name disposable retained server storage")
+		t.Skip("server-side integration test: requires U01_TEST_RETAIN_ROOT naming disposable retained server storage")
 	}
 	if e := os.MkdirAll(root, 0700); e != nil {
 		t.Fatal(e)

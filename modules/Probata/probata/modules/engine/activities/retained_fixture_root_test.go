@@ -14,7 +14,7 @@ func retainedToolkitFixtureRoot(t *testing.T, pattern string) string {
 	t.Helper()
 	base := os.Getenv("TOOLKIT_TEST_ROOT")
 	if base == "" {
-		t.Fatal("TOOLKIT_TEST_ROOT must identify an absolute retained fixture directory ending in to_be_deleted")
+		t.Skip("server-side integration test: requires TOOLKIT_TEST_ROOT, an absolute retained fixture directory ending in to_be_deleted")
 	}
 	if !filepath.IsAbs(base) || filepath.Clean(base) != base || filepath.Base(base) != "to_be_deleted" {
 		t.Fatalf("TOOLKIT_TEST_ROOT must be a clean absolute path ending in to_be_deleted: %q", base)
