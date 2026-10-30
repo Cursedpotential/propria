@@ -44,12 +44,22 @@
 <p>No rationale is recorded for it: the Go constant arrives in merge <code>c0c75519</code> with none. It reads as a memory guard for whole-file reads.</p>
 <p><b>Streaming path that already exists:</b> <code>engine/parser</code> (<code>BundleWriter</code>, <code>SupportsStreaming</code>); the SBV adapter set (<code>engine/adapters/sbv/sbv.go</code>) is flagged streaming and covers SMS Backup XML, NDJSON, CSV, Facebook, Google Voice/Chat, iMessage and ChatGPT JSON. The AI context route does not use it.</p>
 
+<h2>1b. Owner design rule (2026-10-30): DuckDB extracts text by template; a separate process takes embedded material</h2>
+<div class="flag">
+  <p>DuckDB does the text extraction, driven by a per-format template. Base64 payloads, attachments, work products and anything else embedded in a chat are extracted by a separate process (Go or Python). The two are not combined in one parser.</p>
+</div>
+<p><b>The DuckDB templates already exist.</b> <code>engine/activities/elt_structured.go</code> (<code>ExecuteStructuredELT</code>, parser id <code>duckdb_structured_elt</code>) owns these formats: <code>csv</code>, <code>ndjson</code>, <code>sms_xml</code>, <code>chatgpt_json_array</code>, <code>claude_ai_export_json</code>, <code>imessage_text</code>, <code>facebook_messenger_json</code> and <code>_html</code>, <code>generic_html_document</code>, <code>plain_text_document</code>. SQL templates live in <code>engine/postgres/elt_templates/</code>: <code>claude_ai_export_json_v1.sql</code>, <code>chatgpt_json_array_v2.sql</code>, <code>facebook_messenger_html_v1.sql</code>, <code>generic_html_document_v1.sql</code>, <code>plain_text_document_v1.sql</code>.</p>
+<p><b>The Claude template already follows the rule.</b> It reads the export with DuckDB, keeps every conversation envelope and native message (empty, attachment-only and tool messages included), takes text from <code>text</code> then joined text blocks, and only <em>counts</em> <code>attachments</code> and <code>files</code> (<code>attachment_count</code>, <code>file_count</code>). Extracting what is inside them is left to another process, as the owner described.</p>
+<p><b>The mismatch:</b> those templates are scheduled only by the legacy Proffer path (<code>proffer/workflow.go:449</code> and <code>:515</code>, <code>HandlerPathDuckDB</code>). The context-first AI route (<code>contextFirstWorkflow</code> to <code>contextAtomicAIWorkflow</code>) bypasses them and uses the Python Activities with the byte cap. So the extraction that was meant to be DuckDB-by-template is not what runs for new AI context.</p>
+
 <h2>2. Removal plan (for owner approval; not started)</h2>
 <ol>
-  <li>Route large AI sources through streaming Go adapters writing via <code>BundleWriter</code>. Add a Claude export adapter (none exists). Bound per record or conversation instead of per file.</li>
-  <li>Remove <code>max_source_bytes</code> from source reads in the five layers above for streaming adapters.</li>
+  <li>Route AI sources in the context-first path through the existing DuckDB structured-ELT templates (<code>chatgpt_json_array_v2</code>, <code>claude_ai_export_json_v1</code>) instead of the Python decode/prepare Activities. This replaces the earlier idea of writing new Go adapters.</li>
+  <li>Check how the templates read large files: they use <code>read_text(...)</code> on the whole file inside DuckDB, so confirm DuckDB handles the 61.7 MB Claude export (and larger) on the standalone server, or switch to a streaming read such as <code>read_json</code>.</li>
+  <li>Add the separate embedded-material process: base64 payloads, attachments and files, created works. Go or Python, as its own Activity, linked back to the source message locator.</li>
+  <li>Remove <code>max_source_bytes</code> from source reads in the layers above once step 1 is in place.</li>
   <li>Keep a bound on reads of derived bundle files (<code>prepared.json</code>, <code>candidates.json</code>) until their callers are checked.</li>
-  <li>Acceptance: the 61.7 MB Claude export <code>conversations.json</code> processes whole, in a real run, with per-conversation receipts.</li>
+  <li>Acceptance: the 61.7 MB Claude export <code>conversations.json</code> processes whole, in a real run, with per-conversation receipts and the attachments or files recorded by the separate process.</li>
 </ol>
 
 <h2>3. Entry points: AI and document context, as traced</h2>
@@ -79,7 +89,8 @@
 <ul>
   <li>Not yet verified: what the Python <code>claude</code> and <code>chatgpt</code> parsers retain (tool use, tool results, thinking blocks).</li>
   <li>Not yet verified: whether any caller routes a zip member into the AI parsers (a generic zip enumerator exists in <code>engine/runtimeapi/zip_member_enumerator.go</code>).</li>
-  <li>The AI Markdown and query/answer export formats have no route today.</li>
+  <li>The AI Markdown and query/answer export formats have no route today and no DuckDB template.</li>
+  <li>Whether the Python <code>ai_context_*</code> Activities are still needed once DuckDB templates carry extraction (they also produce work products and candidates, which stay separate from text extraction).</li>
 </ul>
 </main>
 </body>
