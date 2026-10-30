@@ -10,6 +10,7 @@
 // deep-linked message ring and audio-full-width special case were carried over.
 // Byline: Claude Code · Opus 5 · 2026-09-20
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-03 (long bodies fold behind "Show more")
+// Byline: ChatGPT · 2026-10-18 (original-media slot, preserving derived previews)
 "use client";
 
 import type { ReactNode } from "react";
@@ -28,6 +29,8 @@ interface MessageBubbleProps {
   showSenderLabel: boolean;
   highlighted?: boolean;
   onOpenAttachment?: (attachmentId: string) => void;
+  /** Source-linked original-media renderer supplied by the selected-unit reader. */
+  attachmentsContent?: ReactNode;
 }
 
 interface MessageBubbleContentProps {
@@ -80,7 +83,7 @@ export function MessageBubbleContent({ direction, body, senderLabel, highlighted
  * Inputs: retained row, real preview handle and display mode. Output: message and attachment presentation.
  * Effects: existing attachment previews only; use for processed results with materialized media locators.
  */
-export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment }: MessageBubbleProps) {
+export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment, attachmentsContent }: MessageBubbleProps) {
   const { message, direction } = row;
   const isSent = direction === "out";
   return <MessageBubbleContent direction={direction} body={message.body}
@@ -112,6 +115,7 @@ export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highl
         ))}
       </div>
     )}
+    {attachmentsContent}
     {message.native_record && row.attachmentCount > 0 && <p className="mt-2 text-xs">{row.attachmentCount} native parts · decoded media not materialized. See original attributes and ranges in Table view.</p>}
   </MessageBubbleContent>;
 }

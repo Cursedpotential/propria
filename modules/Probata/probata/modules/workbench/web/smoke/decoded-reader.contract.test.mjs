@@ -24,33 +24,18 @@ function load(path, dependencies) {
   return module.exports;
 }
 
-const Link = ({ href, children }) => React.createElement("a", { href }, children);
-
-test("Sources can open the existing donor reader by exact original source without processing", () => {
-  const source = "b2://salem-data/path with spaces/sms+original.xml";
-  const params = new URLSearchParams({ decoded_source_ref: source, root: "b2-salem-data", mode: "LIVE" });
-  let supplied;
-  const { default: ReadPage } = load("../src/app/read/page.tsx", {
-    // Codex · GPT-6 · 2026-10-26: resolve imported siblings, but reject selecting them in this decoded-source fixture.
-    "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("must not select package reader"); } },
-    "@/components/sbv/human-context-preview": { HumanContextPreview: () => { throw new Error("must not select human preview"); } },
-    "@/lib/human-context": load("../src/lib/human-context.ts", {}),
-    "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
-    "@/components/review/ai-candidate-review": { AICandidateReview: () => null },
-    "@/components/read/read-workspace": { ReadWorkspace: () => { throw new Error("wrong reader"); } },
-    "@/components/read/read-location": { isProcessingPreview: () => { throw new Error("must not start a preview workflow"); } },
-    "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => { throw new Error("must not process"); } },
-    "@/components/sbv/decoded-source-viewer": { DecodedSourceViewer: ({ sourceRef }) => { supplied = sourceRef; return React.createElement("p", null, "Readable messages"); } },
-    "@/components/sbv/source-message-preview": { SourceMessagePreview: () => null },
-    "@/lib/router-compat": { AppLink: Link, useBrowserSearchParams: () => params },
+// Read-page routing is exercised with actual components and HTTP clients by
+// reader-routing.browser.mjs. No component module substitutions are used there.
+test("actual Read routes preserve category, native human, package and decoded source navigation", {
+  skip: process.env.READER_ROUTING_BROWSER ? false : "Run on the authorized VPS with READER_ROUTING_BROWSER",
+}, async () => {
+  assert.notEqual(process.platform, "win32", "Desktop browsers are prohibited");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const result = await promisify(execFile)(process.execPath, ["smoke/reader-routing.browser.mjs"], {
+    env: { ...process.env, SMOKE_BROWSER: process.env.READER_ROUTING_BROWSER }, maxBuffer: 2000000,
   });
-  const html = renderToStaticMarkup(React.createElement(ReadPage));
-  assert.equal(supplied, source);
-  assert.match(html, /sms\+original.xml/);
-  assert.match(html, /Readable messages/);
-  assert.match(html, /root=b2-salem-data/);
-  params.set("package", "human-00000000-0000-4000-8000-000000000001");
-  assert.throws(() => renderToStaticMarkup(React.createElement(ReadPage)), /must not select package reader/);
+  assert.match(result.stdout, /"passed": true/);
 });
 
 test("decoded reader keeps one message page and exposes explicit next navigation", () => {
@@ -141,6 +126,7 @@ test("processed message navigation replaces pages, preserves server filters and 
     "@/hooks/use-preview-messages": { MESSAGE_PAGE_SIZE: 200, usePreviewMessageRows: (pages) => ({ rows: pages?.[0].messages.map((message) => ({ message, missingPayloadCount: 0 })) ?? [], participants: new Map() }), usePreviewMessageTotals: (pages) => ({ totalMatches: pages?.[0].total_matches, totalMessages: pages?.[0].total_messages }) },
     "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/lib/api-client": { getProfferPreviewMessages: (...args) => calls.push(args) },
+    "@/lib/human-context": { isHumanPreviewHandle: () => false, humanMessagePage: (page) => page },
   });
   const render = () => { stateIndex = 0; buttons = []; return renderToStaticMarkup(React.createElement(MessageBrowser, { previewHandle: "exact-attempt", mode: "LIVE", packageProjection: null })); };
   render();

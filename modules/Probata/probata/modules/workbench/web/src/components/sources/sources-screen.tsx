@@ -1,4 +1,3 @@
-import { DatasetSourceEntry } from "@/components/sources/dataset-source-entry";
 // Byline: Claude Code · Opus 5 · 2026-09-22
 // Byline: Codex · GPT-6 · 2026-10-06 (durable selection, upload, partial retries and Activity links).
 // Sources — the front door that replaces the Intake page.
@@ -8,8 +7,8 @@ import { DatasetSourceEntry } from "@/components/sources/dataset-source-entry";
 // panel — over the B2 roots, with search built in from step one and ONE
 // Process button. Owner, 2026-09-22 10:48: "I don't have time to neatly sort
 // before ingest, so it needs to happen, or be able to happen, at the same
-// time". Context processing remains independent of placement or evidence
-// admission. This release retains its existing single-folder processing contract.
+// time". Current placement uses existing Case Vault homes; already placed
+// sources process in place. Placement is not a universal context admission gate.
 //
 // Every read is a TanStack Query against a governed BFF route; the surface
 // holds no derived copy of evidence and promotes nothing.
@@ -21,8 +20,15 @@ import { AlertTriangle, Loader2, Play, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
+import { DocumentContextEntry, type DocumentContextEntryHandle } from "@/components/sources/document-context-entry";
+import { isTextDocument } from "@/lib/document-context";
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
-import { SourcePlacementPanel, type UploadedLanding } from "@/components/sources/source-placement-panel";
+import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
+import { SourcePlacementPanel, type PlacementSelection, type UploadedLanding } from "@/components/sources/source-placement-panel";
+import { UploadInspectionPanel } from "@/components/sources/upload-inspection";
+import { uploadLocatorFromSearch, withUploadLocator } from "@/lib/upload-inspection";
+import { catalogUnitIdFromSearch, withCatalogOccurrence, withCatalogUnit } from "@/lib/catalog-unit-navigation";
+import { receiptProof, placedSourceRef } from "@/lib/placement-client";
 import { HumanProcessStatus } from "@/components/sources/human-process-status";
 import { humanContextAttribution, isSMSContextSource, type HumanContextProgress, type HumanContextSourceRequest } from "@/lib/human-context";
 import { mergeSourcePages, sourceContinuation } from "@/components/sources/source-pages";
@@ -31,6 +37,7 @@ import { SourceRowsGrid, type SourceGridRow } from "@/components/sources/source-
 import { SourceSearch } from "@/components/sources/source-search";
 import { ContextSearch } from "@/components/read/context-search";
 import { SourceTree } from "@/components/sources/source-tree";
+import { folderSelectionPlan, markFolderUnits, sourceRootMarks, toggleFolderSelection, unitMarkIdentity } from "@/components/sources/folder-selection";
 import { detectedFormat, runsBySource, sourceRunHistory, sourceState } from "@/components/sources/source-state";
 import { Button } from "@/components/ui/button";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
@@ -51,7 +58,7 @@ import {
   listSourceUnitMarks,
   lookupCatalogUnits,
   proposeSourceUnit,
-  recordSourceUnitMark,
+    recordSourceUnitMark,
   startProffer,
   startHumanContextSource,
   startAIContextSource,
@@ -84,16 +91,22 @@ function SourcesScreenMode() {
   const { matter, primaryCourtCase, mode } = useFixedCase();
   const searchParams = useBrowserSearchParams();
   const router = useRouter();
+  const onPlacementContextChange = useCallback((search: string) => { void router.navigate({ href: `/sources?${search}`, replace: true }); }, [router]);
+  const onOpenCatalogUnit = useCallback((unitId: number | null) => { void router.navigate({ href: `/sources?${withCatalogUnit(searchParams.toString(), unitId)}` }); }, [router, searchParams]);
+  const onCatalogOccurrenceOpen = useCallback((vaultKey: string) => { setSelectedRef(null); setSelectedFolder(null); setPlacementSelection(null); void router.navigate({ href: `/sources?${withCatalogOccurrence(searchParams.toString(), vaultKey)}` }); }, [router, searchParams]);
 
   const rootId = searchParams.get("root") ?? "";
   const prefix = searchParams.get("prefix") ?? "";
   const linkedFile = searchParams.get("file") ?? "";
+  const hasCatalogUnit = searchParams.has("catalog_unit");
+  const catalogUnitId = catalogUnitIdFromSearch(searchParams.toString());
   const linkedScope = searchParams.has("prefix");
   const navigationKey = JSON.stringify([mode, rootId, linkedScope ? prefix : null, linkedFile]);
   const [restored, setRestored] = useState(() => restoreSourceNavigation(navigationKey));
   const [appliedFilter, setAppliedFilter] = useState(restored?.appliedFilter ?? (linkedScope ? "" : linkedFile));
   const [selectedRef, setSelectedRef] = useState<string | null>(restored ? restored.selectedRef : linkedScope ? linkedFile || null : null);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(restored ? restored.selectedFolder : searchParams.get("select_folder") === "1" ? prefix : null);
+  const [selectedFolders, setSelectedFolders] = useState<ReadonlySet<string>>(() => new Set(restored?.selectedFolders ?? (restored?.selectedFolder ? [restored.selectedFolder] : searchParams.get("select_folder") === "1" && prefix ? [prefix] : [])));
   const [checkedRefs, setCheckedRefs] = useState<ReadonlySet<string>>(() => new Set(restored?.checkedRefs ?? []));
   const [checkedSources, setCheckedSources] = useState<CheckedSource[]>(restored?.checkedSources ?? []);
   const [scrollRow, setScrollRow] = useState(restored?.scrollRow ?? 0);
@@ -129,59 +142,15 @@ function SourcesScreenMode() {
   const [humanWorkflows, setHumanWorkflows] = useState<Array<{ workflowID: string; name: string }>>([]);
   const batchRequests = useRef(new Map<string, string>());
   const processBusy = useRef(false);
+  const documentEntry = useRef<DocumentContextEntryHandle>(null);
   const [activityHref, setActivityHref] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [localSource, setLocalSource] = useState<{ file: File; requestId: string } | null>(null);
   const localUploads = useRef(new Map<string, ProfferUploadResponse>());
+  const [landing, setLanding] = useState<UploadedLanding | null>(null);
+  const [placementSelection, setPlacementSelection] = useState<PlacementSelection | null>(null);
+  const uploadLocator = landing ? { sha256: landing.receipt.sha256, byte_length: landing.receipt.byte_length, name: landing.name } : uploadLocatorFromSearch(new URLSearchParams(searchParams.toString()));
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [workspaceLanding, setWorkspaceLanding] = useState<UploadedLanding | null>(null);
-  const [workspaceOpen, setWorkspaceOpen] = useState(() => searchParams.has("unit") || searchParams.has("operation"));
-  const [workspacePreparing, setWorkspacePreparing] = useState(false);
-  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const workspaceAttempt = useRef(0);
-  const workspaceBusy = useRef(false);
-  useEffect(() => {
-    const generation = ++workspaceAttempt.current;
-    workspaceBusy.current = false;
-    queueMicrotask(() => {
-      if (generation !== workspaceAttempt.current) return;
-      setWorkspacePreparing(false);
-      setWorkspaceError(null);
-      setWorkspaceLanding(null);
-    });
-    return () => { workspaceAttempt.current += 1; };
-  }, [localSource?.requestId]);
-
-  /** Retain the explicitly selected local package and open its existing placement workflow.
-   * Inputs: selected File and current mode. Output: signed upload landing for catalog preparation.
-   * Effects: one cached acquisition upload; no processing, evidence promotion or source move.
-   */
-  async function prepareWorkspace() {
-    if (!localSource || processBusy.current || workspaceBusy.current || mode === "DEV") return;
-    const selected = localSource;
-    if (workspaceLanding?.selectionId === selected.requestId) { setWorkspaceOpen(true); return; }
-    const generation = ++workspaceAttempt.current;
-    workspaceBusy.current = true;
-    setWorkspacePreparing(true);
-    setWorkspaceError(null);
-    try {
-      const receipt = localUploads.current.get(selected.requestId) ?? await uploadProfferSource(selected.file, mode);
-      localUploads.current.set(selected.requestId, receipt);
-      if (generation !== workspaceAttempt.current) return;
-      if (!receipt.acquisition_id || !receipt.validation_ref || !receipt.acquisition_ref) {
-        throw new Error("The upload service did not return its acquisition proof. The original upload is retained; workspace registration has not started.");
-      }
-      setWorkspaceLanding({ receipt, name: selected.file.name, selectionId: selected.requestId });
-      setWorkspaceOpen(true);
-    } catch (error) {
-      if (generation === workspaceAttempt.current) setWorkspaceError(errorText(error));
-    } finally {
-      if (generation === workspaceAttempt.current) {
-        workspaceBusy.current = false;
-        setWorkspacePreparing(false);
-      }
-    }
-  }
 
   // --- reads ---------------------------------------------------------------
   const identityQuery = useQuery({
@@ -226,7 +195,7 @@ function SourcesScreenMode() {
     () => [
       ...localMarks,
       ...(marksQuery.data?.items ?? []).filter(
-        (item) => !localMarks.some((local) => local.unit_root === item.unit_root),
+        (item) => !localMarks.some((local) => unitMarkIdentity(local) === unitMarkIdentity(item)),
       ),
     ],
     [localMarks, marksQuery.data],
@@ -247,7 +216,7 @@ function SourcesScreenMode() {
     [decodedQuery.data, runsIndex],
   );
 
-  const folderKeys = useMemo(() => prefixes.map((entry) => entry.prefix.replace(/\/$/, "")), [prefixes]);
+  const folderKeys = useMemo(() => [...new Set([...prefixes.map((entry) => entry.prefix.replace(/\/$/, "")), ...(selectedFolder ? [selectedFolder.replace(/\/$/, "")] : [])])], [prefixes, selectedFolder]);
   const objectKeys = useMemo(() => objects.map((object) => object.key), [objects]);
   const unitsQuery = useQuery({
     queryKey: ["sources", "units", folderKeys, objectKeys],
@@ -263,6 +232,8 @@ function SourcesScreenMode() {
     [objects, restored, selectedRef, linkedFile, prefix, linkedScope],
   );
   const activeRootId = rootId || listing?.active_root_id || "";
+  const activeRootRef = listing?.available_roots.find((root) => root.root_id === activeRootId)?.root_ref ?? "";
+  const rootMarks = useMemo(() => sourceRootMarks(marks, activeRootId, activeRootRef), [marks, activeRootId, activeRootRef]);
 
 
 
@@ -277,7 +248,7 @@ function SourcesScreenMode() {
   const inspectionQuery = useQuery({
     queryKey: ["sources", "inspection", mode, activeRootId, selectedObject?.source_ref, selectedObject?.etag, restored?.selectedRef === selectedRef ? restored.providerVersion : null],
     queryFn: ({ signal }) => previewProfferSource(selectedObject!, mode, activeRootId, signal, restored?.selectedRef === selectedRef ? restored.providerVersion : null),
-    enabled: Boolean(selectedObject && activeRootId),
+    enabled: Boolean(selectedObject && activeRootId && (!isTextDocument(selectedObject.name) || aiExportSelection === selectedObject.source_ref)),
     retry: false,
   });
 
@@ -302,11 +273,18 @@ function SourcesScreenMode() {
     retry: false,
   });
 
-  const folderNames = useMemo(() => objects.map((object) => object.name), [objects]);
+  const selectedFolderQuery = useQuery({
+    queryKey: ["sources", "selected-folder-listing", mode, activeRootId, selectedFolder],
+    queryFn: ({ signal }) => listProfferSources({ mode, rootId: activeRootId, prefix: selectedFolder!, pageSize: 200, signal }),
+    enabled: Boolean(selectedFolder && (selectedFolder !== prefix || appliedFilter)),
+    retry: false,
+  });
+  const selectedFolderListing = selectedFolder !== prefix || appliedFilter ? selectedFolderQuery.data : listing;
+  const folderNames = useMemo(() => [...(selectedFolderListing?.objects ?? []).map((object) => object.name), ...(selectedFolderListing?.prefixes ?? []).map((folder) => folder.name)], [selectedFolderListing]);
   const proposalQuery = useQuery({
-    queryKey: ["sources", "unit-proposal", selectedFolder, folderNames],
+    queryKey: ["sources", "unit-proposal", activeRootId, selectedFolder, folderNames],
     queryFn: ({ signal }) => proposeSourceUnit(selectedFolder!, folderNames, signal),
-    enabled: Boolean(selectedFolder),
+    enabled: Boolean(selectedFolder && selectedFolderListing),
     retry: false,
   });
 
@@ -335,9 +313,9 @@ function SourcesScreenMode() {
       map.set(unit.unit_root.replace(/\/$/, ""), unit.unit_type);
       if (unit.export_root) map.set(unit.export_root.replace(/\/$/, ""), unit.unit_type);
     }
-    for (const mark of marks) map.set(mark.unit_root.replace(/\/$/, ""), mark.unit_type);
+    for (const mark of rootMarks.scoped) map.set(mark.unit_root.replace(/\/$/, ""), mark.unit_type);
     return map;
-  }, [marks, unitsQuery.data]);
+  }, [rootMarks, unitsQuery.data]);
 
   const memberUnits = useMemo(() => {
     const map = new Map<string, string>();
@@ -360,7 +338,7 @@ function SourcesScreenMode() {
   const selectedIndex = rows.findIndex((row) => row.sourceRef === (selectedObject?.source_ref ?? selectedRef));
 
   const proposal = proposalQuery.data ?? null;
-  const markKind: SourceUnitKind = unitMarkKind || proposal?.looks_like || "other";
+  const markKind: SourceUnitKind = unitMarkKind || (selectedFolders.size > 1 ? "other" : proposal?.looks_like) || "other";
 
   const selection: SourceSelection = selectedFolder
     ? {
@@ -371,7 +349,8 @@ function SourcesScreenMode() {
           folderUnitsQuery.data?.single_unit ??
           null,
         unitsUnder: folderUnitsQuery.data?.units.length ?? 0,
-        mark: marks.find((mark) => mark.unit_root === selectedFolder.replace(/\/$/, "")) ?? null,
+        mark: rootMarks.scoped.find((mark) => mark.unit_root === selectedFolder.replace(/\/$/, "")) ?? null,
+        legacyMarks: rootMarks.legacy.filter((mark) => mark.unit_root.replace(/\/$/, "") === selectedFolder.replace(/\/$/, "")),
       }
     : selectedObject
       ? {
@@ -379,6 +358,8 @@ function SourcesScreenMode() {
           object: selectedObject,
           state: sourceState(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id),
           memberOfUnit: memberUnits.get(selectedObject.key) ?? null,
+          memberOfUnits: unitsQuery.data?.members.filter((member) => member.key === selectedObject.key) ?? [],
+          memberOfUnitsTruncated: Boolean(unitsQuery.data?.members_truncated),
         }
       : null;
 
@@ -407,12 +388,12 @@ function SourcesScreenMode() {
 
   useEffect(() => {
     saveSourceNavigation(navigationKey, {
-      selectedRef: selectedObject?.source_ref ?? selectedRef, selectedFolder,
+      selectedRef: selectedObject?.source_ref ?? selectedRef, selectedFolder, selectedFolders: [...selectedFolders],
       checkedRefs: [...checkedRefs], checkedSources: checked.sources, selectedObject,
       providerVersion: inspectionQuery.data?.provider_version_id ?? (restored?.selectedRef === selectedRef ? restored.providerVersion : null),
       query, appliedFilter, scrollRow, scrollRef, aiExportSelection, aiProvider,
     });
-  }, [navigationKey, selectedRef, selectedFolder, checkedRefs, checked.sources, selectedObject,
+  }, [navigationKey, selectedRef, selectedFolder, selectedFolders, checkedRefs, checked.sources, selectedObject,
     inspectionQuery.data, restored, query, appliedFilter, scrollRow, scrollRef, aiExportSelection, aiProvider]);
 
   /** Retain exact checked metadata when the visible grid changes its selection.
@@ -423,12 +404,13 @@ function SourcesScreenMode() {
     const next = new Set(refs);
     setCheckedSources(resolveCheckedSources(next, checked.sources, objects).sources);
     setCheckedRefs(next);
-    setPerspectiveChoice(null); setLocalSource(null); setSelectedFolder(null);
+    setPerspectiveChoice(null); setLocalSource(null); setSelectedFolder(null); setSelectedFolders(new Set());
   }
+  const folderPlan = folderSelectionPlan(activeRootRef, selectedFolders);
   const processTarget = showContentSearch ? null : localSource ? localSource.file.name : checkedRefs.size
     ? `${checkedRefs.size} file(s)`
-    : selectedFolder
-      ? `folder ${selectedFolder} · recursive scope, at most 2,000 files per batch, derived outputs excluded; exact count unknown until inventory`
+      : selectedFolders.size
+        ? `${selectedFolders.size} separate folder unit${selectedFolders.size === 1 ? "" : "s"}`
       : selectedObject
         ? selectedObject.name
         : null;
@@ -438,7 +420,11 @@ function SourcesScreenMode() {
   const hasAIProcessTarget = !localSource && processFiles.some((object) => object.source_ref === aiExportSelection);
   const aiProcessBlocked = hasAIProcessTarget && (processFiles.length !== 1 || selectedObject?.source_ref !== aiExportSelection
     || !aiProvider || !sourceVersionQuery.data || sourceVersionQuery.isFetching || aiPending);
-  const hasNativeProcessTarget = hasAIProcessTarget || (localSource
+  const hasDocumentProcessTarget = !localSource && !hasAIProcessTarget && processFiles.some(object => isTextDocument(object.name));
+  const documentProcessBlocked = hasDocumentProcessTarget && processFiles.length !== 1;
+  const selectedDocument = hasDocumentProcessTarget && !documentProcessBlocked ? processFiles[0] : undefined;
+  const selectedDocumentVersion = selectedDocument?.source_ref === selectedObject?.source_ref ? inspectionQuery.data?.provider_version_id ?? (restored?.selectedRef === selectedRef ? restored?.providerVersion : null) : null;
+  const hasNativeProcessTarget = hasDocumentProcessTarget || hasAIProcessTarget || (localSource
     ? isSMSContextSource(localSource.file.name, handlerOverride || detectedFormat(localSource.file.name))
     : processFiles.some((object) => isSMSContextSource(object.name, handlerOverride || detectedFormat(object.name))));
   const needsPerspective = localSource
@@ -464,6 +450,7 @@ function SourcesScreenMode() {
     setPerspectiveChoice(null);
     setSelectedRef(null);
     setSelectedFolder(null);
+    setSelectedFolders(new Set());
     setCheckedRefs(new Set()); setCheckedSources([]); setLocalSource(null); setScrollRow(0); setScrollRef(null); setScrollRestore({ row: 0, ref: null }); recoveryRequests.current.clear();
     setSearchSummary(`Names and paths across the entire selected location: “${text}”. Browsed folder: ${prefix || "root"}.`);
   }, [query, prefix]);
@@ -472,7 +459,7 @@ function SourcesScreenMode() {
     setQuery("");
     setAppliedFilter("");
     setSearchSummary(null);
-    setSelectedRef(null); setSelectedFolder(null); setCheckedRefs(new Set()); setCheckedSources([]); setScrollRow(0); setScrollRef(null); setScrollRestore({ row: 0, ref: null }); recoveryRequests.current.clear();
+    setSelectedRef(null); setSelectedFolder(null); setSelectedFolders(new Set()); setCheckedRefs(new Set()); setCheckedSources([]); setScrollRow(0); setScrollRef(null); setScrollRestore({ row: 0, ref: null }); recoveryRequests.current.clear();
   }, []);
 
   /** Browse an exact source location while retaining the departing route's Back state.
@@ -509,7 +496,8 @@ function SourcesScreenMode() {
    * Byline: Codex · GPT-6 · 2026-10-06.
    */
   async function process() {
-    if (processBusy.current || workspaceBusy.current || unresolvedChecks || showContentSearch || !processTarget || unsupportedMedia || aiProcessBlocked) return;
+    if (processBusy.current || unresolvedChecks || showContentSearch || !processTarget || folderPlan.issue || unsupportedMedia || aiProcessBlocked || documentProcessBlocked) return;
+    if (selectedDocument) { await documentEntry.current?.submit(); return; }
     if (hasAIProcessTarget) {
       await addAIChatToContext();
       return;
@@ -630,12 +618,12 @@ function SourcesScreenMode() {
         setProcessMessage(`${accepted} of ${files.length} files submitted.${duplicates.length ? ` ${duplicates.length} already imported.` : ""} ${outcomes.join(" · ")}`);
         if (submissionErrors.length) setProcessError(`${submissionErrors.join(" · ")} Retry keeps the accepted files and resends only the unfinished requests.`);
         void runsQuery.refetch();
-      } else if (selectedFolder && listing) {
+      } else if (selectedFolders.size && listing) {
         if (!matter || !primaryCourtCase) throw new Error("Legacy folder processing needs a fixed case.");
-        const root = listing.available_roots.find((entry) => entry.root_id === activeRootId);
-        if (!root) throw new Error("This folder has no confirmed source location.");
-        const folderRef = `${root.root_ref.replace(/\/$/, "")}/${selectedFolder.replace(/^\//, "")}`;
-        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, folderRef, handlerOverride]);
+        const folderRef = folderPlan.folderRef;
+        const unitRoots = folderPlan.units.map((unit) => unit.sourceRef).filter((ref): ref is string => Boolean(ref)).sort();
+        if (!folderRef || unitRoots.length !== selectedFolders.size) throw new Error("These folders have no confirmed source location.");
+        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, folderRef, unitRoots, handlerOverride]);
         const batchId = batchRequests.current.get(key) ?? newBatchId();
         batchRequests.current.set(key, batchId);
         const started = await startProfferBatch({
@@ -643,13 +631,14 @@ function SourcesScreenMode() {
           matter_id: matter.id,
           court_case_id: primaryCourtCase.id,
           folder_ref: folderRef,
-          declared_format: handlerOverride || detectedFormat(selectedFolder),
+          unit_roots: unitRoots,
+          declared_format: handlerOverride || "unknown_binary",
           parser_options_ref: "pending-handler-selection/v1",
           matter_mode: mode,
         });
         setBatchIdent(started.batch_id);
         setActivityHref(`/activity?${new URLSearchParams({ batch: started.batch_id, mode })}`);
-        setProcessMessage(`Batch started for ${selectedFolder}.`);
+        setProcessMessage(`Batch started for ${unitRoots.length} separate folder unit${unitRoots.length === 1 ? "" : "s"}. Follow each unit in Activity.`);
       }
     } catch (error) {
       setProcessError(errorText(error));
@@ -658,6 +647,52 @@ function SourcesScreenMode() {
       setProcessing(false);
       setUploadProgress(null);
     }
+  }
+
+  /** Upload the selected local file into inspectable landing retention only.
+   * Inputs: selected File and operating mode. Output: landing receipt and durable locator.
+   * Effects: upload only; never starts context processing or legacy Proffer.
+   */
+  async function uploadToLanding() {
+    if (!localSource || processBusy.current || processing) return;
+    if (mode === "DEV") { setProcessError("DEV mode does not retain canonical uploads. Switch to LIVE to upload."); return; }
+    processBusy.current = true; setProcessing(true); setProcessError(null);
+    try {
+      const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);
+      localUploads.current.set(localSource.requestId, sealed);
+      setLanding({ receipt: sealed, name: localSource.file.name, selectionId: localSource.requestId });
+      const query = withUploadLocator(new URLSearchParams(searchParams.toString()), { sha256: sealed.sha256, byte_length: sealed.byte_length, name: localSource.file.name });
+      void router.navigate({ href: `/sources?${query.toString()}` });
+      setProcessMessage("Upload retained and inspectable below. No processing has started.");
+    } catch (error) { setProcessError(errorText(error)); }
+    finally { processBusy.current = false; setProcessing(false); setUploadProgress(null); }
+  }
+
+  /** Explicitly process members of a fresh completed placement receipt.
+   * This is a package/member Proffer action, separate from the context-first Process routes.
+   * Inputs: exact receipt-backed selection. Effects: one idempotent request per member.
+   */
+  async function processVerifiedPlacementMembers() {
+    if (!placementSelection || !matter || !primaryCourtCase || processBusy.current) return;
+    processBusy.current = true; setProcessing(true); setProcessError(null); setProcessMessage(null);
+    try {
+      const entries = placementSelection.members.map((member) => {
+        const sourceRef = placedSourceRef(member);
+        const proof = receiptProof(placementSelection.receipt, [member.member_id]);
+        const key = JSON.stringify([matter.id, primaryCourtCase.id, mode, proof, handlerOverride]);
+        let entry = submissions.current.get(key);
+        if (!entry) {
+          entry = { request: { request_id: `proffer-${matter.id}-${crypto.randomUUID()}`, source_ref: sourceRef, placement_proof: proof, declared_format: handlerOverride || detectedFormat(member.location.key), parser_options_ref: "pending-handler-selection/v1", matter_id: matter.id, court_case_id: primaryCourtCase.id, matter_mode: mode } };
+          submissions.current.set(key, entry);
+        }
+        return entry;
+      });
+      const result = await processSelection(entries, startProffer, (entry) => { setActivityHref(`/activity?${new URLSearchParams({ preview_handle: entry.response!.preview_handle, mode })}`); });
+      setProcessMessage(`${result.accepted} of ${entries.length} receipt-verified placement members submitted.`);
+      if (result.error) setProcessError(`${result.error} Retry retains accepted members and resends only unfinished requests.`);
+      void runsQuery.refetch();
+    } catch (error) { setProcessError(errorText(error)); }
+    finally { processBusy.current = false; setProcessing(false); }
   }
 
   /** Register a version-pinned AI export in Context through the Go engine.
@@ -688,13 +723,18 @@ function SourcesScreenMode() {
     }
   }
 
+  /** Record a folder unit mark for the selected folders in the active source root.
+   * Inputs: explicit confirmation from the folder mark control. Output: saved marks and per-folder errors.
+   * Effects: writes source-unit marks through the existing governed API.
+   */
   async function markUnit(confirm: boolean) {
-    if (!selectedFolder) return;
+    if (!selectedFolders.size || !activeRootId || !activeRootRef) return;
     setMarkPending(true);
     setMarkError(null);
     try {
-      const mark = await recordSourceUnitMark({ unit_root: selectedFolder, unit_type: markKind, confirm });
-      setLocalMarks((current) => [mark, ...current.filter((item) => item.unit_root !== mark.unit_root)]);
+      const result = await markFolderUnits(activeRootId, [...selectedFolders], markKind, confirm, recordSourceUnitMark);
+      setLocalMarks((current) => [...result.marks, ...current.filter((item) => !result.marks.some((mark) => unitMarkIdentity(mark) === unitMarkIdentity(item)))]);
+      if (result.failures.length) setMarkError(result.failures.join(" · "));
     } catch (error) {
       setMarkError(errorText(error));
     } finally {
@@ -722,7 +762,7 @@ function SourcesScreenMode() {
       <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
         <Button size="sm" variant={showContentSearch ? "default" : "outline"}
           aria-expanded={showContentSearch} onClick={() => {
-            setSelectedRef(null); setSelectedFolder(null); setCheckedRefs(new Set()); setLocalSource(null); setPerspectiveChoice(null);
+            setSelectedRef(null); setSelectedFolder(null); setSelectedFolders(new Set()); setCheckedRefs(new Set()); setLocalSource(null); setPerspectiveChoice(null);
             setShowContentSearch((value) => !value);
           }}>
           {showContentSearch ? "Back to files" : "Search content and relationships"}
@@ -732,17 +772,14 @@ function SourcesScreenMode() {
             const file = event.target.files?.[0];
             if (file) {
               setPerspectiveChoice(null);
+              setSelectedFolder(null); setSelectedFolders(new Set()); setSelectedRef(null); setCheckedRefs(new Set());
               setLocalSource({ file, requestId: `proffer-${matter?.id ?? "upload"}-${crypto.randomUUID()}` });
               setProcessMessage(null); setProcessError(null); setActivityHref(null);
             }
             event.target.value = "";
           }} />
         <Button size="sm" variant="outline" disabled={processing} onClick={() => fileInput.current?.click()}><Upload className="h-3.5 w-3.5" /> Add file</Button>
-        {localSource && <Button size="sm" variant="outline" disabled={processing || workspacePreparing || mode === "DEV"} onClick={() => void prepareWorkspace()}>
-          {workspacePreparing ? "Retaining package…" : workspaceLanding?.selectionId === localSource.requestId ? "Open package workspace" : "Prepare workspace"}
-        </Button>}
-        {!localSource && <Button size="sm" variant="outline" onClick={() => setWorkspaceOpen((open) => !open)}>{workspaceOpen ? "Close package workspace" : "Reopen saved package"}</Button>}
-        {workspaceError && <p role="alert" className="text-xs text-destructive">{workspaceError}</p>}
+        {localSource && <Button size="sm" variant="outline" disabled={processing} onClick={() => void uploadToLanding()}>{uploadProgress !== null ? `Uploading ${uploadProgress}%` : "Upload to landing"}</Button>}
         {needsPerspective && !showContentSearch && (
           <label className="flex items-center gap-2 text-[11px]">
             Whose phone/export?
@@ -761,13 +798,14 @@ function SourcesScreenMode() {
         )}
         <Button
           size="sm"
-          disabled={processing || workspacePreparing || unresolvedChecks || !processTarget || unsupportedMedia || aiProcessBlocked || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
+          disabled={processing || unresolvedChecks || !processTarget || Boolean(folderPlan.issue) || unsupportedMedia || aiProcessBlocked || documentProcessBlocked || (hasDocumentProcessTarget && mode !== "LIVE") || (!hasNativeProcessTarget && (!matter || !primaryCourtCase))}
           onClick={() => void process()}
         >
           {processing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Process
         </Button>
+        {placementSelection && <Button size="sm" variant="outline" disabled={processing || !matter || !primaryCourtCase} onClick={() => void processVerifiedPlacementMembers()}>Process verified placement members ({placementSelection.members.length})</Button>}
         <span className="text-[11px] text-muted-foreground">
-          {unresolvedChecks ? `Process unavailable: ${checked.unresolved.length} checked file(s) have no retained or loaded metadata. Load more or clear the selection.` : hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
+          {unresolvedChecks ? `Process unavailable: ${checked.unresolved.length} checked file(s) have no retained or loaded metadata. Load more or clear the selection.` : documentProcessBlocked ? "Select one document per processing request. No selected document has been submitted." : hasAIProcessTarget ? aiProcessBlocked ? "AI chat target: select one export and choose its provider; exact source version must be available before native context processing." : `Ready: ${processTarget} · native AI context route to Weaviate` : unsupportedMedia ? "Original media can be inspected; no registered audio/video extractor is available in this Process route." : uploadProgress !== null ? `Uploading ${uploadProgress}%` : processTarget ? `Ready: ${processTarget}` : "Select files or a folder."}
         </span>
         {checkedRefs.size > 0 && <div className="flex w-full flex-wrap items-center gap-2 text-xs" data-testid="source-selection-status">
           <span role="status">{checkedRefs.size} selected; {checked.loaded} loaded; {checked.unresolved.length} unresolved.</span>
@@ -781,6 +819,12 @@ function SourcesScreenMode() {
           {recovery === "loading" || recovery === "pending" ? "Restoring saved selection and list position…" : recovery === "error" ? "Restoration paused: listing failed. Retry to continue." : recovery === "stalled" ? "Restoration stalled: the source did not supply a usable continuation." : recovery === "exhausted" ? "Listing exhausted: a saved target is absent. Selection and position remain saved." : "Restoration paused after 5 pages. Load more to continue."}
         </p>}
         {processFiles.length > 0 && !showContentSearch && <details className="max-w-full text-[11px]"><summary className="cursor-pointer">{unresolvedChecks ? "Resolved checked metadata" : "Exact processing target"} ({processFiles.length} file{processFiles.length === 1 ? "" : "s"}; no folder recursion)</summary><ul className="max-h-40 overflow-auto">{processFiles.map((object) => <li className="break-all" key={object.source_ref}>{object.name} · {object.source_ref} · {object.byte_length} bytes · ETag {object.etag ?? "not supplied"}</li>)}</ul></details>}
+        {folderPlan.units.length > 0 && !showContentSearch && <details className="w-full text-xs"><summary className="cursor-pointer">Selected folder units ({folderPlan.units.length} separate roots)</summary>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{folderPlan.units.map((unit) => <li key={unit.prefix}>{unit.name}</li>)}</ul>
+          <p className="mt-1 text-muted-foreground">Each folder keeps its own files and attachments. Unit marking does not move the originals.</p>
+          <details className="mt-1"><summary className="cursor-pointer">Original folder locations</summary><ul>{folderPlan.units.map((unit) => <li key={unit.prefix} className="break-all">{unit.sourceRef ?? "Loading source location"}</li>)}</ul></details>
+          {folderPlan.issue && <p role="alert" className="text-destructive">{folderPlan.issue}</p>}
+        </details>}
         {localSource && <Button size="icon" variant="ghost" aria-label="Clear local file selection" disabled={processing} onClick={() => { setLocalSource(null); setPerspectiveChoice(null); }}><X className="h-3.5 w-3.5" /></Button>}
         {processMessage && <span className="text-[11px] text-[#17794b] dark:text-[#72d9a1]">{processMessage}</span>}
         {humanWorkflows.map((workflow) => <HumanProcessStatus key={workflow.workflowID} workflowID={workflow.workflowID} name={workflow.name} mode={mode} />)}
@@ -834,14 +878,14 @@ function SourcesScreenMode() {
         )}
       </div>
 
-      {selectedObject && !selectedFolder && !localSource && checkedRefs.size === 0 && !showContentSearch && <DatasetSourceEntry key={JSON.stringify([activeRootId, selectedObject.source_ref, selectedObject.etag, selectedObject.byte_length])} source={selectedObject} rootId={activeRootId} expectedVersion={inspectionQuery.data?.source_ref === selectedObject.source_ref ? inspectionQuery.data.provider_version_id : restored?.selectedRef === selectedRef ? restored.providerVersion : null} />}
-      {workspaceOpen && (!localSource || workspaceLanding?.selectionId === localSource.requestId) && <SourcePlacementPanel
-        key={localSource?.requestId ?? "saved-package"}
-        landing={localSource ? workspaceLanding : null}
-        mode={mode}
-        contextSearch={searchParams.toString()}
-        onContextChange={(search) => { void router.navigate({ href: `/sources${search.startsWith("?") ? search : `?${search}`}` }); }}
-      />}
+      <DocumentContextEntry key={selectedDocument ? JSON.stringify([activeRootId, selectedDocument.source_ref, selectedDocument.etag, selectedDocument.byte_length, selectedDocumentVersion]) : "upload"} ref={documentEntry} mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} selection={selectedDocument ? { object: selectedDocument, rootId: activeRootId, providerVersion: selectedDocumentVersion } : undefined} />
+
+      <details id="source-placement" className="border-b bg-card px-3 py-2">
+        <summary className="cursor-pointer text-xs font-medium">Source boundary, category and permanent placement</summary>
+        <p className="mt-1 text-[11px] text-muted-foreground">Placement and catalog organization are available independently of context ingestion.</p>
+        <SourcePlacementPanel landing={landing} mode={mode} onSelection={setPlacementSelection} contextSearch={searchParams.toString()} onContextChange={onPlacementContextChange} />
+      </details>
+      {uploadLocator && <UploadInspectionPanel locator={uploadLocator} mode={mode} onClose={() => { setLanding(null); void router.navigate({ href: `/sources?${withUploadLocator(new URLSearchParams(searchParams.toString()), null).toString()}` }); }} />}
 
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
@@ -853,6 +897,7 @@ function SourcesScreenMode() {
             loading={listingQuery.isPending}
             unitRoots={unitRoots}
             selectedFolder={selectedFolder}
+            selectedFolders={selectedFolders}
             onRootChange={(nextRoot) => {
               browse(nextRoot, "");
             }}
@@ -860,11 +905,12 @@ function SourcesScreenMode() {
               browse(activeRootId, nextPrefix);
             }}
             onSelectFolder={(nextFolder) => {
-              if (nextFolder !== prefix) {
-                void router.navigate({ href: `/sources?${new URLSearchParams({ root: activeRootId, prefix: nextFolder, select_folder: "1", mode })}` });
-              } else {
-                clearSearch(); setPerspectiveChoice(null); setLocalSource(null); setCheckedRefs(new Set()); setSelectedFolder(nextFolder); setSelectedRef(null); setUnitMarkKind("");
-              }
+              setPerspectiveChoice(null); setLocalSource(null); setCheckedRefs(new Set()); setSelectedFolder(nextFolder); setSelectedFolders((current) => current.has(nextFolder) ? current : new Set([nextFolder])); setSelectedRef(null); setUnitMarkKind(""); setHandlerOverride(""); setShowContentSearch(false);
+            }}
+            onToggleFolder={(nextFolder, checked) => {
+              const next = toggleFolderSelection(selectedFolders, nextFolder, checked);
+              setPerspectiveChoice(null); setLocalSource(null); setCheckedRefs(new Set()); setSelectedRef(null); setSelectedFolder(next.inspected); setUnitMarkKind(""); setHandlerOverride(""); setShowContentSearch(false);
+              setSelectedFolders(next.folders);
             }}
           />
         </Panel>
@@ -891,6 +937,7 @@ function SourcesScreenMode() {
                       setLocalSource(null);
                       setSelectedRef(rows[index]?.sourceRef ?? null);
                       setSelectedFolder(null);
+                      setSelectedFolders(new Set());
                       setHandlerOverride("");
                     }}
                     onToggleChecked={updateChecked}
@@ -936,7 +983,12 @@ function SourcesScreenMode() {
         </Panel>
         <PanelResizeHandle className="w-1 bg-border hover:bg-primary" />
         <Panel defaultSize={26} minSize={18}>
-          <SourceMetadataPanel
+          {hasCatalogUnit ? <CatalogUnitPanel
+            unitId={catalogUnitId}
+            contextSearch={searchParams.toString()}
+            onNavigateUnit={onOpenCatalogUnit}
+            onOpenCurrentKey={onCatalogOccurrenceOpen}
+          /> : <SourceMetadataPanel
             selection={selection}
             inspection={inspectionQuery.data ?? null}
             inspectionLoading={inspectionQuery.isFetching}
@@ -946,24 +998,20 @@ function SourcesScreenMode() {
             runs={selectedObject ? sourceRunHistory(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id).exact : []}
             unpinnedRuns={selectedObject ? sourceRunHistory(selectedObject.source_ref, facts, inspectionQuery.data?.provider_version_id).unpinned : []}
             provenance={provenanceQuery.data ?? null}
-            provenanceMissing={!provenanceQuery.error && provenanceQuery.data?.items.length === 0}
-            workspaceReads={{
-              manifest: { loading: manifestQuery.isFetching, error: manifestQuery.error ? errorText(manifestQuery.error) : null, retry: () => void manifestQuery.refetch() },
-              provenance: { loading: provenanceQuery.isFetching, error: provenanceQuery.error ? errorText(provenanceQuery.error) : null, retry: () => void provenanceQuery.refetch() },
-              runs: { loading: runsQuery.isFetching, error: runsQuery.error ? errorText(runsQuery.error) : null, retry: () => void runsQuery.refetch() },
-            }}
+            provenanceMissing={Boolean(provenanceQuery.error) || provenanceQuery.data?.items.length === 0}
             handlerOverride={handlerOverride}
             onHandlerOverrideChange={setHandlerOverride}
             unitProposal={proposal}
             unitMarkKind={markKind}
             onUnitMarkKindChange={setUnitMarkKind}
             onMarkUnit={(confirm) => void markUnit(confirm)}
+            selectedFolderCount={activeRootRef ? selectedFolders.size : 0}
             markPending={markPending}
             markError={markError}
-            markStorage={marksQuery.data?.storage ?? "the Workbench data volume"}
             batch={batchQuery.data ?? null}
             canonicalHomeOffered
-          />
+            onOpenCatalogUnit={onOpenCatalogUnit}
+          />}
         </Panel>
       </PanelGroup>
     </div>
