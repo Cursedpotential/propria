@@ -268,6 +268,8 @@ async def register_declaration(request: dict) -> dict:
             prior_revision = previous["revision"] if previous else 0
             if prior_revision != command.expected_revision:
                 raise ValueError("Canonical unit revision conflict")
+            if prior_revision == 2**64 - 1:
+                raise ValueError("Canonical unit revision cannot exceed uint64")
             if previous and previous["source_root"] != declaration["source_root"]:
                 raise ValueError("Existing unit identity cannot be rebound to a different original root")
             if previous:
@@ -378,7 +380,10 @@ async def start_registration(request: Request) -> dict:
 
 @router.get("/resolve-source")
 async def resolve_source(request: Request, source_ref: Annotated[str, Query(min_length=1, max_length=4096)],
-                         provider_version_id: Annotated[str, Query(min_length=1, max_length=512)]) -> dict:
+                         provider_version_id: Annotated[str, Query(min_length=1, max_length=512)],
+                         unit_id: Annotated[str, Query(max_length=512)] = "",
+                         occurrence_id: Annotated[str, Query(max_length=512)] = "",
+                         version_id: Annotated[str, Query(max_length=512)] = "") -> dict:
     """Resolve an exact original pin through the scoped metadata index without choosing a winner.
 
     Inputs: trusted actor/matter and complete source/provider version. Output:
@@ -389,11 +394,14 @@ async def resolve_source(request: Request, source_ref: Annotated[str, Query(min_
     if request.query_params.get("mode", "LIVE") != "LIVE":
         raise HTTPException(409, "DEV unit resolver isolation is unavailable")
     async with graph_session(subject) as (store, _, binding):
-        lookups = (await store._query("""SELECT * FROM context_unit_source_lookup
-            WHERE scope = $scope AND actor = $actor AND matter_id = $matter
-            AND source_ref = $source AND provider_version_id = $provider AND active = true;""",
-            {"scope": SCOPE, "actor": binding.actor, "matter": matter,
-             "source": source_ref, "provider": provider_version_id}))[0]
+        where = "scope = $scope AND actor = $actor AND matter_id = $matter AND source_ref = $source AND provider_version_id = $provider AND active = true"
+        variables = {"scope": SCOPE, "actor": binding.actor, "matter": matter,
+                     "source": source_ref, "provider": provider_version_id}
+        for field, value in (("unit_id", unit_id), ("occurrence_id", occurrence_id), ("version_id", version_id)):
+            if value:
+                where += f" AND {field} = ${field}"
+                variables[field] = value
+        lookups = (await store._query(f"SELECT * FROM context_unit_source_lookup WHERE {where};", variables))[0]
         matches = []
         for lookup in lookups:
             row = (await store._query("SELECT payload_json FROM ONLY $id;",
@@ -404,7 +412,14 @@ async def resolve_source(request: Request, source_ref: Annotated[str, Query(min_
             declaration = unit.get("declaration")
             if not declaration or declaration["revision"] != lookup["declaration_revision"]:
                 raise HTTPException(503, "Unit source index revision differs from its canonical declaration")
+            source = next((m["source"] for m in declaration["members"] if m["source"] and
+                m["source"]["occurrence_id"] == lookup["occurrence_id"] and m["source"]["version_id"] == lookup["version_id"] and
+                m["source"]["source_ref"] == source_ref and m["source"]["provider_version_id"] == provider_version_id), None)
+            if source is None:
+                raise HTTPException(503, "Unit source index no longer matches canonical membership")
             matches.append({"unit_id": lookup["unit_id"], "revision": declaration["revision"],
+                "source": source, "selection": {"unit_id": lookup["unit_id"], "occurrence_id": lookup["occurrence_id"],
+                    "version_id": lookup["version_id"], "provider_version_id": provider_version_id},
                 "declaration": declaration, "source_ref": source_ref, "provider_version_id": provider_version_id,
                 "occurrence_id": lookup["occurrence_id"], "version_id": lookup["version_id"],
                 "source_key": lookup["source_key"], "missing_required_members": unit["missing_required_members"]})
@@ -464,3 +479,25 @@ async def list_units(request: Request, limit: Annotated[int, Query(ge=1, le=100)
         return {"scope": SCOPE, "total": totals[0]["total"] if totals else 0,
                 "items": [{**json.loads(r["payload_json"]), "revision": r["revision"]} for r in rows[:limit]],
                 "next_after": rows[limit - 1]["unit_id"] if len(rows) > limit else None}
+
+
+@router.get("/{unit_id}")
+async def read_unit(request: Request, unit_id: str) -> dict:
+    """Reopen one exact actor-bound logical unit, canonical membership and source references.
+
+    Inputs: existing unit ID plus trusted actor/matter headers. Output: the same flat
+    unit payload as a list item, with projection revision and declaration revision
+    kept separate. Effects: one direct keyed hosted read; no latest-source guessing.
+    """
+    subject, matter = caller(request)
+    if not unit_id.strip() or len(unit_id) > 512:
+        raise HTTPException(422, "Exact unit identity required")
+    if request.query_params.get("mode", "LIVE") != "LIVE":
+        raise HTTPException(409, "DEV unit catalog isolation is unavailable")
+    async with graph_session(subject) as (store, _, binding):
+        key = identity([SCOPE, binding.actor, matter, unit_id])
+        row = (await store._query("SELECT revision, payload_json FROM ONLY $id;",
+            {"id": RecordID("context_unit_catalog", key)}))[0]
+        if row is None:
+            raise HTTPException(404, "Logical unit is unavailable in the selected scope")
+        return {**json.loads(row["payload_json"]), "revision": row["revision"]}

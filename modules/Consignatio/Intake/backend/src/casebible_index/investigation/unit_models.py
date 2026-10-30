@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from typing import Literal
 from urllib.parse import unquote, urlsplit
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import Field, JsonValue, StrictInt, model_validator
 
 from ..context.models import ContextModel, SourceVersion
 
@@ -46,7 +46,7 @@ class UnitMember(ContextModel):
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
 
 
-def relative_path(member: UnitMember, root: str) -> str:
+def relative_path(member: UnitMember, root: str, boundary: str) -> str:
     """Strip only an explicitly selected original root and retain all internal folders.
 
     Inputs: member path, full original URI and declared root URI. Output: safe relative
@@ -61,9 +61,14 @@ def relative_path(member: UnitMember, root: str) -> str:
         if source.scheme != parsed_root.scheme or source.netloc != parsed_root.netloc:
             raise ValueError("Received member must belong to the declared original root")
         root_path = parsed_root.path.rstrip("/") + "/"
-        if not source.path.startswith(root_path):
-            raise ValueError("Received member is outside the explicitly selected unit root")
-        derived = source.path[len(root_path):]
+        if boundary == "independent" and member.source.source_ref == root:
+            # A selected standalone file is its own explicit boundary. Only that exact
+            # file may use its native basename; no ancestor or sibling is enrolled.
+            derived = PurePosixPath(parsed_root.path).name
+        else:
+            if not source.path.startswith(root_path):
+                raise ValueError("Received member is outside the explicitly selected unit root")
+            derived = source.path[len(root_path):]
         # Accept a previously full URI/key only when the exact received source proves it.
         if native in {member.source.source_ref, source.path, source.path.lstrip("/")}:
             native = derived
@@ -77,6 +82,19 @@ def relative_path(member: UnitMember, root: str) -> str:
     return str(PurePosixPath(decoded))
 
 
+class PhysicalLocation(ContextModel):
+    """Retain provider coordinates independently of verification or placement completion.
+
+    Inputs: explicit requested or retained location. Output: native location fields.
+    Effects: none; a home value alone never proves bytes were copied or verified.
+    """
+
+    provider: str = Field(min_length=1, max_length=128)
+    bucket: str = Field(min_length=1, max_length=512)
+    key: str = Field(min_length=1, max_length=4096)
+    version_id: str = Field(default="", max_length=512)
+
+
 class UnitDeclaration(ContextModel):
     """Declare one whole logical unit independently of processing and dataset membership.
 
@@ -86,14 +104,14 @@ class UnitDeclaration(ContextModel):
 
     unit_id: str | None = Field(default=None, min_length=1, max_length=512)
     unit_slug: str = Field(min_length=1, max_length=512)
-    boundary: str = Field(min_length=1, max_length=512)
+    boundary: Literal["independent", "atomic-package"]
     category: str = Field(min_length=1, max_length=256)
     content_version: str = Field(min_length=1, max_length=512)
-    member_revision: int = Field(ge=1)
-    revision: int = Field(default=1, ge=1)
-    members: list[UnitMember] = Field(max_length=2000)
+    member_revision: StrictInt = Field(ge=1, le=2**64 - 1)
+    revision: StrictInt = Field(default=1, ge=1, le=2**64 - 1)
+    members: list[UnitMember] = Field(min_length=1, max_length=2000)
     source_root: str = Field(min_length=1, max_length=4096)
-    home: str | dict[str, JsonValue] | None = None
+    home: PhysicalLocation | str | None = None
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -104,7 +122,7 @@ class UnitDeclaration(ContextModel):
         if self.revision < 1 or not self.source_root.strip():
             raise ValueError("Explicit source root and revision required")
         for member in self.members:
-            member.native_path = relative_path(member, self.source_root)
+            member.native_path = relative_path(member, self.source_root, self.boundary)
         if len({m.native_path for m in self.members}) != len(self.members):
             raise ValueError("Internal member paths must be unique")
         return self
@@ -118,6 +136,6 @@ class RegisterUnitCommand(ContextModel):
     """
 
     request_key: str = Field(min_length=1, max_length=256)
-    expected_revision: int = Field(default=0, ge=0)
+    expected_revision: StrictInt = Field(default=0, ge=0, le=2**64 - 1)
     mode: Literal["LIVE", "DEV"] = "LIVE"
     declaration: UnitDeclaration
