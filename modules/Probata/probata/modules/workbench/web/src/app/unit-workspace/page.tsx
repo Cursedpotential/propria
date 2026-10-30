@@ -1,4 +1,3 @@
-import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 /** Unified Propria workspace. Empty sections never imply a processing result.
  * Inputs: browser navigation and section selection. Output: the selected-unit shell.
  * Effects: updates the active section only; source operations use existing routes.
@@ -7,10 +6,10 @@ import { useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Activity, Box, Braces, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { AppLink, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
-import { WorkspaceSourcePicker } from "./source-picker";
+import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import "./workspace.css";
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -27,7 +26,7 @@ const sections: { id: string; title: string; icon: LucideIcon; empty: string; de
 
 /** Present the screenshot-directed shell with working section expand/return navigation. */
 export default function UnitWorkspacePage() {
-  return <QueryClientProvider client={queryClient}><UnitIntakeWorkspace /></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><SelectedUnitWorkspace /></QueryClientProvider>;
 }
 
 /** Keep the native selected package in the URL while expanding the retained chunk reader.
@@ -37,19 +36,28 @@ export default function UnitWorkspacePage() {
 export function SelectedUnitWorkspace() {
   const params = useBrowserSearchParams();
   const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
-  const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle, section: handle ? "chunks" : null }));
-  const expanded = layout.handle === handle ? layout.section : handle ? "chunks" : null;
-  const setExpanded = (section: string | null) => setLayout({ handle, section });
+  const requestedView = params.get("view");
+  const datasetRoute = useCurrentPath() === "/datasets";
+  const requestedSection = requestedView === "units" || params.has("source_selection") ? "package"
+    : requestedView === "reader" ? "viewer"
+    : params.has("dataset") || requestedView === "datasets" || datasetRoute ? "chunks" : null;
+  const selectionKey = JSON.stringify([handle, params.get("context_unit"), params.get("occurrence"), params.get("version"), params.get("generation"), requestedView, params.get("dataset"), params.get("source_selection")]);
+  const initialSection = requestedSection || (handle ? "chunks" : null);
+  const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle: selectionKey, section: initialSection }));
+  const expanded = layout.handle === selectionKey ? layout.section : initialSection;
+  const setExpanded = (section: string | null) => setLayout({ handle: selectionKey, section });
   const active = sections.find((section) => section.id === expanded);
+  const workspaceHref = (view: string) => { const next = new URLSearchParams(params); next.set("view", view); return `/workspace?${next}`; };
   return (
     <div className="pw-shell">
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
-        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><AppLink href="/datasets" className="pw-button">Datasets</AppLink><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || handle || "No source selected"}</span></div>
+        <div className="pw-top-actions"><AppLink href={workspaceHref("datasets")} className="pw-button">Datasets</AppLink><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
+        <AppLink href={workspaceHref("datasets")}><FileText size={20} /><span>Datasets</span></AppLink>
         <AppLink href="/sources"><FileText size={20} /><span>Sources</span></AppLink>
         {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
           const section = sections.find((entry) => entry.id === id)!;
@@ -61,14 +69,18 @@ export function SelectedUnitWorkspace() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
-        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("source_version") || "Read from source"}</strong></div></div></div>
+        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
         {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
           {sections.map((section) => {
             const Icon = section.icon;
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
               <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              {section.id === "chunks" ? handle ? <WorkspaceChunkReader key={handle} handle={handle} /> : <WorkspaceSourcePicker /> : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <AppLink href="/sources" className="pw-button pw-primary"><FolderOpen size={16} /> Browse sources</AppLink>}</div>}
+              {expanded === section.id && section.id === "package" ? <UnitIntakeWorkspace embedded initialView="units" />
+                : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
+                : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
+                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <button className="pw-button pw-primary" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Browse units</button>}{section.id === "workflow" && <AppLink href={`/tools?${new URLSearchParams([...params.entries(), ["feature", "processing"]])}`} className="pw-button pw-primary">Open Processing tools</AppLink>}</div>}
+
             </section>;
           })}
         </div>
