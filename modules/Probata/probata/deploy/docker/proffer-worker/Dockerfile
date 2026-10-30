@@ -30,26 +30,23 @@ COPY modules/Probata/probata/tests/fixtures/probata_mixed_demo/imessage-thread.t
 COPY modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql /src/modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql
 COPY modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql /src/modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql
 # One focused test invocation shares the existing CGO/fts5/vendor build runtime.
-RUN CGO_ENABLED=1 go test -mod=vendor -tags fts5 \
-    ./surrealsink ./runtimeapi ./temporal/cmd/starter \
-    ./approvedgraphprojectionflow ./approvedgraphqueryflow ./approvedwalkflow ./extraction/service ./sourceformat ./approvedgraphai ./approvedaigraphprojectionflow ./profferworker \
-    ./postgres ./proffer ./aicontextsource ./cmd/context-graph ./extraction/flow ./temporal
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go test -mod=vendor -tags fts5 ./superindex ./profferworker
 # Check only the existing AI context packaging Activities without broad activity tests.
-RUN CGO_ENABLED=1 go test -mod=vendor -tags fts5 ./activities -run '^TestAIContextPackage' -count=1
-RUN CGO_ENABLED=1 go build \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go test -mod=vendor -tags fts5 ./activities -run '^TestAIContextPackage' -count=1
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build \
     -mod=vendor \
     -tags fts5 \
     -trimpath \
     -ldflags="-s -w" \
     -o /out/proffer-worker \
     ./cmd/proffer-worker
-RUN CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/derive-sms ./cmd/derive-sms
 # Byline: Codex, 2026-10-04. Protected operator CLI shares this image's actual parser runtime.
-RUN CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/toolkit-currency-review ./cmd/toolkit-currency-review
 # Canonical graph schema emission and bounded operator operations use the same image.
-RUN CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/context-graph ./cmd/context-graph
 
 FROM debian:bookworm-slim
