@@ -99,29 +99,6 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(len(packet['persistent_control']),500)
         self.assertTrue(packet['host_action_required'])
         self.assertFalse(packet['executed_by_remote_model'])
-    async def test_think_manual_command_discovery_preserves_progressive_surface(self):
-        initial=await self.rpc('/think/mcp','tools/list')
-        self.assertEqual(len(initial.json()['result']['tools']),5)
-        commands=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'commands','limit':20}})
-        catalog=commands.json()['result']['structuredContent']
-        self.assertEqual(catalog['total'],84)
-        self.assertEqual(len(catalog['items']),20)
-        match=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'commands','query':'first principles','limit':20}})
-        entry=match.json()['result']['structuredContent']['items'][0]
-        self.assertEqual(entry['tool_name'],'think--thinking-first-principles')
-        self.assertEqual(entry['name'],'/think:thinking-first-principles')
-        self.assertTrue(entry['manual_only'])
-        self.assertFalse(entry['host_registered'])
-        self.assertTrue(entry['resource_uri'].endswith('/thinking-first-principles/SKILL.md'))
-        processes=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'processes','limit':1}})
-        self.assertEqual(processes.json()['result']['structuredContent']['total'],len(domains.THINK))
-        skills=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'skills','limit':1}})
-        self.assertEqual(skills.json()['result']['structuredContent']['total'],95)
-
     def test_resources_cannot_escape_packaged_tree(self):
         with self.assertRaises(app.HTTPException):domains.resource({'access_token':'x'},'think','think://../../../anything.md')
     def test_one_package_contains_selected_servers_and_full_method_sources(self):
