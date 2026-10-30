@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from email.utils import format_datetime
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
-from uuid import uuid4
 import os
 from xml.etree import ElementTree as ET
 
@@ -116,8 +115,9 @@ async def change_file(request: Request, fs, path: str) -> Response:
     """Perform an owner-directed file operation under the existing shared writer lock.
 
     Inputs: authenticated DAV request and resolved path. Output: DAV operation status.
-    Effects: stored file/folder writes; deletion moves to visible to_be_deleted, never
-    permanently removes records. Use for normal OpenList and Filestash file operations.
+    Effects: stored file/folder writes and permanent owner-requested deletion.
+    Use for normal OpenList and Filestash file operations; agent quarantine rules
+    govern agent actions, not this owner-facing filesystem capability.
     """
     from .surrealfs_api import subject_binding
     from .projections.surrealfs_service import workspace_write_lock
@@ -161,9 +161,7 @@ async def change_file(request: Request, fs, path: str) -> Response:
         elif request.method == "DELETE":
             if not exists:
                 raise HTTPException(404, "File not found")
-            folder = "/home/openlist/to_be_deleted/" + uuid4().hex
-            await fs.mkdir(folder, parents=True)
-            await fs.mv(path, folder + "/" + path.rsplit("/", 1)[-1])
+            await fs.rm(path, recursive=True)
         else:
             return Response(status_code=405)
     return Response(status_code=204 if request.method in {"DELETE", "MOVE"} or exists else 201)
@@ -175,7 +173,7 @@ async def browse_files(request: Request, relative: str = "") -> Response:
     """Serve authenticated WebDAV file management through the existing OpenList.
 
     Inputs: path, Depth 0/1 and optional single byte range. Outputs: DAV XML or
-    stored payload. Effects: reads and explicit file operations, with reversible delete.
+    stored payload. Effects: reads, writes, and permanent owner-requested deletion.
     Pick this for the owner browser, never as an ingestion or evidence endpoint.
     """
     authenticate(request)
