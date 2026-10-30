@@ -45,14 +45,23 @@ func TestPlacementUnavailableIsExplicitWithoutCaseScope(t *testing.T) {
 	require.NotContains(t, w.Body.String(), "matter_id")
 }
 
-// TestProcessingPlacementGateHasZeroDispatchOnMissingProof enforces backend admission independently of Sources controls.
-func TestProcessingPlacementGateHasZeroDispatchOnMissingProof(t *testing.T) {
-	h, _, workflow := previewTestHandler(t)
-	body := []byte(`{"request_id":"unplaced","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1"}`)
-	w := servePreview(h.Routes(), http.MethodPost, "/reference-import/start", body)
-	require.Equal(t, 409, w.Code, w.Body.String())
-	require.Empty(t, workflow.started.RequestID)
-	require.Contains(t, w.Body.String(), "placement")
+// TestProcessingPlacementGateHasZeroDispatchOnIncompleteProof enforces backend admission independently of Sources controls.
+// Placement is optional for ordinary processing (context-first ingestion), so an absent proof starts normally;
+// a proof that is supplied but incomplete must be refused with zero workflow dispatch.
+// Inputs: start bodies with an empty proof object and with a proof naming a non-B2 source. Outputs: 409 and no Start call.
+func TestProcessingPlacementGateHasZeroDispatchOnIncompleteProof(t *testing.T) {
+	for name, body := range map[string]string{
+		"empty proof":         `{"request_id":"unplaced","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1","placement_proof":{}}`,
+		"proof on upload ref": `{"request_id":"unplaced","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1","placement_proof":{"unit_id":"u","content_version":"v1","member_revision":1,"receipt_id":"r","member_ids":["m"]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _, workflow := previewTestHandler(t)
+			w := servePreview(h.Routes(), http.MethodPost, "/reference-import/start", []byte(body))
+			require.Equal(t, 409, w.Code, w.Body.String())
+			require.Empty(t, workflow.started.RequestID)
+			require.Contains(t, w.Body.String(), "blocker")
+		})
+	}
 }
 
 // TestProcessingPlacementGateRechecksDependency proves an outage never erases final-home proof or starts processing.

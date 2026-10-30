@@ -11,11 +11,11 @@ import (
 	"github.com/Cursedpotential/probata/engine/surrealsink"
 )
 
-// TestRegisterConversationExtractionInstallsThreeWorkflowsAndEveryActivityOnce proves the names the starter and the workflows use are the ones registered.
-func TestRegisterConversationExtractionInstallsThreeWorkflowsAndEveryActivityOnce(t *testing.T) {
+// TestRegisterConversationExtractionInstallsFourWorkflowsAndEveryActivityOnce proves the names the starter and the workflows use are the ones registered.
+func TestRegisterConversationExtractionInstallsFourWorkflowsAndEveryActivityOnce(t *testing.T) {
 	recorder := &registrationRecorder{}
 	RegisterConversationExtraction(recorder, activities.ConversationActivities{})
-	if strings.Join(recorder.workflowNames, ",") != flow.RequestWorkflowName+","+flow.ExternalWorkflowName+","+flow.SendWorkflowName {
+	if strings.Join(recorder.workflowNames, ",") != flow.PortableAIWorkflowName+","+flow.RequestWorkflowName+","+flow.ExternalWorkflowName+","+flow.SendWorkflowName {
 		t.Fatalf("workflows = %v", recorder.workflowNames)
 	}
 	want := []string{

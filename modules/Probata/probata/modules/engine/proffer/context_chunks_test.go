@@ -114,7 +114,6 @@ func firstPartyChunkEnv(t *testing.T) (*testsuite.TestWorkflowEnvironment, map[s
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
-	mockAutoExtractionChild(env, nil)
 	mockAllStagesSucceed(env)
 	requests := map[stagegraph.StageID]*StageRequest{}
 	env.OnActivity(string(stagegraph.PublishContextSearch), mock.Anything, mock.Anything).Return(
