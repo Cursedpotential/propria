@@ -238,6 +238,9 @@ func run() error {
 	}
 	defer closeTsnet()
 
+	if routes, err = mountDatasetRoutes(routes, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
+		return err
+	}
 	server := &http.Server{
 		Handler:           routes,
 		ReadHeaderTimeout: 5 * time.Second,
