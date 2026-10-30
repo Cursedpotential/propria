@@ -1,131 +1,238 @@
-# Propria — Monorepo Root Contract
+# AGENTS.md
 
-## Current handoff and reconciliation — 2026-10-11
+Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
-For what Propria is and its implemented features, read [the product and architecture reference](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md). Operational receipts remain separate.
+## Sections
 
-For current Docstore operation, use [the original OVH return handoff](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md) and its final acceptance receipt. Earlier trial-host observations are preserved dated history.
+| # | Section |
+|---|---|
+| 1 | Build, Lint, Test and Coverage |
+| 2 | Code Style & Project Conventions |
+| 3 | Agent Communication & Behavioral Guidelines |
+| 4 | Setup, Troubleshooting and Tips |
+| 5 | References |
+| 6 | Agent Documentation |
 
-Read [the reconciliation handoff](docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md)
-and [write-ownership ledger](docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md)
-before dispatching work. They route the active Case Vault, remediation, source-placement,
-custody-analysis, Vestigia/TraceIQ, legal workdesk and mobile toolkit lanes. Read the latest
-owner conversation and its complete scoped handoff before using a search result or old bookmark.
-Context_Files remains stopped by its owner; this documentation task does not resume it.
-Case/corpus search excludes Docstore and development material; keep their indexes and results separate (owner clarification, 2026-10-11).
+## 1. Build, Lint, Test and Coverage
 
-The owner's current scope preserves original sources, lossless package membership and provenance;
-context processing and search do not imply formal evidence promotion. Promotion remains an
-explicit owner action. Keep as-lived and hindsight views distinct and never invent discovery
-times or identifiers. Raw AI chats may enter Weaviate directly; selected derived canonical facts
-may enter PostgreSQL. Do not impose a universal PostgreSQL hop or a new global gate. Persist
-material findings and retain exact source/version/locator references. Accepted designs, source
-commits, tests, deployment, indexing and live acceptance are separate states.
+No root manifest. Run every command from the module directory shown. Coverage: none configured.
 
-Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-traced handoff.
+### Build
 
-## Context-first ingestion is the current operating rule (owner, 2026-10-08)
+| Command | Purpose |
+|---|---|
+| `cd modules/Probata/probata/modules/engine && go build ./...` | Build Go engine |
+| `cd modules/Probata/probata/modules/workbench/web && npm run build` | Workbench web: `tsc --noEmit && vite build` |
+| `cd modules/Consignatio/Intake && npm run build` | Intake UI: `tsc -b && vite build` |
+| `cd modules/FL-MCP && npm run build` | FL-MCP: `vite build && tsc -b` |
+| `npm run build-storybook` | Build Storybook (module with Storybook) |
 
-**Every source enters context first, without an admission, approval, custody,
-evidence-promotion, or hashing gate.** Context is usable and searchable before
-optional review or deeper analysis. Keep three distinct source types and parser
-contracts: first-party human messaging, second-party human messaging, and the
-owner's conversations with AI. Preserve each complete conversation or export
-package and navigable source locators; extract created works and topic chunks
-from AI chats without publishing individual messages as search results.
+### Test
 
-All three types can feed context analysis. Only qualifying real messages,
-documents, media, or other primary material may later enter a **separate,
-owner-directed evidence-promotion process**. AI chats remain context and are
-never evidence. Do not run current ingestion through `evidence.*`, custody H1/H2/H3,
-evidence admission/promotion, or a hash-mandatory context table merely to reuse
-an older workflow. Uncertainty becomes context metadata for later work, not a
-reason to withhold the source from context/search. Keep the older evidence code
-intact for the later phase; do not invoke it during context ingestion.
+| Command | Purpose |
+|---|---|
+| `cd modules/Probata/probata && uv run pytest -q` | Probata Python suite |
+| `uv run pytest -q tests/test_<name>.py` | One Probata test file |
+| `uv run pytest -m integration` | Probata integration tests |
+| `cd modules/Probata/probata/modules/engine && go test ./...` | Engine tests |
+| `cd modules/Probata/probata/modules/workbench/api && python -m pytest -q -o addopts="" tests` | Workbench API tests |
+| `cd modules/Probata/probata/modules/workbench/web && npm run smoke` | Build + `node --test --test-concurrency=1 smoke/*.test.mjs` |
+| `cd modules/Consignatio/Intake && npm run test` | Intake: `vitest run` |
+| `cd modules/Consignatio/Intake && npm run backend:test` | Intake backend tests |
+| `cd modules/FL-MCP && npm test` | `npm run test:sidecar && npm run test:ui` |
+| `cd modules/tool-runner && python -m unittest test_app.py test_domains.py test_projection.py test_docstore_operations.py test_operation_routes.py -q` | tool-runner tests |
+| `python -m pytest -q modules/Probata/probata/tests/test_knowledge_reconcile_routes.py` | Knowledge reconciler (Python) |
+| `node modules/Probata/probata/workers/knowledge-reconciler/src/index.test.mjs` | Knowledge reconciler (Node) |
+| `cd modules/Legal-desktop && pytest` | Advocatio tests (`testpaths ["tests"]`, `pythonpath ["api"]`) |
 
-The Go engine owns ingestion orchestration through Temporal; each processing
-operation is an Activity on the server. The current AI-chat sequence is scan and
-tag, then split, then chunk using Chonkie. Neural chunking is task-specific where
-justified, not the general default (owner correction independently verified
-2026-10-21; see docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md). n8n may coordinate peripheral image or notification work, but
-is not the ingestion authority or a prerequisite. This section supersedes
-older hash-first, custody-first, evidence-first and approval-before-context
-instructions throughout this repository. It records the owner's rule, not a
-claim that the current runtime has already been corrected or deployed.
+### Lint
+
+| Command | Purpose |
+|---|---|
+| `cd modules/Probata/probata && uv run ruff check server tests` | Ruff lint |
+| `uv run ruff format --check server tests` | Ruff format check |
+| `uv run mypy server` | Type check |
+| `cd modules/Probata/probata/modules/engine && go vet ./...` | Go vet |
+| `cd modules/Probata/probata/modules/workbench/web && npm run lint` | `eslint src .storybook vite.config.ts` |
+| `cd modules/FL-MCP && npm run lint` | FL-MCP eslint |
+| `cd modules/Consignatio/Intake && npm run backend:lint` | Intake backend lint |
+
+### CI
+
+| Workflow | File |
+|---|---|
+| Probata Workbench | `.github/workflows/probata-workbench.yml` |
+| Docstore helper acceptance | `.github/workflows/docstore-helper-checks.yml` |
+| Domain MCP and human runner | `.github/workflows/domain-mcp-runner-checks.yml` |
+| Knowledge reconciler checks | `.github/workflows/knowledge-reconciler-checks.yml` |
+
+- CI: Python 3.12 (workbench API), 3.13 (docstore helper, domain MCP runner, knowledge reconciler). Node 22 (workbench web, knowledge reconciler), Node 26 (docstore helper, domain MCP runner).
+- Repo guard scripts: `scripts/check_deploy_drift.py`, `scripts/check_naming.py`, `scripts/ci_integration_gate.py`.
+
+## 2. Code Style & Project Conventions
+
+Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md). Coding rules: [docs/agents/coding_guidelines.md](docs/agents/coding_guidelines.md).
+
+### Tooling and enforcement
+
+| Rule | Enforcement |
+|---|---|
+| Probata Python: ruff line length 120, mypy 2.1.0 + pydantic plugin | `modules/Probata/probata` ruff/mypy config |
+| Advocatio Python: ruff 100, py312 | `modules/Legal-desktop` ruff config |
+| Intake backend Python: ruff 100, py311 | `modules/Consignatio/Intake/backend` ruff config |
+| Workbench web TypeScript: eslint | `modules/Probata/probata/modules/workbench/web/eslint.config.mjs` |
+| FL-MCP TypeScript: eslint | `modules/FL-MCP/eslint.config.js` |
+| Probata whitespace and encoding | `modules/Probata/probata/.editorconfig` |
+| Naming | `scripts/check_naming.py` |
+| Go: `go vet` | engine `go.mod` (Go 1.26.6) |
+| Python packaging: uv with `uv.lock` | Probata/probata, Legal-desktop, Consignatio/Intake/backend |
+| Node packaging: npm | workbench/web, Intake, FL-MCP |
+
+### Conventions
+
+- Python >=3.12 (Probata, Legal-desktop), >=3.11 (Intake backend).
+- Tests: pytest, `go test` (testify), vitest, `node --test`, unittest. Probata tests carry the `integration` marker.
+- Policy: live testing, no mocks (global testing policy).
+- Docstring rule (owner, 2026-10-02): every tool, Activity, workflow, API route and MCP tool carries a docstring or doc comment.
+  - First line: one-sentence description.
+  - Below: inputs, outputs, side effects, when to pick it over its siblings.
+  - Registries, tool catalogs, `modules/Probata/probata/docs/reference/WORKFLOW-REGISTRY.md` and plugin skills (such as the `propria-toolbox` catalog) are generated from docstrings, never hand-written beside them.
+  - A unit without a docstring is unfinished. Existing code is back-filled later as its own task; the rule applies going forward.
+  - Owner, 20:44: "Do that with everything from now on so that we can get some good documentation when we're done." _Claude Code · Opus 5.5 · 2026-10-02_
+- Source traceability (owner, 2026-10-04): see section 3.
+- Ignore `*.xxh3` checksum files during discovery.
+
+## 3. Agent Communication & Behavioral Guidelines
+
+- Confirm and discuss before changing. Sprint mode was removed by owner order on 2026-08-25.
+- Run the decision preflight before any design, dispatch or scope decision (below).
+- Read the latest owner conversation and its complete scoped handoff before using a search result or old bookmark.
+
+### Never in this repository
+
+- Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them.
+- Never reset, clean, stash, overwrite or hard-delete concurrent work. Quarantine under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
+- Never run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion or a hash-mandatory context table (owner, 2026-10-08).
+- Never select, mint or restore a placeholder or alternate case because Dev or an authentication flag is enabled (owner, 2026-10-05).
+- Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
+- Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`).
+- Never commit to the old per-product GitHub remotes (archives). Never recreate retired child `.git` directories.
+- Never commit evidence corpora or personal data (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
+- Never `source` files under `C:\Users\matts\.secrets`. Parse with a regex.
+- Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
+- Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
+- Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
+
+### Context-first ingestion is the current operating rule (owner, 2026-10-08)
+
+**Every source enters context first, without an admission, approval, custody, evidence-promotion, or hashing gate.** Context is usable and searchable before optional review or deeper analysis.
+
+- Keep three distinct source types and parser contracts: first-party human messaging, second-party human messaging, and the owner's conversations with AI.
+- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats without publishing individual messages as search results.
+- All three types can feed context analysis. Only qualifying real messages, documents, media or other primary material may later enter a **separate, owner-directed evidence-promotion process**. AI chats remain context and are never evidence.
+- Do not run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion, or a hash-mandatory context table merely to reuse an older workflow.
+- Uncertainty becomes context metadata for later work, not a reason to withhold the source from context/search.
+- Keep the older evidence code intact for the later phase; do not invoke it during context ingestion.
+- The Go engine owns ingestion orchestration through Temporal; each processing operation is an Activity on the server.
+- Current AI-chat sequence: scan and tag, then split, then chunk using Chonkie. Neural chunking is task-specific where justified, not the general default (owner correction independently verified 2026-10-21; see `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md`).
+- n8n may coordinate peripheral image or notification work. It is not the ingestion authority or a prerequisite.
+- Supersedes older hash-first, custody-first, evidence-first and approval-before-context instructions throughout this repository. Records the owner's rule, not a claim the runtime is corrected or deployed.
+- Fresh-start correction (owner, 2026-10-29): the rebuild starts fresh, with the same case identity and the active scope `intake-probata-rebuild-20261029`. Legacy processing output is reference material only and must not appear as newly processed context, completed intake, active units, search results, claims, timeline events or graph results. Do not bulk-enroll historical catalog rows or silently backfill processing states. Newly derived works belong in SurrealDB, viewable through SurrealFS; original package bytes remain in B2; no new infrastructure containers. Source: `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md`. The SurrealDB two-namespace/SurrealFS pivot is in flight, not deployed.
+- Desktop simplification (owner, 2026-10-28): desktop first; mobile/phone work is stopped and is the lowest priority. Create no new containers or helper databases just to run tests; reuse existing services and stores. Source: `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md`.
+- Intake detail: `modules/Consignatio/Intake/AGENTS.md` (2026-10-28) supersedes older Weaviate-first wording inside Intake only.
 
 _Byline: Codex · GPT-6 · 2026-10-08; direct owner correction in this chat._
 
-## One case identity; independent operating and feature flags (owner, 2026-10-05)
+### One case identity; independent operating and feature flags (owner, 2026-10-05)
 
-**Live is the normal operating mode. Dev is an explicit operating policy, not a
-different case, dataset identity, person or source identity.** Every surface uses
-the same approved matter and court-case identifiers in both modes. Never select,
-mint or restore a placeholder/alternate case because Dev or an authentication
-flag is enabled. Use **Dev / Live** and **Case page** in current product guidance.
+**Live is the normal operating mode. Dev is an explicit operating policy, not a different case, dataset identity, person or source identity.** Every surface uses the same approved matter and court-case identifiers in both modes. Use **Dev / Live** and **Case page** in current product guidance.
 
-Feature flags are separate, narrowly named controls. Operating mode must not
-silently flip authentication, evidence guards, retention, rollback or unrelated
-features together. Preserve and test each gated capability; an off switch is not
-permission to leave the capability unbuilt. Authentication remains the existing
-tailnet/public-proxy contract and is not changed by a case-mode repair.
-
-Dev data isolation is separate work: the owner proposed a frozen/disposable view
-of current Live data whose changes are absent after leaving Dev. Do not claim
-this exists before its lifecycle is implemented and verified. Never restore an
-old snapshot over the shared Live database or erase concurrent Live changes.
-Until isolation exists, Dev canonical mutations must fail before persistence or
-dispatch, with the blocker stated explicitly; Live retains its existing gates.
-
-This supersedes the identity-switching and pre-launch reset instructions in
-historical D-126 and any inherited TEST/REAL case-selection contract. Historical
-records stay preserved as history. Temporary request/environment aliases and
-legacy SQL storage values may exist only at explicit compatibility boundaries;
-they must normalize to DEV/LIVE and must never select different identifiers.
-Durable operation mode is explicit receipt/history metadata, never inferred from
-a matter ID. Unknown old bindings cannot be guessed into an operating mode.
-
-Current contract: `docs/decisions/2026-10-05-single-case-operating-flags.md`.
-This instruction records the owner decision, not a claim of completed deployment.
+- Feature flags are separate, narrowly named controls. Operating mode must not silently flip authentication, evidence guards, retention, rollback or unrelated features together.
+- Preserve and test each gated capability; an off switch is not permission to leave the capability unbuilt.
+- Authentication remains the existing tailnet/public-proxy contract and is not changed by a case-mode repair.
+- Dev data isolation is separate work: the owner proposed a frozen/disposable view of current Live data whose changes are absent after leaving Dev. Do not claim this exists before its lifecycle is implemented and verified.
+- Until isolation exists, Dev canonical mutations must fail before persistence or dispatch, with the blocker stated explicitly. Live retains its existing gates.
+- Supersedes the identity-switching and pre-launch reset instructions in historical D-126 and any inherited TEST/REAL case-selection contract. Historical records stay preserved as history.
+- Temporary request/environment aliases and legacy SQL storage values may exist only at explicit compatibility boundaries; they must normalize to DEV/LIVE and must never select different identifiers.
+- Durable operation mode is explicit receipt/history metadata, never inferred from a matter ID. Unknown old bindings cannot be guessed into an operating mode.
+- Current contract: `docs/decisions/2026-10-05-single-case-operating-flags.md`. Records the owner decision, not a claim of completed deployment.
 
 _Byline: Codex, orchestrator, 2026-10-05; owner corrections and core-fix authorization._
 
+### Source traceability across every surface (owner, 2026-10-04)
 
-## Documentation comes from docstrings (owner rule, 2026-10-02)
-
-Every tool, Activity, workflow, API route and MCP tool written from now on carries a docstring or
-doc comment. The first line is a one-sentence description. Below it go inputs, outputs, side
-effects, and when to pick it over its siblings. Registries, tool catalogs,
-`modules/Probata/probata/docs/reference/WORKFLOW-REGISTRY.md` and plugin skills (such as the
-`propria-toolbox` catalog) are generated from those docstrings, never written by hand beside them.
-A unit without a docstring is unfinished. Existing code gets back-filled later as its own task;
-the rule applies going forward now. Owner, 20:44: "Do that with everything from now on so that we
-can get some good documentation when we're done." _Claude Code · Opus 5.5 · 2026-10-02_
-
-## Source traceability across every surface (owner rule, 2026-10-04)
-
-Every fact, source, resource, guide, law and case reference throughout Propria
-must carry a citation chain to its root source and validation evidence. Preserve
-source identity, version/hash and the applicable locator or pinpoint with the
-supported claim; a reachable URL alone does not establish that the claim is true.
-This applies to every module and surface, including phone, desktop, workdesk,
-platform and agent tools. Revalidate library updates before propagation, retain
-the substantive corrections from validated iterations, and record specific
-failed or incomplete checks instead of adding blanket interface warnings.
-
-Authority: active Docstore owner decision `note:family_court_convergence_20261004`,
-revision 1, independently read back on 2026-10-04. This rule records the owner's
-requirement; it does not claim that all existing content or enforcement paths
-have already been validated or implemented.
+- Every fact, source, resource, guide, law and case reference carries a citation chain to its root source and validation evidence.
+- Preserve source identity, version/hash and the applicable locator or pinpoint with the supported claim. A reachable URL alone does not establish the claim is true.
+- Applies to every module and surface: phone, desktop, workdesk, platform and agent tools.
+- Revalidate library updates before propagation. Retain substantive corrections from validated iterations. Record specific failed or incomplete checks instead of adding blanket interface warnings.
+- Authority: active Docstore owner decision `note:family_court_convergence_20261004`, revision 1, independently read back 2026-10-04. Records the requirement, not a claim that all content or enforcement is validated or implemented.
 
 _Byline: Codex · GPT-6 · 2026-10-04; owner messages in this session._
 
-## Current checkout routing — the monorepo is one repository (2026-09-26)
+### Current handoff and reconciliation (2026-10-11)
 
-**Propria is now a single Git repository.** The product repositories were imported
-with `git subtree` on 2026-09-26, full history preserved, and their child `.git`
-directories retired to `.review_hold/2026-09-26-retired-child-git/`. There is one
-commit boundary: this root. Run `git rev-parse --show-toplevel` and expect
-`E:/AI_Workspace/Projects/Propria`.
+- Product and implemented features: [docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md). Operational receipts remain separate.
+- Current Docstore operation: [original OVH return handoff](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md) and its final acceptance receipt. Earlier trial-host observations are dated history.
+- Before dispatching work, read [the reconciliation handoff](docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md) and [write-ownership ledger](docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md). They route the active Case Vault, remediation, source-placement, custody-analysis, Vestigia/TraceIQ and legal workdesk lanes, and a mobile toolkit lane that is stopped (owner, 2026-10-28).
+- Context_Files remains stopped by its owner; documentation tasks do not resume it.
+- Case/corpus search excludes Docstore and development material; keep their indexes and results separate (owner clarification, 2026-10-11).
+- Owner scope: preserve original sources, lossless package membership and provenance. Context processing and search do not imply formal evidence promotion; promotion remains an explicit owner action.
+- Keep as-lived and hindsight views distinct. Never invent discovery times or identifiers.
+- Store roles (owner, 2026-10-30; newest wins): PostgreSQL is used only for process and metadata journaling; actual and normalized data goes into SurrealDB. Weaviate is being retired. DuckDB is now a separate server. Chonkie remains in play for chunking (neural chunking task-specific, not default, per 2026-10-21). Neo4j is sidelined and not part of the current flow. Evidence promotion remains a separate owner-directed step. No new global gate.
+- Persist material findings with exact source/version/locator references.
+- Accepted designs, source commits, tests, deployment, indexing and live acceptance are separate states.
+
+Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-traced handoff.
+
+### Decision preflight (owner rule, 2026-09-14)
+
+- Every decision, in any child project or working directory, starts at the router root and runs the preflight in `E:\AI_Workspace\AGENTS.md`: last week of Codex sessions, `/read-memories`, memsearch, CNF, `.remember`, and supported Docstore related-update retrieval.
+- Discover `docstore_related_updates` through `docstore_capabilities`, then invoke it through `docstore_query` in read mode.
+- Historical `fn::*` names are not operation names for this connector and are not permission to bypass it with raw database calls.
+- Never stop at the first result. _(added by Claude Code · Fable 5.1 · 2026-09-14)_
+
+### Owner decisions, 2026-09-12
+
+- **CCC / Intake / Docstore:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation: SurrealDB holds normalized data and relationships (store roles: see the 2026-10-30 line under Current handoff), multimodal tools (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. Defines scope, not proof every feature is implemented. _(Codex, Rev 1, 2026-09-12)_
+- **Universal Docstore:** Probata hosts Docstore, but Docstore serves the entire Propria monorepo. All project documentation is progressively registered and indexed there. Every agent and project can use its semantic search, bounded recall, resource retrieval, note/decision, revision, flag and freshness-verification tools.
+  - Before updating documentation or recording a note, query Docstore for related current decisions.
+  - Write through its governed tools and read back the result.
+  - Source documents keep their owning repository and authority.
+  - Universal Docstore access does not merge Docstore with CCC or Intake.
+- Indexing eligibility, duplicate provenance and the human-agent organizing workflow: [SYSTEM-BOUNDARIES.md](SYSTEM-BOUNDARIES.md).
+
+### Product ownership
+
+- Module-local contracts govern product responsibilities. One Git repository does not merge runtime, credential, storage or evidence authority.
+- The evidence platform owns accepted evidence.
+- Advocatio consumes versioned `LegalSourcePackage` references and retains private strategies and working drafts under its existing contracts.
+- Neither a search result nor a draft is an evidence-promotion decision.
+
+### Reference-only areas
+
+- `Agno-MCP-Platform-agno - alpha/` is a parts bin, not an active build. It is gitignored and absent from some checkouts.
+- `dev-resources/` and `modules/Legal-desktop/resources/build-kit/` are references/parts bins. `dev-resources/` is gitignored, not a Git repository, and absent from some checkouts. Port bounded useful material only; never revive an archived iteration wholesale.
+- `dev-resources/` and `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` are each indexed as their **own** ccc collection, separate from this repository's.
+  - Owner ruling 2026-09-26: "I would like it indexed so you can find the fucking shit," with the line drawn at publication: "don't push it to GitHub."
+  - A ccc index is a local SQLite file under `.cocoindex_code/`, gitignored. `dev-resources/` is not a Git repository.
+  - **Nothing from either tree is ever committed, pushed, or quoted into a published document.** `OTHER_RESOURCES_TO_SORT/Secrets/` is findable locally, never published.
+  - Supersedes the earlier "never open or ingest" line.
+- Historical workspace handoffs and v8.1 guides are seeds, not current product truth.
+
+### Repository rules
+
+1. Run `git rev-parse --show-toplevel` from the target path before staging or committing.
+2. Imported product changes commit from this Propria root under their current `modules/` paths. Read the module contract and check the actual Git root; unrelated external tooling repositories keep their own boundaries. Do not recreate retired child `.git` directories.
+3. Root governance and migration files commit from this directory with an explicit path allowlist.
+4. Other sessions' changes in the shared index are not authorization to stage or commit those paths.
+5. Never reset, clean, stash, overwrite, or hard-delete concurrent work. Quarantine files under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
+6. Create Propria-owned worktrees under `E:\AI_Workspace\Projects\Propria\_worktrees\` (machine-local, ignored). Move an existing linked worktree only with `git worktree move`, after its owner is paused and its branch, dirty state, `.git` pointer, common directory and representative hashes are captured.
+
+- `AGENT_MEMORY.md`: progressive routing. `docs/monorepo-migration-manifest.json` and the routing table below record the shared root boundary. Dated pre-import boundary maps are historical evidence.
+
+### Routing: the monorepo is one repository (2026-09-26)
+
+**Propria is a single Git repository.** Product repositories were imported with `git subtree` on 2026-09-26, full history preserved; child `.git` directories retired to `.review_hold/2026-09-26-retired-child-git/`. One commit boundary: this root. `git rev-parse --show-toplevel` returns `E:/AI_Workspace/Projects/Propria`.
 
 | Product | Path | Local instructions |
 |---|---|---|
@@ -134,249 +241,136 @@ commit boundary: this root. Run `git rev-parse --show-toplevel` and expect
 | Advocatio legal workdesk | `modules/Legal-desktop/` | its `AGENTS.md` |
 | Vestigia | `modules/vestigia-geodata_processor/` | its `AGENTS.md` |
 | Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | its `AGENTS.md` |
-| Family Court Workbench | `modules/FL-MCP/` | its `README.md` and `docs/ARCHITECTURE.md` (no module `AGENTS.md` present) |
+| Family Court Workbench | `modules/FL-MCP/` | its `README.md` and `docs/ARCHITECTURE.md` (no module `AGENTS.md`) |
 | SBV forensic fork | `modules/Probata/probata/modules/forks/sbv/` | application fork |
 | Timesketch fork | `modules/Probata/probata/modules/forks/timesketch/` | application fork |
-| Probata custom | `modules/Probata/probata/modules/custom/` | holds `llm_probe`, `llm_probe_ui` |
+| Probata custom | `modules/Probata/probata/modules/custom/` | holds `llm_probe`, `llm_probe_ui`, `pilot`, `tool-skills` |
 | Xplorer copilot fork | `modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot/` | application fork |
 | Build crew | `modules/Probata/probata_build_crew/` | source only; its `.env` is never committed |
 
-**Not in the monorepo, deliberately:** `memsearch`, `claude-context` and `cocoindex-code`
-(`ccc`) are development tooling rather than application forks, and live under
-`E:/AI_Workspace/plugins/forks/`.
+Other module `AGENTS.md` files: `modules/Probata/probata/modules/engine/AGENTS.md`, `modules/Probata/probata/server/AGENTS.md`, `modules/Consignatio/Intake/AGENTS.md`, `modules/Probata/probata/modules/workbench/web/AGENTS.md`. `modules/tool-runner/` has no `AGENTS.md`.
 
-Still read the selected module's local `AGENTS.md`. Stage by explicit path — several
-sessions share this index. The `docs/` junctions and source registry remain the
-Docstore routing surface, and `docs/.docstore/` holds private credentials and
-database state, never publishable source.
+- **Not in the monorepo, deliberately:** `memsearch`, `claude-context` and `cocoindex-code` (`ccc`) are development tooling, not application forks. They live under `E:/AI_Workspace/plugins/forks/`.
+- The `docs/` junctions and source registry remain the Docstore routing surface. `docs/.docstore/` holds private credentials and database state, never publishable source.
+- **Kept out of history on purpose** (evidence corpora and personal data stay on disk, ignored): Vestigia location-data folders (`raw_api_responses/`, `TraceIQ_*`, `traaceiq_mess/`, `Timeline.json`), `modules/Consignatio/_intake/`, `vault-sorted.7z`.
+- Two Consignatio branches were excluded from the import entirely: `codex/casekit-ab` ("stays local" Case Bible corpus) and `local-archive/pre-private-publication-20260911`. Both survive in the retired Consignatio `.git` and in `.reconciliation/2026-09-26-pre-cutover-bundles/`.
+- **Deployment:** Coolify applications build from `Cursedpotential/propria`, each with its module folder as base directory. Watch paths match repository-root paths, so every pattern carries the module prefix. See `docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md` and `docs/decisions/2026-09-26-monorepo-import.md`.
+- `coolify-mcp` builds from `Cursedpotential/propria-plugins` (`plugins/coolify-write`) on purpose, so the coolify-write server has a single source (owner 2026-10-01; Claude Code · Fable 5.1).
+- The old per-product GitHub remotes are archives. Do not commit to them.
+- **Superseded history:** the 2026-09-12 proposed `projects/` / `resources/` layout, the 2026-09-18 independent-product paths and the 2026-09-20 independent-repository routing. Preserve receipts in `docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md`, `docs/decisions/2026-09-26-monorepo-import.md` and `docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md` (described a copy, not the import). Do not execute pre-cutover steps as current instructions. Original local guidance is retained under `.reconciliation/documentation-20261011/`.
 
-**What is kept out of this history on purpose.** Evidence corpora and personal data
-stay on disk and are ignored: the Vestigia location-data folders
-(`raw_api_responses/`, `TraceIQ_*`, `traaceiq_mess/`, `Timeline.json`),
-`modules/Consignatio/_intake/`, and `vault-sorted.7z`. Two Consignatio branches were
-excluded from the import entirely rather than recorded as parents —
-`codex/casekit-ab` ("stays local" Case Bible corpus) and
-`local-archive/pre-private-publication-20260911`. Both survive in the retired
-Consignatio `.git` and in the bundles under
-`.reconciliation/2026-09-26-pre-cutover-bundles/`.
+### Dispatching agents (added 2026-09-26, Claude Code · Opus 5)
 
-**Deployment.** The Coolify applications build from `Cursedpotential/propria`,
-each with its module folder as base directory. Watch paths are matched against
-repository-root paths, so every pattern carries the module prefix. See
-`docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md` and
-`docs/decisions/2026-09-26-monorepo-import.md`. One application is built elsewhere on
-purpose: `coolify-mcp` builds from `Cursedpotential/propria-plugins`
-(`plugins/coolify-write`), so the coolify-write plugin's server has a single source
-(owner 2026-10-01; Claude Code · Fable 5.1).
+Added after two briefs in one hour pointed an agent at the wrong lane, each written from a dated defect report without checking which lane owns the work now.
 
-The old per-product GitHub remotes are archives. Do not commit to them.
+- **Establish the lane before writing the brief.** A defect report, receipt, ADR or memory note describes the code as of its own date. It does not establish which orchestrator drives the work, which stage it belongs to, or which store it writes. Before briefing a fix, grep for the nearest thing that already does that job correctly, read it, and **name it in the brief**. If no sibling exists, that absence is the finding: usually a new seam, which is the owner's design decision.
+- **Use the right agent for the question.** Map an unfamiliar area first with a read-only explorer (`feature-dev:code-explorer`, `Explore`, `Architect`, `Smart Explore`), then dispatch a builder with what it found. A general-purpose builder handed an architectural question implements confidently in the wrong place.
 
-_Superseded: the 2026-09-20 routing that listed each product as an independent
-repository, and the root source-preservation note in
-`docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md`, which described a copy rather than
-this import._
+Every brief carries these, or the agent cannot comply:
 
+| Item | Content |
+|---|---|
+| Explicit `model` | Never inherit. Cheapest tier that does the job correctly: mechanical passes cheap, reasoning and design strong. A model too weak for the task is not a saving. |
+| Verification clause | "Before writing code, confirm this brief against the code. If what you find contradicts it, stop and report instead of proceeding." |
+| Own worktree | Under `_worktrees/`, created from `origin/main`, never the shared checkout. Explicit-path staging only; never `git add -A`. |
+| Live machine constraints | Read/Write/Edit refuse paths outside allowed working directories; no browser launches on this desktop; long jobs and databases live on the VPSs. |
+| Follow-up channel | Corrections arrive by `SendMessage` from the parent session by name. Without that, an agent may treat a mid-task message as untrusted injection. |
+| Live validation, concrete | Which existing host and service, what to read back, and that test data is purged afterwards. Use existing infrastructure; create no new databases, containers or helper systems for tests (owner, 2026-10-28). "Insert X, read it back, purge it" is evidence; "verify it works" is a claim. |
 
-## Repository history — superseded routing
+## 4. Setup, Troubleshooting and Tips
 
-**Historical topology superseded.** The 2026-09-12 proposed `projects/` / `resources/`
-layout and the 2026-09-18 independent-product paths are historical. The current paths and
-single Git boundary are the routing table above. Preserve prior receipts in
-`docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md` and
-`docs/decisions/2026-09-26-monorepo-import.md`; do not execute their pre-cutover steps as
-current instructions. Local original guidance is retained under
-`.reconciliation/documentation-20261011/`.
+### Prerequisites
 
-<!-- Updated by: Codex | Date: 2026-09-12 | Rev: 1 | Platform: Codex / win32 | Changes: record three-system boundary | Context: explicit owner clarification -->
+- Python >=3.12 (Probata, Advocatio), >=3.11 (Intake backend); `uv`.
+- Go 1.26.6 (engine).
+- Node 22 (workbench CI) / 26 (tool-runner CI); npm.
+- Rust toolchain for Tauri apps (Intake, FL-MCP).
+- Runtime: Docker via Coolify on VPSs `ovh-app` / `ovh-files` over tailnet (`modules/Probata/probata/deploy/*.yaml`, `deploy/service-port-registry.json`). Desktop is dev only.
+- Env var names: `modules/Probata/probata/example.env` (names only; no root `.env.example`).
 
-**Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
+### Setup
 
-**Owner decision — 2026-09-12 (universal Docstore):** Probata hosts
-Docstore, but Docstore serves the entire Propria monorepo. All project
-documentation will be progressively registered and indexed there. Every agent and
-project must be able to use its first-class semantic search, bounded recall,
-resource retrieval, note/decision, revision, flag and freshness-verification
-tools. Before updating documentation or recording a note, query Docstore for
-related current decisions; write through its governed tools and read back the
-result. Source documents keep their owning repository and authority. Universal
-Docstore access does not merge Docstore with CCC or Intake.
+Derived from the module manifests; not a documented owner command.
 
-See [CCC / Intake / Docstore boundaries](SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
+```sh
+cd modules/Probata/probata && uv sync
+cd modules/Probata/probata/modules/workbench/web && npm ci
+cd modules/Consignatio/Intake && npm install
+cd modules/Consignatio/Intake/backend && uv sync
+```
 
-**Owner rule — 2026-09-14 (decision preflight):** every decision, in any child
-project or working directory, starts at the router root and runs the preflight
-in `E:\AI_Workspace\AGENTS.md`: last week of Codex sessions, `/read-memories`,
-memsearch, CNF, `.remember`, and supported Docstore related-update retrieval. Discover
-`docstore_related_updates` through `docstore_capabilities`, then invoke it through
-`docstore_query` in read mode. Historical `fn::*` names are not operation names for this
-connector and are not permission to bypass it with raw database calls. Never stop at the
-first result. <!-- added by Claude Code · Fable 5.1 · 2026-09-14 -->
+- CI installs workbench web with `npm ci --no-audit --no-fund`.
+- `backend:test` and `backend:lint` need the Intake backend venv from `uv sync`.
+- `modules/Legal-desktop` has its own `uv.lock`.
 
-## Product ownership
+### Local paths (desktop)
 
-The current routing table above governs imported application source. Module-local contracts
-still govern their product responsibilities; one Git repository does not merge runtime,
-credential, storage or evidence authority. The evidence platform owns accepted evidence;
-Advocatio consumes versioned `LegalSourcePackage` references and also retains private
-strategies and working drafts under its existing contracts. Neither a search result nor
-a draft is an evidence-promotion decision.
+- Sessions start at the mono root `E:\AI_Workspace\Projects\Propria`. Claude auto-memory: `C:\Users\matts\.claude\projects\E--AI-Workspace-Projects-Propria\memory`. The per-product keys (`…-Propria-Probata`, `…-Propria-Probata-probata`) are junctions into that same folder; all Propria shares one memory store.
+- Probata module: `E:\AI_Workspace\Projects\Propria\modules\Probata\probata`. Git root is the Propria root (verified 2026-10-11). Stage explicit reviewed paths only.
+- Worktrees: `E:\AI_Workspace\Projects\Propria\_worktrees`.
+- TODO and handoffs: choose the task's current scoped handoff and owner from the reconciliation report. Newest dated general Probata TODO found 2026-10-11: `modules/Probata/probata/docs/planning/2026-09-30-TODO.md`. It is a dated backlog, not authority to replace a newer lane handoff.
+- Handoffs: `modules\Probata\probata\docs\handoffs\HANDOFF-<date>-<topic>.md`.
+- Secrets: `C:\Users\matts\.secrets`. Parse with a regex; never `source`.
+- rclone: binary `C:\Users\matts\scoop\shims\rclone.exe`, config `C:\Users\matts\scoop\apps\rclone\current\rclone.conf`.
+- **memsearch (shared agent memory):** ONE folder `C:\Users\matts\.memsearch\memory`, ONE Milvus collection `agent_session_memory_nemotron3`, pinned by `C:\Users\matts\.memsearch\.collection`.
+  - Claude Code and Codex install ONE plugin, `memsearch@propria-plugins` (source `E:\AI_Workspace\plugins\forks\memsearch\plugins\claude-code`): same hook scripts, journal and skills; each note heading names its agent (`### HH:MM · Codex`).
+  - Claude gets `MEMSEARCH_DIR` from `~\.claude\settings.json`. Codex gets it from `shell_environment_policy.set` in `~\.codex\config.toml` and runs hooks through the plugin's `scripts/codex_hook.py`. Wiring: the plugin's `UPSTREAM.md`.
+  - Codex's own memory store is imported under `memory\codex\<project>\` (indexed).
+  - The `memsearch` CLI is the private fork `E:\AI_Workspace\plugins\forks\memsearch` (uv tool, `0.4.19+propria8` since 2026-10-02). Never install from PyPI (drops the fork's NIM fixes). Reinstall: the fork's `propria/README.md`.
+  - The same collection is served as MCP tools (`memsearch-search`, `-expand`, `-recall`, `-status`) by Coolify app `memsearch-mcp` on ovh-files, federated by ContextForge as virtual server `memsearch`; both apps reach it there (plugin `UPSTREAM.md`, "Hosted MCP server"). _(Claude Code · Opus 5.5 · 2026-09-26, one plugin and hosted MCP 2026-10-02)_
+- **ccc (local code indexes):** every local patch to `cocoindex-code` lives in the private fork `E:\AI_Workspace\plugins\forks\cocoindex-code` (2026-09-28): streaming writes, memory safety guard, `respect_gitignore`, embedder input guards. Never install from PyPI. Reinstall: the fork's `propria/README.md`. _(Claude Code · Opus 5.5 · 2026-09-28)_
 
-## Reference-only areas
+### Remote (VPS, tailnet only)
 
-- `Agno-MCP-Platform-agno - alpha/` is a parts bin, not an active build.
-- `dev-resources/` and `modules/Legal-desktop/resources/build-kit/` are references/parts bins. Port bounded useful material only;
-  never revive an archived iteration wholesale.
-- `dev-resources/` is indexed for local search, and so is
-  `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` — each as its **own** ccc collection,
-  separate from this repository's. Owner ruling 2026-09-26: "I would like it indexed so you can
-  find the fucking shit," with the line drawn at publication rather than indexing — "don't push
-  it to GitHub." That holds because a ccc index is a local SQLite file under `.cocoindex_code/`,
-  which is gitignored, and `dev-resources/` is not a Git repository at all. **Nothing from either
-  tree is ever committed, pushed, or quoted into a published document**, and that applies to
-  `OTHER_RESOURCES_TO_SORT/Secrets/` in particular: findable locally, never published.
-  _(Supersedes the previous "never open or ingest" line, which predates the local collections.)_
-- Ignore `*.xxh3` checksum files during discovery.
-- Historical workspace handoffs and v8.1 guides are seeds, not current product truth.
+- `ovh-files` = `100.91.190.107`. `ovh-app` = `100.72.169.40`. Connect: `ssh -i ~/.ssh/ovh root@<ip>`.
+- Host roots: `/data/probata/volumes`, `/data/probata/config`, `/data/probata/secrets`, `/data/probata/tsnet`.
+- **probata-db** (PostgreSQL 18, `100.91.190.107:5432`, tailnet only; process and metadata journaling only, owner 2026-10-30): each client has its own login in `~/.secrets/probata-db.env` and Infisical `/desktop/probata-db`. Schema changes, test databases and new logins use `platform_dba` (sessions run as `platform_migrator`, owner of platform objects). `ai` is the bootstrap superuser; refuses password logins since 2026-10-02; works only inside the database container. _(Claude Code · Opus 5.5 · 2026-10-02)_
+- Service URLs: `https://<name>.tilapia-skilift.ts.net`, served by each host's tailscaled as a Tailscale Service. Three steps: register, `tailscale serve --service`, approve the host.
 
-## Repository rules
+### Troubleshooting
 
-1. Run `git rev-parse --show-toplevel` from the target path before staging or committing.
-2. Imported product changes commit from this Propria root under their current `modules/`
-   paths. Read the module contract and check the actual Git root; unrelated external tooling
-   repositories retain their own boundaries. Do not recreate retired child `.git` directories.
-3. Root governance and migration files commit from this directory with an explicit
-   path allowlist.
-4. Other sessions' changes in the shared index are not authorization to stage or
-   commit those paths.
-5. Never reset, clean, stash, overwrite, or hard-delete concurrent work. Quarantine files under the
-   owning repository's `to_be_deleted/` directory; only the owner deletes from quarantine.
-6. Create Propria-owned worktrees under `E:\AI_Workspace\Projects\Propria\_worktrees\`.
-   That directory is machine-local and ignored. Move an existing linked worktree only with
-   `git worktree move`, after its owner is paused and its branch, dirty state, `.git` pointer, common
-   directory, and representative hashes have been captured.
+| Symptom | Check |
+|---|---|
+| Relative bind of a repo file becomes an empty directory on VPS | Coolify render dir `/data/coolify/applications/<uuid>/` holds only `docker-compose.yaml` and `.env`, no checkout. Mount config from absolute host paths under `/data/probata/config/<app>/`. |
+| `\t` or `\r` appears in a Windows path inside Python/JSON | Bash tool collapses `\\` to `\` before bash runs, even in a quoted heredoc (verified 2026-09-26). Use forward slashes (`E:/AI_Workspace/...`), build backslashes with `chr(92)`, or write via Write/Edit. |
+| `ssh`/`docker` mangles `/unix/paths` | Prefix with `MSYS_NO_PATHCONV=1`. |
+| "Path is outside the workspace folders allowed by your administrator" | `allowedWorkspaceFolders` in `%LOCALAPPDATA%\Claude-3p\configLibrary\<appliedId>.json`. Since 2026-09-26 covers `E:\AI_Workspace`, all of `D:\` and `F:\`, `E:\backup`, `~\.claude`, `%LOCALAPPDATA%\Temp\claude`, and the Codex, OpenCode, memsearch and Case Bible folders. Adding a folder to a session does not lift the block; the owner edits the file and fully quits and reopens the app. _(Claude Code · Opus 5.5 · 2026-09-26)_ |
 
-Read `AGENT_MEMORY.md` for progressive routing. The current routing table and
-`docs/monorepo-migration-manifest.json` record the shared root boundary; dated
-pre-import boundary maps are historical evidence.
+## 5. References
 
-> _Sprint mode was removed by owner order on 2026-08-25. Confirm and discuss before changing._
+| Doc | Purpose |
+|---|---|
+| [README.md](README.md) | Repository overview |
+| [AGENT_MEMORY.md](AGENT_MEMORY.md) | Progressive routing |
+| [SYSTEM-BOUNDARIES.md](SYSTEM-BOUNDARIES.md) | CCC / Intake / Docstore boundaries, indexing eligibility, duplicate provenance |
+| [SURFACE-DESIGN-CONTRACT.md](SURFACE-DESIGN-CONTRACT.md) | Surface design contract |
+| [docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md) | What Propria is, implemented features |
+| [docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md) | Current Docstore operation |
+| [docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md](docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md) | Active lane routing |
+| [docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md](docs/DOCUMENTATION-RECONCILIATION-LEDGER-2026-10-11.md) | Write-ownership ledger |
+| [docs/decisions/2026-10-05-single-case-operating-flags.md](docs/decisions/2026-10-05-single-case-operating-flags.md) | Dev / Live and feature-flag contract |
+| [docs/decisions/2026-09-26-monorepo-import.md](docs/decisions/2026-09-26-monorepo-import.md) | Monorepo import decision |
+| [docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md](docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md) | Coolify cutover plan |
+| [docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md](docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md) | Historical migration plan |
+| [docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md](docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md) | Historical root source note (superseded) |
+| [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md) | Chunking owner correction |
+| [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md) | Desktop first, mobile stopped, no new test infrastructure (2026-10-28) |
+| [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md) | Fresh start, active scope, legacy output reference only (2026-10-29) |
+| `docs/monorepo-migration-manifest.json` | Authoritative transition state |
+| `modules/Probata/probata/docs/reference/WORKFLOW-REGISTRY.md` | Generated workflow registry |
+| `E:\AI_Workspace\AGENTS.md` | Router: decision preflight, Git boundary |
 
-## Paths
+## 6. Agent Documentation
 
-> _Byline: Claude Code · Opus 5 · 2026-09-26 — moved here from this repository's `CLAUDE.md`
-> when that importer was removed, so `AGENTS.md` is the single instruction file Claude Code
-> loads. Original owner order 2026-09-10 06:47, "add path guidance to the Claude MD file";
-> paths current as of the 2026-09-20 `modules\` layout._
+| File | Content |
+|---|---|
+| [docs/agents/project_overview.md](docs/agents/project_overview.md) | What Propria is, modules, purpose |
+| [docs/agents/architecture.md](docs/agents/architecture.md) | System architecture and component roles |
+| [docs/agents/tech_stack.md](docs/agents/tech_stack.md) | Languages, frameworks, versions, tooling |
+| [docs/agents/coding_guidelines.md](docs/agents/coding_guidelines.md) | Coding conventions and rules |
+| [docs/agents/api_contracts.md](docs/agents/api_contracts.md) | API routes and contracts |
+| [docs/agents/data_model.md](docs/agents/data_model.md) | Stores, schemas, data model |
+| [docs/agents/dependencies.md](docs/agents/dependencies.md) | Dependencies and package managers |
+| [docs/agents/domain_rules.md](docs/agents/domain_rules.md) | Domain and business rules |
 
-**Local (desktop)**
-
-- **Sessions start at this mono root:** `E:\AI_Workspace\Projects\Propria`. Its Claude
-  auto-memory store is `C:\Users\matts\.claude\projects\E--AI-Workspace-Projects-Propria\memory`.
-  The per-product store keys (`…-Propria-Probata`, `…-Propria-Probata-probata`) are junctions
-  into that same folder, so all of Propria shares one memory store.
-- **Probata module:** `E:\AI_Workspace\Projects\Propria\modules\Probata\probata`.
-  Its Git root is `E:\AI_Workspace\Projects\Propria`, verified 2026-10-11.
-  Stage explicit reviewed paths only; other sessions share the checkout and index.
-- **memsearch (shared agent memory):** ONE folder for every agent and project,
-  `C:\Users\matts\.memsearch\memory`, and ONE Milvus collection,
-  `agent_session_memory_nemotron3`, pinned by `C:\Users\matts\.memsearch\.collection`. Claude
-  Code and Codex install ONE plugin, `memsearch@propria-plugins` (source
-  `E:\AI_Workspace\plugins\forks\memsearch\plugins\claude-code`): the same hook scripts, journal
-  and skills, and each note's heading names its agent (`### HH:MM · Codex`). Claude gets
-  `MEMSEARCH_DIR` from `~\.claude\settings.json`; Codex from `shell_environment_policy.set` in
-  `~\.codex\config.toml`, and runs the hooks through the plugin's `scripts/codex_hook.py`. How
-  each app is wired is in the plugin's `UPSTREAM.md`. Codex's own memory store is imported under
-  `memory\codex\<project>\` (indexed). The `memsearch` CLI itself is the private fork
-  `E:\AI_Workspace\plugins\forks\memsearch` (uv tool, `0.4.19+propria8` since 2026-10-02): never
-  install memsearch from PyPI, which drops the fork's NIM fixes; reinstall steps are in the
-  fork's `propria/README.md`. The same collection is also served as MCP tools (`memsearch-search`,
-  `-expand`, `-recall`, `-status`) by the Coolify app `memsearch-mcp` on ovh-files, federated by
-  ContextForge as virtual server `memsearch`; both apps reach it there (the plugin's `UPSTREAM.md`,
-  "Hosted MCP server"). _(Claude Code · Opus 5.5 · 2026-09-26, one plugin and hosted MCP 2026-10-02)_
-- **ccc (local code indexes):** every local patch to `cocoindex-code` lives in the private fork
-  `E:\AI_Workspace\plugins\forks\cocoindex-code` (2026-09-28): streaming writes, the memory
-  safety guard, `respect_gitignore`, and the embedder input guards. Never install
-  `cocoindex-code` from PyPI, because that drops all of them, the safety guard included.
-  Reinstall steps are in the fork's `propria/README.md`. _(Claude Code · Opus 5.5 · 2026-09-28)_
-- **Worktrees:** `E:\AI_Workspace\Projects\Propria\_worktrees`. New Propria-owned linked
-  worktrees belong here; relocate an existing linked worktree only with `git worktree move`,
-  after its owner is paused and its state is captured.
-- **TODO and handoffs:** choose the task's current scoped handoff and owner from the
-  reconciliation report. The newest dated general Probata TODO found on 2026-10-11 is
-  `modules/Probata/probata/docs/planning/2026-09-30-TODO.md`; it is a dated backlog,
-  not authority to replace a newer lane handoff.
-- **Handoffs:** `modules\Probata\probata\docs\handoffs\HANDOFF-<date>-<topic>.md`.
-- **Secrets:** `C:\Users\matts\.secrets`. Parse with a regex and never `source` these files.
-- **probata-db** (PostgreSQL 18 on ovh-files, `100.91.190.107:5432`, tailnet only): every client has its own login, kept in `~/.secrets/probata-db.env` and Infisical `/desktop/probata-db`. Schema changes, test databases and new logins use `platform_dba`, whose sessions run as `platform_migrator`, the owner of the platform objects. `ai` is the bootstrap superuser and refuses password logins since 2026-10-02; it works only inside the database container. _(Claude Code · Opus 5.5 · 2026-10-02)_
-- **rclone:** the binary is the scoop shim `C:\Users\matts\scoop\shims\rclone.exe`, and the
-  config is `C:\Users\matts\scoop\apps\rclone\current\rclone.conf`.
-
-**VPS (tailnet only)**
-
-- **ovh-files** is `100.91.190.107`. **ovh-app** is `100.72.169.40`. Connect with
-  `ssh -i ~/.ssh/ovh root@<ip>`.
-- **Host roots:** `/data/probata/volumes`, `/data/probata/config`, `/data/probata/secrets`,
-  `/data/probata/tsnet`.
-- **Coolify render dir:** `/data/coolify/applications/<uuid>/` holds only `docker-compose.yaml`
-  and `.env`, with no repo checkout. A relative bind of a repo file becomes an empty directory.
-  Mount config files from absolute host paths under `/data/probata/config/<app>/`.
-- **Service URLs:** `https://<name>.tilapia-skilift.ts.net`, served by each host's own
-  tailscaled as a Tailscale Service. Adding one takes three steps: register,
-  `tailscale serve --service`, approve the host.
-
-**Path syntax and file tools on this machine**
-
-- The Bash tool collapses a doubled backslash to a single one before bash runs. A Windows path
-  inside a Python or JSON string then turns `\t` into a tab and `\r` into a carriage return. In
-  Bash, write Windows paths with forward slashes (`E:/AI_Workspace/...`); in scripts, build a
-  backslash with `chr(92)`. The collapse happens before bash parses anything, so it applies
-  inside a quoted heredoc (`<<'EOF'`) too: a `\\` written there arrives as `\` (verified
-  2026-09-26 — JSON and Python string escapes broke). Write content that needs doubled
-  backslashes with the Write or Edit tool.
-- Prefix commands that pass `/unix/paths` to `ssh` or `docker` with `MSYS_NO_PATHCONV=1`.
-- The Claude app refuses Read, Write, Edit, Glob and Grep outside its allowed workspace folders
-  ("Path is outside the workspace folders allowed by your administrator"). The list is
-  `allowedWorkspaceFolders` in the app's local profile
-  `%LOCALAPPDATA%\Claude-3p\configLibrary\<appliedId>.json`. Since 2026-09-26 it covers
-  `E:\AI_Workspace`, all of `D:\` and `F:\`, `E:\backup`, `~\.claude`, the session scratch
-  folders (`%LOCALAPPDATA%\Temp\claude`) and the Codex, OpenCode, memsearch and Case Bible
-  folders. Adding a folder to a session does not lift the block; the owner edits that file and
-  fully quits and reopens the app. _(Claude Code · Opus 5.5 · 2026-09-26)_
-
-## Dispatching agents
-
-> _Added 2026-09-26 (Claude Code · Opus 5) after two briefs in one hour pointed an agent at the
-> wrong lane. Both were written from a dated defect report without checking which lane owns the
-> work now. This section lives here, not in one session's memory, because it has to reach every
-> session and every dispatch._
-
-**Establish the lane before writing the brief.** A defect report, receipt, ADR or memory note
-describes the code as of its own date. It does not establish which orchestrator drives the work,
-which stage it belongs to, or which store it writes. Before briefing a fix, grep for the nearest
-thing in the codebase that already does that job correctly, read it, and **name it in the brief**
-so the agent inherits the architecture instead of re-deriving it. If no sibling exists, that
-absence is the finding: it usually means a new seam, which is the owner's design decision.
-
-**Use the right agent for the question.** Reach for a read-only explorer (`feature-dev:code-explorer`,
-`Explore`, `Architect`, `Smart Explore`) to map an unfamiliar area *first*, then dispatch a builder
-with what it found. A general-purpose builder handed an architectural question will implement
-confidently in the wrong place.
-
-**Every brief carries these, or the agent cannot comply:**
-
-- **An explicit `model`.** Never leave it to inheritance. Cheapest tier that will do the job
-  correctly — mechanical passes go cheap, reasoning and design go to the strong model. A model too
-  weak for the task is not a saving.
-- **A verification clause:** "Before writing code, confirm this brief against the code. If what
-  you find contradicts it, stop and report instead of proceeding." An agent that is told the
-  problem statement is provisional will surface a wrong brief; one that is not will build it.
-- **Its own worktree** under `_worktrees/`, created from `origin/main`, never the shared checkout —
-  other sessions hold uncommitted work there. Explicit-path staging only; never `git add -A`.
-- **The machine's live constraints,** because agents rediscover these the hard way: Read/Write/Edit
-  refuse paths outside the allowed working directories; no browser ever launches on this desktop;
-  long jobs and databases live on the VPSs.
-- **How follow-ups arrive:** say that corrections come by `SendMessage` from the parent session by
-  name. Without that, an agent may treat a mid-task message as untrusted injection and refuse it.
-- **Live validation, named concretely** — which host, which disposable schema, what to read back,
-  and that test data is purged afterwards. "Verify it works" produces a claim; "insert X, read it
-  back, drop the schema" produces evidence.
+_End of AGENTS.md_
