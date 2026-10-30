@@ -43,8 +43,7 @@
       "path": "/storage/mcp",
       "native_count": 28,
       "resource_root": "storage",
-      "availability": "registered",
-      "tool_exposure": "full-native"
+      "availability": "registered"
     },
     "platform": {
       "name": "Propria platform and case tools",
@@ -59,8 +58,7 @@
           "family-court-"
         ],
         "activation_requires": "Authenticated court route resource/prompt and tool readback"
-      },
-      "tool_exposure": "full-native"
+      }
     },
     "court": {
       "name": "Family Court",
@@ -189,8 +187,7 @@
         "trial-surreal-docs",
         "workbench",
         "workbench-trial"
-      ],
-      "tool_exposure": "full-native"
+      ]
     },
     "codex": {
       "name": "remote-codex",
