@@ -1,13 +1,12 @@
 """Expose hosted SurrealFS files to the owner's existing OpenList storage browser.
 
 Inputs: authenticated WebDAV reads. Outputs: folder properties and original stored
-payloads. Effects: database reads only. Use this owner-wide administrative view for
+payloads. Effects: owner-directed file operations. Use this administrative view for
 OpenList; case-scoped workspace APIs remain the interface for case applications.
 """
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import binascii
 import hashlib
@@ -15,19 +14,21 @@ import hmac
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from email.utils import format_datetime
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
+from uuid import uuid4
+import os
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
 PREFIX = "/surrealfs-dav"
-MAX_BYTES = 32 * 1024 * 1024
 DAV = "{DAV:}"
 router = APIRouter(include_in_schema=False)
 
 
 def openlist_password() -> str:
-    """Derive a read-only connector credential from the existing mounted secret.
+    """Derive an OpenList connector credential from the existing mounted secret.
 
     Inputs: existing server-held workspace secret. Output: domain-separated token.
     Effects: bounded secret-file read; never returns the workspace service token.
@@ -53,10 +54,10 @@ def authenticate(request: Request) -> None:
 
 @asynccontextmanager
 async def open_filesystem():
-    """Open the existing hosted database for a credential-protected owner-wide read.
+    """Open the existing hosted database for the credential-protected owner view.
 
     Inputs: server configuration only. Output: installed SurrealFs instance.
-    Effects: connection/authentication, no DDL or publication. ROOT is the library's
+    Effects: connection/authentication without DDL. ROOT is the library's
     administrative view, not a database root login or caller-selectable identity.
     """
     from surrealdb import AsyncSurreal
@@ -100,24 +101,92 @@ def properties(entry, *, href: str) -> ET.Element:
     return response
 
 
+def destination_path(request: Request) -> str:
+    """Resolve one WebDAV destination within this connection, rejecting foreign hosts."""
+    target = urlsplit(request.headers.get("destination", ""))
+    if target.netloc and target.netloc != request.url.netloc:
+        raise HTTPException(400, "Destination must use this filesystem connection")
+    decoded = unquote(target.path, errors="strict")
+    if not decoded.startswith(PREFIX + "/") or target.query or target.fragment:
+        raise HTTPException(400, "Invalid destination")
+    return file_path(decoded[len(PREFIX) + 1:])
+
+
+async def change_file(request: Request, fs, path: str) -> Response:
+    """Perform an owner-directed file operation under the existing shared writer lock.
+
+    Inputs: authenticated DAV request and resolved path. Output: DAV operation status.
+    Effects: stored file/folder writes; deletion moves to visible to_be_deleted, never
+    permanently removes records. Use for normal OpenList and Filestash file operations.
+    """
+    from .surrealfs_api import subject_binding
+    from .projections.surrealfs_service import workspace_write_lock
+
+    if path == "/home":
+        raise HTTPException(409, "Select a file or folder inside the filesystem")
+    body = b""
+    if request.method == "PUT":
+        async for chunk in request.stream():
+            body += chunk
+    binding = subject_binding("openlist-owner-browser")
+    async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
+        exists = await fs.exists(path)
+        if request.method == "MKCOL":
+            if exists:
+                return Response(status_code=405)
+            await fs.mkdir(path, parents=True)
+        elif request.method == "PUT":
+            content_type = request.headers.get("content-type", "application/octet-stream").split(";", 1)[0]
+            text_type = content_type.startswith("text/") or content_type in {"application/json", "application/xml", "application/yaml"}
+            if text_type:
+                try:
+                    text = body.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise HTTPException(415, "Text content must use UTF-8") from None
+                await fs.write_text(path, text, content_type=content_type)
+            else:
+                await fs.write_bytes(path, body, content_type=content_type)
+        elif request.method in {"MOVE", "COPY"}:
+            if not exists:
+                raise HTTPException(404, "Source not found")
+            destination = destination_path(request)
+            if destination == path or destination.startswith(path + "/"):
+                raise HTTPException(409, "Destination must be outside the source")
+            if await fs.exists(destination):
+                raise HTTPException(412, "Destination already exists")
+            if request.method == "MOVE":
+                await fs.mv(path, destination)
+            else:
+                await fs.cp(path, destination, recursive=True)
+        elif request.method == "DELETE":
+            if not exists:
+                raise HTTPException(404, "File not found")
+            folder = "/home/openlist/to_be_deleted/" + uuid4().hex
+            await fs.mkdir(folder, parents=True)
+            await fs.mv(path, folder + "/" + path.rsplit("/", 1)[-1])
+        else:
+            return Response(status_code=405)
+    return Response(status_code=204 if request.method in {"DELETE", "MOVE"} or exists else 201)
+
+
 @router.api_route(PREFIX, methods=["OPTIONS", "PROPFIND", "GET", "HEAD", "PUT", "DELETE", "MOVE", "COPY", "MKCOL", "PROPPATCH", "LOCK", "UNLOCK"])
 @router.api_route(PREFIX + "/{relative:path}", methods=["OPTIONS", "PROPFIND", "GET", "HEAD", "PUT", "DELETE", "MOVE", "COPY", "MKCOL", "PROPPATCH", "LOCK", "UNLOCK"])
 async def browse_files(request: Request, relative: str = "") -> Response:
-    """Serve authenticated, bounded WebDAV listing and payload reads for OpenList.
+    """Serve authenticated WebDAV file management through the existing OpenList.
 
     Inputs: path, Depth 0/1 and optional single byte range. Outputs: DAV XML or
-    stored payload. Effects: reads only; all mutation methods fail before DB access.
+    stored payload. Effects: reads and explicit file operations, with reversible delete.
     Pick this for the owner browser, never as an ingestion or evidence endpoint.
     """
     authenticate(request)
-    allowed = {"Allow": "OPTIONS, PROPFIND, GET, HEAD", "DAV": "1", "Cache-Control": "no-store"}
+    allowed = {"Allow": "OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, COPY, DELETE", "DAV": "1", "Cache-Control": "no-store"}
     if request.method == "OPTIONS":
         return Response(status_code=200, headers=allowed)
-    if request.method not in {"PROPFIND", "GET", "HEAD"}:
-        return Response("SurrealFS browser is read-only", status_code=405, headers=allowed)
     path = file_path(relative)
     try:
-        async with asyncio.timeout(30), open_filesystem() as fs:
+        async with open_filesystem() as fs:
+            if request.method not in {"PROPFIND", "GET", "HEAD"}:
+                return await change_file(request, fs, path)
             entry = await fs.stat(path)
             if request.method == "PROPFIND":
                 depth = request.headers.get("depth", "1")
@@ -126,8 +195,6 @@ async def browse_files(request: Request, relative: str = "") -> Response:
                 entries = [entry]
                 if depth == "1" and entry.is_folder:
                     entries.extend(await fs.ls(path))
-                if len(entries) > 2001:
-                    raise HTTPException(413, "Folder exceeds browser listing limit")
                 root = ET.Element(DAV + "multistatus")
                 for child in entries:
                     suffix = child.path.removeprefix("/home")
@@ -137,11 +204,7 @@ async def browse_files(request: Request, relative: str = "") -> Response:
                                 media_type="application/xml", headers=allowed)
             if entry.is_folder:
                 raise HTTPException(405, "Use PROPFIND to list folders")
-            if entry.size > MAX_BYTES:
-                raise HTTPException(413, "File exceeds browser read limit")
             data = await fs.read_bytes(path)
-            if len(data) > MAX_BYTES:
-                raise HTTPException(413, "File exceeds browser read limit")
             headers = {**allowed, "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff",
                        "Content-Security-Policy": "sandbox", "Content-Length": str(len(data))}
             status = 200
