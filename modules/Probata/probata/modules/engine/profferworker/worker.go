@@ -278,6 +278,7 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
+	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)

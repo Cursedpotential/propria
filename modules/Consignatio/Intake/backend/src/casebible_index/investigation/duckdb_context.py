@@ -8,6 +8,7 @@ context writes. No parser rewrite, PG DuckDB execution or sidecars beside origin
 import hashlib
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -21,6 +22,22 @@ from .synapse import canonical, operation_key
 from .synapse_activity import graph_session
 
 ACTIVITIES = []
+
+
+def _raw_time(value: object) -> str | None:
+    """Return the template's native timestamp text unchanged, or None when absent."""
+    return value if isinstance(value, str) and value else None
+
+
+def _occurred_at(value: object) -> datetime | None:
+    """Parse an explicit timezone-aware ISO timestamp; unknown or naive values stay None."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
 
 
 def records_digest(records: list[dict]) -> str:
@@ -113,6 +130,10 @@ async def extract_context(request: dict) -> dict:
                 },
                 kind="duckdb." + str(fields.get("record_kind", "object")),
                 content=fields.get("doc_text", fields.get("body")),
+                # The retained templates emit the source's own timestamp as occurred_at.
+                # Keep the raw value verbatim; parse it only when it is a valid ISO time.
+                raw_time=_raw_time(fields.get("occurred_at")),
+                occurred_at=_occurred_at(fields.get("occurred_at")),
                 native={"elt_row": row, "identity_kind": "derived_row", "fields": fields},
             )
             records.append(record)

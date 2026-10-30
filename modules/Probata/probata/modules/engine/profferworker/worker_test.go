@@ -71,8 +71,9 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: actor-private unit workspace preparation (superindex.WorkspaceWorkflowName).
 	// +1: Synapse context projection (SynapseContextWorkflow).
 	// +1: dedicated DuckDB extraction (DuckDBContextWorkflow).
-	if recorder.workflowCount != 24 {
-		t.Fatalf("workflow registration count = %d, want 24", recorder.workflowCount)
+	// +1: whole-unit registration (superindex.IntakeUnitWorkflowName).
+	if recorder.workflowCount != 25 {
+		t.Fatalf("workflow registration count = %d, want 25", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -80,7 +81,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, datasets.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, datasets.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}
