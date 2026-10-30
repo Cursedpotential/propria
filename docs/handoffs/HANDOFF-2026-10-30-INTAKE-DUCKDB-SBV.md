@@ -73,3 +73,15 @@ The dataset/RAGFlow chat `01a18cbf-0c73-7ad3-846f-5dcb4344ea1d` owns shared back
 The unused `_worktrees/duckdb-upstream-integration-20261030` contains an unresolved baseline merge and must not be released or mistaken for finished implementation. Actual completed changes are preserved in the clean branches above. The main checkout and concurrent sessions' staged/dirty work were not overwritten or broadly staged.
 
 Byline: Codex, 2026-10-30. Owner decisions, source readiness, direct engine checks, candidate handler/storage checks, deployment and end-user acceptance are distinct states.
+
+## Subsequent shared-release recovery hold
+
+The shared release chat's committed checkpoint `01a80a3fa7b737ffacbd9678278619e194bf512c` updates `docs/handoffs/HANDOFF-2026-10-30-UNIFIED-INTAKE-RAGFLOW.md` and supersedes its earlier Workbench status. Source readback of that checkpoint confirms the following reported state; this chat has not independently re-probed the incident:
+
+- Approved dark nine-card restoration is built and pushed as `b965602957916e2cbd4b4a04481d82e6fa8f8362`. Desired Workbench pin is that commit; deployment `wz30vd18c18vp45nvkowqprp` was queued, with terminal status and served revision still unverified.
+- `ovh-app` Docker/HTTPS commands timed out while SSH remained reachable. The browser attempt timed out during OAuth/TLS before Chrome acceptance. No successful restored-card browser proof exists.
+- Brain chat owns recovery and attempted a Coolify stop of the new Brain service. No host restart is authorized or needed from this chat. Hold further shared releases until recovery and coordinate with that owner before lifecycle changes.
+- After recovery, verify deployment status/served revision, then run the prepared existing-devbox card/browser proof before resuming canonical Intake integration. Do not include the unfinished ProcessingTools patch in a release.
+- Preserve source-first B2 unit selection, followed by dataset curation and the selected Dremio collection/navigation composition. Dremio integration and the AI conversation/entity/event workflow remain unimplemented or unverified; neither is completed by the attachment bridge.
+
+This documentation-only checkpoint does not change application pins, trigger deployments or mutate shared services. Earlier independent DuckDB/SBV checks remain their dated results, not evidence of present Workbench availability.
