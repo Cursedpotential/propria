@@ -12,13 +12,28 @@ import os
 import re
 import stat
 from pathlib import Path
+from secrets import compare_digest
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
-router = APIRouter(prefix="/placement", tags=["shared-placement"])
-_ID = r"[A-Za-z0-9_.:-]{1,256}"
+async def require_service_token(request: Request) -> None:
+    """Reject a request that does not carry the shared Intake service bearer token.
+
+    Inputs: the incoming request's Authorization header and the mounted token file named
+    by PROFFER_PLACEMENT_SERVICE_TOKEN_FILE. Output: none; raises 401 on mismatch, 503 when
+    the credential is unavailable. Effects: credential read, never returned to the client.
+    Choose as a router dependency for every route that reaches shared placement or context.
+    """
+    expected = _service_headers(os.environ.get("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", ""))["Authorization"]
+    actual = request.headers.get("Authorization", "")
+    if not compare_digest(actual.encode(), expected.encode()):
+        raise HTTPException(401, "Service authentication required")
+
+
+router = APIRouter(prefix="/placement", tags=["shared-placement"], dependencies=[Depends(require_service_token)])
+_ID =r"[A-Za-z0-9_.:-]{1,256}"
 _ALLOWED = {
     "GET": re.compile(rf"^/(units|operations|receipts)/{_ID}$"),
     "PATCH": re.compile(rf"^/units/{_ID}$"),
