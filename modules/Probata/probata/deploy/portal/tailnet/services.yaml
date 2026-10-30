@@ -209,6 +209,11 @@
         description: Browse connected storage
         icon: mdi-folder-network-outline
         siteMonitor: http://100.91.190.107:5244
+    - SurrealFS:
+        href: https://files.tilapia-skilift.ts.net/SurrealFS
+        description: Browse hosted files through OpenList
+        icon: mdi-folder-network-outline
+        siteMonitor: http://100.91.190.107:5244
 
 - Storage and databases:
     - Neo4j Browser:
