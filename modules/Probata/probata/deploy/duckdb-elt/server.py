@@ -33,8 +33,12 @@ def connect():
     Inputs: server configuration. Output: DuckDB connection. Effects: session only;
     choose per extraction so sources and temporary tables never leak between jobs.
     """
-    return duckdb.connect(config={"memory_limit": "1GB", "threads": 2,
-                                  "temp_directory": str(ROOT / "spill")})
+    connection = duckdb.connect(config={"memory_limit": "1GB", "threads": 2,
+                                         "temp_directory": str(ROOT / "spill")})
+    # Preserve retained SQL lambdas while changing the execution host/version.
+    # DuckDB 2.0 otherwise rejects the existing arrow syntax before execution.
+    connection.execute("SET lambda_syntax='ENABLE_SINGLE_ARROW'")
+    return connection
 
 
 class Handler(BaseHTTPRequestHandler):
