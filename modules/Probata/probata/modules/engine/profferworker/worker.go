@@ -23,6 +23,8 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
+	"github.com/Cursedpotential/probata/engine/datasets"
+	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/dedupe"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
@@ -38,7 +40,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/superindex"
- "github.com/Cursedpotential/probata/engine/datasets"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -731,7 +732,11 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	structuredELTRepo, err := platformpostgres.NewStructuredELTRepository(pool)
+	dedicatedClient, err := dedicatedelt.FromEnv()
+	if err != nil {
+		return Registrations{}, err
+	}
+	structuredELTRepo, err := platformpostgres.NewDedicatedStructuredELTRepository(pool, dedicatedClient, openObject)
 	if err != nil {
 		return Registrations{}, err
 	}
@@ -883,10 +888,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	aiWorkproductPlacement := activities.NewAIWorkproductPlacementActivities(cfg.DeriveScratchDir, objectStores)
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
-		SourcePreview:  sourcePreview,
-		HumanContext:   humanContext,
-		ContextPackage: activities.AIContextPackageActivities{Placement: aiWorkproductPlacement, Metadata: contextSourceStore, Catalog: nativeContextCatalog(os.Getenv("AI_CONTEXT_CATALOG_DATABASE_URL_FILE"))},
-		ContextSource:  activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
+		SourcePreview:          sourcePreview,
+		HumanContext:           humanContext,
+		ContextPackage:         activities.AIContextPackageActivities{Placement: aiWorkproductPlacement, Metadata: contextSourceStore, Catalog: nativeContextCatalog(os.Getenv("AI_CONTEXT_CATALOG_DATABASE_URL_FILE"))},
+		ContextSource:          activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
 		// Optional worker-owned root: unset fails visibly when invoked; no source or DB writes.
 		// Byline: Codex, 2026-10-04.
 		ToolkitInventory:        activities.NewToolkitPackageInventoryActivities(strings.TrimSpace(os.Getenv("TOOLKIT_INVENTORY_ROOT"))),
