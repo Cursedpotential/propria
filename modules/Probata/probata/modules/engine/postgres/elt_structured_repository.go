@@ -1,11 +1,11 @@
-// Package postgres implements the PostgreSQL-hosted DuckDB row-stream
-// boundary. Queries read shared object storage and return source-native rows;
-// the Activity writes those rows to the standard immutable parser bundle.
-// This repository never inserts raw records directly.
+// Package postgres provides source metadata guards around dedicated extraction.
+// Non-SMS originals execute on the dedicated DuckDB service; the Activity preserves
+// its immutable parser bundle and receipts. SMS keeps its separate parser exception.
 package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/activities"
 	"github.com/Cursedpotential/probata/engine/contextsearch"
+	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/google/uuid"
@@ -33,7 +34,9 @@ const eltDuckDBQuoteTag = "elt_duckdb_sql"
 
 // StructuredELTRepository implements activities.StructuredELTRowRepository.
 type StructuredELTRepository struct {
-	acquire func(context.Context) (structuredELTSession, error)
+	acquire      func(context.Context) (structuredELTSession, error)
+	dedicated    *dedicatedelt.Client
+	openOriginal func(context.Context, string) (io.ReadCloser, error)
 }
 
 // structuredELTSession is a leased PostgreSQL connection. pg_duckdb keeps
@@ -48,11 +51,9 @@ type structuredELTSession interface {
 	Release()
 }
 
-// NewStructuredELTRepository constructs a repository. db must reach a
-// PostgreSQL instance with pg_duckdb installed and an R2/S3 secret already
-// provisioned (server.core.session.ensure_duckdb_r2_secret at API startup,
-// or server.api.runtime_support.ensure_duckdb_r2_secret); this repository
-// never provisions a secret itself.
+// NewStructuredELTRepository constructs the metadata repository without a dedicated transport.
+// Inputs: metadata pool. Output: repository; effects: none. Non-SMS extraction fails
+// without explicit dedicated wiring; use NewDedicatedStructuredELTRepository in the worker.
 func NewStructuredELTRepository(pool *pgxpool.Pool) (*StructuredELTRepository, error) {
 	if pool == nil {
 		return nil, errors.New("postgres structured elt repository: database is required")
@@ -66,11 +67,26 @@ func newStructuredELTRepository(acquire func(context.Context) (structuredELTSess
 	return &StructuredELTRepository{acquire: acquire}
 }
 
+// NewDedicatedStructuredELTRepository retains source metadata guards while moving non-SMS extraction to HTTP.
+// Inputs: metadata pool, dedicated client and existing original-object opener. Output: repository.
+// Effects: none at construction; choose in worker wiring. SMS retains its separate existing parser route.
+func NewDedicatedStructuredELTRepository(pool *pgxpool.Pool, client *dedicatedelt.Client, opener func(context.Context, string) (io.ReadCloser, error)) (*StructuredELTRepository, error) {
+	r, err := NewStructuredELTRepository(pool)
+	if err != nil {
+		return nil, err
+	}
+	if opener == nil {
+		return nil, errors.New("dedicated structured extraction requires original opener")
+	}
+	r.dedicated = client
+	r.openOriginal = opener
+	return r, nil
+}
+
 // OpenStructuredELTRows implements activities.StructuredELTRowRepository.
-// It resolves the canonical acquisition locator from context.source.source_key
-// because a retained file:// copy belongs to the worker host and is not
-// necessarily visible inside PostgreSQL. Current R2 locators are translated to
-// DuckDB's s3:// filesystem after workflow/source ownership is proven.
+// Inputs: original StageRequest and authorized format. Outputs: native row stream.
+// Effects: metadata reads and dedicated HTTP for non-SMS formats after source/workflow
+// ownership is proven. Bytes are opened with the worker original-object reader.
 func (r *StructuredELTRepository) OpenStructuredELTRows(
 	ctx context.Context, req proffer.StageRequest, format activities.StructuredELTFormat,
 ) (activities.StructuredELTRowReader, error) {
@@ -131,25 +147,23 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 	// file under the shared retained-object root (mounted read-only into the
 	// database at the same path), DuckDB reads it directly; otherwise the
 	// object-store locator is used as before (owner decision 2026-10-16).
-	sourceURL, retainedLocal := retainedObjectLocalPath(retainedURI)
-	if !retainedLocal {
-		sourceURL, err = duckDBSourceURL(sourceKey)
-		if err != nil {
-			return nil, err
+	sourceURL := "__PROPRIA_SOURCE_URL__"
+	// SMS is the parser exception; its active SBV streaming registration is unchanged.
+	// Only the retained compatibility SMS route can reach this existing SQL branch.
+	if format == activities.StructuredELTFormatSMSXML {
+		var retainedLocal bool
+		sourceURL, retainedLocal = retainedObjectLocalPath(retainedURI)
+		if !retainedLocal {
+			sourceURL, err = duckDBSourceURL(sourceKey)
+			if err != nil {
+				return nil, err
+			}
 		}
-	}
-	if isHTMLFormat(format) && byteLength > htmlMaximumFileSize() {
-		// Measured 2026-10-02: parse_html + XPath over a 62 MB page ran past 300 s and 960 MB. The
-		// document is parsed whole inside the shared PostgreSQL, so a larger page fails closed here
-		// rather than starving every other session; it is for a streaming Activity, not this template.
-		return nil, activities.PermanentSourceError(fmt.Errorf(
-			"html source is %d bytes; the DuckDB html templates read at most %d bytes (DUCKDB_HTML_MAX_BYTES)", byteLength, htmlMaximumFileSize()))
-	}
-	if structuredELTRequiresWebbed(format) {
 		if err := ensureWebbedLoaded(ctx, session); err != nil {
 			return nil, err
 		}
 	}
+	templateKey := string(format)
 	// The Facebook Messenger template also needs the source locator itself.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	innerSQL, err := structuredELTQueryFor(format, sourceURL, sourceKey)
@@ -180,6 +194,7 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 		} else {
 			switch pin {
 			case "", "chatgpt_json_array_v1": // Historic selections retain the exact old query.
+				templateKey = string(legacyChatGPTQueryFormat)
 				innerSQL, err = structuredELTQuery(legacyChatGPTQueryFormat, sourceURL)
 			case "chatgpt_json_array_v2":
 				if !contextsearch.IsAIChatFormat(declaredFormat) {
@@ -194,6 +209,32 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 		if err != nil {
 			return nil, err
 		}
+	}
+	if format != activities.StructuredELTFormatSMSXML {
+		if r.openOriginal == nil {
+			return nil, errors.New("dedicated structured extraction requires original opener")
+		}
+		templates, err := DedicatedELTTemplates()
+		if err != nil {
+			return nil, err
+		}
+		sql, ok := templates[templateKey]
+		if !ok {
+			return nil, errors.New("unsupported dedicated extraction template")
+		}
+		// Metadata lease ends before original-byte transfer; PostgreSQL executes no extraction SQL here.
+		session.Release()
+		releaseSession = false
+		original, err := r.openOriginal(ctx, retainedURI)
+		if err != nil {
+			return nil, fmt.Errorf("open retained original for dedicated extraction: %w", err)
+		}
+		defer original.Close()
+		stream, err := r.dedicated.Extract(ctx, templateKey, dedicatedelt.TemplateHash(sql), sourceKey, original, byteLength)
+		if err != nil {
+			return nil, err
+		}
+		return &dedicatedStructuredRows{stream: stream, extendedStatus: extendedStatus}, nil
 	}
 	projection := `(elt['stored_bytes'])::text, (elt['native_fields'])::text, (elt['native_metadata'])::text`
 	if extendedStatus {
@@ -586,3 +627,71 @@ func structuredELTQuery(format activities.StructuredELTFormat, sourceURL string)
 		return "", fmt.Errorf("structured elt format %q has no query template", format)
 	}
 }
+
+// DedicatedELTTemplates exports unchanged retained SQL variants for dedicated-server deployment.
+// Inputs: none. Outputs: template map with source markers. Effects: none; choose for manifest generation.
+func DedicatedELTTemplates() (map[string]string, error) {
+	formats := []activities.StructuredELTFormat{activities.StructuredELTFormatCSV, activities.StructuredELTFormatNDJSON,
+		activities.StructuredELTFormatSMSXML, activities.StructuredELTFormatChatGPTJSON, activities.StructuredELTFormatClaudeJSON,
+		activities.StructuredELTFormatIMessageText, activities.StructuredELTFormatFacebookMessenger, activities.StructuredELTFormatFacebookMessengerHTML,
+		activities.StructuredELTFormatGenericHTML, activities.StructuredELTFormatPlainText, legacyChatGPTQueryFormat}
+	result := make(map[string]string, len(formats))
+	for _, format := range formats {
+		sql, err := structuredELTQueryFor(format, "__PROPRIA_SOURCE_URL__", "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/__PROPRIA_FILE__")
+		if err != nil {
+			return nil, err
+		}
+		result[string(format)] = strings.ReplaceAll(sql, "\r\n", "\n")
+	}
+	return result, nil
+}
+
+type dedicatedStructuredRows struct {
+	stream         *dedicatedelt.Stream
+	extendedStatus bool
+}
+
+// Next preserves all native parser fields while requiring the server completion receipt.
+// Input: Activity context. Output: one source-native row; effects: reads dedicated transport.
+func (r *dedicatedStructuredRows) Next(ctx context.Context) (activities.StructuredELTRow, error) {
+	raw, err := r.stream.Next(ctx)
+	if err != nil {
+		return activities.StructuredELTRow{}, err
+	}
+	return decodeDedicatedStructuredRow(raw, r.extendedStatus)
+}
+
+func decodeDedicatedStructuredRow(raw json.RawMessage, extended bool) (activities.StructuredELTRow, error) {
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return activities.StructuredELTRow{}, err
+	}
+	required := []string{"stored_bytes", "native_fields", "native_metadata"}
+	if extended {
+		required = append(required, "record_status", "status_reason")
+	}
+	fields := map[string]string{}
+	for _, key := range required {
+		value, ok := values[key]
+		if !ok {
+			return activities.StructuredELTRow{}, fmt.Errorf("dedicated row lacks %s", key)
+		}
+		// SQL VARCHAR values arrive as JSON strings. Never marshal native JSON strings again.
+		if string(value) == "null" {
+			if key == "status_reason" {
+				continue
+			}
+			return activities.StructuredELTRow{}, fmt.Errorf("dedicated row has null %s", key)
+		}
+		var text string
+		if err := json.Unmarshal(value, &text); err != nil {
+			return activities.StructuredELTRow{}, fmt.Errorf("dedicated row %s: %w", key, err)
+		}
+		fields[key] = text
+	}
+	return activities.StructuredELTRow{StoredBytes: []byte(fields["stored_bytes"]), NativeFields: json.RawMessage(fields["native_fields"]), NativeMetadata: json.RawMessage(fields["native_metadata"]), RecordStatus: parser.RecordStatus(fields["record_status"]), StatusReason: fields["status_reason"]}, nil
+}
+
+// Close releases the dedicated HTTP response; it does not finalize parser output.
+// Inputs: none. Outputs: transport error; effects: closes response. Choose on all Activity exits.
+func (r *dedicatedStructuredRows) Close() error { return r.stream.Close() }

@@ -23,6 +23,8 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
+	"github.com/Cursedpotential/probata/engine/datasets"
+	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/dedupe"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
@@ -757,7 +759,11 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	structuredELTRepo, err := platformpostgres.NewStructuredELTRepository(pool)
+	dedicatedClient, err := dedicatedelt.FromEnv()
+	if err != nil {
+		return Registrations{}, err
+	}
+	structuredELTRepo, err := platformpostgres.NewDedicatedStructuredELTRepository(pool, dedicatedClient, openObject)
 	if err != nil {
 		return Registrations{}, err
 	}
