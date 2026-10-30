@@ -83,7 +83,7 @@ def file_path(relative: str) -> str:
     return "/home" + ("/" + "/".join(parts) if parts else "")
 
 
-def properties(entry, *, href: str) -> ET.Element:
+def properties(entry, *, href: str, byte_length: int) -> ET.Element:
     """Render one DAV property response from stored metadata without reading content."""
     response = ET.Element(DAV + "response")
     ET.SubElement(response, DAV + "href").text = href
@@ -93,7 +93,7 @@ def properties(entry, *, href: str) -> ET.Element:
     resource = ET.SubElement(prop, DAV + "resourcetype")
     if entry.is_folder:
         ET.SubElement(resource, DAV + "collection")
-    ET.SubElement(prop, DAV + "getcontentlength").text = str(entry.size)
+    ET.SubElement(prop, DAV + "getcontentlength").text = str(byte_length)
     ET.SubElement(prop, DAV + "getcontenttype").text = entry.content_type
     modified = entry.updated_at or entry.created_at or datetime(1970, 1, 1, tzinfo=UTC)
     ET.SubElement(prop, DAV + "getlastmodified").text = format_datetime(modified.astimezone(UTC), usegmt=True)
@@ -195,11 +195,21 @@ async def browse_files(request: Request, relative: str = "") -> Response:
                 entries = [entry]
                 if depth == "1" and entry.is_folder:
                     entries.extend(await fs.ls(path))
+                # Donor FileEntry.size counts Unicode characters for text. DAV
+                # clients require octets, including on PROPFIND before a GET.
+                from surrealfs.fs import raise_for_status
+
+                results = raise_for_status(await fs.db.query_raw(
+                    "SELECT id, IF content IS NOT NONE THEN bytes::len(<bytes>content) "
+                    "ELSE IF file IS NOT NONE THEN bytes::len(file) ELSE 0 END AS octets FROM $ids;",
+                    {"ids": [item.id for item in entries]},
+                ))
+                lengths = {str(row["id"]): int(row["octets"]) for row in results[-1]}
                 root = ET.Element(DAV + "multistatus")
                 for child in entries:
                     suffix = child.path.removeprefix("/home")
                     href = PREFIX + quote(suffix, safe="/") + ("/" if child.is_folder else "")
-                    root.append(properties(child, href=href))
+                    root.append(properties(child, href=href, byte_length=lengths[str(child.id)]))
                 return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True), status_code=207,
                                 media_type="application/xml", headers=allowed)
             if entry.is_folder:
@@ -207,6 +217,8 @@ async def browse_files(request: Request, relative: str = "") -> Response:
             data = await fs.read_bytes(path)
             headers = {**allowed, "Accept-Ranges": "bytes", "X-Content-Type-Options": "nosniff",
                        "Content-Security-Policy": "sandbox", "Content-Length": str(len(data))}
+            if entry.updated_at:
+                headers["Last-Modified"] = format_datetime(entry.updated_at.astimezone(UTC), usegmt=True)
             status = 200
             value = request.headers.get("range")
             if value:
