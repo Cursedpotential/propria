@@ -85,3 +85,14 @@ The shared release chat's committed checkpoint `01a80a3fa7b737ffacbd9678278619e1
 - Preserve source-first B2 unit selection, followed by dataset curation and the selected Dremio collection/navigation composition. Dremio integration and the AI conversation/entity/event workflow remain unimplemented or unverified; neither is completed by the attachment bridge.
 
 This documentation-only checkpoint does not change application pins, trigger deployments or mutate shared services. Earlier independent DuckDB/SBV checks remain their dated results, not evidence of present Workbench availability.
+
+## Nine-card restoration verified - subsequent owner correction
+
+The owner supplied the plain Intake screenshot and explicitly requested the previous workspace. The shared release owner completed the existing `b965602957916e2cbd4b4a04481d82e6fa8f8362` restoration through Coolify deployment `sgfp91kuyczae7kfbazvrxbe`, now FINISHED. This supersedes the pending-restoration status above, not the unfinished ingestion features.
+
+- Independently read back the new container `workbench-xjbuo6drbwjfby75lalk8bk7-20261030T192102` as healthy, image digest `sha256:380f6edf1ebb8d0f3b31dd0bd492e75a9d483e8ad51544847e5e4d66ce0a5b09`. Actual `/workspace` returned HTTP200 and served `/assets/index-DaXBTmFv.js`.
+- The release owner's real OAuth-authenticated Chrome run on the existing VPS devbox passed all nine dark cards, Source Package expanding the canonical unit browser inside its card, actual `/api/unit-catalog`200 with no alternate header, RAGFlow within its card, and cold reload restoring all nine cards. Responses were not mocked. An initial startup502 cleared before the successful full rerun.
+- This chat independently retrieved the result and screenshot, inspected the rendered cards, and retained them at `.local/workspace-restore-20261030/{result.json,cards.png}`. The original proof remains `/tmp/intake-card-restore-proof/` in the existing devbox. No second deployment or browser run was triggered by this chat.
+- Cause: the integration made `UnitIntakeWorkspace` the default page while the nine-card `SelectedUnitWorkspace` was retained but bypassed. The deployed restoration makes the cards the default again and embeds Intake in the selected card. It does not revert parser/storage/index changes or establish complete source processing.
+
+The narrow UI restoration is live and browser-verified at `https://workbench.tilapia-skilift.ts.net/workspace`. No additional feature release was included. Continue the remaining canonical Intake work only under the current owner scope and shared release ownership above.
