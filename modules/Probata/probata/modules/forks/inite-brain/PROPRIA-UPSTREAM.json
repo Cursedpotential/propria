@@ -1,0 +1,8 @@
+{
+  "source": "https://github.com/inite-ai/inite-brain-service",
+  "revision": "5ee96b159f31d3830187c4e784bc5acbe763ba17",
+  "archive_sha256": "d520ba30b013bc09632a13017e6bdbaf1aed21903af993e572bf934379da7584",
+  "files": 2741,
+  "destination": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\modules\\Probata\\probata\\modules\\forks\\inite-brain",
+  "mode": "complete pinned upstream source; no donor scripts executed"
+}

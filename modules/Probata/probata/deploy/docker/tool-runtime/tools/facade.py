@@ -88,6 +88,10 @@ app = FastAPI(
     version="1.1.0",
 )
 
+from brain_proxy import router as brain_router
+
+app.include_router(brain_router)
+
 # ---------------------------------------------------------------------------
 # Surface 1: registry-backed parser tools (degrades, never crashes)
 # ---------------------------------------------------------------------------

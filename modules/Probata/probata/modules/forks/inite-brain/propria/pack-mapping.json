@@ -1,0 +1,2884 @@
+{
+  "schemaVersion": 1,
+  "upstreamOriginals": {
+    "chat-memory": {
+      "sha256": "1ae144a955419ca8499ef7b66a71310c1b44120296c84623a301d88d4d549905",
+      "version": "0.1.0",
+      "predicateIds": [
+        "asked",
+        "agreed",
+        "decided",
+        "took_on",
+        "blocked_by",
+        "discussed"
+      ]
+    },
+    "file-memory": {
+      "sha256": "f245bb2a9045d5d13e6e7dcc7b1858b8eb5fdc33f0a99096f407ca4124ef9b48",
+      "version": "0.4.0",
+      "predicateIds": [
+        "describes",
+        "defines_term",
+        "references",
+        "located_in",
+        "last_modified"
+      ]
+    },
+    "legal": {
+      "sha256": "bcffd5c2334185d855ac46c02dee9ffb075651de3c8e73d809c3de56dacbcc85",
+      "version": "0.4.0",
+      "predicateIds": [
+        "governed_by",
+        "party_to",
+        "obligation",
+        "effective_from",
+        "terminates_on"
+      ]
+    },
+    "mail-memory": {
+      "sha256": "84db630529ecb8d19467d7d325ac398708dbabfe2717151c81d8f60f308c3432",
+      "version": "0.1.0",
+      "predicateIds": [
+        "requested",
+        "committed_to",
+        "decided",
+        "deadline",
+        "discussed"
+      ]
+    },
+    "relationship": {
+      "sha256": "8006525b8cd5f1c809ba9d682f4400f4a893dc5866dc5ce2fe5ce17b4b62d67f",
+      "version": "0.2.0",
+      "predicateIds": [
+        "commitment",
+        "open_thread",
+        "helped",
+        "did_not_help",
+        "tone_preference",
+        "stated_affect",
+        "hypothesis",
+        "hypothesis_confirmed",
+        "hypothesis_rejected"
+      ]
+    },
+    "web-memory": {
+      "sha256": "824e7001ae98163760bd070e1158fccf5b24722179e11c8b2008cc1c1fae4e3f",
+      "version": "0.3.0",
+      "predicateIds": [
+        "describes",
+        "links_to",
+        "authored_by",
+        "published_on",
+        "canonical_url"
+      ]
+    }
+  },
+  "vocabularySource": "docs/planning/workbench-rebuild-20261018/references/graph-vocabulary.md",
+  "coverageSource": "docs/planning/workbench-rebuild-20261018/GRAPH-FAMILY-COVERAGE.csv",
+  "coverageSha256": "aae5d1fb2fb02c9f9ed210c53ee9a8a3b3e8e790574e756d77f84efc0a88e717",
+  "graphCatalog": [
+    {
+      "family": "Source and lineage graph",
+      "predicates": [
+        "has_version",
+        "contains",
+        "located_at",
+        "attached_to",
+        "derived_from",
+        "transformed_by",
+        "imported_during",
+        "validated_by",
+        "belongs_to_source_family",
+        "supersedes_version",
+        "corrects",
+        "withdraws",
+        "unavailable_because",
+        "copied_from",
+        "quoted_from",
+        "forwarded_from"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Identity and alias graph",
+      "predicates": [
+        "mentions",
+        "may_refer_to",
+        "account_claimed_by",
+        "account_attributed_to",
+        "device_attributed_to",
+        "alias_of_asserted",
+        "resolved_as",
+        "merged_into",
+        "split_from",
+        "held_role_during",
+        "ownership_disputed_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Account and proposition graph",
+      "predicates": [
+        "asserts",
+        "denies",
+        "alleges",
+        "quotes",
+        "reports",
+        "describes",
+        "attributes_to",
+        "spoken_by_asserted",
+        "supported_by",
+        "conflicted_by",
+        "qualified_by",
+        "superseded_by",
+        "repeats_from",
+        "independent_of"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Timeline graph",
+      "predicates": [
+        "message_sent_at",
+        "occurred_during_reportedly",
+        "before",
+        "after",
+        "overlaps",
+        "possibly_simultaneous_with",
+        "temporally_conflicts_with",
+        "corrected_at",
+        "known_from",
+        "recorded_at"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Event graph",
+      "predicates": [
+        "possibly_same_event_as",
+        "account_of",
+        "participated_in_reportedly",
+        "resulted_in_reportedly",
+        "supports_attribute",
+        "disputes_attribute",
+        "supersedes_account",
+        "described_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Interaction graph",
+      "predicates": [
+        "initiated_by",
+        "directed_toward",
+        "sent_through",
+        "occurred_during",
+        "responds_to",
+        "requests",
+        "commits_to",
+        "modifies",
+        "withdraws",
+        "denies",
+        "accuses",
+        "attributes_motive_to",
+        "sets_condition_on",
+        "threatens_reportedly",
+        "references_child",
+        "references_order",
+        "references_money",
+        "followed_by",
+        "preceded_by",
+        "unanswered_by",
+        "resolved_by",
+        "escalated_into",
+        "deescalated_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Commitment-outcome graph",
+      "predicates": [
+        "made_by",
+        "benefits",
+        "requires_action",
+        "conditioned_on",
+        "due_during",
+        "modified_by",
+        "withdrawn_by",
+        "outcome_reported_as",
+        "outcome_recorded_as",
+        "excused_potentially_by",
+        "repaired_by",
+        "recurred_after"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Pattern graph",
+      "predicates": [
+        "instance_of_pattern",
+        "composed_of_episode",
+        "requires_phase",
+        "phase_precedes",
+        "phase_follows",
+        "recurs_after",
+        "temporally_clusters_with",
+        "contrasts_with",
+        "contradicted_by",
+        "qualified_by",
+        "alternative_to",
+        "challenges_interpretation",
+        "shows_repair_after",
+        "shows_repetition_after",
+        "affects_relationship",
+        "affects_parenting_function"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "DARVO sequence graph",
+      "predicates": [
+        "raises_concern_about",
+        "denies_underlying_act",
+        "attacks_complainant",
+        "reframes_as_aggressor",
+        "claims_self_as_target",
+        "redirects_from",
+        "prevents_resolution_of",
+        "repeated_to_third_party",
+        "adopted_by_third_party",
+        "conflicted_by",
+        "supported_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Reality-conflict graph",
+      "predicates": [
+        "asserts_proposition",
+        "denies_proposition",
+        "previously_asserted",
+        "inconsistent_with",
+        "corroborated_by",
+        "conflicted_by",
+        "corrected_by",
+        "could_be_explained_by",
+        "omits_context_from",
+        "repeated_after_correction",
+        "targets_memory_or_perception_of"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Narrative and projection graph",
+      "predicates": [
+        "contains_proposition",
+        "evolved_from",
+        "denies",
+        "counterclaims",
+        "reverses_roles_from",
+        "attributes_same_conduct_to",
+        "omits",
+        "corrects",
+        "repeated_to",
+        "adopted_by",
+        "conflicted_by",
+        "qualified_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Influence and triangulation graph",
+      "predicates": [
+        "communicated_claim_to",
+        "repeated_claim_from",
+        "independently_reported",
+        "asked_to_intervene",
+        "pressured_reportedly",
+        "contacted_about",
+        "amplified",
+        "forwarded",
+        "adopted_account_of",
+        "acted_based_on",
+        "excluded_after",
+        "relationship_changed_after",
+        "reputation_harm_reported_by",
+        "possibly_coordinated_with",
+        "coordination_supported_by",
+        "coordination_unresolved"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Parent-child relationship graph",
+      "predicates": [
+        "parent_of",
+        "relationship_between",
+        "requested_contact",
+        "facilitated_contact",
+        "restricted_contact",
+        "failed_to_facilitate_reportedly",
+        "provided_alternative_contact",
+        "conditioned_contact_on",
+        "communicated_through_child",
+        "asked_child_to_choose_reportedly",
+        "disparaged_parent_to_child_reportedly",
+        "withheld_parenting_information_reportedly",
+        "supported_relationship_with",
+        "documented_safety_concern",
+        "claimed_protective_reason",
+        "protective_reason_supported_by",
+        "protective_reason_conflicted_by",
+        "affected_child_reportedly"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Child-impact graph",
+      "predicates": [
+        "observed_by",
+        "stated_by_child_reportedly",
+        "documented_in",
+        "occurred_after",
+        "possibly_related_to",
+        "alternative_cause",
+        "attributed_by",
+        "conflicted_by",
+        "requires_professional_interpretation"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Financial graph",
+      "predicates": [
+        "owns",
+        "controls_access_to",
+        "authorized_for",
+        "removed_access_to",
+        "transferred",
+        "withheld",
+        "failed_to_pay_reportedly",
+        "paid",
+        "conditioned_payment_on",
+        "incurred_obligation_for",
+        "disputed_responsibility_for",
+        "interfered_with_employment_reportedly",
+        "contacted_employer",
+        "caused_fee_reportedly",
+        "affected_credit_reportedly",
+        "concealed_reportedly",
+        "misrepresented_reportedly",
+        "used_as_leverage_reportedly",
+        "benefited_from",
+        "financially_harmed_reportedly"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Crisis graph",
+      "predicates": [
+        "triggered_by",
+        "claimed_as_emergency",
+        "escalated_by",
+        "used_to_request",
+        "resulted_in",
+        "involved_third_party",
+        "diverted_attention_from",
+        "coincided_with",
+        "prevented_exchange_reportedly",
+        "affected_employment_reportedly",
+        "resolved_without_claimed_harm",
+        "recurred_near",
+        "conflicted_by_objective_record",
+        "supported_by_objective_record"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Channel graph",
+      "predicates": [
+        "account_on_platform",
+        "account_claimed_by",
+        "account_attributed_to",
+        "used_device",
+        "reachable_through",
+        "authorized_channel_for",
+        "prohibited_channel_for",
+        "available_during",
+        "unavailable_during",
+        "replaced_by",
+        "forwarded_to",
+        "shared_with",
+        "controlled_by",
+        "ownership_disputed_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Message graph",
+      "predicates": [
+        "authored_by_asserted",
+        "sent_from_account",
+        "addressed_to_account",
+        "belongs_to_thread",
+        "replies_to",
+        "quotes",
+        "forwards",
+        "attaches",
+        "reacts_to",
+        "supersedes_version",
+        "possibly_duplicates",
+        "derivative_of",
+        "continues_topic",
+        "changes_topic",
+        "references_prior_message"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Delivery graph",
+      "predicates": [
+        "attempted_delivery_to",
+        "accepted_by_provider",
+        "delivered_to_endpoint",
+        "displayed_on_device",
+        "reported_read_by_platform",
+        "failed_because",
+        "retried_as",
+        "notification_generated_for",
+        "status_reported_by",
+        "status_conflicted_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Request-response graph",
+      "predicates": [
+        "message_contains_request",
+        "request_directed_to",
+        "requests_action",
+        "requests_information",
+        "proposes_time",
+        "proposes_location",
+        "response_due_under",
+        "acknowledged_by",
+        "answered_by",
+        "partially_answered_by",
+        "countered_by",
+        "refused_by",
+        "resolved_by",
+        "superseded_by",
+        "remained_unresolved_at"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Blocking and access graph",
+      "predicates": [
+        "account_blocked_account",
+        "blocked_on_platform",
+        "block_began_at",
+        "block_ended_at",
+        "block_reported_by",
+        "block_indicated_by_platform",
+        "prevented_attempt_reportedly",
+        "alternative_available_through",
+        "restriction_required_by",
+        "restriction_permitted_by",
+        "restriction_conflicted_with"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Platform-hopping graph",
+      "predicates": [
+        "topic_moved_from",
+        "topic_moved_to",
+        "transition_initiated_by",
+        "continued_as",
+        "references_offchannel_contact",
+        "omits_prior_fragment",
+        "required_channel_was",
+        "actual_channel_was",
+        "fragmented_across",
+        "consolidated_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Conversation graph",
+      "predicates": [
+        "turn_in_episode",
+        "addresses_topic",
+        "responds_to_turn",
+        "introduces_issue",
+        "reopens_issue",
+        "avoids_question_reportedly",
+        "changes_subject_after",
+        "escalates_after",
+        "deescalates_after",
+        "offers_resolution",
+        "accepts_resolution",
+        "rejects_resolution",
+        "leaves_unresolved"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Communication-gap graph",
+      "predicates": [
+        "begins_after",
+        "ends_with",
+        "occurs_on_channel",
+        "overlaps_channel_outage",
+        "overlaps_access_block",
+        "overlaps_legal_restriction",
+        "overlaps_known_unavailability",
+        "possibly_explained_by",
+        "remains_unexplained_by",
+        "contains_unanswered_request",
+        "conflicted_by_offplatform_contact"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Governing communication-protocol graph",
+      "predicates": [
+        "order_requires_channel",
+        "order_prohibits_channel",
+        "order_requires_notice",
+        "order_sets_response_period",
+        "order_routes_through_counsel",
+        "order_allows_emergency_contact",
+        "message_complies_potentially",
+        "message_departs_from",
+        "departure_excused_potentially_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Location-claim graph",
+      "predicates": [
+        "person_claimed_location",
+        "person_claimed_departure_from",
+        "person_claimed_arrival_at",
+        "person_expected_at",
+        "exchange_scheduled_at",
+        "claim_applies_during",
+        "claim_corrected_by",
+        "claim_superseded_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Geospatial-observation graph",
+      "predicates": [
+        "observation_generated_by",
+        "observation_associated_with_device",
+        "device_attributed_to_person",
+        "observation_locates_device_within",
+        "observation_recorded_at",
+        "observation_effective_during",
+        "observation_accuracy_region",
+        "observation_source_method",
+        "observation_supported_by",
+        "observation_conflicted_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Location-comparison graph",
+      "predicates": [
+        "compares_claim",
+        "compares_observation",
+        "uses_travel_assumption",
+        "qualified_by_device_attribution",
+        "qualified_by_timestamp_uncertainty",
+        "qualified_by_accuracy_region",
+        "qualified_by_import_gap",
+        "resulted_in",
+        "reviewed_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Legal-authority graph",
+      "predicates": [
+        "governs",
+        "defines",
+        "requires_element",
+        "creates_exception",
+        "limits",
+        "interpreted_by",
+        "distinguished_by",
+        "overruled_by",
+        "superseded_by",
+        "applies_in_jurisdiction",
+        "effective_during",
+        "allocates_burden_to",
+        "authorizes_remedy",
+        "prohibits_remedy",
+        "order_requires",
+        "order_permits",
+        "order_prohibits"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Legal procedure and deadline graph",
+      "predicates": [
+        "triggered_by",
+        "calculated_under",
+        "adjusted_under",
+        "requires_form",
+        "requires_service_on",
+        "must_precede",
+        "must_follow",
+        "subject_to_exception",
+        "confirmed_by_clerk",
+        "verified_against_official_source",
+        "superseded_by",
+        "unsafe_to_calculate_automatically"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Legal-strategy graph",
+      "predicates": [
+        "raises_issue",
+        "supports_theory",
+        "undermines_theory",
+        "requires_element",
+        "satisfies_element_potentially",
+        "fails_to_satisfy",
+        "partially_satisfies",
+        "subject_to_exception",
+        "subject_to_defense",
+        "supported_by_authority",
+        "limited_by_authority",
+        "distinguished_from",
+        "countered_by",
+        "replied_to_by",
+        "in_tension_with",
+        "alternative_to",
+        "requires_threshold",
+        "requires_procedural_vehicle",
+        "could_support_remedy",
+        "remedy_disproportionate_to",
+        "depends_on_unverified_fact",
+        "depends_on_unverified_law"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Vulnerability and exposure graph",
+      "predicates": [
+        "theory_exposed_by",
+        "argument_vulnerable_to",
+        "source_vulnerable_to",
+        "witness_vulnerable_to",
+        "remedy_vulnerable_to",
+        "could_trigger_counterclaim",
+        "could_open_door_to",
+        "could_require_disclosure_of",
+        "could_be_impeached_by",
+        "could_be_excluded_because",
+        "mitigated_by",
+        "requires_cure",
+        "cure_available_through",
+        "risk_owned_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Access-policy graph",
+      "predicates": [
+        "member_of_role",
+        "authorized_for_matter",
+        "may_read",
+        "may_write",
+        "may_review",
+        "may_select_candidate",
+        "may_submit_handoff",
+        "restricted_from",
+        "access_inherited_from",
+        "access_revoked_by",
+        "purpose_limited_to"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Dependency and invalidation graph",
+      "predicates": [
+        "depends_on",
+        "derived_under",
+        "invalidated_by",
+        "stale_because",
+        "reprocessed_as",
+        "superseded_by",
+        "requires_recalculation"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Review and audit graph",
+      "predicates": [
+        "run_used_tool",
+        "run_used_model",
+        "run_used_prompt",
+        "run_bound_policy",
+        "checkpoint_of",
+        "reviewed_object",
+        "approved_revision",
+        "rejected_revision",
+        "failed_at",
+        "retried_as",
+        "terminated_because"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Candidate-handoff graph",
+      "predicates": [
+        "selected_for",
+        "contains_reference_to",
+        "proposed_by",
+        "approved_for_submission_by",
+        "submitted_to",
+        "rejected_by",
+        "withdrawn_by"
+      ],
+      "automaticExtraction": false
+    },
+    {
+      "family": "Completed-artifact graph",
+      "predicates": [
+        "receipt_verified_by",
+        "completed_as",
+        "superseded_by",
+        "revoked_by",
+        "status_checked_at"
+      ],
+      "automaticExtraction": false
+    }
+  ],
+  "predicateMappings": [
+    {
+      "predicate": "chat_memory__has_version",
+      "graphPredicate": "has_version",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__contains",
+      "graphPredicate": "contains",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__located_at",
+      "graphPredicate": "located_at",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__attached_to",
+      "graphPredicate": "attached_to",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__derived_from",
+      "graphPredicate": "derived_from",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__transformed_by",
+      "graphPredicate": "transformed_by",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__imported_during",
+      "graphPredicate": "imported_during",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__validated_by",
+      "graphPredicate": "validated_by",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__belongs_to_source_family",
+      "graphPredicate": "belongs_to_source_family",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__supersedes_version",
+      "graphPredicate": "supersedes_version",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__corrects",
+      "graphPredicate": "corrects",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__withdraws",
+      "graphPredicate": "withdraws",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__unavailable_because",
+      "graphPredicate": "unavailable_because",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__copied_from",
+      "graphPredicate": "copied_from",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__quoted_from",
+      "graphPredicate": "quoted_from",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__forwarded_from",
+      "graphPredicate": "forwarded_from",
+      "family": "Source and lineage graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__mentions",
+      "graphPredicate": "mentions",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__may_refer_to",
+      "graphPredicate": "may_refer_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_claimed_by",
+      "graphPredicate": "account_claimed_by",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_attributed_to",
+      "graphPredicate": "account_attributed_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__device_attributed_to",
+      "graphPredicate": "device_attributed_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__alias_of_asserted",
+      "graphPredicate": "alias_of_asserted",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__resolved_as",
+      "graphPredicate": "resolved_as",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__merged_into",
+      "graphPredicate": "merged_into",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__split_from",
+      "graphPredicate": "split_from",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__held_role_during",
+      "graphPredicate": "held_role_during",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__ownership_disputed_by",
+      "graphPredicate": "ownership_disputed_by",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__asserts",
+      "graphPredicate": "asserts",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__denies",
+      "graphPredicate": "denies",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__alleges",
+      "graphPredicate": "alleges",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__quotes",
+      "graphPredicate": "quotes",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__reports",
+      "graphPredicate": "reports",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__describes",
+      "graphPredicate": "describes",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__attributes_to",
+      "graphPredicate": "attributes_to",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__spoken_by_asserted",
+      "graphPredicate": "spoken_by_asserted",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__supported_by",
+      "graphPredicate": "supported_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__conflicted_by",
+      "graphPredicate": "conflicted_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__qualified_by",
+      "graphPredicate": "qualified_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__superseded_by",
+      "graphPredicate": "superseded_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__repeats_from",
+      "graphPredicate": "repeats_from",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__independent_of",
+      "graphPredicate": "independent_of",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__message_sent_at",
+      "graphPredicate": "message_sent_at",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__occurred_during_reportedly",
+      "graphPredicate": "occurred_during_reportedly",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__before",
+      "graphPredicate": "before",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__after",
+      "graphPredicate": "after",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__overlaps",
+      "graphPredicate": "overlaps",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__possibly_simultaneous_with",
+      "graphPredicate": "possibly_simultaneous_with",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__temporally_conflicts_with",
+      "graphPredicate": "temporally_conflicts_with",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__corrected_at",
+      "graphPredicate": "corrected_at",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__known_from",
+      "graphPredicate": "known_from",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__recorded_at",
+      "graphPredicate": "recorded_at",
+      "family": "Timeline graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_on_platform",
+      "graphPredicate": "account_on_platform",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_claimed_by",
+      "graphPredicate": "account_claimed_by",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_attributed_to",
+      "graphPredicate": "account_attributed_to",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__used_device",
+      "graphPredicate": "used_device",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__reachable_through",
+      "graphPredicate": "reachable_through",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__authorized_channel_for",
+      "graphPredicate": "authorized_channel_for",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__prohibited_channel_for",
+      "graphPredicate": "prohibited_channel_for",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__available_during",
+      "graphPredicate": "available_during",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__unavailable_during",
+      "graphPredicate": "unavailable_during",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__replaced_by",
+      "graphPredicate": "replaced_by",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__forwarded_to",
+      "graphPredicate": "forwarded_to",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__shared_with",
+      "graphPredicate": "shared_with",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__controlled_by",
+      "graphPredicate": "controlled_by",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__ownership_disputed_by",
+      "graphPredicate": "ownership_disputed_by",
+      "family": "Channel graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__authored_by_asserted",
+      "graphPredicate": "authored_by_asserted",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__sent_from_account",
+      "graphPredicate": "sent_from_account",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__addressed_to_account",
+      "graphPredicate": "addressed_to_account",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__belongs_to_thread",
+      "graphPredicate": "belongs_to_thread",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__replies_to",
+      "graphPredicate": "replies_to",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__quotes",
+      "graphPredicate": "quotes",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__forwards",
+      "graphPredicate": "forwards",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__attaches",
+      "graphPredicate": "attaches",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__reacts_to",
+      "graphPredicate": "reacts_to",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__supersedes_version",
+      "graphPredicate": "supersedes_version",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__possibly_duplicates",
+      "graphPredicate": "possibly_duplicates",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__derivative_of",
+      "graphPredicate": "derivative_of",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__continues_topic",
+      "graphPredicate": "continues_topic",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__changes_topic",
+      "graphPredicate": "changes_topic",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__references_prior_message",
+      "graphPredicate": "references_prior_message",
+      "family": "Message graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__attempted_delivery_to",
+      "graphPredicate": "attempted_delivery_to",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__accepted_by_provider",
+      "graphPredicate": "accepted_by_provider",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__delivered_to_endpoint",
+      "graphPredicate": "delivered_to_endpoint",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__displayed_on_device",
+      "graphPredicate": "displayed_on_device",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__reported_read_by_platform",
+      "graphPredicate": "reported_read_by_platform",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__failed_because",
+      "graphPredicate": "failed_because",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__retried_as",
+      "graphPredicate": "retried_as",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__notification_generated_for",
+      "graphPredicate": "notification_generated_for",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__status_reported_by",
+      "graphPredicate": "status_reported_by",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__status_conflicted_by",
+      "graphPredicate": "status_conflicted_by",
+      "family": "Delivery graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__message_contains_request",
+      "graphPredicate": "message_contains_request",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__request_directed_to",
+      "graphPredicate": "request_directed_to",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__requests_action",
+      "graphPredicate": "requests_action",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__requests_information",
+      "graphPredicate": "requests_information",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__proposes_time",
+      "graphPredicate": "proposes_time",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__proposes_location",
+      "graphPredicate": "proposes_location",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__response_due_under",
+      "graphPredicate": "response_due_under",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__acknowledged_by",
+      "graphPredicate": "acknowledged_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__answered_by",
+      "graphPredicate": "answered_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__partially_answered_by",
+      "graphPredicate": "partially_answered_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__countered_by",
+      "graphPredicate": "countered_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__refused_by",
+      "graphPredicate": "refused_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__resolved_by",
+      "graphPredicate": "resolved_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__superseded_by",
+      "graphPredicate": "superseded_by",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__remained_unresolved_at",
+      "graphPredicate": "remained_unresolved_at",
+      "family": "Request-response graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__account_blocked_account",
+      "graphPredicate": "account_blocked_account",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__blocked_on_platform",
+      "graphPredicate": "blocked_on_platform",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__block_began_at",
+      "graphPredicate": "block_began_at",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__block_ended_at",
+      "graphPredicate": "block_ended_at",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__block_reported_by",
+      "graphPredicate": "block_reported_by",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__block_indicated_by_platform",
+      "graphPredicate": "block_indicated_by_platform",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__prevented_attempt_reportedly",
+      "graphPredicate": "prevented_attempt_reportedly",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__alternative_available_through",
+      "graphPredicate": "alternative_available_through",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__restriction_required_by",
+      "graphPredicate": "restriction_required_by",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__restriction_permitted_by",
+      "graphPredicate": "restriction_permitted_by",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__restriction_conflicted_with",
+      "graphPredicate": "restriction_conflicted_with",
+      "family": "Blocking and access graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__topic_moved_from",
+      "graphPredicate": "topic_moved_from",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__topic_moved_to",
+      "graphPredicate": "topic_moved_to",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__transition_initiated_by",
+      "graphPredicate": "transition_initiated_by",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__continued_as",
+      "graphPredicate": "continued_as",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__references_offchannel_contact",
+      "graphPredicate": "references_offchannel_contact",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__omits_prior_fragment",
+      "graphPredicate": "omits_prior_fragment",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__required_channel_was",
+      "graphPredicate": "required_channel_was",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__actual_channel_was",
+      "graphPredicate": "actual_channel_was",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__fragmented_across",
+      "graphPredicate": "fragmented_across",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__consolidated_by",
+      "graphPredicate": "consolidated_by",
+      "family": "Platform-hopping graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__turn_in_episode",
+      "graphPredicate": "turn_in_episode",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__addresses_topic",
+      "graphPredicate": "addresses_topic",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__responds_to_turn",
+      "graphPredicate": "responds_to_turn",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__introduces_issue",
+      "graphPredicate": "introduces_issue",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__reopens_issue",
+      "graphPredicate": "reopens_issue",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__avoids_question_reportedly",
+      "graphPredicate": "avoids_question_reportedly",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__changes_subject_after",
+      "graphPredicate": "changes_subject_after",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__escalates_after",
+      "graphPredicate": "escalates_after",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__deescalates_after",
+      "graphPredicate": "deescalates_after",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__offers_resolution",
+      "graphPredicate": "offers_resolution",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__accepts_resolution",
+      "graphPredicate": "accepts_resolution",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__rejects_resolution",
+      "graphPredicate": "rejects_resolution",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__leaves_unresolved",
+      "graphPredicate": "leaves_unresolved",
+      "family": "Conversation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__begins_after",
+      "graphPredicate": "begins_after",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__ends_with",
+      "graphPredicate": "ends_with",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__occurs_on_channel",
+      "graphPredicate": "occurs_on_channel",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__overlaps_channel_outage",
+      "graphPredicate": "overlaps_channel_outage",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__overlaps_access_block",
+      "graphPredicate": "overlaps_access_block",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__overlaps_legal_restriction",
+      "graphPredicate": "overlaps_legal_restriction",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__overlaps_known_unavailability",
+      "graphPredicate": "overlaps_known_unavailability",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__possibly_explained_by",
+      "graphPredicate": "possibly_explained_by",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__remains_unexplained_by",
+      "graphPredicate": "remains_unexplained_by",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__contains_unanswered_request",
+      "graphPredicate": "contains_unanswered_request",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__conflicted_by_offplatform_contact",
+      "graphPredicate": "conflicted_by_offplatform_contact",
+      "family": "Communication-gap graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_requires_channel",
+      "graphPredicate": "order_requires_channel",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_prohibits_channel",
+      "graphPredicate": "order_prohibits_channel",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_requires_notice",
+      "graphPredicate": "order_requires_notice",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_sets_response_period",
+      "graphPredicate": "order_sets_response_period",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_routes_through_counsel",
+      "graphPredicate": "order_routes_through_counsel",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__order_allows_emergency_contact",
+      "graphPredicate": "order_allows_emergency_contact",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__message_complies_potentially",
+      "graphPredicate": "message_complies_potentially",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__message_departs_from",
+      "graphPredicate": "message_departs_from",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "chat_memory__departure_excused_potentially_by",
+      "graphPredicate": "departure_excused_potentially_by",
+      "family": "Governing communication-protocol graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__mentions",
+      "graphPredicate": "mentions",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__may_refer_to",
+      "graphPredicate": "may_refer_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__account_claimed_by",
+      "graphPredicate": "account_claimed_by",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__account_attributed_to",
+      "graphPredicate": "account_attributed_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__device_attributed_to",
+      "graphPredicate": "device_attributed_to",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__alias_of_asserted",
+      "graphPredicate": "alias_of_asserted",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__resolved_as",
+      "graphPredicate": "resolved_as",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__merged_into",
+      "graphPredicate": "merged_into",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__split_from",
+      "graphPredicate": "split_from",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__held_role_during",
+      "graphPredicate": "held_role_during",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__ownership_disputed_by",
+      "graphPredicate": "ownership_disputed_by",
+      "family": "Identity and alias graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__asserts",
+      "graphPredicate": "asserts",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__denies",
+      "graphPredicate": "denies",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__alleges",
+      "graphPredicate": "alleges",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__quotes",
+      "graphPredicate": "quotes",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__reports",
+      "graphPredicate": "reports",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__describes",
+      "graphPredicate": "describes",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__attributes_to",
+      "graphPredicate": "attributes_to",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__spoken_by_asserted",
+      "graphPredicate": "spoken_by_asserted",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__supported_by",
+      "graphPredicate": "supported_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__conflicted_by",
+      "graphPredicate": "conflicted_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__qualified_by",
+      "graphPredicate": "qualified_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__superseded_by",
+      "graphPredicate": "superseded_by",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__repeats_from",
+      "graphPredicate": "repeats_from",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__independent_of",
+      "graphPredicate": "independent_of",
+      "family": "Account and proposition graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__possibly_same_event_as",
+      "graphPredicate": "possibly_same_event_as",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__account_of",
+      "graphPredicate": "account_of",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__participated_in_reportedly",
+      "graphPredicate": "participated_in_reportedly",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__resulted_in_reportedly",
+      "graphPredicate": "resulted_in_reportedly",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__supports_attribute",
+      "graphPredicate": "supports_attribute",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__disputes_attribute",
+      "graphPredicate": "disputes_attribute",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__supersedes_account",
+      "graphPredicate": "supersedes_account",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__described_by",
+      "graphPredicate": "described_by",
+      "family": "Event graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__initiated_by",
+      "graphPredicate": "initiated_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__directed_toward",
+      "graphPredicate": "directed_toward",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__sent_through",
+      "graphPredicate": "sent_through",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__occurred_during",
+      "graphPredicate": "occurred_during",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__responds_to",
+      "graphPredicate": "responds_to",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__requests",
+      "graphPredicate": "requests",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__commits_to",
+      "graphPredicate": "commits_to",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__modifies",
+      "graphPredicate": "modifies",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__withdraws",
+      "graphPredicate": "withdraws",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__denies",
+      "graphPredicate": "denies",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__accuses",
+      "graphPredicate": "accuses",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__attributes_motive_to",
+      "graphPredicate": "attributes_motive_to",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__sets_condition_on",
+      "graphPredicate": "sets_condition_on",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__threatens_reportedly",
+      "graphPredicate": "threatens_reportedly",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__references_child",
+      "graphPredicate": "references_child",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__references_order",
+      "graphPredicate": "references_order",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__references_money",
+      "graphPredicate": "references_money",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__followed_by",
+      "graphPredicate": "followed_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__preceded_by",
+      "graphPredicate": "preceded_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__unanswered_by",
+      "graphPredicate": "unanswered_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__resolved_by",
+      "graphPredicate": "resolved_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__escalated_into",
+      "graphPredicate": "escalated_into",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__deescalated_by",
+      "graphPredicate": "deescalated_by",
+      "family": "Interaction graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__made_by",
+      "graphPredicate": "made_by",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__benefits",
+      "graphPredicate": "benefits",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__requires_action",
+      "graphPredicate": "requires_action",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__conditioned_on",
+      "graphPredicate": "conditioned_on",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__due_during",
+      "graphPredicate": "due_during",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__modified_by",
+      "graphPredicate": "modified_by",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__withdrawn_by",
+      "graphPredicate": "withdrawn_by",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__outcome_reported_as",
+      "graphPredicate": "outcome_reported_as",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__outcome_recorded_as",
+      "graphPredicate": "outcome_recorded_as",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__excused_potentially_by",
+      "graphPredicate": "excused_potentially_by",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__repaired_by",
+      "graphPredicate": "repaired_by",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__recurred_after",
+      "graphPredicate": "recurred_after",
+      "family": "Commitment-outcome graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__communicated_claim_to",
+      "graphPredicate": "communicated_claim_to",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__repeated_claim_from",
+      "graphPredicate": "repeated_claim_from",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__independently_reported",
+      "graphPredicate": "independently_reported",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__asked_to_intervene",
+      "graphPredicate": "asked_to_intervene",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__pressured_reportedly",
+      "graphPredicate": "pressured_reportedly",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__contacted_about",
+      "graphPredicate": "contacted_about",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__amplified",
+      "graphPredicate": "amplified",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__forwarded",
+      "graphPredicate": "forwarded",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__adopted_account_of",
+      "graphPredicate": "adopted_account_of",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__acted_based_on",
+      "graphPredicate": "acted_based_on",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__excluded_after",
+      "graphPredicate": "excluded_after",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__relationship_changed_after",
+      "graphPredicate": "relationship_changed_after",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__reputation_harm_reported_by",
+      "graphPredicate": "reputation_harm_reported_by",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__possibly_coordinated_with",
+      "graphPredicate": "possibly_coordinated_with",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__coordination_supported_by",
+      "graphPredicate": "coordination_supported_by",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__coordination_unresolved",
+      "graphPredicate": "coordination_unresolved",
+      "family": "Influence and triangulation graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__parent_of",
+      "graphPredicate": "parent_of",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__relationship_between",
+      "graphPredicate": "relationship_between",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__requested_contact",
+      "graphPredicate": "requested_contact",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__facilitated_contact",
+      "graphPredicate": "facilitated_contact",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__restricted_contact",
+      "graphPredicate": "restricted_contact",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__failed_to_facilitate_reportedly",
+      "graphPredicate": "failed_to_facilitate_reportedly",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__provided_alternative_contact",
+      "graphPredicate": "provided_alternative_contact",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__conditioned_contact_on",
+      "graphPredicate": "conditioned_contact_on",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__communicated_through_child",
+      "graphPredicate": "communicated_through_child",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__asked_child_to_choose_reportedly",
+      "graphPredicate": "asked_child_to_choose_reportedly",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__disparaged_parent_to_child_reportedly",
+      "graphPredicate": "disparaged_parent_to_child_reportedly",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__withheld_parenting_information_reportedly",
+      "graphPredicate": "withheld_parenting_information_reportedly",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__supported_relationship_with",
+      "graphPredicate": "supported_relationship_with",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__documented_safety_concern",
+      "graphPredicate": "documented_safety_concern",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__claimed_protective_reason",
+      "graphPredicate": "claimed_protective_reason",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__protective_reason_supported_by",
+      "graphPredicate": "protective_reason_supported_by",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__protective_reason_conflicted_by",
+      "graphPredicate": "protective_reason_conflicted_by",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__affected_child_reportedly",
+      "graphPredicate": "affected_child_reportedly",
+      "family": "Parent-child relationship graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__observed_by",
+      "graphPredicate": "observed_by",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__stated_by_child_reportedly",
+      "graphPredicate": "stated_by_child_reportedly",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__documented_in",
+      "graphPredicate": "documented_in",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__occurred_after",
+      "graphPredicate": "occurred_after",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__possibly_related_to",
+      "graphPredicate": "possibly_related_to",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__alternative_cause",
+      "graphPredicate": "alternative_cause",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__attributed_by",
+      "graphPredicate": "attributed_by",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__conflicted_by",
+      "graphPredicate": "conflicted_by",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "relationship__requires_professional_interpretation",
+      "graphPredicate": "requires_professional_interpretation",
+      "family": "Child-impact graph",
+      "projection": "candidate_only_explicit_registered_endpoints",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__asserts",
+      "graphPredicate": "asserts",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__reports",
+      "graphPredicate": "reports",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__quotes",
+      "graphPredicate": "quotes",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__attributes_to",
+      "graphPredicate": "attributes_to",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__supported_by",
+      "graphPredicate": "supported_by",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__conflicted_by",
+      "graphPredicate": "conflicted_by",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__qualified_by",
+      "graphPredicate": "qualified_by",
+      "family": "Account and proposition graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__contains",
+      "graphPredicate": "contains",
+      "family": "Source and lineage graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__derived_from",
+      "graphPredicate": "derived_from",
+      "family": "Source and lineage graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__located_at",
+      "graphPredicate": "located_at",
+      "family": "Source and lineage graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__belongs_to_thread",
+      "graphPredicate": "belongs_to_thread",
+      "family": "Message graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__turn_in_episode",
+      "graphPredicate": "turn_in_episode",
+      "family": "Conversation graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__addresses_topic",
+      "graphPredicate": "addresses_topic",
+      "family": "Conversation graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__responds_to_turn",
+      "graphPredicate": "responds_to_turn",
+      "family": "Conversation graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__continues_topic",
+      "graphPredicate": "continues_topic",
+      "family": "Message graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__changes_topic",
+      "graphPredicate": "changes_topic",
+      "family": "Message graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    },
+    {
+      "predicate": "ai_chat__transformed_by",
+      "graphPredicate": "transformed_by",
+      "family": "Source and lineage graph",
+      "projection": "context_only_role_preserved",
+      "requiresAssertionEnvelope": true
+    }
+  ],
+  "adapterContracts": {
+    "humanNormalized": {
+      "contract": "server/contracts/records.py:NormalizedRecord",
+      "fields": {
+        "source": "source",
+        "conversation_id": "conversation_id",
+        "role": "role",
+        "participants": "participants",
+        "sender": "sender",
+        "recipients": "recipients",
+        "message_corpus": "message_corpus",
+        "content": "content",
+        "occurred_at": "occurred_at",
+        "knowledge_time": "knowledge_time",
+        "disclosure_tier": "disclosure_tier",
+        "attrs": "attrs"
+      },
+      "rules": [
+        "Preserve attrs opaquely; only use documented source coordinates actually supplied.",
+        "knowledge_time is not message send time; preserve nullable occurred_at.",
+        "Recipient roles from/to/cc/bcc/group and message_corpus are not inferred."
+      ]
+    },
+    "nativeHuman": {
+      "contract": "modules/engine/humancontext/contracts.go:Source,Manifest,Record",
+      "fields": {
+        "source_ref": "source_ref",
+        "provider_version_id": "provider_version_id",
+        "source_version_ref": "source_version_ref",
+        "registration_receipt_ref": "registration_receipt_ref",
+        "owner_person_ref": "owner_person_ref",
+        "perspective_person_ref": "perspective_person_ref",
+        "perspective": "perspective",
+        "format": "format",
+        "byte_length": "byte_length",
+        "etag": "etag",
+        "workflow_id": "workflow_id",
+        "manifest_ref": "manifest_ref",
+        "ordinal": "ordinal",
+        "status": "status",
+        "native": "native",
+        "lexemes_ref": "lexemes_ref",
+        "spans_ref": "spans_ref",
+        "records_ref": "records_ref",
+        "offsets_ref": "offsets_ref",
+        "chunks_ref": "chunks_ref",
+        "publication_ref": "publication_ref",
+        "observed_sha256": "observed_sha256"
+      },
+      "rules": [
+        "Native ordinal/locator refer to original source order, never fabricate a normalized generation.",
+        "Owner/perspective are supplied coordinates, not inferred actors."
+      ]
+    },
+    "aiChat": {
+      "contract": "server/contracts/records.py:ChatConversation,ChatMessage,ChatChunk",
+      "fields": {
+        "source": "source",
+        "conversation_id": "conversation_id",
+        "title": "title",
+        "created_at": "created_at",
+        "file_path": "file_path",
+        "message_index": "message_index",
+        "role": "role",
+        "content": "content",
+        "timestamp": "timestamp",
+        "attachments": "attachments",
+        "attrs": "attrs",
+        "chunk_index": "chunk_index",
+        "content_hash": "content_hash",
+        "message_indexes": "message_indexes",
+        "chunker_id": "chunker_id",
+        "token_count": "token_count",
+        "char_start": "char_start",
+        "char_end": "char_end"
+      },
+      "rules": [
+        "Complete conversation retained; chunks are projections, not replacements.",
+        "Preserve roles including unknown values; never coerce to user.",
+        "thinking is excluded from facts/extraction.",
+        "User, assistant, tool and system content remain permanently context.",
+        "Created works require actual artifact references; cannot mint completion receipts."
+      ]
+    },
+    "sourceEnvelope": {
+      "requiredForProjection": [
+        "source_ref",
+        "source_version_ref",
+        "locator_ref",
+        "content_unit_ref",
+        "supporting_excerpt",
+        "transformation_path",
+        "extractor",
+        "uncertainty",
+        "review_state"
+      ],
+      "optionalPassthrough": [
+        "packet_id",
+        "provider_version_id",
+        "native_locator"
+      ],
+      "rules": [
+        "Packet IDs and native locators pass through only when supplied by the actual owning contract; these names do not assert universal parser fields.",
+        "Missing required coordinates block graph projection; no fabricated defaults.",
+        "Preserve source-time, valid-time, known-time separately; no universal truth score."
+      ]
+    }
+  }
+}

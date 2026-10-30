@@ -1,0 +1,131 @@
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v3.2.4
+    user: root                              # SurrealDB image needs root to write rocksdb files
+    command:
+      - start
+      - --user=root
+      - --pass=root
+      - --bind=0.0.0.0:8000
+      - rocksdb:/data/db
+    ports:
+      - "8000:8000"
+    volumes:
+      - surrealdb-data:/data/db
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  brain:
+    build: .
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    environment:
+      - PORT=3000
+      - SURREALDB_URL=ws://surrealdb:8000
+      - SURREALDB_USERNAME=root
+      - SURREALDB_PASSWORD=root
+      - SURREALDB_NAMESPACE=brain
+      # The image runs NODE_ENV=production, so validateEnv requires the
+      # scoped pool creds. brain_caller is (re)provisioned with this
+      # password on first tenant request (migration 0005 + ensureScopedUser).
+      - SURREALDB_SCOPED_USER=brain_caller
+      - SURREALDB_SCOPED_PASS=${SURREALDB_SCOPED_PASS:-local-scoped-secret}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - BRAIN_API_KEYS=${BRAIN_API_KEYS:-[]}
+      # The image runs NODE_ENV=production, where validateEnv REQUIRES a
+      # FORGET_HMAC_KEY (the tombstone-signing secret). Ship a clearly-local
+      # default so `docker compose up` works out of the box; a real env value
+      # (CI/prod) overrides it. ≥32 chars to also clear the length warning.
+      # Mirrors the SURREALDB_SCOPED_PASS local-default pattern above.
+      - FORGET_HMAC_KEY=${FORGET_HMAC_KEY:-local-dev-forget-hmac-key-change-in-prod}
+      # Uncomment when running the split-role recipe (docker compose
+      # --profile split up): this pod serves HTTP only, brain-worker below
+      # owns the job queue + nightly crons. Leave commented for the default
+      # single-process deployment. See docs/operations.md
+      # "Splitting API and worker roles".
+      # - PROCESS_ROLE=api
+    # No published host port: a fixed host port allows exactly one
+    # container, so `docker compose up -d --scale brain=N` fails on the
+    # second one — and N replicas is the shape production runs. Traefik
+    # (prod) and other compose services reach the app over the network on
+    # 3000. For local dev, copy docker-compose.override.yml.example to
+    # docker-compose.override.yml to map a host port back.
+    expose:
+      - "3000"
+    volumes:
+      # Shared ONNX model cache (TRANSFORMERS_CACHE / HF_HOME /
+      # XDG_CACHE_HOME point here in the image). Read-mostly: the first
+      # container to warm up downloads BGE-M3 / NER / reranker weights and
+      # every replica — and every later `up` — reads them instead of
+      # fetching ~700MB again. The image creates /app/.cache owned by node
+      # (uid 1000), so a fresh named volume inherits that ownership and
+      # the non-root container can write it.
+      - brain-model-cache:/app/.cache
+    # PID-1 init (tini): reaps zombie children — the app spawns
+    # worker_threads / native processes, and without an init the Node
+    # PID-1 doesn't reap them. Also forwards signals correctly.
+    init: true
+    # The app's shutdown budget (GracefulShutdownService): 6s readiness
+    # drain, then up to 12s for in-flight jobs, then a 25s hard stop.
+    # Docker's default 10s SIGKILLs mid-drain; give it headroom past that.
+    stop_grace_period: 30s
+    # Mirror the prod ceilings so local OOMs surface here, not in deploy.
+    mem_limit: 2g
+    mem_reservation: 768m
+    cpus: 2.0
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Split-role worker pod (opt-in): started only with
+  # `docker compose --profile split up`. Same image as `brain`;
+  # PROCESS_ROLE=worker keeps the HTTP server for the healthcheck but
+  # publishes NO ports — all external traffic goes to `brain` (set
+  # PROCESS_ROLE=api there). Requires JOBS_QUEUE_MODE=enqueue (the
+  # default; api/worker roles refuse to boot in inline mode).
+  # See docs/operations.md "Splitting API and worker roles".
+  brain-worker:
+    profiles: ["split"]
+    build: .
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    environment:
+      - PROCESS_ROLE=worker
+      - PORT=3000
+      - SURREALDB_URL=ws://surrealdb:8000
+      - SURREALDB_USERNAME=root
+      - SURREALDB_PASSWORD=root
+      - SURREALDB_NAMESPACE=brain
+      - SURREALDB_SCOPED_USER=brain_caller
+      - SURREALDB_SCOPED_PASS=${SURREALDB_SCOPED_PASS:-local-scoped-secret}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - BRAIN_API_KEYS=${BRAIN_API_KEYS:-[]}
+      - FORGET_HMAC_KEY=${FORGET_HMAC_KEY:-local-dev-forget-hmac-key-change-in-prod}
+    # No `ports:` — internal healthcheck only; nothing routes here.
+    volumes:
+      - brain-model-cache:/app/.cache
+    init: true
+    stop_grace_period: 30s
+    mem_limit: 2g
+    mem_reservation: 768m
+    cpus: 2.0
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  surrealdb-data:
+  brain-model-cache:

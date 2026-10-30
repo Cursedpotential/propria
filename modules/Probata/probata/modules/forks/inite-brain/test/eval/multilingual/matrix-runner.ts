@@ -1,0 +1,220 @@
+/**
+ * Multilingual matrix runner — ties scenarios → model interface → metrics
+ * → a structured report, mirroring test/eval/runner's EvalRunner/Aggregator
+ * split. Stateless: feed the matrix and a model, get a
+ * `MultilingualMatrixReport` back (per language × direction × metric, plus
+ * an overall row and the language-attribution telemetry roll-up).
+ *
+ * All scoring is delegated to the pure functions in test/eval/metrics/;
+ * this file only shapes their inputs and lays out the grid. The model is
+ * an injected `MultilingualModel` — StubModel in CI, never a live one.
+ */
+
+import type {
+  LanguageAttributionSample,
+  MultilingualCase,
+  MultilingualMatrixReport,
+  MultilingualMetricCell,
+  MultilingualPrediction,
+  MultilingualSliceReport,
+} from '../../../src/eval/types';
+import type { MultilingualModel } from './model';
+import {
+  aggregateRecallAtK,
+  aggregateNdcgAtK,
+  extractionF1,
+  meanExtractionF1,
+  entityLinkingAccuracy,
+  fragmentationRate,
+  temporalExactDayAccuracy,
+  labelClassificationMetrics,
+  answerLanguageCorrectness,
+  expectedCalibrationError,
+  abstentionSplit,
+  aggregateLanguageAttribution,
+} from '../metrics';
+import type {
+  RetrievalQuery,
+  LabelRecord,
+  TemporalRecord,
+  CalibrationRecord,
+  AbstentionRecord,
+  AnswerLangRecord,
+} from '../metrics';
+
+interface Scored {
+  c: MultilingualCase;
+  p: MultilingualPrediction;
+}
+
+function cell(
+  metric: string,
+  value: number | null,
+  n: number,
+  threshold?: number,
+): MultilingualMetricCell {
+  return { metric, value, n, ...(threshold !== undefined ? { threshold } : {}) };
+}
+
+/** Compute the full ordered metric column set over a subset of scored cases. */
+function computeCells(scored: Scored[]): MultilingualMetricCell[] {
+  // ── retrieval ──
+  const retrieval: RetrievalQuery[] = [];
+  for (const { c, p } of scored) {
+    if (c.gold.retrieval && p.retrieval) {
+      retrieval.push({
+        ranked: p.retrieval.rankedRefs,
+        goldRef: c.gold.retrieval.goldRef,
+        direction: c.direction,
+      });
+    }
+  }
+  const r1 = aggregateRecallAtK(retrieval, 1);
+  const r3 = aggregateRecallAtK(retrieval, 3);
+  const nd = aggregateNdcgAtK(retrieval, 10);
+
+  // ── extraction ──
+  const extractionScores = scored
+    .filter((s) => s.c.gold.extraction && s.p.extraction)
+    .map((s) => extractionF1(s.p.extraction!.facts, s.c.gold.extraction!.goldFacts));
+  const extractionAgg = meanExtractionF1(extractionScores);
+
+  // ── entity linking + fragmentation ──
+  const linkPredicted: Array<string | null> = [];
+  const linkGold: string[] = [];
+  const fragRecords: Array<{ goldEntity: string; nodeId: string }> = [];
+  let linkingCases = 0;
+  for (const { c, p } of scored) {
+    if (!c.gold.linking || !p.linking) continue;
+    linkingCases++;
+    const gold = c.gold.linking.goldEntity;
+    c.gold.linking.surfaces.forEach((_, i) => {
+      linkPredicted.push(p.linking!.linkedRefs[i] ?? null);
+      linkGold.push(gold);
+      fragRecords.push({ goldEntity: gold, nodeId: p.linking!.nodeIds[i] ?? `missing_${i}` });
+    });
+  }
+  const linkAccuracy = entityLinkingAccuracy(linkPredicted, linkGold);
+  const frag = fragmentationRate(fragRecords);
+
+  // ── temporal ──
+  const temporalRecords: TemporalRecord[] = [];
+  for (const { c, p } of scored) {
+    if (c.gold.temporal && p.temporal) {
+      temporalRecords.push({
+        predictedDate: p.temporal.predictedDate,
+        goldDate: c.gold.temporal.goldDate,
+        locale: c.gold.temporal.lang,
+      });
+    }
+  }
+  const temporalAcc = temporalExactDayAccuracy(temporalRecords);
+
+  // ── conflict / lane labels ──
+  const conflictRecords: LabelRecord[] = [];
+  const laneRecords: LabelRecord[] = [];
+  for (const { c, p } of scored) {
+    if (c.gold.conflict && p.conflict) {
+      conflictRecords.push({ predicted: p.conflict.label, gold: c.gold.conflict.goldLabel });
+    }
+    if (c.gold.lane && p.lane) {
+      laneRecords.push({ predicted: p.lane.label, gold: c.gold.lane.goldLabel });
+    }
+  }
+  const conflictF1 = labelClassificationMetrics(conflictRecords);
+  const laneF1 = labelClassificationMetrics(laneRecords);
+
+  // ── answer language ──
+  const answerRecords: AnswerLangRecord[] = [];
+  for (const { c, p } of scored) {
+    if (c.gold.answerLang && p.answer) {
+      answerRecords.push({ detected: p.answer.langDetected, intended: c.gold.answerLang.intended });
+    }
+  }
+  const answerLang = answerLanguageCorrectness(answerRecords);
+
+  // ── abstention calibration + split ──
+  const calibration: CalibrationRecord[] = [];
+  const abstention: AbstentionRecord[] = [];
+  for (const { c, p } of scored) {
+    if (c.gold.abstention && p.abstention) {
+      calibration.push({
+        confidence: p.abstention.confidence,
+        correct: c.gold.abstention.shouldAnswer,
+      });
+      abstention.push({
+        shouldAnswer: c.gold.abstention.shouldAnswer,
+        abstained: p.abstention.abstained,
+      });
+    }
+  }
+  const ece = expectedCalibrationError(calibration);
+  const split = abstentionSplit(abstention);
+
+  return [
+    cell('recall@1', r1.overall, r1.n, 0.8),
+    cell('recall@3', r3.overall, r3.n),
+    cell('ndcg@10', nd.overall, nd.n),
+    cell(
+      'extraction-f1',
+      extractionAgg ? extractionAgg.microF1 : null,
+      extractionScores.length,
+      0.7,
+    ),
+    cell('entity-linking-accuracy', linkAccuracy, linkGold.length, 0.8),
+    // fragmentation / ece / over-reject / hallucination are "lower is
+    // better" — no threshold (the gate comparator is value ≥ threshold,
+    // which inverts wrong for "want zero"; same convention as the
+    // aggregator's diagnostic counts).
+    cell('fragmentation-rate', frag.fragmentationRate, linkingCases),
+    cell('temporal-exact-day', temporalAcc, temporalRecords.length, 0.8),
+    cell('conflict-label-f1', conflictF1 ? conflictF1.macroF1 : null, conflictRecords.length),
+    cell('lane-label-f1', laneF1 ? laneF1.macroF1 : null, laneRecords.length),
+    cell('answer-language-correctness', answerLang, answerRecords.length, 0.9),
+    cell('abstention-ece', ece, calibration.length),
+    cell('over-reject-rate', split.overRejectRate, split.answerable),
+    cell('hallucination-rate', split.hallucinationRate, split.falsePremise),
+  ];
+}
+
+export class MultilingualMatrixRunner {
+  /**
+   * Score the whole matrix with one model and lay out the report grid.
+   * `language` on each slice is the STORED-fact language (storeLang) — the
+   * axis the multilingual program cares about (can we hold and surface a
+   * fact written in this script?); `direction` splits mono vs cross.
+   */
+  run(cases: MultilingualCase[], model: MultilingualModel): MultilingualMatrixReport {
+    const scored: Scored[] = cases.map((c) => ({ c, p: model.predict(c) }));
+
+    const byKey = new Map<string, Scored[]>();
+    for (const s of scored) {
+      const key = `${s.c.storeLang}\u0000${s.c.direction}`;
+      byKey.set(key, [...(byKey.get(key) ?? []), s]);
+    }
+
+    const slices: MultilingualSliceReport[] = [...byKey.entries()]
+      .map(([key, group]) => {
+        const [language, direction] = key.split('\u0000');
+        return {
+          language: language ?? 'und',
+          direction: direction ?? 'all',
+          cases: group.length,
+          metrics: computeCells(group),
+        };
+      })
+      .sort(
+        (a, b) => a.language.localeCompare(b.language) || a.direction.localeCompare(b.direction),
+      );
+
+    const telemetry: LanguageAttributionSample[] = scored.flatMap((s) => s.p.telemetry ?? []);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      modelKind: model.kind,
+      slices,
+      overall: computeCells(scored),
+      telemetry: aggregateLanguageAttribution(telemetry),
+    };
+  }
+}
