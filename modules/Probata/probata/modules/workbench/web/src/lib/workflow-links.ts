@@ -16,7 +16,7 @@ export function canonicalWorkflowHref(pathname: string, search = "", hash = ""):
     target = params.has("preview_handle") || params.has("operation_status") || params.has("operation_source") || params.has("batch")
       ? "/activity" : "/sources";
   } else if (pathname === "/") {
-    target = params.has("resource") || params.has("attempt") || params.has("preview_handle") ? "/read" : "/sources";
+    target = params.has("resource") || params.has("attempt") || params.has("preview_handle") ? "/read" : "/workspace";
   }
   const query = params.toString();
   return `${target}${query ? `?${query}` : ""}${hash ? `#${hash.replace(/^#/, "")}` : ""}`;

@@ -1,0 +1,51 @@
+{
+  "retained_previous_revision": "bcbfc676f32168aa16ee9f25231231d31d70b69c",
+  "files": [
+    {
+      "sha256": "c6c97c61c5e2689abb4702bed94deff1a909d961477edb91738a4966ec955698",
+      "path": "web/src/pages/chunk/parsed-result/add-knowledge/components/knowledge-chunk/hooks.ts",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/chunk/parsed-result/add-knowledge/components/knowledge-chunk/hooks.ts"
+    },
+    {
+      "sha256": "b8dd96195bf2d37f2d92febede786178cece7c223d0ca4e23b60a5b57b2605b0",
+      "path": "web/src/pages/chunk/parsed-result/add-knowledge/components/knowledge-chunk/components/chunk-card/index.tsx",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/chunk/parsed-result/add-knowledge/components/knowledge-chunk/components/chunk-card/index.tsx"
+    },
+    {
+      "sha256": "73107d6ff5990d1d2fe272b8a385abb3b29df5d844379a29f5cbbde3bcb130aa",
+      "path": "web/src/pages/dataset/testing/testing-form.tsx",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/dataset/testing/testing-form.tsx"
+    },
+    {
+      "sha256": "ece40392870112f848c68b7b845daafff9964432f98a3084298d4a9f05593197",
+      "path": "web/src/pages/dataset/compilation/constants.ts",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/dataset/compilation/constants.ts"
+    },
+    {
+      "sha256": "7bd82342ef8ef1db22745d5e7c6b453870fc6df2fa59c09ba0af0333e537e02c",
+      "path": "web/src/pages/dataset/sidebar/index.tsx",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/dataset/sidebar/index.tsx"
+    },
+    {
+      "sha256": "1e7fc268a43cd01eba958a10b3d32a756cf07eba9d151f8fc2a3ddb7f2a92429",
+      "path": "web/src/pages/dataset/dataset/index.tsx",
+      "url": "https://github.com/infiniflow/ragflow/blob/94369fc289e61be2f7e43bd0c65862269207d9c4/web/src/pages/dataset/dataset/index.tsx"
+    }
+  ],
+  "adaptations": [
+    "chunks.tsx adapts selected-card, full/collapsed text, content/source click, keyword chips and edit/enable controls from knowledge-chunk hooks/card.",
+    "page.tsx and documents.tsx adapt dataset navigation and file-management composition to native dataset APIs.",
+    "analysis.tsx adapts independent retrieval testing and artifact view composition; no donor backend or runtime imported."
+  ],
+  "byline": "Codex / GPT-6 / 2026-10-30",
+  "upstream": "https://github.com/infiniflow/ragflow",
+  "license": "Apache-2.0",
+  "revision": "94369fc289e61be2f7e43bd0c65862269207d9c4",
+  "modifications": [
+    "React 19 and native TanStack Query/Router; no RAGFlow tenancy or legacy HTTP response adapter.",
+    "Literal escaped text; no donor innerHTML rendering.",
+    "Exact source/generation pins and native dataset revision guards; no permanent deletion or old-generation replacement.",
+    "Unavailable capabilities remain explicit; empty registry has no historical catalog fallback."
+  ],
+  "license_file": "LICENSE.ragflow"
+}

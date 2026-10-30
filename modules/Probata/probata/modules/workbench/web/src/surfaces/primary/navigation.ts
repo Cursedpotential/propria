@@ -4,10 +4,14 @@
 // Byline: Claude Code · Opus 5.5 · 2026-10-01 (Case: people and identifiers over registry, step 6)
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02 (Conversations: Extract and Send to Surreal on the desktop)
 // Byline: Codex · GPT-6 · 2026-10-06 — the ratified Sources → Activity → Read workflow.
-import { Activity, BookOpen, FolderTree, Users } from "lucide-react";
+import { Activity, BookOpen, FolderTree, Home, Users } from "lucide-react";
 import type { WorkbenchNavigationItem } from "@/platform-ui/navigation";
 
 export const primaryNavigationItems = [
+  { title: "Workspace", pageTitle: "Unit Workspace", href: "/workspace", icon: Home, surface: "primary" },
+  {
+    title: "Datasets", pageTitle: "Datasets", href: "/datasets", icon: BookOpen, surface: "primary",
+  },
   {
     title: "Sources",
     pageTitle: "Sources",
