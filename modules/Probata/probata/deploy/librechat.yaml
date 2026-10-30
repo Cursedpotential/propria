@@ -6,8 +6,8 @@
 # in the platform spine → Weaviate, ADR-0040); a second RAG lane would violate
 # single-writer.
 #
-# Model backend = Portkey gateway (ovh-app :8787) via the chat.json failover
-# lane, sent per-request as the x-portkey-config header (see
+# Model backend = Coolify-managed LiteLLM gateway (ovh-app :4110) on the tailnet
+# with OSS routes. Legacy Portkey materialization is disabled (see
 # deploy/docker/gateway/portkey/README.md). The header value is the MATERIALIZED
 # config (secrets substituted, `_comment` dropped, one line) held in the
 # PORTKEY_CHAT_CONFIG Coolify env — LibreChat interpolates ${PORTKEY_CHAT_CONFIG}
@@ -87,7 +87,7 @@ services:
       PORTKEY_BASE_URL: ${PORTKEY_BASE_URL:-http://100.72.169.40:8787/v1}
       PORTKEY_API_KEY: ${PORTKEY_API_KEY:-portkey}
       # --- Portkey chat lane (materialized chat.json, single line) ---
-      PORTKEY_CHAT_CONFIG: ${PORTKEY_CHAT_CONFIG:?set the materialized Portkey chat lane}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set the LiteLLM proxy master key}
       # --- ContextForge MCP client token (Bearer for the virtual servers) ---
       CONTEXTFORGE_MCP_TOKEN: ${CONTEXTFORGE_MCP_TOKEN:?set the ContextForge MCP client token}
       # --- minimal profile ---
