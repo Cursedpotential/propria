@@ -1,5 +1,27 @@
 # Brain, Processing MCP and retired agent-code checkpoint
 
+CRITICAL FINAL AVAILABILITY: ovh-app/100.72.169.40 became unresponsive to
+Workbench HTTPS and targeted SSH commands during final verification. Brain native
+reads stalled, with worker poll loops active and a cron deadline missed by18.9s.
+Root requested STOP of existing Brain/tool-runtime app e1mshujml6bv8ldtoe8n7je0
+through Coolify; request pending, NOT confirmed stopped. No host reboot/restart or
+manual container lifecycle initiated. Do not launch further deployments until
+availability returns. Brain API-only launcher fix is being prepared/pushed;
+background queued jobs must be deferred, not claimed processed. UI restoration
+b965602 deployment wz30vd18c18vp45nvkowqprp is queued/in-progress; actual browser
+acceptance blocked by host reachability. Do not claim approved UI restored yet.
+
+Prepared API-only fix pushed: 4fb333e487526ae86c06d8dba994f9b94698e59e,
+codex/brain-runtime-20261030. One launcher file forces PROCESS_ROLE=api,
+WORKER_LOOP_ENABLED=0, JOB_WORKER_POOL_SIZE=0, JOBS_QUEUE_MODE=enqueue.
+NOT DEPLOYED. Use only after recovering host availability and coordinating the
+existing stopped/running application state. Native reads still require acceptance.
+
+LATEST VIEWER CORRECTION: The additional application the owner remembers is for
+CHUNK VIEWING ONLY, not chunk creation. Recover its name later. References below
+to unresolved vector/chunk management must not be interpreted as a chunking-engine
+choice or permission to replace Chonkie.
+
 ## Latest owner correction - overrides earlier runner/atomic integration notes
 
 DEFERRED DATASET UX REQUIREMENT: Owner cannot start with a blank dataset name
@@ -9,6 +31,20 @@ unit, then create a dataset FROM THAT SELECTION. Name/metadata follow selection.
 Owner explicitly requested a note for later, not implementation in this low-usage
 checkpoint. Preserve source versions and canonical unit membership; no upload-first
 or manual name-first dataset workflow as the primary entry point.
+
+RECOVERED DONOR DECISION: Owner's 'dremo' refers to Dremio. Engram
+conv_1NThjqJ8u8oYTRn1Dok2F sequences27-28 records owner retaining its Spaces,
+folders and virtual datasets for navigable atomic-unit collections/classification.
+Borrow those source browsing/composition capabilities into Propria; RAGFlow's
+name-first dataset form must not replace this choice. This is a documented design
+decision, NOT verified live integration. Old PostgreSQL-canonical wording in that
+historical note is superseded by the current hosted SurrealDB direction.
+
+Owner further clarified: Dremio composition yields the datasets; integrated
+RAGFlow manages/views those datasets INCLUDING chunks. A different previously
+discussed vector/chunk-management application still needs its identity recovered.
+Chonkie is the known chunking ENGINE, not proof of that separate management app.
+Do not guess or substitute a new donor. This lookup is deferred until usage renews.
 
 Brain acceptance limitation: health/readiness pass, but native lexical POST search
 timed out for both unauthenticated and authenticated calls. Do not claim chat/native
