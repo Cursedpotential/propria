@@ -3,9 +3,13 @@
  * Effects: updates the active section only; source operations use existing routes.
  */
 import { useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Activity, Box, Braces, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AppLink } from "@/lib/router-compat";
+import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { queryClient } from "@/lib/query-client";
+import { WorkspaceChunkReader } from "./chunk-reader";
+import { WorkspaceSourcePicker } from "./source-picker";
 import "./workspace.css";
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -22,13 +26,25 @@ const sections: { id: string; title: string; icon: LucideIcon; empty: string; de
 
 /** Present the screenshot-directed shell with working section expand/return navigation. */
 export default function UnitWorkspacePage() {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  return <QueryClientProvider client={queryClient}><SelectedUnitWorkspace /></QueryClientProvider>;
+}
+
+/** Keep the native selected package in the URL while expanding the retained chunk reader.
+ * Inputs: router query. Output: existing workspace with source-bound chunk reads.
+ * Effects: section state only; child readers own their abortable requests.
+ */
+function SelectedUnitWorkspace() {
+  const params = useBrowserSearchParams();
+  const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
+  const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle, section: handle ? "chunks" : null }));
+  const expanded = layout.handle === handle ? layout.section : handle ? "chunks" : null;
+  const setExpanded = (section: string | null) => setLayout({ handle, section });
   const active = sections.find((section) => section.id === expanded);
   return (
     <div className="pw-shell">
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
-        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">No source selected</span></div>
+        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{handle || "No source selected"}</span></div>
         <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
@@ -44,14 +60,14 @@ export default function UnitWorkspacePage() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
-        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Case unit</span><strong>No source selected</strong></div><div><span>Unit ID</span><strong>—</strong></div><div><span>Version</span><strong>—</strong></div></div></div>
+        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("source_version") || "Read from source"}</strong></div></div></div>
         {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
           {sections.map((section) => {
             const Icon = section.icon;
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
               <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <AppLink href="/sources" className="pw-button pw-primary"><FolderOpen size={16} /> Browse sources</AppLink>}</div>
+              {section.id === "chunks" ? handle ? <WorkspaceChunkReader key={handle} handle={handle} /> : <WorkspaceSourcePicker /> : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <AppLink href="/sources" className="pw-button pw-primary"><FolderOpen size={16} /> Browse sources</AppLink>}</div>}
             </section>;
           })}
         </div>

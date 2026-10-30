@@ -22,7 +22,7 @@ export default function ReadPage(): ReactElement {
   const { mode } = useFixedCase();
   const packageHandle = params.get("package")?.trim();
   if (packageHandle) return isHumanPreviewHandle(packageHandle)
-    ? <ContextPackageWorkspace key={packageHandle} handle={packageHandle} original={<HumanContextPreview handle={packageHandle} mode={mode} />} />
+    ? <ContextPackageWorkspace key={packageHandle} handle={packageHandle} headerActions={<AppLink className="inline-block text-sm underline" href={`/workspace?${new URLSearchParams({ package: packageHandle, mode })}`}>Open chunks in Unit Workspace</AppLink>} original={<HumanContextPreview handle={packageHandle} mode={mode} />} />
     : <p role="alert" className="p-4">Whole-package inspection currently supports native human sources. Reopen this source from Sources to use its existing reader.</p>;
   const rawSource = params.get("raw_message_source");
   if (rawSource) {
