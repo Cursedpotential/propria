@@ -49,7 +49,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         for domain in domains.DOMAINS:
             r=await self.rpc('/'+domain+'/mcp','tools/list')
             self.assertEqual(r.status_code,200)
-            self.assertEqual(len(r.json()['result']['tools']),7 if domain in {'court','docstore','search'} else 5)
+            self.assertEqual(len(r.json()['result']['tools']),7 if domains.DOMAINS[domain].get('tool_exposure')=='full-native' else 5)
         root=await self.rpc('/mcp','tools/list')
         self.assertEqual(len(root.json()['result']['tools']),6)
     async def test_discovery_is_bounded_and_schemas_are_on_demand(self):
