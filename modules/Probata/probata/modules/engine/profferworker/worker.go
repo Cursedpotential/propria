@@ -38,6 +38,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/superindex"
+ "github.com/Cursedpotential/probata/engine/datasets"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -253,6 +254,7 @@ func RegisterAll(registrar interface {
 	// The removal of same-device duplicates committed before the match-up rule.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	registrar.RegisterWorkflowWithOptions(dedupe.MessageDedupeWorkflow, workflow.RegisterOptions{Name: dedupe.WorkflowName})
+	registrar.RegisterWorkflowWithOptions(datasets.Workflow, workflow.RegisterOptions{Name: datasets.WorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.CycleWorkflow, workflow.RegisterOptions{Name: superindex.WorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
