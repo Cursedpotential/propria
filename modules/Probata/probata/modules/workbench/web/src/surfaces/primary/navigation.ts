@@ -10,6 +10,9 @@ import type { WorkbenchNavigationItem } from "@/platform-ui/navigation";
 export const primaryNavigationItems = [
   { title: "Workspace", pageTitle: "Unit Workspace", href: "/workspace", icon: Home, surface: "primary" },
   {
+    title: "Datasets", pageTitle: "Datasets", href: "/datasets", icon: BookOpen, surface: "primary",
+  },
+  {
     title: "Sources",
     pageTitle: "Sources",
     href: "/sources",

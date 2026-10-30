@@ -45,7 +45,7 @@ function SelectedUnitWorkspace() {
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
         <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-top-actions"><AppLink href="/datasets" className="pw-button">Datasets</AppLink><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>

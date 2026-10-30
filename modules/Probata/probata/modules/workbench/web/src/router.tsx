@@ -100,6 +100,7 @@ const desktopTree = desktopRoute.addChildren([
   applicationRoute("schemas", () => import("@/app/schemas/page")),
   // Sources replaces Intake as the front door (ratified 2026-09-22). /intake
   // stays reachable as a deep link while Activity and Read land.
+  applicationRoute("datasets", () => import("@/app/datasets/page")),
   applicationRoute("sources", () => import("@/app/sources/page")),
   applicationRoute("surreal", () => import("@/app/surreal/page")),
   applicationRoute("tools", () => import("@/app/tools/page")),

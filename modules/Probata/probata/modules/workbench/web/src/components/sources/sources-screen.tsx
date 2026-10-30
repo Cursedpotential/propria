@@ -1,3 +1,4 @@
+import { DatasetSourceEntry } from "@/components/sources/dataset-source-entry";
 // Byline: Claude Code · Opus 5 · 2026-09-22
 // Byline: Codex · GPT-6 · 2026-10-06 (durable selection, upload, partial retries and Activity links).
 // Sources — the front door that replaces the Intake page.
@@ -779,6 +780,7 @@ function SourcesScreenMode() {
         )}
       </div>
 
+      {selectedObject && !selectedFolder && !localSource && checkedRefs.size === 0 && !showContentSearch && <DatasetSourceEntry key={JSON.stringify([activeRootId, selectedObject.source_ref, selectedObject.etag, selectedObject.byte_length])} source={selectedObject} rootId={activeRootId} expectedVersion={inspectionQuery.data?.source_ref === selectedObject.source_ref ? inspectionQuery.data.provider_version_id : restored?.selectedRef === selectedRef ? restored.providerVersion : null} />}
       <PanelGroup direction="horizontal" className="min-h-0 flex-1" autoSaveId="sources-layout">
         <Panel defaultSize={22} minSize={14}>
           <SourceTree
