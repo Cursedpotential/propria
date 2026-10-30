@@ -177,6 +177,7 @@ async def publish_batch(request: Request) -> dict:
         async with graph_session(trusted["subject"]) as (store, _, binding):
             source = await _bound_source(store, binding, batch.selection)
             async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
+                await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
                 old = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(binding.actor, batch.selection)}))[0]
                 if old and any(record.ordinal > json.loads(old["payload_json"])["record_count"] for record in records):
                     raise ValueError("Completed SBV generation cannot acquire new records")
@@ -240,6 +241,8 @@ async def scan_generation(store, fs, binding, selection: Selection, *, artifacts
                     await _artifact(fs, binding, selection, value, raw, kind="raw_record", ordinal=0,
                                     byte_count=None, sha256=raw.get("ContentHash", ""))
                 for attachment in value["Attachments"] or []:
+                    if attachment.get("SourceAssociation") != selection.version_id or attachment.get("ParentSourcePos") != value["SourcePos"]:
+                        raise ValueError("SBV decoded attachment parent/source association differs")
                     await _artifact(fs, binding, selection, value, attachment["Locator"], kind="attachment",
                         ordinal=attachment["AttachmentOrdinal"], byte_count=attachment["ByteCount"], sha256=attachment["DigestSHA256"])
             _heartbeat(count)
