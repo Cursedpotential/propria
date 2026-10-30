@@ -41,6 +41,10 @@ x-superindex-env: &superindex-env
   # Private SurrealFS workspaces share the existing API/worker host and lock volume.
   # The Workbench BFF authenticates the subject; this service requires its own token.
   PROPRIA_WORKSPACE_ENDPOINT: ws://100.91.190.107:8473/rpc
+  PROPRIA_CONTEXT_SURREAL_URL: ws://100.91.190.107:8473/rpc
+  PROPRIA_CONTEXT_SURREAL_DATABASE: workspaces
+  PROPRIA_CONTEXT_SURREAL_USER: propria_workspace
+  PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
   PROPRIA_WORKSPACE_NAMESPACE: intake
   PROPRIA_WORKSPACE_DATABASE: workspaces
   PROPRIA_WORKSPACE_USERNAME: propria_workspace
