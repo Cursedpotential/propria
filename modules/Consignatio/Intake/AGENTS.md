@@ -2,11 +2,11 @@
 
 ## Current owner direction - 2026-10-28: fresh integrated rebuild
 
-Recreate the context database, Intake, processing, UI and tools as a fresh integrated Propria implementation. This supersedes older repair-only and Weaviate-first instructions below. Reuse useful existing code and stopped workers work, not obsolete architecture. PostgreSQL retains canonical controls and accepted metadata; DuckDB handles transformation; SurrealDB uses intake/analysis namespaces for normalized context, graph, vectors and agent memory. Preserve originals, source occurrences and versions, provenance, and created work. Actual Synapse, INITE Brain, Taro, RAGFlow and SurrealFS integrations remain required. Use existing infrastructure, one current working copy and one backup; no placeholders or automatic evidence promotion. The context package is an implementation increment, not proof of deployed migration or completed donor integration.
+Recreate the context database, Intake, processing, UI and tools as a fresh integrated Propria implementation. This supersedes older repair-only and Weaviate-first instructions below. Reuse useful existing code and stopped workers work, not obsolete architecture. Store roles (owner, 2026-10-30; newer than the rest of this paragraph): PostgreSQL is used only for process and metadata journaling; actual and normalized data goes into SurrealDB (intake/analysis namespaces for normalized context, graph, vectors and agent memory); DuckDB is a separate server; Weaviate is being retired; Neo4j is sidelined. Preserve originals, source occurrences and versions, provenance, and created work. Actual Synapse, INITE Brain, Taro, RAGFlow and SurrealFS integrations remain required. Use existing infrastructure, one current working copy and one backup; no placeholders or automatic evidence promotion. The context package is an implementation increment, not proof of deployed migration or completed donor integration.
 
 <!-- Updated by: Codex | Date: 2026-09-12 | Rev: 1 | Platform: Codex / win32 | Changes: record three-system boundary | Context: explicit owner clarification -->
 
-**Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using Weaviate for advanced search and SurrealDB for relationships, with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
+**Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using SurrealDB for normalized data and relationships (Weaviate is being retired, owner 2026-10-30), with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
 
 See [CCC / Intake / Docstore boundaries](../../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
@@ -27,8 +27,9 @@ the organizing index. Deduplication never grants deletion authority.
 - Never directly connect the renderer to privileged database credentials.
 - Source, machine proposal and human annotation remain separate. Review status
   is not legal acceptance or authorization to move/delete source files.
-- CocoIndex remains the pipeline; Weaviate serves advanced vector search;
-  SurrealDB serves the graph; Lance and Parquet are distinct lake outputs to B2.
+- CocoIndex remains the pipeline; SurrealDB serves normalized data, graph and
+  vectors (Weaviate is being retired, owner 2026-10-30); Lance and Parquet are
+  distinct lake outputs to B2.
 - Xplorer is the immediate native file-manager implementation under
   `xplorer-copilot-buildkit/xplorer-copilot/`. Build and verify that desktop;
   the imported metadata review UI is phase two, not its replacement.
