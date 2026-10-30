@@ -16,12 +16,12 @@ import type { ReactNode } from "react";
 import { NumberIdentity } from "@/components/identity/number-status";
 import { AttachmentPreview } from "@/components/sbv/attachment-preview";
 import { BUBBLE_TEXT_LIMIT, CollapsibleText } from "@/components/sbv/collapsible-text";
-import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
+import type { MessageDisplayRow } from "@/hooks/use-preview-messages";
 import type { MatterMode } from "@/lib/shared/types";
 import { cn } from "@/lib/utils";
 
 interface MessageBubbleProps {
-  row: PreviewMessageRow;
+  row: MessageDisplayRow;
   previewHandle: string;
   mode: MatterMode;
   /** True when this preview has more than two distinct participants overall. */
@@ -49,7 +49,7 @@ export function MessageBubbleContent({ direction, body, senderLabel, highlighted
   const isSent = direction === "out";
   return (
     <div className={cn("flex", isSent ? "justify-end" : "justify-start")} data-testid="message-bubble" data-direction={direction} data-message-id={messageId}>
-      <div className={wide ? "w-[90%]" : "max-w-[70%]"}>
+      <div className={wide ? "w-[90%]" : "max-w-[90%] sm:max-w-[70%]"}>
         {senderLabel && (
           <div className="mb-1 ml-2 break-words text-[11px] text-muted-foreground">{senderLabel}</div>
         )}

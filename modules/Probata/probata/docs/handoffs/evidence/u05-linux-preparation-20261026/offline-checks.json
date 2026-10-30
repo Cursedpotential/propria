@@ -1,0 +1,16 @@
+{
+  "scope": "local preparation helpers and archive only; no Docker or application execution",
+  "command": [
+    "C:\\Users\\matts\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "-B",
+    ".local\\u05-linux-preparation\\test_preparation.py"
+  ],
+  "exit_code": 0,
+  "tests": 9,
+  "raw_output_base64": "dGVzdF9jbGVhbl9jb25maWd1cmF0aW9uIChfX21haW5fXy5QcmVwYXJhdGlvbkNoZWNrcy50ZXN0X2NsZWFuX2NvbmZpZ3VyYXRpb24pIC4uLiBvaw0KdGVzdF9kaXNhcHBlYXJpbmdfZmlsZV9pc19ub3RfYV9tb25pdG9yX2NyYXNoIChfX21haW5fXy5QcmVwYXJhdGlvbkNoZWNrcy50ZXN0X2Rpc2FwcGVhcmluZ19maWxlX2lzX25vdF9hX21vbml0b3JfY3Jhc2gpIC4uLiBvaw0KdGVzdF9vdGhlcl9pbnZlbnRvcnlfZXJyb3JzX2ZhaWxfY2xvc2VkIChfX21haW5fXy5QcmVwYXJhdGlvbkNoZWNrcy50ZXN0X290aGVyX2ludmVudG9yeV9lcnJvcnNfZmFpbF9jbG9zZWQpIC4uLiBvaw0KdGVzdF9yYXdfZ2l0X2FyY2hpdmVfbWVtYmVyc19ieXRlc19hbmRfbW9kZXMgKF9fbWFpbl9fLlByZXBhcmF0aW9uQ2hlY2tzLnRlc3RfcmF3X2dpdF9hcmNoaXZlX21lbWJlcnNfYnl0ZXNfYW5kX21vZGVzKSAuLi4gb2sNCnRlc3RfcmVzb3VyY2VfYm91bmRhcmllcyAoX19tYWluX18uUHJlcGFyYXRpb25DaGVja3MudGVzdF9yZXNvdXJjZV9ib3VuZGFyaWVzKSAuLi4gb2sNCnRlc3Rfc3RvcF9yZWNlaXB0X2ZhaWx1cmVfZG9lc19ub3RfYmxvY2tfc3RvcF9wYXRoIChfX21haW5fXy5QcmVwYXJhdGlvbkNoZWNrcy50ZXN0X3N0b3BfcmVjZWlwdF9mYWlsdXJlX2RvZXNfbm90X2Jsb2NrX3N0b3BfcGF0aCkgLi4uIG9rDQp0ZXN0X3VuZXhwZWN0ZWRfaW1hZ2Vfdm9sdW1lX3JlZnVzZWQgKF9fbWFpbl9fLlByZXBhcmF0aW9uQ2hlY2tzLnRlc3RfdW5leHBlY3RlZF9pbWFnZV92b2x1bWVfcmVmdXNlZCkgLi4uIG9rDQp0ZXN0X3Vuc2FmZV9jb25maWdfdmFyaWFudHNfcmVmdXNlZCAoX19tYWluX18uUHJlcGFyYXRpb25DaGVja3MudGVzdF91bnNhZmVfY29uZmlnX3ZhcmlhbnRzX3JlZnVzZWQpIC4uLiBvaw0KdGVzdF93cm9uZ19zdG9wX2lkZW50aXR5X3JlZnVzZWQgKF9fbWFpbl9fLlByZXBhcmF0aW9uQ2hlY2tzLnRlc3Rfd3Jvbmdfc3RvcF9pZGVudGl0eV9yZWZ1c2VkKSAuLi4gb2sNCg0KLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQ0KUmFuIDkgdGVzdHMgaW4gMC4xNjZzDQoNCk9LDQo=",
+  "raw_output_sha256": "592020b2c7a620ce7c58b906807e737bd9101772968e4a6baf0c645914ffa6a5",
+  "display_log_sha256": "f0be6f8a49500679740334d1ffac66432bdbfe8a2e96ad27f5529b97e2b5890b",
+  "syntax": "all final prepared Python helpers compiled without execution",
+  "python": "3.13.15 (tags/v3.13.15:4061bc4, Aug  5 2026, 13:05:39) [MSC v.1944 64 bit (AMD64)]",
+  "prior_checks": "Initial eight-check passing receipt and provisional seal preserved outside the final sealed input directory; added full-disk stop-log guard before final delivery."
+}

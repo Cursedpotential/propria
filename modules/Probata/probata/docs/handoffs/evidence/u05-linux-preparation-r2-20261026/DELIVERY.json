@@ -1,0 +1,17 @@
+{
+  "status": "LOCAL INERT R2 CORRECTION ONLY; execution remains held",
+  "product_source": "834584cbc1b91f75ef66079b03442fef394affcb",
+  "original_review_commit": "019d9100a43816905db39c7fd6599c3632728d35",
+  "original_seal_sha256": "7e7344bb3dfce2b9bb645a50c1c33e8fed5f87742053482181c874347016ce9e",
+  "original_preserved_files": 16,
+  "plan_seal_sha256": "1bc9707898902c7893901549bdd601d9cce7fff07f39cb42cf0d3ecaade2f47c",
+  "source_archive_sha256": "8d486848b292eb0ebf8e021b7503e8e9aad7380529a43516f7949f548052d88b",
+  "supervisor_sha256": "fff0ede0ffe1e6cbbd42dcc9a52f5ba7ff5c60f98fb18e3780f621b16b3d0f00",
+  "preview_sha256": "542b5336c5dcdde343228c122f4dd108f08758545a055932977a5a313f1e3741",
+  "sealed_transfer_set": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\.local\\u05-linux-preparation-r2",
+  "archive_committed": false,
+  "archive_repacked": false,
+  "offline_helper_tests": 16,
+  "execution": "none",
+  "mirror_is_not_transfer_set": "Review mirror adds DELIVERY.json and omits source.tar. Exact transfer set is the sealed local preparation-r2 directory."
+}
