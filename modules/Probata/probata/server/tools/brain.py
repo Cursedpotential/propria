@@ -3,6 +3,7 @@
 Transport is fixed to the existing loopback process. Native request/response
 contracts and attribution remain intact; no caller may select a URL or key.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,9 +17,26 @@ from server.tools.registry import register
 _BASE = "http://127.0.0.1:8091"
 _METADATA = {"_operation_id", "_execution_mode", "_input_sha256"}
 _SEARCH_FIELDS = {
-    "query", "limit", "entityTypes", "predicates", "entityIds", "asOf", "knownAt", "atInstant", "userId",
-    "minConfidence", "includeContested", "includeRetracted", "includeStale", "searchMode", "confidenceFloor",
-    "requireProvenance", "tokenBudget", "outputShape", "queryLang", "disableLangFilter",
+    "query",
+    "limit",
+    "entityTypes",
+    "predicates",
+    "entityIds",
+    "asOf",
+    "knownAt",
+    "atInstant",
+    "userId",
+    "minConfidence",
+    "includeContested",
+    "includeRetracted",
+    "includeStale",
+    "searchMode",
+    "confidenceFloor",
+    "requireProvenance",
+    "tokenBudget",
+    "outputShape",
+    "queryLang",
+    "disableLangFilter",
 }
 _MENTION_FIELDS = {"text", "contextRef", "knownEntities", "userId", "emittedAt", "timezone"}
 _PROVENANCE = "INITE Brain native REST contract at pinned upstream 5ee96b159f31d3830187c4e784bc5acbe763ba17"
@@ -43,9 +61,16 @@ def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> d
     if not key or any(character in key for character in "\r\n"):
         raise RuntimeError("BRAIN_OPERATOR_API_KEY must configure a scoped Brain operator credential")
     body = None if payload is None else json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    request = Request(_BASE + path, data=body, method=method, headers={
-        "Authorization": "Bearer " + key, "Content-Type": "application/json", "Accept": "application/json",
-    })
+    request = Request(
+        _BASE + path,
+        data=body,
+        method=method,
+        headers={
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
     # No ambient HTTP_PROXY routing and no credential forwarding through redirects.
     opener = build_opener(ProxyHandler({}), _NoRedirect())
     try:
@@ -63,9 +88,16 @@ def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> d
     return result
 
 
-@register(id="brain.status", capability="brain.status", provenance=_PROVENANCE,
-          side_effect="read_only", tool_version="1.0.0", contract_version="brain-native-v1",
-          input_schema_version="brain-status-v1", output_schema_version="brain-native-v1")
+@register(
+    id="brain.status",
+    capability="brain.status",
+    provenance=_PROVENANCE,
+    side_effect="read_only",
+    tool_version="1.0.0",
+    contract_version="brain-native-v1",
+    input_schema_version="brain-status-v1",
+    output_schema_version="brain-native-v1",
+)
 def brain_status(payload: dict[str, Any]) -> dict[str, Any]:
     """Read Brain's native health response using its scoped server credential with input {}.
 
@@ -77,9 +109,16 @@ def brain_status(payload: dict[str, Any]) -> dict[str, Any]:
     return _request("GET", "/health")
 
 
-@register(id="brain.search", capability="brain.search", provenance=_PROVENANCE,
-          side_effect="read_only", tool_version="1.0.0", contract_version="brain-native-v1",
-          input_schema_version="brain-search-dto-v1", output_schema_version="brain-native-v1")
+@register(
+    id="brain.search",
+    capability="brain.search",
+    provenance=_PROVENANCE,
+    side_effect="read_only",
+    tool_version="1.0.0",
+    contract_version="brain-native-v1",
+    input_schema_version="brain-search-dto-v1",
+    output_schema_version="brain-native-v1",
+)
 def brain_search(payload: dict[str, Any]) -> dict[str, Any]:
     """Search Brain's native knowledge with {query: string, searchMode?: lexical|vector|hybrid, limit?: 1..100, userId?: string, predicates?: string[], entityIds?: string[], asOf?: ISO time, requireProvenance?: boolean} and return the complete native response.
 
@@ -101,9 +140,16 @@ def brain_search(payload: dict[str, Any]) -> dict[str, Any]:
     return _request("POST", "/v1/search", native)
 
 
-@register(id="brain.remember", capability="brain.remember", provenance=_PROVENANCE,
-          side_effect="context_write", tool_version="1.0.0", contract_version="brain-native-v1",
-          input_schema_version="brain-ingest-mention-dto-v1", output_schema_version="brain-native-v1")
+@register(
+    id="brain.remember",
+    capability="brain.remember",
+    provenance=_PROVENANCE,
+    side_effect="context_write",
+    tool_version="1.0.0",
+    contract_version="brain-native-v1",
+    input_schema_version="brain-ingest-mention-dto-v1",
+    output_schema_version="brain-native-v1",
+)
 def brain_remember(payload: dict[str, Any]) -> dict[str, Any]:
     """Capture Brain context with {text: string, contextRef: {vertical: string, recorder: string, conversationId?: string, messageId?: string, eventId?: string}, emittedAt: ISO source time, userId?: string, timezone?: string, knownEntities?: [{vertical: string, id: string, role?: string, name?: string}]} through native mention/episode ingestion and return its unchanged response.
 
@@ -125,8 +171,9 @@ def brain_remember(payload: dict[str, Any]) -> dict[str, Any]:
     context = native.get("contextRef")
     if not isinstance(text, str) or not 1 <= len(text) <= 16000:
         raise ValueError("text must contain 1..16000 characters")
-    if not isinstance(context, dict) or not all(isinstance(context.get(k), str) and context[k].strip()
-                                              for k in ("vertical", "recorder")):
+    if not isinstance(context, dict) or not all(
+        isinstance(context.get(k), str) and context[k].strip() for k in ("vertical", "recorder")
+    ):
         raise ValueError("contextRef requires explicit source vertical and recorder")
     if set(context) - {"vertical", "recorder", "conversationId", "messageId", "eventId"}:
         raise ValueError("contextRef contains unsupported native source fields")

@@ -3,6 +3,7 @@
 Inputs: explicit retained test root. Outputs: assertions. Effects: additive test
 files, never deletion; parent runs these tests on its isolated VPS workspace.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +32,12 @@ def store(monkeypatch):
 def sample():
     """Build portable metadata without case IDs; no inputs/effects, output binding tuple."""
     pin = {"request_id": "operation:1", "extractor": "semantica"}
-    request = {**pin, "operating_mode": "LIVE", "source": {"master_id": "master:a", "generation": 1}, "unit_ids": ["unit:a"]}
+    request = {
+        **pin,
+        "operating_mode": "LIVE",
+        "source": {"master_id": "master:a", "generation": 1},
+        "unit_ids": ["unit:a"],
+    }
     return pin, {"request": request, "bridge_version": "retained-page-v3", "page": {}, "support": {}}
 
 

@@ -78,7 +78,9 @@ def extract_page(window: list[Message], after_ordinal: int, *, version: str | No
             )
         )
     if records:
-        batch = worker.extract(ExtractionBatch(batch_id=f"window-{after_ordinal}", matter_id="window", records=tuple(records)))
+        batch = worker.extract(
+            ExtractionBatch(batch_id=f"window-{after_ordinal}", matter_id="window", records=tuple(records))
+        )
         if batch.failures:
             first = batch.failures[0]
             raise RuntimeError(f"semantica failed on {first.source_raw_id}: {first.error}")

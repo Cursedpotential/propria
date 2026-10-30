@@ -4,6 +4,7 @@ Inputs: explicit storage root, exact operation and source bindings. Outputs:
 immutable bounded bundles or verified bytes. Effects: retained file I/O only.
 Authorization and collection membership belong to the caller, never this module.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -40,6 +41,7 @@ def _key(value) -> str:
 
 def parse(raw: bytes):
     """Decode unambiguous finite JSON; inputs bytes, output value, no effects or duplicate-key loss."""
+
     def pairs(values):
         """Reject duplicate object keys; inputs pairs, output object, no effects."""
         result = {}
@@ -114,10 +116,15 @@ def read_exact(ref: str, *, root: Path, sha256: str, byte_length: int, maximum=M
     Caller supplies registered membership and version authorization separately.
     Pick instead of accepting a browser-provided path or latest-object lookup.
     """
-    if (not isinstance(ref, str) or len(ref) > 4096 or type(byte_length) is not int
-            or not 0 < byte_length <= maximum <= MAX_BUNDLE_BYTES
-            or not isinstance(sha256, str) or len(sha256) != 64
-            or any(c not in "0123456789abcdef" for c in sha256)):
+    if (
+        not isinstance(ref, str)
+        or len(ref) > 4096
+        or type(byte_length) is not int
+        or not 0 < byte_length <= maximum <= MAX_BUNDLE_BYTES
+        or not isinstance(sha256, str)
+        or len(sha256) != 64
+        or any(c not in "0123456789abcdef" for c in sha256)
+    ):
         raise ResultInvalid("invalid exact result pin or byte bound")
     uri = urlsplit(ref)
     path = Path(url2pathname(uri.path))
@@ -148,15 +155,24 @@ def _pin(pin: dict) -> dict:
 def _binding(bundle: dict, pin: dict, stage: str) -> None:
     """Check envelope and complete request binding; inputs bundle/pin/stage, no effects."""
     request = bundle.get("request")
-    if (bundle.get("version") != VERSION or bundle.get("stage") != stage or bundle.get("pins") != pin
-            or not isinstance(request, dict) or any(request.get(k) != v for k, v in pin.items())
-            or request.get("operating_mode") != "LIVE" or not isinstance(request.get("source"), dict)
-            or not request["source"] or not isinstance(request.get("unit_ids"), list) or not request["unit_ids"]):
+    if (
+        bundle.get("version") != VERSION
+        or bundle.get("stage") != stage
+        or bundle.get("pins") != pin
+        or not isinstance(request, dict)
+        or any(request.get(k) != v for k, v in pin.items())
+        or request.get("operating_mode") != "LIVE"
+        or not isinstance(request.get("source"), dict)
+        or not request["source"]
+        or not isinstance(request.get("unit_ids"), list)
+        or not request["unit_ids"]
+    ):
         raise ResultInvalid("portable result source/operation envelope differs")
     if bundle.get("bundle_fingerprint") != _key({k: v for k, v in bundle.items() if k != "bundle_fingerprint"}):
         raise ResultInvalid("portable result fingerprint differs")
     if bundle.get("profile") == "retained-native-semantica/v1":
         from server.analysis.native_semantica import validate_bundle
+
         validate_bundle(bundle)
 
 
@@ -199,7 +215,9 @@ def _save(path: Path, pin: dict, stage: str, data: dict) -> str:
     expected = root / stage / (_key(pin) + ".json")
     if path != expected or stage != "retained_extraction":
         raise ResultInvalid("portable output path or stage differs")
-    if any(key in data and data[key] != value for key, value in {"version": VERSION, "pins": pin, "stage": stage}.items()):
+    if any(
+        key in data and data[key] != value for key, value in {"version": VERSION, "pins": pin, "stage": stage}.items()
+    ):
         raise ResultInvalid("portable payload attempts to replace envelope identity")
     bundle = {**data, "version": VERSION, "pins": pin, "stage": stage}
     bundle.pop("bundle_fingerprint", None)

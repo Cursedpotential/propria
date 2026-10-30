@@ -17,7 +17,8 @@ from server.temporal import document_context_activities as activities
 def test_eight_atomic_activity_names_preserve_legacy_and_reference_request():
     """Keep the Go schedule names exact; input registry, output assertions, no effects."""
     assert [activity._Definition.must_from_callable(item).name for item in activities.DOCUMENT_CONTEXT_ACTIVITIES] == [
-        f"document_context_{stage}_activity" for stage in ("retain", "decode", "scan_tag", "split", "chunk", "embed", "publish", "verify")
+        f"document_context_{stage}_activity"
+        for stage in ("retain", "decode", "scan_tag", "split", "chunk", "embed", "publish", "verify")
     ]
     request = activities.DocumentContextParams()
     assert request.contract_version == "document-context-v1"
@@ -93,8 +94,11 @@ def test_v2_wrapper_forwards_original_generation_without_orchestration(monkeypat
     def producer(request, **kwargs):
         assert ("beat" in kwargs) == (stage in {"scan_tag", "publish", "verify"})
         called.append(request)
-        return {"stage": stage, "source_workflow_id": request["source_workflow_id"],
-                "generation_ref": request["generation_ref"]}
+        return {
+            "stage": stage,
+            "source_workflow_id": request["source_workflow_id"],
+            "generation_ref": request["generation_ref"],
+        }
 
     monkeypatch.setattr(activities, "_heartbeats", heartbeats)
     monkeypatch.setattr(document_context, stage, producer, raising=False)
@@ -113,11 +117,15 @@ def test_worker_registers_document_tuple_without_replacing_other_families():
 
     source = Path(__file__).parents[1] / "server" / "temporal" / "worker.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
-    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
-             and isinstance(node.func, ast.Name) and node.func.id == "Worker"]
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Worker"
+    ]
     assert len(calls) == 1
     registered = next(keyword.value for keyword in calls[0].keywords if keyword.arg == "activities")
-    names = [node.value.id for node in registered.elts
-             if isinstance(node, ast.Starred) and isinstance(node.value, ast.Name)]
+    names = [
+        node.value.id for node in registered.elts if isinstance(node, ast.Starred) and isinstance(node.value, ast.Name)
+    ]
     assert names.count("DOCUMENT_CONTEXT_ACTIVITIES") == 1
     assert {"AI_CONTENT_ACTIVITIES", "AI_CONTEXT_ACTIVITIES", "PORTABLE_AI_ACTIVITIES"}.issubset(names)

@@ -3,6 +3,7 @@
 Inputs: U12's exact recorded result. Outputs: unittest assertions; no network,
 models or canonical data writes. Live persistence is a separate integration gate.
 """
+
 from __future__ import annotations
 
 import copy
@@ -15,8 +16,15 @@ import unittest
 from server.analysis.retained_graph import GraphConflict, LaneMapping, ResultPin, RetainedGraph, prepare
 
 RAW = (Path(__file__).parent / "fixtures" / "retained-graph-result-u12.json").read_bytes()
-PIN = ResultPin("wb_graph_early_20261024", "synthetic-collection", "fixture://u12/retained-graph-result",
-                "8f7722de386bfe0ae8c936edb690850823472894", hashlib.sha256(RAW).hexdigest(), "fixture-generation-1", "1")
+PIN = ResultPin(
+    "wb_graph_early_20261024",
+    "synthetic-collection",
+    "fixture://u12/retained-graph-result",
+    "8f7722de386bfe0ae8c936edb690850823472894",
+    hashlib.sha256(RAW).hexdigest(),
+    "fixture-generation-1",
+    "1",
+)
 MAPPING = LaneMapping("evidence", "isolated-test-only", "go-kimi-k3", "retained-window/v2", "synthetic-map-v1")
 
 
@@ -34,13 +42,22 @@ class PreparationTests(unittest.TestCase):
     def test_exact_u12_per_unit_coverage_and_provenance_survive(self):
         body = json.loads(RAW)
         metadata = prepare(PIN, RAW, MAPPING)["metadata"]
-        self.assertEqual(metadata, {k: v for k, v in body.items()
-                                   if k not in ("people", "places", "organizations", "events", "statements", "relationships")})
-        self.assertEqual(metadata["outcomes"], [
-            {"unit_id": "unit:a", "status": "processed", "shown_codepoints": 114, "total_codepoints": 114},
-            {"unit_id": "unit:b", "status": "processed", "shown_codepoints": 32, "total_codepoints": 32},
-            {"unit_id": "unit:c", "status": "processed", "shown_codepoints": 31, "total_codepoints": 31},
-        ])
+        self.assertEqual(
+            metadata,
+            {
+                k: v
+                for k, v in body.items()
+                if k not in ("people", "places", "organizations", "events", "statements", "relationships")
+            },
+        )
+        self.assertEqual(
+            metadata["outcomes"],
+            [
+                {"unit_id": "unit:a", "status": "processed", "shown_codepoints": 114, "total_codepoints": 114},
+                {"unit_id": "unit:b", "status": "processed", "shown_codepoints": 32, "total_codepoints": 32},
+                {"unit_id": "unit:c", "status": "processed", "shown_codepoints": 31, "total_codepoints": 31},
+            ],
+        )
         self.assertEqual(metadata["model_id"], "fixture-kimi")
         self.assertEqual(metadata["attempts"], 1)
         self.assertNotIn("units", metadata)
@@ -84,9 +101,13 @@ class PreparationTests(unittest.TestCase):
     def test_result_version_generation_collection_and_lane_are_independent_pins(self):
         original = prepare(PIN, RAW, MAPPING)
         self.assertEqual(original, prepare(PIN, RAW, MAPPING))
-        for pin in (replace(PIN, result_version="successor"), replace(PIN, generation="2"),
-                    replace(PIN, collection_id="different"), replace(PIN, scope="other"),
-                    replace(PIN, collection_revision="2")):
+        for pin in (
+            replace(PIN, result_version="successor"),
+            replace(PIN, generation="2"),
+            replace(PIN, collection_id="different"),
+            replace(PIN, scope="other"),
+            replace(PIN, collection_revision="2"),
+        ):
             other = prepare(pin, RAW, MAPPING)
             self.assertNotEqual(original["id"], other["id"])
             self.assertTrue(set(r["id"] for r in original["rows"]).isdisjoint(r["id"] for r in other["rows"]))
@@ -94,12 +115,30 @@ class PreparationTests(unittest.TestCase):
 
     def test_collection_revision_requires_exact_positive_int64_string(self):
         from dataclasses import asdict
+
         fields = asdict(PIN)
         del fields["collection_revision"]
         with self.assertRaises(TypeError):
             ResultPin(**fields)
-        for value in (None, True, 1, 1.0, "", "0", "01", "+1", "-1", "1.0", "1e0", " 1", "1\n",
-                      "١", "９", "9223372036854775808", "9" * 3000):
+        for value in (
+            None,
+            True,
+            1,
+            1.0,
+            "",
+            "0",
+            "01",
+            "+1",
+            "-1",
+            "1.0",
+            "1e0",
+            " 1",
+            "1\n",
+            "١",
+            "９",
+            "9223372036854775808",
+            "9" * 3000,
+        ):
             with self.subTest(value=repr(value)[:50]), self.assertRaises(ValueError):
                 replace(PIN, collection_revision=value)
         for value in ("1", "9007199254740992", "9007199254740993", "9223372036854775807"):
@@ -148,6 +187,7 @@ class ReadbackTests(unittest.TestCase):
 
     def test_existing_exact_result_reconciles_without_write(self):
         from server.analysis.retained_graph import _json
+
         self.adapter._check_constraint = lambda: None
         self.adapter._read = lambda *args: [{"payload": _json(self.plan)}]
         self.adapter.verify = lambda plan: {"status": "independently verified"}
@@ -172,22 +212,28 @@ class ReadbackTests(unittest.TestCase):
 
     def test_cross_revision_page_and_inspect_refused_before_candidate_read(self):
         from server.analysis.retained_graph import _json
+
         reads = []
+
         def read(query, args):
             reads.append(query)
             return [{"payload": _json(self.plan)}]
+
         self.adapter._read = read
         for method in ("page", "inspect"):
             with self.subTest(method=method), self.assertRaisesRegex(ValueError, "authorized immutable"):
                 if method == "page":
                     self.adapter.page(replace(PIN, collection_revision="2"), self.plan["id"])
                 else:
-                    self.adapter.inspect(replace(PIN, collection_revision="2"), self.plan["id"], self.plan["rows"][0]["id"])
+                    self.adapter.inspect(
+                        replace(PIN, collection_revision="2"), self.plan["id"], self.plan["rows"][0]["id"]
+                    )
         self.assertEqual(len(reads), 2)
         self.assertTrue(all("HAS_CANDIDATE" not in query for query in reads))
 
     def test_legacy_page_and_inspect_are_not_relabeled(self):
         from server.analysis.retained_graph import _json
+
         for version in ("retained-graph/v1", "retained-graph/v2"):
             legacy = copy.deepcopy(self.plan)
             legacy["pin"].pop("collection_revision")
@@ -208,14 +254,22 @@ class ReadbackTests(unittest.TestCase):
 
     def test_unknown_commit_with_unavailable_readback_does_not_retry_write(self):
         writes = []
+
         class Session:
-            def __enter__(self): return self
-            def __exit__(self, *args): return False
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
             def write_transaction(self, function):
                 writes.append(function)
                 raise TimeoutError("unknown commit")
+
         class Driver:
-            def session(self, **kwargs): return Session()
+            def session(self, **kwargs):
+                return Session()
+
         self.adapter.driver = Driver()
         self.adapter._check_constraint = lambda: None
         self.adapter._read = lambda *args: []
@@ -225,8 +279,14 @@ class ReadbackTests(unittest.TestCase):
 
     def test_page_rejects_row_that_differs_from_committed_result(self):
         from server.analysis.retained_graph import _json
-        calls = iter([[{"payload": _json(self.plan)}], [{"total": 8, "remaining": 8}],
-                      [{"payload": _json({**self.plan["rows"][0], "reason": "changed"})}]])
+
+        calls = iter(
+            [
+                [{"payload": _json(self.plan)}],
+                [{"total": 8, "remaining": 8}],
+                [{"payload": _json({**self.plan["rows"][0], "reason": "changed"})}],
+            ]
+        )
         self.adapter._read = lambda *args: next(calls)
         with self.assertRaisesRegex(GraphConflict, "page differs"):
             self.adapter.page(PIN, self.plan["id"], limit=1)

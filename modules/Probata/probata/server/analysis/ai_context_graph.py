@@ -7,6 +7,7 @@ model extraction, schema changes or evidence promotion. Pick after prepare_conte
 and extract_work_products, independently of candidate extraction or embedding.
 Byline: Codex · GPT-6 · 2026-10-07.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -85,12 +86,20 @@ def _body(text: str, ref: str, *, inline_limit: int = MAX_BODY) -> dict[str, str
     return result
 
 
-def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
-                 work_products_ref: str, source_id: str,
-                 availability: dict[str, str | None], conversation_index: str,
-                 access_policy_id: str, created_by_service: str,
-                 record_ids: tuple[str, ...] | None = None,
-                 inline_body_limit: int = MAX_BODY) -> dict:
+def build_bundle(
+    prepared: dict,
+    works: dict,
+    *,
+    prepared_ref: str,
+    work_products_ref: str,
+    source_id: str,
+    availability: dict[str, str | None],
+    conversation_index: str,
+    access_policy_id: str,
+    created_by_service: str,
+    record_ids: tuple[str, ...] | None = None,
+    inline_body_limit: int = MAX_BODY,
+) -> dict:
     """Convert one real retained conversation and its full works into cited nodes and relations.
 
     Inputs include server-read source identity/availability and source-owned role,
@@ -116,15 +125,30 @@ def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
         raise content.ContentInvalid("conversation is unavailable or has duplicate normalized records")
     if not source_id or not access_policy_id or not created_by_service:
         raise content.ContentInvalid("server-owned source and projection binding are required")
-    scope = {"matter_id": pin["matter_id"], "case_id": pin["court_case_id"],
-             "access_policy_id": access_policy_id, "created_by_service": created_by_service}
-    generation = _id("generation", pin, conversation_index, [r["record_id"] for r in records],
-                     prepared["bundle_fingerprint"], works["bundle_fingerprint"], scope)
+    scope = {
+        "matter_id": pin["matter_id"],
+        "case_id": pin["court_case_id"],
+        "access_policy_id": access_policy_id,
+        "created_by_service": created_by_service,
+    }
+    generation = _id(
+        "generation",
+        pin,
+        conversation_index,
+        [r["record_id"] for r in records],
+        prepared["bundle_fingerprint"],
+        works["bundle_fingerprint"],
+        scope,
+    )
     if inline_body_limit != MAX_BODY:
         generation = _id("referenced-body-generation", generation, inline_body_limit)
-    root_pin = {"source_id": source_id, "source_version_id": pin["source_version_id"],
-                "source_hash": source["original_sha256"], "locator": source["original_uri"],
-                "validation_ref": "normalized-verification:" + pin["verification_id"]}
+    root_pin = {
+        "source_id": source_id,
+        "source_version_id": pin["source_version_id"],
+        "source_hash": source["original_sha256"],
+        "locator": source["original_uri"],
+        "validation_ref": "normalized-verification:" + pin["verification_id"],
+    }
     nodes: list[dict] = []
     edges: list[dict] = []
 
@@ -136,12 +160,23 @@ def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
 
     def edge(kind: str, start: str, end: str, citation: dict) -> None:
         """Append one actual supported relationship with root citation and stable identity."""
-        edges.append({"edge_id": _id("edge", kind, start, end), "kind": kind,
-                      "from_node_id": start, "to_node_id": end, "source_pins": [citation]})
+        edges.append(
+            {
+                "edge_id": _id("edge", kind, start, end),
+                "kind": kind,
+                "from_node_id": start,
+                "to_node_id": end,
+                "source_pins": [citation],
+            }
+        )
 
     source_node = node("ctx_source", source_id, root_pin, derivative_kind="retained_original_reference")
-    version_node = node("ctx_source_version", pin["source_version_id"], root_pin,
-                        transformation_refs=["normalized-generation:" + pin["normalized_generation_id"]])
+    version_node = node(
+        "ctx_source_version",
+        pin["source_version_id"],
+        root_pin,
+        transformation_refs=["normalized-generation:" + pin["normalized_generation_id"]],
+    )
     edge("has_version", source_node, version_node, root_pin)
     speakers: dict[str, str] = {}
     turns: dict[str, tuple[str, dict]] = {}
@@ -149,18 +184,36 @@ def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
         role = record.get("role")
         if role not in {"user", "assistant", "system", "tool"} or not record.get("raw_occurrences"):
             raise content.ContentInvalid("source turn lacks supported native origin or raw lineage")
-        locator = content._json({k: record.get(k) for k in (
-            "record_id", "ordinal", "native_message_id", "mapping_key", "native_message_index",
-            "conversation_id", "conversation_index", "raw_occurrences")}).decode()
+        locator = content._json(
+            {
+                k: record.get(k)
+                for k in (
+                    "record_id",
+                    "ordinal",
+                    "native_message_id",
+                    "mapping_key",
+                    "native_message_index",
+                    "conversation_id",
+                    "conversation_index",
+                    "raw_occurrences",
+                )
+            }
+        ).decode()
         citation = {**root_pin, "locator": locator}
         if len(locator) > 2000:
             raise content.ContentInvalid("source turn locator exceeds graph bound")
         if role not in speakers:
-            speakers[role] = node("ctx_entity", "speaker:" + role, citation,
-                                  derivative_kind="speaker", source_origin=role)
-        fields = _body(record["body"], prepared_ref + "#record_id=" + record["record_id"], inline_limit=inline_body_limit)
-        fields.update(derivative_kind="ai_source_turn", source_origin=role,
-                      transformation_refs=[prepared_ref, "normalized-record:" + record["record_id"]])
+            speakers[role] = node(
+                "ctx_entity", "speaker:" + role, citation, derivative_kind="speaker", source_origin=role
+            )
+        fields = _body(
+            record["body"], prepared_ref + "#record_id=" + record["record_id"], inline_limit=inline_body_limit
+        )
+        fields.update(
+            derivative_kind="ai_source_turn",
+            source_origin=role,
+            transformation_refs=[prepared_ref, "normalized-record:" + record["record_id"]],
+        )
         if record.get("occurred_at"):
             # This is the source turn's clock, never the time of a narrated event.
             fields["occurred_at"] = record["occurred_at"]
@@ -172,8 +225,7 @@ def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
         edge("authored_by_asserted", turn, speakers[role], citation)
     # Source chronology follows actual native timestamps only. Missing times stay
     # unknown; normalized/import order never supplies an alleged event clock.
-    timed = sorted((datetime.fromisoformat(r["occurred_at"]), r["record_id"])
-                   for r in records if r.get("occurred_at"))
+    timed = sorted((datetime.fromisoformat(r["occurred_at"]), r["record_id"]) for r in records if r.get("occurred_at"))
     for (previous_at, previous), (current_at, current) in pairwise(timed):
         if previous_at < current_at:
             edge("before", turns[previous][0], turns[current][0], turns[current][1])
@@ -181,26 +233,50 @@ def build_bundle(prepared: dict, works: dict, *, prepared_ref: str,
     for product in products:
         locator = product["locator"]
         record = by_id.get(locator.get("record_id"))
-        if record is None or product["content"] != record["body"][product["body_start"]:product["body_end"]]:
+        if record is None or product["content"] != record["body"][product["body_start"] : product["body_end"]]:
             raise content.ContentInvalid("complete created work differs from its exact source turn span")
         turn, citation = turns[record["record_id"]]
         occurrence = product["occurrence_index"]
         key = [record["record_id"], occurrence, product["body_start"], product["body_end"]]
-        work_citation = {**citation, "locator": content._json({"record_id": record["record_id"],
-            "body_start": product["body_start"], "body_end": product["body_end"],
-            "work_products_ref": work_products_ref, "occurrence_index": occurrence,
-            "raw_occurrences": record["raw_occurrences"]}).decode()}
-        work = node("ctx_content_unit", "work:" + _id("work", key), work_citation,
-                    derivative_kind="created_work", source_origin=record["role"],
-                    transformation_refs=[work_products_ref], input_node_ids=[turn],
-                    **_body(product["content"], work_products_ref + "#record_id=" + record["record_id"] + "&occurrence_index=" + str(occurrence), inline_limit=inline_body_limit))
+        work_citation = {
+            **citation,
+            "locator": content._json(
+                {
+                    "record_id": record["record_id"],
+                    "body_start": product["body_start"],
+                    "body_end": product["body_end"],
+                    "work_products_ref": work_products_ref,
+                    "occurrence_index": occurrence,
+                    "raw_occurrences": record["raw_occurrences"],
+                }
+            ).decode(),
+        }
+        work = node(
+            "ctx_content_unit",
+            "work:" + _id("work", key),
+            work_citation,
+            derivative_kind="created_work",
+            source_origin=record["role"],
+            transformation_refs=[work_products_ref],
+            input_node_ids=[turn],
+            **_body(
+                product["content"],
+                work_products_ref + "#record_id=" + record["record_id"] + "&occurrence_index=" + str(occurrence),
+                inline_limit=inline_body_limit,
+            ),
+        )
         edge("derived_from", work, turn, work_citation)
         edge("depends_on", work, turn, work_citation)
         edge("contains", turn, work, work_citation)
     if len(nodes) > MAX_NODES or len(edges) > MAX_EDGES:
         raise content.ContentInvalid("conversation graph exceeds one projection batch")
-    bundle = {"scope": scope, "generation_id": generation,
-              "extraction_run_ref": prepared_ref, "nodes": nodes, "edges": edges}
+    bundle = {
+        "scope": scope,
+        "generation_id": generation,
+        "extraction_run_ref": prepared_ref,
+        "nodes": nodes,
+        "edges": edges,
+    }
     if len(content._json(bundle)) > MAX_BUNDLE_BYTES:
         raise content.ContentInvalid("conversation graph exceeds one bounded projector request")
     return bundle
@@ -227,29 +303,48 @@ def prepare_graph(params: dict[str, Any]) -> dict[str, Any]:
         source = content.source_binding(conn, pin)
         if prepared["source"] != source:
             raise content.ContentInvalid("current retained source binding differs from graph input")
-        source_id = conn.execute(text("SELECT source_id::text FROM context.source_version WHERE id=CAST(:source AS uuid)"),
-                                 {"source": pin["source_version_id"]}).scalar_one()
-        availability = conn.execute(text("SELECT id::text,working.source_available_from(id) AS available "
-            "FROM context.normalized_record_identity WHERE normalized_generation_id=CAST(:generation AS uuid)"),
-            {"generation": pin["normalized_generation_id"]}).all()
-    bundle = build_bundle(prepared, works, prepared_ref=prepared_ref, work_products_ref=works_ref,
-        source_id=source_id, availability={row[0]: row[1].isoformat() if row[1] else None for row in availability},
-        conversation_index=coordinate, access_policy_id=str(params["access_policy_id"]),
+        source_id = conn.execute(
+            text("SELECT source_id::text FROM context.source_version WHERE id=CAST(:source AS uuid)"),
+            {"source": pin["source_version_id"]},
+        ).scalar_one()
+        availability = conn.execute(
+            text(
+                "SELECT id::text,working.source_available_from(id) AS available "
+                "FROM context.normalized_record_identity WHERE normalized_generation_id=CAST(:generation AS uuid)"
+            ),
+            {"generation": pin["normalized_generation_id"]},
+        ).all()
+    bundle = build_bundle(
+        prepared,
+        works,
+        prepared_ref=prepared_ref,
+        work_products_ref=works_ref,
+        source_id=source_id,
+        availability={row[0]: row[1].isoformat() if row[1] else None for row in availability},
+        conversation_index=coordinate,
+        access_policy_id=str(params["access_policy_id"]),
         created_by_service=str(params["created_by_service"]),
         record_ids=tuple(params["record_ids"]) if "record_ids" in params else None,
-        inline_body_limit=0 if params.get("reference_only_bodies") else MAX_BODY)
+        inline_body_limit=0 if params.get("reference_only_bodies") else MAX_BODY,
+    )
     root = Path(os.environ.get("ANALYSIS_GRAPH_ROOT", "/data/proffer/derive-scratch/analysis-graphs"))
     if not root.is_absolute() or root.is_symlink():
         raise content.ContentInvalid("analysis graph root must be absolute and non-symlink")
     encoded = content._json(bundle)
     path = root / (bundle["generation_id"] + ".json")
     _retain(path, encoded)
-    return {"generation_id": bundle["generation_id"], "bundle_ref": path.as_uri(),
-            "bundle_hash": _digest(encoded), "nodes": len(bundle["nodes"]), "edges": len(bundle["edges"]),
-            "source_version_id": pin["source_version_id"], "conversation_index": coordinate,
-            "source_turns": sum(n.get("derivative_kind") == "ai_source_turn" for n in bundle["nodes"]),
-            "created_works": sum(n.get("derivative_kind") == "created_work" for n in bundle["nodes"]),
-            "semantic_candidates_included": False}
+    return {
+        "generation_id": bundle["generation_id"],
+        "bundle_ref": path.as_uri(),
+        "bundle_hash": _digest(encoded),
+        "nodes": len(bundle["nodes"]),
+        "edges": len(bundle["edges"]),
+        "source_version_id": pin["source_version_id"],
+        "conversation_index": coordinate,
+        "source_turns": sum(n.get("derivative_kind") == "ai_source_turn" for n in bundle["nodes"]),
+        "created_works": sum(n.get("derivative_kind") == "created_work" for n in bundle["nodes"]),
+        "semantic_candidates_included": False,
+    }
 
 
 def prepare_all_graphs(params: dict[str, Any], *, beat: Callable[[str], None] | None = None) -> dict[str, Any]:
@@ -277,10 +372,16 @@ def prepare_all_graphs(params: dict[str, Any], *, beat: Callable[[str], None] | 
             size = min(64, len(ids) - cursor)
             reference_only_bodies = False
             while True:
-                selection = ids[cursor:cursor + size]
+                selection = ids[cursor : cursor + size]
                 try:
-                    receipt = prepare_graph({**params, "conversation_index": coordinate, "record_ids": selection,
-                                             "reference_only_bodies": reference_only_bodies})
+                    receipt = prepare_graph(
+                        {
+                            **params,
+                            "conversation_index": coordinate,
+                            "record_ids": selection,
+                            "reference_only_bodies": reference_only_bodies,
+                        }
+                    )
                 except content.ContentInvalid as error:
                     if "exceeds" not in str(error):
                         raise
@@ -296,29 +397,45 @@ def prepare_all_graphs(params: dict[str, Any], *, beat: Callable[[str], None] | 
             observed.extend(selection)
             cursor += size
     expected = [r["record_id"] for r in prepared["records"]]
-    if (sorted(observed) != sorted(expected) or len(set(observed)) != len(expected)
-            or sum(b["source_turns"] for b in batches) != len(expected)
-            or sum(b["created_works"] for b in batches) != len(works["work_products"])):
+    if (
+        sorted(observed) != sorted(expected)
+        or len(set(observed)) != len(expected)
+        or sum(b["source_turns"] for b in batches) != len(expected)
+        or sum(b["created_works"] for b in batches) != len(works["work_products"])
+    ):
         raise content.ContentInvalid("graph batch manifest does not account for the complete retained source")
-    manifest = {"byline": "Codex / GPT-6 / 2026-10-07", "version": VERSION, "pins": pin,
-                "prepared_ref": params["prepared_ref"], "work_products_ref": params["work_products_ref"],
-                "prepared_fingerprint": prepared["bundle_fingerprint"], "work_products_fingerprint": works["bundle_fingerprint"],
-                "expected_source_turns": len(expected), "observed_source_turns": len(observed),
-                "source_turn_manifest_hash": content._key(sorted(expected)),
-                "expected_created_works": len(works["work_products"]),
-                "observed_created_works": sum(b["created_works"] for b in batches),
-                "conversations": len(groups), "batches": batches,
-                "max_bundle_bytes": MAX_BUNDLE_BYTES,
-                "semantic_candidates_included": False,
-                "ordering_scope": "strict native source timestamps within each bounded batch"}
+    manifest = {
+        "byline": "Codex / GPT-6 / 2026-10-07",
+        "version": VERSION,
+        "pins": pin,
+        "prepared_ref": params["prepared_ref"],
+        "work_products_ref": params["work_products_ref"],
+        "prepared_fingerprint": prepared["bundle_fingerprint"],
+        "work_products_fingerprint": works["bundle_fingerprint"],
+        "expected_source_turns": len(expected),
+        "observed_source_turns": len(observed),
+        "source_turn_manifest_hash": content._key(sorted(expected)),
+        "expected_created_works": len(works["work_products"]),
+        "observed_created_works": sum(b["created_works"] for b in batches),
+        "conversations": len(groups),
+        "batches": batches,
+        "max_bundle_bytes": MAX_BUNDLE_BYTES,
+        "semantic_candidates_included": False,
+        "ordering_scope": "strict native source timestamps within each bounded batch",
+    }
     root = Path(os.environ.get("ANALYSIS_GRAPH_ROOT", "/data/proffer/derive-scratch/analysis-graphs"))
     path = root / (content._key(manifest) + ".manifest.json")
     encoded = content._json(manifest)
     _retain(path, encoded)
-    return {"manifest_ref": path.as_uri(), "manifest_hash": _digest(encoded),
-            "batches": len(batches), "source_turns": len(observed),
-            "created_works": manifest["observed_created_works"], "conversations": len(groups),
-            "projected_to_surreal": False}
+    return {
+        "manifest_ref": path.as_uri(),
+        "manifest_hash": _digest(encoded),
+        "batches": len(batches),
+        "source_turns": len(observed),
+        "created_works": manifest["observed_created_works"],
+        "conversations": len(groups),
+        "projected_to_surreal": False,
+    }
 
 
 def main() -> None:
@@ -344,7 +461,7 @@ def main() -> None:
             url = Path("/run/secrets/platform-database-url").read_text().strip()
             for scheme in ("postgresql://", "postgres://"):
                 if url.startswith(scheme):
-                    url = "postgresql+psycopg://" + url[len(scheme):]
+                    url = "postgresql+psycopg://" + url[len(scheme) :]
                     break
             if not url.startswith("postgresql+psycopg://") or "\n" in url:
                 raise content.ContentInvalid("existing mounted database URL is malformed")

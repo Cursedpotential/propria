@@ -111,9 +111,12 @@ class LegOutcome(ReadModel):
     name: LegName
     status: Literal["success", "failed"]
     count: int = Field(default=0, ge=0, le=100)
-    error: Literal[
-        "unavailable", "timeout", "invalid_result", "identity_conflict", "unsupported_mode", "unsupported_scope"
-    ] | None = None
+    error: (
+        Literal[
+            "unavailable", "timeout", "invalid_result", "identity_conflict", "unsupported_mode", "unsupported_scope"
+        ]
+        | None
+    ) = None
 
 
 class RetrievalResponse(ReadModel):
@@ -147,12 +150,14 @@ def request_from_flow(payload: dict[str, Any]) -> RetrievalRequest:
         if not isinstance(inputs["scope_json"], str) or len(inputs["scope_json"]) > 16384:
             raise ValueError("invalid scope_json input")
         scope = json.loads(inputs["scope_json"])
-    return RetrievalRequest.model_validate({
-        "request_id": payload["request_id"],
-        **{key: value for key, value in inputs.items() if key not in {"leg_names", "scope_json"}},
-        "legs": inputs["leg_names"].split(","),
-        "scope": scope,
-    })
+    return RetrievalRequest.model_validate(
+        {
+            "request_id": payload["request_id"],
+            **{key: value for key, value in inputs.items() if key not in {"leg_names", "scope_json"}},
+            "legs": inputs["leg_names"].split(","),
+            "scope": scope,
+        }
+    )
 
 
 def compact_flow_result(response: RetrievalResponse) -> dict[str, Any]:

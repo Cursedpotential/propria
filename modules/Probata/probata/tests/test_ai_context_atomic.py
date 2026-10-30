@@ -4,6 +4,7 @@ Inputs: fictional JSON/Markdown files and bounded provider doubles. Outputs:
 real DuckDB/file assertions and explicit simulated provider receipts. Effects:
 temporary test files only; pick before any authorized historical-source import.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -30,12 +31,17 @@ def _source(tmp_path, monkeypatch, native, source_format="chatgpt"):
     original.write_bytes(raw)
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path / "derived"))
     monkeypatch.setenv("AI_CONTEXT_SOURCE_ROOT", str(source_root))
-    params = {"contract_version": context.VERSION, "source_ref": original.as_uri(), "source_format": source_format,
-              "request_id": "synthetic-atomic-source", "temporal_run_id": "synthetic-run",
-              "workflow_id": "context-source:synthetic-atomic-source",
-              "source_version_id": "10000000-0000-4000-8000-000000000001",
-              "historical_source_version_id": "10000000-0000-4000-8000-000000000002",
-              "source_sha256": hashlib.sha256(raw).hexdigest()}
+    params = {
+        "contract_version": context.VERSION,
+        "source_ref": original.as_uri(),
+        "source_format": source_format,
+        "request_id": "synthetic-atomic-source",
+        "temporal_run_id": "synthetic-run",
+        "workflow_id": "context-source:synthetic-atomic-source",
+        "source_version_id": "10000000-0000-4000-8000-000000000001",
+        "historical_source_version_id": "10000000-0000-4000-8000-000000000002",
+        "source_sha256": hashlib.sha256(raw).hexdigest(),
+    }
     return params, raw
 
 
@@ -45,13 +51,44 @@ def _chatgpt():
     Inputs: none. Output: fictional ChatGPT mapping. Effects: none; pick for
     multipart identity, discarded-branch preservation and native role tests.
     """
-    return [{"conversation_id": "fictional-conversation", "title": "Fictional work", "current_node": "a/1~x",
-             "mapping": {"u0": {"parent": None, "message": {"author": {"role": "user"}, "create_time": 1704153660.125,
-                          "content": {"parts": ["😀 Alice reported a plan on 2024-01-02."]}}},
-                         "a/1~x": {"parent": "u0", "message": {"author": {"role": "assistant"}, "create_time": 1704153661,
-                                    "content": {"parts": ["```text\nfirst complete work\n```\n", "```text\nsecond complete work\n```\n", "```text\nfirst complete work\n```\n"]}}},
-                         "discarded": {"parent": "u0", "message": {"author": {"role": "assistant"},
-                                       "content": {"parts": ["alternate branch retained only in original"]}}}}}]
+    return [
+        {
+            "conversation_id": "fictional-conversation",
+            "title": "Fictional work",
+            "current_node": "a/1~x",
+            "mapping": {
+                "u0": {
+                    "parent": None,
+                    "message": {
+                        "author": {"role": "user"},
+                        "create_time": 1704153660.125,
+                        "content": {"parts": ["😀 Alice reported a plan on 2024-01-02."]},
+                    },
+                },
+                "a/1~x": {
+                    "parent": "u0",
+                    "message": {
+                        "author": {"role": "assistant"},
+                        "create_time": 1704153661,
+                        "content": {
+                            "parts": [
+                                "```text\nfirst complete work\n```\n",
+                                "```text\nsecond complete work\n```\n",
+                                "```text\nfirst complete work\n```\n",
+                            ]
+                        },
+                    },
+                },
+                "discarded": {
+                    "parent": "u0",
+                    "message": {
+                        "author": {"role": "assistant"},
+                        "content": {"parts": ["alternate branch retained only in original"]},
+                    },
+                },
+            },
+        }
+    ]
 
 
 def test_actual_duckdb_native_fields_preserve_unicode_roles_clocks_and_branch(tmp_path, monkeypatch):
@@ -82,11 +119,32 @@ def test_actual_duckdb_claude_blocks_wrapped_root_and_no_silent_fallback():
     Inputs: wrapped native messages and invalid ChatGPT graph. Outputs: literal
     strings/locators or fail-closed error. Effects: ephemeral DuckDB only.
     """
-    native = {"conversations": [{"uuid": "fictional-claude", "chat_messages": [
-        {"uuid": "m1", "sender": "human", "created_at": "2024-01-02T00:00:00Z", "text": "  exact 😀  ",
-         "content": [{"type": "text", "text": "unused"}]},
-        {"uuid": "m2", "sender": "assistant", "text": "", "content": [
-            {"type": "tool", "text": "not text"}, {"type": "text", "text": "first"}, {"type": "text", "text": "second"}]}]}]}
+    native = {
+        "conversations": [
+            {
+                "uuid": "fictional-claude",
+                "chat_messages": [
+                    {
+                        "uuid": "m1",
+                        "sender": "human",
+                        "created_at": "2024-01-02T00:00:00Z",
+                        "text": "  exact 😀  ",
+                        "content": [{"type": "text", "text": "unused"}],
+                    },
+                    {
+                        "uuid": "m2",
+                        "sender": "assistant",
+                        "text": "",
+                        "content": [
+                            {"type": "tool", "text": "not text"},
+                            {"type": "text", "text": "first"},
+                            {"type": "text", "text": "second"},
+                        ],
+                    },
+                ],
+            }
+        ]
+    }
     records = project_records(json.dumps(native).encode(), "claude", 10)
     assert [r["body"] for r in records] == ["  exact 😀  ", "first", "second"]
     assert records[-1]["native_json_pointer"] == "/conversations/0/chat_messages/1/content/2/text"
@@ -128,7 +186,12 @@ def test_works_before_chunks_keep_multipart_and_repeated_occurrences(tmp_path, m
     assert prepared["counts"]["chunks"] > 0
     for chunk in prepared["chunks"]:
         for segment in chunk["segments"]:
-            assert segment["text"] == next(r["body"] for r in prepared["records"] if r["record_id"] == segment["record_id"])[segment["body_start"]:segment["body_end"]]
+            assert (
+                segment["text"]
+                == next(r["body"] for r in prepared["records"] if r["record_id"] == segment["record_id"])[
+                    segment["body_start"] : segment["body_end"]
+                ]
+            )
 
 
 def test_typed_grounding_holds_invalid_results_without_inventing_fields():
@@ -138,16 +201,32 @@ def test_typed_grounding_holds_invalid_results_without_inventing_fields():
     typed/held distinctions, unchanged source spans and no fabricated dates.
     Effects: none; choose before the Go writer sees a derived proposal.
     """
-    segment = {"record_id": "/0/text", "native_json_pointer": "/0/text", "role": "assistant", "native_time": None,
-               "source_available_from": None, "body_start": 0, "text": "Alice reported a plan."}
+    segment = {
+        "record_id": "/0/text",
+        "native_json_pointer": "/0/text",
+        "role": "assistant",
+        "native_time": None,
+        "source_available_from": None,
+        "body_start": 0,
+        "text": "Alice reported a plan.",
+    }
     base = {"record_id": "/0/text", "quote": "Alice"}
-    proposals = [{**base, "kind": "entity", "name": "Alice", "entity_type": "person", "confidence": 0.8},
-                 {**base, "kind": "entity", "title": "Alice"},
-                 {**base, "kind": "entity", "name": "Alice", "entity_type": "invented", "confidence": 0.8},
-                 {**base, "kind": "event", "statement": "Reported event", "event_type": "reported", "occurred_at": "unknown", "confidence": 0.8},
-                 {**base, "kind": "work_product", "confidence": 0.8},
-                 {**base, "kind": "fact", "predicate": "reported", "statement": "A reported account", "confidence": 0.7},
-                 {**base, "kind": "entity", "name": "Ghost", "entity_type": "person", "confidence": 0.8, "quote": "Ghost"}]
+    proposals = [
+        {**base, "kind": "entity", "name": "Alice", "entity_type": "person", "confidence": 0.8},
+        {**base, "kind": "entity", "title": "Alice"},
+        {**base, "kind": "entity", "name": "Alice", "entity_type": "invented", "confidence": 0.8},
+        {
+            **base,
+            "kind": "event",
+            "statement": "Reported event",
+            "event_type": "reported",
+            "occurred_at": "unknown",
+            "confidence": 0.8,
+        },
+        {**base, "kind": "work_product", "confidence": 0.8},
+        {**base, "kind": "fact", "predicate": "reported", "statement": "A reported account", "confidence": 0.7},
+        {**base, "kind": "entity", "name": "Ghost", "entity_type": "person", "confidence": 0.8, "quote": "Ghost"},
+    ]
     accepted, rejected = context._ground({"segments": [segment]}, {"candidates": proposals}, typed=True)
     assert len(accepted) == 6 and rejected == 1
     assert sum(c["classification_status"] == "typed" for c in accepted) == 2
@@ -165,12 +244,14 @@ def test_markdown_fallback_is_explicit_and_preserves_whole_document(tmp_path, mo
     Inputs: fictional CRLF/Unicode transcript. Outputs: unchanged original and
     absolute turn spans; effects: temporary files. Pick for Gemini native text.
     """
-    params, raw = _source(tmp_path, monkeypatch, "# Fictional\r\n**You:**\r\n😀 ask\r\n**Gemini:**\r\n answer \r\n", "gemini_markdown")
+    params, raw = _source(
+        tmp_path, monkeypatch, "# Fictional\r\n**You:**\r\n😀 ask\r\n**Gemini:**\r\n answer \r\n", "gemini_markdown"
+    )
     receipt = context.decode(params)
     decoded = context._read(receipt["bundle_ref"], params, "decoded")
     assert decoded["decoder"]["backend"] == "native_markdown_spans"
     for record in decoded["records"]:
-        assert raw.decode()[record["source_span"]["start"]:record["source_span"]["end"]] == record["body"]
+        assert raw.decode()[record["source_span"]["start"] : record["source_span"]["end"]] == record["body"]
         assert record["native_time"] is None
 
 
@@ -181,10 +262,12 @@ def test_gemini_exporter_headings_require_source_origin_and_preserve_spans(tmp_p
     Outputs: four exact turns, original byte identity and unknown timestamps.
     Effects: temporary files only; pick for the exporter Markdown variant.
     """
-    text = ("# Fictional export\r\n[Original](https://gemini.google.com/app/abc123)\r\n"
-            "## Prompt:\r\n😀 first ask\r\n## Response:\r\n"
-            "```markdown\r\n## Prompt:\r\nquoted heading\r\n```\r\n"
-            "## Prompt:\r\nsecond ask\r\n## Response:\r\n second answer \r\n")
+    text = (
+        "# Fictional export\r\n[Original](https://gemini.google.com/app/abc123)\r\n"
+        "## Prompt:\r\n😀 first ask\r\n## Response:\r\n"
+        "```markdown\r\n## Prompt:\r\nquoted heading\r\n```\r\n"
+        "## Prompt:\r\nsecond ask\r\n## Response:\r\n second answer \r\n"
+    )
     params, raw = _source(tmp_path, monkeypatch, text, "gemini_markdown")
     receipt = context.decode(params)
     decoded = context._read(receipt["bundle_ref"], params, "decoded")
@@ -194,14 +277,22 @@ def test_gemini_exporter_headings_require_source_origin_and_preserve_spans(tmp_p
     assert records[-1]["body"] == " second answer \r\n"
     for record in records:
         span = record["source_span"]
-        assert text[span["start"]:span["end"]] == record["body"]
+        assert text[span["start"] : span["end"]] == record["body"]
         assert record["native_time"] is None and record["source_available_from"] is None
         assert record["native_message_id"] is None and record["conversation_id"] is None
     assert Path(decoded["original_ref"].removeprefix("file://")).read_bytes() == raw
 
 
-@pytest.mark.parametrize("origin", ["", "https://chatgpt.com/c/abc123", "https://gemini.google.com.evil.example/app/abc123",
-                                    "https://gemini.google.com/", "```\nhttps://gemini.google.com/app/abc123\n```"])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "",
+        "https://chatgpt.com/c/abc123",
+        "https://gemini.google.com.evil.example/app/abc123",
+        "https://gemini.google.com/",
+        "```\nhttps://gemini.google.com/app/abc123\n```",
+    ],
+)
 def test_exporter_headings_without_gemini_conversation_origin_are_rejected(origin):
     """Reject generic or unrelated Markdown headings as Gemini role evidence.
 
@@ -242,6 +333,7 @@ class _Store:
     Inputs: expected objects. Outputs: exact readback. Effects: memory only;
     choose to exercise real publication code without a live search mutation.
     """
+
     collection = "AiChatEvents20260918"
     vector_name = "text_nim"
 
@@ -280,8 +372,9 @@ def test_publication_precedes_enrichment_and_retains_actual_models_and_pins(tmp_
     params["work_products_ref"] = context.extract_work_products(params)["bundle_ref"]
     prepared_receipt = context.prepare(params, segmenter=False)
     params["prepared_ref"] = prepared_receipt["bundle_ref"]
-    embedder = SimpleNamespace(model="synthetic-explicit-embedding", calls=1,
-                              embed=lambda texts: [[0.0] * 2048 for _ in texts])
+    embedder = SimpleNamespace(
+        model="synthetic-explicit-embedding", calls=1, embed=lambda texts: [[0.0] * 2048 for _ in texts]
+    )
     embedded = context.embed(params, embedder=embedder)
     assert embedded["model_id"] == embedder.model and embedded["model_calls"] == 1
     params["embeddings_ref"] = embedded["bundle_ref"]
@@ -306,6 +399,7 @@ def test_publication_precedes_enrichment_and_retains_actual_models_and_pins(tmp_
         assert provenance["source_sha256"] == params["source_sha256"]
         assert provenance["enrichment_status"] == "not_run" and "candidates_ref" not in provenance
     model = SimpleNamespace(model_id="synthetic-failing-model")
+
     def fail(prompt):
         """Simulate provider failure after core publication.
 
@@ -313,6 +407,7 @@ def test_publication_precedes_enrichment_and_retains_actual_models_and_pins(tmp_
         prove optional extraction cannot alter already verified search objects.
         """
         raise RuntimeError("synthetic offline")
+
     fail.model_id = model.model_id
     extracted = context.extract_candidates(params, model=fail)
     assert extracted["status"] == "partial_enrichment" and extracted["model_id"] == model.model_id
@@ -336,15 +431,24 @@ def test_real_candidate_unit_reports_grounded_typed_held_and_model_coverage(tmp_
     prepared = context._read(params["prepared_ref"], params, "prepared")
     record = prepared["records"][0]
     base = {"record_id": record["record_id"], "quote": "Alice", "confidence": 0.8}
-    proposals = [{**base, "kind": "entity", "name": "Alice", "entity_type": "person"},
-                 {**base, "kind": "event", "quote": "reported a plan on 2024-01-02", "statement": "A reported plan", "event_type": "reported_plan", "occurred_at": "2024-01-02T00:00:00Z"},
-                 {**base, "kind": "event", "statement": "An undated account", "event_type": "reported", "occurred_at": None},
-                 {**base, "kind": "fact", "statement": "A reported account", "predicate": "reported"},
-                 {**base, "kind": "strategy", "statement": "Reported strategy account"},
-                 {**base, "kind": "history", "statement": "Reported historical account"},
-                 {**base, "kind": "work_product"},
-                 {**base, "kind": "entity", "name": "Alice", "entity_type": "person", "confidence": "high"},
-                 {**base, "kind": "entity", "name": "Ghost", "entity_type": "person", "quote": "Ghost"}]
+    proposals = [
+        {**base, "kind": "entity", "name": "Alice", "entity_type": "person"},
+        {
+            **base,
+            "kind": "event",
+            "quote": "reported a plan on 2024-01-02",
+            "statement": "A reported plan",
+            "event_type": "reported_plan",
+            "occurred_at": "2024-01-02T00:00:00Z",
+        },
+        {**base, "kind": "event", "statement": "An undated account", "event_type": "reported", "occurred_at": None},
+        {**base, "kind": "fact", "statement": "A reported account", "predicate": "reported"},
+        {**base, "kind": "strategy", "statement": "Reported strategy account"},
+        {**base, "kind": "history", "statement": "Reported historical account"},
+        {**base, "kind": "work_product"},
+        {**base, "kind": "entity", "name": "Alice", "entity_type": "person", "confidence": "high"},
+        {**base, "kind": "entity", "name": "Ghost", "entity_type": "person", "quote": "Ghost"},
+    ]
 
     def model(prompt):
         """Return one explicit simulated reply after checking the typed prompt.
@@ -355,6 +459,7 @@ def test_real_candidate_unit_reports_grounded_typed_held_and_model_coverage(tmp_
         assert '"entity_type":"person","confidence":0.8' in prompt
         assert "Strategy/history require their original kind" in prompt
         return {"candidates": proposals}
+
     model.model_id = "synthetic-typed-model"
     result = context.extract_candidates(params, model=model)
     assert result["model_id"] == "synthetic-typed-model" and result["model_calls"] == 1
@@ -362,7 +467,9 @@ def test_real_candidate_unit_reports_grounded_typed_held_and_model_coverage(tmp_
     assert result["typed_candidates"] == 6 and result["held_candidates"] == 2 and result["rejected_candidates"] == 1
     assert result["status"] == "partial_enrichment"
     bundle = context._read(result["bundle_ref"], params, "candidates")
-    assert all(c["occurrences"][0]["source_available_from"] == record["source_available_from"] for c in bundle["candidates"])
+    assert all(
+        c["occurrences"][0]["source_available_from"] == record["source_available_from"] for c in bundle["candidates"]
+    )
     assert bundle["candidates"][2]["occurred_at"] is None
 
 
@@ -372,12 +479,29 @@ def test_nonfinite_model_json_and_optional_typed_field_corruption_fail_closed():
     Inputs: fictional provider values. Outputs: bounded error or held candidate.
     Effects: none; pick to prevent one malformed value breaking all Go staging.
     """
-    chunk = {"segments": [{"record_id": "/text", "native_json_pointer": "/text", "role": "assistant",
-                           "native_time": None, "text": "Alice", "body_start": 0}]}
+    chunk = {
+        "segments": [
+            {
+                "record_id": "/text",
+                "native_json_pointer": "/text",
+                "role": "assistant",
+                "native_time": None,
+                "text": "Alice",
+                "body_start": 0,
+            }
+        ]
+    }
     with pytest.raises(context.ContextInvalid, match="nonfinite"):
         context._model_reply(chunk, lambda prompt: '{"candidates":[],"invalid":NaN}')
-    candidate = {"kind": "entity", "record_id": "/text", "quote": "Alice", "name": "Alice",
-                 "entity_type": "person", "confidence": 0.8, "statement": ["invalid string shape"]}
+    candidate = {
+        "kind": "entity",
+        "record_id": "/text",
+        "quote": "Alice",
+        "name": "Alice",
+        "entity_type": "person",
+        "confidence": 0.8,
+        "statement": ["invalid string shape"],
+    }
     accepted, rejected = context._ground(chunk, {"candidates": [candidate]}, typed=True)
     assert rejected == 0 and accepted[0]["classification_status"] == "held"
     assert "confidence" not in accepted[0] and "statement" not in accepted[0]

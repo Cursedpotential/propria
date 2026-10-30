@@ -21,8 +21,10 @@ from tests.test_entity_event_extractors import FakeClient, message
 @pytest.fixture(autouse=True)
 def no_ambient_config(monkeypatch):
     """Require explicit synthetic configuration instead of reading a mounted key."""
+
     def refuse():
         raise AssertionError("test attempted ambient model configuration")
+
     monkeypatch.setattr(lx, "config_from_env", refuse)
 
 
@@ -37,10 +39,24 @@ def extraction(surface, interval=None, kind="person"):
     return data.Extraction(extraction_class=kind, extraction_text=surface, char_interval=interval)
 
 
-@pytest.mark.parametrize("bounds", [
-    (4, 0), (0, 0), (-1, 3), (0, 10**30), (True, 4), (0, False),
-    (0.0, 4), (0, 4.0), ("0", 4), (0, "4"), (None, 4), (0, None), (None, None),
-])
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        (4, 0),
+        (0, 0),
+        (-1, 3),
+        (0, 10**30),
+        (True, 4),
+        (0, False),
+        (0.0, 4),
+        (0, 4.0),
+        ("0", 4),
+        (0, "4"),
+        (None, 4),
+        (0, None),
+        (None, None),
+    ],
+)
 def test_invalid_supplied_interval_never_relocates(bounds):
     window = [message(0, "Emma Zoe"), message(1, "Emma")]
     _, spans = lx.window_text(window)
@@ -77,17 +93,26 @@ def test_non_body_intervals_are_rejected(boundary):
     window = [message(0, "Emma", sender="Emma", recipients=("Emma",)), message(1, "Emma")]
     text, spans = lx.window_text(window)
     start, end = {
-        "header": (0, 4), "recipient": (8, 12),
-        "cross-message": (spans[0][0], spans[1][1]), "outside": (len(text), len(text) + 4),
+        "header": (0, 4),
+        "recipient": (8, 12),
+        "cross-message": (spans[0][0], spans[1][1]),
+        "outside": (len(text), len(text) + 4),
     }[boundary]
     surface = text[start:end] if boundary != "outside" else "Emma"
     assert render(window, [extraction(surface, data.CharInterval(start, end))])["people"] == []
 
 
-@pytest.mark.parametrize("bodies,surface", [
-    (["Emma Emma"], "Emma"), (["Emma", "Emma"], "Emma"), (["aaa"], "aa"),
-    (["hello"], "hallucinated"), (["hello"], "self"), (["hello"], "+18105550101"),
-])
+@pytest.mark.parametrize(
+    "bodies,surface",
+    [
+        (["Emma Emma"], "Emma"),
+        (["Emma", "Emma"], "Emma"),
+        (["aaa"], "aa"),
+        (["hello"], "hallucinated"),
+        (["hello"], "self"),
+        (["hello"], "+18105550101"),
+    ],
+)
 def test_absent_interval_requires_one_exact_body_occurrence(bodies, surface):
     assert render([message(i, body) for i, body in enumerate(bodies)], [extraction(surface)])["people"] == []
 
@@ -95,7 +120,8 @@ def test_absent_interval_requires_one_exact_body_occurrence(bodies, surface):
 def test_header_repeat_does_not_make_unique_body_ambiguous():
     window = [message(0, "Emma", sender="Emma", recipients=("Emma",))]
     assert render(window, [extraction("Emma")])["people"][0]["mentions"] == [
-        {"record_id": window[0].record_id, "text": "Emma"}]
+        {"record_id": window[0].record_id, "text": "Emma"}
+    ]
 
 
 @pytest.mark.parametrize("surface", ["😀", "e\u0301", "Emma", " Emma "])
@@ -120,7 +146,7 @@ def test_aligned_second_repeat_stays_in_supplied_message():
 def test_byte_or_utf16_offsets_are_not_codepoint_offsets(encoding):
     window = [message(0, "😀 e\u0301 Emma tail")]
     text, spans = lx.window_text(window)
-    prefix = text[:spans[0][0] + window[0].body.index("Emma")]
+    prefix = text[: spans[0][0] + window[0].body.index("Emma")]
     start = len(prefix.encode(encoding)) // (2 if encoding == "utf-16-le" else 1)
     assert render(window, [extraction("Emma", data.CharInterval(start, start + 4))])["people"] == []
 
@@ -181,11 +207,15 @@ def recorded_model(replies):
 
 
 def test_real_library_resolver_and_provider_feed_grounded_page():
-    reply = json.dumps({"extractions": [
-        {"person": "Emma", "person_attributes": {}},
-        {"place": "Atlantis", "place_attributes": {}},
-        {"event": "met Zoe", "event_attributes": {"title": "Meeting", "when": "today"}},
-    ]})
+    reply = json.dumps(
+        {
+            "extractions": [
+                {"person": "Emma", "person_attributes": {}},
+                {"place": "Atlantis", "place_attributes": {}},
+                {"event": "met Zoe", "event_attributes": {"title": "Meeting", "when": "today"}},
+            ]
+        }
+    )
     config, model = recorded_model([(reply, "stop")])
     window = [message(0, "😀 e\u0301 Emma met Zoe today")]
     page = lx.extract_page(window, -1, config=config, model=model)
@@ -197,19 +227,30 @@ def test_real_library_resolver_and_provider_feed_grounded_page():
 
 
 def test_real_resolver_normalized_newline_quote_is_rejected_with_neighbor_preserved():
-    reply = json.dumps({"extractions": [
-        {"person": "Emma Jones", "person_attributes": {}},
-        {"person": "Zoe", "person_attributes": {}},
-    ]})
+    reply = json.dumps(
+        {
+            "extractions": [
+                {"person": "Emma Jones", "person_attributes": {}},
+                {"person": "Zoe", "person_attributes": {}},
+            ]
+        }
+    )
     config, model = recorded_model([(reply, "stop")])
     page = lx.extract_page([message(0, "Emma\nJones met Zoe")], -1, config=config, model=model)
     assert [p["name"] for p in page["people"]] == ["Zoe"]
     assert len(model._client.requests) == 1
 
 
-@pytest.mark.parametrize("content,finish", [
-    ("", "stop"), ("!!!!", "stop"), ('{"extractions": []}', "length"), ("{broken", "stop"), ("[]", "stop"),
-])
+@pytest.mark.parametrize(
+    "content,finish",
+    [
+        ("", "stop"),
+        ("!!!!", "stop"),
+        ('{"extractions": []}', "length"),
+        ("{broken", "stop"),
+        ("[]", "stop"),
+    ],
+)
 def test_existing_invalid_reply_retry_remains_bounded(content, finish):
     good = '{"extractions": []}'
     _, model = recorded_model([(content, finish), (good, "stop")])
@@ -221,9 +262,11 @@ def test_existing_invalid_reply_retry_remains_bounded(content, finish):
 def test_timeout_propagates_without_extra_retry():
     _, model = recorded_model([])
     calls = []
+
     def timeout(**params):
         calls.append(params)
         raise TimeoutError("synthetic timeout")
+
     model._client.chat.completions.create = timeout
     with pytest.raises(exceptions.InferenceRuntimeError, match="synthetic timeout"):
         model._process_single_prompt("short", {})

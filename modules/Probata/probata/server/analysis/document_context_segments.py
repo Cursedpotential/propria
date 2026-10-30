@@ -27,9 +27,7 @@ def paragraphs(text: str) -> list[dict]:
     """
     boundaries = {0, len(text)}
     boundaries.update(match.end() for match in re.finditer(r"\r?\n[ \t]*\r?\n", text))
-    boundaries.update(
-        match.start() for match in re.finditer(r"^#{1,6}[ \t]", text, re.MULTILINE)
-    )
+    boundaries.update(match.start() for match in re.finditer(r"^#{1,6}[ \t]", text, re.MULTILINE))
     ordered = sorted(boundaries)
     if len(ordered) > 8193:
         stride = (len(ordered) - 2) // 8192 + 1
@@ -51,9 +49,7 @@ def prompt(text: str, units: list[dict]) -> str:
     excerpts = [
         {
             "id": unit["id"],
-            "text": text[
-                unit["start"] : min(unit["end"], unit["start"] + EXCERPT_CHARS)
-            ],
+            "text": text[unit["start"] : min(unit["end"], unit["start"] + EXCERPT_CHARS)],
         }
         for unit in units
     ]
@@ -89,19 +85,13 @@ def validate_reply(raw: str, units: list[dict]) -> list[dict]:
             or not segment["topic"].strip()
             or len(segment["topic"]) > 160
         ):
-            raise ContextInvalid(
-                "document tagger returned an invalid paragraph or topic"
-            )
+            raise ContextInvalid("document tagger returned an invalid paragraph or topic")
         positions.append(ids.index(segment["start_id"]))
     if positions[0] != 0 or positions != sorted(set(positions)):
-        raise ContextInvalid(
-            "document tagger boundaries omit or reorder source paragraphs"
-        )
+        raise ContextInvalid("document tagger boundaries omit or reorder source paragraphs")
     result = []
     for index, first in enumerate(positions):
-        last = (
-            positions[index + 1] - 1 if index + 1 < len(positions) else len(units) - 1
-        )
+        last = positions[index + 1] - 1 if index + 1 < len(positions) else len(units) - 1
         result.append(
             {
                 "start": units[first]["start"],
@@ -124,12 +114,7 @@ def verified_segments(text: str, values: list[dict]) -> list[dict]:
         raise ContextInvalid("document split plan is unavailable")
     for segment in values:
         start, end = segment.get("start"), segment.get("end")
-        if (
-            type(start) is not int
-            or type(end) is not int
-            or start != cursor
-            or not start < end <= len(text)
-        ):
+        if type(start) is not int or type(end) is not int or start != cursor or not start < end <= len(text):
             raise ContextInvalid("document split plan does not cover the retained body")
         cursor = end
     if cursor != len(text):
@@ -148,10 +133,7 @@ def chunks(text: str, segments: list[dict], maximum: int) -> list[dict]:
 
     verified_segments(text, segments)
     result = []
-    headings = [
-        (match.start(), match.group(0))
-        for match in re.finditer(r"(?m)^#{1,6}[^\n]*", text)
-    ]
+    headings = [(match.start(), match.group(0)) for match in re.finditer(r"(?m)^#{1,6}[^\n]*", text)]
     for segment_index, segment in enumerate(segments):
         body = text[segment["start"] : segment["end"]]
         for a, b in _sentence_spans(body):
@@ -163,11 +145,7 @@ def chunks(text: str, segments: list[dict], maximum: int) -> list[dict]:
                     "end": end,
                     "offset_unit": "unicode_codepoint",
                     "heading": next(
-                        (
-                            value
-                            for offset, value in reversed(headings)
-                            if offset <= start
-                        ),
+                        (value for offset, value in reversed(headings) if offset <= start),
                         None,
                     ),
                     "text": text[start:end],

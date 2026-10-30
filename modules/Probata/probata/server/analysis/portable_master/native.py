@@ -4,6 +4,7 @@ Inputs: bounded native content and exact caller-supplied source-version receipt.
 Outputs: lossless components plus existing chatminer display projections.
 Effects: none. Use inside a server adapter; never send bodies through history.
 """
+
 from __future__ import annotations
 
 import copy
@@ -28,6 +29,7 @@ class NativeExport:
     Inputs/outputs: source receipt, scoped identity, native components and issues.
     Effects: none. Select instead of normalized human-message records for AI.
     """
+
     source: dict
     conversation_id: str | None
     conversation_locator: str
@@ -70,8 +72,15 @@ def decode(source: dict, raw: bytes) -> list[NativeExport]:
     if profile == "print-role-pages":
         return [_print_pages(source, raw)]
     if profile == "role-markdown":
-        return [NativeExport(source, None, "", _role_markdown(raw),
-                             ["role Markdown has no native IDs; ordered-context association is separate"])]
+        return [
+            NativeExport(
+                source,
+                None,
+                "",
+                _role_markdown(raw),
+                ["role Markdown has no native IDs; ordered-context association is separate"],
+            )
+        ]
     if source.get("platform") != "chatgpt":
         raise MasterInvalid("unsupported declared provider/profile; retain original context")
     if source.get("format") == "chatgpt-share-markdown":
@@ -90,15 +99,27 @@ def decode(source: dict, raw: bytes) -> list[NativeExport]:
         locator = f"/{index}" if isinstance(value, list) else ""
         native_id = _native_id(conversation.get("conversation_id"), conversation.get("id"))
         metadata = {k: v for k, v in conversation.items() if k != "mapping"}
-        components = [{"locator": locator + "/@metadata", "native_id": None,
-                       "kind": "conversation.metadata", "value": metadata, "text": None}]
+        components = [
+            {
+                "locator": locator + "/@metadata",
+                "native_id": None,
+                "kind": "conversation.metadata",
+                "value": metadata,
+                "text": None,
+            }
+        ]
         issues = []
         for node_id, node in conversation["mapping"].items():
             total += 1
             if total > MAX_RECORDS:
                 raise MasterInvalid("native nodes exceed this bounded decoder budget")
-            component = {"locator": locator + "/mapping/" + pointer_token(node_id),
-                         "native_id": node_id, "kind": "chat.node", "value": copy.deepcopy(node), "text": None}
+            component = {
+                "locator": locator + "/mapping/" + pointer_token(node_id),
+                "native_id": node_id,
+                "kind": "chat.node",
+                "value": copy.deepcopy(node),
+                "text": None,
+            }
             if isinstance(node, dict) and isinstance(node.get("message"), dict):
                 message = node["message"]
                 # Reuse the retained decoder only as a display projection. Its UUID,
@@ -106,8 +127,7 @@ def decode(source: dict, raw: bytes) -> list[NativeExport]:
                 try:
                     display = projector._parse_message(message, total - 1)
                     if display is not None:
-                        component["display"] = {"text": display.content,
-                                                "role": display.sender_role.value}
+                        component["display"] = {"text": display.content, "role": display.sender_role.value}
                 except (TypeError, ValueError, AttributeError, OverflowError):
                     issues.append("display projection unavailable: " + component["locator"])
                 content = message.get("content")
@@ -144,8 +164,15 @@ def _sequence_json(source, raw):
             raise MasterInvalid("declared native conversation lacks its message array")
         locator = f"/{index}" if isinstance(value, list) else ""
         cid = _native_id(conversation.get("uuid"), conversation.get("conversation_id"), conversation.get("id"))
-        components = [{"locator": locator + "/@metadata", "native_id": None, "kind": "conversation.metadata",
-                       "value": {k: v for k, v in conversation.items() if k != field}, "text": None}]
+        components = [
+            {
+                "locator": locator + "/@metadata",
+                "native_id": None,
+                "kind": "conversation.metadata",
+                "value": {k: v for k, v in conversation.items() if k != field},
+                "text": None,
+            }
+        ]
         issues = [] if cid else ["native conversation identity absent or conflicting; source scoped"]
         for position, message in enumerate(conversation[field]):
             count += 1
@@ -159,8 +186,11 @@ def _sequence_json(source, raw):
                     if isinstance(message.get("text"), str):
                         text = message["text"]
                     elif isinstance(message.get("content"), list):
-                        text = "\n".join(b["text"] for b in message["content"] if isinstance(b, dict)
-                                         and b.get("type") == "text" and isinstance(b.get("text"), str))
+                        text = "\n".join(
+                            b["text"]
+                            for b in message["content"]
+                            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
+                        )
                 elif isinstance(message.get("content"), str):
                     text = message["content"]
                     # Existing donor is display-only; its UUID and role fallback
@@ -171,10 +201,17 @@ def _sequence_json(source, raw):
                             text = projected[0].messages[0].content
                     except (ValueError, TypeError, AttributeError, OverflowError):
                         issues.append("Gemini display projection unavailable at " + str(position))
-            components.append({"locator": locator + f"/{field}/{position}", "native_id": mid,
-                               "kind": "chat.message", "value": copy.deepcopy(message), "text": text,
-                               "role": role if isinstance(role, str) else "unknown",
-                               "representation": "native_text"})
+            components.append(
+                {
+                    "locator": locator + f"/{field}/{position}",
+                    "native_id": mid,
+                    "kind": "chat.message",
+                    "value": copy.deepcopy(message),
+                    "text": text,
+                    "role": role if isinstance(role, str) else "unknown",
+                    "representation": "native_text",
+                }
+            )
         results.append(NativeExport(source, cid, locator, components, issues))
     if not results:
         raise MasterInvalid("native export has no conversation objects")
@@ -208,8 +245,11 @@ def _code_jsonl(source, raw):
                     component["kind"] = "chat.message" if role else "export.fragment"
                     component["text"] = body if isinstance(body, str) else None
                     if isinstance(body, list):
-                        component["text"] = "\n".join(b["text"] for b in body if isinstance(b, dict)
-                                                      and b.get("type") == "text" and isinstance(b.get("text"), str))
+                        component["text"] = "\n".join(
+                            b["text"]
+                            for b in body
+                            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
+                        )
                     try:
                         projected = ClaudeCodeParser().parse_content(line)
                         if projected and projected[0].messages:
@@ -230,6 +270,7 @@ def _code_jsonl(source, raw):
 def _dom_value(node):
     """Serialize parsed DOM values without flattening markup; inputs: node; outputs: JSON; effects: none."""
     from bs4 import Tag
+
     if not isinstance(node, Tag):
         return {"node_type": type(node).__name__, "text": str(node)}
     return {"tag": node.name, "attrs": copy.deepcopy(node.attrs), "children": [_dom_value(c) for c in node.children]}
@@ -243,18 +284,24 @@ def _html_inventory(raw):
     export wrapper fidelity stays with the retained original, not this DOM profile.
     """
     from bs4 import BeautifulSoup, Tag
+
     soup = BeautifulSoup(raw.decode("utf-8"), "html.parser")
-    roles = [node for node in soup.find_all(attrs={"data-message-author-role": True})
-             if not any(isinstance(parent, Tag) and parent.has_attr("data-message-author-role") for parent in node.parents)]
+    roles = [
+        node
+        for node in soup.find_all(attrs={"data-message-author-role": True})
+        if not any(isinstance(parent, Tag) and parent.has_attr("data-message-author-role") for parent in node.parents)
+    ]
     if len(roles) > MAX_RECORDS:
         raise MasterInvalid("HTML role nodes exceed decoder budget")
     locators = {id(node): f"dom:role/{index}" for index, node in enumerate(roles)}
+
     def skeleton(node):
         if id(node) in locators:
             return {"component_locator": locators[id(node)]}
         if not isinstance(node, Tag):
             return {"node_type": type(node).__name__, "text": str(node)}
         return {"tag": node.name, "attrs": copy.deepcopy(node.attrs), "children": [skeleton(c) for c in node.children]}
+
     values = {"dom:document": skeleton(soup)}
     values.update({locators[id(node)]: _dom_value(node) for node in roles})
     return values, soup, roles
@@ -268,13 +315,29 @@ def _html(source, raw):
     use JSON profiles for native payloads and print pages for PDF/OCR provenance.
     """
     values, soup, roles = _html_inventory(raw)
-    components = [{"locator": "dom:document", "native_id": None, "kind": "export.metadata",
-                   "value": values["dom:document"], "text": None, "representation": "parsed_html_dom"}]
+    components = [
+        {
+            "locator": "dom:document",
+            "native_id": None,
+            "kind": "export.metadata",
+            "value": values["dom:document"],
+            "text": None,
+            "representation": "parsed_html_dom",
+        }
+    ]
     for index, node in enumerate(roles):
         locator = f"dom:role/{index}"
-        components.append({"locator": locator, "native_id": None, "kind": "chat.message",
-                           "value": values[locator], "text": node.get_text(),
-                           "role": str(node["data-message-author-role"]), "representation": "rendered_text"})
+        components.append(
+            {
+                "locator": locator,
+                "native_id": None,
+                "kind": "chat.message",
+                "value": values[locator],
+                "text": node.get_text(),
+                "role": str(node["data-message-author-role"]),
+                "representation": "rendered_text",
+            }
+        )
     cids = set()
     if source.get("platform") == "chatgpt":
         for link in soup.find_all("link", rel="canonical"):
@@ -296,23 +359,41 @@ def _print_inventory(raw):
     value = _json(raw)
     if not isinstance(value, dict) or not isinstance(value.get("pages"), list):
         raise MasterInvalid("print profile requires retained extractor pages")
-    components = [{"locator": "/@metadata", "native_id": None, "kind": "export.metadata",
-                   "value": {k: v for k, v in value.items() if k != "pages"}, "text": None}]
+    components = [
+        {
+            "locator": "/@metadata",
+            "native_id": None,
+            "kind": "export.metadata",
+            "value": {k: v for k, v in value.items() if k != "pages"},
+            "text": None,
+        }
+    ]
     for index, page in enumerate(value["pages"]):
         if not isinstance(page, dict) or not isinstance(page.get("text"), str):
             raise MasterInvalid("print page requires exact text")
         text, base = page["text"], f"/pages/{index}"
-        components.append({"locator": base + "/@metadata", "native_id": None, "kind": "page.metadata",
-                           "value": {k: v for k, v in page.items() if k != "text"}, "text": None})
+        components.append(
+            {
+                "locator": base + "/@metadata",
+                "native_id": None,
+                "kind": "page.metadata",
+                "value": {k: v for k, v in page.items() if k != "text"},
+                "text": None,
+            }
+        )
         matches = list(re.finditer(r"(?m)^(User|Assistant|Human|Claude|Gemini|Model|Tool):[ \t]?", text))
         boundaries = sorted({0, len(text), *(m.start() for m in matches)})
         by_start = {m.start(): m for m in matches}
         for start, end in zip(boundaries, boundaries[1:]):
             match = by_start.get(start)
-            component = {"locator": base + f"/text/chars:{start}:{end}", "native_id": None,
-                         "kind": "chat.message" if match else "export.fragment", "value": text[start:end],
-                         "text": text[match.end():end].removesuffix("\n") if match else None,
-                         "role": match.group(1).lower() if match else "unknown"}
+            component = {
+                "locator": base + f"/text/chars:{start}:{end}",
+                "native_id": None,
+                "kind": "chat.message" if match else "export.fragment",
+                "value": text[start:end],
+                "text": text[match.end() : end].removesuffix("\n") if match else None,
+                "role": match.group(1).lower() if match else "unknown",
+            }
             components.append(component)
         if len(components) > MAX_RECORDS:
             raise MasterInvalid("print page components exceed decoder budget")
@@ -333,7 +414,13 @@ def _print_pages(source, raw):
     components = _print_inventory(raw)
     for component in components:
         component["representation"] = representation
-    return NativeExport(source, None, "", components, ["page text requires source binary and extraction provenance; no inferred chat identity"])
+    return NativeExport(
+        source,
+        None,
+        "",
+        components,
+        ["page text requires source binary and extraction provenance; no inferred chat identity"],
+    )
 
 
 def _role_markdown(raw):
@@ -354,7 +441,10 @@ def _role_markdown(raw):
             elif token[0] == fence[0] and len(token) >= len(fence):
                 fence = None
         if fence is None and not marker:
-            for role, patterns in (("user", ClaudeMdParser._USER_PATTERNS), ("assistant", ClaudeMdParser._ASSISTANT_PATTERNS)):
+            for role, patterns in (
+                ("user", ClaudeMdParser._USER_PATTERNS),
+                ("assistant", ClaudeMdParser._ASSISTANT_PATTERNS),
+            ):
                 match = next((p.match(line) for p in patterns if p.match(line)), None)
                 if match:
                     starts.append((cursor, cursor + match.end(), role))
@@ -366,7 +456,7 @@ def _role_markdown(raw):
     for start, end in zip(boundaries, boundaries[1:]):
         head = heads.get(start)
         component = _fragment(text, start, end, "chat.message" if head else "export.fragment")
-        component["text"] = text[head[0]:end].removesuffix("\n") if head else None
+        component["text"] = text[head[0] : end].removesuffix("\n") if head else None
         component["role"] = head[1] if head else "unknown"
         component["representation"] = "markdown_text"
         components.append(component)
@@ -408,8 +498,13 @@ def _markdown(source: dict, text: str) -> NativeExport:
 
 def _fragment(text, start, end, kind):
     """Retain an exact character span; inputs: text/range; outputs: component; effects: none."""
-    return {"locator": f"chars:{start}:{end}", "native_id": None, "kind": kind,
-            "value": text[start:end], "text": text[start:end]}
+    return {
+        "locator": f"chars:{start}:{end}",
+        "native_id": None,
+        "kind": kind,
+        "value": text[start:end],
+        "text": text[start:end],
+    }
 
 
 def inventory_json(raw: bytes) -> dict[str, Any]:
@@ -495,7 +590,10 @@ def resolve_locator(master, mapping: dict) -> Any:
     one matching contribution and source-native-value/v1; v1 requires primary data.
     """
     try:
-        if mapping["master_id"] != master.manifest["master_id"] or mapping["generation"] != master.manifest["generation"]:
+        if (
+            mapping["master_id"] != master.manifest["master_id"]
+            or mapping["generation"] != master.manifest["generation"]
+        ):
             raise MasterInvalid("locator belongs to a different master generation")
         units = {u["id"]: u for u in master.records["units"]}
         unit = units[mapping["unit_id"]]
@@ -506,9 +604,11 @@ def resolve_locator(master, mapping: dict) -> Any:
             if mapping["native_value_pointer"] != "/extensions/propria.native":
                 raise MasterInvalid("v1 locator requires primary native pointer")
             return copy.deepcopy(unit["extensions"]["propria.native"])
-        if (mapping["contract"] != "ai-master-locator/v2"
-                or mapping.get("native_resolver") != "source-native-value/v1"
-                or mapping["native_value_pointer"] != "/extensions/propria.contributions"):
+        if (
+            mapping["contract"] != "ai-master-locator/v2"
+            or mapping.get("native_resolver") != "source-native-value/v1"
+            or mapping["native_value_pointer"] != "/extensions/propria.contributions"
+        ):
             raise MasterInvalid("unsupported source locator contract or resolver")
         matching = [c for c in unit["extensions"].get("propria.contributions", []) if c["source_ref"] == ref]
         if len(matching) != 1:
@@ -532,7 +632,7 @@ def _source_value(unit, ref, units):
     paths = set()
     for slot in contribution["text_slots"]:
         path = tuple(slot["path"])
-        if path in paths or any(path[:len(p)] == p or p[:len(path)] == path for p in paths):
+        if path in paths or any(path[: len(p)] == p or p[: len(path)] == path for p in paths):
             raise MasterInvalid("overlapping contribution replacement paths")
         paths.add(path)
         pieces = []
@@ -599,14 +699,19 @@ def verify_export(master, source_id: str, raw: bytes, format_id: str, conversati
         if not expected or set(expected) != set(values):
             errors.append("independent native inventory membership differs")
         for locator, value in expected.items():
-            if json.dumps(values.get(locator), sort_keys=True, allow_nan=False) != json.dumps(value, sort_keys=True, allow_nan=False):
+            if json.dumps(values.get(locator), sort_keys=True, allow_nan=False) != json.dumps(
+                value, sort_keys=True, allow_nan=False
+            ):
                 errors.append("native component differs: " + locator)
     elif format_id == "chatgpt-share-markdown":
         text = raw.decode("utf-8")
         cursor = 0
         try:
-            spans = sorted((int(k.split(":")[1]), int(k.split(":")[2]), k, v) for k, v in values.items()
-                           if k.startswith("chars:") and len(k.split(":")) == 3)
+            spans = sorted(
+                (int(k.split(":")[1]), int(k.split(":")[2]), k, v)
+                for k, v in values.items()
+                if k.startswith("chars:") and len(k.split(":")) == 3
+            )
             if len(spans) != len(values) or not spans:
                 errors.append("Markdown contribution spans missing or malformed")
             for start, end, locator, value in spans:
@@ -619,6 +724,11 @@ def verify_export(master, source_id: str, raw: bytes, format_id: str, conversati
             errors.append("invalid Markdown contribution range")
     else:
         raise MasterInvalid("unsupported independent verification profile")
-    return {"source_version_id": source_id, "master_id": master.manifest["master_id"],
-            "generation": master.manifest["generation"], "passed": not errors, "errors": errors,
-            "scope": "One supplied export/conversation; whole-container/asset closure remains separate"}
+    return {
+        "source_version_id": source_id,
+        "master_id": master.manifest["master_id"],
+        "generation": master.manifest["generation"],
+        "passed": not errors,
+        "errors": errors,
+        "scope": "One supplied export/conversation; whole-container/asset closure remains separate",
+    }

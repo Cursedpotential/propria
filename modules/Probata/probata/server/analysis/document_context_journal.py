@@ -51,16 +51,10 @@ class DocumentProviderJournal:
         Inputs: generation-owned path. Output: record. Effects: file read only;
         malformed or foreign checkpoints never authorize a provider request.
         """
-        if (
-            path.is_symlink()
-            or not path.is_file()
-            or path.stat().st_size > 32 * 1024 * 1024
-        ):
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
             raise ContextInvalid("document provider checkpoint is unavailable")
         value = json.loads(path.read_bytes())
-        if not isinstance(value, dict) or any(
-            value.get(k) != v for k, v in self.binding.items()
-        ):
+        if not isinstance(value, dict) or any(value.get(k) != v for k, v in self.binding.items()):
             raise ContextInvalid("document provider checkpoint source differs")
         return value
 
@@ -73,15 +67,11 @@ class DocumentProviderJournal:
         value = {**self.binding, **fields}
         return self.write(
             path,
-            json.dumps(
-                value, ensure_ascii=False, sort_keys=True, allow_nan=False
-            ).encode(),
+            json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False).encode(),
             require_new=exclusive,
         )
 
-    def execute(
-        self, kind: str, request: dict, operation: Callable, validate: Callable
-    ):
+    def execute(self, kind: str, request: dict, operation: Callable, validate: Callable):
         """Reuse a completed request or exclusively reserve one bounded provider call.
 
         Inputs: scan/tag or embedding request, operation and output validator.
@@ -92,9 +82,7 @@ class DocumentProviderJournal:
         if kind not in {"scan-tag", "embedding"}:
             raise ContextInvalid("unknown document provider operation")
         key = hashlib.sha256(
-            json.dumps(
-                request, ensure_ascii=False, sort_keys=True, allow_nan=False
-            ).encode()
+            json.dumps(request, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
         ).hexdigest()
         intent_path = self.path(f"provider-{kind}-{key}.intent.json")
         outcome_path = self.path(f"provider-{kind}-{key}.outcome.json")
@@ -107,27 +95,20 @@ class DocumentProviderJournal:
                     "document provider outcome is unknown; reconcile before another model call"
                 )
             outcome = self._read(outcome_path)
-            if outcome.get("intent_ref") != intent_path.as_uri() or outcome.get(
-                "owner"
-            ) != intent.get("owner"):
+            if outcome.get("intent_ref") != intent_path.as_uri() or outcome.get("owner") != intent.get("owner"):
                 raise ContextInvalid("document provider outcome lease differs")
             if outcome.get("status") == "unknown":
                 raise ProviderOutcomeUnknown(
                     "document provider outcome is failed or unknown; reconciliation is required"
                 )
             if outcome.get("status") != "complete":
-                raise ContextInvalid(
-                    "document provider outcome is failed or unknown; reconciliation is required"
-                )
+                raise ContextInvalid("document provider outcome is failed or unknown; reconciliation is required")
             if outcome.get("budget_name") not in {
                 f"provider-budget-{slot}.json" for slot in range(1, self.maximum + 1)
             }:
                 raise ContextInvalid("document provider budget reference is invalid")
             budget = self._read(self.path(outcome["budget_name"]))
-            if (
-                budget.get("intent_ref") != intent_path.as_uri()
-                or budget.get("owner") != intent["owner"]
-            ):
+            if budget.get("intent_ref") != intent_path.as_uri() or budget.get("owner") != intent["owner"]:
                 raise ContextInvalid("document provider budget differs")
             value = outcome["value"]
             validate(value)
@@ -157,9 +138,7 @@ class DocumentProviderJournal:
             except FileExistsError:
                 continue
         if budget_name is None:
-            raise ContextInvalid(
-                "document durable provider budget is exhausted; no request was sent"
-            )
+            raise ContextInvalid("document durable provider budget is exhausted; no request was sent")
         common = {
             "intent_ref": intent_path.as_uri(),
             "owner": owner,
@@ -190,10 +169,7 @@ class DocumentProviderJournal:
         Inputs: this generation's journal. Output: conservative call count.
         Effects: bounded file reads; never equate a missing response with no spend.
         """
-        return sum(
-            self.path(f"provider-budget-{slot}.json").exists()
-            for slot in range(1, self.maximum + 1)
-        )
+        return sum(self.path(f"provider-budget-{slot}.json").exists() for slot in range(1, self.maximum + 1))
 
     def completed(self, kind: str, request: dict, validate: Callable):
         """Read a completed batch without reserving a call when a checkpoint is missing.
@@ -203,25 +179,17 @@ class DocumentProviderJournal:
         checkpoint so a malformed cache can never start paid inference.
         """
         key = hashlib.sha256(
-            json.dumps(
-                request, ensure_ascii=False, sort_keys=True, allow_nan=False
-            ).encode()
+            json.dumps(request, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
         ).hexdigest()
         if (
             not self.path(f"provider-{kind}-{key}.intent.json").exists()
             or not self.path(f"provider-{kind}-{key}.outcome.json").exists()
         ):
-            raise ContextInvalid(
-                "completed document provider batch has no durable intent/outcome"
-            )
+            raise ContextInvalid("completed document provider batch has no durable intent/outcome")
         return self.execute(
             kind,
             request,
-            lambda: (_ for _ in ()).throw(
-                ContextInvalid(
-                    "provider execution is forbidden while reading a checkpoint"
-                )
-            ),
+            lambda: (_ for _ in ()).throw(ContextInvalid("provider execution is forbidden while reading a checkpoint")),
             validate,
         )
 
@@ -233,9 +201,7 @@ class DocumentProviderJournal:
         unavailable labels so a concurrent confirmed response cannot be displaced.
         """
         key = hashlib.sha256(
-            json.dumps(
-                request, ensure_ascii=False, sort_keys=True, allow_nan=False
-            ).encode()
+            json.dumps(request, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
         ).hexdigest()
         intent_path = self.path(f"provider-{kind}-{key}.intent.json")
         outcome_path = self.path(f"provider-{kind}-{key}.outcome.json")
@@ -247,8 +213,6 @@ class DocumentProviderJournal:
         if not outcome_path.exists():
             return True
         outcome = self._read(outcome_path)
-        if outcome.get("intent_ref") != intent_path.as_uri() or outcome.get(
-            "owner"
-        ) != intent.get("owner"):
+        if outcome.get("intent_ref") != intent_path.as_uri() or outcome.get("owner") != intent.get("owner"):
             raise ContextInvalid("document provider pending lease differs")
         return outcome.get("status") == "unknown"

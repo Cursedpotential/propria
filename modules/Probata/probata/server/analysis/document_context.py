@@ -69,19 +69,14 @@ def identity(params):
     }
     source["attribution"] = attribution
     expected = params.get("source_sha256") or ""
-    if not isinstance(expected, str) or (
-        expected and not re.fullmatch(r"[0-9a-fA-F]{64}", expected)
-    ):
+    if not isinstance(expected, str) or (expected and not re.fullmatch(r"[0-9a-fA-F]{64}", expected)):
         raise ContextInvalid("optional source_sha256 must be a SHA-256 digest")
     source["source_sha256"] = expected.lower()
     for key, value in source.items():
         if value is not None and (not isinstance(value, str) or len(value) > 4096):
             raise ContextInvalid(f"{key} must be bounded text")
     try:
-        if (
-            not source["source_version_id"]
-            or UUID(source["source_version_id"]).int == 0
-        ):
+        if not source["source_version_id"] or UUID(source["source_version_id"]).int == 0:
             raise ValueError
     except (ValueError, TypeError, AttributeError):
         raise ContextInvalid("source_version_id must be a nonzero UUID") from None
@@ -146,21 +141,12 @@ def _generation(params, *, create=False, allow_unretained=False):
     original = params.get("source_workflow_id")
     if not isinstance(request_id, str) or not request_id or len(request_id) > 300:
         raise ContextInvalid("bounded request identity is required")
-    if (
-        not isinstance(original, str)
-        or re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", original) is None
-    ):
+    if not isinstance(original, str) or re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", original) is None:
         raise ContextInvalid("the recorded original source_workflow_id is required")
     ref = params.get("generation_ref")
     if ref:
         uri = urlsplit(ref)
-        directory = Path(
-            unquote(
-                uri.path[1:]
-                if os.name == "nt" and re.match(r"^/[A-Za-z]:/", uri.path)
-                else uri.path
-            )
-        )
+        directory = Path(unquote(uri.path[1:] if os.name == "nt" and re.match(r"^/[A-Za-z]:/", uri.path) else uri.path))
         if (
             uri.scheme != "file"
             or uri.netloc
@@ -173,9 +159,7 @@ def _generation(params, *, create=False, allow_unretained=False):
             or directory.as_uri() != ref
             or re.fullmatch(r"[0-9a-f-]{36}", directory.name) is None
         ):
-            raise ContextInvalid(
-                "document generation reference is outside the retained namespace"
-            )
+            raise ContextInvalid("document generation reference is outside the retained namespace")
     else:
         chunker = _chunker_id()
         scope = uuid5(
@@ -214,19 +198,14 @@ def _generation(params, *, create=False, allow_unretained=False):
             or any(manifest.get(key) != value for key, value in expected.items())
             or not isinstance(manifest.get("chunker_id"), str)
             or not manifest["chunker_id"]
-            or (
-                params.get("chunker_id")
-                and params["chunker_id"] != manifest["chunker_id"]
-            )
+            or (params.get("chunker_id") and params["chunker_id"] != manifest["chunker_id"])
         ):
             raise ContextInvalid("document generation/recipe/source pins changed")
         return directory, manifest
     if not ref and not create and allow_unretained:
         return directory, {**expected, "chunker_id": _chunker_id()}
     if ref or not create:
-        raise ContextInvalid(
-            "document generation is not retained; use the original retention receipt"
-        )
+        raise ContextInvalid("document generation is not retained; use the original retention receipt")
     from server.analysis.ai_context_segments import (
         DEFAULT_SEGMENT_BASE_URL,
         segment_model_id,
@@ -236,16 +215,11 @@ def _generation(params, *, create=False, allow_unretained=False):
         **expected,
         "chunker_id": _chunker_id(),
         "scan_model_id": segment_model_id(),
-        "scan_endpoint": os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip()
-        or DEFAULT_SEGMENT_BASE_URL,
+        "scan_endpoint": os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip() or DEFAULT_SEGMENT_BASE_URL,
     }
     if params.get("chunker_id") and params["chunker_id"] != manifest["chunker_id"]:
-        raise ContextInvalid(
-            "requested document chunker differs from the installed recipe"
-        )
-    _write_bytes(
-        path, json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode()
-    )
+        raise ContextInvalid("requested document chunker differs from the installed recipe")
+    _write_bytes(path, json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode())
     return directory, manifest
 
 
@@ -254,13 +228,7 @@ def _path(params, stage):
     request_id = params.get("request_id")
     if not isinstance(request_id, str) or not request_id or len(request_id) > 300:
         raise ContextInvalid("bounded request identity is required")
-    if (
-        not isinstance(stage, str)
-        or "/" in stage
-        or "\\" in stage
-        or ".." in stage
-        or len(stage) > 200
-    ):
+    if not isinstance(stage, str) or "/" in stage or "\\" in stage or ".." in stage or len(stage) > 200:
         raise ContextInvalid("invalid document stage name")
     if _recipe(params) == PIPELINE_RECIPE:
         return _generation(params, allow_unretained=True)[0] / stage
@@ -288,11 +256,7 @@ def _write_bytes(path, data, *, require_new=False):
     if path.exists():
         if require_new:
             raise FileExistsError(path)
-        if (
-            path.is_symlink()
-            or path.stat().st_size != len(data)
-            or path.read_bytes() != data
-        ):
+        if path.is_symlink() or path.stat().st_size != len(data) or path.read_bytes() != data:
             raise ContextInvalid("existing document output differs")
         return path.as_uri()
     staged = path.with_name(f".{path.name}.staged-{uuid4()}")
@@ -305,11 +269,7 @@ def _write_bytes(path, data, *, require_new=False):
     except FileExistsError:
         if require_new:
             raise
-        if (
-            path.is_symlink()
-            or path.stat().st_size != len(data)
-            or path.read_bytes() != data
-        ):
+        if path.is_symlink() or path.stat().st_size != len(data) or path.read_bytes() != data:
             raise ContextInvalid("existing document output differs") from None
     if os.name != "nt":
         directory = os.open(path.parent, os.O_RDONLY)
@@ -345,9 +305,7 @@ def _save(params, stage, **fields):
         )
     ref = _write_bytes(
         _path(params, stage + ".json"),
-        json.dumps(bundle, ensure_ascii=False, sort_keys=True, allow_nan=False).encode(
-            "utf-8"
-        ),
+        json.dumps(bundle, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8"),
     )
     return _receipt(ref, bundle, params)
 
@@ -386,12 +344,7 @@ def _receipt(ref, bundle, params):
 def _read(params, stage, ref=None):
     """Read the exact bounded request stage; input reference, output validated bundle, effects filesystem read."""
     path = _path(params, stage + ".json")
-    if (
-        ref != path.as_uri()
-        or path.is_symlink()
-        or not path.is_file()
-        or path.stat().st_size > MAX_BUNDLE_BYTES
-    ):
+    if ref != path.as_uri() or path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BUNDLE_BYTES:
         raise ContextInvalid(f"{stage} reference is unavailable or mismatched")
     try:
         bundle = json.loads(path.read_bytes())
@@ -426,14 +379,9 @@ def _read(params, stage, ref=None):
             )
         ):
             raise ContextInvalid("document stage generation pins differ")
-    if any(
-        params.get(key) and bundle.get(key) != params[key]
-        for key in predecessors.get(stage, ())
-    ):
+    if any(params.get(key) and bundle.get(key) != params[key] for key in predecessors.get(stage, ())):
         raise ContextInvalid("document stage predecessor differs")
-    if bundle.get("counts", {}).get("chunks", 0) > _bound(
-        params, "max_chunks", MAX_CHUNKS
-    ):
+    if bundle.get("counts", {}).get("chunks", 0) > _bound(params, "max_chunks", MAX_CHUNKS):
         raise ContextInvalid("document exceeds chunk bound")
     return bundle
 
@@ -441,11 +389,7 @@ def _read(params, stage, ref=None):
 def _cached(params, stage):
     """Read an existing stage receipt when present; inputs request/stage, output optional receipt, effects read."""
     path = _path(params, stage + ".json")
-    return (
-        _receipt(path.as_uri(), _read(params, stage, path.as_uri()), params)
-        if path.exists()
-        else None
-    )
+    return _receipt(path.as_uri(), _read(params, stage, path.as_uri()), params) if path.exists() else None
 
 
 def _source_bytes(params):
@@ -465,71 +409,43 @@ def _source_bytes(params):
             or configured.query
             or configured.fragment
         ):
-            raise ContextInvalid(
-                "the existing upload receipt service origin is not configured"
-            )
+            raise ContextInvalid("the existing upload receipt service origin is not configured")
         data = bytearray()
         with (
             httpx.Client(timeout=60, follow_redirects=False) as client,
-            client.stream(
-                "GET", f"{origin}/acquisition/upload/{uri.netloc}"
-            ) as response,
+            client.stream("GET", f"{origin}/acquisition/upload/{uri.netloc}") as response,
         ):
             # The existing sealed-upload handler returns Content-Length without
             # ETag. Its upload locator is verified against the actual bytes below;
             # a supplied conflicting ETag still indicates a changed response.
             etag = response.headers.get("etag")
-            if response.status_code != 200 or (
-                etag is not None and etag.strip('"') != uri.netloc
-            ):
-                raise ContextInvalid(
-                    "uploaded source receipt is unavailable or changed"
-                )
+            if response.status_code != 200 or (etag is not None and etag.strip('"') != uri.netloc):
+                raise ContextInvalid("uploaded source receipt is unavailable or changed")
             for part in response.iter_bytes():
                 data.extend(part)
                 if len(data) > maximum:
                     raise ContextInvalid("document exceeds source bound")
         body = bytes(data)
         if hashlib.sha256(body).hexdigest() != uri.netloc:
-            raise ContextInvalid(
-                "uploaded source bytes differ from their supplied receipt"
-            )
+            raise ContextInvalid("uploaded source bytes differ from their supplied receipt")
     elif uri.scheme == "file":
-        root = Path(
-            os.environ.get("AI_CONTEXT_SOURCE_ROOT", "/data/proffer/source-objects")
-        ).resolve()
-        path = Path(
-            unquote(
-                uri.path[1:]
-                if os.name == "nt" and re.match(r"^/[A-Za-z]:/", uri.path)
-                else uri.path
-            )
-        )
+        root = Path(os.environ.get("AI_CONTEXT_SOURCE_ROOT", "/data/proffer/source-objects")).resolve()
+        path = Path(unquote(uri.path[1:] if os.name == "nt" and re.match(r"^/[A-Za-z]:/", uri.path) else uri.path))
         if (
             path.is_symlink()
             or not path.is_file()
             or not path.resolve().is_relative_to(root)
             or path.stat().st_size > maximum
         ):
-            raise ContextInvalid(
-                "document source unavailable or outside configured source root"
-            )
+            raise ContextInvalid("document source unavailable or outside configured source root")
         with path.open("rb") as stream:
             body = stream.read(maximum + 1)
     else:
         import boto3
 
-        endpoint = os.environ.get(
-            "AI_CONTEXT_B2_ENDPOINT_URL"
-            if uri.scheme == "b2"
-            else "AI_CONTEXT_S3_ENDPOINT_URL"
-        )
+        endpoint = os.environ.get("AI_CONTEXT_B2_ENDPOINT_URL" if uri.scheme == "b2" else "AI_CONTEXT_S3_ENDPOINT_URL")
         options = {}
-        credentials_path = (
-            os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE")
-            if uri.scheme == "b2"
-            else None
-        )
+        credentials_path = os.environ.get("AI_CONTEXT_B2_CREDENTIALS_FILE") if uri.scheme == "b2" else None
         if credentials_path:
             path = Path(credentials_path)
             if not path.is_file() or path.stat().st_size > 16384:
@@ -546,19 +462,14 @@ def _source_bytes(params):
         args = {"Bucket": uri.netloc, "Key": unquote(uri.path.lstrip("/"))}
         if source["provider_version_id"]:
             args["VersionId"] = source["provider_version_id"]
-        response = boto3.client("s3", endpoint_url=endpoint, **options).get_object(
-            **args
-        )
+        response = boto3.client("s3", endpoint_url=endpoint, **options).get_object(**args)
         if response.get("ContentLength", 0) > maximum:
             raise ContextInvalid("document exceeds source bound")
         try:
             body = response["Body"].read(maximum + 1)
         finally:
             response["Body"].close()
-        if (
-            source["provider_version_id"]
-            and response.get("VersionId") != source["provider_version_id"]
-        ):
+        if source["provider_version_id"] and response.get("VersionId") != source["provider_version_id"]:
             raise ContextInvalid("document provider version differs")
     if len(body) > maximum:
         raise ContextInvalid("document exceeds source bound")
@@ -672,13 +583,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
     cached = _cached(params, "scan_tag")
     if cached:
         return cached
-    tagger = (
-        default_segmenter()
-        if segmenter is None
-        else None
-        if segmenter is False
-        else segmenter
-    )
+    tagger = default_segmenter() if segmenter is None else None if segmenter is False else segmenter
     units = segments.paragraphs(decoded["text"])
     plan, unavailable, errors = [], 0, []
     journal = _journal(params)
@@ -690,10 +595,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
         status = "unavailable"
         if tagger:
             model = getattr(tagger, "model_id", None) or segment_model_id()
-            endpoint = (
-                os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip()
-                or DEFAULT_SEGMENT_BASE_URL
-            )
+            endpoint = os.environ.get("AI_CONTEXT_SEGMENT_BASE_URL", "").strip() or DEFAULT_SEGMENT_BASE_URL
             request = {
                 "model": model,
                 "provider_endpoint": generation["scan_endpoint"],
@@ -704,9 +606,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
                 if model != generation["scan_model_id"] or (
                     segmenter is None and endpoint != generation["scan_endpoint"]
                 ):
-                    raise ContextInvalid(
-                        "document tagger differs from this generation's frozen provider"
-                    )
+                    raise ContextInvalid("document tagger differs from this generation's frozen provider")
                 raw = journal.execute(
                     "scan-tag",
                     request,
@@ -810,9 +710,7 @@ def chunk(params, *, neural=None):
     if cached:
         return cached
     if _recipe(params) != PIPELINE_RECIPE:
-        raise ContextInvalid(
-            "legacy document generation has no completed chunk checkpoint; do not relabel its recipe"
-        )
+        raise ContextInvalid("legacy document generation has no completed chunk checkpoint; do not relabel its recipe")
     if neural is not None:
         raise ContextInvalid(
             "the document v2 default is sentence chunking; neural requires a separate task-specific recipe"
@@ -823,9 +721,7 @@ def chunk(params, *, neural=None):
     _read(params, "scan_tag", params.get("scan_tag_ref"))
     from server.analysis.document_context_segments import chunks as document_chunks
 
-    chunks = document_chunks(
-        decoded["text"], before["segments"], _bound(params, "max_chunks", MAX_CHUNKS)
-    )
+    chunks = document_chunks(decoded["text"], before["segments"], _bound(params, "max_chunks", MAX_CHUNKS))
     return _save(
         params,
         "prepared",
@@ -849,18 +745,14 @@ def _vectors(vectors, count):
             not isinstance(vector, list)
             or len(vector) != 2048
             or any(
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
+                isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
                 for value in vector
             )
             or not any(value != 0 for value in vector)
             for vector in vectors
         )
     ):
-        raise RuntimeError(
-            "document embedding provider returned incomplete or invalid vectors"
-        )
+        raise RuntimeError("document embedding provider returned incomplete or invalid vectors")
 
 
 def _embedder():
@@ -895,25 +787,15 @@ def _embedder():
                 },
             )
             if response.status_code != 200:
-                raise RuntimeError(
-                    f"document embedding failed: HTTP {response.status_code}"
-                )
+                raise RuntimeError(f"document embedding failed: HTTP {response.status_code}")
             data = response.json().get("data", [])
             if (
                 not isinstance(data, list)
-                or any(
-                    not isinstance(item, dict) or type(item.get("index")) is not int
-                    for item in data
-                )
+                or any(not isinstance(item, dict) or type(item.get("index")) is not int for item in data)
                 or sorted(item["index"] for item in data) != list(range(len(texts)))
             ):
-                raise RuntimeError(
-                    "document embedding indices are incomplete or duplicated"
-                )
-            vectors = [
-                item["embedding"]
-                for item in sorted(data, key=lambda item: item["index"])
-            ]
+                raise RuntimeError("document embedding indices are incomplete or duplicated")
+            vectors = [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
             _vectors(vectors, len(texts))
             return vectors
 
@@ -930,10 +812,9 @@ def _target_configuration():
     Inputs: server environment. Output: endpoint, existing collection and named
     vector. Effects: none. No collection, source identity or credential is invented.
     """
-    base = (
-        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL")
-        or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", "")
-    ).rstrip("/")
+    base = (os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", "")).rstrip(
+        "/"
+    )
     collection = os.environ.get("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "")
     uri = urlsplit(base)
     if (
@@ -946,9 +827,7 @@ def _target_configuration():
         or uri.fragment
         or re.fullmatch(r"[A-Z][A-Za-z0-9]*", collection) is None
     ):
-        raise ContextInvalid(
-            "an explicit existing document publication target is required before model work"
-        )
+        raise ContextInvalid("an explicit existing document publication target is required before model work")
     return {"weaviate_url": base, "collection": collection, "vector_name": "text_nim"}
 
 
@@ -961,9 +840,7 @@ def _publication_plan(params, *, embedder=None):
     target or changing already published properties on a resumed attempt.
     """
     if _recipe(params) != PIPELINE_RECIPE:
-        raise ContextInvalid(
-            "legacy provider/publication target is unpinned; reconcile the original generation"
-        )
+        raise ContextInvalid("legacy provider/publication target is unpinned; reconcile the original generation")
     generation = _generation(params)[1]
     target = _target_configuration()
     expected = {
@@ -995,22 +872,13 @@ def _publication_plan(params, *, embedder=None):
             or not 1 <= plan["batch_size"] <= 256
             or plan.get("dimensions") != 2048
         ):
-            raise ContextInvalid(
-                "document publication target, model or generation pins changed"
-            )
+            raise ContextInvalid("document publication target, model or generation pins changed")
         return plan
     if embedder is None:
-        raise ContextInvalid(
-            "document generation has no immutable provider/publication plan"
-        )
+        raise ContextInvalid("document generation has no immutable provider/publication plan")
     model = getattr(embedder, "model", None)
     batch_size = getattr(embedder, "batch_size", 32)
-    if (
-        not isinstance(model, str)
-        or not model
-        or type(batch_size) is not int
-        or not 1 <= batch_size <= 256
-    ):
+    if not isinstance(model, str) or not model or type(batch_size) is not int or not 1 <= batch_size <= 256:
         raise ContextInvalid("document embedding model/batch identity is unavailable")
     plan = {
         **expected,
@@ -1053,9 +921,7 @@ def embed(params, *, embedder=None):
     """
     prepared = _read(params, "prepared", params.get("prepared_ref"))
     if _recipe(params) != PIPELINE_RECIPE:
-        raise ContextInvalid(
-            "legacy embedding has no durable provider accounting; reconcile before model work"
-        )
+        raise ContextInvalid("legacy embedding has no durable provider accounting; reconcile before model work")
     path = _path(params, "publication-plan.json")
     adapter = embedder
     created = False
@@ -1090,13 +956,10 @@ def embed(params, *, embedder=None):
                         adapter, created = _embedder(), True
                     if (
                         getattr(adapter, "model", None) != plan["model_id"]
-                        or getattr(adapter, "provider_url", None)
-                        != plan["provider_endpoint"]
+                        or getattr(adapter, "provider_url", None) != plan["provider_endpoint"]
                         or getattr(adapter, "batch_size", 32) != plan["batch_size"]
                     ):
-                        raise ContextInvalid(
-                            "document embedding adapter differs from the immutable provider plan"
-                        )
+                        raise ContextInvalid("document embedding adapter differs from the immutable provider plan")
                     return adapter.embed(inputs)
 
                 batch = journal.execute("embedding", request, perform, validate)
@@ -1104,13 +967,8 @@ def embed(params, *, embedder=None):
         _vectors(vectors, len(texts))
         if cached:
             before = _read(params, "embedded", cached["bundle_ref"])
-            if (
-                before.get("vectors") != vectors
-                or before.get("publication_plan") != plan
-            ):
-                raise ContextInvalid(
-                    "aggregate embedding differs from its durable batch outcomes"
-                )
+            if before.get("vectors") != vectors or before.get("publication_plan") != plan:
+                raise ContextInvalid("aggregate embedding differs from its durable batch outcomes")
             return cached
         return _save(
             params,
@@ -1136,8 +994,7 @@ def _store():
     """Open the explicitly configured existing document collection; output store, effects client allocation."""
     collection = os.environ.get("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "")
     return ContextSearchStore(
-        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL")
-        or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
+        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
         collection,
         "text_nim",
     )
@@ -1155,9 +1012,7 @@ def _objects(params, store):
         or store.vector_name != plan["vector_name"]
         or store.base.rstrip("/") != plan["weaviate_url"]
     ):
-        raise ContextInvalid(
-            "document publication store/model differs from the immutable target plan"
-        )
+        raise ContextInvalid("document publication store/model differs from the immutable target plan")
     if embedded.get("prepared_ref") != params["prepared_ref"]:
         raise ContextInvalid("document embedding predecessor differs")
     _vectors(embedded["vectors"], len(prepared["chunks"]))

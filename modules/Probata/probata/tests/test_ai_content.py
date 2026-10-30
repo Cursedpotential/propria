@@ -6,6 +6,7 @@ provider/search calls; no canonical writes or fixture deletion. Choose for the
 five independent AI content stages, not native parsing or human chunk regressions.
 Byline: Codex / GPT-6.1-Sol / 2026-10-06.
 """
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -29,14 +30,29 @@ def test_native_selected_path_preserves_pointer_and_unknown_time():
     Inputs: branching synthetic native export. Outputs: path and pointer checks.
     Effects: none; choose for source-only decoder regression coverage.
     """
-    source = {"source_version_id": str(uuid4()), "original_object_id": str(uuid4()),
-              "original_sha256": "a" * 64, "version_id": None}
-    native = [{"id": "chat", "current_node": "chosen", "mapping": {
-        "root": {"parent": None, "message": None},
-        "other": {"parent": "root", "message": {"author": {"role": "assistant"},
-                  "content": {"parts": ["abandoned branch"]}}},
-        "chosen": {"parent": "root", "message": {"author": {"role": "assistant"},
-                   "content": {"parts": ["selected text"]}}}}}]
+    source = {
+        "source_version_id": str(uuid4()),
+        "original_object_id": str(uuid4()),
+        "original_sha256": "a" * 64,
+        "version_id": None,
+    }
+    native = [
+        {
+            "id": "chat",
+            "current_node": "chosen",
+            "mapping": {
+                "root": {"parent": None, "message": None},
+                "other": {
+                    "parent": "root",
+                    "message": {"author": {"role": "assistant"}, "content": {"parts": ["abandoned branch"]}},
+                },
+                "chosen": {
+                    "parent": "root",
+                    "message": {"author": {"role": "assistant"}, "content": {"parts": ["selected text"]}},
+                },
+            },
+        }
+    ]
     records = ai.decode_native_conversations(native, source, 10)
     assert len(records) == 1 and records[0]["body"] == "selected text"
     assert records[0]["native_json_pointer"] == "/0/mapping/chosen/message/content/parts/0"
@@ -50,10 +66,13 @@ def test_claude_native_pointer_and_invalid_quote_fail_closed():
     Inputs: synthetic Claude export. Outputs: exact citations or ContentInvalid.
     Effects: none; choose for cross-provider source pointer integrity.
     """
-    source = {"source_version_id": str(uuid4()), "original_object_id": str(uuid4()),
-              "original_sha256": "a" * 64, "version_id": None}
-    native = [{"chat_messages": [{"sender": "assistant", "content": [
-        {"type": "text", "text": "Résumé of work"}]}]}]
+    source = {
+        "source_version_id": str(uuid4()),
+        "original_object_id": str(uuid4()),
+        "original_sha256": "a" * 64,
+        "version_id": None,
+    }
+    native = [{"chat_messages": [{"sender": "assistant", "content": [{"type": "text", "text": "Résumé of work"}]}]}]
     records = ai.decode_native_conversations(native, source, 10)
     row = records[0]
     assert row["native_json_pointer"] == "/0/chat_messages/0/content/0/text"
@@ -80,6 +99,7 @@ def test_inline_original_requires_exact_bytes_and_sha256():
 
         Inputs: fixture bytes. Outputs: scalar. Effects: none.
         """
+
         def scalar_one(self):
             """Return the retained fixture bytes without persistence.
 
@@ -92,6 +112,7 @@ def test_inline_original_requires_exact_bytes_and_sha256():
 
         Inputs: source query. Outputs: scalar result. Effects: none.
         """
+
         def execute(self, statement, params):
             """Return bytes for the exact original-object query.
 
@@ -100,8 +121,12 @@ def test_inline_original_requires_exact_bytes_and_sha256():
             assert "inline_bytes" in str(statement) and params["id"] == "object-id"
             return Result()
 
-    source = {"storage_class": "inline", "original_object_id": "object-id",
-              "original_bytes": len(body), "original_sha256": hashlib.sha256(body).hexdigest()}
+    source = {
+        "storage_class": "inline",
+        "original_object_id": "object-id",
+        "original_bytes": len(body),
+        "original_sha256": hashlib.sha256(body).hexdigest(),
+    }
     assert ai.read_verified_original(Connection(), source)[0]["chat_messages"][0]["text"] == "Hello"
     with pytest.raises(ai.ContentInvalid):
         ai.read_verified_original(Connection(), {**source, "original_sha256": "0" * 64})
@@ -114,6 +139,7 @@ def test_cached_preparation_rehashes_retained_original(scope, monkeypatch):
     and a retry refusal. Effects: retained synthetic file; choose for cache custody.
     """
     from server.context_chunks import db, chunker
+
     original = b'[{"chat_messages":[{"sender":"assistant","text":"Hello"}]}]'
     current = [original]
     bound = {**source(scope), "original_bytes": len(original), "original_sha256": hashlib.sha256(original).hexdigest()}
@@ -122,6 +148,7 @@ def test_cached_preparation_rehashes_retained_original(scope, monkeypatch):
 
     class Connection:
         """Return current inline source bytes for each exact object read."""
+
         def execute(self, statement, params):
             """Expose an immutable-looking object id with mutable test bytes."""
             assert params["id"] == bound["original_object_id"]
@@ -138,7 +165,10 @@ def test_cached_preparation_rehashes_retained_original(scope, monkeypatch):
     with pytest.raises(ai.ContentInvalid, match="native source-only"):
         ai.prepare_content({**scope, "native_source_only": False})
     first = ai.prepare_content(scope)
-    assert first["bundle_sha256"] == hashlib.sha256(Path(first["bundle_ref"].removeprefix("file://")).read_bytes()).hexdigest()
+    assert (
+        first["bundle_sha256"]
+        == hashlib.sha256(Path(first["bundle_ref"].removeprefix("file://")).read_bytes()).hexdigest()
+    )
     current[0] = original.replace(b"Hello", b"Jello")
     with pytest.raises(ai.ContentInvalid, match="SHA256 differs"):
         ai.prepare_content(scope)
@@ -150,16 +180,39 @@ def test_grounded_candidate_rejects_nonfinite_confidence():
     Inputs: one exact native segment and NaN confidence. Outputs: permanent
     validation error. Effects: none; choose for finite candidate bundle proof.
     """
-    row = {"record_id": "r", "body": "Exact quote", "conversation_index": 0,
-           "source_version_id": str(uuid4()), "source_object_id": str(uuid4()),
-           "source_sha256": "a" * 64, "version_id": None,
-           "native_json_pointer": "/0/chat_messages/0/text", "span_unit": "unicode_codepoint"}
-    chunk = {"conversation_index": "0", "conversation_id": None, "chunk_index": 0,
-             "content_key": "synthetic", "segments": [{**row, "text": row["body"],
-                 "body_start": 0, "body_end": len(row["body"])}]}
+    row = {
+        "record_id": "r",
+        "body": "Exact quote",
+        "conversation_index": 0,
+        "source_version_id": str(uuid4()),
+        "source_object_id": str(uuid4()),
+        "source_sha256": "a" * 64,
+        "version_id": None,
+        "native_json_pointer": "/0/chat_messages/0/text",
+        "span_unit": "unicode_codepoint",
+    }
+    chunk = {
+        "conversation_index": "0",
+        "conversation_id": None,
+        "chunk_index": 0,
+        "content_key": "synthetic",
+        "segments": [{**row, "text": row["body"], "body_start": 0, "body_end": len(row["body"])}],
+    }
     with pytest.raises(ai.ContentInvalid, match="confidence"):
-        ai.ground_candidates(chunk, {"candidates": [{"kind": "event", "title": "Event",
-            "record_id": "r", "quote": "Exact quote", "confidence": float("nan")}]})
+        ai.ground_candidates(
+            chunk,
+            {
+                "candidates": [
+                    {
+                        "kind": "event",
+                        "title": "Event",
+                        "record_id": "r",
+                        "quote": "Exact quote",
+                        "confidence": float("nan"),
+                    }
+                ]
+            },
+        )
 
 
 def test_grounded_candidate_emits_narrow_repeated_native_spans():
@@ -169,20 +222,33 @@ def test_grounded_candidate_emits_narrow_repeated_native_spans():
     citations plus top-level span unit for the Go review bridge. Effects: none.
     """
     body = "Alice met Alice"
-    row = {"record_id": "r", "conversation_index": 0,
-           "source_version_id": str(uuid4()), "source_object_id": str(uuid4()),
-           "source_sha256": "a" * 64, "version_id": None,
-           "native_json_pointer": "/0/chat_messages/0/text", "span_unit": "unicode_codepoint"}
-    chunk = {"conversation_index": "0", "conversation_id": None, "chunk_index": 0,
-             "content_key": "synthetic", "segments": [{**row, "text": body,
-                 "body_start": 0, "body_end": len(body)}]}
-    candidate = ai.ground_candidates(chunk, {"candidates": [{"kind": "entity", "title": "Alice",
-        "record_id": "r", "quote": "Alice"}]})[0]
+    row = {
+        "record_id": "r",
+        "conversation_index": 0,
+        "source_version_id": str(uuid4()),
+        "source_object_id": str(uuid4()),
+        "source_sha256": "a" * 64,
+        "version_id": None,
+        "native_json_pointer": "/0/chat_messages/0/text",
+        "span_unit": "unicode_codepoint",
+    }
+    chunk = {
+        "conversation_index": "0",
+        "conversation_id": None,
+        "chunk_index": 0,
+        "content_key": "synthetic",
+        "segments": [{**row, "text": body, "body_start": 0, "body_end": len(body)}],
+    }
+    candidate = ai.ground_candidates(
+        chunk, {"candidates": [{"kind": "entity", "title": "Alice", "record_id": "r", "quote": "Alice"}]}
+    )[0]
     assert candidate["span_unit"] == "unicode_codepoint"
     assert candidate["evidence_quote"] == "Alice"
     assert [part["source_span"]["start"] for part in candidate["occurrences"]] == [0, 10]
-    assert all(part["evidence_quote"] == "Alice" and part["span_unit"] == "unicode_codepoint"
-               for part in candidate["occurrences"])
+    assert all(
+        part["evidence_quote"] == "Alice" and part["span_unit"] == "unicode_codepoint"
+        for part in candidate["occurrences"]
+    )
 
 
 def test_created_work_crosses_native_turns_and_saves_openable_file(scope):
@@ -191,11 +257,20 @@ def test_created_work_crosses_native_turns_and_saves_openable_file(scope):
     Inputs: two synthetic assistant turns. Outputs: one retained plain text file
     and two pointer spans. Effects: files in the retained VPS test scope only.
     """
-    source = {"source_version_id": scope["source_version_id"], "original_object_id": str(uuid4()),
-              "original_sha256": "b" * 64, "version_id": None}
-    native = [{"chat_messages": [
-        {"sender": "assistant", "text": "Subject: Status\nHello,\n"},
-        {"sender": "assistant", "text": "The work is complete.\nRegards,\nMatt"}]}]
+    source = {
+        "source_version_id": scope["source_version_id"],
+        "original_object_id": str(uuid4()),
+        "original_sha256": "b" * 64,
+        "version_id": None,
+    }
+    native = [
+        {
+            "chat_messages": [
+                {"sender": "assistant", "text": "Subject: Status\nHello,\n"},
+                {"sender": "assistant", "text": "The work is complete.\nRegards,\nMatt"},
+            ]
+        }
+    ]
     records = ai.decode_native_conversations(native, source, 10)
     products = ai.conversation_created_works(records)
     assert len(products) == 1 and len(products[0]["source_segments"]) == 2
@@ -245,6 +320,7 @@ def test_neural_text_spans_cover_long_single_turn_and_late_topic():
 
         Inputs: bounded text. Outputs: synthetic chunks. Effects: none.
         """
+
         def chunk(self, text):
             """Expose native Chonkie-compatible offset attributes for span tests.
 
@@ -275,13 +351,13 @@ def test_neural_text_spans_compact_three_character_model_fragment():
 
         Inputs: bounded window. Outputs: chunk offsets. Effects: none.
         """
+
         def chunk(self, text):
             """Return a short middle span in the first window.
 
             Inputs: text. Outputs: offset objects. Effects: none.
             """
-            return [SimpleNamespace(start_index=0), SimpleNamespace(start_index=300),
-                    SimpleNamespace(start_index=303)]
+            return [SimpleNamespace(start_index=0), SimpleNamespace(start_index=300), SimpleNamespace(start_index=303)]
 
     body = "x" * 1200
     spans = neural_text_spans(body, max_chars=1500, neural=TinyCut())
@@ -298,8 +374,10 @@ def test_real_chonkie_neural_offsets_on_late_topic(scope):
     """
     from server.context_chunks.chunker import _built, neural_text_spans
 
-    text = ("The garden inventory lists trees, soil and watering dates. " * 180 +
-            "The court filing discusses exhibits, service, and hearing dates. " * 180)
+    text = (
+        "The garden inventory lists trees, soil and watering dates. " * 180
+        + "The court filing discusses exhibits, service, and hearing dates. " * 180
+    )
     neural = _built("neural_distilbert").neural
     direct = neural.chunk(text[:2500])
     assert direct and all(hasattr(part, "start_index") for part in direct)
@@ -320,9 +398,13 @@ def scope(monkeypatch):
     root = Path(os.environ["AI_CONTENT_TEST_ROOT"]) / uuid4().hex
     root.mkdir(parents=True)
     monkeypatch.setenv("AI_CONTENT_ROOT", str(root))
-    return {"request_id": "synthetic-ai-content-" + uuid4().hex,
-            **{key: str(uuid4()) for key in ("source_version_id", "matter_id", "court_case_id")},
-            "operating_mode": "LIVE", "original_ref": str(uuid4()), "native_source_only": True}
+    return {
+        "request_id": "synthetic-ai-content-" + uuid4().hex,
+        **{key: str(uuid4()) for key in ("source_version_id", "matter_id", "court_case_id")},
+        "operating_mode": "LIVE",
+        "original_ref": str(uuid4()),
+        "native_source_only": True,
+    }
 
 
 def record(ordinal, body, *, conversation=0, native_id="native-conversation"):
@@ -331,16 +413,31 @@ def record(ordinal, body, *, conversation=0, native_id="native-conversation"):
     Inputs: ordinal/body/native conversation. Outputs: record. Effects: none;
     choose for source-span and conversation-boundary assertions.
     """
-    return {"record_id": str(uuid4()), "ordinal": ordinal, "body": body,
-            "conversation_index": conversation, "conversation_id": native_id,
-            "native_message_id": "native-node-" + str(ordinal), "mapping_key": "slot-" + str(ordinal),
-            "native_message_index": None, "conversation_title": None, "role": "assistant",
-            "occurred_at": None, "source_version_id": str(uuid4()), "source_object_id": str(uuid4()),
-            "version_id": None, "source_sha256": "a" * 64,
-            "native_json_pointer": f"/0/mapping/slot-{ordinal}/message/content/parts/0",
-            "span_unit": "unicode_codepoint",
-            "source_span": {"start": 0, "end": len(body), "sha256": hashlib.sha256(body.encode()).hexdigest(),
-                            "unit": "unicode_codepoint"}}
+    return {
+        "record_id": str(uuid4()),
+        "ordinal": ordinal,
+        "body": body,
+        "conversation_index": conversation,
+        "conversation_id": native_id,
+        "native_message_id": "native-node-" + str(ordinal),
+        "mapping_key": "slot-" + str(ordinal),
+        "native_message_index": None,
+        "conversation_title": None,
+        "role": "assistant",
+        "occurred_at": None,
+        "source_version_id": str(uuid4()),
+        "source_object_id": str(uuid4()),
+        "version_id": None,
+        "source_sha256": "a" * 64,
+        "native_json_pointer": f"/0/mapping/slot-{ordinal}/message/content/parts/0",
+        "span_unit": "unicode_codepoint",
+        "source_span": {
+            "start": 0,
+            "end": len(body),
+            "sha256": hashlib.sha256(body.encode()).hexdigest(),
+            "unit": "unicode_codepoint",
+        },
+    }
 
 
 def source(scope):
@@ -349,10 +446,16 @@ def source(scope):
     Inputs: scope. Outputs: metadata binding. Effects: none; choose instead of
     creating real source rows for pure provider/publication tests.
     """
-    return {"source_version_id": scope["source_version_id"], "original_object_id": scope["original_ref"],
-            "source_key": "inline://synthetic/conversations.json", "storage_class": "inline",
-            "version_id": None, "original_sha256": "a" * 64,
-            "original_bytes": 476547, "format_id": "chatgpt_json_array"}
+    return {
+        "source_version_id": scope["source_version_id"],
+        "original_object_id": scope["original_ref"],
+        "source_key": "inline://synthetic/conversations.json",
+        "storage_class": "inline",
+        "version_id": None,
+        "original_sha256": "a" * 64,
+        "original_bytes": 476547,
+        "format_id": "chatgpt_json_array",
+    }
 
 
 def prepared(scope, monkeypatch, records=None):
@@ -365,10 +468,20 @@ def prepared(scope, monkeypatch, records=None):
     bound = source(scope)
     monkeypatch.setattr(ai, "_bound_source", lambda _: bound)
     from server.context_chunks import chunker
+
     monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(0, len(text))])
     chunks = ai.conversation_windows(records, 128)
-    data = {"source": bound, "method": ai.METHOD, "records": records, "chunks": chunks,
-            "counts": {"records": len(records), "conversations": len({r["conversation_index"] for r in records}), "chunks": len(chunks)}}
+    data = {
+        "source": bound,
+        "method": ai.METHOD,
+        "records": records,
+        "chunks": chunks,
+        "counts": {
+            "records": len(records),
+            "conversations": len({r["conversation_index"] for r in records}),
+            "chunks": len(chunks),
+        },
+    }
     ref = ai._save(ai._path(scope, "prepared", "fixture"), scope, "prepared", data)
     return ref, ai._read(ref, scope, "prepared")
 
@@ -381,12 +494,33 @@ def dependencies(scope, monkeypatch):
     """
     ref, prep = prepared(scope, monkeypatch)
     product_ref = ai.extract_work_products({**scope, "prepared_ref": ref})["bundle_ref"]
-    candidate = {"source": prep["source"], "prepared_ref": ref, "work_products_ref": product_ref, "model_id": "moonshotai/kimi-k3", "candidates": []}
+    candidate = {
+        "source": prep["source"],
+        "prepared_ref": ref,
+        "work_products_ref": product_ref,
+        "model_id": "moonshotai/kimi-k3",
+        "candidates": [],
+    }
     candidate_ref = ai._save(ai._path(scope, "candidates", "fixture"), scope, "candidates", candidate)
-    embedded = {"source": prep["source"], "prepared_ref": ref, "model_id": "nvidia/nemotron-3-embed-1b",
-                "vectors": [[0.25] * 2048 for _ in prep["chunks"]]}
+    embedded = {
+        "source": prep["source"],
+        "prepared_ref": ref,
+        "model_id": "nvidia/nemotron-3-embed-1b",
+        "vectors": [[0.25] * 2048 for _ in prep["chunks"]],
+    }
     embed_ref = ai._save(ai._path(scope, "embedded", "fixture"), scope, "embedded", embedded)
-    return {**scope, "prepared_ref": ref, "work_products_ref": product_ref, "candidates_ref": candidate_ref, "embeddings_ref": embed_ref}, prep, candidate, embedded
+    return (
+        {
+            **scope,
+            "prepared_ref": ref,
+            "work_products_ref": product_ref,
+            "candidates_ref": candidate_ref,
+            "embeddings_ref": embed_ref,
+        },
+        prep,
+        candidate,
+        embedded,
+    )
 
 
 class MemoryStore:
@@ -395,6 +529,7 @@ class MemoryStore:
     Inputs: test objects. Outputs: deep-copied reads. Effects: in-memory only;
     choose for immutable collision and independent verification tests.
     """
+
     base, collection, vector_name = "http://synthetic", "AiChatEvents20260918", "text_nim"
 
     def __init__(self):
@@ -431,14 +566,26 @@ class MemoryStore:
 def test_windows_preserve_every_text_occurrence_without_per_message_objects(scope, monkeypatch):
     """Prove complete source reconstruction and coherent grouping; input fixture scope, output assertions, no external effects; choose over object-count-only tests."""
     from server.context_chunks import chunker
-    monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(start, min(start + ai.CHUNK_CHARS, len(text))) for start in range(0, len(text), ai.CHUNK_CHARS)])
-    rows = [record(0, "alpha\n\n" + "x" * 15000), record(1, "alpha alpha"), record(2, ""), record(3, "other", conversation=1)]
+
+    monkeypatch.setattr(
+        chunker,
+        "neural_text_spans",
+        lambda text, **_: [
+            (start, min(start + ai.CHUNK_CHARS, len(text))) for start in range(0, len(text), ai.CHUNK_CHARS)
+        ],
+    )
+    rows = [
+        record(0, "alpha\n\n" + "x" * 15000),
+        record(1, "alpha alpha"),
+        record(2, ""),
+        record(3, "other", conversation=1),
+    ]
     chunks = ai.conversation_windows(rows, 128)
     assert len(chunks) >= 3
     for row in rows:
         segments = [s for c in chunks for s in c["segments"] if s["record_id"] == row["record_id"]]
         assert "".join(s["text"] for s in segments) == row["body"]
-        assert all(s["text"] == row["body"][s["body_start"]:s["body_end"]] for s in segments)
+        assert all(s["text"] == row["body"][s["body_start"] : s["body_end"]] for s in segments)
     assert all(len(c["text"]) <= ai.CHUNK_CHARS for c in chunks)
     short = ai.conversation_windows([record(i, "short text") for i in range(132)], 128)
     assert len(short) == 1
@@ -448,8 +595,19 @@ def test_windows_preserve_every_text_occurrence_without_per_message_objects(scop
 def test_chunk_bound_missing_native_coordinate_and_empty_only_fail(scope, monkeypatch):
     """Reject incomplete grouping and exceeded bounds; input fixture scope, output assertions, no external effects; choose for fail-closed admission."""
     from server.context_chunks import chunker
-    monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(start, min(start + ai.CHUNK_CHARS, len(text))) for start in range(0, len(text), ai.CHUNK_CHARS)])
-    for rows, maximum in [([record(0, "x" * 15000)], 1), ([{**record(0, "x"), "conversation_index": None}], 128), ([record(0, "")], 128)]:
+
+    monkeypatch.setattr(
+        chunker,
+        "neural_text_spans",
+        lambda text, **_: [
+            (start, min(start + ai.CHUNK_CHARS, len(text))) for start in range(0, len(text), ai.CHUNK_CHARS)
+        ],
+    )
+    for rows, maximum in [
+        ([record(0, "x" * 15000)], 1),
+        ([{**record(0, "x"), "conversation_index": None}], 128),
+        ([record(0, "")], 128),
+    ]:
         with pytest.raises(ai.ContentInvalid):
             ai.conversation_windows(rows, maximum)
 
@@ -457,16 +615,32 @@ def test_chunk_bound_missing_native_coordinate_and_empty_only_fail(scope, monkey
 def test_exact_grounding_preserves_repeated_and_overlapping_occurrences(scope, monkeypatch):
     """Prove exact repeated quote locators; input synthetic source, output assertions, no external effects; choose over deduplicated candidate checks."""
     from server.context_chunks import chunker
+
     monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(0, len(text))])
     row = record(7, "aaaa; Alice drafted a motion; Alice drafted a motion")
     chunk = ai.conversation_windows([row], 128)[0]
-    candidates = ai.ground_candidates(chunk, {"candidates": [{"kind": "artifact", "title": "Motion", "record_id": row["record_id"], "quote": "Alice drafted a motion"},
-        {"kind": "entity", "title": "Repeated letters", "record_id": row["record_id"], "quote": "aa"}]})
+    candidates = ai.ground_candidates(
+        chunk,
+        {
+            "candidates": [
+                {
+                    "kind": "artifact",
+                    "title": "Motion",
+                    "record_id": row["record_id"],
+                    "quote": "Alice drafted a motion",
+                },
+                {"kind": "entity", "title": "Repeated letters", "record_id": row["record_id"], "quote": "aa"},
+            ]
+        },
+    )
     assert [len(c["occurrences"]) for c in candidates] == [2, 3]
     for candidate in candidates:
         for occurrence in candidate["occurrences"]:
-            assert row["body"][occurrence["body_start"]:occurrence["body_end"]] == candidate["quote"]
-            assert occurrence["mapping_key"] == "slot-7" and occurrence["native_json_pointer"] == row["native_json_pointer"]
+            assert row["body"][occurrence["body_start"] : occurrence["body_end"]] == candidate["quote"]
+            assert (
+                occurrence["mapping_key"] == "slot-7"
+                and occurrence["native_json_pointer"] == row["native_json_pointer"]
+            )
             assert occurrence["occurred_at"] is None
 
 
@@ -474,11 +648,14 @@ def test_exact_grounding_preserves_repeated_and_overlapping_occurrences(scope, m
 def test_ungrounded_candidates_fail_closed(scope, monkeypatch, quote, record_id):
     """Reject fabricated or misbound quotes; inputs fixture scope and quote, output assertions, no external effects; choose for candidate grounding."""
     from server.context_chunks import chunker
+
     monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(0, len(text))])
     row = record(0, "Alice")
     chunk = ai.conversation_windows([row], 128)[0]
     with pytest.raises(ai.ContentInvalid):
-        ai.ground_candidates(chunk, {"candidates": [{"kind": "entity", "quote": quote, "record_id": record_id or row["record_id"]}]})
+        ai.ground_candidates(
+            chunk, {"candidates": [{"kind": "entity", "quote": quote, "record_id": record_id or row["record_id"]}]}
+        )
 
 
 def test_immutable_ref_pins_stage_and_tampering(scope):
@@ -508,17 +685,27 @@ def test_extract_all_categories_exact_quotes_and_model_bound_cache(scope, monkey
         Inputs: prompt. Outputs: provider-compatible scores. Effects: call log;
         choose instead of real inference in contract tests.
         """
+
         def infer(self, prompts, **kwargs):
             """Emit source-grounded candidates for every required category.
 
             Inputs: prompts/config. Outputs: scored JSON. Effects: records call.
             """
             calls.extend(prompts)
-            value = {"candidates": [{"kind": kind, "title": kind, "record_id": prep["records"][0]["record_id"], "quote": "Alice"} for kind in sorted(ai.KINDS)]}
+            value = {
+                "candidates": [
+                    {"kind": kind, "title": kind, "record_id": prep["records"][0]["record_id"], "quote": "Alice"}
+                    for kind in sorted(ai.KINDS)
+                ]
+            }
             yield [SimpleNamespace(output=json.dumps(value))]
 
     config = SimpleNamespace(base_url="https://configured.example/v1", model_id="moonshotai/kimi-k3", max_tokens=6000)
-    params = {**scope, "prepared_ref": ref, "work_products_ref": ai.extract_work_products({**scope, "prepared_ref": ref})["bundle_ref"]}
+    params = {
+        **scope,
+        "prepared_ref": ref,
+        "work_products_ref": ai.extract_work_products({**scope, "prepared_ref": ref})["bundle_ref"],
+    }
     result = ai.extract_candidates(params, model=Model(), config=config)
     bundle = ai._read(result["bundle_ref"], scope, "candidates")
     assert {c["kind"] for c in bundle["candidates"]} == ai.KINDS
@@ -542,7 +729,9 @@ def test_embed_remote_only_exact_count_finite_and_cache(scope, monkeypatch):
 
         Inputs: strings. Outputs: vectors. Effects: call log; choose for tests.
         """
+
         calls = 1
+
         def embed(self, texts):
             """Embed each supplied fixture string as a complete named vector.
 
@@ -567,6 +756,7 @@ def test_publication_and_fresh_readback_preserve_retained_source_and_no_turn_obj
     """Prove additive conversation publication and fresh full readback; inputs fixture/store, output assertions, effects retained files; choose for publication integrity."""
     params, prep, candidates, embedded = dependencies(scope, monkeypatch)
     from server.temporal import chunk_write_guard
+
     admitted = []
     monkeypatch.setattr(chunk_write_guard, "require_live_chunk_write", lambda *p: admitted.append(p))
     store = MemoryStore()
@@ -596,13 +786,16 @@ def test_publication_and_fresh_readback_preserve_retained_source_and_no_turn_obj
 def test_publication_denied_before_bundle_or_search_read(scope, monkeypatch):
     """Prove LIVE authority precedes content access; input denied fixture scope, output assertions, no external effects; choose for write fence order."""
     from server.temporal import chunk_write_guard
+
     monkeypatch.setattr(ai, "publication_inputs", lambda _: pytest.fail("read content before authority"))
+
     def denied(*_):
         """Reject fixture authority before any content access.
 
         Inputs: scope. Outputs: exception. Effects: none; tests write fence order.
         """
         raise ai.ContentInvalid("fixture authority denied")
+
     monkeypatch.setattr(chunk_write_guard, "require_live_chunk_write", denied)
     with pytest.raises(ai.ContentInvalid):
         ai.publish_content(scope)
@@ -622,10 +815,18 @@ def test_scope_dev_nil_and_mismatched_source_rejected(scope, monkeypatch):
 def test_rest_schema_read_only_incompatible_type_and_add_contract(scope):
     """Prove REST schema and additive collision contracts; input mocked HTTP, output assertions, no network effects; choose for client serialization."""
     calls, objects = [], {}
-    schema = {"properties": [{"name": n, "dataType": [t],
-                              **({"indexFilterable": True, "tokenization": "field"} if n in ai.SEARCH_SCOPE_FIELDS else {})}
-                             for n, t in ai.SEARCH_PROPERTIES.items()],
-              "vectorConfig": {"text_nim": {"vectorizer": {"none": {}}}}}
+    schema = {
+        "properties": [
+            {
+                "name": n,
+                "dataType": [t],
+                **({"indexFilterable": True, "tokenization": "field"} if n in ai.SEARCH_SCOPE_FIELDS else {}),
+            }
+            for n, t in ai.SEARCH_PROPERTIES.items()
+        ],
+        "vectorConfig": {"text_nim": {"vectorizer": {"none": {}}}},
+    }
+
     def handle(request):
         """Serve a synthetic read-only schema and additive object endpoint.
 
@@ -643,10 +844,18 @@ def test_rest_schema_read_only_incompatible_type_and_add_contract(scope):
             return httpx.Response(200, json=obj)
         key = request.url.path.rsplit("/", 1)[-1]
         return httpx.Response(200 if key in objects else 404, json=objects.get(key))
-    store = ai.AIChatStore("http://synthetic", "AiChatEvents20260918", "text_nim", http=httpx.Client(transport=httpx.MockTransport(handle)))
+
+    store = ai.AIChatStore(
+        "http://synthetic", "AiChatEvents20260918", "text_nim", http=httpx.Client(transport=httpx.MockTransport(handle))
+    )
     store.schema()
     assert all(method == "GET" for method, _ in calls)
-    obj = {"id": str(uuid4()), "class": store.collection, "properties": {"body": "synthetic complete conversation"}, "vectors": {"text_nim": [0.25] * 2048}}
+    obj = {
+        "id": str(uuid4()),
+        "class": store.collection,
+        "properties": {"body": "synthetic complete conversation"},
+        "vectors": {"text_nim": [0.25] * 2048},
+    }
     store.add(obj)
     ai.compare_object(store.get(obj["id"]), obj, store.vector_name)
     store.add(obj)  # duplicate POST is rejected, independent GET proves identical
@@ -664,17 +873,35 @@ def test_temporal_names_shared_go_fields_and_permanent_errors(scope, monkeypatch
     from temporalio.exceptions import ApplicationError
     from temporalio import activity
     from server.temporal import ai_content_activities as activities
-    expected = ("ai_prepare_content_activity", "ai_extract_work_products_activity", "ai_extract_candidates_activity", "ai_embed_content_activity",
-                "ai_publish_content_activity", "ai_verify_content_publication_activity")
+
+    expected = (
+        "ai_prepare_content_activity",
+        "ai_extract_work_products_activity",
+        "ai_extract_candidates_activity",
+        "ai_embed_content_activity",
+        "ai_publish_content_activity",
+        "ai_verify_content_publication_activity",
+    )
     assert tuple(activity._Definition.must_from_callable(f).name for f in activities.AI_CONTENT_ACTIVITIES) == expected
-    params = activities.AIContentParams(**scope, max_records=256, max_text_bytes=2097152, max_chunks=128, max_model_calls=128,
-        prepared_ref="file:///prepared", candidates_ref="file:///candidates", embeddings_ref="file:///embeddings", publication_ref="file:///publication")
+    params = activities.AIContentParams(
+        **scope,
+        max_records=256,
+        max_text_bytes=2097152,
+        max_chunks=128,
+        max_model_calls=128,
+        prepared_ref="file:///prepared",
+        candidates_ref="file:///candidates",
+        embeddings_ref="file:///embeddings",
+        publication_ref="file:///publication",
+    )
+
     def invalid(_):
         """Raise the permanent fixture admission error.
 
         Inputs: request. Outputs: exception. Effects: none; tests retry semantics.
         """
         raise ai.ContentInvalid("bad fixture pins")
+
     monkeypatch.setattr(ai, "prepare_content", invalid)
     with pytest.raises(ApplicationError) as error:
         activities.ai_prepare_content_activity(params)
@@ -704,21 +931,27 @@ def test_temporal_prepare_entrypoint_decodes_native_wire_and_legacy_defaults(sco
         return {"stage": "prepared", "bundle_ref": "file:///fixture/prepared.json"}
 
     monkeypatch.setattr(ai, "prepare_content", capture)
-    native = {**scope, "source_object_id": scope["original_ref"],
-              "source_sha256": "", "version_id": None,
-              "normalized_generation_id": "", "verification_id": ""}
+    native = {
+        **scope,
+        "source_object_id": scope["original_ref"],
+        "source_sha256": "",
+        "version_id": None,
+        "normalized_generation_id": "",
+        "verification_id": "",
+    }
     result = activities.ai_prepare_content_activity(activities.AIContentParams(**native))
     assert result["stage"] == "prepared"
     assert {field: observed[-1][field] for field in native} == native
 
     monkeypatch.setattr(ai, "extract_work_products", capture)
-    later = {**native, "source_sha256": "a" * 64,
-             "prepared_ref": "file:///fixture/prepared.json"}
+    later = {**native, "source_sha256": "a" * 64, "prepared_ref": "file:///fixture/prepared.json"}
     activities.ai_extract_work_products_activity(activities.AIContentParams(**later))
     assert {field: observed[-1][field] for field in later} == later
 
-    legacy = {field: scope[field] for field in (
-        "request_id", "source_version_id", "operating_mode", "matter_id", "court_case_id")}
+    legacy = {
+        field: scope[field]
+        for field in ("request_id", "source_version_id", "operating_mode", "matter_id", "court_case_id")
+    }
     legacy.update(normalized_generation_id=str(uuid4()), verification_id=str(uuid4()))
     activities.ai_prepare_content_activity(activities.AIContentParams(**legacy))
     assert observed[-1]["normalized_generation_id"] == legacy["normalized_generation_id"]
@@ -743,7 +976,7 @@ def test_complete_work_product_content_spans_repetition_and_truncation(scope, mo
     assert products[3]["closed"] is False and products[3]["content"] == second["body"]
     for product in products:
         original = row if product["conversation_index"] == 0 else second
-        assert product["content"] == original["body"][product["body_start"]:product["body_end"]]
+        assert product["content"] == original["body"][product["body_start"] : product["body_end"]]
         assert product["source_segments"][0]["native_json_pointer"] == original["native_json_pointer"]
         assert Path(product["file_ref"].removeprefix("file://")).read_text(encoding="utf-8") == product["content"]
     assert ai.extract_work_products({**scope, "prepared_ref": ref})["bundle_ref"] == result["bundle_ref"]
@@ -757,12 +990,20 @@ def test_source_binding_original_membership_and_durable_case_scope(scope):
     Inputs: source/object metadata fixture. Outputs: pinned source binding.
     Effects: no DB writes; choose for source-only preparation admission.
     """
-    row = {**source(scope), "workflow_id": scope["request_id"], "source_status": "retained",
-           "declared_format": "chatgpt_json_array", "matter_id": scope["matter_id"], "court_case_id": scope["court_case_id"],
-           "admission": {k: scope[k] for k in ("operating_mode", "matter_id", "court_case_id")},
-           "source_version_id": scope["source_version_id"], "original_object_id": str(uuid4()),
-           "original_bytes": 128, "storage_class": "inline",
-           "source_key": "b2://synthetic/conversations.json#exact-native-version"}
+    row = {
+        **source(scope),
+        "workflow_id": scope["request_id"],
+        "source_status": "retained",
+        "declared_format": "chatgpt_json_array",
+        "matter_id": scope["matter_id"],
+        "court_case_id": scope["court_case_id"],
+        "admission": {k: scope[k] for k in ("operating_mode", "matter_id", "court_case_id")},
+        "source_version_id": scope["source_version_id"],
+        "original_object_id": str(uuid4()),
+        "original_bytes": 128,
+        "storage_class": "inline",
+        "source_key": "b2://synthetic/conversations.json#exact-native-version",
+    }
 
     class Connection:
         """Expose a single exact metadata result without payload reads.
@@ -770,6 +1011,7 @@ def test_source_binding_original_membership_and_durable_case_scope(scope):
         Inputs: SQL query/pins. Outputs: bound row. Effects: fixture assertions;
         choose for binding tests independently from source extraction tests.
         """
+
         def execute(self, query, values):
             """Check exact source/original membership lookup coordinates.
 
@@ -782,8 +1024,12 @@ def test_source_binding_original_membership_and_durable_case_scope(scope):
             return SimpleNamespace(mappings=lambda: SimpleNamespace(one_or_none=lambda: row))
 
     assert ai.source_binding(Connection(), scope)["source_key"].endswith("exact-native-version")
-    for field, value in [("original_bytes", ai.MAX_SOURCE_BYTES + 1), ("matter_id", str(uuid4())),
-                         ("source_status", "registered"), ("declared_format", "codex_rollout_jsonl")]:
+    for field, value in [
+        ("original_bytes", ai.MAX_SOURCE_BYTES + 1),
+        ("matter_id", str(uuid4())),
+        ("source_status", "registered"),
+        ("declared_format", "codex_rollout_jsonl"),
+    ]:
         previous = row[field]
         row[field] = value
         with pytest.raises(ai.ContentInvalid):
@@ -803,7 +1049,11 @@ def test_per_record_projection_cannot_cross_publication_gate(scope, monkeypatch)
     bad["counts"] = {**bad["counts"], "chunks": len(bad_chunks)}
     ref = ai._save(ai._path(scope, "prepared", "forged-per-message"), scope, "prepared", bad)
     forged = {**params, "prepared_ref": ref}
-    for stage, field in (("work_products", "work_products_ref"), ("candidates", "candidates_ref"), ("embedded", "embeddings_ref")):
+    for stage, field in (
+        ("work_products", "work_products_ref"),
+        ("candidates", "candidates_ref"),
+        ("embedded", "embeddings_ref"),
+    ):
         original = ai._read(params[field], scope, stage)
         rebound = {k: v for k, v in original.items() if k not in {"version", "stage", "pins", "bundle_fingerprint"}}
         rebound["prepared_ref"] = ref
@@ -823,17 +1073,32 @@ def test_prepare_uses_exact_reader_ordinals_and_accounts_empty_records(scope, mo
     Effects: retained bundle file; choose over normalized generation readers.
     """
     from server.context_chunks import db
+
     bound = source(scope)
     monkeypatch.setattr(ai, "source_binding", lambda conn, pin: bound)
-    native = [{"id": "conversation-1", "current_node": "second", "mapping": {
-        "first": {"parent": None, "message": {"author": {"role": "assistant"}, "content": {"parts": ["full source text"]}}},
-        "second": {"parent": "first", "message": {"author": {"role": "assistant"}, "content": {"parts": [""]}}}}}]
+    native = [
+        {
+            "id": "conversation-1",
+            "current_node": "second",
+            "mapping": {
+                "first": {
+                    "parent": None,
+                    "message": {"author": {"role": "assistant"}, "content": {"parts": ["full source text"]}},
+                },
+                "second": {"parent": "first", "message": {"author": {"role": "assistant"}, "content": {"parts": [""]}}},
+            },
+        }
+    ]
     monkeypatch.setattr(ai, "read_verified_original", lambda conn, source: native)
     from server.context_chunks import chunker
+
     monkeypatch.setattr(chunker, "neural_text_spans", lambda text, **_: [(0, len(text))])
+
     class Connection:
         """Stand in for a source-metadata connection with no generation query."""
+
         pass
+
     @contextmanager
     def connection():
         """Yield the retained fixture's read-only connection facade.
@@ -841,6 +1106,7 @@ def test_prepare_uses_exact_reader_ordinals_and_accounts_empty_records(scope, mo
         Inputs: none. Outputs: fake connection. Effects: none; choose for tests.
         """
         yield Connection()
+
     monkeypatch.setattr(db, "read_only_connection", connection)
     result = ai.prepare_content(scope)
     bundle = ai._read(result["bundle_ref"], scope, "prepared")
@@ -860,11 +1126,18 @@ def test_native_decoding_612_fields_preserves_exact_source_pointers(scope, monke
     Inputs: 612 bounded synthetic native fields. Outputs: exact ordered pointer
     and source span assertions. Effects: none; choose for large retained exports.
     """
-    native = [{"id": "conversation-1", "mapping": {
-        f"node-{index}": {"parent": f"node-{index - 1}" if index else None,
-                           "message": {"author": {"role": "assistant"},
-                                    "content": {"parts": [f"body-{index}"]}}}
-        for index in range(612)}}]
+    native = [
+        {
+            "id": "conversation-1",
+            "mapping": {
+                f"node-{index}": {
+                    "parent": f"node-{index - 1}" if index else None,
+                    "message": {"author": {"role": "assistant"}, "content": {"parts": [f"body-{index}"]}},
+                }
+                for index in range(612)
+            },
+        }
+    ]
     rows = ai.decode_native_conversations(native, source(scope), 612)
     assert len(rows) == 612
     assert [r["body"] for r in rows] == [f"body-{i}" for i in range(612)]
@@ -873,21 +1146,30 @@ def test_native_decoding_612_fields_preserves_exact_source_pointers(scope, monke
     with pytest.raises(ai.ContentInvalid):
         ai.decode_native_conversations(native, source(scope), 611)
     from server.temporal.ai_content_activities import AIContentParams
+
     defaults = AIContentParams()
-    assert (defaults.max_records, defaults.max_text_bytes, defaults.max_chunks, defaults.max_model_calls) == (1024, 2097152, 256, 512)
+    assert (defaults.max_records, defaults.max_text_bytes, defaults.max_chunks, defaults.max_model_calls) == (
+        1024,
+        2097152,
+        256,
+        512,
+    )
     assert ai.VERSION == "ai-content-native-v3"
+
 
 def test_same_model_output_repair_is_bounded_and_both_attempts_retained(scope, monkeypatch):
     """Prove one schema correction retains both attempts; inputs fake provider and source, output assertions, effects retained files; choose over fallback-model tests."""
     ref, prep = prepared(scope, monkeypatch)
     products = ai.extract_work_products({**scope, "prepared_ref": ref})
     calls = []
+
     class Model:
         """Emit one invalid taxonomy followed by one exact source-grounded result.
 
         Inputs: same source prompt. Outputs: scored replies. Effects: fixture log;
         choose for bounded output repair without provider/model fallback.
         """
+
         def infer(self, prompts, **kwargs):
             """Return deterministic malformed/valid candidate shapes in order.
 
@@ -895,9 +1177,27 @@ def test_same_model_output_repair_is_bounded_and_both_attempts_retained(scope, m
             """
             calls.append(prompts[0])
             kind = "person" if len(calls) == 1 else "entity"
-            yield [SimpleNamespace(output=json.dumps({"candidates": [{"kind": kind, "title": "Alice", "record_id": prep["records"][0]["record_id"], "quote": "Alice"}]}))]
+            yield [
+                SimpleNamespace(
+                    output=json.dumps(
+                        {
+                            "candidates": [
+                                {
+                                    "kind": kind,
+                                    "title": "Alice",
+                                    "record_id": prep["records"][0]["record_id"],
+                                    "quote": "Alice",
+                                }
+                            ]
+                        }
+                    )
+                )
+            ]
+
     config = SimpleNamespace(base_url="https://configured.example/v1", model_id="moonshotai/kimi-k3", max_tokens=6000)
-    result = ai.extract_candidates({**scope, "prepared_ref": ref, "work_products_ref": products["bundle_ref"]}, model=Model(), config=config)
+    result = ai.extract_candidates(
+        {**scope, "prepared_ref": ref, "work_products_ref": products["bundle_ref"]}, model=Model(), config=config
+    )
     assert result["model_calls"] == 2 and result["candidates"] == 1
     assert len(calls) == 2 and calls[1].startswith(calls[0])
     retained = list(ai._root().glob("*/model_reply/*.json"))
@@ -911,7 +1211,9 @@ def checkpoint_fixture(scope, monkeypatch, *, chunks=1):
     Inputs: synthetic scope and chunk count. Outputs: params/preparation/config.
     Effects: retained synthetic files; choose for checkpoint and budget tests.
     """
-    ref, prep = prepared(scope, monkeypatch, [record(i, "Alice draft " + str(i), conversation=i) for i in range(chunks)])
+    ref, prep = prepared(
+        scope, monkeypatch, [record(i, "Alice draft " + str(i), conversation=i) for i in range(chunks)]
+    )
     products = ai.extract_work_products({**scope, "prepared_ref": ref})
     params = {**scope, "prepared_ref": ref, "work_products_ref": products["bundle_ref"], "max_model_calls": chunks * 2}
     config = SimpleNamespace(base_url="https://configured.example/v1", model_id="moonshotai/kimi-k3", max_tokens=6000)
@@ -924,6 +1226,7 @@ class CheckpointModel:
     Inputs: failure request number. Outputs: scored replies. Effects: call log;
     choose for retry durability without any real inference.
     """
+
     def __init__(self, fail_at=None):
         """Initialize the fixture; inputs failure ordinal, outputs model, effects memory only; choose for deterministic retry tests."""
         self.calls = []
@@ -935,7 +1238,22 @@ class CheckpointModel:
         if len(self.calls) == self.fail_at:
             raise RuntimeError("synthetic transport failure")
         segments = json.loads(prompts[0].split("SOURCE WINDOW:\n", 1)[1])
-        yield [SimpleNamespace(output=json.dumps({"candidates": [{"kind": "entity", "title": "Alice", "record_id": segments[0]["record_id"], "quote": "Alice"}]}))]
+        yield [
+            SimpleNamespace(
+                output=json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "kind": "entity",
+                                "title": "Alice",
+                                "record_id": segments[0]["record_id"],
+                                "quote": "Alice",
+                            }
+                        ]
+                    }
+                )
+            )
+        ]
 
 
 def test_late_failure_reuses_only_validated_chunks_without_repeat_calls(scope, monkeypatch):
@@ -997,17 +1315,36 @@ def test_forged_checkpoint_is_regrounded_and_legacy_usage_fails_closed(scope, mo
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     chunk = prep["chunks"][0]
     identity = ai.candidate_identity(params["prepared_ref"], params["work_products_ref"], config, 2)
-    prompt = ai.PROMPT + json.dumps([{"record_id": s["record_id"], "text": s["text"], "role": s.get("role")} for s in chunk["segments"]], ensure_ascii=False)
+    prompt = ai.PROMPT + json.dumps(
+        [{"record_id": s["record_id"], "text": s["text"], "role": s.get("role")} for s in chunk["segments"]],
+        ensure_ascii=False,
+    )
     path, _ = ai._candidate_checkpoint(scope, prep["source"], identity, chunk, prompt)
     raw = json.dumps({"candidates": []})
-    ai._save(path, scope, "candidate_chunk", {"source": prep["source"], "identity": identity,
-        "content_key": chunk["content_key"], "prompt_digest": ai._key(prompt), "raw_reply": raw,
-        "reply_ref": "file:///missing", "candidates": [{"invented": "candidate"}]})
+    ai._save(
+        path,
+        scope,
+        "candidate_chunk",
+        {
+            "source": prep["source"],
+            "identity": identity,
+            "content_key": chunk["content_key"],
+            "prompt_digest": ai._key(prompt),
+            "raw_reply": raw,
+            "reply_ref": "file:///missing",
+            "candidates": [{"invented": "candidate"}],
+        },
+    )
     model = CheckpointModel()
     with pytest.raises(ai.ContentInvalid, match="grounding differs"):
         ai.extract_candidates(params, model=model, config=config)
     assert model.calls == []
-    ai._save(ai._path(scope, "provider_attempt", "old-unbound"), scope, "provider_attempt", {"source": prep["source"], "response": {"error_type": "InternalServerError"}})
+    ai._save(
+        ai._path(scope, "provider_attempt", "old-unbound"),
+        scope,
+        "provider_attempt",
+        {"source": prep["source"], "response": {"error_type": "InternalServerError"}},
+    )
     with pytest.raises(ai.ContentInvalid, match="legacy provider attempt lacks durable intent"):
         ai.extract_candidates(params, model=model, config=config)
     assert model.calls == []
@@ -1033,20 +1370,24 @@ def test_exclusive_claim_syncs_file_then_link_then_directory_ancestry(scope, mon
     events = []
     descriptors = {}
     real_open, real_fsync, real_link = ai.os.open, ai.os.fsync, ai.os.link
+
     def opened(path, flags, *args, **kwargs):
         """Track actual descriptors; inputs open arguments, outputs fd, effects fixture I/O; choose for transparent ordering proof."""
         fd = real_open(path, flags, *args, **kwargs)
         descriptors[fd] = ai.Path(path)
         return fd
+
     def synced(fd):
         """Record actual fsync; inputs fd, outputs none, effects fixture sync; choose for ordering assertions."""
         events.append(("sync", descriptors[fd]))
         return real_fsync(fd)
+
     def linked(pending, target):
         """Record actual exclusive link; inputs paths, outputs none, effects retained fixture link; choose for claim timing."""
         result = real_link(pending, target)
         events.append(("link", target))
         return result
+
     monkeypatch.setattr(ai.os, "open", opened)
     monkeypatch.setattr(ai.os, "fsync", synced)
     monkeypatch.setattr(ai.os, "link", linked)
@@ -1054,8 +1395,7 @@ def test_exclusive_claim_syncs_file_then_link_then_directory_ancestry(scope, mon
     ai._save(path, scope, "candidate_intent", {"source": source(scope)}, require_new=True)
     assert events[0][0] == "sync" and events[0][1].suffix == ".pending"
     assert events[1] == ("link", path)
-    assert events[2:] == [("sync", directory) for directory in
-                         (path.parent, path.parent.parent, ai._root())]
+    assert events[2:] == [("sync", directory) for directory in (path.parent, path.parent.parent, ai._root())]
 
 
 def test_failed_budget_directory_sync_prevents_call_and_retains_consumption(scope, monkeypatch):
@@ -1069,16 +1409,19 @@ def test_failed_budget_directory_sync_prevents_call_and_retains_consumption(scop
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     descriptors = {}
     real_open, real_fsync = ai.os.open, ai.os.fsync
+
     def opened(path, flags, *args, **kwargs):
         """Track actual descriptors; inputs open arguments, outputs fd, effects fixture I/O; choose for targeted directory failure."""
         fd = real_open(path, flags, *args, **kwargs)
         descriptors[fd] = ai.Path(path)
         return fd
+
     def synced(fd):
         """Reject only budget directory fsync; inputs fd, outputs error or sync, effects fixture I/O; choose for pre-dispatch failure proof."""
         if descriptors[fd].name == "candidate_budget":
             raise OSError("synthetic directory sync failure")
         return real_fsync(fd)
+
     monkeypatch.setattr(ai.os, "open", opened)
     monkeypatch.setattr(ai.os, "fsync", synced)
     model = CheckpointModel()
@@ -1094,31 +1437,44 @@ def test_sdk_request_is_claimed_before_call_and_error_receipt_binds_intent(scope
     """Prove production SDK interception retains pre-call claims; inputs fake SDK, outputs receipt bindings, effects synthetic files only; choose over testing only the injected model seam."""
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     calls = []
+
     class Client:
         """Model the configured SDK transport; inputs options/request, outputs failure, effects fixture assertions; choose without network calls."""
+
         def __init__(self):
             """Expose the SDK request surface; inputs none, outputs facade, effects memory only; choose for interception tests."""
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
         def with_options(self, **kwargs):
             """Require disabled SDK retries; inputs options, outputs same client, effects assertions; choose for bounded transport behavior."""
             assert kwargs == {"max_retries": 0}
             return self
+
         def create(self, **kwargs):
             """Inspect durable claims before simulated request failure; inputs SDK arguments, outputs exception, effects call log; choose for intent timing proof."""
             assert len(list(ai._root().glob("*/candidate_intent/*.json"))) == 1
             assert len(list(ai._root().glob("*/candidate_budget/*.json"))) == 1
             calls.append(kwargs)
             raise TimeoutError("synthetic SDK timeout")
+
     class Model:
         """Use the intercepted SDK request; inputs prompt, outputs exception, effects fake client only; choose for the real callback route."""
+
         def __init__(self):
             """Install the fixture SDK; inputs none, outputs model, effects memory only; choose for callback coverage."""
             self._client = Client()
+
         def infer(self, prompts, **kwargs):
             """Dispatch one request; inputs source prompt, outputs transport exception, effects fake SDK call; choose for retained failure proof."""
-            self._client.chat.completions.create(model=config.model_id, messages=[{"role": "user", "content": prompts[0]}],
-                max_tokens=config.max_tokens, temperature=0, response_format={"type": "json_object"})
+            self._client.chat.completions.create(
+                model=config.model_id,
+                messages=[{"role": "user", "content": prompts[0]}],
+                max_tokens=config.max_tokens,
+                temperature=0,
+                response_format={"type": "json_object"},
+            )
             yield []
+
     with pytest.raises(RuntimeError, match="no fallback"):
         ai.extract_candidates(params, model=Model(), config=config)
     paths = list(ai._root().glob("*/provider_attempt/*.json"))
@@ -1135,34 +1491,45 @@ def test_cancellation_after_claim_prevents_sdk_request_and_preserves_consumption
     """Stop SDK work after a canceled beat; inputs wrapper cancellation and fake SDK, outputs zero calls/one claim, effects retained fixture only; choose for the production cancellation boundary."""
     from server.temporal import ai_content_activities as activities
     from temporalio.exceptions import CancelledError
+
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     canceled = [False]
     calls = []
     monkeypatch.setattr(activities.activity, "in_activity", lambda: True)
     monkeypatch.setattr(activities.activity, "is_cancelled", lambda: canceled[0])
     monkeypatch.setattr(activities.activity, "heartbeat", lambda *args: None)
+
     class Client:
         """Expose a fake SDK without remote access; inputs requests, outputs failure if called, effects counter; choose for cancellation proof."""
+
         def __init__(self):
             """Build the transport facade; inputs none, outputs client, effects memory only; choose for SDK interception."""
             self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
         def with_options(self, **kwargs):
             """Return the fake configured client; inputs options, outputs self, effects none; choose without SDK construction."""
             return self
+
         def create(self, **kwargs):
             """Reject any request; inputs arguments, outputs assertion, effects call log; choose to prove cancellation stops transport."""
             calls.append(kwargs)
             raise AssertionError("canceled request reached SDK")
+
     class Model:
         """Simulate cancellation delivered before intercepted SDK dispatch; inputs prompt, outputs exception, effects cancellation flag; choose for synchronous boundaries."""
+
         def __init__(self):
             """Install the fake client; inputs none, outputs model, effects memory only; choose for boundary coverage."""
             self._client = Client()
+
         def infer(self, prompts, **kwargs):
             """Deliver cancellation before dispatch; inputs prompt, outputs propagated cancellation, effects flag; choose for conservative reservation."""
             canceled[0] = True
-            self._client.chat.completions.create(model=config.model_id, messages=[{"role": "user", "content": prompts[0]}])
+            self._client.chat.completions.create(
+                model=config.model_id, messages=[{"role": "user", "content": prompts[0]}]
+            )
             yield []
+
     with activities._heartbeats() as beat:
         with pytest.raises(CancelledError, match="cancellation was requested"):
             ai.extract_candidates(params, model=Model(), config=config, beat=beat)
@@ -1180,13 +1547,18 @@ def routed_fixture(scope, monkeypatch, *, chunks=1, first_failure=False):
     integration without production inference. Byline: Codex / GPT-6.1-Sol / 2026-10-07.
     """
     from server.analysis import ai_content_provider as provider
+
     params, prep, _ = checkpoint_fixture(scope, monkeypatch, chunks=chunks)
     clock, calls = [1000.0], []
     options = {"max_tokens": 6000, "temperature": 0, "response_format": {"type": "json_object"}}
-    profiles = tuple(provider.Profile("nvidia", model, provider.NIM_URL, "ai-nim-primary", "synthetic", dict(options))
-                     for model in (*provider.PRIMARY_MODELS, provider.BACKUP_MODEL))
+    profiles = tuple(
+        provider.Profile("nvidia", model, provider.NIM_URL, "ai-nim-primary", "synthetic", dict(options))
+        for model in (*provider.PRIMARY_MODELS, provider.BACKUP_MODEL)
+    )
+
     def factory(profile):
         """Build one fake routed transport; inputs profile, outputs SDK facade, effects none; choose for actual request binding."""
+
         def create(**request):
             """Return exact grounded fenced JSON; inputs SDK request, outputs completion/error, effects call log; choose without remote calls."""
             calls.append(request)
@@ -1197,17 +1569,47 @@ def routed_fixture(scope, monkeypatch, *, chunks=1, first_failure=False):
                 raise error
             prompt = request["messages"][-1]["content"]
             segments = json.loads(prompt.split("SOURCE WINDOW:\n", 1)[1].split("\nOUTPUT CORRECTION:", 1)[0])
-            raw = "```json\n" + json.dumps({"candidates": [{"kind": "entity", "title": "Alice", "record_id": segments[0]["record_id"], "quote": "Alice"}]}) + "\n```"
-            data = {"model": profile.model_id, "usage": {"total_tokens": 12},
-                    "choices": [{"message": {"content": raw}, "finish_reason": "stop"}]}
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=raw), finish_reason="stop")],
-                                   model_dump=lambda **kwargs: data)
+            raw = (
+                "```json\n"
+                + json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "kind": "entity",
+                                "title": "Alice",
+                                "record_id": segments[0]["record_id"],
+                                "quote": "Alice",
+                            }
+                        ]
+                    }
+                )
+                + "\n```"
+            )
+            data = {
+                "model": profile.model_id,
+                "usage": {"total_tokens": 12},
+                "choices": [{"message": {"content": raw}, "finish_reason": "stop"}],
+            }
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=raw), finish_reason="stop")],
+                model_dump=lambda **kwargs: data,
+            )
+
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
     def sleep(seconds):
         """Advance fixture clock; inputs seconds, outputs none, effects clock only; choose without real waiting."""
         clock[0] += seconds
-    router = provider.ProviderRouter(ai._root(), profiles, clock=lambda: clock[0], monotonic=lambda: clock[0],
-                                     sleep=sleep, jitter=lambda: 1, client_factory=factory)
+
+    router = provider.ProviderRouter(
+        ai._root(),
+        profiles,
+        clock=lambda: clock[0],
+        monotonic=lambda: clock[0],
+        sleep=sleep,
+        jitter=lambda: 1,
+        client_factory=factory,
+    )
     return params, router, clock, calls
 
 
@@ -1218,6 +1620,7 @@ def test_routed_primaries_keep_exact_winners_and_reuse_all_checkpoints(scope, mo
     zero retry calls. Effects: fake SDK/files only; choose for routed production seam.
     """
     from server.analysis import ai_content_provider as provider
+
     params, router, clock, calls = routed_fixture(scope, monkeypatch, chunks=2)
     result = ai.extract_candidates(params, router=router)
     candidates = ai._read(result["bundle_ref"], scope, "candidates")
@@ -1227,13 +1630,24 @@ def test_routed_primaries_keep_exact_winners_and_reuse_all_checkpoints(scope, mo
     assert result["new_model_calls"] == result["model_calls"] == 2
     prep = ai._read(params["prepared_ref"], scope, "prepared")
     embedded = {"model_id": "synthetic-remote-embed", "vectors": [[0.25] * 2048 for _ in prep["chunks"]]}
-    objects = ai.search_objects({**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic-embedding"},
-                                prep, candidates, embedded, "AiChatEvents20260918", "text_nim")
+    objects = ai.search_objects(
+        {**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic-embedding"},
+        prep,
+        candidates,
+        embedded,
+        "AiChatEvents20260918",
+        "text_nim",
+    )
     citations = [json.loads(obj["properties"]["provenance"][0]) for obj in objects]
     assert [citation["extraction_model"] for citation in citations] == list(provider.PRIMARY_MODELS)
-    assert all(citation["extraction_provider"] == "nvidia" and citation["extraction_reply_ref"] for citation in citations)
-    assert all(obj["properties"]["source_version_id"] == scope["source_version_id"] and
-               obj["properties"]["promotion_policy"] == "forbidden" for obj in objects)
+    assert all(
+        citation["extraction_provider"] == "nvidia" and citation["extraction_reply_ref"] for citation in citations
+    )
+    assert all(
+        obj["properties"]["source_version_id"] == scope["source_version_id"]
+        and obj["properties"]["promotion_policy"] == "forbidden"
+        for obj in objects
+    )
     cached = ai.extract_candidates(params, router=router)
     assert cached["new_model_calls"] == 0 and cached["cached_chunks"] == 2 and len(calls) == 2
 
@@ -1246,6 +1660,7 @@ def test_routed_alternate_success_reuses_exact_attempt_and_cannot_reset_budget(s
     Choose for backup durability under plan changes and Temporal retries.
     """
     from server.analysis import ai_content_provider as provider
+
     params, router, clock, calls = routed_fixture(scope, monkeypatch, first_failure=True)
     with pytest.raises(provider.ProviderDeferred) as error:
         ai.extract_candidates(params, router=router)
@@ -1272,17 +1687,28 @@ def legacy_review_fixture(scope, prep, *, charge=6, change=None):
     originals = {}
     for error in ("APIConnectionError", "InternalServerError"):
         path = ai._path(scope, "provider_attempt", ["legacy", error])
-        ai._save(path, scope, "provider_attempt", {"source": prep["source"],
-            "content_key": prep["chunks"][0]["content_key"], "provider_call": 1,
-            "response": {"error_type": error}})
+        ai._save(
+            path,
+            scope,
+            "provider_attempt",
+            {
+                "source": prep["source"],
+                "content_key": prep["chunks"][0]["content_key"],
+                "provider_call": 1,
+                "response": {"error_type": error},
+            },
+        )
         originals[path] = path.read_bytes()
-    data = {"source": prep["source"], "legacy_attempts": [
-        {"ref": path.as_uri(), "sha256": hashlib.sha256(raw).hexdigest()}
-        for path, raw in sorted(originals.items())],
+    data = {
+        "source": prep["source"],
+        "legacy_attempts": [
+            {"ref": path.as_uri(), "sha256": hashlib.sha256(raw).hexdigest()} for path, raw in sorted(originals.items())
+        ],
         "historical_charged_upper_bound": charge,
         "authorization": "fresh_bounded_attempts_for_reviewed_legacy_chunks",
         "reason": "At most three historical Activity attempts with two SDK requests each; not actual six calls.",
-        "proof_refs": ["file:///synthetic/temporal-history-event19", "git:synthetic-historical-max-retries-zero"]}
+        "proof_refs": ["file:///synthetic/temporal-history-event19", "git:synthetic-historical-max-retries-zero"],
+    }
     if change:
         change(data)
     path = ai._path(scope, "provider_accounting_review", prep["source"])
@@ -1320,9 +1746,19 @@ def test_explicit_legacy_review_resumes_with_separate_historical_charge(scope, m
     assert all(path.read_bytes() == raw for path, raw in originals.items())
     review = ai._read(review_ref, scope, "provider_accounting_review")
     with pytest.raises(ai.ContentInvalid, match="different retained output"):
-        ai._save(ai._path(scope, "provider_accounting_review", prep["source"]), scope,
-                 "provider_accounting_review", {**{key: value for key, value in review.items()
-                    if key not in ("version", "pins", "stage", "bundle_fingerprint")}, "historical_charged_upper_bound": 2})
+        ai._save(
+            ai._path(scope, "provider_accounting_review", prep["source"]),
+            scope,
+            "provider_accounting_review",
+            {
+                **{
+                    key: value
+                    for key, value in review.items()
+                    if key not in ("version", "pins", "stage", "bundle_fingerprint")
+                },
+                "historical_charged_upper_bound": 2,
+            },
+        )
 
 
 @pytest.mark.parametrize("change", ["source", "hash", "ref", "missing", "authorization", "charge", "proof"])
@@ -1334,6 +1770,7 @@ def test_legacy_review_must_match_complete_evidence_and_authorization(scope, mon
     """
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     params["max_model_calls"] = 8
+
     def edit(data):
         """Alter one review assertion; input review, output none, effects fixture memory; choose for fail-closed validation."""
         if change == "source":
@@ -1348,6 +1785,7 @@ def test_legacy_review_must_match_complete_evidence_and_authorization(scope, mon
             data["historical_charged_upper_bound"] = 1
         else:
             data["proof_refs"] = []
+
     legacy_review_fixture(scope, prep, change=edit)
     model = CheckpointModel()
     with pytest.raises(ai.ContentInvalid, match="accounting review differs"):
@@ -1364,8 +1802,12 @@ def test_new_unreviewed_legacy_receipt_invalidates_exact_review(scope, monkeypat
     params, prep, config = checkpoint_fixture(scope, monkeypatch)
     params["max_model_calls"] = 8
     originals, _ = legacy_review_fixture(scope, prep)
-    ai._save(ai._path(scope, "provider_attempt", "new-unreviewed"), scope, "provider_attempt",
-             {"source": prep["source"], "response": {"error_type": "AnotherFailure"}})
+    ai._save(
+        ai._path(scope, "provider_attempt", "new-unreviewed"),
+        scope,
+        "provider_attempt",
+        {"source": prep["source"], "response": {"error_type": "AnotherFailure"}},
+    )
     model = CheckpointModel()
     with pytest.raises(ai.ContentInvalid, match="accounting review differs"):
         ai.extract_candidates(params, model=model, config=config)
@@ -1407,8 +1849,11 @@ def test_historical_charge_reduces_source_ceiling_without_creating_slots(scope, 
     for index in range(2):
         ai._reserve_provider_call(scope, prep["source"], identity, "fresh-chunk-" + str(index), {})
     assert ai._provider_accounting(scope, prep["source"]) == {
-        "historical_provider_charge": 510, "new_provider_budget_consumed": 2,
-        "provider_budget_consumed": 512, "model_calls": 512}
+        "historical_provider_charge": 510,
+        "new_provider_budget_consumed": 2,
+        "provider_budget_consumed": 512,
+        "model_calls": 512,
+    }
     with pytest.raises(ai.ContentInvalid, match="budget exhausted"):
         ai._reserve_provider_call(scope, prep["source"], identity, "fresh-chunk-3", {})
     assert [item["slot"] for item in ai._provider_budget(scope, prep["source"])] == [1, 2]
@@ -1441,22 +1886,36 @@ def semantic_router_fixture(scope, monkeypatch, *, failed=False, chunks=2):
     """
     params, router, clock, calls = routed_fixture(scope, monkeypatch, chunks=chunks)
     factory = router.client_factory
+
     def build(profile):
         """Wrap fake SDK; input approved profile, output client, effects fixture calls; choose for semantic rejection tests."""
         original = factory(profile)
+
         def create(**request):
             """Return controlled content; input request, output completion, effects fixture log; choose without model calls."""
             response = original.chat.completions.create(**request)
             if len(calls) <= 2:
                 decoded = json.loads(response.choices[0].message.content[8:-4])
-                raw = json.dumps({"wrong_shape": []}) if failed or len(calls) == 1 else json.dumps({
-                    "candidates": [decoded["candidates"][0], {**decoded["candidates"][0], "quote": "not in this source"}]})
+                raw = (
+                    json.dumps({"wrong_shape": []})
+                    if failed or len(calls) == 1
+                    else json.dumps(
+                        {
+                            "candidates": [
+                                decoded["candidates"][0],
+                                {**decoded["candidates"][0], "quote": "not in this source"},
+                            ]
+                        }
+                    )
+                )
                 response.choices[0].message.content = raw
                 data = response.model_dump()
                 data["choices"][0]["message"]["content"] = raw
                 response.model_dump = lambda **kwargs: data
             return response
+
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
     router.client_factory = build
     return params, router, calls
 
@@ -1470,6 +1929,7 @@ def test_semantic_failure_preserves_windows_alternates_primary_and_reports_rejec
     and stable cached accounting. Effects: fake SDK and retained fixture files.
     """
     from server.analysis import ai_content_provider as provider
+
     params, router, calls = semantic_router_fixture(scope, monkeypatch, failed=failed)
     result = ai.extract_candidates(params, router=router)
     assert [request["model"] for request in calls[:2]] == list(provider.PRIMARY_MODELS)
@@ -1483,8 +1943,14 @@ def test_semantic_failure_preserves_windows_alternates_primary_and_reports_rejec
     assert bundle["replies"][1]["enrichment_status"] == "grounded_candidates"
     prep = ai._read(params["prepared_ref"], scope, "prepared")
     embedded = {"model_id": "synthetic", "vectors": [[0.25] * 2048 for _ in prep["chunks"]]}
-    objects = ai.search_objects({**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic"},
-                                prep, bundle, embedded, "AiChatEvents20260918", "text_nim")
+    objects = ai.search_objects(
+        {**params, "candidates_ref": result["bundle_ref"], "embeddings_ref": "file:///synthetic"},
+        prep,
+        bundle,
+        embedded,
+        "AiChatEvents20260918",
+        "text_nim",
+    )
     assert len(objects) == 2
     citation = json.loads(objects[0]["properties"]["provenance"][0])
     assert citation["enrichment_status"] == first["enrichment_status"] and citation["rejected_model_candidates"]
@@ -1503,40 +1969,72 @@ def test_existing_exhausted_replies_recover_partial_chunk_without_calls(scope, m
     params, router, calls = semantic_router_fixture(scope, monkeypatch, chunks=1)
     prep = ai._read(params["prepared_ref"], scope, "prepared")
     chunk, source = prep["chunks"][0], prep["source"]
-    identity = {"prepared_ref": params["prepared_ref"], "work_products_ref": params["work_products_ref"],
-                "route_plan": router.identity(), "prompt_digest": ai._key([ai.PROMPT, ai.OUTPUT_CORRECTION]),
-                "policy": "exact-quote-routed-checkpoint-v1", "maximum": 2, "requests_per_chunk": 2}
+    identity = {
+        "prepared_ref": params["prepared_ref"],
+        "work_products_ref": params["work_products_ref"],
+        "route_plan": router.identity(),
+        "prompt_digest": ai._key([ai.PROMPT, ai.OUTPUT_CORRECTION]),
+        "policy": "exact-quote-routed-checkpoint-v1",
+        "maximum": 2,
+        "requests_per_chunk": 2,
+    }
     originals = {}
     for repair in range(2):
         attempt_refs = []
+
         def reserve(request, actual):
             """Claim fixture request; input actual completion/profile, output refs, effects immutable fixture slots; choose before fake SDK."""
-            return ai._reserve_provider_call(scope, source, identity, chunk["content_key"],
-                {"completion": request, "actual_provider": actual})
+            return ai._reserve_provider_call(
+                scope, source, identity, chunk["content_key"], {"completion": request, "actual_provider": actual}
+            )
+
         def retain(attempt):
             """Keep actual fixture response; input attempt, output none, effects retained file; choose for recovery evidence."""
             path = ai._path(scope, "provider_attempt", [attempt["intent_ref"], attempt["response"]])
             attempt_refs.append(ai._save(path, scope, "provider_attempt", attempt))
             originals[path] = path.read_bytes()
+
         prompt = ai._candidate_prompt(chunk) + (ai.OUTPUT_CORRECTION if repair else "")
         response = router.complete(scope, source, 0, prompt, reserve, retain, lambda _: None)
         path = ai._path(scope, "model_reply", [identity, chunk["content_key"], response["intent_ref"]])
-        ai._save(path, scope, "model_reply", {"source": source, "identity": identity, "content_key": chunk["content_key"],
-            "request": prompt, "raw_reply": response["raw_reply"], "actual_provider": response["actual_provider"],
-            "finish_reason": response["finish_reason"], "reported_model": response["reported_model"], "usage": response["usage"],
-            "intent_ref": response["intent_ref"], "budget_ref": response["budget_ref"], "provider_attempt_ref": attempt_refs[-1]})
+        ai._save(
+            path,
+            scope,
+            "model_reply",
+            {
+                "source": source,
+                "identity": identity,
+                "content_key": chunk["content_key"],
+                "request": prompt,
+                "raw_reply": response["raw_reply"],
+                "actual_provider": response["actual_provider"],
+                "finish_reason": response["finish_reason"],
+                "reported_model": response["reported_model"],
+                "usage": response["usage"],
+                "intent_ref": response["intent_ref"],
+                "budget_ref": response["budget_ref"],
+                "provider_attempt_ref": attempt_refs[-1],
+            },
+        )
         originals[path] = path.read_bytes()
     result = ai.extract_candidates(params, router=router)
     assert len(calls) == 2 and result["new_model_calls"] == 0 and result["model_calls"] == 2
     assert result["candidates"] == 1 and result["partial_enrichment_chunks"] == 1
     assert all(path.read_bytes() == raw for path, raw in originals.items())
-    checkpoint = ai._read(ai._path(scope, "candidate_chunk", [identity, chunk["content_key"], ai._key(ai._candidate_prompt(chunk))]).as_uri(),
-                          scope, "candidate_chunk")
+    checkpoint = ai._read(
+        ai._path(
+            scope, "candidate_chunk", [identity, chunk["content_key"], ai._key(ai._candidate_prompt(chunk))]
+        ).as_uri(),
+        scope,
+        "candidate_chunk",
+    )
     assert checkpoint["validation"]["rejected_candidates"][0]["index"] == 1
     path = ai._path(scope, "candidate_chunk", [identity, chunk["content_key"], ai._key(ai._candidate_prompt(chunk))])
     path.chmod(0o600)
     checkpoint["validation"]["rejected_candidates"] = []
-    checkpoint["bundle_fingerprint"] = ai._key({key: value for key, value in checkpoint.items() if key != "bundle_fingerprint"})
+    checkpoint["bundle_fingerprint"] = ai._key(
+        {key: value for key, value in checkpoint.items() if key != "bundle_fingerprint"}
+    )
     path.write_bytes(ai._json(checkpoint))
     with pytest.raises(ai.ContentInvalid, match="re-grounded"):
         ai.extract_candidates(params, router=router)

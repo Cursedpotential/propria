@@ -61,7 +61,8 @@ def test_temporal_tool_result_is_always_a_content_reference(tmp_path: Path) -> N
     source.write_text("name,value\na,1\n", encoding="utf-8")
     store = ContentStore(tmp_path / "gateway")
     result = execute_tool(
-        "repair.detect", {"path": str(source), "_execution_mode": "temporal", "_operation_id": "test-temporal-ref"},
+        "repair.detect",
+        {"path": str(source), "_execution_mode": "temporal", "_operation_id": "test-temporal-ref"},
         store=store,
     )
     assert result["inline"] is False
@@ -70,7 +71,9 @@ def test_temporal_tool_result_is_always_a_content_reference(tmp_path: Path) -> N
     assert store.exists(result["ref"].split(":", 1)[1])
 
 
-def test_temporal_tool_error_envelope_fails_instead_of_storing_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_temporal_tool_error_envelope_fails_instead_of_storing_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Reject a tool's top-level failure envelope before recording success or writing a result ref.
 
     Inputs: fake read-only tool returning an error envelope. Outputs: raised error

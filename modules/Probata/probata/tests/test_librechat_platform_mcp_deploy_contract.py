@@ -51,7 +51,11 @@ def test_librechat_mcp_servers_are_contextforge_virtual_servers() -> None:
     assert "allowedDomains" not in config["mcpSettings"]
     assert "PORTKEY_MCP_API_KEY" not in raw
     assert "PORTKEY_PLATFORM_TOOLS_MCP_URL" not in raw
-    assert [key for key in environment if key.startswith("PORTKEY_")] == ["PORTKEY_BASE_URL", "PORTKEY_API_KEY", "PORTKEY_CHAT_CONFIG"]
+    assert [key for key in environment if key.startswith("PORTKEY_")] == [
+        "PORTKEY_BASE_URL",
+        "PORTKEY_API_KEY",
+        "PORTKEY_CHAT_CONFIG",
+    ]
     assert "agentos" not in raw.lower()
 
 

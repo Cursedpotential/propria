@@ -4,6 +4,7 @@ Inputs: U03 fixture plus controlled failures. Outputs: unittest assertions and
 retained files under .local/u01-verification. Effects: isolated file writes only;
 no cleanup, database, provider, live workflow, graph or production operations.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -45,11 +46,16 @@ class RetainedExecutionTests(unittest.TestCase):
         self.records["units"][0]["content"][0]["text"] = SECRET
         save(self.closure, self.manifest, self.records)
         pin = digest((self.closure / "manifest.json").read_bytes())
-        self.request = RetainedPageRequest("operation-1", RetainedSourceRef(
-            "conversation-1", self.manifest["master_id"], 1, pin["value"], pin["byte_length"]),
-            "semantica", ["unit:0", "unit:2"], "LIVE")
-        self.env = patch.dict(os.environ, {"AI_MASTER_ROOT": str(self.root / "masters"),
-                                         "AI_CONTENT_ROOT": str(self.root / "results")})
+        self.request = RetainedPageRequest(
+            "operation-1",
+            RetainedSourceRef("conversation-1", self.manifest["master_id"], 1, pin["value"], pin["byte_length"]),
+            "semantica",
+            ["unit:0", "unit:2"],
+            "LIVE",
+        )
+        self.env = patch.dict(
+            os.environ, {"AI_MASTER_ROOT": str(self.root / "masters"), "AI_CONTENT_ROOT": str(self.root / "results")}
+        )
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -63,22 +69,34 @@ class RetainedExecutionTests(unittest.TestCase):
         from server.analysis.portable_master.files import load_context, publish
         from server.analysis.portable_master.native import decode
 
-        native = {"id": "11111111-2222-3333-4444-555555555555",
-                  "mapping": {"n1": node(SECRET)}}
+        native = {"id": "11111111-2222-3333-4444-555555555555", "mapping": {"n1": node(SECRET)}}
         draft = compose(decode(source(), raw(native)), created_at="2026-10-21T12:00:00Z")
         published_root = self.root / "composed"
         published = publish(draft, published_root)
         package = Path(published["package_path"])
         available = load_context(package)
-        mapping = [row for row in available["manifest"]["extensions"]["propria.locators"]
-                   if row["source_version_id"] == "source:one" and row["native_locator"] == "/mapping/n1"]
+        mapping = [
+            row
+            for row in available["manifest"]["extensions"]["propria.locators"]
+            if row["source_version_id"] == "source:one" and row["native_locator"] == "/mapping/n1"
+        ]
         self.assertEqual(len(mapping), 1)
         row = mapping[0]
         self.assertEqual((row["contract"], row["precision"]), ("ai-master-locator/v1", "native_component"))
         pin = published["manifest_digest"]
-        request = RetainedPageRequest("native-operation", RetainedSourceRef(
-            package.relative_to(published_root).as_posix(), row["master_id"], row["generation"],
-            pin["value"], pin["byte_length"]), "semantica", [row["unit_id"]], "LIVE")
+        request = RetainedPageRequest(
+            "native-operation",
+            RetainedSourceRef(
+                package.relative_to(published_root).as_posix(),
+                row["master_id"],
+                row["generation"],
+                pin["value"],
+                pin["byte_length"],
+            ),
+            "semantica",
+            [row["unit_id"]],
+            "LIVE",
+        )
         with patch.dict(os.environ, {"AI_MASTER_ROOT": str(published_root)}):
             receipt = ActivityEnvironment().run(extract_retained_semantica_activity, request)
         self.assertEqual((receipt["status"], receipt["processed"]), ("success", 1))
@@ -98,8 +116,10 @@ class RetainedExecutionTests(unittest.TestCase):
         self.assertEqual((result["status"], result["processed"], result["unsupported"]), ("partial", 1, 1))
 
     def test_real_direct_activity_roundtrip_reader_and_grounding(self):
-        with patch("sqlalchemy.create_engine", side_effect=AssertionError("no PG")), \
-                patch.object(socket.socket, "connect", side_effect=AssertionError("no network")):
+        with (
+            patch("sqlalchemy.create_engine", side_effect=AssertionError("no PG")),
+            patch.object(socket.socket, "connect", side_effect=AssertionError("no network")),
+        ):
             direct = run_retained_page(self.request)
         with patch.object(semantica_extractor, "extract_page", side_effect=AssertionError("must reuse commit")):
             repeated = ActivityEnvironment().run(extract_retained_semantica_activity, self.request)
@@ -114,7 +134,7 @@ class RetainedExecutionTests(unittest.TestCase):
             for mention in person["mentions"]:
                 for span in mention["source_spans"]:
                     unit = units[span["unit_id"]]
-                    self.assertEqual(unit["content"][0]["text"][span["start"]:span["end"]], mention["text"])
+                    self.assertEqual(unit["content"][0]["text"][span["start"] : span["end"]], mention["text"])
                     self.assertEqual(span["source_refs"], unit["source_refs"])
         self.assertEqual(bundle["support"]["unit:2"]["branch_id"], "branch:alternative")
         self.assertEqual(bundle["classification"], "ai_context")
@@ -134,9 +154,13 @@ class RetainedExecutionTests(unittest.TestCase):
     def test_dev_or_unknown_mode_fails_before_read_tool_or_persistence(self):
         for mode in ("DEV", "", "TEST", "REAL", "unknown"):
             self.request.operating_mode = mode
-            with self.subTest(mode=mode), patch("server.analysis.retained_extraction.reopen") as reader, \
-                    patch.object(semantica_extractor, "extract_page") as extract, \
-                    patch.object(retained_result_io, "_save") as writer, self.assertRaises(MasterInvalid):
+            with (
+                self.subTest(mode=mode),
+                patch("server.analysis.retained_extraction.reopen") as reader,
+                patch.object(semantica_extractor, "extract_page") as extract,
+                patch.object(retained_result_io, "_save") as writer,
+                self.assertRaises(MasterInvalid),
+            ):
                 run_retained_page(self.request)
             reader.assert_not_called()
             extract.assert_not_called()
@@ -147,18 +171,29 @@ class RetainedExecutionTests(unittest.TestCase):
             self.assertIn("isolated DEV result storage is not implemented", str(raised.exception))
 
     def test_foreign_extractor_support_is_not_reported_as_success(self):
-        fake = {"extractor": "semantica", "messages": 2, "extractor_version": "fixture",
-                "people": [{"mentions": [{"record_id": "not-selected", "text": "Alice"}]}],
-                "places": [], "organizations": [], "events": []}
+        fake = {
+            "extractor": "semantica",
+            "messages": 2,
+            "extractor_version": "fixture",
+            "people": [{"mentions": [{"record_id": "not-selected", "text": "Alice"}]}],
+            "places": [],
+            "organizations": [],
+            "events": [],
+        }
         with patch.object(semantica_extractor, "extract_page", return_value=fake):
             result = run_retained_page(self.request)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(self.result(result)["page"], {})
 
     def test_overlapping_literal_occurrences_keep_both_offsets(self):
-        page = {"extractor": "semantica", "messages": 1,
-                "people": [{"mentions": [{"record_id": "u", "text": "Ana Ana"}]}],
-                "places": [], "organizations": [], "events": []}
+        page = {
+            "extractor": "semantica",
+            "messages": 1,
+            "people": [{"mentions": [{"record_id": "u", "text": "Ana Ana"}]}],
+            "places": [],
+            "organizations": [],
+            "events": [],
+        }
         _ground_page(page, [Message("u", 0, None, "Ana Ana Ana")], {"u": {"unit_id": "u"}})
         spans = page["people"][0]["mentions"][0]["source_spans"]
         self.assertEqual([(span["start"], span["end"]) for span in spans], [(0, 7), (4, 11)])
@@ -173,13 +208,16 @@ class RetainedExecutionTests(unittest.TestCase):
             encoded_result = await DataConverter.default.encode([receipt])
             self.assertNotIn(SECRET.encode(), encoded_result[0].data)
             self.assertEqual(receipt["status"], "success")
+
         asyncio.run(roundtrip())
 
     def test_reply_loss_after_committed_effect_reopens_without_reexecution(self):
         original = retained_result_io._save
+
         def commit_then_lose_reply(*args, **kwargs):
             original(*args, **kwargs)
             raise OSError("synthetic reply loss")
+
         with patch.object(retained_result_io, "_save", side_effect=commit_then_lose_reply), self.assertRaises(OSError):
             run_retained_page(self.request)
         with patch.object(semantica_extractor, "extract_page", side_effect=AssertionError("must not run")):

@@ -4,6 +4,7 @@ Inputs are source-pinned extraction manifests; outputs are external chunk plans 
 Effects are derivative files only. Original bytes, PostgreSQL messages and vector collections are untouched.
 Choose this path for human XML context; legacy generation planners require normalized identities.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -93,21 +94,45 @@ def _spool(connection, records_path, source, beat):
         if native.get("record_kind") != "message":
             raise ValueError("complete native record is not a message")
         locator = native["source_locator"]
-        if locator.get("source_version_ref") != source["source_version_ref"] or locator.get("source_ref") != source["source_ref"] or locator.get("record_ordinal") != record["ordinal"]:
+        if (
+            locator.get("source_version_ref") != source["source_version_ref"]
+            or locator.get("source_ref") != source["source_ref"]
+            or locator.get("record_ordinal") != record["ordinal"]
+        ):
             raise ValueError("native record locator differs from registered source")
-        addresses = sorted({p if isinstance(p, str) else p.get("address") for p in (native.get("participants") or [])} - {None, "", "insert-address-token"})
-        key = json.dumps([source["source_version_ref"], source.get("owner_person_ref", ""), addresses], ensure_ascii=False, separators=(",", ":"))
+        addresses = sorted(
+            {p if isinstance(p, str) else p.get("address") for p in (native.get("participants") or [])}
+            - {None, "", "insert-address-token"}
+        )
+        key = json.dumps(
+            [source["source_version_ref"], source.get("owner_person_ref", ""), addresses],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
         # Unknown participants stay separate: there is no basis for merging them into one conversation.
         if not addresses:
             key += ":unknown:" + str(record["ordinal"])
         thread = "native-conversation:" + hashlib.sha256(key.encode()).hexdigest()
-        sender = native.get("sender_address") or ("source owner" if native.get("sender_role") == "source_owner" else "unknown sender")
+        sender = native.get("sender_address") or (
+            "source owner" if native.get("sender_role") == "source_owner" else "unknown sender"
+        )
         for segment, (first, last, body) in enumerate(_segments(native.get("body") or "")):
             # Literal text retains whitespace. Search rendering is derived; native JSON remains unchanged.
             line = str(sender)[:200] + ": " + (body or "(attachment; original range retained)")
-            item = {"ordinal": record["ordinal"], "segment": segment, "body_start": first, "body_end": last,
-                    "locator": locator, "text": line, "at": native.get("occurred_at"), "participants": addresses}
-            connection.execute("INSERT INTO pieces VALUES (?,?,?,?)", (thread, record["ordinal"], segment, json.dumps(item, ensure_ascii=False)))
+            item = {
+                "ordinal": record["ordinal"],
+                "segment": segment,
+                "body_start": first,
+                "body_end": last,
+                "locator": locator,
+                "text": line,
+                "at": native.get("occurred_at"),
+                "participants": addresses,
+            }
+            connection.execute(
+                "INSERT INTO pieces VALUES (?,?,?,?)",
+                (thread, record["ordinal"], segment, json.dumps(item, ensure_ascii=False)),
+            )
         complete += 1
         if total % 128 == 0:
             connection.commit()
@@ -167,11 +192,20 @@ def validate_source_pins(expected: dict, observed: dict) -> None:
     """
     if any(not expected.get(field) for field in ("source_ref", "source_version_ref", "registration_receipt_ref")):
         raise ValueError("human source requires registered identity references")
-    for field in ("source_ref", "source_version_ref", "registration_receipt_ref", "format",
-                  "owner_person_ref", "perspective_person_ref", "perspective"):
+    for field in (
+        "source_ref",
+        "source_version_ref",
+        "registration_receipt_ref",
+        "format",
+        "owner_person_ref",
+        "perspective_person_ref",
+        "perspective",
+    ):
         if expected.get(field, "") != observed.get(field, ""):
             raise ValueError(f"human source {field} pin differs")
-    if expected.get("provider_version_id") and expected["provider_version_id"] != observed.get("provider_version_id", ""):
+    if expected.get("provider_version_id") and expected["provider_version_id"] != observed.get(
+        "provider_version_id", ""
+    ):
         raise ValueError("human source provider version pin differs")
     expected_bytes, observed_bytes = expected.get("byte_length", 0), observed.get("byte_length", 0)
     if expected_bytes < 0 or observed_bytes < 0 or (expected_bytes > 0 and expected_bytes != observed_bytes):
@@ -189,6 +223,7 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
     """
     if span_planner is None:
         from server.context_chunks.chunker import chunk_spans, chunker_version
+
         span_planner = chunk_spans
         version = chunker_version("neural_distilbert", OVERLAP)
     if not version:
@@ -199,15 +234,25 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
     if manifest_path.stat().st_size > MAX_ROW:
         raise ValueError("native extraction manifest exceeds bound")
     manifest = json.loads(manifest_path.read_bytes())
-    if manifest["contract_version"] != CONTRACT or manifest["stage"] != "extracted" or not request["workflow_id"] or manifest["workflow_id"] != request["workflow_id"]:
+    if (
+        manifest["contract_version"] != CONTRACT
+        or manifest["stage"] != "extracted"
+        or not request["workflow_id"]
+        or manifest["workflow_id"] != request["workflow_id"]
+    ):
         raise ValueError("native chunk extraction coordinates differ")
     validate_source_pins(request["source"], manifest["source"])
     directory = Path(tempfile.mkdtemp(prefix="chunked-", dir=root))
     chunks_path = directory / "chunks.jsonl"
     chunks, windows = 0, 0
-    with sqlite3.connect(directory / "ordinal-spool.sqlite") as connection, chunks_path.open("x", encoding="utf-8") as output:
+    with (
+        sqlite3.connect(directory / "ordinal-spool.sqlite") as connection,
+        chunks_path.open("x", encoding="utf-8") as output,
+    ):
         connection.execute("PRAGMA cache_size=-4096")
-        total, complete, pending = _spool(connection, bundle_path(root, manifest["records_ref"]), manifest["source"], beat)
+        total, complete, pending = _spool(
+            connection, bundle_path(root, manifest["records_ref"]), manifest["source"], beat
+        )
         if total != manifest["records"] or pending != manifest["pending"]:
             raise ValueError("native chunk extraction accounting differs")
         thread_cursor = connection.execute("SELECT DISTINCT thread FROM pieces ORDER BY thread")
@@ -219,18 +264,42 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
                 nonlocal chunks, windows, index, window_id
                 if not items:
                     return
-                spans = span_planner([item["text"] for item in items], "neural_distilbert", OVERLAP, max_chars=MAX_TEXT_BYTES, beat=beat)
+                spans = span_planner(
+                    [item["text"] for item in items], "neural_distilbert", OVERLAP, max_chars=MAX_TEXT_BYTES, beat=beat
+                )
                 covered = set()
                 ranges = list(_bounded_ranges(items, spans))
                 for range_index, (first, last) in enumerate(ranges):
-                    members = items[first:last + 1]
+                    members = items[first : last + 1]
                     covered.update(range(first, last + 1))
-                    refs = ["native-record:" + manifest["source"]["source_version_ref"] + ":" + str(m["ordinal"]) + ":" + str(m["body_start"]) + ":" + str(m["body_end"]) for m in members]
-                    chunk = {"thread_id": thread, "chunk_index": index, "window_index": window_id,
-                             "text": "\n".join(m["text"] for m in members), "message_refs": refs,
-                             "members": members, "chunker": "neural_distilbert", "chunker_version": version + ";" + BOUNDARY_VERSION,
-                             "boundary_version": BOUNDARY_VERSION, "requested_overlap": OVERLAP,
-                             "overlap": max(0, min(last, ranges[range_index + 1][1]) - max(first, ranges[range_index + 1][0]) + 1) if range_index + 1 < len(ranges) else 0}
+                    refs = [
+                        "native-record:"
+                        + manifest["source"]["source_version_ref"]
+                        + ":"
+                        + str(m["ordinal"])
+                        + ":"
+                        + str(m["body_start"])
+                        + ":"
+                        + str(m["body_end"])
+                        for m in members
+                    ]
+                    chunk = {
+                        "thread_id": thread,
+                        "chunk_index": index,
+                        "window_index": window_id,
+                        "text": "\n".join(m["text"] for m in members),
+                        "message_refs": refs,
+                        "members": members,
+                        "chunker": "neural_distilbert",
+                        "chunker_version": version + ";" + BOUNDARY_VERSION,
+                        "boundary_version": BOUNDARY_VERSION,
+                        "requested_overlap": OVERLAP,
+                        "overlap": max(
+                            0, min(last, ranges[range_index + 1][1]) - max(first, ranges[range_index + 1][0]) + 1
+                        )
+                        if range_index + 1 < len(ranges)
+                        else 0,
+                    }
                     output.write(json.dumps(chunk, ensure_ascii=False, separators=(",", ":")) + "\n")
                     index += 1
                     chunks += 1
@@ -252,14 +321,30 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
             emit(window)
         output.flush()
         os.fsync(output.fileno())
-    manifest.update(stage="chunked", chunks_ref=chunks_path.as_uri(), chunks=chunks,
-                    index_kind=INDEX_KIND, chunker_version=version + ";" + BOUNDARY_VERSION,
-                    boundary_version=BOUNDARY_VERSION, chunk_windows=windows, chunked_records=complete)
+    manifest.update(
+        stage="chunked",
+        chunks_ref=chunks_path.as_uri(),
+        chunks=chunks,
+        index_kind=INDEX_KIND,
+        chunker_version=version + ";" + BOUNDARY_VERSION,
+        boundary_version=BOUNDARY_VERSION,
+        chunk_windows=windows,
+        chunked_records=complete,
+    )
     result_path = directory / "manifest.json"
     with result_path.open("x", encoding="utf-8") as output:
         json.dump(manifest, output, ensure_ascii=False, separators=(",", ":"))
         output.flush()
         os.fsync(output.fileno())
-    return {"contract_version": CONTRACT, "stage": "chunked", "status": "partial" if pending or not manifest["framing"]["complete"] else "complete",
-            "manifest_ref": result_path.as_uri(), "index_kind": INDEX_KIND, "records": total, "pending": pending,
-            "chunks": chunks, "published": 0, "verified": 0}
+    return {
+        "contract_version": CONTRACT,
+        "stage": "chunked",
+        "status": "partial" if pending or not manifest["framing"]["complete"] else "complete",
+        "manifest_ref": result_path.as_uri(),
+        "index_kind": INDEX_KIND,
+        "records": total,
+        "pending": pending,
+        "chunks": chunks,
+        "published": 0,
+        "verified": 0,
+    }

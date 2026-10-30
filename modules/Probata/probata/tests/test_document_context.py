@@ -62,11 +62,7 @@ def request_params(tmp_path, monkeypatch):
     source.mkdir()
     path = source / "document.md"
     path.write_bytes(
-        (
-            "# First 😀\r\n"
-            + "Narrative café 漢字.\r\n" * 900
-            + "\r\n# Later\r\nA closing question?\r\n"
-        ).encode("utf-8")
+        ("# First 😀\r\n" + "Narrative café 漢字.\r\n" * 900 + "\r\n# Later\r\nA closing question?\r\n").encode("utf-8")
     )
     monkeypatch.setenv("AI_CONTEXT_SOURCE_ROOT", str(source))
     monkeypatch.setenv("DOCUMENT_CONTEXT_ROOT", str(tmp_path / "derived"))
@@ -142,13 +138,10 @@ def test_complete_unicode_coverage_and_document_projection(request_params):
     verified = advance(params, "verify", store=store)
     assert verified["objects_verified"] == result["chunks"]
     assert verified["body_ref"] == retained["body_ref"]
-    assert all(
-        obj["properties"]["record_kind"] == "document" for obj in store.objects.values()
-    )
+    assert all(obj["properties"]["record_kind"] == "document" for obj in store.objects.values())
     assert all("pg_table" not in obj["properties"] for obj in store.objects.values())
     assert all(
-        json.loads(obj["properties"]["provenance"][0])["attribution"] == "mixed"
-        for obj in store.objects.values()
+        json.loads(obj["properties"]["provenance"][0])["attribution"] == "mixed" for obj in store.objects.values()
     )
     assert "text" not in verified and "vectors" not in verified
 
@@ -167,9 +160,7 @@ def test_retained_retry_uses_saved_bytes_without_source(request_params, monkeypa
 
 
 @pytest.mark.parametrize("failure", ["transport", "count", "nan", "dimension", "zero"])
-def test_embedding_failure_is_retained_and_never_repeated_automatically(
-    request_params, failure
-):
+def test_embedding_failure_is_retained_and_never_repeated_automatically(request_params, failure):
     params = request_params
     prepared(params)
 
@@ -217,9 +208,7 @@ def test_publication_partial_retry_and_missing_vectors(request_params):
         advance(params, "verify", store=store)
     assert not context._path(params, "verified.json").exists()
     first["vectors"] = vectors
-    assert advance(params, "verify", store=store)["objects_verified"] == len(
-        store.objects
-    )
+    assert advance(params, "verify", store=store)["objects_verified"] == len(store.objects)
 
 
 def test_decode_is_strict_and_preserves_retention(request_params, monkeypatch):
@@ -228,10 +217,7 @@ def test_decode_is_strict_and_preserves_retention(request_params, monkeypatch):
     retained = advance(params, "retain")
     with pytest.raises(context.ContextInvalid, match="UTF-8"):
         advance(params, "decode")
-    assert (
-        context._read(params, "retained", retained["bundle_ref"])["status"]
-        == "complete"
-    )
+    assert context._read(params, "retained", retained["bundle_ref"])["status"] == "complete"
     assert not context._path(params, "decoded.json").exists()
 
 
@@ -251,9 +237,7 @@ def test_cross_source_references_are_rejected(request_params):
     params = request_params
     prepared(params)
     changed = {**params, "source_version_id": "7ab79a78-6385-43a7-99f6-324fb299c5c5"}
-    with pytest.raises(
-        context.ContextInvalid, match="generation/recipe/source pins changed"
-    ):
+    with pytest.raises(context.ContextInvalid, match="generation/recipe/source pins changed"):
         advance(changed, "embed", embedder=Embedder())
 
 
@@ -289,20 +273,13 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
             sent.append(json)
             return SimpleNamespace(
                 status_code=200,
-                json=lambda: {
-                    "data": [
-                        {"index": index, "embedding": [float(index + 1)] * 2048}
-                        for index in indices
-                    ]
-                },
+                json=lambda: {"data": [{"index": index, "embedding": [float(index + 1)] * 2048} for index in indices]},
             )
 
     monkeypatch.setattr(
         config,
         "load_config",
-        lambda: config.ChunkConfig(
-            weaviate_url="http://synthetic.invalid", api_key="synthetic"
-        ),
+        lambda: config.ChunkConfig(weaviate_url="http://synthetic.invalid", api_key="synthetic"),
     )
     original = embed.NimEmbedder.__init__
 
@@ -322,9 +299,7 @@ def test_strict_nim_preserves_inputs_and_validates_indices(monkeypatch, indices)
     assert sent[0]["input_type"] == "passage"
 
 
-def test_interrupted_atomic_retention_retries_without_poisoned_reference(
-    request_params, monkeypatch
-):
+def test_interrupted_atomic_retention_retries_without_poisoned_reference(request_params, monkeypatch):
     """Simulate failure before publication link; output complete retry, effects retained staging files only."""
     params = request_params
     link = context.os.link
@@ -343,9 +318,7 @@ def test_interrupted_atomic_retention_retries_without_poisoned_reference(
     assert not context._path(params, "body.raw").exists()
     result = advance(params, "retain")
     assert result["status"] == "complete"
-    assert (
-        context._path(params, "body.raw").read_bytes() == Path(attempts[0]).read_bytes()
-    )
+    assert context._path(params, "body.raw").read_bytes() == Path(attempts[0]).read_bytes()
 
 
 def test_new_temporal_run_reuses_stable_request_generation(request_params, monkeypatch):
@@ -371,9 +344,7 @@ def test_new_temporal_run_reuses_stable_request_generation(request_params, monke
     }
 
     def unavailable(*args):
-        raise AssertionError(
-            "successful generation must be reused without another source/model call"
-        )
+        raise AssertionError("successful generation must be reused without another source/model call")
 
     monkeypatch.setattr(context, "_source_bytes", unavailable)
     second = [
@@ -386,9 +357,7 @@ def test_new_temporal_run_reuses_stable_request_generation(request_params, monke
         advance(rerun, "publish", store=store),
         advance(rerun, "verify", store=store),
     ]
-    assert [item["bundle_ref"] for item in first] == [
-        item["bundle_ref"] for item in second
-    ]
+    assert [item["bundle_ref"] for item in first] == [item["bundle_ref"] for item in second]
     assert [item["body_ref"] for item in first] == [item["body_ref"] for item in second]
     assert store.objects == original
     assert first[0]["attempt"]["temporal_run_id"] == "synthetic-run"
@@ -415,9 +384,7 @@ def test_distinct_generation_never_merges_accounts(request_params, change):
     """Keep changed identity in separate storage and objects; inputs changed coordinates, output disjoint IDs, effects test stores."""
     first_params = request_params
     second_params = {**first_params, **change}
-    assert context._path(first_params, "body.raw") != context._path(
-        second_params, "body.raw"
-    )
+    assert context._path(first_params, "body.raw") != context._path(second_params, "body.raw")
     store = Store()
     for params in (first_params, second_params):
         prepared(params)
@@ -425,18 +392,14 @@ def test_distinct_generation_never_merges_accounts(request_params, change):
         advance(params, "publish", store=store)
     first_objects, _ = context._objects(first_params, store)
     second_objects, _ = context._objects(second_params, store)
-    assert {item["id"] for item in first_objects}.isdisjoint(
-        item["id"] for item in second_objects
-    )
+    assert {item["id"] for item in first_objects}.isdisjoint(item["id"] for item in second_objects)
     assert len(store.objects) == len(first_objects) + len(second_objects)
 
 
 def test_chunker_configuration_changes_generation(request_params, monkeypatch):
     """Keep different partition configurations isolated; input version change, output new storage scope, no model effects."""
     original = context._path(request_params, "body.raw")
-    monkeypatch.setattr(
-        context, "_chunker_id", lambda: "synthetic-updated-chunk-config"
-    )
+    monkeypatch.setattr(context, "_chunker_id", lambda: "synthetic-updated-chunk-config")
     assert context._path(request_params, "body.raw") != original
 
 
@@ -470,17 +433,11 @@ def test_optional_source_hash_matches_exact_bytes_and_survives_identity(request_
     assert advance(params, "retain")["bundle_ref"] == receipt["bundle_ref"]
 
 
-def test_optional_source_hash_mismatch_fails_before_stage_writes(
-    request_params, monkeypatch
-):
+def test_optional_source_hash_mismatch_fails_before_stage_writes(request_params, monkeypatch):
     """Reject mismatched supplied digests before retention; inputs mismatched source pin, output failure, no stage effects."""
     params = {**request_params, "source_sha256": "0" * 64}
-    monkeypatch.setattr(
-        context, "_write_bytes", lambda *_: pytest.fail("hash mismatch must not write")
-    )
-    with pytest.raises(
-        context.ContextInvalid, match="differs from supplied source_sha256"
-    ):
+    monkeypatch.setattr(context, "_write_bytes", lambda *_: pytest.fail("hash mismatch must not write"))
+    with pytest.raises(context.ContextInvalid, match="differs from supplied source_sha256"):
         advance(params, "retain")
     assert not context._root().exists()
 

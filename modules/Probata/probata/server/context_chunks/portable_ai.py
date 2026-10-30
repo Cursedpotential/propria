@@ -68,9 +68,7 @@ def _loaded(manifest: dict, units: list[dict]) -> dict[str, dict]:
         if structural(unit, "unit") or unit["classification"] != "ai_context":
             raise ValueError("invalid AI portable unit")
         if unit["id"] in by_id:
-            raise ValueError(
-                "duplicate composed unit ID; composition must be resolved by U03"
-            )
+            raise ValueError("duplicate composed unit ID; composition must be resolved by U03")
         if any(ref["source_id"] not in sources for ref in unit["source_refs"]):
             raise ValueError("unit references an unknown source")
         by_id[unit["id"]] = unit
@@ -87,11 +85,7 @@ def native_components(manifest: dict, unit: dict) -> list[dict]:
     rows = manifest.get("extensions", {}).get("propria.locators", [])
     if not isinstance(rows, list):
         raise ValueError("native component mapping is not a row list")  # noqa: TRY004 - mapping validation contract
-    selected = [
-        row
-        for row in rows
-        if isinstance(row, dict) and row.get("unit_id") == unit["id"]
-    ]
+    selected = [row for row in rows if isinstance(row, dict) and row.get("unit_id") == unit["id"]]
     for row in selected:
         if (
             row.get("contract") not in ("ai-master-locator/v1", "ai-master-locator/v2")
@@ -99,9 +93,17 @@ def native_components(manifest: dict, unit: dict) -> list[dict]:
             or row.get("generation") != manifest["generation"]
             or row.get("branch_id") != unit.get("branch_id")
             or row.get("precision") != "native_component"
-            or (row.get("contract") == "ai-master-locator/v1" and row.get("native_value_pointer") != "/extensions/propria.native")
-            or (row.get("contract") == "ai-master-locator/v2" and (row.get("native_value_pointer") != "/extensions/propria.contributions"
-                or row.get("native_resolver") != "source-native-value/v1"))
+            or (
+                row.get("contract") == "ai-master-locator/v1"
+                and row.get("native_value_pointer") != "/extensions/propria.native"
+            )
+            or (
+                row.get("contract") == "ai-master-locator/v2"
+                and (
+                    row.get("native_value_pointer") != "/extensions/propria.contributions"
+                    or row.get("native_resolver") != "source-native-value/v1"
+                )
+            )
             or {
                 "source_id": row.get("source_version_id"),
                 "locator": row.get("native_locator"),
@@ -135,9 +137,7 @@ def prepare(
     _loaded(manifest, units)
     if engine is None:
         if not chunker_name:
-            raise ValueError(
-                "select a registered Chonkie chunker explicitly after scan/tag and split"
-            )
+            raise ValueError("select a registered Chonkie chunker explicitly after scan/tag and split")
         if chunker_name.startswith("neural_") and not (neural_reason or "").strip():
             raise ValueError("Neural chunking requires a task-specific reason")
         from server.context_chunks.chunker import _built, chunker_version
@@ -170,9 +170,7 @@ def prepare(
                     }
                 )
                 continue
-            text = (
-                block["text"] if block["type"] == "text" else canonical(block["value"])
-            )
+            text = block["text"] if block["type"] == "text" else canonical(block["value"])
             total += len(text)
             if total > MAX_CHARS:
                 raise ValueError("portable projection exceeds text budget")
@@ -182,9 +180,7 @@ def prepare(
                         "unit_id": unit["id"],
                         "block_index": block_index,
                         "text": text,
-                        "representation": "text"
-                        if block["type"] == "text"
-                        else "structured-json",
+                        "representation": "text" if block["type"] == "text" else "structured-json",
                         "source_refs": copy.deepcopy(unit["source_refs"]),
                         "native_components": components,
                     }
@@ -219,16 +215,11 @@ def prepare(
                 manifest["master_id"],
                 branch,
                 recipe,
-                [
-                    [s["unit_id"], s["block_index"], s["text"], s["representation"]]
-                    for s in spans
-                ],
+                [[s["unit_id"], s["block_index"], s["text"], s["representation"]] for s in spans],
             ]
             object_id = _identity(identity)
             refs = {canonical(ref): ref for s in spans for ref in s["source_refs"]}
-            native = {
-                canonical(row): row for s in spans for row in s["native_components"]
-            }
+            native = {canonical(row): row for s in spans for row in s["native_components"]}
             properties = {
                 "text": body,
                 "record_kind": "ai_master_topic",
@@ -278,9 +269,7 @@ def from_segment_chunks(
     """
     by_id = _loaded(manifest, units)
     if not construction or len(chunks) > MAX_CHUNKS or len(records) > MAX_UNITS:
-        raise ValueError(
-            "bounded chunks and an explicit upstream construction are required"
-        )
+        raise ValueError("bounded chunks and an explicit upstream construction are required")
     grouped, record_map = {}, {}
     for record in records:
         key = record["record_id"]
@@ -288,18 +277,10 @@ def from_segment_chunks(
             raise ValueError("duplicate upstream record identity")
         unit = by_id.get(record.get("unit_id"))
         index = record.get("block_index")
-        if (
-            unit is None
-            or type(index) is not int
-            or not 0 <= index < len(unit["content"])
-        ):
+        if unit is None or type(index) is not int or not 0 <= index < len(unit["content"]):
             raise ValueError("upstream record lacks an exact unit/block reference")
         block = unit["content"][index]
-        body = (
-            block.get("text")
-            if block["type"] == "text"
-            else canonical(block.get("value"))
-        )
+        body = block.get("text") if block["type"] == "text" else canonical(block.get("value"))
         if block["type"] == "asset" or record["body"] != body:
             raise ValueError("upstream record differs from the complete retained block")
         ci = record["conversation_index"]
@@ -331,9 +312,7 @@ def from_segment_chunks(
             or chunk["context"] != full[context_start:start]
             or end - context_start > 7500
         ):
-            raise ValueError(
-                "upstream text/context coordinates differ or exceed embedding bound"
-            )
+            raise ValueError("upstream text/context coordinates differ or exceed embedding bound")
         expected, spans, branches = [], [], set()
         for record in grouped[chunk["conversation_index"]]:
             left = max(start, offsets[record["record_id"]])
@@ -346,9 +325,7 @@ def from_segment_chunks(
                         right - offsets[record["record_id"]],
                     )
                 )
-        actual = [
-            (p["record_id"], p["body_start"], p["body_end"]) for p in chunk["segments"]
-        ]
+        actual = [(p["record_id"], p["body_start"], p["body_end"]) for p in chunk["segments"]]
         if actual != expected:
             raise ValueError("upstream chunk contribution membership differs")
         for piece in chunk["segments"]:
@@ -370,9 +347,7 @@ def from_segment_chunks(
                     "block_index": record["block_index"],
                     "block_start": a,
                     "text": piece["text"],
-                    "representation": "text"
-                    if block["type"] == "text"
-                    else "structured-json",
+                    "representation": "text" if block["type"] == "text" else "structured-json",
                     "source_refs": copy.deepcopy(unit["source_refs"]),
                     "native_components": native,
                     "render_start": offsets[record["record_id"]] + a - start,
@@ -380,9 +355,7 @@ def from_segment_chunks(
                 }
             )
         if len(branches) != 1:
-            raise ValueError(
-                "upstream chunk mixes distinct or missing branch identities"
-            )
+            raise ValueError("upstream chunk mixes distinct or missing branch identities")
         branch = branches.pop()
         segment = {
             key: chunk.get(key)
@@ -408,9 +381,7 @@ def from_segment_chunks(
             ]
         )
         refs = {canonical(ref): ref for span in spans for ref in span["source_refs"]}
-        native_rows = {
-            canonical(row): row for span in spans for row in span["native_components"]
-        }
+        native_rows = {canonical(row): row for span in spans for row in span["native_components"]}
         properties = {
             "text": chunk["text"],
             "record_kind": "ai_master_topic",
@@ -436,9 +407,7 @@ def from_segment_chunks(
         cursor = 0
         for a, b in sorted(intervals):
             if a != cursor:
-                raise ValueError(
-                    "upstream chunk coverage has a gap or duplicate content"
-                )
+                raise ValueError("upstream chunk coverage has a gap or duplicate content")
             cursor = b
         if cursor != len(record_map[key][0]["body"]):
             raise ValueError("upstream chunks omit selected source text")
@@ -481,16 +450,8 @@ def delta(previous: dict, current: dict) -> dict:
     return {
         "new": sorted(new.keys() - old.keys()),
         "inactive": sorted(old.keys() - new.keys()),
-        "metadata": sorted(
-            k
-            for k in new.keys() & old.keys()
-            if new[k]["properties"] != old[k]["properties"]
-        ),
-        "reused": sorted(
-            k
-            for k in new.keys() & old.keys()
-            if new[k]["properties"] == old[k]["properties"]
-        ),
+        "metadata": sorted(k for k in new.keys() & old.keys() if new[k]["properties"] != old[k]["properties"]),
+        "reused": sorted(k for k in new.keys() & old.keys() if new[k]["properties"] == old[k]["properties"]),
     }
 
 
@@ -512,13 +473,9 @@ def matches(plan: dict, query: str, *, branch_id: str | None = None) -> list[dic
             continue
         found = []
         for span in chunk["spans"]:
-            occurrences = list(
-                re.finditer(re.escape(query), span["text"], re.IGNORECASE)
-            )
+            occurrences = list(re.finditer(re.escape(query), span["text"], re.IGNORECASE))
             if span["representation"] != "text":
-                occurrences = occurrences[
-                    :1
-                ]  # one exact structured block, no invented character occurrences
+                occurrences = occurrences[:1]  # one exact structured block, no invented character occurrences
             for match in occurrences:
                 exact_text = span["representation"] == "text"
                 found.append(
@@ -529,20 +486,12 @@ def matches(plan: dict, query: str, *, branch_id: str | None = None) -> list[dic
                         "unit_id": span["unit_id"],
                         "branch_id": span.get("branch_id", branch),
                         "block_index": span["block_index"],
-                        "coordinate_system": "unicode_codepoints"
-                        if exact_text
-                        else "json_pointer",
-                        "char_start": span.get("block_start", 0) + match.start()
-                        if exact_text
-                        else None,
-                        "char_end": span.get("block_start", 0) + match.end()
-                        if exact_text
-                        else None,
+                        "coordinate_system": "unicode_codepoints" if exact_text else "json_pointer",
+                        "char_start": span.get("block_start", 0) + match.start() if exact_text else None,
+                        "char_end": span.get("block_start", 0) + match.end() if exact_text else None,
                         "quote": match.group() if exact_text else None,
                         "source_refs": copy.deepcopy(span["source_refs"]),
-                        "native_components": copy.deepcopy(
-                            span.get("native_components", [])
-                        ),
+                        "native_components": copy.deepcopy(span.get("native_components", [])),
                         "origin": "ai",
                         "promotion_policy": "forbidden",
                     }
@@ -587,10 +536,7 @@ def open_source(manifest: dict, units: list[dict], locator: dict) -> dict:
     if type(index) is not int or not 0 <= index < len(unit["content"]):
         raise ValueError("source block does not exist")
     block = unit["content"][index]
-    if (
-        locator.get("coordinate_system") == "unicode_codepoints"
-        and block["type"] == "text"
-    ):
+    if locator.get("coordinate_system") == "unicode_codepoints" and block["type"] == "text":
         start, end = locator.get("char_start"), locator.get("char_end")
         if (
             type(start) is not int
@@ -617,12 +563,17 @@ def open_source(manifest: dict, units: list[dict], locator: dict) -> dict:
         from types import SimpleNamespace
 
         from server.analysis.portable_master.native import resolve_locator
+
         # This is loaded context, not a fabricated strict-integrity/cold-reopen receipt.
         context = SimpleNamespace(manifest=manifest, records={"units": units})
         for row in native_components(manifest, unit):
             if row["contract"] == "ai-master-locator/v2":
-                resolved.append({"source_ref": {"source_id": row["source_version_id"], "locator": row["native_locator"]},
-                                 "value": resolve_locator(context, row)})
+                resolved.append(
+                    {
+                        "source_ref": {"source_id": row["source_version_id"], "locator": row["native_locator"]},
+                        "value": resolve_locator(context, row),
+                    }
+                )
     return {
         "pin": pin,
         "unit": copy.deepcopy(unit),

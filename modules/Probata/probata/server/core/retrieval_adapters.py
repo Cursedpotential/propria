@@ -14,22 +14,31 @@ from server.core.retrieval_contracts import Citation, ReadHit
 
 
 def intake_hits(
-    payload: dict[str, Any], *, mode: Literal["keyword", "hybrid", "vector"] = "keyword",
+    payload: dict[str, Any],
+    *,
+    mode: Literal["keyword", "hybrid", "vector"] = "keyword",
 ) -> list[ReadHit]:
     """Convert /filesystem/search results to cited hits without I/O; preserve IDs and available vault locators.
 
     Inputs are the existing response and actual mode; output is ReadHit, with negative distance for pure vector.
     Missing required fields fail the leg rather than inventing a source/version/hash mapping.
     """
-    return [ReadHit(
-        text=row["text"], score=weaviate_score(row, mode),
-        citation=Citation(
-            collection=payload["collection"], object_id=row["object_id"],
-            source_id=row["source_id"], document_id=row["document_id"], chunk_id=row["chunk_id"],
-            vector_name=payload.get("target_vector"),
-            locator={key: row[key] for key in ("source_path", "vault_key", "resolution") if row.get(key)},
-        ),
-    ) for row in payload["hits"]]
+    return [
+        ReadHit(
+            text=row["text"],
+            score=weaviate_score(row, mode),
+            citation=Citation(
+                collection=payload["collection"],
+                object_id=row["object_id"],
+                source_id=row["source_id"],
+                document_id=row["document_id"],
+                chunk_id=row["chunk_id"],
+                vector_name=payload.get("target_vector"),
+                locator={key: row[key] for key in ("source_path", "vault_key", "resolution") if row.get(key)},
+            ),
+        )
+        for row in payload["hits"]
+    ]
 
 
 def weaviate_score(additional: dict[str, Any], mode: Literal["keyword", "hybrid", "vector"]) -> float:
@@ -45,7 +54,10 @@ def weaviate_score(additional: dict[str, Any], mode: Literal["keyword", "hybrid"
 
 
 def proffer_hits(
-    collection: str, rows: list[dict[str, Any]], *, vector_name: str | None = None,
+    collection: str,
+    rows: list[dict[str, Any]],
+    *,
+    vector_name: str | None = None,
     mode: Literal["keyword", "hybrid", "vector"] = "keyword",
 ) -> list[ReadHit]:
     """Convert Proffer chunk objects to cited hits without I/O; require real Weaviate object IDs.
@@ -63,17 +75,26 @@ def proffer_hits(
         # Call-log chunks have no message/thread. This is a returned canonical version, never a synthesized URI.
         if single or versions:
             locator["source_version_id"] = single or versions[0]
-        hits.append(ReadHit(
-            text=row["text"], score=weaviate_score(row["_additional"], mode),
-            citation=Citation(
-                collection=collection, object_id=row["_additional"]["id"],
-                source_version_ids=tuple(versions), first_message_id=row.get("first_message_id"),
-                last_message_id=row.get("last_message_id"), thread_id=row.get("thread_id"),
-                message_ids=tuple(row.get("message_ids") or ()),
-                normalized_record_ids=tuple(row.get("normalized_record_ids") or ()),
-                chunk_index=row.get("chunk_index"),
-                chunk_id=row.get("chunk_id"), content_hash=row.get("content_hash"), vector_name=vector_name,
-                record_kind=row.get("record_kind"), locator=locator,
-            ),
-        ))
+        hits.append(
+            ReadHit(
+                text=row["text"],
+                score=weaviate_score(row["_additional"], mode),
+                citation=Citation(
+                    collection=collection,
+                    object_id=row["_additional"]["id"],
+                    source_version_ids=tuple(versions),
+                    first_message_id=row.get("first_message_id"),
+                    last_message_id=row.get("last_message_id"),
+                    thread_id=row.get("thread_id"),
+                    message_ids=tuple(row.get("message_ids") or ()),
+                    normalized_record_ids=tuple(row.get("normalized_record_ids") or ()),
+                    chunk_index=row.get("chunk_index"),
+                    chunk_id=row.get("chunk_id"),
+                    content_hash=row.get("content_hash"),
+                    vector_name=vector_name,
+                    record_kind=row.get("record_kind"),
+                    locator=locator,
+                ),
+            )
+        )
     return hits

@@ -5,6 +5,7 @@ Outputs: exact retained records/assets or explicit errors, plus bounded reports.
 Effects: local reads only. Choose after an existing retained-object reader has
 materialized exact versions, never as a parser, writer, custody or quarantine tool.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,8 +22,13 @@ MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_CLOSURE_BYTES = 64 * 1024 * 1024
 MAX_RECORDS = 10000
 MAX_FILES = 1024
-KINDS = {"units": "unit", "relations": "relation", "annotations": "annotation",
-         "coverage": "coverage", "inventory": "inventory_item"}
+KINDS = {
+    "units": "unit",
+    "relations": "relation",
+    "annotations": "annotation",
+    "coverage": "coverage",
+    "inventory": "inventory_item",
+}
 
 
 class MasterInvalid(ValueError):
@@ -39,8 +45,7 @@ def digest(raw: bytes) -> dict[str, Any]:
     Inputs: bounded bytes. Outputs: portable digest. Effects: none. Use for
     manifest/member pin comparison, never to assert source authenticity.
     """
-    return {"algorithm": "sha256", "value": hashlib.sha256(raw).hexdigest(),
-            "byte_length": len(raw)}
+    return {"algorithm": "sha256", "value": hashlib.sha256(raw).hexdigest(), "byte_length": len(raw)}
 
 
 def _unique_pairs(pairs):
@@ -55,16 +60,20 @@ def _unique_pairs(pairs):
 
 def _json(raw):
     """Decode strict JSON; inputs: bytes/text; outputs: value; effects: none."""
+
     def invalid_constant(value):
         raise MasterInvalid("non-finite JSON number: " + value)
+
     def finite_float(value):
         number = float(value)
         if not math.isfinite(number):
             raise MasterInvalid("JSON number exceeds finite range")
         return number
+
     try:
-        return json.loads(raw, object_pairs_hook=_unique_pairs,
-                          parse_constant=invalid_constant, parse_float=finite_float)
+        return json.loads(
+            raw, object_pairs_hook=_unique_pairs, parse_constant=invalid_constant, parse_float=finite_float
+        )
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise MasterInvalid("invalid portable JSON: " + str(exc)) from exc
 
@@ -90,9 +99,13 @@ class _Closure:
         Reject links and special files rather than follow external dependencies.
         """
         relative = PurePosixPath(name)
-        if (not name or name != relative.as_posix() or relative.is_absolute()
-                or any(p in (".", "..") or p.endswith((".", " ")) for p in relative.parts)
-                or re.search(r'[\\:\x00-\x1f]', name)):
+        if (
+            not name
+            or name != relative.as_posix()
+            or relative.is_absolute()
+            or any(p in (".", "..") or p.endswith((".", " ")) for p in relative.parts)
+            or re.search(r"[\\:\x00-\x1f]", name)
+        ):
             raise MasterInvalid("unsafe portable member path")
         target = self.root
         for part in relative.parts:
@@ -123,6 +136,7 @@ class ReopenedMaster:
     Inputs/outputs: exact manifest, records and asset bytes. Effects: none.
     Use in a bounded reader process; workflow callers receive report references.
     """
+
     manifest: dict
     records: dict[str, list[dict]]
     asset_bytes: dict[str, bytes]
@@ -191,6 +205,7 @@ def reopen(root: Path, expected_manifest_digest: dict) -> ReopenedMaster:
             raise MasterInvalid("invalid references: " + "; ".join(issues[:5]))
         # Extension references must close over this generation as well.
         from .native import resolve_locator, source_value
+
         units = {u["id"]: u for u in records["units"]}
         for unit in units.values():
             for contribution in unit["extensions"].get("propria.contributions", []):
@@ -215,6 +230,7 @@ class ComponentObservation:
     the independent native inventory adapter, never the master's own coverage.
     An empty pointer on an asset compares actual bytes rather than its descriptor.
     """
+
     inventory_id: str
     source_ref: dict
     target: dict
@@ -253,9 +269,13 @@ def compare_components(master: ReopenedMaster, observations: list[ComponentObser
         raise MasterInvalid("independent observations are empty or over budget")
     inventory = {r["id"]: r for r in master.records["inventory"]}
     coverage = {r["inventory_id"]: r for r in master.records["coverage"]}
-    targets = {"source": master.manifest["sources"], "actor": master.manifest["actors"],
-               "asset": master.manifest["assets"], "unit": master.records["units"],
-               "relation": master.records["relations"]}
+    targets = {
+        "source": master.manifest["sources"],
+        "actor": master.manifest["actors"],
+        "asset": master.manifest["assets"],
+        "unit": master.records["units"],
+        "relation": master.records["relations"],
+    }
     lookup = {(kind, row["id"]): row for kind, rows in targets.items() for row in rows}
     observed_ids = [o.inventory_id for o in observations]
     errors = []
@@ -279,22 +299,31 @@ def compare_components(master: ReopenedMaster, observations: list[ComponentObser
                     raise MasterInvalid("source target differs")
             elif observation.source_ref not in refs:
                 raise MasterInvalid("target does not retain component contribution link")
-            actual = (master.asset_bytes[key[1]] if key[0] == "asset" and observation.pointer == ""
-                      else _pointer(target, observation.pointer))
+            actual = (
+                master.asset_bytes[key[1]]
+                if key[0] == "asset" and observation.pointer == ""
+                else _pointer(target, observation.pointer)
+            )
             # JSON's bool/int equivalence in Python must not hide a type change.
             if isinstance(observation.expected, bytes):
                 equal = isinstance(actual, bytes) and actual == observation.expected
             else:
                 equal = json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(
-                    observation.expected, sort_keys=True, allow_nan=False)
+                    observation.expected, sort_keys=True, allow_nan=False
+                )
             if not equal:
                 raise MasterInvalid("retained component value differs from independent input")
         except (KeyError, IndexError, TypeError, ValueError, RecursionError) as exc:
             errors.append(label + ": " + str(exc))
-    return {"manifest_digest": master.manifest_digest, "master_id": master.manifest["master_id"],
-            "generation": master.manifest["generation"], "observations_compared": len(observations),
-            "passed": not errors, "errors": errors,
-            "scope": "Exact supplied observations only; not inventory authority or source completeness"}
+    return {
+        "manifest_digest": master.manifest_digest,
+        "master_id": master.manifest["master_id"],
+        "generation": master.manifest["generation"],
+        "observations_compared": len(observations),
+        "passed": not errors,
+        "errors": errors,
+        "scope": "Exact supplied observations only; not inventory authority or source completeness",
+    }
 
 
 def quarantine_plan(master: ReopenedMaster, comparison: dict) -> dict:
@@ -304,15 +333,22 @@ def quarantine_plan(master: ReopenedMaster, comparison: dict) -> dict:
     Effects: none. Use for dependency handoff; never interprets caller-supplied
     passed flags as authorization or marks a whole ZIP eligible from one chat.
     """
-    blockers = ["Independent native inventory authority and whole-container membership require verification",
-                "Cross-conversation, shared-reference and annotation dependencies require verification",
-                "Production retained-object and receipt authority integration is pending"]
+    blockers = [
+        "Independent native inventory authority and whole-container membership require verification",
+        "Cross-conversation, shared-reference and annotation dependencies require verification",
+        "Production retained-object and receipt authority integration is pending",
+    ]
     if comparison.get("manifest_digest") != master.manifest_digest or not comparison.get("passed"):
         blockers.insert(0, "Exact-generation independent component comparison has not passed")
     if any(c["disposition"] != "represented" for c in master.records["coverage"]):
         blockers.insert(0, "Unresolved or opaque components remain")
-    return {"master_id": master.manifest["master_id"], "generation": master.manifest["generation"],
-            "manifest_digest": master.manifest_digest,
-            "source_ids": master.manifest["quarantine"]["source_ids"],
-            "state": "blocked", "blockers": blockers, "quarantine_authorized": False,
-            "source_mutations": False}
+    return {
+        "master_id": master.manifest["master_id"],
+        "generation": master.manifest["generation"],
+        "manifest_digest": master.manifest_digest,
+        "source_ids": master.manifest["quarantine"]["source_ids"],
+        "state": "blocked",
+        "blockers": blockers,
+        "quarantine_authorized": False,
+        "source_mutations": False,
+    }
