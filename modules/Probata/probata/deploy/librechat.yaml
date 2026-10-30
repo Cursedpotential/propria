@@ -83,6 +83,9 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set a random JWT refresh secret}
       CREDS_KEY: ${CREDS_KEY:?set a random 32-byte hex CREDS_KEY}
       CREDS_IV: ${CREDS_IV:?set a random 16-byte hex CREDS_IV}
+      # --- Portkey transport: cloud cutover updates URL + key together ---
+      PORTKEY_BASE_URL: ${PORTKEY_BASE_URL:-http://100.72.169.40:8787/v1}
+      PORTKEY_API_KEY: ${PORTKEY_API_KEY:-portkey}
       # --- Portkey chat lane (materialized chat.json, single line) ---
       PORTKEY_CHAT_CONFIG: ${PORTKEY_CHAT_CONFIG:?set the materialized Portkey chat lane}
       # --- ContextForge MCP client token (Bearer for the virtual servers) ---
