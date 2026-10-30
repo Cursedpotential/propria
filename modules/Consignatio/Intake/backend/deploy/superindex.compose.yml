@@ -43,6 +43,8 @@ x-superindex-env: &superindex-env
   PROPRIA_WORKSPACE_ENDPOINT: ws://100.91.190.107:8473/rpc
   PROPRIA_CONTEXT_SURREAL_URL: ws://100.91.190.107:8473/rpc
   PROPRIA_CONTEXT_SURREAL_DATABASE: workspaces
+  PROPRIA_DUCKDB_ELT_URL: http://100.91.190.107:9495
+  PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
   PROPRIA_CONTEXT_SURREAL_USER: propria_workspace
   PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
   PROPRIA_WORKSPACE_NAMESPACE: intake
@@ -150,6 +152,7 @@ x-superindex-env: &superindex-env
   INTAKE_SURREAL_PASSWORD: ${INTAKE_SURREAL_PASSWORD}
 
 x-superindex-volumes: &superindex-volumes
+  - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
   - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
   - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
   - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool

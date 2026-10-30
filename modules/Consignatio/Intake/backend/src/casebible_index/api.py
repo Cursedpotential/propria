@@ -51,6 +51,7 @@ from .snapshots import newest_snapshot
 from .surrealfs_api import router as workspace_router
 from .context.api import router as context_router
 from .investigation.synapse_api import router as synapse_router
+from .investigation.duckdb_api import router as duckdb_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -125,6 +126,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
     api.include_router(workspace_router)
     api.include_router(context_router)
     api.include_router(synapse_router)
+    api.include_router(duckdb_router)
 
     @api.get("/health")
     def health() -> dict[str, object]:
