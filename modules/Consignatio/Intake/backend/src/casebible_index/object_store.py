@@ -72,9 +72,7 @@ class StoreCredentials:
             with open(path, encoding="utf-8") as handle:
                 document = json.load(handle)
         except (OSError, ValueError) as exc:
-            raise ObjectStoreError(
-                f"Object store credential document unreadable: {path}"
-            ) from exc
+            raise ObjectStoreError(f"Object store credential document unreadable: {path}") from exc
         if not isinstance(document, dict):
             raise ObjectStoreError("Object store credential document must be a JSON object")
         return cls.from_document(document)
@@ -88,8 +86,7 @@ def configured_credentials(scheme: str = "b2") -> StoreCredentials:
     raw = os.getenv("OBJECT_STORES_JSON", "").strip()
     if not raw:
         raise ObjectStoreError(
-            "No object store configured; set OBJECT_STORES_JSON or "
-            "INTAKE_OBJECT_STORE_CREDENTIALS"
+            "No object store configured; set OBJECT_STORES_JSON or INTAKE_OBJECT_STORE_CREDENTIALS"
         )
     try:
         stores = json.loads(raw)
@@ -151,7 +148,7 @@ class ObjectStore:
         return f"{self.credentials.endpoint_url.rstrip('/')}/{self.bucket}/{encoded}"
 
     def _headers(
-        self, method: str, key: str, extra: dict[str, str] | None = None
+        self, method: str, key: str, extra: dict[str, str] | None = None, *, query: str = ""
     ) -> dict[str, str]:
         creds = self.credentials
         host = urlsplit(creds.endpoint_url).netloc
@@ -165,7 +162,7 @@ class ObjectStore:
         canonical_headers = "".join(f"{name}:{headers[name]}\n" for name in signed_names)
         signed_headers = ";".join(signed_names)
         canonical_request = "\n".join(
-            [method, canonical_uri, "", canonical_headers, signed_headers, _EMPTY_SHA256]
+            [method, canonical_uri, query, canonical_headers, signed_headers, _EMPTY_SHA256]
         )
         scope = f"{date_stamp}/{creds.region}/s3/aws4_request"
         to_sign = "\n".join(
@@ -177,8 +174,11 @@ class ObjectStore:
             ]
         )
         signing_key = _sign(
-            _sign(_sign(_sign(f"AWS4{creds.secret_access_key}".encode(), date_stamp),
-                        creds.region), "s3"), "aws4_request"
+            _sign(
+                _sign(_sign(f"AWS4{creds.secret_access_key}".encode(), date_stamp), creds.region),
+                "s3",
+            ),
+            "aws4_request",
         )
         signature = hmac.new(signing_key, to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
         headers["authorization"] = (
