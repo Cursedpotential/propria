@@ -44,11 +44,36 @@ services:
     environment:
       # Direct/private callers still materialize by locator; the runtime never
       # gets arbitrary host paths and has no host-shell access.
+      # Full backend lives on loopback :8091 behind the existing facade.
+      BRAIN_RUNTIME_ENABLED: ${BRAIN_RUNTIME_ENABLED:-false}
+      BRAIN_RUNTIME_PROFILE: ${BRAIN_RUNTIME_PROFILE:-}
+      BRAIN_SCHEMA_BOOTSTRAP_ENABLED: ${BRAIN_SCHEMA_BOOTSTRAP_ENABLED:-false}
+      BRAIN_VERSIONED_READS_SINCE: ${BRAIN_VERSIONED_READS_SINCE:-}
+      SURREALDB_URL: ${BRAIN_SURREALDB_URL:-}
+      SURREALDB_NAMESPACE: ${BRAIN_SURREALDB_NAMESPACE:-}
+      SURREALDB_SYSTEM_DATABASE: ${BRAIN_SURREALDB_SYSTEM_DATABASE:-}
+      SURREALDB_TENANT_PREFIX: ${BRAIN_SURREALDB_TENANT_PREFIX:-}
+      SURREALDB_USERNAME: ${BRAIN_SURREALDB_USERNAME:-}
+      SURREALDB_PASSWORD: ${BRAIN_SURREALDB_PASSWORD:-}
+      SURREALDB_SCOPED_USER: ${BRAIN_SURREALDB_SCOPED_USER:-}
+      SURREALDB_SCOPED_PASS: ${BRAIN_SURREALDB_SCOPED_PASS:-}
+      OPENAI_API_KEY: ${BRAIN_OPENROUTER_API_KEY:-}
+      OPENAI_BASE_URL: ${BRAIN_OPENROUTER_BASE_URL:-}
+      OPENAI_CHAT_MODEL: ${BRAIN_OPENROUTER_CHAT_MODEL:-}
+      EMBEDDER_PROVIDER: ${BRAIN_EMBEDDER_PROVIDER:-}
+      NVIDIA_API_KEY: ${BRAIN_NVIDIA_API_KEY:-}
+      NVIDIA_BASE_URL: ${BRAIN_NVIDIA_BASE_URL:-}
+      EVIDENCE_STORAGE_SCHEME: ${BRAIN_EVIDENCE_STORAGE_SCHEME:-surrealfs}
+      EVIDENCE_SURREALFS_DAV_URL: ${BRAIN_EVIDENCE_SURREALFS_DAV_URL:-}
+      EVIDENCE_SURREALFS_DAV_PASSWORD: ${BRAIN_EVIDENCE_SURREALFS_DAV_PASSWORD:-}
+      BRAIN_API_KEYS: ${BRAIN_API_KEYS:-}
+      FORGET_HMAC_KEY: ${BRAIN_FORGET_HMAC_KEY:-}
       TOOL_RUNTIME_ALLOWED_READ_ROOTS_JSON: '["/r2", "/data/toolgw/materialize"]'
     ports:
       - "${BIND_IP:-127.0.0.1}:8085:8085"   # SBV GUI — tailnet-only
       - "${BIND_IP:-127.0.0.1}:8090:8090"   # parsers/extractors facade — tailnet-only
     volumes:
+      - brain-runtime-cache:/opt/brain/.cache
       - /data/probata/volumes/sbv_data:/opt/sbv/data   # SAME bind as the bundle
       - r2-nexus:/r2
       # tool-gateway materialization share (D-132). The gateway resolves a
@@ -72,11 +97,11 @@ services:
           data=b'{\"expected_profile_id\":\"poppler-linux-amd64\",\"expected_package_version\":\"22.12.0-2+deb12u3\"}',
           headers={'Content-Type':'application/json'},method='POST');
           profile=json.load(urllib.request.urlopen(request,timeout=5));
-          assert profile['ready'],profile"
+          assert profile['ready'],profile" && python /opt/tools/brain_health.py
       interval: 30s
-      timeout: 10s
+      timeout: 20s
       retries: 3
-      start_period: 20s
+      start_period: 180s
     networks:
       probata:
         aliases:
@@ -88,6 +113,7 @@ networks:
     external: true   # shared cross-app network on OVH-1
 
 volumes:
+  brain-runtime-cache:
   # Cloudflare R2 bucket "nexus" via the rclone volume plugin (same driver
   # config as the bundle: /var/lib/docker-plugins/rclone/config/rclone.conf).
   r2-nexus:
