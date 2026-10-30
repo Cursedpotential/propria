@@ -259,7 +259,11 @@ async def superindex_image_publish_activity(request: StageRequest) -> dict[str, 
     return await _run("image_publish", request)
 
 
+from .investigation.synapse_activity import project_context, verify_context
+
 ACTIVITIES = [
+    project_context,
+    verify_context,
     prepare_unit_workspace_activity,
     superindex_discover_activity,
     superindex_extract_activity,
