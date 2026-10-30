@@ -13,20 +13,22 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from surrealdb import RecordID
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..context.models import ContextBatch, ContextRecord, Generation
+from ..context.api import require_context_service
 from ..context.store import ContextConflict, generation_key
 from ..projections.surrealfs_service import workspace_write_lock
 from .synapse import canonical, operation_key
 from .synapse_activity import graph_session
-from .synapse_api import Selection, authenticated
+from .synapse_api import Selection
 
-router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"])
+router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"],
+                   dependencies=[Depends(require_context_service)])
 PARSER_ID = "sbv_streaming_sms"
 PARSER_VERSION = "1.4.0"
 ALGORITHM = "sbv-wire-ndjson-v1"
@@ -159,8 +161,24 @@ async def _body(request: Request, model):
 
 
 def _authenticated(request: Request, selection: Selection) -> dict:
-    """Resolve service-authenticated subject without accepting a body-supplied actor."""
-    return authenticated(selection, request.headers.get("authorization", ""), request.headers.get("X-Propria-Subject", ""))
+    """Resolve the propagated subject after the existing Proffer service dependency.
+
+    Inputs: service-authenticated headers and exact selection. Output: trusted refs.
+    Effects: none; unit ownership and source scope are subsequently read from hosted state.
+    """
+    primary = request.headers.get("X-Propria-Subject", "")
+    secondary = request.headers.get("X-authentik-uid", "")
+    subject = primary or secondary
+    if primary and secondary and primary != secondary:
+        raise HTTPException(403, "Propagated subjects differ")
+    if not subject.strip() or len(subject) > 512:
+        raise HTTPException(403, "Trusted source subject required")
+    matter = request.headers.get("X-Propria-Matter-Id", "")
+    if matter and matter != selection.matter_id:
+        raise HTTPException(403, "Propagated matter differs")
+    trusted = selection.model_dump() | {"subject": subject}
+    operation_key(trusted)
+    return trusted
 
 
 @router.post("/batches")
