@@ -8,6 +8,8 @@ from fastapi import FastAPI, HTTPException
 
 from casebible_index import shared_placement as placement
 
+TOKEN = "placement-test-service-token-0123456789"
+
 
 def test_resume_context_preserves_unit_and_operation():
     assert placement.sources_resume_context("unit-1", "op-1") == "/sources?unit=unit-1&operation=op-1&mode=LIVE"
@@ -40,20 +42,40 @@ def test_shared_operation_can_resume_without_local_moves(monkeypatch, tmp_path):
         return dict(state)
 
     monkeypatch.setattr(placement, "shared_placement_request", backend)
+    credential = tmp_path / "service-token"
+    credential.write_text(TOKEN)
+    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
     app = FastAPI()
     app.include_router(placement.router)
+    auth = {"Authorization": f"Bearer {TOKEN}"}
 
     async def exercise():
         """Read interrupted state, recover same operation, then reread exact shared status."""
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            partial = await client.get("/placement/operations/op-1")
+            partial = await client.get("/placement/operations/op-1", headers=auth)
             assert partial.json()["state"] == "incomplete"
-            recovered = await client.post("/placement/operations/op-1/recover")
+            recovered = await client.post("/placement/operations/op-1/recover", headers=auth)
             assert recovered.json()["receipt_id"] == "receipt-1"
-            assert (await client.get("/placement/operations/op-1")).json()["state"] == "complete"
+            assert (await client.get("/placement/operations/op-1", headers=auth)).json()["state"] == "complete"
     asyncio.run(exercise())
     assert [path for _, path, _ in calls] == ["/operations/op-1", "/operations/op-1/recover", "/operations/op-1"]
     assert original.read_text() == "<smses/>"
+
+
+def test_placement_requires_service_bearer(monkeypatch, tmp_path):
+    credential = tmp_path / "service-token"
+    credential.write_text(TOKEN)
+    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
+    app = FastAPI()
+    app.include_router(placement.router)
+
+    async def exercise():
+        """Missing and wrong bearer tokens are rejected before any relay is attempted."""
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.get("/placement/operations/op-1")).status_code == 401
+            wrong = await client.get("/placement/operations/op-1", headers={"Authorization": "Bearer wrong"})
+            assert wrong.status_code == 401
+    asyncio.run(exercise())
 
 
 def test_adapter_rejects_unrelated_or_local_move_operations():

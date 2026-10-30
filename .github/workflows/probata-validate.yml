@@ -1,0 +1,101 @@
+# Byline: Claude Code · Sonnet 5.5 · 2026-10-30 (owner approved moving the nested
+# validate.yml jobs to the root; GitHub runs only root .github/workflows)
+#
+# Probata core gates that lived only in modules/Probata/probata/.github/workflows/validate.yml,
+# which GitHub has not run since the 2026-09-26 monorepo import:
+#   - python: ruff format check, scripts/validate.sh (lint + type), unit tests, naming gate;
+#   - go: build, vet and test of the engine (Go version read from engine/go.mod).
+# Not moved: the mandatory live integration job (needs Tailscale OAuth, DB and SBV secrets
+# and a tailnet-reachable database); it stays in the nested file until those repository
+# secrets are configured. Live proof stays a separate gate: Coolify deploy plus VPS check.
+name: Probata core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "modules/Probata/probata/server/**"
+      - "modules/Probata/probata/tests/**"
+      - "modules/Probata/probata/scripts/**"
+      - "modules/Probata/probata/modules/engine/**"
+      - "modules/Probata/probata/pyproject.toml"
+      - "modules/Probata/probata/requirements.txt"
+      - ".github/workflows/probata-validate.yml"
+  pull_request:
+    paths:
+      - "modules/Probata/probata/server/**"
+      - "modules/Probata/probata/tests/**"
+      - "modules/Probata/probata/scripts/**"
+      - "modules/Probata/probata/modules/engine/**"
+      - "modules/Probata/probata/pyproject.toml"
+      - "modules/Probata/probata/requirements.txt"
+      - ".github/workflows/probata-validate.yml"
+
+permissions:
+  contents: read
+
+env:
+  UV_SYSTEM_PYTHON: 1
+
+jobs:
+  python:
+    name: Probata Python (ruff, mypy, pytest, naming)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/Probata/probata
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "modules/Probata/probata/pyproject.toml"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the project with dev dependencies
+        run: |
+          uv pip install --system -r requirements.txt
+          uv pip install --system -e .[dev,observability,temporal]
+          ruff --version
+          mypy --version
+
+      - name: Format with ruff
+        run: uv run ruff format --config pyproject.toml --check server tests
+
+      - name: Validate (lint + type)
+        run: uv run bash scripts/validate.sh
+
+      - name: Unit tests
+        run: uv run pytest -q
+
+      # Naming gate (D-137..D-142): a retired product/lane name outside the allowlist
+      # fails the build.
+      - name: Naming gate
+        run: uv run python scripts/check_naming.py
+
+  go:
+    name: Go engine (build, vet, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/Probata/probata/modules/engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: modules/Probata/probata/modules/engine/go.mod
+
+      - name: go build
+        run: go build ./...
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
