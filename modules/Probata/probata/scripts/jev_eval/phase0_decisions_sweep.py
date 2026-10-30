@@ -10,12 +10,12 @@ Inputs (all on ovh-files, nothing from git):
   by keyword search. Only the seed object ids live in this file; message text never enters git.
 - Image cases: real images already copied into <workdir>/examples/images/ (vault originals checked against
   their catalog SHA-256, plus the two reviewed classifier reference screenshots).
-- The OpenRouter key from a root-only env file, regex-parsed, never printed.
+- A LiteLLM API key from environment or root-only file, never printed.
 Outputs: <workdir>/raw/phase0_sweep_<stamp>/ with one raw record per call (request, response verbatim, status,
 latency), cases.json (the exact states sent), and summary.json / summary.tsv (one row per model x case).
-Side effects: HTTP calls to OpenRouter (input tokens only are billed) and read-only Weaviate queries.
-Each call goes to /api/v1/systemone first; only a non-200 there is retried on /api/alpha/decisions, the
-route the live Intake classifier uses. At most 6 calls run at once.
+Side effects: HTTP calls through LiteLLM to the selected OpenRouter model and read-only Weaviate queries.
+Each call goes to LiteLLM /v1/systemone; failures are retained without a direct-provider fallback.
+At most 6 calls run at once.
 Pick this over phase0_smoke.py (the single-model synthetic 09-23 smoke, kept as its record) to compare
 several models on real material.
 """
@@ -32,16 +32,14 @@ import time
 import urllib.error
 import urllib.request
 
-ROUTES = {
-    "systemone": "https://openrouter.ai/api/v1/systemone",
-    "alpha_decisions": "https://openrouter.ai/api/alpha/decisions",
-}
+from litellm_decisions import gateway_key, gateway_model, gateway_url
+
+ROUTES = {"systemone": gateway_url("systemone")}
 WEAVIATE = "http://100.91.190.107:8082"
 COLLECTION = "MsgEvents20260918"
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/volumes/devbox/home/jev-eval")
 RERUN_FORMATS = len(sys.argv) > 2 and sys.argv[2] == "rerun-formats"  # argv[2]: only re-ask format-affected calls
 RERUN_SPAN01 = len(sys.argv) > 2 and sys.argv[2] == "rerun-span01"  # argv[2]: Span-01 family, text, yes/no only
-KEYFILE = pathlib.Path("/data/probata/secrets/jev-eval/openrouter.env")
 QUESTION_SET = "phase0-real-behaviour-v1"
 WINDOW_MIN = 40  # minutes either side of the seed message
 MAX_MESSAGES = 40
@@ -161,13 +159,8 @@ IMAGE_QUESTIONS = {
 
 
 def read_key() -> str:
-    """Return OPENROUTER_API_KEY from the root-only env file, parsed with a regex (never sourced)."""
-    for line in KEYFILE.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
-        if m:
-            return m.group(1).strip().strip("\"'")
-    raise SystemExit("OPENROUTER_API_KEY missing from key file")
-
+    """Read the LiteLLM key, never an upstream provider key."""
+    return gateway_key()
 
 def gql(query: str) -> dict:
     """Run one read-only GraphQL query against the case Weaviate and return its data block."""
@@ -225,7 +218,8 @@ def image_case(spec: dict) -> dict:
 
 def post(key: str, route: str, body: dict) -> tuple[int, str, int]:
     """POST one request; return (status, raw body, latency ms). Transport failures come back as status 0."""
-    req = urllib.request.Request(ROUTES[route], data=json.dumps(body).encode(), method="POST",
+    outbound = {**body, "model": gateway_model(body["model"])}
+    req = urllib.request.Request(ROUTES[route], data=json.dumps(outbound).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     t0 = time.monotonic()
     try:
@@ -265,7 +259,7 @@ def as_text_state(state: dict) -> str:
 
 
 def run_one(key: str, model: str, case: dict) -> dict:
-    """Ask one model about one case: systemone first, the alpha route only if systemone is not 200."""
+    """Ask exactly the requested model via LiteLLM System One; never direct-fallback."""
     state = case["state"]
     if model in STRING_STATE_MODELS and isinstance(state, dict) and "conversation" in state:
         state = as_text_state(state)
@@ -288,8 +282,8 @@ def run_one(key: str, model: str, case: dict) -> dict:
             if "choice" in a:
                 flat[qid + "_conf"] = a.get("confidence")
     return {
-        "request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "provider": "openrouter",
-        "model": model, "priority": model in PRIORITY, "case": case["case"], "question_set_version": QUESTION_SET,
+        "request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "provider": "litellm/openrouter", "upstream_provider": "openrouter",
+        "model": model, "gateway_model": gateway_model(model), "priority": model in PRIORITY, "case": case["case"], "question_set_version": QUESTION_SET,
         "attempts": attempts, "route_used": final["route"], "http_status": final["http_status"],
         "latency_ms": final["latency_ms"], "answered": sorted(flat), "missing": sorted(set(questions) - set(answers or {})),
         "values": flat, **meta, "error_head": None if answers else final["response_raw"][:300],

@@ -8,10 +8,10 @@ Inputs (on ovh-files, run from the jev-eval work dir so the relative bout paths 
 - prompts/h2h_items_v2.json (35 items: 24 with the owner's review notes, 10 hostile stretches picked from Opus's tone
   pass, 1 Messenger stretch) and bouts/c2024_bouts_v2.jsonl, bouts/f2024_bouts_v1.jsonl (message text; never in git).
 - argv[1] = work dir. argv[2] optional "t6" adds the phase0 pickup stretch as a check of the reworded blocks-time question.
-- The OpenRouter key, through phase0_decisions_sweep.read_key (root-only env file, regex-parsed, never printed).
+- The LiteLLM gateway key, through phase0_decisions_sweep.read_key (root-only env file, regex-parsed, never printed).
 Outputs: raw/phase1_reviewed_<stamp>/ with one raw record per model x item (request, verbatim response, status,
 latency), cases.json (the states sent) and summary.json. Score with score_phase1_reviewed.py.
-Side effects: about 9 x 35 OpenRouter calls (input tokens billed only). At most 6 in flight.
+Side effects: about 9 x 35 LiteLLM-routed OpenRouter calls (input tokens billed only). At most 6 in flight.
 State: {"stretch": [...], "context_before": [...], "context_after": [...]}, stretch first, because Cloudflare Clef reads
 only the first ~2K tokens of text state. Span-01 and Classify-1 get the same content as plain text, and Span-01 is asked
 only the yes/no questions it accepts (both limits found in Phase 0).
@@ -186,7 +186,7 @@ def as_text_state(state: dict) -> str:
 
 
 def run_one(key: str, model: str, case: dict) -> dict:
-    """Ask one model about one stretch (systemone, then the alpha route on a non-200), keeping the raw response."""
+    """Ask one model through LiteLLM System One; keep the upstream ID and raw response."""
     state, questions = case["state"], case["questions"]
     if model in P0.STRING_STATE_MODELS:
         state = as_text_state(state) if "stretch" in state else P0.as_text_state(state)
@@ -207,8 +207,8 @@ def run_one(key: str, model: str, case: dict) -> dict:
             flat[qid] = a.get("noul", a.get("score", a.get("choice")))
             if "choice" in a:
                 flat[qid + "_conf"] = a.get("confidence")
-    return {"request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "provider": "openrouter",
-            "model": model, "case": case["case"], "group": case.get("group"), "question_set_version": QUESTION_SET,
+    return {"request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "provider": "litellm/openrouter", "upstream_provider": "openrouter",
+            "model": model, "gateway_model": P0.gateway_model(model), "case": case["case"], "group": case.get("group"), "question_set_version": QUESTION_SET,
             "request": body, "attempts": attempts, "route_used": final["route"], "http_status": final["http_status"],
             "latency_ms": final["latency_ms"], "missing": sorted(set(questions) - set(answers or {})), "values": flat,
             **meta, "error_head": None if answers else final["response_raw"][:300]}

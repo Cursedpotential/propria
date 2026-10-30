@@ -1,7 +1,7 @@
-"""Jev eval Phase 0: one OpenRouter call with a synthetic state (no case data).
+"""Jev eval Phase 0: one LiteLLM-routed decision call with a synthetic state (no case data).
 
 Byline: Claude Code · Opus 5.5 · 2026-09-23. Handoff: docs/handoffs/HANDOFF-2026-09-23-jev-tier1-eval.md
-Raw request and response are written to <workdir>/raw/phase0/. The key is read from an env file and
+Raw request and response are written to <workdir>/raw/phase0/. The LiteLLM key is read from environment or a protected file and
 never printed or logged. Standard library only.
 """
 
@@ -15,19 +15,15 @@ import time
 import urllib.error
 import urllib.request
 
-ENDPOINT = "https://openrouter.ai/api/v1/systemone"
+from litellm_decisions import gateway_key, gateway_model, gateway_url
+
+ENDPOINT = gateway_url("systemone")
 MODEL = "typesafe/jev-1.13"
 WORKDIR = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/data/probata/jev-eval")
-KEYFILE = pathlib.Path("/data/probata/secrets/jev-eval/openrouter.env")
 
 
 def read_key() -> str:
-    for line in KEYFILE.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^\s*OPENROUTER_API_KEY\s*=\s*(.+?)\s*$", line)
-        if m:
-            return m.group(1).strip().strip("\"'")
-    raise SystemExit("OPENROUTER_API_KEY missing from key file")
-
+    return gateway_key()
 
 request_body = {
     "model": MODEL,
@@ -70,7 +66,7 @@ out.mkdir(parents=True, exist_ok=True)
 stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 req = urllib.request.Request(
     ENDPOINT,
-    data=json.dumps(request_body).encode(),
+    data=json.dumps({**request_body, "model": gateway_model(MODEL)}).encode(),
     method="POST",
     headers={"Authorization": "Bearer " + read_key(), "Content-Type": "application/json"},
 )
@@ -83,7 +79,9 @@ except urllib.error.HTTPError as e:
 latency_ms = round((time.monotonic() - t0) * 1000)
 record = {
     "request_ts": stamp,
-    "provider": "openrouter",
+    "provider": "litellm/openrouter",
+    "upstream_provider": "openrouter",
+    "gateway_model": gateway_model(MODEL),
     "endpoint": ENDPOINT,
     "model": MODEL,
     "question_set_version": "phase0-smoke",
