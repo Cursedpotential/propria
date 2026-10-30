@@ -15,6 +15,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/dedupe"
+ "github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
@@ -65,15 +66,15 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: reuse an existing verified AI generation after a content-stage failure.
 	// +1: operator-started source-pinned atomic tool action.
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
-	if recorder.workflowCount != 21 {
-		t.Fatalf("workflow registration count = %d, want 21", recorder.workflowCount)
+	if recorder.workflowCount != 22 {
+		t.Fatalf("workflow registration count = %d, want 22", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
 		proffer.PreviewAdmissionRepairWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, datasets.WorkflowName, superindex.WorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}
