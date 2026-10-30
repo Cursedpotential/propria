@@ -113,3 +113,21 @@ Unfinished native Processing integration is preserved ONLY as `.local/datasets-2
 Latest AI MVP scope is conversation plus entities and events from an existing AI export; work products/PDFs/documents can wait. Dedicated DuckDB handles conversation ELT; Python handles model extraction; Go/Temporal orchestrates. Existing Synapse projection is NOT model entity/event extraction. Brain deployment/actual readiness remains the Brain chat's responsibility. Canonical AI processing, scan/tag/split/chunk and end-to-end entity/event acceptance remain unwired; no competing extractor was implemented. The canonical unit registration core is now pushed at `32ed699db9c215d269ad5e3ed39924857a58f755` on `codex/logical-units-20261030`, atop b6bef74d/e204f63. Peer-provided focused registration/attachment handoff is `203f81d5c890ac6187232e848eedbd24c1ee7dfe`, `docs/handoffs/HANDOFF-2026-10-30-INTAKE-DUCKDB-SBV.md`; consult it after renewal, not a stale branch baseline.
 
 AFTER USAGE RENEWAL ONLY: owner rejected name-first dataset creation. Browse existing B2 bucket/directory/catalog, select files/complete unit, THEN create/curate a dataset. Brain peer reports owner-selected Dremio Spaces/folders/virtual-dataset donor composition for navigable atomic-unit collections/classification (attributed reference Engram conv_1NThjqJ8u8oYTRn1Dok2F seq27-28; not independently revalidated here). Do not replace that composition with a blank RAGFlow create form; do not claim Dremio integrated. Latest Surreal authority supersedes older PG canonical-data wording. Save this requirement; do not expand implementation during the final 4% UI repair checkpoint.
+
+
+## Restoration completed and browser verified — 2026-10-30
+
+THIS SECTION SUPERSEDES THE EARLIER PENDING/UNREACHABLE UI STATUS. Workbench is restored to the approved dark nine-card UI at https://workbench.tilapia-skilift.ts.net/workspace . Exact source `b965602957916e2cbd4b4a04481d82e6fa8f8362`, branch `codex/unified-intake-workbench-20261030`, existing app `xjbuo6drbwjfby75lalk8bk7`.
+
+First deployment wz30 failed during SSH/retried repository clone, leaving the old white workspace running. Clean retry `sgfp91kuyczae7kfbazvrxbe` FINISHED. Replacement container `workbench-xjbuo6drbwjfby75lalk8bk7-20261030T192102` is HEALTHY on existing host port9071/container8020. The brief502 during replacement startup cleared; unauthenticated endpoint403 is the expected auth boundary, not the authenticated product result.
+
+Actual authenticated Chrome verification on existing VPS devbox PASSED after health readiness:
+- Nine visible approved cards and actual dark shell computed background rgb(12,15,18).
+- Source Package expands the canonical unit browser inside the card; real `/api/unit-catalog` returns200; no alternate workspace header.
+- Back returns nine cards; RAGFlow curation expands inside its existing card; real `/api/datasets` returns200.
+- Cold navigation to exact `/workspace` retains all nine cards.
+- No substituted/mocked responses, no data ingestion or case mutations.
+
+Proof in existing devbox `/tmp/intake-card-restore-proof/`: `cards.png`, `source-package.png`, `ragflow.png`, `result.json`. Local copied proof `.local/datasets-20261030/cards-restored.png` and `cards-restored-result.json`; screenshots are deliberately NOT committed/published. First browser attempt hit the transient startup502; the subsequent full run passed. Both other active chats received terminal revision, healthy container and actual browser proof.
+
+Stop here per owner request. No new feature, redesign, native Processing/Brain component, standalone pipeline, entity/event extraction or Dremio work was deployed in this restoration. Preserve the deferred items and unfinished native-processing patch for after usage renewal. Earlier full AI MVP acceptance remains incomplete. The restored UI must not be swapped back to the plain alternate workspace when those features resume; put functionality inside the approved cards.
