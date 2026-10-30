@@ -1,0 +1,23 @@
+services:
+  duckdb-elt:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "100.91.190.107:9494:9494"
+      - "100.91.190.107:9495:9495"
+    environment:
+      DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
+      DUCKDB_ELT_ROOT: /data/duckdb-elt
+    volumes:
+      - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
+      - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+    mem_limit: 3g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:9495/health',timeout=3))['version']=='2.0.0'"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
