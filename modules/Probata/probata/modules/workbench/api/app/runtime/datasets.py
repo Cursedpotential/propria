@@ -7,7 +7,7 @@ or exact original streams. Effects: fixed hosted service calls and additive B2 w
 import os
 import re
 from typing import Annotated
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import httpx
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -23,6 +23,23 @@ from app.service.proffer import ProfferError, _service_authorization_headers
 
 router = APIRouter(prefix="/api/datasets", tags=["datasets"])
 MAX_JSON = 4 * 1024 * 1024
+
+
+def same_original(left: str, right: str, provider_version: str) -> bool:
+    """Compare exact B2 object coordinates while retaining the independently verified version.
+
+    Inputs: listed and canonical original references plus provider version. Output:
+    whether they identify the same object. Effects: none; use when the canonical
+    reference explicitly carries versionId and the browser listing does not.
+    """
+    locations = [urlsplit(value) for value in (left, right)]
+    if any(value.scheme != "b2" or not value.netloc or value.username or value.password or value.fragment
+           for value in locations):
+        return False
+    if (locations[0].netloc, unquote(locations[0].path)) != (locations[1].netloc, unquote(locations[1].path)):
+        return False
+    return all(key == "versionId" and value == provider_version
+               for location in locations for key, value in parse_qsl(location.query, keep_blank_values=True))
 
 
 class SourceLink(BaseModel):
@@ -81,7 +98,9 @@ async def link_document(dataset_id: str, body: SourceLink, request: Request) -> 
     envelope = resolved.json()
     source = envelope.get("source")
     if (not isinstance(source, dict) or source.get("matter_id") != str(configured_matter_id("LIVE"))
-            or source.get("source_ref") != pin.source_ref or source.get("provider_version_id") != pin.provider_version_id
+            or not isinstance(source.get("source_ref"), str)
+            or not same_original(source["source_ref"], pin.source_ref, pin.provider_version_id)
+            or source.get("provider_version_id") != pin.provider_version_id
             or any(not isinstance(source.get(key), str) or not source[key] for key in ("unit_id", "occurrence_id", "version_id"))
             or any(getattr(body, key) is not None and source.get(key) != getattr(body, key)
                    for key in ("unit_id", "occurrence_id", "version_id"))):
@@ -168,11 +187,28 @@ async def upload_document(dataset_id: str, request: Request, file: Annotated[Upl
         raise HTTPException(422, str(exc)) from None
     except Exception:
         raise HTTPException(503, "Original retention failed or returned no exact provider version; no processing was started") from None
-    payload = {"expected_revision": expected_revision, "name": file.filename, "parser_id": parser_id,
-               "source": {**pin, "matter_id": str(configured_matter_id("LIVE")),
-                          "unit_id": "dataset:" + dataset_id, "source_kind": source_kind, "attribution": attribution}}
-    response = await backend(request, "POST", "/" + dataset_id + "/documents", payload=payload)
-    return Response(response.content, status_code=response.status_code, media_type="application/json", headers={"Cache-Control": "no-store"})
+    from app.repo.object_store_client import get_source_root
+    root_id = os.environ.get("DATASETS_ORIGINAL_ROOT_ID", "b2-vault")
+    root = get_source_root(root_id)
+    original = urlsplit(pin["source_ref"])
+    key = unquote(original.path.removeprefix("/"))
+    if original.netloc != root.bucket or not key.startswith(root.key_prefix):
+        raise HTTPException(502, "Retained original differs from its configured source root")
+    relative_key = key[len(root.key_prefix):]
+    linked = await link_document(dataset_id, SourceLink(
+        expected_revision=expected_revision, name=file.filename or "",
+        source_ref=root.source_ref(relative_key), provider_version_id=pin["provider_version_id"],
+        root_id=root_id, key=relative_key, expected_byte_length=size,
+        source_kind=source_kind, attribution=attribution, parser_id=parser_id or "plain_text"), request)
+    if linked.status_code == 404:
+        import json
+        return Response(json.dumps({"detail": {"code": "intake_unit_not_registered",
+            "message": "The original is retained in B2. Continue unit discovery in Intake before adding its canonical source to this collection.",
+            "original": {"source_ref": root.source_ref(relative_key), "provider_version_id": pin["provider_version_id"],
+                         "root_id": root_id, "key": relative_key, "byte_length": size}}}),
+            status_code=409, media_type="application/json", headers={"Cache-Control": "no-store"})
+    return linked
+
 
 
 @router.api_route("", methods=["GET", "POST"])
