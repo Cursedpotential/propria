@@ -71,9 +71,22 @@
   <li>ZIP only: no tar.gz reader. No format for the query/answer export.</li>
 </ul>
 
+<h2>1e. Owner rule: the orchestrator chooses the parser, process, template and schema</h2>
+<div class="flag">
+  <p>The Go orchestrator decides the best parser, process, template and schema for each source, then orchestrates every step. A caller does not pick the handler from a fixed list.</p>
+</div>
+<p><b>That machinery exists in the legacy Proffer workflow and is bypassed by the context-first route.</b></p>
+<ul>
+  <li><code>sourceformat.Detect</code> (<code>engine/sourceformat/detect.go</code>) identifies a source from its bytes (a prefix of up to 8 MiB), never from its filename or declared format.</li>
+  <li><code>engine/proffer/handler_selection.go</code> turns that into candidate handlers with an execution path: <code>decoder</code>, <code>duckdb</code> or <code>derive</code>. The workflow validates the choice (<code>validateSelectedHandler</code>), then schedules <code>SelectParser</code> / <code>ExecuteParser</code> or <code>SelectStructuredELT</code> / <code>ExecuteStructuredELT</code> accordingly (<code>proffer/workflow.go:368</code>, <code>:449</code>, <code>:515</code>).</li>
+  <li>If the chosen handler fails, <code>RecoverHandlerActivityName</code> records a durable failure receipt, recommends alternatives, and the workflow waits for a handler decision before retrying (<code>workflow.go:470-507</code>).</li>
+  <li><b>The context-first route does not use any of this.</b> The Workbench API restricts <code>declared_format</code> to <code>chatgpt</code>, <code>claude</code>, <code>gemini_markdown</code>, <code>smsbackuprestore_xml</code>, <code>plain_text</code> and <code>markdown</code>, and <code>contextFirstWorkflow</code> sends each to a fixed branch (Python Activities, the human workflow or the document workflow). Anything else ends in <code>needs_parser</code> with no detection, no alternative handler and no recovery.</li>
+</ul>
+<p><b>Consequence for the plan:</b> context-first ingestion should detect the format from bytes, ask the existing handler selection for the best path and template (DuckDB template, decoder or derive), and orchestrate each resulting step as Temporal Activities, with the same recovery on failure. The fixed format list and the per-format branches are what to replace. That one change would also cover the formats with no route today.</p>
+
 <h2>2. Removal plan (for owner approval; not started)</h2>
 <ol>
-  <li>Route AI sources in the context-first path through the existing DuckDB structured-ELT templates (<code>chatgpt_json_array_v2</code>, <code>claude_ai_export_json_v1</code>) instead of the Python decode/prepare Activities. This replaces the earlier idea of writing new Go adapters.</li>
+  <li>Replace the fixed <code>declared_format</code> branches in the context-first path with the orchestrator's own selection (section 1e): detect from bytes, choose the handler, template and schema, run the steps as Temporal Activities, recover on failure. The existing DuckDB templates (<code>chatgpt_json_array_v2</code>, <code>claude_ai_export_json_v1</code>) become candidates it can choose, alongside the Python decoders. This replaces the earlier idea of writing new Go adapters.</li>
   <li>Check how the templates read large files: they use <code>read_text(...)</code> on the whole file inside DuckDB, so confirm DuckDB handles the 61.7 MB Claude export (and larger) on the standalone server, or switch to a streaming read such as <code>read_json</code>.</li>
   <li>Keep the portable-master design (section 1d: one package, every member retained, undecodable members reported) and make the Go engine start it: add a Go route and Temporal start for package sources from the Sources screen. The implementation of each step can stay in Python or DuckDB. Add a tar.gz reader, and lift its 16 MiB / 64 MiB / 1024 / 10000 caps along with the 32 MiB one.</li>
   <li>Add the separate embedded-material Activity (any implementation language, started by the Go orchestrator): base64 payloads, attachments and files, created works, linked back to the source message locator. The Python <code>archive.py</code> attachment binding may already serve as that step.</li>
