@@ -71,7 +71,7 @@ export async function getSourceMessagePreview(selection: PreviewSelection, curso
   if (page.status !== "ready") throw new Error("Message preview is taking longer than expected. Try again.");
   if (page.source.source_ref !== selection.source_ref || page.source.etag.replace(/^"|"$/g, "") !== selection.etag.replace(/^"|"$/g, "")
       || page.source.byte_length !== selection.byte_length
-      || (selection.provider_version_id != null && page.source.version_id !== selection.provider_version_id)) {
+      || (selection.provider_version_id !== null && selection.provider_version_id !== undefined && page.source.version_id !== selection.provider_version_id)) {
     throw new Error("The source changed. Reopen the file.");
   }
   return page;

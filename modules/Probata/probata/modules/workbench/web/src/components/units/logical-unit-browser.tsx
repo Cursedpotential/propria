@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { readUnitCatalog, unitReaderUrl, type LogicalUnit, type UnitFilters, type UnitPage } from "../../lib/unit-catalog-client";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { readUnitCatalog, unitReaderUrl, type LogicalUnit, type UnitFilters } from "../../lib/unit-catalog-client";
 
 /** Browse server-categorized units, retaining every source version and unknown metadata.
  * Inputs: none; authenticated BFF supplies actor/matter. Output: logical browser.
@@ -8,18 +9,15 @@ import { readUnitCatalog, unitReaderUrl, type LogicalUnit, type UnitFilters, typ
 export function LogicalUnitBrowser() {
   const [filters, setFilters] = useState<UnitFilters>({});
   const [after, setAfter] = useState<string>();
-  const [page, setPage] = useState<UnitPage>();
-  const [selected, setSelected] = useState<LogicalUnit>();
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    const abort = new AbortController();
-    setLoading(true); setError(""); setPage(undefined); setSelected(undefined);
-    readUnitCatalog(filters, after, abort.signal).then(setPage).catch((cause: unknown) => {
-      if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : "Catalog unavailable");
-    }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
-    return () => abort.abort();
-  }, [filters, after]);
+  const [selection, setSelection] = useState<{ key: string; unit: LogicalUnit }>();
+  const queryKey = JSON.stringify([filters, after]);
+  const query = useQuery({ queryKey: ["unit-catalog", filters, after], queryFn: ({ signal }) => readUnitCatalog(filters, after, signal), retry: false });
+  const page = query.data;
+  const loading = query.isPending;
+  const error = query.error ? (query.error instanceof Error ? query.error.message : "Catalog unavailable") : "";
+  // A selection belongs to the page it was made on; changing filters or pages clears it.
+  const selected = selection?.key === queryKey ? selection.unit : undefined;
+  const setSelected = (unit: LogicalUnit) => setSelection({ key: queryKey, unit });
   /** Change a whole-catalog filter and reset the keyset cursor before reading. */
   function filter(key: keyof UnitFilters, value: string) { setAfter(undefined); setFilters(current => ({ ...current, [key]: value })); }
   return <section aria-label="Logical units" className="space-y-4 p-4">

@@ -14,8 +14,8 @@ import (
 	"github.com/Cursedpotential/probata/engine/activities"
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
+	"github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/dedupe"
- "github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
@@ -68,8 +68,11 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
 	// +1: the already registered document-context resume workflow; native extraction remains disabled here.
 	// +1: native dataset workflow (datasets.WorkflowName).
-	if recorder.workflowCount != 22 {
-		t.Fatalf("workflow registration count = %d, want 22", recorder.workflowCount)
+	// +1: actor-private unit workspace preparation (superindex.WorkspaceWorkflowName).
+	// +1: Synapse context projection (SynapseContextWorkflow).
+	// +1: dedicated DuckDB extraction (DuckDBContextWorkflow).
+	if recorder.workflowCount != 24 {
+		t.Fatalf("workflow registration count = %d, want 24", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
