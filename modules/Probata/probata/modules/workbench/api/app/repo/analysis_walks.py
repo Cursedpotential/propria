@@ -9,7 +9,7 @@ import json
 from pydantic import AwareDatetime, TypeAdapter, ValidationError
 
 from app.repo.analysis_artifacts import read_verified_artifact
-from app.service.proffer_errors import ProfferError
+from app.types.proffer_errors import ProfferError
 from app.types.analysis import AnalysisClaim
 from app.types.analysis_walk import AnalysisWalk, WALK_PREFIX, WalkArtifact, WalkResult
 
