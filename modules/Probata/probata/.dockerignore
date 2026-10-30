@@ -43,3 +43,17 @@ modules/apps/
 modules/workbench/web/node_modules/
 docs/
 tests/
+
+# Brain is built inside the existing tool runtime. Include only its build inputs.
+!modules/forks/
+modules/forks/*
+!modules/forks/inite-brain/
+modules/forks/inite-brain/*
+!modules/forks/inite-brain/package.json
+!modules/forks/inite-brain/pnpm-lock.yaml
+!modules/forks/inite-brain/tsconfig.json
+!modules/forks/inite-brain/nest-cli.json
+!modules/forks/inite-brain/src/
+!modules/forks/inite-brain/src/**
+!modules/forks/inite-brain/packs/
+!modules/forks/inite-brain/packs/**
