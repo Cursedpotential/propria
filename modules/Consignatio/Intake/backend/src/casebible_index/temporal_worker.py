@@ -261,7 +261,9 @@ async def superindex_image_publish_activity(request: StageRequest) -> dict[str, 
 
 from .investigation.synapse_activity import project_context, verify_context
 
-ACTIVITIES = [
+from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
+
+ACTIVITIES = [*DUCKDB_ACTIVITIES,
     project_context,
     verify_context,
     prepare_unit_workspace_activity,
