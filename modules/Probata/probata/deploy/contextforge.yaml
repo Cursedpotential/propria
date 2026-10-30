@@ -34,7 +34,7 @@ services:
   contextforge:
     image: local/propria-contextforge:1.0.4-structured-20261021
     build:
-      context: ./docker/contextforge
+      context: ./deploy/docker/contextforge
       dockerfile: Dockerfile
     platform: linux/amd64
     container_name: contextforge
