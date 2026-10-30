@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source byte cap and entry-point map</title>
+<style>
+  :root { --bg:#0f1318; --fg:#e3e8ee; --mut:#8b97a6; --line:#2a323d; --acc:#5b9dff; --card:#161c24; }
+  @media (prefers-color-scheme: light) { :root { --bg:#fff; --fg:#14181d; --mut:#5a6672; --line:#d6dce3; --acc:#1a5fd0; --card:#f5f7fa; } }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif; margin:0; padding:24px 16px; }
+  main { max-width:980px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  .by { color:var(--mut); font-size:13px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); font-size:13px; }
+  th,td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { color:var(--mut); font-weight:600; }
+  code { font:12.5px ui-monospace,monospace; color:var(--acc); word-break:break-all; }
+  .flag { border-left:3px solid var(--acc); background:var(--card); padding:8px 12px; margin:10px 0; }
+  ol,ul { padding-left:20px; } li { margin:3px 0; }
+  @media (max-width:640px) { table { display:block; overflow-x:auto; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Source byte cap and entry-point map</h1>
+<div class="by">Byline: Claude Code, 2026-10-30. Owner directive in this chat. Source state: <code>dbec91b9</code> (read-only trace; nothing executed, nothing deployed).</div>
+
+<h2>Owner directive (2026-10-30)</h2>
+<div class="flag">
+  <p>1. Remove the 32 MiB source-size cap. Streaming Go parsers exist and the Go orchestrator was chosen for large-file handling. Large exports must not fail on size.</p>
+  <p>2. Document the real paths, routes and entry points, because nobody knows them.</p>
+</div>
+
+<h2>1. The cap is on the current AI-context path</h2>
+<p>It is not just a leftover in one Go file. The AI context decode and prepare steps run as Python Activities, and those enforce the cap too. Removing it means changing every place below and moving large AI sources onto a streaming Go adapter, not raising a number.</p>
+<table>
+<tr><th>Layer</th><th>Location</th><th>What it does</th></tr>
+<tr><td>Workbench API</td><td><code>modules/Probata/probata/modules/workbench/api/app/runtime/context_sources.py:47,108</code></td><td><code>max_source_bytes</code> request field, <code>le=32*1024*1024</code> (two models)</td></tr>
+<tr><td>Go workflow</td><td><code>modules/Probata/probata/modules/engine/proffer/context_first.go:139,151,165-166</code></td><td><code>ContextResourceBounds.MaxSourceBytes</code>: default and ceiling <code>32&lt;&lt;20</code></td></tr>
+<tr><td>Go source reader</td><td><code>modules/Probata/probata/modules/engine/aicontextsource/files.go:19</code></td><td><code>maxBytes = 32&lt;&lt;20</code> beside <code>io.ReadAll</code>; also bounds reads of <code>prepared.json</code>, <code>candidates.json</code> and the original bundle (callers: <code>activities/ai_context_candidate_staging.go</code>, <code>postgres/ai_context_source.go</code>, <code>postgres/ai_candidate_read_evidence.go</code>)</td></tr>
+<tr><td>Python Activities</td><td><code>modules/Probata/probata/server/temporal/ai_content_activities.py:224</code>, <code>document_context_activities.py:44</code></td><td><code>max_source_bytes: int = 33554432</code></td></tr>
+<tr><td>Python parsers</td><td><code>modules/Probata/probata/server/analysis/ai_context.py:188,515,550</code>, <code>document_context.py:455</code></td><td>Reject an original over <code>max_source_bytes</code></td></tr>
+</table>
+<p>No rationale is recorded for it: the Go constant arrives in merge <code>c0c75519</code> with none. It reads as a memory guard for whole-file reads.</p>
+<p><b>Streaming path that already exists:</b> <code>engine/parser</code> (<code>BundleWriter</code>, <code>SupportsStreaming</code>); the SBV adapter set (<code>engine/adapters/sbv/sbv.go</code>) is flagged streaming and covers SMS Backup XML, NDJSON, CSV, Facebook, Google Voice/Chat, iMessage and ChatGPT JSON. The AI context route does not use it.</p>
+
+<h2>2. Removal plan (for owner approval; not started)</h2>
+<ol>
+  <li>Route large AI sources through streaming Go adapters writing via <code>BundleWriter</code>. Add a Claude export adapter (none exists). Bound per record or conversation instead of per file.</li>
+  <li>Remove <code>max_source_bytes</code> from source reads in the five layers above for streaming adapters.</li>
+  <li>Keep a bound on reads of derived bundle files (<code>prepared.json</code>, <code>candidates.json</code>) until their callers are checked.</li>
+  <li>Acceptance: the 61.7 MB Claude export <code>conversations.json</code> processes whole, in a real run, with per-conversation receipts.</li>
+</ol>
+
+<h2>3. Entry points: AI and document context, as traced</h2>
+<table>
+<tr><th>Step</th><th>Entry point</th><th>Notes</th></tr>
+<tr><td>1. Browser to BFF</td><td><code>POST /api/context/sources</code> (<code>context_sources.py:128</code>)</td><td>declared_format: <code>chatgpt</code> | <code>claude</code> | <code>gemini_markdown</code>; <code>smsbackuprestore_xml</code>; <code>plain_text</code> | <code>markdown</code></td></tr>
+<tr><td>2. Status and review</td><td><code>GET /api/context/sources/workflows/{workflow_id}</code>, <code>.../candidates</code>, <code>.../document</code>, <code>POST .../candidates/decision</code>, <code>POST .../document/resume</code>, <code>GET /api/context/previews/{handle}[/content]</code></td><td>Same router</td></tr>
+<tr><td>3. BFF to Go engine</td><td><code>POST /reference-import/context/sources</code>, <code>GET /reference-import/context/workflows/{id}[/document]</code>, <code>POST .../document/resume</code> (<code>engine/runtimeapi/context_source_api.go:51-54</code>)</td><td>Tailnet service-token auth</td></tr>
+<tr><td>4. Start</td><td><code>temporal.ContextStarter.Start</code> (<code>engine/temporal/context_starter.go</code>)</td><td>Actor-bound idempotent start</td></tr>
+<tr><td>5. Workflow</td><td><code>ProfferWorkflow</code> to <code>contextFirstWorkflow</code> (<code>proffer/workflow.go</code>, <code>proffer/context_first.go</code>)</td><td>Registers the source first</td></tr>
+<tr><td>6a. Documents</td><td><code>contextDocumentWorkflow</code></td><td><code>plain_text</code>, <code>markdown</code></td></tr>
+<tr><td>6b. SMS XML</td><td><code>contextHumanWorkflow</code></td><td><code>smsbackuprestore_xml</code></td></tr>
+<tr><td>6c. AI chats</td><td><code>contextAtomicAIWorkflow</code> (<code>proffer/context_atomic_ai.go</code>); older histories use the legacy step path</td><td>decode, prepare, work products, candidates: Python Activities <code>ai_context_decode_activity</code>, <code>ai_context_prepare_activity</code>, <code>ai_context_extract_work_products_activity</code> (<code>server/temporal/ai_content_activities.py</code>)</td></tr>
+<tr><td>7. After</td><td><code>stage_ai_candidate_bundle_activity</code>, <code>retain_ai_context_package_activity</code>, <code>catalog_ai_context_package_activity</code></td><td>Go; package manifest covers derived bundles (64 files / 128 MiB ceilings)</td></tr>
+<tr><td>Any other declared_format</td><td><code>finish("needs_parser","parser_not_available")</code></td><td>Source stays registered</td></tr>
+</table>
+
+<h2>4. Documentation task</h2>
+<p>Per the docstring rule in root <code>AGENTS.md</code> (section 2), registries and catalogs are generated from docstrings, not hand-written beside them. So the durable fix is:</p>
+<ul>
+  <li>Every route, Activity and workflow on the paths above carries a docstring with inputs, outputs, side effects and when to pick it. Several already do (<code>contextFirstWorkflow</code>, the Workbench routes); gaps are back-filled.</li>
+  <li>Generate one entry-point map from those docstrings into <code>modules/Probata/probata/docs/reference/WORKFLOW-REGISTRY.md</code> and surface it in the Workbench. The table in section 3 is the verified starting content.</li>
+  <li>Record, per format, which parser handles it: Go streaming adapter or Python Activity, and which declared formats end in <code>needs_parser</code>.</li>
+</ul>
+
+<h2>5. Open items</h2>
+<ul>
+  <li>Not yet verified: what the Python <code>claude</code> and <code>chatgpt</code> parsers retain (tool use, tool results, thinking blocks).</li>
+  <li>Not yet verified: whether any caller routes a zip member into the AI parsers (a generic zip enumerator exists in <code>engine/runtimeapi/zip_member_enumerator.go</code>).</li>
+  <li>The AI Markdown and query/answer export formats have no route today.</li>
+</ul>
+</main>
+</body>
+</html>
