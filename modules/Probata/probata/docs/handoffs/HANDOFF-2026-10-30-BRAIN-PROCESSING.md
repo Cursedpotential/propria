@@ -2,6 +2,19 @@
 
 ## Latest owner correction - overrides earlier runner/atomic integration notes
 
+DEFERRED DATASET UX REQUIREMENT: Owner cannot start with a blank dataset name
+because he does not know what the corpus contains. Browse an existing B2 bucket,
+directory or catalog-backed location, see its contents, select files/a complete
+unit, then create a dataset FROM THAT SELECTION. Name/metadata follow selection.
+Owner explicitly requested a note for later, not implementation in this low-usage
+checkpoint. Preserve source versions and canonical unit membership; no upload-first
+or manual name-first dataset workflow as the primary entry point.
+
+Brain acceptance limitation: health/readiness pass, but native lexical POST search
+timed out for both unauthenticated and authenticated calls. Do not claim chat/native
+retrieval usable yet. Exact tool-runtime host is ovh-app/ovh1-ts (not ovh-files).
+Docstore handoff publication attempted but timed out; local/Git handoff is retained.
+
 FINAL LOW-USAGE RECEIPT: Brain retry uksske9r6bezms8lpzxx6rc0 FINISHED.
 At 18:58:51 UTC, /brain/health returned HTTP200 Brain2.5.1 and SurrealDB OK;
 /brain/ready returned HTTP200 ready=true with scoped pool, embedder and evidence
