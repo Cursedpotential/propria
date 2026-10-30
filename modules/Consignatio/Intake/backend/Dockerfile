@@ -62,6 +62,10 @@ ENV PATH="/app/.venv/bin:${PATH}" \
 RUN useradd --system --create-home --uid 10001 superindex \
     && mkdir -p /var/lib/superindex/output /var/lib/superindex/state /var/lib/superindex/spool \
     && chown -R superindex:superindex /var/lib/superindex
+# Retain the actual native decoders and their schema validator in this existing image.
+COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
+COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
+RUN uv pip install --python /app/.venv/bin/python "jsonschema==4.26.0"
 USER superindex
 
 EXPOSE 8765
