@@ -1,3 +1,5 @@
+import { ContextMessageReader } from "@/components/context/context-message-reader";
+import { contextSelectionFromParams } from "@/lib/context-reader-client";
 // Byline: Codex · GPT-6 · 2026-10-06
 import type { ReactElement } from "react";
 import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
@@ -20,6 +22,8 @@ import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 export default function ReadPage(): ReactElement {
   const params = useBrowserSearchParams();
   const { mode } = useFixedCase();
+  const canonicalSelection = contextSelectionFromParams(params);
+  if (params.has("context_unit")) return canonicalSelection ? <ContextMessageReader selection={canonicalSelection} /> : <p role="alert" className="p-4">Select an exact Intake unit, occurrence and source version.</p>;
   const packageHandle = params.get("package")?.trim();
   if (packageHandle) return isHumanPreviewHandle(packageHandle)
     ? <ContextPackageWorkspace key={packageHandle} handle={packageHandle} headerActions={<AppLink className="inline-block text-sm underline" href={`/workspace?${new URLSearchParams({ package: packageHandle, mode })}`}>Open chunks in Unit Workspace</AppLink>} original={<HumanContextPreview handle={packageHandle} mode={mode} />} />

@@ -1,3 +1,4 @@
+import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 /** Unified Propria workspace. Empty sections never imply a processing result.
  * Inputs: browser navigation and section selection. Output: the selected-unit shell.
  * Effects: updates the active section only; source operations use existing routes.
@@ -26,14 +27,14 @@ const sections: { id: string; title: string; icon: LucideIcon; empty: string; de
 
 /** Present the screenshot-directed shell with working section expand/return navigation. */
 export default function UnitWorkspacePage() {
-  return <QueryClientProvider client={queryClient}><SelectedUnitWorkspace /></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><UnitIntakeWorkspace /></QueryClientProvider>;
 }
 
 /** Keep the native selected package in the URL while expanding the retained chunk reader.
  * Inputs: router query. Output: existing workspace with source-bound chunk reads.
  * Effects: section state only; child readers own their abortable requests.
  */
-function SelectedUnitWorkspace() {
+export function SelectedUnitWorkspace() {
   const params = useBrowserSearchParams();
   const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
   const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle, section: handle ? "chunks" : null }));

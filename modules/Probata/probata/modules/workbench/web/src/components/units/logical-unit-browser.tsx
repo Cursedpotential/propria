@@ -1,0 +1,69 @@
+import { useEffect, useState } from "react";
+import { readUnitCatalog, unitReaderUrl, type LogicalUnit, type UnitFilters, type UnitPage } from "../../lib/unit-catalog-client";
+
+/** Browse server-categorized units, retaining every source version and unknown metadata.
+ * Inputs: none; authenticated BFF supplies actor/matter. Output: logical browser.
+ * Effects: bounded hosted reads. Choose after source registration, before or after parsing.
+ */
+export function LogicalUnitBrowser() {
+  const [filters, setFilters] = useState<UnitFilters>({});
+  const [after, setAfter] = useState<string>();
+  const [page, setPage] = useState<UnitPage>();
+  const [selected, setSelected] = useState<LogicalUnit>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const abort = new AbortController();
+    setLoading(true); setError(""); setPage(undefined); setSelected(undefined);
+    readUnitCatalog(filters, after, abort.signal).then(setPage).catch((cause: unknown) => {
+      if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : "Catalog unavailable");
+    }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [filters, after]);
+  /** Change a whole-catalog filter and reset the keyset cursor before reading. */
+  function filter(key: keyof UnitFilters, value: string) { setAfter(undefined); setFilters(current => ({ ...current, [key]: value })); }
+  return <section aria-label="Logical units" className="space-y-4 p-4">
+    <h1 className="text-xl font-semibold">Logical units</h1>
+    <p>Recognized sources grouped by their retained classification. Unknown metadata remains visible while verification and enrichment run.</p>
+    <div className="flex flex-wrap gap-3">
+      <label>Source type <select value={filters.source_kind || ""} onChange={event => filter("source_kind", event.target.value)}>
+        <option value="">All types</option><option value="ai_conversation">AI conversations</option>
+        <option value="human_messaging">Messages</option><option value="document">Documents</option>
+        <option value="image">Images</option><option value="geodata">Location data</option><option value="unknown">Unknown</option><option value="mixed">Mixed</option>
+      </select></label>
+      {(["platform", "medium", "device", "account", "category"] as const).map(key => <label key={key}>
+        {key} <input aria-label={key} value={filters[key] || ""} placeholder="All, or exact value / unknown" onChange={event => filter(key, event.target.value)} />
+      </label>)}
+      <label>Source dates from <input type="date" onChange={event => filter("date_from", event.target.value ? `${event.target.value}T00:00:00Z` : "")} /></label>
+      <label>through <input type="date" onChange={event => filter("date_to", event.target.value ? `${event.target.value}T23:59:59.999999Z` : "")} /></label>
+    </div>
+    {loading && <p role="status">Reading logical units…</p>}
+    {error && <p role="alert">{error}</p>}
+    {page && <>
+      <p>{page.total} units match these filters.</p>
+      {!page.items.length && <p>No registered units match this selection.</p>}
+      <table className="w-full text-left"><thead><tr><th>Unit</th><th>Classification</th><th>Metadata to resolve</th></tr></thead>
+        <tbody>{page.items.map(unit => <tr key={unit.unit_id}><td><button type="button" onClick={() => setSelected(unit)}>{unit.unit_id}</button><small> · revision {unit.revision}</small></td>
+          <td>{Object.entries(unit.classification).map(([key, value]) => `${key}: ${value}`).join(" · ")}</td>
+          <td>{unit.missing_metadata.join(", ") || "No catalog metadata gaps recorded"}</td></tr>)}</tbody>
+      </table>
+      <div className="flex gap-3"><button disabled={!after || loading} onClick={() => setAfter(undefined)}>First page</button>
+        <button disabled={!page.next_after || loading} onClick={() => setAfter(page.next_after || undefined)}>Next page</button></div>
+    </>}
+    {selected && <section aria-label="Selected unit source versions" className="space-y-3 border p-3">
+      <h2>Sources in {selected.unit_id}</h2>
+      {Object.entries(selected.versions).map(([key, version]) => {
+        const href = unitReaderUrl(version);
+        return <article key={key} className="border-b pb-3">
+          <p>Occurrence: {version.source.occurrence_id} · version: {version.source.version_id}</p>
+          <p>Provider pin: {version.source.provider_version_id || "unknown"} · source: {version.source.source_ref}</p>
+          <p>Metadata workflow: {version.metadata_state}. Remaining: {version.missing_metadata.join(", ") || "none recorded"}</p>
+          <p>Source dates: {version.temporal_bounds.start || "unknown"} → {version.temporal_bounds.end || "unknown"} · {version.temporal_bounds.basis}</p>
+          <p>Parser: {version.generation ? `${version.generation.parser_id} @ ${version.generation.parser_version}` : "Not extracted"}</p>
+          {href && <a href={href}>Open exact source generation</a>}
+          <details><summary>Retained context and classification basis</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({ metadata: version.source.metadata, classification_basis: version.classification_basis, generation: version.generation }, null, 2)}</pre></details>
+        </article>;
+      })}
+    </section>}
+  </section>;
+}
