@@ -21,7 +21,8 @@
       "path": "/n8n/mcp",
       "native_count": 54,
       "resource_root": "n8n",
-      "availability": "registered"
+      "availability": "registered",
+      "tool_exposure": "full-native"
     },
     "docstore": {
       "name": "Governed documentation, decisions and records",
@@ -42,7 +43,8 @@
       "path": "/storage/mcp",
       "native_count": 28,
       "resource_root": "storage",
-      "availability": "registered"
+      "availability": "registered",
+      "tool_exposure": "full-native"
     },
     "platform": {
       "name": "Propria platform and case tools",
@@ -57,7 +59,8 @@
           "family-court-"
         ],
         "activation_requires": "Authenticated court route resource/prompt and tool readback"
-      }
+      },
+      "tool_exposure": "full-native"
     },
     "court": {
       "name": "Family Court",
@@ -186,7 +189,8 @@
         "trial-surreal-docs",
         "workbench",
         "workbench-trial"
-      ]
+      ],
+      "tool_exposure": "full-native"
     },
     "codex": {
       "name": "remote-codex",
