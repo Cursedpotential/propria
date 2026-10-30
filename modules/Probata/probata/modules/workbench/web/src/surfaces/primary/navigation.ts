@@ -8,9 +8,12 @@ import { Activity, BookOpen, FolderTree, Home, Users } from "lucide-react";
 import type { WorkbenchNavigationItem } from "@/platform-ui/navigation";
 
 export const primaryNavigationItems = [
-  { title: "Workspace", pageTitle: "Unit Workspace", href: "/workspace", icon: Home, surface: "primary" },
   {
-    title: "Datasets", pageTitle: "Datasets", href: "/datasets", icon: BookOpen, surface: "primary",
+    title: "Workspace",
+    pageTitle: "Intake Workspace",
+    href: "/workspace",
+    icon: Home,
+    surface: "primary",
   },
   {
     title: "Sources",
