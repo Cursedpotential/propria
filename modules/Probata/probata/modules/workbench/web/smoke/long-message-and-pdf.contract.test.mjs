@@ -16,7 +16,7 @@ test("long message bodies fold in the bubble and the detail pane, never rewritte
   assert.match(text, /Show more/);
   assert.match(text, /Show less/);
   assert.doesNotMatch(text, /marked|dangerouslySetInnerHTML/, "the stored text is shown verbatim, never rendered as markdown");
-  assert.match(read("../src/components/sbv/message-bubble.tsx"), /<CollapsibleText\s+text=\{message\.body\}\s+limit=\{BUBBLE_TEXT_LIMIT\}/);
+  assert.match(read("../src/components/sbv/message-bubble.tsx"), /<CollapsibleText\s+text=\{(?:message\.)?body\}\s+limit=\{BUBBLE_TEXT_LIMIT\}/);
   assert.match(read("../src/components/sbv/message-detail-panel.tsx"), /limit=\{DETAIL_TEXT_LIMIT\}/);
 });
 
