@@ -1,0 +1,21 @@
+test_clean_configuration (__main__.PreparationChecks.test_clean_configuration) ... ok
+test_dead_watchdog_with_created_container_never_dispatches_start (__main__.PreparationChecks.test_dead_watchdog_with_created_container_never_dispatches_start) ... ok
+test_disappearing_file_is_not_a_monitor_crash (__main__.PreparationChecks.test_disappearing_file_is_not_a_monitor_crash) ... ok
+test_live_matching_watchdog_dispatches_one_start (__main__.PreparationChecks.test_live_matching_watchdog_dispatches_one_start) ... ok
+test_mount_sources_are_literal_posix_on_both_preparation_platforms (__main__.PreparationChecks.test_mount_sources_are_literal_posix_on_both_preparation_platforms) ... ok
+test_other_inventory_errors_fail_closed (__main__.PreparationChecks.test_other_inventory_errors_fail_closed) ... ok
+test_precreate_dispatch_needs_exact_preview_but_no_watchdog (__main__.PreparationChecks.test_precreate_dispatch_needs_exact_preview_but_no_watchdog) ... ok
+test_preview_mismatch_prevents_create_dispatch (__main__.PreparationChecks.test_preview_mismatch_prevents_create_dispatch) ... ok
+test_raw_git_archive_members_bytes_and_modes (__main__.PreparationChecks.test_raw_git_archive_members_bytes_and_modes) ... ok
+test_resource_boundaries (__main__.PreparationChecks.test_resource_boundaries) ... ok
+test_stop_receipt_failure_does_not_block_stop_path (__main__.PreparationChecks.test_stop_receipt_failure_does_not_block_stop_path) ... ok
+test_unexpected_image_volume_refused (__main__.PreparationChecks.test_unexpected_image_volume_refused) ... ok
+test_unsafe_config_variants_refused (__main__.PreparationChecks.test_unsafe_config_variants_refused) ... ok
+test_watchdog_loss_after_ready_check_never_dispatches_start (__main__.PreparationChecks.test_watchdog_loss_after_ready_check_never_dispatches_start) ... ok
+test_wrong_ready_or_failure_receipt_prevents_start (__main__.PreparationChecks.test_wrong_ready_or_failure_receipt_prevents_start) ... ok
+test_wrong_stop_identity_refused (__main__.PreparationChecks.test_wrong_stop_identity_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.147s
+
+OK

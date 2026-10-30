@@ -1,0 +1,85 @@
+{
+  "source_session": "C:\\Users\\matts\\.codex\\sessions\\2026\\10\\26\\rollout-2026-10-26T08-36-39-01a17836-7bdc-73d3-bf2c-3e69e4216629.jsonl",
+  "method": "Recovered original call/output records only; no re-execution",
+  "events": [
+    {
+      "label": "first screenshot timeout exit",
+      "timestamp": "2026-10-26T12:55:02.924Z",
+      "source_line": 279,
+      "call_id": "call_50f2bcaa412d431ca024e1f43668a5fe",
+      "record_sha256": "84f6826eb6763ed7559562c08c098cd24141315d89c6c3d7c0a64b5f07263c89",
+      "outputs": [
+        {
+          "chunk_id": "67dd15",
+          "wall_time_seconds": 1.86e-05,
+          "exit_code": 1,
+          "original_token_count": 151,
+          "output": "file:///tmp/wb-u05-20261026-v2/source/modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs:67\n    const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, 15000);\n                                                                ^\n\nError: Page.captureScreenshot timed out\n    at Timeout._onTimeout (file:///tmp/wb-u05-20261026-v2/source/modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs:67:65)\n    at listOnTimeout (node:internal/timers:585:17)\n    at process.processTimers (node:internal/timers:521:7)\n\nNode.js v22.23.3\n"
+        }
+      ]
+    },
+    {
+      "label": "second screenshot timeout exit",
+      "timestamp": "2026-10-26T13:01:45.838Z",
+      "source_line": 379,
+      "call_id": "call_f188e419bd1a40219db1f2609a31c9a4",
+      "record_sha256": "5e2ce7a42d30db8f661a38e36bbf5cb1cee152b9a53b33ea2ad9a6dd8b24ac00",
+      "outputs": [
+        {
+          "chunk_id": "77e472",
+          "wall_time_seconds": 1.8336643000000001,
+          "exit_code": 1,
+          "original_token_count": 163,
+          "output": "file:///tmp/wb-u05-20261026-v3/source/modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs:67\n    const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, method === \"Page.captureScreenshot\" ? 45000 : 15000);\n                                                                ^\n\nError: Page.captureScreenshot timed out\n    at Timeout._onTimeout (file:///tmp/wb-u05-20261026-v3/source/modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs:67:65)\n    at listOnTimeout (node:internal/timers:585:17)\n    at process.processTimers (node:internal/timers:521:7)\n\nNode.js v22.23.3\n"
+        }
+      ]
+    },
+    {
+      "label": "final invocation and session 28675",
+      "timestamp": "2026-10-26T13:07:05.440Z",
+      "source_line": 447,
+      "call_id": "call_8036bb9f3a024a088629a408c3b29e1d",
+      "record_sha256": "a0d7f29dd26b281eb9cd35c9c5b10185e56d59619ac90472383a2a6678538c68",
+      "original_tool_input": "text(await tools.exec_command({cmd:\"@'\\nfrom pathlib import Path\\np=Path('modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs');s=p.read_text(encoding='utf-8')\\ns=s.replace(\\\"async function navigate(query='source=sms&thread=thread&around='+id(150)){await command\\\", \\\"async function navigate(query='source=sms&thread=thread&around='+id(150)){await evaluate('window.__u05OldDocument=true');await command\\\")\\ns=s.replace(\\\"await wait(`document.body.innerText.includes('Library & Review')`);}\\\",\\\"await wait(`!window.__u05OldDocument && document.body.innerText.includes('Library & Review')`);}\\\")\\ns=s.replace(\\\"  await command('Page.reload');await wait(`document.activeElement.id==='read-message-${id(150)}'`);\\\", \\\"  await evaluate('window.__u05OldDocument=true');await command('Page.reload');await wait(`!window.__u05OldDocument && document.activeElement.id==='read-message-${id(150)}'`);\\\")\\np.write_text(s,encoding='utf-8')\\n'@ | python -\\ngit add -- modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs; git commit -m 'test(read): wait for the new document before reload assertions'\\nscp -i C:/Users/matts/.ssh/ovh modules/Probata/probata/modules/workbench/web/smoke/sbv-paging.browser.mjs root@100.91.190.107:/tmp/wb-u05-20261026-v4/sbv-paging-final.browser.mjs\\nssh -i C:/Users/matts/.ssh/ovh root@100.91.190.107 'docker cp /tmp/wb-u05-20261026-v4/sbv-paging-final.browser.mjs devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857:/tmp/wb-u05-20261026-v4/sbv-paging-final.browser.mjs; docker exec -w /tmp/wb-u05-20261026-v4/source/modules/Probata/probata/modules/workbench/web -e SMOKE_BROWSER=/opt/google/chrome/chrome -e U05_PROOF_DIR=/tmp/wb-u05-20261026-v4/proof/browser-final devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857 node /tmp/wb-u05-20261026-v4/sbv-paging-final.browser.mjs'\",\"workdir\":\"E:/AI_Workspace/Projects/Propria/_worktrees/wb-sbv-messaging-20261026\",\"yield_time_ms\":1000,\"max_output_tokens\":1000}));\n"
+    },
+    {
+      "label": "final invocation and session 28675",
+      "timestamp": "2026-10-26T13:07:16.136Z",
+      "source_line": 449,
+      "call_id": "call_8036bb9f3a024a088629a408c3b29e1d",
+      "record_sha256": "a067c17bd0f45e2e85d8a9fbe38cd7c6bd1250f8ca1c7cdb255fba19814f22e2",
+      "outputs": [
+        {
+          "chunk_id": "3eda18",
+          "wall_time_seconds": 10.0170336,
+          "session_id": 28675,
+          "original_token_count": 39,
+          "output": "[codex/wb-sbv-messaging-20261026 670080b61] test(read): wait for the new document before reload assertions\n 1 file changed, 2 insertions(+), 2 deletions(-)\n"
+        }
+      ]
+    },
+    {
+      "label": "final exit and harness hash",
+      "timestamp": "2026-10-26T13:07:50.672Z",
+      "source_line": 459,
+      "call_id": "call_75eb9aa2b69f48cea2399220ebbdf641",
+      "record_sha256": "a8b086dcab5443d894be0a1c1bd894f96bf89c53823a1663025807d19695bb69",
+      "outputs": [
+        {
+          "chunk_id": "f71676",
+          "wall_time_seconds": 9.2e-06,
+          "exit_code": 0,
+          "original_token_count": 175,
+          "output": "[{\"width\":390,\"real_components\":true,\"exact_focus\":true,\"paging_both_directions\":true,\"max_dom_rows\":120,\"overlap_by_id_only\":true,\"unknown_direction\":true,\"missing_ordinal\":true,\"results_return\":true,\"reload\":true,\"tab_traversal\":true,\"scroll_anchor\":true,\"no_overflow\":true,\"screenshot_capture\":\"blocked after two capture timeouts; not retried\"},{\"width\":1440,\"real_components\":true,\"exact_focus\":true,\"paging_both_directions\":true,\"max_dom_rows\":120,\"overlap_by_id_only\":true,\"unknown_direction\":true,\"missing_ordinal\":true,\"results_return\":true,\"reload\":true,\"tab_traversal\":true,\"scroll_anchor\":true,\"no_overflow\":true,\"screenshot_capture\":\"blocked after two capture timeouts; not retried\"}]\n"
+        },
+        {
+          "chunk_id": "1cda25",
+          "wall_time_seconds": 0.562476,
+          "exit_code": 0,
+          "original_token_count": 62,
+          "output": " .../probata/modules/workbench/web/smoke/sbv-paging.browser.mjs        | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)\n670080b614b26c6b0c66fbef40caf60e2ccd5b9e\n\r\nHash : E73EE3C7B9AFE943BB91DE6004D88A93DB741829322B0461D831FDC2759D8FC9\r\n\r\n"
+        }
+      ]
+    }
+  ]
+}

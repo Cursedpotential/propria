@@ -15,6 +15,57 @@ const { spawn } = require('node:child_process');
 const yaml = require('js-yaml');
 const { buildRuntimeConfig } = require('./runtime-model-catalog.cjs');
 
+/** Build explicit OpenRouter Free and Paid lists from the live LiteLLM model catalog.
+ * Keep model IDs stable and never select a paid route implicitly.
+ * Discovery failure must not prevent LibreChat from starting.
+ */
+async function buildLiteLLMRuntimeConfig({ sourceConfig, key, signal, fetchImpl = fetch }) {
+  const config = structuredClone(sourceConfig);
+  const endpoints = config?.endpoints?.custom;
+  const primary = endpoints?.find((entry) => entry.name === 'Platform (LiteLLM)');
+  if (!primary) throw new Error('LiteLLM platform endpoint is missing');
+  primary.models.default = ['nemotron-fast', 'oss-coder'];
+  const fallback = { config, env: {}, diagnostics: ['LiteLLM default is Nemotron-fast; paid models are explicit-only'] };
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, 12000);
+  try {
+    const url = primary.baseURL.replace(/\/$/, '') + '/models';
+    const response = await fetchImpl(url, {
+      method: 'GET', redirect: 'error',
+      headers: { Authorization: 'Bearer ' + key }, signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('catalog-fetch-failed');
+    if (Number(response.headers.get('content-length') || 0) > 1048576) throw new Error('catalog-too-large');
+    const bodyText = await response.text();
+    if (bodyText.length > 1048576) throw new Error('catalog-too-large');
+    const body = JSON.parse(bodyText);
+    const models = body?.data;
+    if (!Array.isArray(models) || models.length > 1800) throw new Error('catalog-invalid');
+    const ids = models.map((m) => m?.id).filter((id) => typeof id === 'string' && id.length < 200);
+    for (const [tier, caption] of [['free', 'OpenRouter Free'], ['paid', 'OpenRouter Paid']]) {
+      const names = ids.filter((id) => new RegExp('^(chat|coding|reasoning|vision)/openrouter-' + tier + '/').test(id)).sort();
+      if (!names.length) continue;
+      endpoints.push({
+        name: caption + ' (LiteLLM)',
+        apiKey: '${LITELLM_MASTER_KEY}',
+        baseURL: primary.baseURL,
+        models: { default: names, fetch: false },
+        titleConvo: true, titleModel: 'current_model',
+        modelDisplayLabel: tier === 'paid' ? 'OpenRouter Paid (explicit selection)' : 'OpenRouter Free',
+      });
+      fallback.diagnostics.push(caption + ': ' + names.length + ' selectable chat/coding/vision models');
+    }
+  } catch {
+    fallback.diagnostics.push('LiteLLM provider discovery unavailable; platform default retained');
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+  return fallback;
+}
+
 /** Run discovery, pass generated references to one backend, and forward shutdown/exit signals. */
 async function start({ env = process.env, sourcePath = env.CONFIG_PATH || '/app/librechat.yaml' } = {}) {
   const controller = new AbortController();
@@ -33,7 +84,9 @@ async function start({ env = process.env, sourcePath = env.CONFIG_PATH || '/app/
   process.on('SIGINT', onInt);
   try {
     const sourceConfig = yaml.load(await fs.readFile(sourcePath, 'utf8'));
-    const result = await buildRuntimeConfig({ sourceConfig, materializedConfig: env.PORTKEY_CHAT_CONFIG, signal: controller.signal });
+    const result = env.LITELLM_MASTER_KEY
+      ? await buildLiteLLMRuntimeConfig({ sourceConfig, key: env.LITELLM_MASTER_KEY, signal: controller.signal })
+      : await buildRuntimeConfig({ sourceConfig, materializedConfig: env.PORTKEY_CHAT_CONFIG, gatewayURL: env.PORTKEY_BASE_URL, gatewayAPIKey: env.PORTKEY_API_KEY, signal: controller.signal });
     if (shutdownSignal) return { signal: shutdownSignal };
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'librechat-models-'));
     const configPath = path.join(directory, 'librechat.yaml');
@@ -66,4 +119,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start };
+module.exports = { start, buildLiteLLMRuntimeConfig };

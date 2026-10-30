@@ -102,6 +102,7 @@ const desktopTree = desktopRoute.addChildren([
   applicationRoute("schemas", () => import("@/app/schemas/page")),
   // Sources replaces Intake as the front door (ratified 2026-09-22). /intake
   // stays reachable as a deep link while Activity and Read land.
+  applicationRoute("datasets", () => import("@/app/datasets/page")),
   applicationRoute("sources", () => import("@/app/sources/page")),
   applicationRoute("surreal", () => import("@/app/surreal/page")),
   applicationRoute("tools", () => import("@/app/tools/page")),
@@ -109,7 +110,13 @@ const desktopTree = desktopRoute.addChildren([
   applicationRoute("unknown-numbers", () => import("@/app/unknown-numbers/page")),
 ]);
 
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree]);
+// The unified Unit Workspace is the portal entry; existing tools retain their routes.
+const unitWorkspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "workspace",
+  component: lazyRouteComponent(() => import("@/app/unit-workspace/page")),
+});
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute]);
 
 export const router = createRouter({
   routeTree,

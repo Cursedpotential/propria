@@ -43,6 +43,23 @@
 # -----------------------------------------------------------------------------
 FROM ghcr.io/cursedpotential/sbv-forensic@sha256:18a2a21cceb22433ad2ec9a458b0fd0f0788a1811b7635451b1b3159bb7c07fc AS sbv
 
+# Full upstream Brain backend, compiled with Node 24 on Debian Bookworm.
+# Official library/node manifest verified 2026-10-30; Bookworm matches final glibc.
+FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS brain-build
+WORKDIR /opt/brain
+COPY modules/forks/inite-brain/package.json modules/forks/inite-brain/pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY modules/forks/inite-brain/tsconfig.json modules/forks/inite-brain/nest-cli.json ./
+COPY modules/forks/inite-brain/src ./src
+RUN pnpm build
+
+FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS brain-production
+WORKDIR /opt/brain
+COPY modules/forks/inite-brain/package.json modules/forks/inite-brain/pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile --prod
+COPY --from=brain-build /opt/brain/dist ./dist
+COPY modules/forks/inite-brain/packs ./packs
+
 # -----------------------------------------------------------------------------
 # Final image: python facade + the SBV binary/assets lifted from the sbv stage.
 # The SBV binary is musl-linked (Alpine), so we also carry the musl loader and
@@ -53,10 +70,16 @@ FROM ghcr.io/cursedpotential/sbv-forensic@sha256:18a2a21cceb22433ad2ec9a458b0fd0
 FROM python:3.12-slim-bookworm@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254
 ARG POPPLER_UTILS_VERSION=22.12.0-2+deb12u3
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ffmpeg libheif1 libmagic1 nodejs npm supervisor curl \
+        ffmpeg libheif1 libmagic1 libstdc++6 libgomp1 supervisor curl \
         poppler-utils=${POPPLER_UTILS_VERSION} tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
+COPY --from=brain-production /usr/local/bin/node /usr/local/bin/node
+COPY --from=brain-production /opt/brain /opt/brain
+RUN groupadd --gid 1001 brain && useradd --uid 1001 --gid brain --home-dir /opt/brain brain \
+    && mkdir -p /opt/brain/.cache \
+    && chown -R brain:brain /opt/brain/.cache
+COPY deploy/docker/tool-runtime/brain_start.py deploy/docker/tool-runtime/brain_health.py /opt/tools/
 COPY --from=sbv /app /opt/sbv
 COPY --from=sbv /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
 COPY --from=sbv /usr/lib /opt/sbv-libs
@@ -82,7 +105,7 @@ COPY deploy/docker/tool-runtime/tools/ /opt/tools/
 # engine advertised by this production image must be present.
 COPY server/ /opt/tools/server/
 RUN pip install --no-cache-dir \
-        fastapi uvicorn python-multipart pydantic \
+        fastapi uvicorn python-multipart pydantic httpx==0.28.1 \
         mcp==2.2.0 \
         beautifulsoup4==4.15.0 \
         charset-normalizer==3.4.9 \

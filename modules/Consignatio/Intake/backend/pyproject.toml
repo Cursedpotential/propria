@@ -25,7 +25,8 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-dotenv>=1.1.0",
     "striprtf>=0.0.29",
-    "surrealdb==2.0.0",
+    "surrealdb==3.0.0b8",
+    "surrealfs @ git+https://github.com/surrealdb/surrealfs.git@0b031af1d26248117a9776d37e0702f33fb61684",
     "temporalio>=1.7,<2",
     "textual>=6.1.0",
     "typer>=0.16.0",
@@ -49,6 +50,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/casebible_index"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.pytest.ini_options]
 addopts = "-q"

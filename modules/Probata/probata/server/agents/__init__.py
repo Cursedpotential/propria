@@ -1,10 +1,7 @@
-"""Platform agents package.
+"""Retained framework adapters for existing tools.
 
-Agents are built via `agents.factory.build_agent_team(ctx)` with the
-PlatformContext from `agents.providers.build_context(...)` — see app/main.py.
-
-The flat per-agent modules (ingestion_orchestrator.py, dev_copilot.py, ...)
-are the superseded skeleton pattern; they are kept for reference only and are
-deliberately NOT imported here (importing them constructs agents at import
-time, which requires live credentials).
+Retired Agno/AgentOS constructors were moved to the repository quarantine
+on 2026-10-30. Generic gateway, SBV and realization wrappers remain until their
+existing callers can be decoupled from Agno decorators. No agent runtime is
+selected or constructed by this package.
 """

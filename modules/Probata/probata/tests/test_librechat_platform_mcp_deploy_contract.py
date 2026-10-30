@@ -51,7 +51,7 @@ def test_librechat_mcp_servers_are_contextforge_virtual_servers() -> None:
     assert "allowedDomains" not in config["mcpSettings"]
     assert "PORTKEY_MCP_API_KEY" not in raw
     assert "PORTKEY_PLATFORM_TOOLS_MCP_URL" not in raw
-    assert [key for key in environment if key.startswith("PORTKEY_")] == ["PORTKEY_CHAT_CONFIG"]
+    assert [key for key in environment if key.startswith("PORTKEY_")] == ["PORTKEY_BASE_URL", "PORTKEY_API_KEY", "PORTKEY_CHAT_CONFIG"]
     assert "agentos" not in raw.lower()
 
 
@@ -59,6 +59,7 @@ def test_librechat_chat_lane_stays_on_the_portkey_gateway() -> None:
     config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     (endpoint,) = config["endpoints"]["custom"]
 
-    assert endpoint["baseURL"] == "http://100.72.169.40:8787/v1"
+    assert endpoint["baseURL"] == "${PORTKEY_BASE_URL}"
+    assert endpoint["apiKey"] == "${PORTKEY_API_KEY}"
     assert endpoint["headers"] == {"x-portkey-config": "${PORTKEY_CHAT_CONFIG}"}
     assert endpoint["models"] == {"default": ["platform-chat"], "fetch": False}

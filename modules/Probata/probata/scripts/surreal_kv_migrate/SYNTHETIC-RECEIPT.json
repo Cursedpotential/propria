@@ -1,0 +1,17 @@
+{
+  "bootstrap_sentinel_skipped": true,
+  "keys": 5,
+  "release": "3.3.5",
+  "runtime_acceptance": "unverified",
+  "sha256": "221bbedbdb358e9c3a4230d776af982162114d9b623f1a643d41f3c59040ddb7",
+  "source": "/home/kasm-user/propria-surreal-kv-migrate-20261030/synthetic-check-1/synthetic-rocks",
+  "source_clone_metadata_writes_acknowledged": true,
+  "source_manifest": "/home/kasm-user/propria-surreal-kv-migrate-20261030/synthetic-check-1/manifest.json",
+  "source_manifest_sha256": "2b7257a72b799cdad370aa3bae147ac8d73bab288822177c8fb00f585bc3eee0",
+  "source_revision": "5c3383fe1841e10f7fc67fdf41b6d0671cbc1b13",
+  "status": "verified-native-key-copy",
+  "sync": "every",
+  "target": "/home/kasm-user/propria-surreal-kv-migrate-20261030/synthetic-check-1/synthetic-skv",
+  "target_image": "surrealdb/surrealdb:v3.3.5@sha256:3db515b88e79737aa828c05fbf1515748004ba57495ff89a013851cc3f1ad4b9",
+  "versioned": true
+}

@@ -38,7 +38,7 @@ def isolated_cache(monkeypatch):
         ("thread_participants", (MATTER, KEY, ["conversation"]), {}, True),
         ("thread_last_messages", (MATTER, KEY, ["conversation"]), {}, True),
         ("messages", (MATTER, KEY, "conversation"), {"ts": None, "row_id": None, "direction": "before", "limit": 2}, True),
-        ("message_time", (MATTER, ROW_ID), {}, True),
+        ("message_time", (MATTER, ROW_ID, KEY, "conversation"), {}, True),
         ("versions_to_threads", (MATTER, [ROW_ID]), {}, True),
         ("call_log_has_rows", (), {}, False),
         ("calls_normalized", (MATTER,), {"ts": None, "row_id": None, "limit": 2}, True),
@@ -142,7 +142,7 @@ def test_message_window_uses_patched_exports_people_and_pg(monkeypatch):
         return [source], True
 
     monkeypatch.setattr(service, "_exports", exports)
-    monkeypatch.setattr(pg, "message_time", lambda matter, row_id: {"occurred_at": NOW})
+    monkeypatch.setattr(pg, "message_time", lambda matter, row_id, export, conv: {"occurred_at": NOW})
     seen = []
     rows = [
         {"id": ROW_ID, "occurred_at": NOW, "body": "newer", "participants": [], "projection_kind": None, "attachment_count": 0, "has_attachments": False, "certainty": "exact"},
@@ -151,14 +151,17 @@ def test_message_window_uses_patched_exports_people_and_pg(monkeypatch):
 
     def messages(matter, export, conv, **kwargs):
         seen.append((matter, export, conv, kwargs))
-        return rows.copy()
+        return [rows[1]] if kwargs["direction"] == "before" else [rows[0]]
 
     monkeypatch.setattr(pg, "messages", messages)
     result = asyncio.run(service.thread_messages(service.encode_id(KEY, "conversation"), cursor=None, direction="after", limit=2, around=ROW_ID))
-    assert seen == [(MATTER, KEY, "conversation", {"ts": (NOW + timedelta(hours=12)).isoformat(), "row_id": "ffffffff-ffff-ffff-ffff-ffffffffffff", "direction": "before", "limit": 60})]
+    assert seen == [
+        (MATTER, KEY, "conversation", {"ts": NOW.isoformat(), "row_id": ROW_ID, "direction": "before", "limit": 1}),
+        (MATTER, KEY, "conversation", {"ts": NOW.isoformat(), "row_id": ROW_ID, "direction": "after", "limit": 1, "inclusive": True}),
+    ]
     assert [item["body"] for item in result["items"]] == ["older", "newer"]
     assert result["older_cursor"] is None
-    assert service._cursor_decode(result["newer_cursor"]) == (NOW.isoformat(), ROW_ID)
+    assert result["newer_cursor"] is None
 
 
 @pytest.mark.parametrize("use_log", [False, True])

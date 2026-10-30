@@ -1,29 +1,7 @@
-"""GAP-008/P-09 — retired-Graphiti zero-caller path.
+"""Graphiti retirement guards for active context ingestion and projection.
 
-D-070 (owner-ruled 2026-08-25, ``docs/DECISION_LOG.md``): Graphiti is retired
-for now. No replacement graph store is authorized here; the memory/graph lane
-is an open choice (SurrealDB + n8n + Temporal, Cognee-or-Memgraph TBD).
-
-This file proves, without any live network/DB dependency:
-
-1. ``server.agents.providers.build_context`` never attaches a Graphiti MCP
-   tool to ``source_tools`` — not even when ``GRAPHITI_MCP_URL`` is set in the
-   environment (regression guard: the removed code path must stay removed,
-   independent of any deploy manifest still exporting that variable).
-2. ``server.analysis.context_chat_ingest``'s sink/outbox producer
-   (``_store_classifications``) only ever writes ``sink='weaviate'``
-   projection rows — no new ``sink='graphiti'`` row can be created.
-3. ``_project_graphiti`` is a permanent no-op: it never imports or calls
-   ``GraphitiCaseClient`` and always returns ``(0, 0)``.
-4. ``sync_pending_context("graphiti", ...)`` routes through that no-op rather
-   than any live call, for both the empty-pending and legacy-pending-rows
-   cases.
-5. ``ingest_chat_file`` no longer calls ``sync_pending_context("graphiti")``.
-
-See ``docs/reviews/2026-08-25-schema-audit/AUDIT-GAP-REGISTER.md`` (GAP-008)
-and ``docs/reviews/2026-08-25-schema-audit/GAP-008-IMPLEMENTATION-STATUS.md``.
-
-Byline: Claude Code · Sonnet 5 · 2026-08-26
+Retired Agno provider-roster tests were quarantined with their original file;
+framework-neutral outbox, no-op projection and ingest assertions remain.
 """
 
 from __future__ import annotations
@@ -36,50 +14,6 @@ from typing import Any
 import server.analysis.context_chat_ingest as ingest_mod
 from server.analysis.context_chat_ingest import _project_graphiti, _store_classifications, sync_pending_context
 from server.contracts.records import ChatLane, LaneClassification
-
-
-# ---------------------------------------------------------------------------
-# 1. Agent roster: no Graphiti MCP tool reaches source_tools, ever.
-# ---------------------------------------------------------------------------
-
-_DUMMY_DB_URL = "postgresql+psycopg://u:p@localhost:5432/db"
-
-
-def _tool_class_names(tools: list[Any]) -> set[str]:
-    return {type(entry).__name__ for entry in tools}
-
-
-def test_build_context_never_attaches_graphiti_even_with_url_set(monkeypatch):
-    from server.agents.providers import build_context
-
-    monkeypatch.setenv("GRAPHITI_MCP_URL", "http://100.91.190.107:8071/mcp")
-    ctx = build_context(model=None, db=None, knowledge=None, learning=None, db_url=_DUMMY_DB_URL)
-
-    assert "MCPTools" not in _tool_class_names(ctx.source_tools)
-    assert not any("graphiti" in str(getattr(t, "tool_name_prefix", "")).lower() for t in ctx.source_tools)
-
-
-def test_build_context_source_tools_unaffected_by_graphiti_env_var(monkeypatch):
-    """Same tool roster whether or not GRAPHITI_MCP_URL is set — proves the
-    former conditional attachment point is gone, not merely short-circuited."""
-    from server.agents.providers import build_context
-
-    monkeypatch.delenv("GRAPHITI_MCP_URL", raising=False)
-    ctx_unset = build_context(model=None, db=None, knowledge=None, learning=None, db_url=_DUMMY_DB_URL)
-
-    monkeypatch.setenv("GRAPHITI_MCP_URL", "http://100.91.190.107:8071/mcp")
-    ctx_set = build_context(model=None, db=None, knowledge=None, learning=None, db_url=_DUMMY_DB_URL)
-
-    assert len(ctx_unset.source_tools) == len(ctx_set.source_tools)
-
-
-def test_providers_module_no_longer_imports_os():
-    """``os.getenv("GRAPHITI_MCP_URL", ...)`` was the only ``os`` use in this
-    module; regression guard that the attachment block (and its import) is
-    fully gone, not merely dead-code-gated."""
-    import server.agents.providers as providers_mod
-
-    assert not hasattr(providers_mod, "os")
 
 
 # ---------------------------------------------------------------------------

@@ -4,10 +4,18 @@
 // those components unchanged instead of drawing their own.
 import { formatDuration, formatTime } from "@/components/mobile/mobile-format";
 import type { CallRow } from "@/components/sbv/calls-table";
-import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
+import type { MessageDisplayRow } from "@/hooks/use-preview-messages";
 import type { ImportedCall, ImportedMessage } from "@/lib/imported-client";
 
-export function toMessageRow(message: ImportedMessage, ordinal: number): PreviewMessageRow {
+/** Adapt retained human messages for the SBV bubble without guessing direction or ordinal.
+ * Inputs: retained message and legacy caller index (ignored). Output: display row.
+ * Effects: none. Use for Imported records; Proffer preserves its own required ordinal.
+ */
+export function toMessageRow(message: ImportedMessage, loadedIndex?: number): MessageDisplayRow {
+  void loadedIndex; // Compatibility for existing callers; a list index is never a source ordinal.
+  const retainedOrdinal = message.attribution?.record_ordinal;
+  const ordinal = typeof retainedOrdinal === "number" && Number.isSafeInteger(retainedOrdinal) && retainedOrdinal >= 0
+    ? retainedOrdinal : undefined;
   return {
     message: {
       message_id: message.id, ordinal, sent_at: message.at, sender_participant_id: message.sender.id, body: message.body,
@@ -15,7 +23,7 @@ export function toMessageRow(message: ImportedMessage, ordinal: number): Preview
     },
     senderName: message.sender.label,
     senderAddress: message.sender.number ?? null,
-    direction: message.outgoing ? "out" : "in",
+    direction: message.attribution?.direction === "sent" ? "out" : message.attribution?.direction === "received" ? "in" : "unknown",
     timeLabel: formatTime(message.at),
     bodyLine: message.body,
     attachmentCount: message.attachments,

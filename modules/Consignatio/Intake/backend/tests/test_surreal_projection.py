@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pytest
-from surrealdb.cbor import CBORSimpleValue
+from surrealdb import Null
 
 from casebible_index.projections.surreal import (
     REQUIRED_TABLES,
@@ -18,12 +18,13 @@ from casebible_index.projections.surreal import (
     SurrealGraphConfig,
     SurrealGraphError,
     _bound_nulls,
+    _read_nulls,
 )
 
 
 def server_bound_values(value):
     """Model object NONE field erasure versus explicit CBOR NULL storage."""
-    if isinstance(value, CBORSimpleValue) and value.value == 22:
+    if value is Null:
         return None
     if isinstance(value, dict):
         return {key: server_bound_values(item) for key, item in value.items() if item is not None}
@@ -86,6 +87,9 @@ class FakeConnection:
         return "surrealdb-3.2.4"
 
     async def query(self, statement, variables=None):
+        return [await self._statement(statement, variables)]
+
+    async def _statement(self, statement, variables=None):
         variables = server_bound_values(variables or {})
         self.queries.append((statement, variables))
         if statement == "INFO FOR DB;":
@@ -536,13 +540,13 @@ def test_sdk_codec_preserves_null_keys_and_does_not_encode_them_as_none():
     from surrealdb.data.cbor import decode, encode
 
     original = {"metadata": {"unknown": None, "nested": [None, {"missing_hash": None}]}}
-    # The SDK decoder collapses both NONE and NULL to Python None; inspect wire bytes.
+    # SDK 3 retains NULL as a sentinel; normalize only at the adapter boundary.
     assert encode({"x": None}).hex() == "a16178c6f6"  # CBOR tag 6 + null
     assert encode(_bound_nulls({"x": None})).hex() == "a16178f6"  # plain CBOR null
     bound = _bound_nulls(original)
     encoded = encode(bound)
     assert loads(encoded)["metadata"]["unknown"] is None
-    assert decode(encoded) == original
+    assert _read_nulls(decode(encoded)) == original
     assert original["metadata"]["unknown"] is None  # caller document is unchanged
     assert server_bound_values(original) != original  # mock detects the old data-loss behavior
 

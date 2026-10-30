@@ -35,6 +35,11 @@ export interface PreviewMessageRow {
   missingPayloadCount: number;
 }
 
+/** Bubble display contract permits a missing retained ordinal without weakening Proffer records. */
+export type MessageDisplayRow = Omit<PreviewMessageRow, "message"> & {
+  message: Omit<ProfferPreviewMessage, "ordinal"> & { ordinal?: number };
+};
+
 /** Longest one-line preview a table cell is given; the full body stays on the row's `message`. */
 export const BODY_LINE_LIMIT = 300;
 

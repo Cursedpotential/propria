@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/Cursedpotential/probata/engine/placement"
 	"github.com/Cursedpotential/probata/engine/sourceidentity"
@@ -44,6 +45,7 @@ func NewSourcePlacementHTTPHandler(s *placement.Service, tokenPath string, key [
 func (h *SourcePlacementHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	for pattern, fn := range map[string]http.HandlerFunc{
+		"GET /reference-import/placement/selection":                          h.selection,
 		"POST /reference-import/placement/units":                             h.register,
 		"GET /reference-import/placement/units/{unit_id}":                    h.unit,
 		"PATCH /reference-import/placement/units/{unit_id}":                  h.edit,
@@ -63,6 +65,25 @@ func (h *SourcePlacementHTTPHandler) Routes() http.Handler {
 		}))
 	}
 	return mux
+}
+
+// selection resolves an exact source version without mutating catalog or source state.
+// Inputs: provider/bucket/key/version_id query. Outputs: bounded existing candidates.
+// Effects: authenticated catalog read; choose when opening a source's optional workspace.
+func (h *SourcePlacementHTTPHandler) selection(w http.ResponseWriter, r *http.Request) {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q) != 4 {
+		previewError(w, 400, errors.New("exact source selection required"))
+		return
+	}
+	for _, key := range []string{"provider", "bucket", "key", "version_id"} {
+		if len(q[key]) != 1 || q.Get(key) == "" {
+			previewError(w, 400, errors.New("exact source selection required"))
+			return
+		}
+	}
+	out, err := h.service.ResolveSource(r.Context(), placement.Location{Provider: q.Get("provider"), Bucket: q.Get("bucket"), Key: q.Get("key"), VersionID: q.Get("version_id")})
+	h.respond(w, out, err)
 }
 
 // register authenticates every upload member before durable identity registration.

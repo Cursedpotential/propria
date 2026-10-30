@@ -80,6 +80,11 @@ services:
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
+      SOURCE_PLACEMENT_DATABASE_URL_FILE: /run/secrets/source-placement-database-url
+      SOURCE_PLACEMENT_BUCKET: salem-data
+      SOURCE_PLACEMENT_PREFIX: SourceCorpus/
+      SOURCE_PLACEMENT_MAX_BYTES: "268435456"
+      SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
       N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:?set}
       N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:?set}
       N8N_PROFFER_AUTH_VALUE_FILE: /run/secrets/n8n-proffer-auth
@@ -215,6 +220,8 @@ services:
       CONTEXT_SEARCH_VECTOR_NAME: text_nim
       CONTEXT_SEARCH_EMBED_API_KEY_FILE: /run/secrets/nvidia-api-key
     volumes:
+      - /data/probata/secrets/source-placement/database-url:/run/secrets/source-placement-database-url:ro
+      - /data/probata/volumes/proffer/derive-scratch/source-placement:/data/proffer/derive-scratch/source-placement
       # Match the existing starter mount: Coolify preserves :ro but drops long-form read_only.
       # The existing host token is verified before deployment; callbacks never create or rotate it.
       - /data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro

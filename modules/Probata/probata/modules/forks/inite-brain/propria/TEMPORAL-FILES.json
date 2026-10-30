@@ -1,0 +1,37 @@
+{
+  "author_owned_files": [
+    "src/common/temporal-read.ts",
+    "src/common/temporal-store.ts",
+    "src/common/temporal-context.ts",
+    "src/search/temporal-search.ts",
+    "src/search/search.service.ts",
+    "src/search/search-retrieval.service.ts",
+    "src/entities/entities.service.ts",
+    "src/entities/entities.controller.ts",
+    "src/facts/facts.service.ts",
+    "src/mcp/temporal-tools.ts",
+    "src/mcp/read-tools.ts",
+    "src/multi-hop/multi-hop.service.ts",
+    "src/multi-hop/multi-hop.types.ts",
+    "src/synthesize/synthesize.service.ts",
+    "src/synthesize/synthesize.types.ts",
+    "src/search/dto/search.dto.ts",
+    "src/contracts/search/search.schema.ts",
+    "src/contracts/entities/entities.schema.ts",
+    "src/contracts/search/multi-hop.schema.ts",
+    "src/contracts/synthesize/synthesize.schema.ts",
+    "src/db/migrations/0173_temporal_content_history.surql",
+    "test/contracts-search.unit-spec.ts",
+    "test/contracts-entities.unit-spec.ts",
+    "test/contracts-multi-hop.unit-spec.ts",
+    "test/contracts-synthesize.unit-spec.ts",
+    "test/propria-temporal-read.unit-spec.ts",
+    "test/temporal-history.unit-spec.ts",
+    "propria/TEMPORAL.md"
+  ],
+  "parent_owned_coordination_files": [
+    "src/main.ts"
+  ],
+  "migration_application": "parent only; not executed by this worker",
+  "snapshot_capability_env": "BRAIN_VERSIONED_READS_SINCE"
+}

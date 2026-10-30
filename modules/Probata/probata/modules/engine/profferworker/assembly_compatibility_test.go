@@ -11,11 +11,13 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/activities"
+	"github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
+	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
@@ -107,7 +109,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		seen[key] = true
 		counts[entry.Kind]++
 	}
-	if counts["workflow"] != 40 || counts["activity"] != 147 {
+	// +5 workflows over the 2026-10-30 main baseline: datasets, unit workspace preparation,
+	// Synapse projection, dedicated DuckDB extraction and whole-unit registration.
+	if counts["workflow"] != 45 || counts["activity"] != 147 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -130,6 +134,12 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: "freeze_batch_unit_activity"},
 		assemblyRegistration{Kind: "activity", Name: "source_placement_admission_activity"},
 		assemblyRegistration{Kind: "workflow", Name: "portable_ai_context_workflow_v1"},
+		// Consolidation 2026-10-30: datasets, unit workspace, Synapse, dedicated DuckDB, whole-unit registration.
+		assemblyRegistration{Kind: "workflow", Name: datasets.WorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: superindex.WorkspaceWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: "SynapseContextWorkflow"},
+		assemblyRegistration{Kind: "workflow", Name: "DuckDBContextWorkflow"},
+		assemblyRegistration{Kind: "workflow", Name: superindex.IntakeUnitWorkflowName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))

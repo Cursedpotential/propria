@@ -290,9 +290,11 @@ func run() error {
 	// Byline: Codex · GPT-6 · 2026-10-11. Optional downstream discovery remains independently configured.
 	discoveryRoutes, recoverDiscovery := optionalDiscoveryHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
 	if routes, err = mountDiscoveryRoutes(routes, discoveryRoutes); err != nil {
-		if routes, err = mountSourcePlacementRoutes(routes, placementService, serviceTokenFile, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
-			return err
-		}
+		return err
+	}
+	// Mount the existing placement API after successful discovery composition.
+	// Effects: route registration only; workspace reads retain the authenticated catalog authority.
+	if routes, err = mountSourcePlacementRoutes(routes, placementService, serviceTokenFile, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
 		return err
 	}
 	// Tailnet-only listener (owner directive 2026-09-07; D-134). With the
@@ -305,6 +307,9 @@ func run() error {
 	}
 	defer closeTsnet()
 
+	if routes, err = mountDatasetRoutes(routes, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
+		return err
+	}
 	server := &http.Server{
 		Handler:           routes,
 		ReadHeaderTimeout: 5 * time.Second,

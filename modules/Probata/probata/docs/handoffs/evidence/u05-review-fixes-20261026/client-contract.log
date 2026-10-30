@@ -1,0 +1,23 @@
+✔ before and after use issued cursors, same-origin GET and the caller AbortSignal (41.3342ms)
+✔ reject foreign thread (21.2097ms)
+✔ reject missing body (16.2643ms)
+✔ reject missing items (16.3049ms)
+✔ reject 41 rows (14.4011ms)
+✔ a missing requested anchor fails without a fallback page (19.2123ms)
+✔ unknown stays unknown and a loaded index never becomes an ordinal (0.3748ms)
+✔ retained direction and valid zero/nonzero ordinals survive verbatim (0.2797ms)
+✔ accept exactly the requested 40 rows (19.8145ms)
+✔ reject attribution missing recipients before rendering (13.2329ms)
+✔ reject attribution missing sender before rendering (11.689ms)
+✔ reject attribution nonstring recipient before rendering (15.4722ms)
+✔ reject attribution nonstring sender before rendering (13.479ms)
+✔ reject attribution object display field before rendering (11.2577ms)
+✔ actual attribution renderer accepts absent direction and ordinal (33.2049ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 807.1362

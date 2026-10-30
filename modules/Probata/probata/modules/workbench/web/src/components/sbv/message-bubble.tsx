@@ -17,12 +17,12 @@ import type { ReactNode } from "react";
 import { NumberIdentity } from "@/components/identity/number-status";
 import { AttachmentPreview } from "@/components/sbv/attachment-preview";
 import { BUBBLE_TEXT_LIMIT, CollapsibleText } from "@/components/sbv/collapsible-text";
-import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
+import type { MessageDisplayRow } from "@/hooks/use-preview-messages";
 import type { MatterMode } from "@/lib/shared/types";
 import { cn } from "@/lib/utils";
 
 interface MessageBubbleProps {
-  row: PreviewMessageRow;
+  row: MessageDisplayRow;
   previewHandle: string;
   mode: MatterMode;
   /** True when this preview has more than two distinct participants overall. */
@@ -33,20 +33,28 @@ interface MessageBubbleProps {
   attachmentsContent?: ReactNode;
 }
 
-/** Render the SBV message with existing derived media or a source-linked original slot.
- * Inputs: retained message, viewing mode and optional attachment UI. Output: bubble.
- * Effects: child read-only previews; no parsing, reimport or source modification.
- */
-export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment, attachmentsContent }: MessageBubbleProps) {
-  const { message, direction } = row;
-  const isSent = direction === "out";
-  const hasAudioAttachment = message.attachments.some((item) => item.media_type?.startsWith("audio/"));
+interface MessageBubbleContentProps {
+  direction: "in" | "out" | "unknown";
+  body: string | null;
+  senderLabel?: string;
+  highlighted?: boolean;
+  wide?: boolean;
+  messageId?: string;
+  children?: ReactNode;
+  footer: ReactNode;
+}
 
+/** Render the SBV bubble, sender label and expandable body for either source or processed messages.
+ * Inputs: actual display values, optional attachment content and footer. Output: shared SBV presentation.
+ * Effects: local body expansion only. Use for raw previews without inventing processed-message handles.
+ */
+export function MessageBubbleContent({ direction, body, senderLabel, highlighted, wide, messageId, children, footer }: MessageBubbleContentProps) {
+  const isSent = direction === "out";
   return (
-    <div className={cn("flex", isSent ? "justify-end" : "justify-start")} data-testid="message-bubble" data-direction={direction}>
-      <div className={hasAudioAttachment ? "w-[90%]" : "max-w-[70%]"}>
-        {showSenderLabel && !isSent && (
-          <div className="mb-1 ml-2 text-[11px] text-muted-foreground">{row.senderName}</div>
+    <div className={cn("flex", isSent ? "justify-end" : "justify-start")} data-testid="message-bubble" data-direction={direction} data-message-id={messageId}>
+      <div className={wide ? "w-[90%]" : "max-w-[90%] sm:max-w-[70%]"}>
+        {senderLabel && (
+          <div className="mb-1 ml-2 break-words text-[11px] text-muted-foreground">{senderLabel}</div>
         )}
         <div
           className={cn(
@@ -55,41 +63,59 @@ export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highl
             highlighted && "ring-2 ring-offset-1 ring-[#c69027]",
           )}
         >
-          {message.body && (
+          {body && (
             <CollapsibleText
-              text={message.body}
+              text={body}
               limit={BUBBLE_TEXT_LIMIT}
               className="whitespace-pre-wrap break-words text-sm leading-5"
               toggleClassName={isSent ? "text-primary-foreground underline" : undefined}
             />
           )}
-          {message.attachments.length > 0 && (
-            <div className="mt-1.5 space-y-1.5">
-              {message.attachments.map((attachment) => (
-                <AttachmentPreview
-                  key={attachment.attachment_id}
-                  attachment={attachment}
-                  previewHandle={previewHandle}
-                  mode={mode}
-                  onOpen={onOpenAttachment ? () => onOpenAttachment(attachment.attachment_id) : undefined}
-                />
-              ))}
-            </div>
-          )}
-          {attachmentsContent}
-          {message.native_record && row.attachmentCount > 0 && <p className="mt-2 text-xs">{row.attachmentCount} native parts · decoded media not materialized. See original attributes and ranges in Table view.</p>}
-          {!isSent && (
-            <div className="mt-1" data-testid="message-bubble-identity">
-              <NumberIdentity value={row.senderAddress ?? row.senderName} context="a text message" />
-            </div>
-          )}
-          <div className={cn("mt-1 flex items-center gap-1 text-[11px]", isSent ? "text-primary-foreground/70" : "text-muted-foreground")}>
-            <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
-            <span className="font-mono opacity-70">#{message.ordinal}</span>
-            {direction === "unknown" && <span>Direction unavailable</span>}
-          </div>
+          {children}
+          {footer}
         </div>
       </div>
     </div>
   );
+}
+
+/** Bind processed message rows and real media references to the shared SBV bubble.
+ * Inputs: retained row, real preview handle and display mode. Output: message and attachment presentation.
+ * Effects: existing attachment previews only; use for processed results with materialized media locators.
+ */
+export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highlighted, onOpenAttachment, attachmentsContent }: MessageBubbleProps) {
+  const { message, direction } = row;
+  const isSent = direction === "out";
+  return <MessageBubbleContent direction={direction} body={message.body}
+    messageId={message.message_id} senderLabel={showSenderLabel && !isSent ? row.senderName : undefined}
+    highlighted={highlighted} wide={message.attachments.some((item) => item.media_type?.startsWith("audio/"))}
+    footer={<>
+      {!isSent && (
+        <div className="mt-1" data-testid="message-bubble-identity">
+          <NumberIdentity value={row.senderAddress ?? row.senderName} context="a text message" />
+        </div>
+      )}
+      <div className={cn("mt-1 flex items-center gap-1 text-[11px]",
+        isSent ? "text-primary-foreground/70" : "text-muted-foreground")}>
+        <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
+        <span className="font-mono opacity-70">{message.ordinal === undefined ? "Ordinal unavailable" : `#${message.ordinal}`}</span>
+        {direction === "unknown" && <span>Direction unavailable</span>}
+      </div>
+    </>}>
+    {message.attachments.length > 0 && (
+      <div className="mt-1.5 space-y-1.5">
+        {message.attachments.map((attachment) => (
+          <AttachmentPreview
+            key={attachment.attachment_id}
+            attachment={attachment}
+            previewHandle={previewHandle}
+            mode={mode}
+            onOpen={onOpenAttachment ? () => onOpenAttachment(attachment.attachment_id) : undefined}
+          />
+        ))}
+      </div>
+    )}
+    {attachmentsContent}
+    {message.native_record && row.attachmentCount > 0 && <p className="mt-2 text-xs">{row.attachmentCount} native parts · decoded media not materialized. See original attributes and ranges in Table view.</p>}
+  </MessageBubbleContent>;
 }

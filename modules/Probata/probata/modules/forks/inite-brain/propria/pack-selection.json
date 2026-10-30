@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "upstreamRevision": "5ee96b159f31d3830187c4e784bc5acbe763ba17",
+  "packs": [
+    {
+      "id": "chat_memory",
+      "path": "packs/chat-memory.pack.json",
+      "version": "0.1.1"
+    },
+    {
+      "id": "file_memory",
+      "path": "packs/file-memory.pack.json",
+      "version": "0.4.1"
+    },
+    {
+      "id": "legal",
+      "path": "packs/legal.pack.json",
+      "version": "0.4.1"
+    },
+    {
+      "id": "mail_memory",
+      "path": "packs/mail-memory.pack.json",
+      "version": "0.1.1"
+    },
+    {
+      "id": "relationship",
+      "path": "packs/relationship.pack.json",
+      "version": "0.2.1"
+    },
+    {
+      "id": "web_memory",
+      "path": "packs/web-memory.pack.json",
+      "version": "0.3.1"
+    },
+    {
+      "id": "ai_chat",
+      "path": "packs/ai-chat.pack.json",
+      "version": "0.1.0"
+    }
+  ],
+  "automaticImport": false,
+  "automaticEvidencePromotion": false
+}
