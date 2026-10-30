@@ -23,6 +23,7 @@
 <body>
 <main>
 <h1>Source byte cap and entry-point map</h1>
+<div class="flag"><p><b>Scope correction (2026-10-30).</b> Everything below traces <code>main</code> at <code>dbec91b9</code>, which is the <em>older</em> pipeline. The newer Intake pipeline was built on unmerged <code>codex/*-20261030</code> branches (dedicated DuckDB 2.0 service, Go SBV streaming extraction, logical-unit registration and <code>IntakeUnitWorkflow</code>, shared Intake workspace with RAGFlow curation). Read <code>docs/handoffs/HANDOFF-2026-10-30-UNIFIED-INTAKE-RAGFLOW.md</code> (branch <code>codex/intake-ragflow-checkpoint-20261030</code>) and <code>docs/handoffs/HANDOFF-2026-10-30-INTAKE-DUCKDB-SBV.md</code> (commit <code>203f81d5</code>) first. Findings here about the context-first route, the byte caps and unused DuckDB templates describe <code>main</code> only and have not been re-checked against those branches.</p></div>
 <div class="by">Byline: Claude Code, 2026-10-30. Owner directive in this chat. Source state: <code>dbec91b9</code> (read-only trace; nothing executed, nothing deployed).</div>
 
 <h2>Owner directive (2026-10-30)</h2>
