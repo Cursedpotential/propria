@@ -68,7 +68,7 @@ export function WorkspaceReadNotice({ state, label }: { state?: WorkspaceReadSta
  * Choose for Sources selection; wider donor tools require their actual scoped adapters first.
  */
 export function SourceWorkspaceOverview({ object, inspection, inspectionState, provenance, reads, runs,
-  original, metadata, workflow, handler, originalActions, status }: {
+  original, metadata, workflow, handler, originalActions, status, packageWorkspace }: {
   object: ProfferSourceObject;
   inspection: ProfferSourcePreview | null;
   inspectionState: WorkspaceReadState;
@@ -77,6 +77,7 @@ export function SourceWorkspaceOverview({ object, inspection, inspectionState, p
   runs: readonly ProfferProposalResource[];
   original: ReactNode; metadata: ReactNode; workflow: ReactNode;
   handler: ReactNode; originalActions: ReactNode; status: ReactNode;
+  packageWorkspace?: ReactNode;
 }) {
   const latest = runs[0];
   return <div className="dark min-h-0 flex-1 overflow-auto bg-[#11151b] text-slate-100 [--primary:#7dd3fc] [--primary-foreground:#082f49] [--background:#11151b] [--foreground:#f1f5f9] [--border:#334155] [--muted:#1e293b] [--muted-foreground:#94a3b8] [--accent:#1e293b] [--accent-foreground:#f1f5f9] [--ring:#38bdf8]"
@@ -114,5 +115,6 @@ export function SourceWorkspaceOverview({ object, inspection, inspectionState, p
           {handler}
         </> },
     ]} />
+    {packageWorkspace && <div className="px-3 pb-3">{packageWorkspace}</div>}
   </div>;
 }

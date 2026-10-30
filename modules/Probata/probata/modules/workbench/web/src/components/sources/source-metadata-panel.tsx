@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
+import { SelectedSourceWorkspace } from "@/components/sources/selected-source-workspace";
 import {
   HANDLER_CHOICES,
   SOURCE_STATE_LABEL,
@@ -500,6 +501,11 @@ export function SourceFileWorkspace({
     inspectionState={{ loading: inspectionLoading, error: inspectionError, retry: onRetryInspection }}
     provenance={provenance} reads={workspaceReads} runs={runs}
     original={preview} metadata={metadata} workflow={workflow} handler={handler}
+    packageWorkspace={inspection && <SelectedSourceWorkspace mode={mode} source={{
+      root_id: inspection.root_id, source_ref: inspection.source_ref, key: inspection.key,
+      expected_byte_length: inspection.byte_length, expected_etag: inspection.etag,
+      expected_provider_version_id: inspection.provider_version_id ?? undefined,
+    }} />}
     originalActions={originalActions} status={<>
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <span className="border border-slate-600 bg-slate-800 px-1 text-[9px] font-semibold uppercase text-sky-200">
