@@ -222,6 +222,14 @@ async def add_document(dataset_id: str, body: DocumentCreate, request: Request, 
     Effects: membership write only; choose processing separately after registration.
     """
     require_live_context(request)
+    from ..investigation.context_reader import canonical_selection
+    source = body.source
+    if source.matter_id != store.matter_id:
+        raise HTTPException(403, "Document source differs from the server-approved matter")
+    async with canonical_selection(subject(request), store.matter_id, source.unit_id,
+                                   source.occurrence_id, source.version_id) as (_, canonical_source, _, _):
+        if canonical_source.model_dump(mode="json") != source.model_dump(mode="json"):
+            raise HTTPException(409, "Dataset membership must retain the canonical Intake source unchanged")
     return await store.add_document(dataset_id, body)
 
 
