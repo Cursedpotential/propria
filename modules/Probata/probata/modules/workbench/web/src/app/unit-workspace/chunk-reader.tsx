@@ -41,7 +41,7 @@ export function WorkspaceChunkReader({ handle }: { handle: string }) {
     {mismatch && <p role="alert">The reader returned a different source version. Reopen the selected source before reading chunks.</p>}
     {snapshot && !mismatch && <>
       <dl className="space-y-1 break-all text-sm"><dt>Source</dt><dd>{snapshot.source_ref || "Original locator unavailable"}</dd><dt>Source version</dt><dd>{snapshot.source_version_ref}</dd><dt>Reader revision</dt><dd>{snapshot.revision}</dd></dl>
-      <p className="text-sm">{items.length} loaded chunks{section?.count != null ? ` of ${section.count} recorded` : ""}. Retained reader output; this view does not certify fresh processing.</p>
+      <p className="text-sm">{items.length} loaded chunks{typeof section?.count === "number" ? ` of ${section.count} recorded` : ""}. Retained reader output; this view does not certify fresh processing.</p>
       {Boolean(query.data?.pageParams[0]) && <p>Earlier pages were unloaded to keep this view bounded. Reload chunks to return to the first page.</p>}
       {!section?.available && <p role="status">{section?.reason ?? "No chunk output is available for this selected source."}</p>}
       {section?.available && !items.length && <p role="status">The reader returned no chunks for this source version.</p>}
