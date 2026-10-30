@@ -282,6 +282,11 @@ ACTIVITIES = [*DUCKDB_ACTIVITIES,
 ]
 
 
+from .datasets.activities import DATASET_ACTIVITIES
+
+ACTIVITIES.extend(DATASET_ACTIVITIES)
+
+
 async def main() -> None:
     from temporalio.client import Client
     from temporalio.worker import Worker
