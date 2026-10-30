@@ -23,9 +23,9 @@ export function DatasetSourceEntry({ source, rootId, expectedVersion }: { source
       if (controller.signal.aborted) return;
       const selection: DatasetSourceSelection = { name: source.name, source_ref: version.source_ref, provider_version_id: version.provider_version_id, root_id: rootId, key: source.key, expected_byte_length: version.byte_length, expected_etag: version.etag, selected_at: new Date().toISOString() };
       const handle = crypto.randomUUID(); sessionStorage.setItem(`propria.dataset-source.v1:${handle}`, JSON.stringify(selection));
-      await navigate.push(`/datasets?attach=${encodeURIComponent(handle)}`);
+      await navigate.push(`/workspace?view=units&source_selection=${encodeURIComponent(handle)}`);
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause : new Error(String(cause))); }
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
-  return <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 text-xs"><Button size="sm" variant="outline" disabled={busy || !rootId} onClick={() => void openDataset()}>{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Database className="h-3 w-3" />}{busy ? "Confirming selected version…" : "Add selected original to a dataset"}</Button><span className="truncate text-muted-foreground" title={source.name}>{source.name}</span>{error && <span role="alert" className="text-destructive">{error.message}</span>}</div>;
+  return <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 text-xs"><Button size="sm" variant="outline" disabled={busy || !rootId} onClick={() => void openDataset()}>{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Database className="h-3 w-3" />}{busy ? "Confirming selected version…" : "Open selected original in Intake"}</Button><span className="truncate text-muted-foreground" title={source.name}>{source.name}</span>{error && <span role="alert" className="text-destructive">{error.message}</span>}</div>;
 }
