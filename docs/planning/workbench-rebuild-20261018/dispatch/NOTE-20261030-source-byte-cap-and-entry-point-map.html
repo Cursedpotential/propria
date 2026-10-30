@@ -52,6 +52,15 @@
 <p><b>The Claude template already follows the rule.</b> It reads the export with DuckDB, keeps every conversation envelope and native message (empty, attachment-only and tool messages included), takes text from <code>text</code> then joined text blocks, and only <em>counts</em> <code>attachments</code> and <code>files</code> (<code>attachment_count</code>, <code>file_count</code>). Extracting what is inside them is left to another process, as the owner described.</p>
 <p><b>The mismatch:</b> those templates are scheduled only by the legacy Proffer path (<code>proffer/workflow.go:449</code> and <code>:515</code>, <code>HandlerPathDuckDB</code>). The context-first AI route (<code>contextFirstWorkflow</code> to <code>contextAtomicAIWorkflow</code>) bypasses them and uses the Python Activities with the byte cap. So the extraction that was meant to be DuckDB-by-template is not what runs for new AI context.</p>
 
+<h2>1c. What the Python decode keeps today (<code>server/analysis/ai_context.py</code>, <code>decode_records</code>)</h2>
+<table>
+<tr><th>Export</th><th>Kept</th><th>Dropped</th></tr>
+<tr><td>ChatGPT <code>conversations.json</code></td><td>String entries of <code>message.content.parts</code>, only along the selected path (<code>current_node</code> back to the root)</td><td>Every other branch of the conversation tree; non-string parts (images, files, tool output); message metadata and attachments</td></tr>
+<tr><td>Claude <code>conversations.json</code></td><td>Message <code>text</code>, else the joined text blocks; each with a JSON pointer, role and native time</td><td><code>tool_use</code>, <code>tool_result</code>, <code>thinking</code> and <code>token_budget</code> blocks; <code>attachments</code> and <code>files</code> (neither read nor counted); <code>memories.json</code> and <code>projects.json</code></td></tr>
+</table>
+<p>The DuckDB Claude template keeps every message including tool and attachment-only ones and counts attachments and files, so it retains more than the Python decode does. The Python decode also loads the whole source with one read, which is where the byte cap bites.</p>
+<p><b>Other existing paths not yet mapped:</b> <code>portable_master_transport_workflow_v1</code> (<code>engine/extraction/portabletransport</code>, materializes an already available source as a master before a separate parser) and <code>portable_ai_context_workflow_v1</code> (<code>engine/extraction/flow/portable_ai.go</code>, optional enrichment of a pinned master), with Python support in <code>server/analysis/portable_master/</code>. They look like the package-level route and need tracing before the plan chooses where whole-export handling lives.</p>
+
 <h2>2. Removal plan (for owner approval; not started)</h2>
 <ol>
   <li>Route AI sources in the context-first path through the existing DuckDB structured-ELT templates (<code>chatgpt_json_array_v2</code>, <code>claude_ai_export_json_v1</code>) instead of the Python decode/prepare Activities. This replaces the earlier idea of writing new Go adapters.</li>
