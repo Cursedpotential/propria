@@ -1,0 +1,19 @@
+{
+  "status": "compiled_and_synthetic_transfer_verified",
+  "rustc": "1.99.0 (b940084d7 2026-09-28)",
+  "cargo": "1.99.0 (5f94df478 2026-08-27)",
+  "command": "cargo build --locked",
+  "jobs": 2,
+  "profile": "dev debug=0",
+  "build_elapsed": "22m29s",
+  "binary_host": "/data/probata/volumes/devbox/home/propria-surreal-kv-migrate-20261030/target/debug/propria-surreal-kv-migrate",
+  "binary_kasm": "/home/kasm-user/propria-surreal-kv-migrate-20261030/target/debug/propria-surreal-kv-migrate",
+  "binary_sha256": "ed2d191e41789209a397aeb88195e561234b21306af1d3c952ef84fe8980e8a0",
+  "source_revision": "5c3383fe1841e10f7fc67fdf41b6d0671cbc1b13",
+  "source_runtime_release": "3.3.4",
+  "target_release": "3.3.5",
+  "production_opened": false,
+  "production_runtime_acceptance": "unverified",
+  "host_ldd": "all dependencies resolved",
+  "default_invocation": "read-only usage; no engines opened"
+}
