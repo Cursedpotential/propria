@@ -287,6 +287,24 @@
       "resource_root": "dev-docs",
       "availability": "registered",
       "tool_exposure": "full-native"
+    },
+    "processing": {
+      "name": "Processing: Brain and source tools",
+      "server_id": "85016c5244f6440eb665e2e9c9338eb1",
+      "path": "/processing/mcp",
+      "native_count": 1,
+      "resource_root": "processing",
+      "availability": "registered",
+      "tool_exposure": "full-native",
+      "description": "On-demand source processing through the registered atomic_tools catalog: parsers, extraction, chunking, repair and ingest.context-drain; Brain operations appear when registered by the existing tool runtime. Browse exact contracts before execution. Data placement and Go/Temporal orchestration are not exposed unless present in that catalog.",
+      "keywords": [
+        "processing",
+        "Brain",
+        "parsers",
+        "chunking",
+        "ingest",
+        "sources"
+      ]
     }
   }
 }
