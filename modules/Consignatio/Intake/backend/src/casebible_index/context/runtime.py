@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from surrealdb import AsyncSurreal
@@ -33,6 +34,12 @@ async def connect_context_store():
     ):
         raise ContextStoreError("Fresh context database is not configured")
     password = get_secret("PROPRIA_CONTEXT_SURREAL_PASSWORD")
+    password_file = os.getenv("PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE", "")
+    if not password and password_file:
+        path = Path(password_file)
+        if not path.is_absolute() or not path.is_file() or path.stat().st_size > 4098:
+            raise ContextStoreError("Fresh context credential file is unavailable")
+        password = path.read_text().rstrip("\r\n")
     if not password:
         raise ContextStoreError("Fresh context credentials are not configured")
     async with AsyncSurreal(endpoint) as client:

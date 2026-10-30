@@ -32,17 +32,26 @@ IF $old_source != NONE AND $old_source.digest != $source_document.digest {
     THROW 'context_source_conflict';
 };
 IF $old_source = NONE { CREATE $source_id CONTENT $source_document; };
+IF $old_source != NONE AND $old_source.payload_json = NONE {
+    UPDATE $source_id SET payload_json = $source_document.payload_json;
+};
 LET $old_generation = (SELECT * FROM ONLY $generation_id);
 IF $old_generation != NONE AND $old_generation.digest != $generation_document.digest {
     THROW 'context_generation_conflict';
 };
 IF $old_generation = NONE { CREATE $generation_id CONTENT $generation_document; };
+IF $old_generation != NONE AND $old_generation.payload_json = NONE {
+    UPDATE $generation_id SET payload_json = $generation_document.payload_json;
+};
 FOR $entry IN $entries {
     LET $old = (SELECT * FROM ONLY $entry.rid);
     IF $old != NONE AND $old.digest != $entry.document.digest {
         THROW 'context_record_conflict';
     };
     IF $old = NONE { CREATE $entry.rid CONTENT $entry.document; };
+    IF $old != NONE AND $old.payload_json = NONE {
+        UPDATE $entry.rid SET payload_json = $entry.document.payload_json;
+    };
 };
 COMMIT TRANSACTION;
 """
@@ -62,6 +71,26 @@ def _digest(value: object) -> str:
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
     return hashlib.sha256(body).hexdigest()
+
+
+def _payload_json(value: object) -> str:
+    """Retain canonical JSON including explicit null object properties.
+
+    Inputs: validated source/generation/record. Output: lossless JSON text. Effects:
+    none; choose alongside queryable projections because SDK NONE omits object keys.
+    """
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+
+
+def _decode_payload(value: Any) -> Any:
+    """Open lossless JSON text or a legacy projection without inferring missing fields.
+
+    Inputs: stored canonical text or prior object. Outputs: decoded payload. Effects:
+    none; choose at read boundaries while exact retries supplement old encodings.
+    """
+    return json.loads(value) if isinstance(value, str) else value
 
 
 def source_key(matter_id: str, occurrence_id: str, version_id: str) -> str:
@@ -125,11 +154,18 @@ class ContextStore:
                 THROW 'context_source_conflict';
             };
             IF $old = NONE { CREATE $record CONTENT $document; };
+            IF $old != NONE AND $old.payload_json = NONE {
+                UPDATE $record SET payload_json = $document.payload_json;
+            };
             COMMIT TRANSACTION;
             """,
             {
                 "record": RecordID("context_source", key),
-                "document": {"digest": _digest(payload), "payload": payload},
+                "document": {
+                    "digest": _digest(payload),
+                    "payload": payload,
+                    "payload_json": _payload_json(payload),
+                },
             },
         )
         return key
@@ -161,6 +197,7 @@ class ContextStore:
                         "ordinal": record.ordinal,
                         "digest": _digest(payload),
                         "payload": payload,
+                        "payload_json": _payload_json(payload),
                     },
                 }
             )
@@ -168,12 +205,17 @@ class ContextStore:
             _INGEST,
             {
                 "source_id": RecordID("context_source", skey),
-                "source_document": {"digest": _digest(spayload), "payload": spayload},
+                "source_document": {
+                    "digest": _digest(spayload),
+                    "payload": spayload,
+                    "payload_json": _payload_json(spayload),
+                },
                 "generation_id": RecordID("context_generation", gkey),
                 "generation_document": {
                     "source_key": skey,
                     "digest": _digest(gpayload),
                     "payload": gpayload,
+                    "payload_json": _payload_json(gpayload),
                 },
                 "entries": entries,
             },
@@ -185,14 +227,18 @@ class ContextStore:
     ) -> SourceVersion | None:
         """Read one exact source occurrence/version; return None only when truly absent."""
         results = await self._query(
-            "SELECT VALUE payload FROM ONLY $record;",
+            "SELECT VALUE (payload_json ?? payload) FROM ONLY $record;",
             {
                 "record": RecordID(
                     "context_source", source_key(matter_id, occurrence_id, version_id)
                 ),
             },
         )
-        return SourceVersion.model_validate(results[0]) if results[0] is not None else None
+        return (
+            SourceVersion.model_validate(_decode_payload(results[0]))
+            if results[0] is not None
+            else None
+        )
 
     async def list_sources(
         self,
@@ -247,7 +293,8 @@ class ContextStore:
 
         results = await self._query(
             f"""
-            SELECT id, payload, payload.occurrence_id, payload.version_id FROM context_source
+            SELECT id, payload, payload_json, payload.occurrence_id, payload.version_id
+            FROM context_source
             WHERE {where_clause}
             ORDER BY payload.occurrence_id, payload.version_id, id
             LIMIT $limit;
@@ -257,7 +304,9 @@ class ContextStore:
         rows = results[0]
         items = []
         for row in rows[:limit]:
-            source = SourceVersion.model_validate(row["payload"])
+            source = SourceVersion.model_validate(
+                _decode_payload(row.get("payload_json") or row["payload"])
+            )
             items.append(
                 {
                     "source_key": source_key(
@@ -281,7 +330,7 @@ class ContextStore:
     ) -> Generation | None:
         """Read the exact generation metadata without selecting a guessed latest version."""
         results = await self._query(
-            "SELECT VALUE payload FROM ONLY $record;",
+            "SELECT VALUE (payload_json ?? payload) FROM ONLY $record;",
             {
                 "record": RecordID(
                     "context_generation",
@@ -289,7 +338,11 @@ class ContextStore:
                 ),
             },
         )
-        return Generation.model_validate(results[0]) if results[0] is not None else None
+        return (
+            Generation.model_validate(_decode_payload(results[0]))
+            if results[0] is not None
+            else None
+        )
 
     async def list_records(
         self,
@@ -312,7 +365,7 @@ class ContextStore:
             raise ValueError("Cursor must be an ordinal or -1")
         results = await self._query(
             """
-            SELECT payload, ordinal FROM context_record
+            SELECT payload, payload_json, ordinal FROM context_record
             WHERE generation_key = $generation AND ordinal > $after
             ORDER BY ordinal LIMIT $limit;
         """,
@@ -324,7 +377,9 @@ class ContextStore:
         )
         rows = results[0]
         items = [
-            ContextRecord.model_validate(row["payload"]).model_dump(mode="json")
+            ContextRecord.model_validate(
+                _decode_payload(row.get("payload_json") or row["payload"])
+            ).model_dump(mode="json")
             for row in rows[:limit]
         ]
         return {

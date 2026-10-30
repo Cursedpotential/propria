@@ -41,13 +41,19 @@ x-superindex-env: &superindex-env
   # Private SurrealFS workspaces share the existing API/worker host and lock volume.
   # The Workbench BFF authenticates the subject; this service requires its own token.
   PROPRIA_WORKSPACE_ENDPOINT: ws://100.91.190.107:8473/rpc
+  PROPRIA_CONTEXT_SURREAL_URL: ws://100.91.190.107:8473/rpc
+  PROPRIA_CONTEXT_SURREAL_DATABASE: workspaces
+  PROPRIA_DUCKDB_ELT_URL: http://100.91.190.107:9495
+  PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
+  PROPRIA_CONTEXT_SURREAL_USER: propria_workspace
+  PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
   PROPRIA_WORKSPACE_NAMESPACE: intake
   PROPRIA_WORKSPACE_DATABASE: workspaces
   PROPRIA_WORKSPACE_USERNAME: propria_workspace
   PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
   PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE: /run/secrets/propria-workspace-token
   PROPRIA_WORKSPACE_LOCK_DIR: /var/lib/superindex/state/workspace-locks
-  PROPRIA_WORKSPACE_WORKFLOW_QUEUE: proffer-v1
+  PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
   TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
   TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
   PROFFER_PLACEMENT_URL: http://100.91.190.107:8091
@@ -146,6 +152,7 @@ x-superindex-env: &superindex-env
   INTAKE_SURREAL_PASSWORD: ${INTAKE_SURREAL_PASSWORD}
 
 x-superindex-volumes: &superindex-volumes
+  - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
   - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
   - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
   - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool

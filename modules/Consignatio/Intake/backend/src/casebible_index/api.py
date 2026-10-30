@@ -50,6 +50,13 @@ from .search import (
 from .secrets import get_secret
 from .shared_placement import router as placement_router
 from .snapshots import newest_snapshot
+from .surrealfs_api import router as workspace_router
+from .surrealfs_webdav import router as filesystem_browser_router
+from .datasets.api import router as datasets_router
+from .investigation.context_reader import router as context_reader_router
+from .investigation.unit_catalog import router as unit_catalog_router
+from .investigation.synapse_api import router as synapse_router
+from .investigation.duckdb_api import router as duckdb_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -121,7 +128,14 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         description="Review-only semantic search over derived Parquet artifacts.",
     )
     api.include_router(placement_router)
+    api.include_router(workspace_router)
+    api.include_router(filesystem_browser_router)
     api.include_router(context_router)
+    api.include_router(datasets_router)
+    api.include_router(context_reader_router)
+    api.include_router(unit_catalog_router)
+    api.include_router(synapse_router)
+    api.include_router(duckdb_router)
 
     @api.post("/intake/selection/preview")
     def preview_intake_selection(request: IntakeSelectionPreviewRequest) -> dict:

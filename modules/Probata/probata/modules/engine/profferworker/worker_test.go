@@ -66,8 +66,8 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: operator-started source-pinned atomic tool action.
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
 	// +1: the already registered document-context resume workflow; native extraction remains disabled here.
-	if recorder.workflowCount != 20 {
-		t.Fatalf("workflow registration count = %d, want 20", recorder.workflowCount)
+	if recorder.workflowCount != 21 {
+		t.Fatalf("workflow registration count = %d, want 21", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -75,7 +75,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}

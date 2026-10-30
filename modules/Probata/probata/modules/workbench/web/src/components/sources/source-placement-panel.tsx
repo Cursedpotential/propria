@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UnitWorkspacePanel } from "./unit-workspace-panel";
 import { Button } from "@/components/ui/button";
 import { ApiError, uploadProfferSource } from "@/lib/api-client";
 import { placementCall as sharedPlacementCall, receiptProof, SOURCE_CATEGORIES, type PlacementAdmission, type PlacementMember, type PlacementOperation, type PlacementReceipt, type PlacementUnit, type SourceCategory } from "@/lib/placement-client";
@@ -264,7 +265,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       const saved = await placementCall<PlacementUnit>("/units", "POST", {
         unit_id: id, unit_slug: id, identity_ref: `acquisition:${landing.receipt.acquisition_id}`,
         identity_provenance: { kind: "new-upload", acquisition_id: landing.receipt.acquisition_id, acquisition_ref: landing.receipt.acquisition_ref, validation_ref: landing.receipt.validation_ref },
-        content_version: contentVersion, member_revision: 1, revision: 1, boundary, category,
+        content_version: contentVersion, member_revision: "1", revision: "1", boundary, category,
         package_format: format, decision_ref: decision, members,
       });
       if (generation !== requestGeneration.current) return;
@@ -386,6 +387,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       {receipt.members.map((member) => <label key={member.member_id} className="my-1 block"><input type="checkbox" checked={selectedMembers.includes(member.member_id)} onChange={(e) => { onSelection(null); setSelectedMembers((current) => e.target.checked ? [...current, member.member_id] : current.filter((id) => id !== member.member_id)); }} /> {unit?.members.find((m) => m.member_id === member.member_id)?.native_path ?? member.member_id} · {JSON.stringify(member.location)}</label>)}
       <Button size="sm" variant="outline" disabled={busy || !statusFresh || !selectedMembers.length} onClick={() => void act(selectProcessing, true)}>Verify selected members for Process</Button>
     </div>}
+    {unit && receipt && statusFresh && receipt.unit_id === unit.unit_id && <UnitWorkspacePanel key={`${unit.unit_id}:${unit.revision}:${receipt.receipt_id}:${mode}`} unit={unit} receipt={receipt} mode={mode} />}
     {busy && <p role="status">Checking shared catalog / placement service…</p>}
     {mode === "DEV" && <p role="status" className="my-2">DEV mode is read-only for upload and placement. Process admission remains a separate backend check.</p>}
     {notice && <p role="status" className="my-2">{notice}</p>}

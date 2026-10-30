@@ -6,7 +6,11 @@ Effects: none. Choose these over legacy local source-unit marks for G01–G07.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+
+from app.types.placement_revisions import revision_input
+
+Revision = Annotated[int, Field(ge=1, le=2**63 - 1), BeforeValidator(revision_input)]
 
 Pin = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
 Category = Literal["social", "sms", "calls", "email", "screenshots", "photos", "video", "audio", "geospatial", "financial", "public-record", "documents", "exports"]
@@ -65,8 +69,8 @@ class RegisterUnit(PlacementModel):
     identity_ref: Pin
     identity_provenance: IdentityProvenance
     content_version: Pin
-    member_revision: Annotated[int, Field(ge=1)] = 1
-    revision: Annotated[int, Field(ge=1)] = 1
+    member_revision: Revision = 1
+    revision: Revision = 1
     boundary: Literal["independent", "atomic-package"]
     package_format: str = ""
     category: Category
@@ -77,8 +81,8 @@ class RegisterUnit(PlacementModel):
 class UnitEdit(PlacementModel):
     """Compare-and-swap selected catalog facts; omitted facts remain unchanged."""
     unit_id: Pin
-    expected_revision: Annotated[int, Field(ge=1)]
-    expected_member_revision: Annotated[int, Field(ge=1)] | None = None
+    expected_revision: Revision
+    expected_member_revision: Revision | None = None
     boundary: Literal["independent", "atomic-package"] | None = None
     category: Category | None = None
     package_format: str | None = None
@@ -92,14 +96,14 @@ class PlanRequest(PlacementModel):
     operation_id: Pin
     unit_id: Pin
     content_version: Pin
-    member_revision: Annotated[int, Field(ge=1)]
-    expected_revision: Annotated[int, Field(ge=1)]
+    member_revision: Revision
+    expected_revision: Revision
 
 
 class AdmissionRequest(PlacementModel):
     """Select exact completed placement proof for application processing only."""
     unit_id: Pin
     content_version: Pin
-    member_revision: Annotated[int, Field(ge=1)]
+    member_revision: Revision
     receipt_id: Pin
     member_ids: Annotated[list[Pin], Field(min_length=1, max_length=10000)]
