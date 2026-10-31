@@ -55,7 +55,10 @@ services:
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
-      SOURCE_PLACEMENT_DATABASE_URL_FILE: /run/secrets/source-placement-database-url
+      # Opt-in (2026-10-31): the shared placement lane starts only once its restricted catalog secret is
+      # provisioned on the host; set SOURCE_PLACEMENT_DATABASE_URL_FILE=/run/secrets/source-placement-database-url
+      # in Coolify then. Unset leaves placement disabled instead of stopping the whole service at startup.
+      SOURCE_PLACEMENT_DATABASE_URL_FILE: ${SOURCE_PLACEMENT_DATABASE_URL_FILE:-}
       SOURCE_PLACEMENT_BUCKET: salem-data
       SOURCE_PLACEMENT_PREFIX: SourceCorpus/
       SOURCE_PLACEMENT_MAX_BYTES: "268435456"
