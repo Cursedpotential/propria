@@ -6,7 +6,7 @@ import { DatasetPanels } from "@/app/datasets/dataset-panels";
 import { Button } from "@/components/ui/button";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { contextSelectionFromParams } from "@/lib/context-reader-client";
-import { intakeWorkspaceHref } from "@/lib/datasets-client";
+import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 
 /** Present canonical source discovery, exact reading and RAGFlow curation as one Intake workflow.
  * Inputs: canonical context_unit/occurrence/version/generation and curation URL state.

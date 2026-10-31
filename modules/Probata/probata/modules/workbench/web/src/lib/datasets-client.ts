@@ -1,6 +1,7 @@
 /** Native dataset transport; all reads and mutations stay inside the selected dataset.
  * Inputs: exact dataset/document/generation identities and revision guards. Outputs: server records.
- * Effects: authenticated same-origin HTTP; use instead of historical catalogs or donor storage.
+ * Effects: authenticated same-origin HTTP. NOTE: the `/api/datasets` backend was removed (ADR-0101);
+ * these types and calls are retained only for the curation panels pending rewiring to the unit path.
  */
 import { ApiError } from "./api-client";
 
@@ -22,19 +23,6 @@ export interface RetrievalResponse { dataset_id: string; revision: number; mode:
 export interface RevisionedDocument { dataset_revision: number; document: DatasetDocument }
 export interface RevisionedChunk { dataset_revision: number; chunk: DatasetChunk }
 export interface DatasetSourceSelection { name: string; source_ref: string; provider_version_id: string; root_id: string; key: string; expected_byte_length: number; expected_etag: string; selected_at: string }
-
-/** Build shared Intake navigation while retaining the selected canonical source coordinates.
- * Inputs: current query and explicit view-specific changes; null removes only that key.
- * Output: /workspace URL. Effects: none; dataset and chunk IDs never replace canonical source pins.
- */
-export function intakeWorkspaceHref(current: URLSearchParams, changes: Record<string, string | null | undefined> = {}): string {
-  const next = new URLSearchParams(current);
-  for (const [key, value] of Object.entries(changes)) {
-    if (value === null) next.delete(key);
-    else if (value !== undefined) next.set(key, value);
-  }
-  return `/workspace${next.size ? `?${next}` : ""}`;
-}
 
 const base = `${import.meta.env.VITE_API_URL || ""}/api/datasets`;
 const idPath = (id: string) => `/${encodeURIComponent(id)}`;

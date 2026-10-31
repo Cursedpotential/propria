@@ -23,7 +23,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
-	"github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/dedupe"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
@@ -272,7 +271,6 @@ func RegisterAll(registrar interface {
 	// The removal of same-device duplicates committed before the match-up rule.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	registrar.RegisterWorkflowWithOptions(dedupe.MessageDedupeWorkflow, workflow.RegisterOptions{Name: dedupe.WorkflowName})
-	registrar.RegisterWorkflowWithOptions(datasets.Workflow, workflow.RegisterOptions{Name: datasets.WorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.CycleWorkflow, workflow.RegisterOptions{Name: superindex.WorkflowName})
 	// Actor-private workspace preparation calls one Activity on the existing Python worker.
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
