@@ -8,6 +8,7 @@ import { containerEntity, packageToNode } from "@/donors/dremio/adapter";
 import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
 import { INTAKE_CAPABILITIES } from "@/lib/intake-capabilities";
+import { useOperatingMode } from "@/lib/fixed-case-context";
 import { markContainer, newRequestKey, noWorkerWarning, readContainerWorkflow, readIntakeContainer, runIsOpen, type IntakeContainerDetail, type IntakeContainerSummary, type MemberStatus } from "@/lib/intake-client";
 import { usePollInterval, usePolledRun } from "./use-polled-run";
 import { ManifestStatusBadge, MemberStatusCell } from "./intake-status";
@@ -62,10 +63,11 @@ export function ContainerPage({ containerId, summary, onOpenPackage, markWorkflo
   containerId: string; summary?: IntakeContainerSummary; onOpenPackage: (packageId: string, containerId: string) => void; markWorkflowId?: string; onClose?: () => void; panel?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const mode = useOperatingMode();
   const { query, detail } = useContainerDetail(containerId);
   const info = detail ? summaryFrom(detail, summary) : summary;
   const retryWrite = useMutation({
-    mutationFn: () => markContainer({ root: info?.root ?? "", path: info?.path ?? "", label: info?.label || undefined, request_key: newRequestKey() }),
+    mutationFn: () => markContainer({ root: info?.root ?? "", path: info?.path ?? "", label: info?.label || undefined, request_key: newRequestKey() }, mode),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["intake-container", containerId] }),
   });
   const packages: DremioNode[] = useMemo(() => (detail && info ? detail.packages.map((pkg) => packageToNode(pkg, info)) : []), [detail, info]);

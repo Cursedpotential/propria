@@ -48,32 +48,52 @@ test("every call uses the contract path, method and query", async () => {
 test("marking and processing POST the contract bodies with the request key as the Idempotency-Key", async () => {
   const seen = [];
   const api = client(202, { container_id: "c", workflow_id: "w" }, seen);
-  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
-  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
-  await api.startPackageProcess("p/1", "rk-3");
+  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" }, "LIVE");
+  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" }, "LIVE");
+  await api.startPackageProcess("p/1", "rk-3", "LIVE");
   assert.deepEqual(seen.map((s) => [s.url, s.init.method, s.init.headers["Idempotency-Key"]]), [
-    ["/api/intake/containers", "POST", "rk-1"],
-    ["/api/intake/containers/c%2F1/packages", "POST", "rk-2"],
-    ["/api/intake/packages/p%2F1/process", "POST", "rk-3"],
+    ["/api/intake/containers?mode=LIVE", "POST", "rk-1"],
+    ["/api/intake/containers/c%2F1/packages?mode=LIVE", "POST", "rk-2"],
+    ["/api/intake/packages/p%2F1/process?mode=LIVE", "POST", "rk-3"],
   ]);
-  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
-  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
+  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" }, "LIVE");
+  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" }, "LIVE");
   assert.equal(api.newRequestKey(), "uuid-1");
+});
+
+test("Dev reaches every intake mutation as ?mode=DEV so the BFF can refuse it, and no mutation defaults to Live", async () => {
+  const seen = [];
+  const api = client(409, { blocker: "dev_mode_canonical_mutation", detail: "Dev has no isolated workspace" }, seen);
+  const blocked = (error) => error.name === "IntakeError" && error.status === 409 && error.body.blocker === "dev_mode_canonical_mutation";
+  await assert.rejects(api.markContainer({ root: "b2:vault", path: "Facebook/", request_key: "rk-1" }, "DEV"), blocked);
+  await assert.rejects(api.markPackage("c/1", { name: "Messenger", members: [], request_key: "rk-2" }, "DEV"), blocked);
+  await assert.rejects(api.startPackageProcess("p/1", "rk-3", "DEV"), blocked);
+  assert.deepEqual(seen.map((s) => s.url), [
+    "/api/intake/containers?mode=DEV",
+    "/api/intake/containers/c%2F1/packages?mode=DEV",
+    "/api/intake/packages/p%2F1/process?mode=DEV",
+  ]);
+  // The three callers take the mode from the workspace, never a literal.
+  for (const file of ["mark-dialogs.tsx", "container-page.tsx", "package-process-panel.tsx"]) {
+    const source = text(`../src/components/intake/${file}`);
+    assert.match(source, /useOperatingMode\(\)/, file);
+    assert.doesNotMatch(source, /"LIVE"/, file);
+  }
 });
 
 test("the process request carries only request_key: there is no format or parser choice", async () => {
   const seen = [];
-  await client(202, { workflow_id: "w" }, seen).startPackageProcess("p", "rk");
-  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { request_key: "rk" });
+  await client(202, { workflow_id: "w" }, seen).startPackageProcess("p", "rk", "LIVE");
+  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { request_key: "rk" }, "LIVE");
   const api = client();
   for (const removed of ["PROCESS_FORMATS", "UnresolvedFormatError", "processFormat"]) assert.equal(removed in api, false, removed);
 });
 
 test("errors carry status and the upstream detail verbatim", async () => {
   const api = client(409, { detail: "name already used in this container" });
-  await assert.rejects(api.markPackage("c", { name: "x", members: [], request_key: "k" }), (error) => error.name === "IntakeError" && error.status === 409 && /name already used in this container \(409\)/.test(error.message));
+  await assert.rejects(api.markPackage("c", { name: "x", members: [], request_key: "k" }, "LIVE"), (error) => error.name === "IntakeError" && error.status === 409 && /name already used in this container \(409\)/.test(error.message));
   const object = client(422, { detail: { message: "path outside root" } });
-  await assert.rejects(object.markContainer({ root: "r", path: "p", request_key: "k" }), /path outside root \(422\)/);
+  await assert.rejects(object.markContainer({ root: "r", path: "p", request_key: "k" }, "LIVE"), /path outside root \(422\)/);
 });
 
 test("runIsOpen keeps polling for unknown states and stops on closed ones", () => {
@@ -175,7 +195,7 @@ test("a huge folder is submitted as one selector: the request body stays far bel
   const selectors = selection.packageSelectors([item("Messenger/inbox/huge", "folder")]);
   assert.deepEqual(plain(selectors), [{ path: "Messenger/inbox/huge/" }]);
   const seen = [];
-  await client(202, { package_id: "p", workflow_id: "w" }, seen).markPackage("c1", { name: "Huge", members: selectors, request_key: "rk" });
+  await client(202, { package_id: "p", workflow_id: "w" }, seen).markPackage("c1", { name: "Huge", members: selectors, request_key: "rk" }, "LIVE");
   assert.ok(seen[0].init.body.length < 200, seen[0].init.body);
   assert.deepEqual(plain(JSON.parse(seen[0].init.body).members), [{ path: "Messenger/inbox/huge/" }]);
   // The dialog submits selectors; folder expansion is only used to show a count and never feeds the request.

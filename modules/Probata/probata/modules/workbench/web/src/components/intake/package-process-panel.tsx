@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/donors/dremio/dremio-ui";
 import { cx } from "@/donors/dremio/dremio-util";
 import { AppLink } from "@/lib/router-compat";
+import { useOperatingMode } from "@/lib/fixed-case-context";
 import { memberReaderParams, newRequestKey, noWorkerWarning, readPackageProcess, recordCountText, runIsOpen, startPackageProcess, type PackageProcessMember, type PackageProcessStatus } from "@/lib/intake-client";
 import { middleTruncate, shortId } from "@/lib/intake-selection";
 import { usePolledRun, useThrottled } from "./use-polled-run";
@@ -64,13 +65,14 @@ export function PackageProcessPanel({ packageId, memberCount, workflowId, onWork
   packageId: string; memberCount?: number; workflowId?: string; onWorkflow: (workflowId: string) => void; readerHref: (params: Record<string, string>) => string; readOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const mode = useOperatingMode();
   const requestKey = useRef<string | null>(null);
   const run = usePolledRun<PackageProcessStatus>({
     queryKey: ["intake-package-process", packageId, workflowId], enabled: !!workflowId,
     queryFn: (signal) => readPackageProcess(packageId, workflowId as string, signal), isOpen: (data) => !data || runIsOpen(data.state),
   });
   const start = useMutation({
-    mutationFn: () => { requestKey.current ??= newRequestKey(); return startPackageProcess(packageId, requestKey.current); },
+    mutationFn: () => { requestKey.current ??= newRequestKey(); return startPackageProcess(packageId, requestKey.current, mode); },
     onSuccess: (receipt) => { requestKey.current = null; onWorkflow(receipt.workflow_id); void queryClient.invalidateQueries({ queryKey: ["intake-package-process", packageId] }); },
   });
   const status = run.data;

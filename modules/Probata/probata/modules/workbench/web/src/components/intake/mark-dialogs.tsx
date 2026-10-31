@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { useMutation } from "@tanstack/react-query";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Icon } from "@/donors/dremio/dremio-ui";
+import { useOperatingMode } from "@/lib/fixed-case-context";
 import { markContainer, markPackage, newRequestKey, readIntakeTree, type IntakeContainerSummary, type IntakeEntry, type MarkContainerReceipt, type MarkPackageReceipt } from "@/lib/intake-client";
 import { baseName, collectMemberPaths, middleTruncate, packageSelectors, type SelectedItem } from "@/lib/intake-selection";
 
@@ -41,12 +42,13 @@ export function MarkContainerDialog({ root, entry, sibling, open, onClose, onSub
 }
 
 function ContainerForm({ root, entry, sibling, onClose, onSubmitted }: { root: string; entry: IntakeEntry; sibling?: IntakeEntry; onClose: () => void; onSubmitted: (receipt: MarkContainerReceipt & { label: string }) => void }) {
+  const mode = useOperatingMode();
   const [requestKey] = useState(() => newRequestKey());
   const defaultLabel = baseName(entry.path);
   const [label, setLabel] = useState(defaultLabel);
   const nameRef = useRef<HTMLInputElement>(null);
   const mutation = useMutation({
-    mutationFn: () => markContainer({ root, path: entry.path, label: label.trim() || undefined, request_key: requestKey }),
+    mutationFn: () => markContainer({ root, path: entry.path, label: label.trim() || undefined, request_key: requestKey }, mode),
     onSuccess: (receipt) => onSubmitted({ ...receipt, label: label.trim() || defaultLabel }),
   });
   const tooLong = label.length > 120;
@@ -82,6 +84,7 @@ export function MarkPackageDialog({ container, members, open, onClose, onSubmitt
 }
 
 function PackageForm({ container, members, onClose, onSubmitted }: { container: IntakeContainerSummary; members: SelectedItem[]; onClose: () => void; onSubmitted: (receipt: MarkPackageReceipt & { name: string }) => void }) {
+  const mode = useOperatingMode();
   const [requestKey] = useState(() => newRequestKey());
   const [name, setName] = useState("");
   const [count, setCount] = useState<{ status: "counting" | "ready" | "error"; total: number; progress: string; error?: string }>({ status: "counting", total: 0, progress: "" });
@@ -94,7 +97,7 @@ function PackageForm({ container, members, onClose, onSubmitted }: { container: 
     return () => controller.abort();
   }, [members]);
   const mutation = useMutation({
-    mutationFn: () => markPackage(container.container_id, { name: name.trim(), members: selectors, request_key: requestKey }),
+    mutationFn: () => markPackage(container.container_id, { name: name.trim(), members: selectors, request_key: requestKey }, mode),
     onSuccess: (receipt) => onSubmitted({ ...receipt, name: name.trim() }),
   });
   const trimmed = name.trim();
