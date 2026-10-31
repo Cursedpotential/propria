@@ -27,6 +27,31 @@ th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{b
 <tr><td>DuckDB 2.0 everywhere</td><td>One <code>duckdb==2.0.0</code> pin across the Workbench/Intake and Probata core. The extraction server is already on 2.0.0. The exact version-string checks relax to "major 2" (row G7).</td></tr>
 </table>
 
+<h2>1b. New features (owner, today)</h2>
+<table>
+<tr><th>Feature</th><th>How it works</th></tr>
+<tr><td><b>Move to the case vault</b></td><td>
+<ul>
+<li>Select a file, package or container in the tree, choose <b>Move to…</b> and pick the destination folder.</li>
+<li>For each file, a Go workflow:
+<ol><li>copies it to the destination (a B2 server-side copy of the exact pinned version);</li>
+<li>verifies the copy (same size and the same SHA-256 when re-read);</li>
+<li>only then deletes the old copy.</li></ol></li>
+<li>If a verify fails, the move stops for that file. The old copy stays and the error is shown on that file.</li>
+<li>Marks, manifests and package membership move with the files.</li>
+<li>This reuses the existing placement copy and verify code, without its Postgres admission and plan steps. Receipts are stored in SurrealDB.</li>
+</ul>
+<b>Default:</b> "delete" in a versioned bucket hides the old file behind a delete marker. Its old version stays recoverable in the bucket history, and nothing is purged.<br>
+<b>Needs:</b> a B2 key with list, read, write and delete on the case vault prefix. This one key covers both moves and manifests, replacing the earlier "no delete" manifest key.</td></tr>
+<tr><td><b>Live classification list during processing</b></td><td>
+<ul>
+<li>One row per package, updating as it runs: package, container, files, records and state.</li>
+<li><b>Type:</b> AI conversation, human messaging, call log, document or image, taken from what detection found in the bytes.</li>
+<li><b>Source party:</b> first, second or third party. It comes from the device-holder rule (ADR-0101 §9). When the rule can't decide, the row shows <code>unresolved: &lt;raw id&gt;</code> and never guesses.</li>
+</ul>
+Per-message communication party (whether you took part) comes with the normalized-message phase.</td></tr>
+</table>
+
 <h2>2. Merge plan</h2>
 <ol>
 <li><b>One image.</b> The Workbench builds from the repo root and installs the Intake package. The Coolify base directory changes to match.</li>
@@ -119,7 +144,7 @@ th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{b
 <tr><th>Keep</th><th>Why</th></tr>
 <tr><td>Dev blocks changes: one check</td><td>Your rule, A:157</td></tr>
 <tr><td>B2 version / ETag pins on every read</td><td>Your rule, A:168, ADR:24. This is what proves a record came from that exact file.</td></tr>
-<tr><td>Never split, nest, move or delete marked members; manifest writer only writes <code>*.propria.json</code></td><td>ADR:27, ADR:46</td></tr>
+<tr><td>Never split or nest containers. The only move or delete is the owner-directed Move, and it deletes only after the copy is verified. The manifest writer only writes <code>*.propria.json</code>.</td><td>ADR:27 as amended today; ADR:46</td></tr>
 <tr><td>Row revision checks (CAS)</td><td>Stop two writes clobbering each other. These replace the file lock.</td></tr>
 <tr><td>Path safety (no <code>..</code>, no leading <code>/</code>)</td><td>Stops path escape</td></tr>
 <tr><td>2 extractions at a time per package</td><td>Matches the DuckDB server's 2 slots</td></tr>
