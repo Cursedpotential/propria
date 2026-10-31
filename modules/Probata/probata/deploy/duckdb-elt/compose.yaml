@@ -10,6 +10,8 @@ services:
     environment:
       DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
       DUCKDB_ELT_ROOT: /data/duckdb-elt
+      # Per-session DuckDB memory; two sessions share mem_limit below. Raise both for exports with multi-megabyte rows.
+      DUCKDB_ELT_MEMORY_LIMIT: ${DUCKDB_ELT_MEMORY_LIMIT:-1GB}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro

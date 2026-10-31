@@ -21,10 +21,17 @@ ROOT = Path(os.environ.get("DUCKDB_ELT_ROOT", "/data/duckdb-elt"))
 TEMPLATES = json.loads(Path(__file__).with_name("templates.json").read_text())
 OPERATIONS_FILE = Path(__file__).with_name("operation_templates.json")
 OPERATIONS = json.loads(OPERATIONS_FILE.read_text()) if OPERATIONS_FILE.exists() else {}
-MAX_BYTES = 256 * 1024 * 1024
+# Extraction (/extract) has NO size, row or output caps (owner, ADR-0101 section 10: "no arbitrary size caps, files
+# stream"): the original streams from the socket to a scratch file in 1 MiB chunks, DuckDB reads that file with its
+# 1 GB memory limit and spills to disk, and rows stream back as they are produced. The only real bounds are the
+# scratch disk and the caller's own timeout. The one remaining explicit bound is the operations route below, whose
+# JSON body is decoded whole in memory by prepare_operation.
 MAX_OPERATION_BYTES = 64 * 1024 * 1024
-MAX_ROWS = 1000000
-MAX_OUTPUT = 512 * 1024 * 1024
+# DuckDB's working-memory ceiling per extraction session. It is a tuning knob, not a size cap: it spills to disk,
+# but one very large JSON row (a multi-megabyte conversation) must fit in memory, so raise it together with the
+# container limit (compose.yaml mem_limit, shared by SLOTS concurrent sessions) when a real export needs more.
+MEMORY_LIMIT = os.environ.get("DUCKDB_ELT_MEMORY_LIMIT", "1GB")
+MAX_OPERATION_ROWS = 1000000
 TOKEN = Path(os.environ["DUCKDB_ELT_TOKEN_FILE"]).read_text().strip()
 SLOTS = threading.BoundedSemaphore(2)
 WEBBED = False
@@ -36,7 +43,7 @@ def connect():
     Inputs: server configuration. Output: DuckDB connection. Effects: session only;
     choose per extraction so sources and temporary tables never leak between jobs.
     """
-    connection = duckdb.connect(config={"memory_limit": "1GB", "threads": 2,
+    connection = duckdb.connect(config={"memory_limit": MEMORY_LIMIT, "threads": 2,
                                          "temp_directory": str(ROOT / "spill")})
     # Preserve retained SQL lambdas while changing the execution host/version.
     # DuckDB 2.0 otherwise rejects the existing arrow syntax before execution.
@@ -60,8 +67,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         body = json.dumps({"version": duckdb.__version__, "templates": sorted(TEMPLATES),
                            "operations": sorted(OPERATIONS),
-                           "max_source_bytes": MAX_BYTES, "max_output_bytes": MAX_OUTPUT,
-                           "max_rows": MAX_ROWS,
+                           "max_source_bytes": None, "max_output_bytes": None, "max_rows": None,
+                           "max_operation_body_bytes": MAX_OPERATION_BYTES,
+                           "max_operation_rows": MAX_OPERATION_ROWS,
                            "webbed": WEBBED, "result_destination": "hosted SurrealDB via caller"}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -72,8 +80,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         """Execute one unchanged selected template and stream every native column.
 
-        Inputs: bearer token, template and exact source bytes. Outputs: NDJSON rows
-        with terminal completeness marker. Effects: isolated scratch source copy;
+        Inputs: bearer token, template, a Content-Length and exact source bytes of any size.
+        Outputs: NDJSON rows with a terminal completeness marker that carries the SHA-256 of
+        the bytes received. Effects: isolated scratch source copy (disk is the only bound);
         no normalization, source mutation, model calls or sidecar output publication.
         """
         operation = self.path.removeprefix("/operations/") if self.path.startswith("/operations/") else None
@@ -92,8 +101,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(422)
             return
         templates = OPERATIONS if operation else TEMPLATES
-        maximum = MAX_OPERATION_BYTES if operation else MAX_BYTES
-        if name not in templates or not 0 < size <= maximum or len(locator) > 4096:
+        # Only the operations route is bounded (its JSON body is decoded whole); /extract streams any size.
+        if name not in templates or size <= 0 or (operation and size > MAX_OPERATION_BYTES) or len(locator) > 4096:
             self.send_error(422)
             return
         if name in {"sms_xml", "facebook_messenger_html", "generic_html_document"} and not WEBBED:
@@ -141,15 +150,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/x-ndjson")
             self.end_headers()
             started = True
-            count = output_bytes = 0
+            count = 0
             while rows := result.fetchmany(128):
                 for row in rows:
                     count += 1
                     line = json.dumps({"record": dict(zip(columns, row, strict=True))},
                                       ensure_ascii=False, allow_nan=False).encode() + b"\n"
-                    output_bytes += len(line)
-                    if count > MAX_ROWS or output_bytes > MAX_OUTPUT:
-                        raise ValueError("bounded extraction exceeded; no completeness receipt")
                     self.wfile.write(line)
             self.wfile.write(json.dumps({"complete": True, "count": count,
                 "duckdb_version": duckdb.__version__, "template": name,
@@ -189,7 +195,7 @@ def prepare_operation(connection, name, source):
     if name != "participant-aggregate" or set(body) != {"generation_id", "messages"}:
         raise ValueError("unknown operation contract")
     uuid.UUID(body["generation_id"])
-    if not isinstance(body["messages"], list) or len(body["messages"]) > MAX_ROWS:
+    if not isinstance(body["messages"], list) or len(body["messages"]) > MAX_OPERATION_ROWS:
         raise ValueError("participant input exceeds complete generation bound")
     for row in body["messages"]:
         if (not isinstance(row, dict) or
