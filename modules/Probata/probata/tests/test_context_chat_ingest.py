@@ -147,8 +147,6 @@ def test_normalizer_closes_provider_role_vocabulary():
     assert normalize_chat_role(None) == "unknown"
 
 
-
-
 def test_dry_run_exercises_parse_chunk_classify_without_database(tmp_path):
     report = asyncio.run(ingest_chat_file(_export(tmp_path), dry_run=True))
     assert report.record_count == 3

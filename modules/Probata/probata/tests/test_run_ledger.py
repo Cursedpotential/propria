@@ -322,52 +322,10 @@ def test_list_runs_groups_stages_per_run(monkeypatch):
 # --- workflows.py: stage-name/seq contract ------------------------------------
 
 
-
-
 # --- workflows.py: _wrap_step_for_ledger / _ledger_stage_output / _terminal_status
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # --- runners: run_id=None is a strict no-op; run_id=<id> wraps + finishes ----
-
-
-
-
-
-
-
-
 
 
 # --- run_routes.py: importability ---------------------------------------------
@@ -644,19 +602,7 @@ def test_list_runs_defaults_missing_c2_columns_gracefully(monkeypatch):
 # --- workflows.py: ArtifactRef custody_tier default + custody_step threading --
 
 
-
-
-
-
-
-
-
-
 # --- workflows.py: _terminal_status honors gate_aborted -----------------------
-
-
-
-
 
 
 # --- workflows.py: _wrap_step_for_run_control ---------------------------------
@@ -669,27 +615,7 @@ def _make_success_step(name="parse", content="ok"):
     return SimpleNamespace(name=name, executor=original, active_executor=original)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # --- runners: mode threads through to _wrap_step_for_run_control --------------
-
-
-
-
-
-
 
 
 # =============================================================================
@@ -841,19 +767,3 @@ def test_abort_404_unknown_run(run_routes_client, monkeypatch):
 
     resp = client.post("/v1/runs/nope/abort")
     assert resp.status_code == 404
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

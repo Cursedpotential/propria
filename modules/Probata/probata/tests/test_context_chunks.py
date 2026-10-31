@@ -938,6 +938,7 @@ def test_removal_refuses_an_unverified_collection_and_counts_in_a_dry_run():
 
 def test_the_starter_builds_the_workflow_inputs_the_go_structs_decode(monkeypatch):
     from server.context_chunks.start import BACKFILL_WORKFLOW, REMOVAL_WORKFLOW, build_input, parser
+
     monkeypatch.setenv("PROFFER_MATTER_ID", str(uuid.uuid4()))
     name, workflow_id, body = build_input(
         parser().parse_args(["rechunk", "--dry-run", "--exact", "--request-id", "x1"])

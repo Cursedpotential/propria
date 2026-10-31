@@ -60,10 +60,6 @@ def test_every_chunk_reader_joins_the_bridge(relative: str) -> None:
     assert "working.content_chunk" in source
 
 
-
-
-
-
 def test_python_chunk_writer_is_retired_and_quarantined() -> None:
     source = _source("server/evidence/store.py")
     assert "INSERT INTO working.normalized_record_chunk" not in source
@@ -80,8 +76,6 @@ def test_store_record_batch_refuses_chunks() -> None:
     # Fails closed before any record validation or database access.
     with pytest.raises(NotImplementedError, match="Python chunk writer is retired"):
         store_record_batch([], [object()], object())  # type: ignore[list-item, arg-type]
-
-
 
 
 def test_migration_0072_declares_the_ruled_bridge_shape() -> None:

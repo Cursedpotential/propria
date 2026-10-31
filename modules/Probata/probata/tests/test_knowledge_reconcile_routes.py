@@ -101,5 +101,3 @@ async def test_unavailable_source_does_not_claim_coverage(monkeypatch):
     assert result["records"] == []
     assert len(result["coverage"]) == len(kr.SOURCES)
     assert all(row["state"] == "unavailable" for row in result["coverage"])
-
-

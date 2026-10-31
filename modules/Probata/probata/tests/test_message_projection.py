@@ -357,8 +357,6 @@ def test_approval_returns_audited_vector_handoff(monkeypatch) -> None:
     assert result.vector_reprojection.source_available_from["record-id"].year == 2025
 
 
-
-
 def test_sql_contract_keeps_review_reachable_and_owner_drift_deferred() -> None:
     root = Path(__file__).resolve().parents[1]
     migration = (root / "sql/0026_realization_event.sql").read_text(encoding="utf-8")

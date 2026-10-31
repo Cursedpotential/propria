@@ -332,12 +332,6 @@ def _approval_result():
     )
 
 
-
-
-
-
-
-
 def test_list_records_q_adds_ilike_filter(client, monkeypatch):
     fake = _FakeEngine([0, []])
     monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
@@ -433,12 +427,6 @@ def test_inspect_pg_table_rejects_unapproved_schema_before_query(monkeypatch):
 def test_preview_value_bounds_text_and_json():
     assert inspect_routes._preview_value("x" * 3000)["truncated"] is True
     assert inspect_routes._preview_value({"content": "x" * 3000})["truncated"] is True
-
-
-
-
-
-
 
 
 # =============================================================================
@@ -860,18 +848,6 @@ def test_create_flag_happy_path(client, monkeypatch):
     assert resp.json()["status"] == "open"
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 def test_proffer_flag_persists_after_atomic_current_target_check(client, monkeypatch):
     handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
     attempt = "11111111-1111-1111-1111-111111111111"
@@ -947,10 +923,6 @@ def test_proffer_flag_persists_after_atomic_current_target_check(client, monkeyp
     )
 
 
-
-
-
-
 def test_proffer_flag_rejects_target_missing_from_current_attempt(client, monkeypatch):
     handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
     attempt = "11111111-1111-1111-1111-111111111111"
@@ -990,10 +962,6 @@ def test_proffer_flag_rejects_target_missing_from_current_attempt(client, monkey
     assert all("INSERT INTO analysis.corroboration_flag" not in statement for statement, _ in fake.calls)
 
 
-
-
-
-
 def test_create_flag_422_unknown_target_kind(client):
     resp = client.post("/v1/flags", json={"target_kind": "bogus", "target_id": "x", "claim": "c"})
     assert resp.status_code == 422
@@ -1020,12 +988,6 @@ def test_generic_flag_routes_cannot_forge_or_replace_proffer_provenance(client, 
     assert changed.status_code == 409
     assert len(fake.calls) == 1
     assert "FOR UPDATE" in fake.calls[0][0]
-
-
-
-
-
-
 
 
 def test_empty_evidence_wanted_is_a_postgresql_text_array():
