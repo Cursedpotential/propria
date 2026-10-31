@@ -111,14 +111,13 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <h2>Build order</h2>
 <table>
 <tr><th>Phase</th><th>Delivers</th><th>You can then</th></tr>
-<tr><td><b>P0</b> (small)</td><td>Dark theme fix for the whole workspace. Source-type selector. SMS and the other formats unlocked. The real-size cap issue handled (D3).</td><td>Register and process an SMS backup or AI export without the light panels</td></tr>
-<tr><td><b>P1</b></td><td>Dremio transplant for catalog → container → package → dataset navigation, with a selection panel, Mark container / Mark package, a manifest and archive inventory</td><td>Select and mark containers and packages in a real catalog browser</td></tr>
-<tr><td><b>P2</b></td><td>Parse with detection and a dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
-<tr><td><b>P3</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
-<tr><td><b>P4</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
-<tr><td><b>P5</b></td><td>The SBV threaded viewer on normalized messages, plus one search across every record type (human messages, AI messages, chats, works, chunks), with type filters and labels</td><td>Read anything, search anything, and narrow results by type, person, date or source</td></tr>
-<tr><td><b>P6</b></td><td>Real Metadata and Provenance cards; Chunks re-pointed to the new data</td><td>A dashboard with no placeholders on the intake path</td></tr>
-<tr><td><b>P7</b></td><td>Timeline (Timesketch), then model extraction feeding Claims and Graph</td><td>Analysis on top of the clean context</td></tr>
+<tr><td><b>P0</b> (owner GO, 2026-10-31)</td><td>Dark theme for the whole workspace, including the embedded dataset panels. Containers and packages: a Go <code>ContainerWorkflow</code>, manifests next to the files, archive inventory. The Dremio transplant for selection, with Mark container / Mark package. Package processing with automatic per-member format detection and routing (SBV streaming for SMS, DuckDB templates), streaming with no caps. There is no owner-facing format or source-type choice (ADR-0101 &sect;10).</td><td>Select, mark and process an SMS backup or AI export in a real catalog browser, and watch each member's route and record count</td></tr>
+<tr><td><b>P1</b></td><td>Dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
+<tr><td><b>P2</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
+<tr><td><b>P3</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
+<tr><td><b>P4</b></td><td>The SBV threaded viewer on normalized messages, plus one search across every record type (human messages, AI messages, chats, works, chunks), with type filters and labels</td><td>Read anything, search anything, and narrow results by type, person, date or source</td></tr>
+<tr><td><b>P5</b></td><td>Real Metadata and Provenance cards; Chunks re-pointed to the new data</td><td>A dashboard with no placeholders on the intake path</td></tr>
+<tr><td><b>P6</b></td><td>Timeline (Timesketch), then model extraction feeding Claims and Graph</td><td>Analysis on top of the clean context</td></tr>
 </table>
 <p class="mute">Each phase ships, gets deployed and gets clicked through by you before the next one starts. I'll check every phase in a real browser against the deployed app, not just with tests.</p>
 

@@ -14,3 +14,27 @@
 .pw-shell select,.pw-shell input,.pw-shell textarea{background:#11161b;color:#e7edf5;border:1px solid #2b323a;border-radius:6px;min-height:30px;padding:0 8px}
 .pw-shell textarea{padding:6px 8px}
 .pw-shell input[type=checkbox],.pw-shell input[type=radio]{min-height:auto;accent-color:#57b2ff}
+/* Embedded RAGFlow dataset panels (.ds-app) keep their own light tokens and hard-coded light colors.
+   Inside the unit workspace, re-point them to the same charcoal + blue/slate palette (owner, 2026-10-31),
+   so .pw-shell text colors never land on a white panel. */
+.pw-shell .ds-app{--ds-bg:#0c0f12;--ds-panel:#12171c;--ds-line:#262b31;--ds-text:#ecf0f4;--ds-muted:#9aa6b5;--ds-accent:#57b2ff;--ds-selected:#17222e;background:transparent;min-height:0}
+.pw-shell .ds-avatar,.pw-shell .ds-chunk-ordinal,.pw-shell .ds-rank,.pw-shell .ds-subtabs span,.pw-shell .ds-keywords span{background:#17222e;color:#cfe6ff}
+.pw-shell .ds-sidebar nav button:hover,.pw-shell .ds-menu button:hover,.pw-shell .ds-menu a:hover,.pw-shell .ds-table tr:hover td{background:#141b22}
+.pw-shell .ds-app select,.pw-shell .ds-dialog select{border-color:#646f7c;color:#e7edf5;background:#11161b}
+.pw-shell .ds-table th,.pw-shell .ds-source-title,.pw-shell .ds-node-details,.pw-shell .ds-advanced,.pw-shell .ds-wiki-body pre,.pw-shell .ds-chunk-disabled{background:#11161b}
+.pw-shell .ds-table td{color:#dbe2ea}.pw-shell td.ds-date{color:#9aa6b5}
+.pw-shell .ds-status{background:#1a2129;color:#c3cdd8}
+.pw-shell .ds-selection,.pw-shell .ds-mindmap .ds-tree-leaf{background:#17222e;border-color:#2f4a66}
+.pw-shell .ds-error{background:#2a1716;border-color:#5c2c28;color:#f0a7a0}
+.pw-shell .ds-danger{color:#e06e65!important}.pw-shell .ds-success{color:#8fcbff}
+.pw-shell .ds-dialog,.pw-shell .ds-chunk-body,.pw-shell .ds-original-text,.pw-shell .ds-pin dd{color:#dbe2ea}
+.pw-shell .ds-card-counts,.pw-shell .ds-field small,.pw-shell .ds-chunk-questions,.pw-shell .ds-chunk-disabled .ds-chunk-body,.pw-shell .ds-pin dt,.pw-shell .ds-generation,.pw-shell .ds-small-note,.pw-shell .ds-muted{color:#9aa6b5}
+.pw-shell .ds-capability-note,.pw-shell .ds-setting-unavailable{color:#9aa6b5;border-left-color:#3a4652;background:#11161b}
+.pw-shell .ds-form-footer,.pw-shell .ds-chunk header,.pw-shell .ds-chunk footer,.pw-shell .ds-retrieval-hit header,.pw-shell .ds-retrieval-hit footer{border-color:#262b31}
+.pw-shell .ds-dataset-card:hover{border-color:#2f4a66}
+.pw-shell .ds-chunk-selected{border-color:#57b2ff;box-shadow:0 0 0 2px #1d3550}
+.pw-shell .ds-app mark{background:rgba(87,178,255,.28);color:#ecf0f4}
+.pw-shell .ds-tree-node,.pw-shell .ds-timeline li{border-left-color:#2f4a66}.pw-shell .ds-timeline li:before{background:#57b2ff}
+.pw-shell .ds-document-name>svg,.pw-shell .ds-log summary>svg,.pw-shell .ds-graph svg{color:#7d9cc0}
+.pw-shell .ds-graph line{stroke:#3a4a5c}.pw-shell .ds-graph circle{fill:#17222e;stroke:#57b2ff}.pw-shell .ds-graph text{fill:#c3cdd8}
+.pw-shell .ds-graph .ds-graph-selected circle{fill:#1d3550;stroke:#8fcbff}
