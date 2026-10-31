@@ -249,8 +249,13 @@ func ParseSocialJSON(body []byte, source, listedAt string) ([]Contact, error) {
 			if name != "" && point != "" {
 				out = append(out, newContact(name, []string{point}, []string{point}, source, listedAt))
 			}
-			for _, child := range value {
-				walk(child)
+			keys := make([]string, 0, len(value))
+			for key := range value {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys) // Go map order is random; walk keys in a fixed order so output order is stable.
+			for _, key := range keys {
+				walk(value[key])
 			}
 		case []any:
 			for _, child := range value {
