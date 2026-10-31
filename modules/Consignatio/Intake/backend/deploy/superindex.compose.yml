@@ -73,12 +73,9 @@ x-superindex-env: &superindex-env
   # Object store, Probata's convention (source_roots.py). Add "r2":"/run/secrets/casebible-r2.json" when R2 is on.
   OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
   INTAKE_OBJECT_STORE_SCHEME: b2
-  # Select-and-mark (ADR-0101). SOURCE_ROOTS_JSON is optional: unset means the same B2 Casevault root the
-  # Workbench uses. Manifests are written ONLY with a separate write credential document (same shape as
-  # casebible-b2.json: a B2 key limited to this bucket and the Casevault name prefix, capabilities listFiles,
-  # readFiles, writeFiles; no deleteFiles). Without INTAKE_MANIFEST_WRITE_CREDENTIALS marking still records
-  # the selection and reports manifest status "credential_missing". Not configured here: set it in Coolify
-  # after mounting the document, e.g. INTAKE_MANIFEST_WRITE_CREDENTIALS=/run/secrets/casebible-b2-manifest.json
+  # Select-and-mark and move (ADR-0101, owner 2026-10-31). Manifests and owner-directed moves use the
+  # existing scoped key in casebible-b2.json (bucket salem-data: list, read, write, delete; no account access).
+  INTAKE_MANIFEST_WRITE_CREDENTIALS: ${INTAKE_MANIFEST_WRITE_CREDENTIALS:-/run/secrets/casebible-b2.json}
 
   # What a message export / AI chat export / archive does (owner 2026-10-02).
   INTAKE_CONVERSATION_MODE: ${INTAKE_CONVERSATION_MODE:-chunk}
