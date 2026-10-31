@@ -443,3 +443,30 @@ async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_vie
         ("FB", "folder"),
         ("FB.zip", "archive"),
     ] and nxt is None
+
+
+async def test_catalog_tree_accepts_its_own_name_cursor(api, monkeypatch):
+    """The catalog root pages by entry name; that cursor must not go through the B2 decoder."""
+    client, _, _ = api
+    con = duckdb.connect()
+    con.execute("ATTACH ':memory:' AS catalog")
+    con.execute("CREATE SCHEMA catalog.raw_duck")
+    con.execute(
+        "CREATE TABLE catalog.raw_duck.superindex_source_current "
+        "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
+    )
+    con.executemany(
+        "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, 1, 'salem-data', '2026-01-01')",  # noqa: E501
+        [(PREFIX + "Exports/a.json",), (PREFIX + "Exports/b.json",)],
+    )
+    from casebible_index.investigation import container_api
+
+    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
+    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
+    response = await client.get(
+        "/context/containers/tree",
+        params={"root": "catalog", "prefix": "consignatio/casevault/Exports", "cursor": "a.json"},
+        headers=HEADERS,
+    )
+    assert response.status_code == 200, response.text
+    assert [e["name"] for e in response.json()["entries"]] == ["b.json"]

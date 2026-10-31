@@ -163,10 +163,10 @@ async def tree(
     scope = live(request)
     try:
         folder = clean_path(prefix, allow_empty=True)
-        key_marker, version_marker = decode_cursor(cursor)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     if root == "catalog":
+        # The catalog pages by entry name; only B2 cursors carry encoded version markers.
         dsn = os.environ.get("INTAKE_CATALOG_DSN", "").strip()
         buckets = {r.bucket for r in configured_roots().values()}
         if not dsn or len(buckets) != 1:
@@ -179,6 +179,10 @@ async def tree(
         finally:
             con.close()
         return {"root": root, "prefix": folder, "entries": entries, "next_cursor": nxt}
+    try:
+        key_marker, version_marker = decode_cursor(cursor)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
     chosen = root_of(root)
     async with httpx.AsyncClient(timeout=60) as client:
         store = read_store(chosen, client)
