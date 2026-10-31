@@ -47,7 +47,7 @@ class ProcessSource(BaseModel):
 
 
 class ProcessCommand(BaseModel):
-    """Validate a processing request; omitted sources mean every registered source of the unit.
+    """Validate a processing request; sources are per-source format overrides, not the full list.
 
     Inputs: idempotency request key, LIVE mode, optional explicit sources. Outputs:
     validated command. Effects: none.
@@ -117,9 +117,11 @@ def infer_format(member: dict) -> str | None:
 def select_sources(unit: dict, requested: list[dict] | None) -> list[dict]:
     """Resolve the processing selection against a unit's canonical declaration.
 
-    Inputs: stored unit payload and optional explicit sources. Output: sources with
-    deterministic generation IDs. Effects: none. Raises HTTPException 409 for an unregistered
-    unit, 422 for a source outside the unit, or 422 listing sources whose format is unknown.
+    Inputs: stored unit payload and optional per-source overrides. Output: every received
+    source of the unit with its format and deterministic generation ID. Effects: none.
+    Overrides are merged onto the inferred formats; unlisted sources keep their inferred
+    format. Raises 409 for an unregistered unit, 422 for an override outside the unit or a
+    duplicate, or 422 {unresolved_sources, allowed_formats} while any format is still unknown.
     """
     declaration = unit.get("declaration")
     if not declaration:
@@ -128,42 +130,34 @@ def select_sources(unit: dict, requested: list[dict] | None) -> list[dict]:
     if not members:
         raise HTTPException(422, "Unit has no received sources to process")
     by_ref = {(m["source"]["occurrence_id"], m["source"]["version_id"]): m for m in members}
-    chosen: list[dict] = []
-    if requested is not None:
-        seen = set()
-        for item in requested:
-            key = (item["occurrence_id"], item["version_id"])
-            if key not in by_ref:
-                raise HTTPException(
-                    422, "Source is not a registered member of this unit: " + "/".join(key)
-                )
-            if key in seen:
-                raise HTTPException(422, "Duplicate source selection: " + "/".join(key))
-            seen.add(key)
-            chosen.append(dict(item))
-    else:
-        unresolved = []
-        for (occurrence, version), member in by_ref.items():
-            fmt = infer_format(member)
-            if fmt is None:
-                unresolved.append(
-                    {
-                        "occurrence_id": occurrence,
-                        "version_id": version,
-                        "name": PurePosixPath(member["native_path"]).name,
-                    }
-                )
-            else:
-                chosen.append({"occurrence_id": occurrence, "version_id": version, "format": fmt})
-        if unresolved:
+    overrides: dict[tuple[str, str], str] = {}
+    for item in requested or []:
+        key = (item["occurrence_id"], item["version_id"])
+        if key not in by_ref:
             raise HTTPException(
-                422,
-                {
-                    "message": "Extraction format cannot be inferred; choose one per source",
-                    "allowed_formats": list(AI_CHAT_FORMATS),
-                    "sources": unresolved,
-                },
+                422, "Source is not a registered member of this unit: " + "/".join(key)
             )
+        if key in overrides:
+            raise HTTPException(422, "Duplicate source selection: " + "/".join(key))
+        overrides[key] = item["format"]
+    chosen: list[dict] = []
+    unresolved = []
+    for (occurrence, version), member in by_ref.items():
+        fmt = overrides.get((occurrence, version)) or infer_format(member)
+        if fmt is None:
+            unresolved.append(
+                {
+                    "occurrence_id": occurrence,
+                    "version_id": version,
+                    "source_name": PurePosixPath(member["native_path"]).name,
+                }
+            )
+        else:
+            chosen.append({"occurrence_id": occurrence, "version_id": version, "format": fmt})
+    if unresolved:
+        raise HTTPException(
+            422, {"unresolved_sources": unresolved, "allowed_formats": list(AI_CHAT_FORMATS)}
+        )
     return [{**s, "generation_id": generation_id(unit["unit_id"], s)} for s in chosen]
 
 
@@ -207,8 +201,8 @@ async def start_processing(
 ) -> dict:
     """Start or join Go ProcessUnitWorkflow to extract and verify a unit's AI-chat context.
 
-    Inputs: trusted actor/matter, unit ID, request key, optional explicit sources (omitted means
-    all registered sources, with the format inferred or a 422 that lists what to choose).
+    Inputs: trusted actor/matter, unit ID, request key, optional per-source format overrides merged
+    onto the inferred formats of all registered sources (a 422 lists sources still unresolved).
     Output: workflow ID plus the sources with their deterministic generation IDs. Effects:
     one durable Temporal start (USE_EXISTING); no model extraction, admission or evidence step.
     Choose after registration; poll GET .../process/{workflow_id} for progress.

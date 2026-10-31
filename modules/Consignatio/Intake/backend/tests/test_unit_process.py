@@ -82,8 +82,28 @@ def test_unknown_format_lists_sources_and_allowed_formats():
     with pytest.raises(HTTPException) as caught:
         select_sources(unit(member("notes.json")), None)
     assert caught.value.status_code == 422
-    assert caught.value.detail["sources"][0]["occurrence_id"] == "o1"
+    assert caught.value.detail["unresolved_sources"][0] == {
+        "occurrence_id": "o1",
+        "version_id": "v1",
+        "source_name": "notes.json",
+    }
     assert "claude_ai_export_json" in caught.value.detail["allowed_formats"]
+
+
+def test_overrides_merge_onto_inferred_formats_and_resolve_unknown_ones():
+    row = unit(
+        member("a/conversations.json", platform="ChatGPT"),
+        member("b/notes.json", occurrence="o2", version="v2"),
+    )
+    with pytest.raises(HTTPException) as caught:
+        select_sources(row, None)
+    assert [s["occurrence_id"] for s in caught.value.detail["unresolved_sources"]] == ["o2"]
+    pick = {"occurrence_id": "o2", "version_id": "v2", "format": "claude_ai_export_json"}
+    merged = select_sources(row, [pick])
+    assert [(s["occurrence_id"], s["format"]) for s in merged] == [
+        ("o1", "chatgpt_json_array"),
+        ("o2", "claude_ai_export_json"),
+    ]
 
 
 def test_explicit_sources_must_belong_to_the_unit_and_may_override_the_format():
@@ -104,6 +124,16 @@ def test_unit_without_declaration_or_sources_is_refused():
     with pytest.raises(HTTPException) as caught:
         select_sources(unit({"member_id": "m", "native_path": "x", "source": None}), None)
     assert caught.value.status_code == 422
+
+
+def test_go_assigned_unit_id_matches_the_go_workflow_vectors():
+    """Vectors are pinned identically in engine/superindex/intake_unit_id_test.go."""
+    from casebible_index.investigation.unit_catalog import go_assigned_unit_id
+
+    assert go_assigned_unit_id("owner", "m1", "k") == "ee3a6b67-18c5-5d65-92a1-1eade3fa0110"
+    assert (
+        go_assigned_unit_id("o<w>&ner", "mé ", 'k"\\ ü') == "0b9ed1d5-003b-54d1-883c-e4c5424390ab"
+    )
 
 
 def test_workflow_id_depends_only_on_unit_and_request_key():
