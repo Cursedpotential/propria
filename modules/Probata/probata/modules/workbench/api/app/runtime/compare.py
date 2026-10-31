@@ -38,7 +38,7 @@ This is the core endpoint for comparing how different LLMs classify and analyze 
 - Returns detailed per-text per-provider results
 - Calculates agreement rates across providers
 
-**Providers**: ollama, nvidia, openrouter, anthropic, openai, google, groq, portkey
+**Providers**: labels that pick a default model; every call goes through the LiteLLM proxy
 
 **Example categories**: ["legal", "platform", "personal_history", "context"]
     """,

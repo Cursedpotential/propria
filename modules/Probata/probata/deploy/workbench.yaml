@@ -59,7 +59,7 @@
 # compose at deploy — set ALL envs (bulk API, {"data":[...]} shape) BEFORE the
 # first deploy; later env changes require a redeploy.
 # =============================================================================
-# Byline: Claude Code · Fable 5 · 2026-07-19 (MCP_SERVERS/CONTEXTFORGE_TOKEN added 2026-07-20, C1 rebuild; OPENCODE_*/COPILOT_PRESETS_PATH + copilot bind mount added 2026-07-21, C2.5; agno 2.8 MCP door migration (:8001->:8000 + token_env) + GRAPHITI_MCP_URL added 2026-07-23, Claude Code · Sonnet (agent), C4; Coolify path/watch-path true-up 2026-08-13, Codex · GPT-5; Graphiti host repoint + model-lab Portkey env + held neutral-chat config contract 2026-08-16, Codex · GPT-5)
+# Byline: Claude Code · Fable 5 · 2026-07-19 (MCP_SERVERS/CONTEXTFORGE_TOKEN added 2026-07-20, C1 rebuild; OPENCODE_*/COPILOT_PRESETS_PATH + copilot bind mount added 2026-07-21, C2.5; MCP door migration (:8001->:8000 + token_env) + GRAPHITI_MCP_URL added 2026-07-23, Claude Code · Sonnet (agent), C4; Coolify path/watch-path true-up 2026-08-13, Codex · GPT-5; Graphiti host repoint + model-lab Portkey env + held neutral-chat config contract 2026-08-16, Codex · GPT-5; Portkey env replaced by LITELLM_* 2026-10-31, Claude Code · Opus 5.5)
 
 services:
   workbench:
@@ -141,21 +141,11 @@ services:
       MCP_SERVERS: ${MCP_SERVERS:-[]}
       MCP_DIRECT_BYPASS_ALLOWED: ${MCP_DIRECT_BYPASS_ALLOWED:-false}
       CONTEXTFORGE_TOKEN: ${CONTEXTFORGE_TOKEN:-}
-      # --- LLM gateway (default model-lab route) ---
-      # Self-hosted Portkey accepts the selected upstream in
-      # x-portkey-provider and the corresponding upstream credential as the
-      # bearer token. The Workbench never exposes either value to the browser.
-      # A future Portkey control-plane key can omit PORTKEY_PROVIDER and use
-      # the same variables for the integrated cloud Model Catalog instead.
-      PORTKEY_BASE_URL: ${PORTKEY_BASE_URL:-http://100.72.169.40:8787/v1}
-      PORTKEY_PROVIDER: ${PORTKEY_PROVIDER:-}
-      PORTKEY_API_KEY: ${PORTKEY_API_KEY:-}
-      PORTKEY_MODEL_ID: ${PORTKEY_MODEL_ID:-gpt-4o}
-      # Required by POST /v1/chat. The saved config owns fallback/load-balance
-      # policy; empty fails closed. Provision only during the separately
-      # approved Workbench activation.
-      PORTKEY_CONFIG: ${PORTKEY_CONFIG:-}
-      PORTKEY_ENVIRONMENT: ${PORTKEY_ENVIRONMENT:-production}
+      # --- Model calls: the LiteLLM proxy (OpenAI-compatible), the one route for every model feature ---
+      # Classification, sentiment, comparison, the model catalog and POST /v1/chat all call it. The optional
+      # key file is mounted read-only and re-read on every call. The browser never sees either value.
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-}
+      LITELLM_API_KEY_FILE: ${LITELLM_API_KEY_FILE:-}
       # --- Ops Copilot (C2.5) — headless OpenCode server, exec-gateway app ---
       OPENCODE_URL: ${OPENCODE_URL:-http://100.72.169.40:4096}
       OPENCODE_USERNAME: ${OPENCODE_USERNAME:-opencode}

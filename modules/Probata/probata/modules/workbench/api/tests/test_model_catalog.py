@@ -2,6 +2,7 @@
 
 Byline: Codex · GPT-5 · 2026-08-16
 Byline: Codex · GPT-5.6 · 2026-08-29 (trusted-proxy authentication contract)
+Byline: Claude Code · Opus 5.5 · 2026-10-31 (one LiteLLM /models list replaces the per-provider catalogs)
 """
 
 from __future__ import annotations
@@ -11,26 +12,30 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 from app.runtime import auth
-from app.service import model_catalog
+from app.service import litellm_client, model_catalog
 from app.service.model_catalog import ModelCatalogService
 from app.types.classification import ProviderInfo, ProviderName, ProvidersListResponse
 from fastapi.testclient import TestClient
 from main import app
 
 
-def test_catalog_fetches_every_provider_and_honors_refresh(monkeypatch) -> None:
-    calls: list[ProviderName] = []
-
-    async def fetch_models(_client: httpx.AsyncClient, provider: ProviderName) -> list[str]:
-        calls.append(provider)
-        return [f"{provider.value}/model-b", f"{provider.value}/model-a"]
-
+def _proxy(monkeypatch, handler) -> None:
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(litellm_client.settings, "litellm_base_url", "http://litellm.test/v1")
+    monkeypatch.setattr(litellm_client.settings, "litellm_api_key_file", "")
     monkeypatch.setattr(
-        model_catalog,
-        "list_available_providers",
-        lambda: dict.fromkeys(ProviderName, True),
+        litellm_client.httpx, "AsyncClient", lambda *a, **k: real_client(transport=httpx.MockTransport(handler))
     )
-    monkeypatch.setattr(model_catalog, "_fetch_provider_models", fetch_models)
+
+
+def test_catalog_lists_the_proxy_models_once_and_honors_refresh(monkeypatch) -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(200, json={"object": "list", "data": [{"id": "model-b"}, {"id": "model-a"}, {"id": "model-a"}]})
+
+    _proxy(monkeypatch, handler)
     service = ModelCatalogService(ttl=timedelta(minutes=5))
 
     first = asyncio.run(service.list())
@@ -38,88 +43,29 @@ def test_catalog_fetches_every_provider_and_honors_refresh(monkeypatch) -> None:
     refreshed = asyncio.run(service.list(refresh=True))
 
     assert len(first.providers) == len(ProviderName)
-    assert first.cache_hit is False
-    assert cached.cache_hit is True
-    assert refreshed.cache_hit is False
-    assert len(calls) == len(ProviderName) * 2
-    assert first.providers[0].models == ["ollama/model-a", "ollama/model-b"]
+    assert first.cache_hit is False and cached.cache_hit is True and refreshed.cache_hit is False
+    assert calls == ["http://litellm.test/v1/models"] * 2
+    assert first.providers[0].models == ["model-a", "model-b"]
+    assert first.providers[0].source == "live"
 
 
-def test_catalog_reports_one_provider_failure_without_hiding_others(monkeypatch) -> None:
-    async def fetch_models(_client: httpx.AsyncClient, provider: ProviderName) -> list[str]:
-        if provider == ProviderName.NVIDIA:
-            raise RuntimeError("catalog offline")
-        return [f"{provider.value}/model"]
-
-    monkeypatch.setattr(
-        model_catalog,
-        "list_available_providers",
-        lambda: dict.fromkeys(ProviderName, True),
-    )
-    monkeypatch.setattr(model_catalog, "_fetch_provider_models", fetch_models)
+def test_catalog_reports_a_proxy_failure_with_its_real_text(monkeypatch) -> None:
+    _proxy(monkeypatch, lambda request: httpx.Response(401, text="invalid api key"))
 
     response = asyncio.run(ModelCatalogService().list(refresh=True))
-    by_provider = {item.provider: item for item in response.providers}
 
-    assert by_provider[ProviderName.NVIDIA].models == []
-    assert by_provider[ProviderName.NVIDIA].source == "error"
-    assert "catalog offline" in (by_provider[ProviderName.NVIDIA].error or "")
-    assert by_provider[ProviderName.PORTKEY].models == ["portkey/model"]
+    assert {item.source for item in response.providers} == {"error"}
+    assert all("401" in (item.error or "") and "invalid api key" in (item.error or "") for item in response.providers)
+    assert all(item.models == [] for item in response.providers)
 
 
-def test_portkey_catalog_reads_all_pages(monkeypatch) -> None:
-    offsets: list[int] = []
+def test_catalog_says_which_setting_is_missing(monkeypatch) -> None:
+    monkeypatch.setattr(litellm_client.settings, "litellm_base_url", "")
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        offset = int(request.url.params["offset"])
-        offsets.append(offset)
-        count = 100 if offset == 0 else 2
-        data = [{"id": f"@provider/model-{offset + index}"} for index in range(count)]
-        return httpx.Response(
-            200,
-            request=request,
-            json={"object": "list", "total": 102, "data": data},
-        )
+    response = asyncio.run(ModelCatalogService().list(refresh=True))
 
-    monkeypatch.setenv("PORTKEY_API_KEY", "test-key")
-    monkeypatch.setenv("PORTKEY_BASE_URL", "https://portkey.test/v1")
-    monkeypatch.delenv("PORTKEY_PROVIDER", raising=False)
-
-    async def fetch() -> list[str]:
-        transport = httpx.MockTransport(handler)
-        async with httpx.AsyncClient(transport=transport) as client:
-            return await model_catalog._portkey_models(client)
-
-    models = asyncio.run(fetch())
-
-    assert offsets == [0, 100]
-    assert len(models) == 102
-    assert "@provider/model-101" in models
-
-
-def test_self_hosted_portkey_catalog_routes_to_configured_provider(monkeypatch) -> None:
-    observed: dict[str, str] = {}
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        observed["authorization"] = request.headers["authorization"]
-        observed["provider"] = request.headers["x-portkey-provider"]
-        observed["url"] = str(request.url)
-        return httpx.Response(200, request=request, json={"data": [{"id": "gpt-owner"}]})
-
-    monkeypatch.setenv("PORTKEY_API_KEY", "provider-key")
-    monkeypatch.setenv("PORTKEY_BASE_URL", "http://portkey.internal:8787/v1")
-    monkeypatch.setenv("PORTKEY_PROVIDER", "openai")
-
-    async def fetch() -> list[str]:
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await model_catalog._portkey_models(client)
-
-    assert asyncio.run(fetch()) == ["gpt-owner"]
-    assert observed == {
-        "authorization": "Bearer provider-key",
-        "provider": "openai",
-        "url": "http://portkey.internal:8787/v1/models",
-    }
+    assert {item.source for item in response.providers} == {"unconfigured"}
+    assert all(not item.available and "LITELLM_BASE_URL" in (item.error or "") for item in response.providers)
 
 
 def test_both_catalog_routes_share_the_api_contract(monkeypatch) -> None:
@@ -127,9 +73,9 @@ def test_both_catalog_routes_share_the_api_contract(monkeypatch) -> None:
     response = ProvidersListResponse(
         providers=[
             ProviderInfo(
-                provider=ProviderName.PORTKEY,
-                models=["@owner/gateway-model"],
-                default_model="@owner/gateway-model",
+                provider=ProviderName.OPENAI,
+                models=["gateway-model"],
+                default_model="gateway-model",
                 available=True,
                 source="live",
             )
@@ -155,7 +101,7 @@ def test_both_catalog_routes_share_the_api_contract(monkeypatch) -> None:
 
     assert classification.status_code == 200
     assert comparison.status_code == 200
-    assert classification.json()["providers"][0]["provider"] == "portkey"
-    assert classification.json()["providers"][0]["models"] == ["@owner/gateway-model"]
+    assert classification.json()["providers"][0]["provider"] == "openai"
+    assert classification.json()["providers"][0]["models"] == ["gateway-model"]
     assert comparison.json()["providers"] == classification.json()["providers"]
     assert observed_refresh == [True, False]

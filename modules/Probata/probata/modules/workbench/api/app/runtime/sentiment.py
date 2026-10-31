@@ -30,7 +30,7 @@ Analyze the sentiment of a single text.
 Returns sentiment label (positive/negative/neutral/mixed), score (-1 to 1),
 emotion breakdown, reasoning, and raw response.
 
-**Providers**: ollama, nvidia, openrouter, anthropic, openai, google, groq, portkey
+**Providers**: labels that pick a default model; every call goes through the LiteLLM proxy
     """,
     response_description="Sentiment analysis result with label, score, and emotions",
 )

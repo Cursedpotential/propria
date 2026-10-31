@@ -5,13 +5,12 @@ from __future__ import annotations
 import asyncio
 import time
 
-from app.service.model_providers import build_provider, run_classification
+from app.service.model_providers import require_model, run_classification
 from app.types.classification import (
     BatchClassificationRequest,
     BatchClassificationResponse,
     ClassificationRequest,
     ClassificationResponse,
-    ProviderName,
 )
 
 
@@ -20,11 +19,11 @@ class ClassificationService:
 
     async def classify(self, request: ClassificationRequest) -> ClassificationResponse:
         """Classify a single text."""
-        provider = build_provider(request.provider, request.model_id)
+        model = require_model(request.provider, request.model_id)
 
         start = time.perf_counter()
         category, confidence, reasoning, raw = await run_classification(
-            provider=provider,
+            model=model,
             text=request.text,
             categories=request.categories,
             system_prompt=request.system_prompt,
@@ -39,13 +38,13 @@ class ClassificationService:
             reasoning=reasoning,
             raw_response=raw,
             provider=request.provider,
-            model_id=_model_id(request.provider, request.model_id),
+            model_id=model,
             latency_ms=latency_ms,
         )
 
     async def classify_batch(self, request: BatchClassificationRequest) -> BatchClassificationResponse:
         """Classify multiple texts in parallel."""
-        provider = build_provider(request.provider, request.model_id)
+        model = require_model(request.provider, request.model_id)
 
         start = time.perf_counter()
 
@@ -55,7 +54,7 @@ class ClassificationService:
         async def classify_one(text: str) -> ClassificationResponse:
             async with semaphore:
                 category, confidence, reasoning, raw = await run_classification(
-                    provider=provider,
+                    model=model,
                     text=text,
                     categories=request.categories,
                     system_prompt=request.system_prompt,
@@ -68,7 +67,7 @@ class ClassificationService:
                     reasoning=reasoning,
                     raw_response=raw,
                     provider=request.provider,
-                    model_id=_model_id(request.provider, request.model_id),
+                    model_id=model,
                     latency_ms=0,  # Will be set per-item if needed
                 )
 
@@ -79,17 +78,8 @@ class ClassificationService:
             results=results,
             total_latency_ms=total_latency_ms,
             provider=request.provider,
-            model_id=_model_id(request.provider, request.model_id),
+            model_id=model,
         )
-
-
-def _model_id(provider: ProviderName, model_id: str | None) -> str:
-    """Get resolved model ID."""
-    if model_id:
-        return model_id
-    from app.service.model_providers import _model_id as _resolve_model_id
-
-    return _resolve_model_id(provider, model_id)
 
 
 # Singleton instance

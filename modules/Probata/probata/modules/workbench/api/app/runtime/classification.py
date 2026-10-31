@@ -30,7 +30,7 @@ Classify a single text into one of the provided categories.
 
 Returns the category, confidence score, reasoning, and raw model response.
 
-**Providers**: ollama, nvidia, openrouter, anthropic, openai, google, groq, portkey
+**Providers**: labels that pick a default model; every call goes through the LiteLLM proxy
 
 **Example categories**: ["legal", "platform", "personal_history", "context"]
     """,

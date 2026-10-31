@@ -1,5 +1,5 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-23 (C4: knowledge router — Knowledge browser + Graphiti pane)
-# Byline: Codex · GPT-5 · 2026-08-16 (neutral Portkey streaming chat)
+# Byline: Codex · GPT-5 · 2026-08-16 (neutral streaming chat; LiteLLM route 2026-10-31)
 # Byline: Codex · GPT-5 · 2026-08-27 (durable run-event SSE proxy)
 # Byline: Claude Code · Opus 5.5 · 2026-09-26 (repair workflow builder routes, /api/proffer/repair/*)
 # Byline: Claude Code · Opus 5.5 · 2026-09-27 (DF-23 restored the byline above; DF-24 Graphiti removed, DD-06 docstring)
@@ -84,12 +84,11 @@ Staging + promote surface over the existing platform ingestion API.
 This API includes a comprehensive test system for running conversation chunks and AI chat chunks through classification and sentiment analysis via LLM.
 
 ### Features
-- **Multi-provider support**: Ollama, NVIDIA NIM, Portkey, OpenRouter, Anthropic, OpenAI, Google, Groq
+- **One model route**: every model call goes through the LiteLLM proxy (`LITELLM_BASE_URL`)
 - **Classification**: Categorize texts into custom categories with confidence scores
 - **Sentiment Analysis**: Detect sentiment (positive/negative/neutral/mixed) with emotion breakdown
 - **Comparison**: Run same texts across multiple providers simultaneously
 - **Export**: JSON/CSV export of results
-- **Portkey Integration**: Unified gateway with tracing, fallbacks, cost tracking
 
 ### Authentication
 Traefik + Authentik ingress only. Socket peer must be inside explicitly
@@ -117,7 +116,7 @@ Workbench are not accepted. Only `/health` is public.
         {"name": "tools", "description": "MCP tool proxy"},
         {"name": "repairs", "description": "Automated repair agents"},
         {"name": "copilot", "description": "Copilot chat interface"},
-        {"name": "chat", "description": "Framework-neutral Portkey streaming chat"},
+        {"name": "chat", "description": "Streaming chat through the LiteLLM proxy"},
         {"name": "metrics", "description": "API metrics"},
         {"name": "classification", "description": "Text classification (single/batch)"},
         {"name": "sentiment", "description": "Sentiment analysis (single/batch)"},
