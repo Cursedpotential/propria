@@ -1,4 +1,4 @@
-"""Tests for server/analysis/chonkie_chunkers.py (Chonkie → Agno ChunkingStrategy wrappers).
+"""Tests for server/analysis/chonkie_chunkers.py (Chonkie → ChunkingStrategy wrappers).
 
 Byline: Claude Code · Opus 4.8 · 2026-08-10. Pins the D-046 contract:
 CPU chunkers run torch-free in-process; heavy chunkers RAISE (never a silent local fallback).
@@ -8,7 +8,6 @@ Byline: Codex · GPT-5 · 2026-08-16 (production dependency and versioned-ID act
 from __future__ import annotations
 
 import pytest
-from agno.knowledge.document.base import Document
 
 # chonkie is a torch-free authoring dep not yet in the prod lockfile (D-046; the wrappers
 # lazy-import it). Skip the whole module where chonkie isn't installed so CI stays green until
@@ -16,6 +15,7 @@ from agno.knowledge.document.base import Document
 pytest.importorskip("chonkie")
 
 from server.analysis import chonkie_chunkers as cc
+from server.analysis.chonkie_chunkers import Document
 
 _TRANSCRIPT = (
     "[2024-01-12 10:00 AM] Matt: We should use SBV as the universal parser for everything.\n"
@@ -28,7 +28,7 @@ def _doc() -> Document:
     return Document(content=_TRANSCRIPT, name="conv-test", meta_data={"lane": "context", "source": "unit"})
 
 
-def test_recursive_returns_agno_documents_with_provenance():
+def test_recursive_returns_documents_with_provenance():
     out = cc.cpu_chunker("recursive", 128).chunk(_doc())
     assert len(out) > 1
     assert all(isinstance(d, Document) for d in out)

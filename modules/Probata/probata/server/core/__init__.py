@@ -1,29 +1,20 @@
-"""Lazy compatibility exports for core runtime construction.
+"""Core runtime helpers: database URL, audit ledger, retrieval composition and the LiteLLM client.
 
-Importing :mod:`server.core` must not eagerly load Agno's session, Knowledge,
-provider, or vector stack.  The production Platform API imports neutral core
-submodules during route registration, so eager package exports would silently
-restore AgentOS-era startup coupling even when no Agno capability is used.
-
-Byline: Codex · GPT-5.6-Sol · 2026-08-29
+Byline: Claude Code · Opus 5.5 · 2026-10-31 (Agno session exports removed)
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-__all__ = ["create_knowledge", "db_url", "ensure_duckdb_r2_secret", "get_agno_db", "get_postgres_db"]
+__all__ = ["db_url"]
 
 
 def __getattr__(name: str) -> Any:
-    """Resolve legacy exports only when a caller explicitly requests one."""
+    """Resolve ``db_url`` lazily so importing the package never touches the database settings."""
 
     if name == "db_url":
         from server.core.url import db_url
 
         return db_url
-    if name in {"create_knowledge", "ensure_duckdb_r2_secret", "get_agno_db", "get_postgres_db"}:
-        from server.core import session
-
-        return getattr(session, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

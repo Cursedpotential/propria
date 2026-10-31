@@ -60,26 +60,13 @@ def test_agentos_runtime_settings_are_absent_without_inventing_replacement_secre
     assert "PLATFORM_API_BEARER" not in environment
 
 
-def test_platform_api_bearer_is_a_read_only_runtime_file_not_an_environment_secret() -> None:
+def test_no_internal_service_token_or_bearer_is_mounted() -> None:
     service = _manifest()["services"]["platform-api"]
-    bearer_mounts = [
-        volume
-        for volume in service["volumes"]
-        if isinstance(volume, dict) and volume.get("target") == "/run/secrets/platform-api-bearer"
-    ]
-
-    assert bearer_mounts == [
-        {
-            "type": "bind",
-            "source": "/data/probata/secrets/platform/api-bearer",
-            "target": "/run/secrets/platform-api-bearer",
-            "read_only": True,
-            "bind": {"create_host_path": False},
-        }
-    ]
+    targets = {volume.get("target") for volume in service["volumes"] if isinstance(volume, dict)}
+    assert not {t for t in targets if t and t.startswith("/run/secrets/")}
 
 
-def test_fastmcp_is_not_a_platform_api_dependency_but_agno_atomic_adapter_remains() -> None:
+def test_fastmcp_and_agno_are_not_platform_api_dependencies_and_duckdb_is_pinned_to_2() -> None:
     project = _project()
     direct_dependencies = project["dependencies"]
     dockerfile = DOCKERFILE.read_text(encoding="utf-8").lower()
@@ -89,5 +76,7 @@ def test_fastmcp_is_not_a_platform_api_dependency_but_agno_atomic_adapter_remain
     assert not any(dependency.lower().startswith("fastmcp") for dependency in direct_dependencies)
     assert "uv pip install --system fastmcp" not in dockerfile
     assert not any(line.startswith("fastmcp") for line in requirements)
-    assert "agno" in {dependency.lower() for dependency in direct_dependencies}
-    assert not any(dependency.lower().startswith("agno[") for dependency in direct_dependencies)
+    assert not any(dependency.lower().startswith("agno") for dependency in direct_dependencies)
+    assert not any(line.startswith("agno") for line in requirements)
+    assert "duckdb==2.0.0" in {dependency.lower() for dependency in direct_dependencies}
+    assert "from python:3.12-slim" in dockerfile

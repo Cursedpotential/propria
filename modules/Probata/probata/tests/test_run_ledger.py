@@ -22,8 +22,6 @@ exercised without the spine underneath it.
 
 from __future__ import annotations
 
-import asyncio
-import inspect
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,7 +29,6 @@ from types import SimpleNamespace
 import pytest
 from agno.workflow.types import StepOutput
 
-import server.evidence.workflows as workflows_mod
 from server.evidence import run_ledger
 
 # --- sql/0005_workflow_run_ledger.sql -----------------------------------------
@@ -325,249 +322,52 @@ def test_list_runs_groups_stages_per_run(monkeypatch):
 # --- workflows.py: stage-name/seq contract ------------------------------------
 
 
-@pytest.mark.parametrize(
-    "workflow_key,builder",
-    [
-        ("chat-transcript", workflows_mod.build_chat_transcript_workflow),
-        ("sms-xml", workflows_mod.build_sms_xml_workflow),
-    ],
-)
-def test_workflow_stage_names_match_actual_step_order(workflow_key, builder):
-    wf, _ctx = builder("does-not-need-to-exist.txt")
-    assert [s.name for s in wf.steps] == workflows_mod.WORKFLOW_STAGE_NAMES[workflow_key]
 
 
 # --- workflows.py: _wrap_step_for_ledger / _ledger_stage_output / _terminal_status
 
 
-def test_wrap_step_for_ledger_success_calls_start_then_finish(monkeypatch):
-    calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda run_id, seq: calls.append(("start", run_id, seq)))
-    monkeypatch.setattr(
-        run_ledger,
-        "stage_finish",
-        lambda run_id, seq, status, content=None, output=None: calls.append(("finish", run_id, seq, status, content)),
-    )
-
-    def original(step_input):
-        return StepOutput(content="custody: ok", success=True)
-
-    step = SimpleNamespace(name="custody", executor=original, active_executor=original)
-    workflows_mod._wrap_step_for_ledger(step, 1, "run-1", {"artifact": None})
-
-    assert inspect.iscoroutinefunction(step.executor)
-    result = asyncio.run(step.executor("step-input"))
-
-    assert result.content == "custody: ok"
-    assert calls[0] == ("start", "run-1", 1)
-    assert calls[1] == ("finish", "run-1", 1, "success", "custody: ok")
 
 
-def test_wrap_step_for_ledger_failure_status_maps_from_success_flag(monkeypatch):
-    calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: None)
-    monkeypatch.setattr(
-        run_ledger,
-        "stage_finish",
-        lambda run_id, seq, status, content=None, output=None: calls.append(status),
-    )
-
-    def original(step_input):
-        return StepOutput(content="parse: no candidates", success=False, stop=True)
-
-    step = SimpleNamespace(name="parse", executor=original, active_executor=original)
-    workflows_mod._wrap_step_for_ledger(step, 2, "run-1", {})
-
-    asyncio.run(step.executor("x"))
-    assert calls == ["failed"]
 
 
-def test_wrap_step_for_ledger_exception_is_recorded_and_reraised(monkeypatch):
-    calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: calls.append("start"))
-    monkeypatch.setattr(
-        run_ledger,
-        "stage_finish",
-        lambda run_id, seq, status, content=None, output=None: calls.append((status, content)),
-    )
-
-    def failing(step_input):
-        raise ValueError("boom")
-
-    step = SimpleNamespace(name="custody", executor=failing, active_executor=failing)
-    workflows_mod._wrap_step_for_ledger(step, 1, "run-1", {})
-
-    with pytest.raises(ValueError, match="boom"):
-        asyncio.run(step.executor("x"))
-
-    assert calls == ["start", ("failed", "boom")]
 
 
-def test_wrap_step_for_ledger_preserves_async_executor(monkeypatch):
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "stage_finish", lambda *a, **k: None)
-
-    async def original(step_input):
-        return StepOutput(content="knowledge: 1 doc", success=True)
-
-    step = SimpleNamespace(name="knowledge", executor=original, active_executor=original)
-    workflows_mod._wrap_step_for_ledger(step, 4, "run-1", {"domain": "platform_design"})
-
-    result = asyncio.run(step.executor("x"))
-    assert result.content == "knowledge: 1 doc"
 
 
-def test_ledger_stage_output_custody_none_when_no_artifact():
-    assert workflows_mod._ledger_stage_output("custody", {}) is None
 
 
-def test_ledger_stage_output_parse_trims_samples_and_flags_schema():
-    ctx = {
-        "raw_records": [{"content": "x" * 600}] * 4,
-        "parser_id": "messages.sms-xml",
-        "attempts": [{"tool": "messages.sms-xml", "ok": True}],
-        "parse_stats": {"n": 4},
-    }
-    out = workflows_mod._ledger_stage_output("parse", ctx)
-    assert out["schema_recognized"] is True
-    assert out["record_count"] == 4
-    assert len(out["sample_records"]) == 3  # only first 3
-    assert all(len(s) <= 500 for s in out["sample_records"])
 
 
-def test_ledger_stage_output_store_and_knowledge():
-    # C2.6 requirement 2: "attempts" is now always present (default []) on
-    # both store and knowledge stage output — the retry/backoff audit trail.
-    assert workflows_mod._ledger_stage_output("store", {"stored": 5}) == {
-        "rows_stored": 5,
-        "table": "working.normalized_record",
-        "attempts": [],
-    }
-    assert workflows_mod._ledger_stage_output(
-        "knowledge", {"knowledge_docs": 2, "domain": "platform_design", "knowledge_skipped": False}
-    ) == {"docs_ingested": 2, "domain": "platform_design", "skipped": False, "attempts": []}
-    assert workflows_mod._ledger_stage_output(
-        "store", {"stored": 3, "store_attempts": [{"n": 1, "error": "timeout", "waited_s": 0}]}
-    )["attempts"] == [{"n": 1, "error": "timeout", "waited_s": 0}]
-    assert workflows_mod._ledger_stage_output(
-        "knowledge", {"knowledge_docs": 1, "knowledge_attempts": [{"n": 1, "error": None, "waited_s": 0}]}
-    )["attempts"] == [{"n": 1, "error": None, "waited_s": 0}]
 
 
-class _FakeRunResult:
-    """Duck-types agno's WorkflowRunOutput just enough for _terminal_status:
-    a `.status` (str or enum-like — agno's RunStatus doesn't override
-    __str__, so a real member stringifies to 'RunStatus.completed') and
-    `.step_results` (each with `.success`)."""
-
-    def __init__(self, status, step_results=None):
-        self.status = status
-        self.step_results = step_results or []
 
 
-class _FakeStepResult:
-    def __init__(self, success=True):
-        self.success = success
 
 
-def test_terminal_status_paused_beats_everything():
-    ctx = {"paused_decision": {"reason": "x"}}
-    assert workflows_mod._terminal_status(ctx, _FakeRunResult("completed")) == "paused"
 
 
-def test_terminal_status_none_result_is_failed():
-    assert workflows_mod._terminal_status({}, None) == "failed"
 
 
-def test_terminal_status_strips_enum_repr_before_mapping():
-    # agno's RunStatus doesn't override __str__: str(status) == 'RunStatus.completed'
-    assert workflows_mod._terminal_status({}, _FakeRunResult("RunStatus.completed")) == "completed"
 
 
-def test_terminal_status_error_and_cancelled_map_to_failed():
-    assert workflows_mod._terminal_status({}, _FakeRunResult("error")) == "failed"
-    assert workflows_mod._terminal_status({}, _FakeRunResult("cancelled")) == "failed"
 
 
-def test_terminal_status_pending_and_running_map_to_running():
-    assert workflows_mod._terminal_status({}, _FakeRunResult("pending")) == "running"
-    assert workflows_mod._terminal_status({}, _FakeRunResult("running")) == "running"
 
 
-def test_terminal_status_unknown_status_defaults_to_failed():
-    assert workflows_mod._terminal_status({}, _FakeRunResult("something-unexpected")) == "failed"
 
 
-def test_terminal_status_completed_but_a_step_failed_is_still_failed():
-    # agno marks the whole run 'completed' even when a step returned
-    # success=False/stop=True (our parse-step's "no parser accepted this
-    # file" path) — a clean agno status must not paper over a failed step.
-    result = _FakeRunResult("completed", step_results=[_FakeStepResult(True), _FakeStepResult(False)])
-    assert workflows_mod._terminal_status({}, result) == "failed"
 
 
 # --- runners: run_id=None is a strict no-op; run_id=<id> wraps + finishes ----
 
 
-class _FakeWorkflowResult:
-    def __init__(self, status="COMPLETED"):
-        self.status = status
-        self.step_results: list = []
 
 
-class _FakeWorkflow:
-    """Stands in for agno.workflow.Workflow: keeps the Step list (so wrapping
-    logic can be exercised/asserted) but never actually invokes a step
-    executor, so none of custody/parse/store/knowledge ever touches a real
-    DB or the tool registry, and agno's own telemetry never fires."""
-
-    def __init__(self, name=None, description=None, steps=None):
-        self.name = name
-        self.description = description
-        self.steps = steps or []
-
-    async def arun(self, input):  # noqa: A002 - matches agno's kwarg name
-        return _FakeWorkflowResult()
 
 
-def test_run_chat_transcript_run_id_none_never_touches_ledger(monkeypatch, tmp_path):
-    def _boom(*_a, **_k):
-        raise AssertionError("ledger must not be touched when run_id is None")
-
-    monkeypatch.setattr(run_ledger, "stage_start", _boom)
-    monkeypatch.setattr(run_ledger, "stage_finish", _boom)
-    monkeypatch.setattr(run_ledger, "finish_run", _boom)
-    monkeypatch.setattr(workflows_mod, "Workflow", _FakeWorkflow)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-
-    f = tmp_path / "transcript.txt"
-    f.write_text("hello")
-
-    summary = asyncio.run(workflows_mod.run_chat_transcript(str(f), knowledge=None))
-
-    assert summary["workflow"] == "chat-transcript"
-    assert summary["status"] == "COMPLETED"
 
 
-def test_run_sms_xml_run_id_set_wraps_steps_and_calls_finish_run(monkeypatch, tmp_path):
-    finish_calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "stage_finish", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "finish_run", lambda *a, **k: finish_calls.append((a, k)))
-    monkeypatch.setattr(workflows_mod, "Workflow", _FakeWorkflow)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-
-    f = tmp_path / "sms.xml"
-    f.write_text("<smses></smses>")
-
-    summary = asyncio.run(workflows_mod.run_sms_xml(str(f), knowledge=None, run_id="run-xyz"))
-
-    assert summary["workflow"] == "sms-xml"
-    assert finish_calls, "finish_run should be called from the runner's `finally` when run_id is set"
-    args, kwargs = finish_calls[0]
-    assert args[0] == "run-xyz"
-    assert args[1] == "completed"  # no paused_decision, status has no 'FAIL' substring
-    assert kwargs["summary"]["workflow"] == "sms-xml"
 
 
 # --- run_routes.py: importability ---------------------------------------------
@@ -844,83 +644,19 @@ def test_list_runs_defaults_missing_c2_columns_gracefully(monkeypatch):
 # --- workflows.py: ArtifactRef custody_tier default + custody_step threading --
 
 
-def test_ledger_stage_output_custody_includes_custody_tier():
-    from server.evidence.custody import ArtifactRef
-
-    artifact = ArtifactRef(
-        artifact_id="1",
-        sha256="abc123",
-        source_ref="/tmp/x.txt",
-        blob_key="ab/abc123/x.txt",
-        size_bytes=10,
-        duplicate=False,
-        ingested_at="2026-07-20T00:00:00Z",
-        custody_tier="light",
-    )
-    out = workflows_mod._ledger_stage_output("custody", {"artifact": artifact})
-    assert out["custody_tier"] == "light"
 
 
-@pytest.mark.parametrize(
-    "builder,workflow_name",
-    [
-        (workflows_mod.build_chat_transcript_workflow, "chat-transcript"),
-        (workflows_mod.build_sms_xml_workflow, "sms-xml"),
-    ],
-)
-def test_build_workflow_defaults_custody_tier_full(builder, workflow_name):
-    _wf, ctx = builder("does-not-need-to-exist.txt")
-    assert ctx["custody_tier"] == "full"
 
 
-@pytest.mark.parametrize(
-    "builder",
-    [workflows_mod.build_chat_transcript_workflow, workflows_mod.build_sms_xml_workflow],
-)
-def test_build_workflow_threads_custody_tier_override(builder):
-    _wf, ctx = builder("does-not-need-to-exist.txt", custody_tier="light")
-    assert ctx["custody_tier"] == "light"
 
 
-def test_custody_step_passes_tier_to_ingest_artifact(monkeypatch, tmp_path):
-    calls = []
-
-    def fake_ingest_artifact(path, meta, *, tier="full"):
-        calls.append(tier)
-        return SimpleNamespace(
-            sha256="deadbeef",
-            duplicate=False,
-            blob_key="de/deadbeef/f.txt",
-            artifact_id="1",
-            custody_tier=tier,
-        )
-
-    monkeypatch.setattr(workflows_mod, "ingest_artifact", fake_ingest_artifact)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-
-    f = tmp_path / "f.txt"
-    f.write_text("hi")
-    wf, ctx = workflows_mod.build_chat_transcript_workflow(str(f), custody_tier="light")
-    custody_step = wf.steps[0].executor
-    custody_step(step_input=None)
-
-    assert calls == ["light"]
-    assert ctx["artifact"].custody_tier == "light"
 
 
 # --- workflows.py: _terminal_status honors gate_aborted -----------------------
 
 
-def test_terminal_status_gate_aborted_beats_a_clean_completed_result():
-    ctx = {"gate_aborted": {"stage": "parse", "message": "aborted by operator at gate after parse"}}
-    assert workflows_mod._terminal_status(ctx, _FakeRunResult("completed")) == "failed"
 
 
-def test_terminal_status_gate_aborted_beats_paused_decision():
-    # Shouldn't co-occur in practice, but gate_aborted must win if it did —
-    # an operator abort is more specific/definitive than a parse-stage pause.
-    ctx = {"gate_aborted": {"stage": "parse", "message": "x"}, "paused_decision": {"reason": "y"}}
-    assert workflows_mod._terminal_status(ctx, _FakeRunResult("completed")) == "failed"
 
 
 # --- workflows.py: _wrap_step_for_run_control ---------------------------------
@@ -933,211 +669,27 @@ def _make_success_step(name="parse", content="ok"):
     return SimpleNamespace(name=name, executor=original, active_executor=original)
 
 
-def test_run_control_auto_mode_passthrough_when_no_abort(monkeypatch):
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: None)
-    step = _make_success_step()
-    ctx = {}
-
-    workflows_mod._wrap_step_for_run_control(step, 2, 4, "run-1", ctx, "auto")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.content == "ok"
-    assert "gate_aborted" not in ctx
 
 
-def test_run_control_auto_mode_honors_abort_at_boundary(monkeypatch):
-    skip_calls = []
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: "abort")
-    monkeypatch.setattr(
-        run_ledger,
-        "skip_remaining_stages",
-        lambda run_id, seq, **kwargs: skip_calls.append((run_id, seq, kwargs.get("reason_code"))),
-    )
-    step = _make_success_step(name="parse")
-    ctx = {}
-
-    workflows_mod._wrap_step_for_run_control(step, 2, 4, "run-1", ctx, "auto")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.success is False
-    assert result.stop is True
-    assert ctx["gate_aborted"]["stage"] == "parse"
-    assert skip_calls == [("run-1", 2, "operator_abort")]
 
 
-def test_run_control_failed_stage_bypasses_gate_entirely(monkeypatch):
-    """A stage that already failed on its own must never be gated (no pause,
-    no abort check) — nothing to approve into."""
-
-    def _boom(*_a, **_k):
-        raise AssertionError("must not touch the gate when the stage already failed")
-
-    monkeypatch.setattr(run_ledger, "read_gate", _boom)
-    monkeypatch.setattr(run_ledger, "set_gate", _boom)
-
-    async def failing_original(step_input, **kwargs):
-        return StepOutput(content="parse: no candidates", success=False, stop=True)
-
-    step = SimpleNamespace(name="parse", executor=failing_original, active_executor=failing_original)
-    workflows_mod._wrap_step_for_run_control(step, 1, 4, "run-1", {}, "supervised")
-
-    result = asyncio.run(step.executor("x"))
-    assert result.success is False
 
 
-def test_run_control_supervised_last_stage_never_pauses(monkeypatch):
-    def _boom(*_a, **_k):
-        raise AssertionError("the last stage must never open a pause gate")
-
-    monkeypatch.setattr(run_ledger, "set_gate", _boom)
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: None)
-    step = _make_success_step(name="knowledge")
-
-    workflows_mod._wrap_step_for_run_control(step, 4, 4, "run-1", {}, "supervised")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.content == "ok"
 
 
-def test_run_control_supervised_pauses_then_release_resumes(monkeypatch):
-    gate_calls = []
-    monkeypatch.setattr(run_ledger, "set_gate", lambda run_id, state, status=None: gate_calls.append((state, status)))
-    read_gate_values = iter(["waiting", "released"])
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: next(read_gate_values))
-    sleep_calls = []
-
-    async def fake_sleep(seconds):
-        sleep_calls.append(seconds)
-
-    monkeypatch.setattr(workflows_mod, "_gate_sleep", fake_sleep)
-    step = _make_success_step(name="parse")
-
-    workflows_mod._wrap_step_for_run_control(step, 1, 4, "run-1", {}, "supervised")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.content == "ok"  # resumed, original result returned unchanged
-    assert gate_calls[0] == ("waiting", "paused")  # pause on entry
-    assert gate_calls[-1] == (None, "running")  # release clears the gate
-    assert len(sleep_calls) == 2  # polled twice before seeing 'released'
 
 
-def test_run_control_supervised_pauses_then_abort_stops_and_skips(monkeypatch):
-    gate_calls = []
-    monkeypatch.setattr(run_ledger, "set_gate", lambda run_id, state, status=None: gate_calls.append((state, status)))
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: "abort")
-    skip_calls = []
-    monkeypatch.setattr(
-        run_ledger,
-        "skip_remaining_stages",
-        lambda run_id, seq, **kwargs: skip_calls.append((run_id, seq, kwargs.get("reason_code"))),
-    )
-    monkeypatch.setattr(workflows_mod, "_gate_sleep", lambda seconds: asyncio.sleep(0))
-    ctx = {}
-    step = _make_success_step(name="custody")
-
-    workflows_mod._wrap_step_for_run_control(step, 1, 4, "run-1", ctx, "supervised")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.success is False
-    assert result.stop is True
-    assert ctx["gate_aborted"]["stage"] == "custody"
-    assert "aborted by operator at gate after custody" in ctx["gate_aborted"]["message"]
-    assert skip_calls == [("run-1", 1, "operator_abort")]
-    assert gate_calls[0] == ("waiting", "paused")
 
 
-def test_run_control_supervised_timeout_is_treated_as_abort(monkeypatch):
-    monkeypatch.setattr(run_ledger, "set_gate", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "read_gate", lambda run_id: "waiting")  # never released/aborted
-    skip_calls = []
-    monkeypatch.setattr(
-        run_ledger,
-        "skip_remaining_stages",
-        lambda run_id, seq, **kwargs: skip_calls.append((run_id, seq, kwargs.get("reason_code"))),
-    )
-    monkeypatch.setattr(workflows_mod, "_gate_sleep", lambda seconds: asyncio.sleep(0))
-    # Shrink the ceiling so the timeout branch is reachable in a fast test.
-    monkeypatch.setattr(workflows_mod, "_GATE_POLL_CEILING_S", 4)
-    monkeypatch.setattr(workflows_mod, "_GATE_POLL_INTERVAL_S", 2)
-    ctx = {}
-    step = _make_success_step(name="store")
-
-    workflows_mod._wrap_step_for_run_control(step, 3, 4, "run-1", ctx, "supervised")
-    result = asyncio.run(step.executor("x"))
-
-    assert result.success is False
-    assert "timed out" in ctx["gate_aborted"]["message"]
-    assert skip_calls == [("run-1", 3, "gate_timeout")]
 
 
 # --- runners: mode threads through to _wrap_step_for_run_control --------------
 
 
-def test_run_chat_transcript_supervised_mode_wraps_run_control(monkeypatch, tmp_path):
-    wrap_calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "stage_finish", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "finish_run", lambda *a, **k: None)
-    monkeypatch.setattr(workflows_mod, "Workflow", _FakeWorkflow)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-    monkeypatch.setattr(
-        workflows_mod,
-        "_wrap_step_for_run_control",
-        lambda step, seq, total, run_id, ctx, mode: wrap_calls.append((seq, total, run_id, mode)),
-    )
-
-    f = tmp_path / "transcript.txt"
-    f.write_text("hello")
-
-    asyncio.run(workflows_mod.run_chat_transcript(str(f), knowledge=None, run_id="run-1", mode="supervised"))
-
-    assert wrap_calls == [
-        (1, 4, "run-1", "supervised"),
-        (2, 4, "run-1", "supervised"),
-        (3, 4, "run-1", "supervised"),
-        (4, 4, "run-1", "supervised"),
-    ]
 
 
-def test_run_chat_transcript_run_id_none_never_wraps_run_control(monkeypatch, tmp_path):
-    def _boom(*_a, **_k):
-        raise AssertionError("run-control wrapping must not happen when run_id is None")
-
-    monkeypatch.setattr(workflows_mod, "_wrap_step_for_run_control", _boom)
-    monkeypatch.setattr(workflows_mod, "Workflow", _FakeWorkflow)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-
-    f = tmp_path / "transcript.txt"
-    f.write_text("hello")
-
-    asyncio.run(workflows_mod.run_chat_transcript(str(f), knowledge=None))  # run_id=None default
 
 
-def test_run_sms_xml_gate_aborted_populates_finish_run_error(monkeypatch, tmp_path):
-    """When the run aborts at a gate, finish_run's error comes from
-    ctx['gate_aborted']['message'] even though no exception was raised."""
-    finish_calls = []
-    monkeypatch.setattr(run_ledger, "stage_start", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "stage_finish", lambda *a, **k: None)
-    monkeypatch.setattr(run_ledger, "finish_run", lambda *a, **k: finish_calls.append((a, k)))
-    monkeypatch.setattr(workflows_mod, "Workflow", _FakeWorkflow)
-    monkeypatch.setattr(workflows_mod, "load_builtin_tools", lambda: None)
-
-    def _fake_run_control(step, seq, total, run_id, ctx, mode):
-        if seq == 1:
-            ctx["gate_aborted"] = {"stage": "custody", "message": "aborted by operator at gate after custody"}
-
-    monkeypatch.setattr(workflows_mod, "_wrap_step_for_run_control", _fake_run_control)
-
-    f = tmp_path / "sms.xml"
-    f.write_text("<smses></smses>")
-
-    asyncio.run(workflows_mod.run_sms_xml(str(f), knowledge=None, run_id="run-1", mode="supervised"))
-
-    assert finish_calls
-    args, kwargs = finish_calls[0]
-    assert args[1] == "failed"
-    assert kwargs["error"] == "aborted by operator at gate after custody"
 
 
 # =============================================================================
@@ -1171,7 +723,7 @@ def run_routes_client(monkeypatch):
     monkeypatch.setattr(run_routes, "_audit_report_read", lambda run_id, report: None)
 
     app = FastAPI()
-    run_routes.register_run_routes(app, knowledge=None)
+    run_routes.register_run_routes(app)
     return run_routes, TestClient(app)
 
 
@@ -1291,167 +843,17 @@ def test_abort_404_unknown_run(run_routes_client, monkeypatch):
     assert resp.status_code == 404
 
 
-def test_retry_404_unknown_run(run_routes_client, monkeypatch):
-    run_routes, client = run_routes_client
-    monkeypatch.setattr(run_routes, "get_run", lambda run_id: None)
-
-    resp = client.post("/v1/runs/nope/retry")
-    assert resp.status_code == 404
 
 
-@pytest.mark.parametrize("status", ["running", "paused", "completed"])
-def test_retry_409_when_not_failed(run_routes_client, monkeypatch, status):
-    run_routes, client = run_routes_client
-    # ops.workflow_run.workflow is NOT NULL, so every real run carries it.
-    monkeypatch.setattr(run_routes, "get_run", lambda run_id: {"status": status, "workflow": "chat-transcript"})
-
-    resp = client.post("/v1/runs/run-1/retry")
-    assert resp.status_code == 409
 
 
-def test_retry_410_when_blob_and_source_path_both_missing(run_routes_client, monkeypatch, tmp_path):
-    run_routes, client = run_routes_client
-    monkeypatch.setattr(run_routes, "blob_root", lambda: tmp_path / "nowhere")
-    monkeypatch.setattr(
-        run_routes,
-        "get_run",
-        lambda run_id: {
-            "status": "failed",
-            "workflow": "chat-transcript",
-            "domain": "platform_design",
-            "mode": "auto",
-            "custody_tier": "light",
-            "source_name": "f.txt",
-            "source_path": str(tmp_path / "gone.txt"),  # never created
-            "stages": [{"name": "custody", "output": {"blob_key": "de/deadbeef/f.txt"}}],
-        },
-    )
-
-    resp = client.post("/v1/runs/run-1/retry")
-    assert resp.status_code == 410
 
 
-def test_retry_202_prefers_blob_over_source_path(run_routes_client, monkeypatch, tmp_path):
-    run_routes, client = run_routes_client
-
-    blob_root_dir = tmp_path / "blobs"
-    blob_key = "de/deadbeef/f.txt"
-    blob_path = blob_root_dir / blob_key
-    blob_path.parent.mkdir(parents=True)
-    blob_path.write_bytes(b"pristine original bytes")
-    monkeypatch.setattr(run_routes, "blob_root", lambda: blob_root_dir)
-
-    monkeypatch.setattr(
-        run_routes,
-        "get_run",
-        lambda run_id: {
-            "status": "failed",
-            "workflow": "chat-transcript",
-            "domain": "platform_design",
-            "mode": "auto",
-            "custody_tier": "light",
-            "source_name": "f.txt",
-            "source_path": str(tmp_path / "long-gone.txt"),  # deliberately absent — blob must win
-            "stages": [{"name": "custody", "output": {"blob_key": blob_key}}],
-        },
-    )
-    create_run_calls = []
-    monkeypatch.setattr(
-        run_routes,
-        "create_run",
-        lambda **kwargs: (create_run_calls.append(kwargs), "new-run-id")[1],
-    )
-    monkeypatch.setattr(run_routes, "seed_stages", lambda run_id, names: None)
-    created_tasks = []
-
-    def fake_create_task(coro):
-        created_tasks.append(coro)
-        coro.close()  # never actually run it — no live DB/workflow execution in this test
-        return None
-
-    monkeypatch.setattr(run_routes.asyncio, "create_task", fake_create_task)
-
-    resp = client.post("/v1/runs/run-1/retry")
-
-    assert resp.status_code == 202
-    assert resp.json() == {"run_id": "new-run-id", "parent_run_id": "run-1"}
-    assert len(create_run_calls) == 1
-    assert create_run_calls[0]["parent_run_id"] == "run-1"
-    assert create_run_calls[0]["custody_tier"] == "light"
-    assert create_run_calls[0]["workflow"] == "chat-transcript"
-    assert len(created_tasks) == 1
 
 
-def test_start_run_defaults_custody_tier_light_for_chat_transcript(run_routes_client, monkeypatch, tmp_path):
-    run_routes, client = run_routes_client
-    create_run_calls = []
-    monkeypatch.setattr(
-        run_routes,
-        "create_run",
-        lambda **kwargs: (create_run_calls.append(kwargs), "new-run-id")[1],
-    )
-    monkeypatch.setattr(run_routes, "seed_stages", lambda run_id, names: None)
-    monkeypatch.setattr(run_routes.asyncio, "create_task", lambda coro: coro.close())
-
-    resp = client.post(
-        "/v1/runs",
-        files={"file": ("f.txt", b"hello", "text/plain")},
-        data={"workflow": "chat-transcript"},
-    )
-
-    assert resp.status_code == 202
-    assert create_run_calls[0]["custody_tier"] == "light"
 
 
-def test_start_run_defaults_custody_tier_full_for_sms_xml(run_routes_client, monkeypatch, tmp_path):
-    run_routes, client = run_routes_client
-    create_run_calls = []
-    monkeypatch.setattr(
-        run_routes,
-        "create_run",
-        lambda **kwargs: (create_run_calls.append(kwargs), "new-run-id")[1],
-    )
-    monkeypatch.setattr(run_routes, "seed_stages", lambda run_id, names: None)
-    monkeypatch.setattr(run_routes.asyncio, "create_task", lambda coro: coro.close())
-
-    resp = client.post(
-        "/v1/runs",
-        files={"file": ("f.xml", b"<smses></smses>", "text/xml")},
-        data={"workflow": "sms-xml"},
-    )
-
-    assert resp.status_code == 202
-    assert create_run_calls[0]["custody_tier"] == "full"
 
 
-def test_start_run_explicit_custody_tier_overrides_default(run_routes_client, monkeypatch):
-    run_routes, client = run_routes_client
-    create_run_calls = []
-    monkeypatch.setattr(
-        run_routes,
-        "create_run",
-        lambda **kwargs: (create_run_calls.append(kwargs), "new-run-id")[1],
-    )
-    monkeypatch.setattr(run_routes, "seed_stages", lambda run_id, names: None)
-    monkeypatch.setattr(run_routes.asyncio, "create_task", lambda coro: coro.close())
-
-    resp = client.post(
-        "/v1/runs",
-        files={"file": ("f.txt", b"hello", "text/plain")},
-        data={"workflow": "chat-transcript", "custody_tier": "full"},
-    )
-
-    assert resp.status_code == 202
-    assert create_run_calls[0]["custody_tier"] == "full"
 
 
-def test_start_run_422_unknown_custody_tier(run_routes_client, monkeypatch):
-    run_routes, client = run_routes_client
-
-    resp = client.post(
-        "/v1/runs",
-        files={"file": ("f.txt", b"hello", "text/plain")},
-        data={"workflow": "chat-transcript", "custody_tier": "bogus"},
-    )
-
-    assert resp.status_code == 422

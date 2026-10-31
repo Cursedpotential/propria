@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 import pytest
 
-import server.analysis.context_chat_ingest as ingest_mod
 from server.analysis.chat_normalizer import normalize_chat_role, normalize_many
 from server.analysis.context_chat_ingest import (
     CONTEXT_BANNER,
@@ -149,55 +147,6 @@ def test_normalizer_closes_provider_role_vocabulary():
     assert normalize_chat_role(None) == "unknown"
 
 
-def test_two_lane_projection_embeds_once_and_reuses_vector(monkeypatch):
-    class Embedder:
-        calls = 0
-
-        def get_embedding_and_usage(self, content):
-            self.calls += 1
-            return [0.1, 0.2, 0.3], {"tokens": 4}
-
-    class Data:
-        def __init__(self):
-            self.inserts = []
-
-        def insert(self, **kwargs):
-            self.inserts.append(kwargs)
-
-    embedder = Embedder()
-    data = Data()
-    collection = SimpleNamespace(data=data)
-    client = SimpleNamespace(collections=SimpleNamespace(get=lambda name: collection))
-    vector_db = SimpleNamespace(embedder=embedder, get_client=lambda: client)
-    handles = {lane: SimpleNamespace(vector_db=vector_db) for lane in ("platform", "legal")}
-    cached = []
-    marked = []
-    monkeypatch.setattr(ingest_mod, "create_all_lane_knowledge", lambda: handles)
-    monkeypatch.setattr(ingest_mod, "_load_cached_embedding", lambda chunk_id: None)
-    monkeypatch.setattr(ingest_mod, "_cache_embedding", lambda item, vector, usage: cached.append(vector))
-    monkeypatch.setattr(ingest_mod, "_mark_projected", lambda item, ref: marked.append((item.lane, ref)))
-    base = {
-        "chunk_id": "chunk-1",
-        "content_hash": "a" * 64,
-        "content": "[user] database schema and court motion",
-        "sink": "weaviate",
-        "conversation_external_id": "conv-1",
-        "conversation_title": "mixed",
-        "chunk_index": 0,
-    }
-    items = [
-        ingest_mod.PendingProjection(lane="platform", **base),
-        ingest_mod.PendingProjection(lane="legal", **base),
-    ]
-
-    projected, chunks = asyncio.run(ingest_mod._project_weaviate(items))
-
-    assert (projected, chunks) == (2, 1)
-    assert embedder.calls == 1
-    assert cached == [[0.1, 0.2, 0.3]]
-    assert len(data.inserts) == 2
-    assert data.inserts[0]["vector"] is data.inserts[1]["vector"]
-    assert {lane for lane, _ in marked} == {"platform", "legal"}
 
 
 def test_dry_run_exercises_parse_chunk_classify_without_database(tmp_path):
