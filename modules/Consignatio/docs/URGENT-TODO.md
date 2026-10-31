@@ -557,3 +557,8 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 - [ ] **Medium — releases off `main`.** Apps have deployed from branches and a stale merge reverted Workbench files. Merge first and record the deployed commit per app.
 - [ ] **Medium — verification access.** Confirm the cloud agent can reach the tailnet-only Workbench for the browser checks its plan promises, or have a tailnet session run them.
 - [ ] **Analysis gaps.** Recovery times are not estimated, existing monitoring is unknown, and the no-token and Move delete risks need a threat model.
+
+**Cloud status as reported (relayed by the owner 2026-10-31; not verified here)**
+
+- [ ] **Verify the Probata Platform API agent's report.** It reports two unmerged commits with no newly failing tests: nothing built at import (Weaviate or a missing file can't stop startup); internal tokens and Dev mode removed; chunk writes no longer blocked on a call to the starter; size caps removed; Agno replaced by one LiteLLM client, with Chonkie no longer depending on Agno; DuckDB 2.0; evidence-search Weaviate code removed, so evidence search returns "not enabled"; Superindex-style search legs and the chunk index kept. Go, Intake, and Workbench API plus web agents were still running.
+- [ ] **Verify its two items left for the fold step.** Delete `POST /v1/ingest` (the broken evidence custody path) together with the Workbench API promote and runs callers that still use it, and drop the Workbench screen reads of removed data (Weaviate keys on the schema view and health).
