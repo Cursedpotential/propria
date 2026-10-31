@@ -175,6 +175,12 @@ Every item links back to its source message and locator.</li>
 <li><b>Where the results go.</b> Into SurrealDB, using its graph relations, full-text and vector search, so people, events and claims can be queried together. INITE Brain gets the claims and knowledge, Synapse the graph, and Timesketch-style views the timeline. Models are called through LiteLLM.</li>
 </ol>
 
+<h2>Queued: Superindex migration and hybrid search (owner, 2026-10-31)</h2>
+<ul>
+<li><b>Superindex data is kept.</b> The existing Weaviate collections move to SurrealDB or the Milvus memsearch store, whichever is easier, before any Weaviate code or data is removed.</li>
+<li><b>Hybrid search everywhere:</b> keyword (BM25/full-text) plus vector similarity, fused into one ranked list. It covers every record type, with type as a filter and label. In SurrealDB this means a full-text index plus a vector index, fused with reciprocal rank fusion.</li>
+</ul>
+
 <h2>Order of work after go</h2>
 <ol>
 <li>Worker and starter boot cuts (§3), so the services stay up.</li>
