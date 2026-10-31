@@ -151,36 +151,6 @@ const StageAICandidateBundle StageID = "stage_ai_candidate_bundle_activity"
 // collision was found. One Activity survives; this is its name.
 const DeriveSMSThreads StageID = "derive_sms_threads_activity"
 
-// PublishContextSearch is the canon Activity name for the Weaviate-first step
-// of the owner's ruled pipeline order (2026-09-18 20:06-20:07, restated
-// 2026-09-26): extraction output is made SEARCHABLE before anything is
-// committed to the canonical PostgreSQL tables, so the owner can search, read,
-// validate, annotate, verify the extraction and repair the file first.
-//
-// Weaviate is the pre-approval search surface, so this stage asserts nothing
-// about accuracy and requires no approval to run. It is scheduled after
-// VerifyNormalizedGeneration -- the records it makes searchable must exist and
-// have passed extraction verification -- and before SealGeneration and
-// PublishGeneration, which are the post-approval canonical commit.
-//
-// Its single side-effect is writing search objects to the Weaviate context
-// collection. It never writes canonical PostgreSQL rows, never creates
-// evidence or custody state, and deliberately applies NO horizon filter: it
-// carries occurred_at, knowledge_time and disclosure_tier so a query-time
-// analysis agent can apply one. Filtering here would make it a hindsight
-// reader and trip engine/contextreview's tripwire.
-//
-// The owner made it mandatory (OD-06, answered 2026-10-01 07:17: target
-// MsgEvents20260918, Weaviate first on every run). The workflow schedules it on
-// every new history behind the version marker
-// proffer-weaviate-first-context-search-v1, so a Weaviate failure stops the run
-// before the commit. It stays in OptionalStages, not Stages, only because
-// histories recorded before that marker never ran it and must replay.
-//
-// Byline: Claude Code · Opus 5 · 2026-09-26
-// Byline: Claude Code · Opus 5.5 · 2026-10-01 (mandatory, scheduled)
-const PublishContextSearch StageID = "publish_context_search_activity"
-
 // The first-party context import (D04, DF-02/DF-03/DF-04): a verified message
 // generation becomes working.* spine rows and first-party context threads, on
 // the owner's extract -> confirm -> commit order (2026-09-26) and after the
@@ -243,17 +213,6 @@ const AutoApprovalActor = "auto:clean-checks"
 var OptionalStages = []Descriptor{
 	{ID: StageAICandidateBundle, Responsibility: RespPersist, Result: "retained-source AI candidate staging receipt", DependsOn: []StageID{RetainOriginal, CaptureFilesystemMetadata, FingerprintSource, InventoryContainer, ExtractEmbeddedMetadata}},
 	{ID: AssessSourceIntegrity, Responsibility: RespVerify, Result: "byte integrity assessment receipt reference", DependsOn: []StageID{RetainOriginal}},
-	{
-		ID:             PublishContextSearch,
-		Responsibility: RespPublishSearch,
-		Result:         "context search publication receipt reference",
-		// The records it publishes must exist and have passed extraction
-		// verification. It deliberately does NOT depend on SealGeneration or
-		// PublishGeneration: the whole point is that it runs BEFORE the
-		// canonical commit. It applies the run's one recorded participant
-		// resolution (2026-10-02), so it follows that stage.
-		DependsOn: []StageID{VerifyNormalizedGeneration, ResolveContextParticipants},
-	},
 	{
 		ID:             ChunkDocument,
 		Responsibility: RespChunk,

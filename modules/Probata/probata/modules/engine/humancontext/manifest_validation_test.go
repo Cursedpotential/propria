@@ -130,40 +130,30 @@ func writePinTestManifest(t *testing.T, b *Bundles, m Manifest, name string) str
 }
 
 // TestDownstreamSourceMismatchFailsBeforeWork checks every known pin at all Go consumer boundaries.
-// Inputs: substituted framed/chunked/published manifests, with valid registered request metadata.
+// Inputs: a substituted framed manifest, with valid registered request metadata.
 // Outputs: rejection before extraction, embeddings, search reads/writes or derivative creation.
 // Effects: synthetic fixture files only; choose to prevent same-version manifest substitution.
 func TestDownstreamSourceMismatchFailsBeforeWork(t *testing.T) {
-	for _, stage := range []string{"framed", "chunked", "published"} {
+	for _, stage := range []string{"framed"} {
 		for name, mutate := range sourcePinMutations() {
 			t.Run(stage+"/"+name, func(t *testing.T) {
 				extractor, embedder := &forbiddenExtractor{}, &forbiddenEmbedder{}
-				target := &testTarget{objects: map[string]SearchObject{"synthetic-object": {ID: "synthetic-object"}}}
 				b := &Bundles{Root: t.TempDir(), Extractor: extractor}
 				req := Request{ContractVersion: Contract, WorkflowID: "workflow-one", Source: pinnedTestSource()}
 				observed := req.Source
 				mutate(&observed)
 				// A readable publication spool ensures Verify cannot fail merely because the fixture is absent.
 				spool := filepath.Join(b.Root, "objects.jsonl")
-				raw, _ := json.Marshal(SearchObject{ID: "synthetic-object"})
-				if err := os.WriteFile(spool, append(raw, '\n'), 0600); err != nil {
+				if err := os.WriteFile(spool, []byte("{}\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
 				m := Manifest{ContractVersion: Contract, WorkflowID: req.WorkflowID, Stage: stage, Source: observed, LexemesRef: fileRef(spool), ChunksRef: fileRef(spool), PublicationRef: fileRef(spool), Published: 1}
 				req.ManifestRef = writePinTestManifest(t, b, m, "input")
-				indexer := &Indexer{Bundles: b, Embedder: embedder, Target: target}
 				before, err := os.ReadDir(b.Root)
 				if err != nil {
 					t.Fatal(err)
 				}
-				switch stage {
-				case "framed":
-					_, err = b.Extract(context.Background(), req)
-				case "chunked":
-					_, err = indexer.Publish(context.Background(), req)
-				case "published":
-					_, err = indexer.Verify(context.Background(), req)
-				}
+				_, err = b.Extract(context.Background(), req)
 				if err == nil {
 					t.Fatal("substituted manifest accepted")
 				}
@@ -171,8 +161,8 @@ func TestDownstreamSourceMismatchFailsBeforeWork(t *testing.T) {
 				if e != nil {
 					t.Fatal(e)
 				}
-				if extractor.calls != 0 || embedder.calls != 0 || target.puts != 0 || target.gets != 0 || len(after) != len(before) {
-					t.Fatalf("work occurred before source validation: extract=%d embed=%d put=%d get=%d entries=%d/%d", extractor.calls, embedder.calls, target.puts, target.gets, len(before), len(after))
+				if extractor.calls != 0 || embedder.calls != 0 || len(after) != len(before) {
+					t.Fatalf("work occurred before source validation: extract=%d embed=%d entries=%d/%d", extractor.calls, embedder.calls, len(before), len(after))
 				}
 			})
 		}

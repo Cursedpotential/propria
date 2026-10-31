@@ -62,8 +62,8 @@ type Registrations struct {
 	// Inputs: configured provider/callback; outputs: opaque receipts. Effects: registration until invoked.
 	// Choose independently of ingestion, normalized preview and structured ELT.
 	SourcePreview *sourcepreview.Activity
-	// HumanContext exposes independent native framing, DuckDB extraction, chunk indexing and readback.
-	// Inputs: configured bundles/indexer. Outputs: four named Activities and compact receipts.
+	// HumanContext exposes independent native framing and DuckDB extraction.
+	// Inputs: configured bundles. Outputs: two named Activities and compact receipts.
 	// Effects: registration only; choose for registered human sources without legacy import admission.
 	HumanContext *humancontext.Activities
 	// PackageProcess serves PackageProcessWorkflow and MemberExtractWorkflow: member format detection through a
@@ -133,10 +133,6 @@ type Registrations struct {
 	// NativeExtraction enables optional association and independent cold verification.
 	// Inputs: deployment-fixed dependencies. Outputs: named group. Effects: none until invoked.
 	NativeExtraction *nativeextraction.Activities
-	// ContextSearch is publish_context_search_activity, the Weaviate-first
-	// stage every new Proffer run schedules before the owner's approval.
-	// Byline: Claude Code · Opus 5.5 · 2026-10-01
-	ContextSearch activities.PublishContextSearchActivities
 	// FirstPartyContext is the first-party context import (D04): propose,
 	// confirm, and the spine and thread commits.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -234,8 +230,6 @@ func RegisterAll(registrar interface {
 	if registrations.HumanContext != nil {
 		registrar.RegisterActivityWithOptions(registrations.HumanContext.Frame, activity.RegisterOptions{Name: humancontext.FrameActivity})
 		registrar.RegisterActivityWithOptions(registrations.HumanContext.Extract, activity.RegisterOptions{Name: humancontext.ExtractActivity})
-		registrar.RegisterActivityWithOptions(registrations.HumanContext.Index, activity.RegisterOptions{Name: humancontext.IndexActivity})
-		registrar.RegisterActivityWithOptions(registrations.HumanContext.Verify, activity.RegisterOptions{Name: humancontext.VerifyActivity})
 	}
 	registrar = operatingRegistrar{registrar}
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
@@ -317,7 +311,6 @@ func RegisterAll(registrar interface {
 	activities.RegisterNormalizedPipelineActivities(registrar, registrations.Normalized)
 	activities.RegisterRepairActivities(registrar, registrations.Repair)
 	activities.RegisterPreviewProjectionActivity(registrar, registrations.Preview)
-	activities.RegisterPublishContextSearchActivity(registrar, registrations.ContextSearch)
 	activities.RegisterFirstPartyContextActivities(registrar, registrations.FirstPartyContext)
 	activities.RegisterAutoApprovalActivity(registrar, registrations.AutoApproval)
 	activities.RegisterCallLogActivities(registrar, registrations.CallLog)
@@ -904,10 +897,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		}
 		contextGraph = &group
 	}
-	contextSearch, err := buildContextSearch(pool, cfg.ContextSearch)
-	if err != nil {
-		return Registrations{}, err
-	}
 	firstPartyStore, err := platformpostgres.NewFirstPartyContextStore(pool)
 	if err != nil {
 		return Registrations{}, err
@@ -916,7 +905,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	contextSearch.Matches = messageMatchStore
 	messageDedupeStore, err := platformpostgres.NewMessageDedupeStore(pool)
 	if err != nil {
 		return Registrations{}, err
@@ -954,7 +942,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		ToolkitContentPlacement: activities.NewToolkitContentPlacementActivities(strings.TrimSpace(os.Getenv("TOOLKIT_INVENTORY_ROOT")), objectStores),
 		AIWorkproductPlacement:  aiWorkproductPlacement,
 		Contacts:                contactsActivities,
-		ContextSearch:           contextSearch,
 		FirstPartyContext:       activities.NewFirstPartyContextActivities(firstPartyStore),
 		CallLog:                 activities.NewCallLogActivities(callLogStore),
 		MessageMatch:            activities.NewMessageMatchActivities(firstPartyStore, messageMatchStore),

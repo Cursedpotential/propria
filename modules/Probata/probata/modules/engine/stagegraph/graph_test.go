@@ -97,8 +97,8 @@ func TestOptionalNonMessagingChunkStageIsVersionedAfterNormalizedVerification(t 
 		}
 		optional[stage.ID] = stage
 	}
-	if len(optional) != 13 {
-		t.Fatalf("optional stage count = %d, want the D-158 chunk stage, derive, context search, participant resolution, four first-party context stages, automatic approval, call log commit, message match-up, source integrity, and native AI candidate staging", len(optional))
+	if len(optional) != 12 {
+		t.Fatalf("optional stage count = %d, want the D-158 chunk stage, derive, participant resolution, four first-party context stages, automatic approval, call log commit, message match-up, source integrity, and native AI candidate staging", len(optional))
 	}
 	// Source integrity is an independent optional verification over retained
 	// bytes, not a stage on the universal processing path. Byline: Codex · GPT-6-Luna · 2026-10-06
@@ -136,30 +136,6 @@ func TestOptionalNonMessagingChunkStageIsVersionedAfterNormalizedVerification(t 
 	}
 	if requiredStages[DeriveSMSThreads] {
 		t.Fatal("derive stage was made mandatory for the extraction path")
-	}
-
-	// The Weaviate-first search stage runs after extraction is verified and
-	// BEFORE the canonical PostgreSQL commit, which is the whole point of the
-	// owner's ruled pipeline order. Byline: Claude Code · Opus 5 · 2026-09-26
-	search, ok := optional[PublishContextSearch]
-	if !ok || search.Responsibility != RespPublishSearch {
-		t.Fatalf("optional stage = %+v, want atomic publish_context_search_activity", search)
-	}
-	if search.Responsibility == RespPublish {
-		t.Fatal("context search write was tagged as the canonical publication responsibility")
-	}
-	if len(search.DependsOn) != 2 || search.DependsOn[0] != VerifyNormalizedGeneration || search.DependsOn[1] != ResolveContextParticipants {
-		t.Fatalf("context search stage dependencies = %v, want the verified normalized generation and the participant resolution", search.DependsOn)
-	}
-	for _, forbidden := range []StageID{SealGeneration, PublishGeneration} {
-		for _, dependency := range search.DependsOn {
-			if dependency == forbidden {
-				t.Fatalf("context search stage depends on %q; it must run BEFORE the canonical commit, not after", forbidden)
-			}
-		}
-	}
-	if requiredStages[PublishContextSearch] {
-		t.Fatal("context search stage was made mandatory: a Weaviate outage would then block every run from completing")
 	}
 
 	// The first-party context import is extract -> confirm -> commit: propose

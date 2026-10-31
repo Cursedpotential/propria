@@ -193,10 +193,6 @@
   },
   {
     "kind": "activity",
-    "name": "index_context_human_source_activity"
-  },
-  {
-    "kind": "activity",
     "name": "inventory_container_activity"
   },
   {
@@ -278,10 +274,6 @@
   {
     "kind": "activity",
     "name": "propose_first_party_context_activity"
-  },
-  {
-    "kind": "activity",
-    "name": "publish_context_search_activity"
   },
   {
     "kind": "activity",
@@ -562,10 +554,6 @@
   {
     "kind": "activity",
     "name": "verify_context_graph_activity"
-  },
-  {
-    "kind": "activity",
-    "name": "verify_context_human_source_index_activity"
   },
   {
     "kind": "activity",

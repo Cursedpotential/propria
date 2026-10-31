@@ -155,8 +155,8 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	if registered[string(stagegraph.DeriveSMSThreads)] != 1 {
 		t.Errorf("derive activity %q registered %d times", stagegraph.DeriveSMSThreads, registered[string(stagegraph.DeriveSMSThreads)])
 	}
-	if registered[string(stagegraph.PublishContextSearch)] != 1 {
-		t.Errorf("weaviate-first activity %q registered %d times", stagegraph.PublishContextSearch, registered[string(stagegraph.PublishContextSearch)])
+	if registered["publish_context_search_activity"] != 0 {
+		t.Errorf("the Weaviate search stage is removed but publish_context_search_activity is registered")
 	}
 	// The four first-party context stages (D04). Byline: Claude Code · Opus 5.5 · 2026-10-01
 	for _, id := range []stagegraph.StageID{

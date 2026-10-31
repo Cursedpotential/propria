@@ -4,28 +4,21 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
-	"github.com/Cursedpotential/probata/engine/embedding"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
-	"github.com/Cursedpotential/probata/engine/weaviate"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// buildHumanContext composes native human bundles and separate chunk publication/readback using existing configured transports.
-// Inputs: platform metadata/DuckDB pool, worker scratch root, object-store configuration and CONTEXT_CHUNKS_COLLECTION.
-// Outputs: four independently registered Go Activities; absent collection configuration leaves indexing unavailable.
+// buildHumanContext composes native human bundles (framing and DuckDB extraction) using existing configured transports.
+// Inputs: platform metadata/DuckDB pool, worker scratch root and object-store configuration.
+// Outputs: the Frame and Extract Activities. Search publication is not a worker concern: Weaviate is retired for the Go engine.
 // Effects: reads existing credential configuration only; no source reads, database queries, schema creation or model calls.
 // Choose for registered native human sources rather than legacy normalized SQL, retained originals or AI packages.
 func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Stores) (*humancontext.Activities, error) {
-	collection := strings.TrimSpace(os.Getenv("CONTEXT_CHUNKS_COLLECTION"))
-	if collection != "" && collection != "ProfferChunks20261002" {
-		return nil, errors.New("native human indexing requires the approved CONTEXT_CHUNKS_COLLECTION")
-	}
 	clients, err := humanObjectClients(stores)
 	if err != nil {
 		return nil, err
@@ -36,16 +29,7 @@ func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Store
 		Extractor: &platformpostgres.HumanSourceDuckDB{Pool: pool},
 		Metadata:  &platformpostgres.HumanSourceMetadata{DB: pool},
 	}
-	embedder := embedding.NIM{BaseURL: cfg.ContextSearch.EmbedBaseURL, Model: cfg.ContextSearch.EmbedModel, APIKey: cfg.ContextSearch.EmbedAPIKey, StrictInput: true}
-	indexer := &humancontext.Indexer{Bundles: bundles, Embedder: embedder}
-	if collection != "" {
-		indexer.Target = &weaviate.HumanSourceTarget{Store: weaviate.Store{
-			BaseURL: cfg.ContextSearch.WeaviateURL, Collection: collection,
-			VectorName: cfg.ContextSearch.VectorName, EmbedModel: embedder.ModelName(),
-			CreateIfAbsent: false,
-		}}
-	}
-	return &humancontext.Activities{Bundles: bundles, Indexer: indexer}, nil
+	return &humancontext.Activities{Bundles: bundles}, nil
 }
 
 // humanObjectClients opens one S3 client per configured native object-store scheme.

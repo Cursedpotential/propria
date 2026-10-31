@@ -784,33 +784,9 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 			return r.result(""), err
 		}
 	}
-	if workflow.GetVersion(ctx, contextSearchChangeID, workflow.DefaultVersion, contextSearchVersion) != workflow.DefaultVersion && !aiContentOn {
-		extractionAttemptRef := rawBundleRef
-		if contextChunkingInput != nil && contextChunkingInput.AttemptRef != "" {
-			extractionAttemptRef = contextChunkingInput.AttemptRef
-		}
-		// The run's person ids travel as they do to the first-party stages, with
-		// the recorded participant resolution; the stage fails closed without it.
-		// Byline: Claude Code · Opus 5.5 · 2026-10-02
-		searchRefs := in.personRefs(map[string]Ref{
-			"normalized_generation":   normalizedGenerationRef,
-			"normalized_verification": normalizedVerificationRef,
-			"extraction_attempt":      extractionAttemptRef,
-		})
-		for name, ref := range resolutionRefs {
-			searchRefs[name] = ref
-		}
-		if messageMatchRef != "" {
-			searchRefs["message_matches"] = messageMatchRef
-		}
-		if chunksOn {
-			searchRefs[SkipRecordKindsRefKey] = Ref(skippedRecordKinds)
-		}
-		if _, err := r.exec(ctx, stagegraph.PublishContextSearch, in.DeclaredFormat, searchRefs); err != nil {
-			r.operation.Reason = err.Error()
-			return r.result(""), err
-		}
-	}
+	// The Weaviate-first search stage was removed 2026-10-31 (Weaviate is retired; data belongs in SurrealDB).
+	// The version marker is still read so histories recorded with it keep replaying their marker.
+	_ = workflow.GetVersion(ctx, contextSearchChangeID, workflow.DefaultVersion, contextSearchVersion)
 
 	// First-party context import, EXTRACT step (D04): plan the generation's
 	// messages into conversations and record the plan digest before the owner

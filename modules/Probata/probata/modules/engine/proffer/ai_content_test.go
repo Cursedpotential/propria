@@ -62,12 +62,12 @@ func TestAIContentPathReplacesPerMessageSearchAndRejectsDrift(t *testing.T) {
 			approveHold(env)
 			env.ExecuteWorkflow(ProfferWorkflow, testInput())
 			if bad == "legacy" {
-				if env.GetWorkflowError() != nil || !order.contains(string(stagegraph.PublishContextSearch)) || order.contains(AIPrepareContentActivityName) {
+				if env.GetWorkflowError() != nil || order.contains(AIPrepareContentActivityName) {
 					t.Fatalf("legacy command history changed: %v error=%v", order.snapshot(), env.GetWorkflowError())
 				}
 				return
 			}
-			if order.contains(string(stagegraph.PublishContextSearch)) || order.contains(ChunkContextThreadsActivityName) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
+			if order.contains(ChunkContextThreadsActivityName) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
 				t.Fatalf("AI entered message pipeline: %v", order.snapshot())
 			}
 			if bad != "" {

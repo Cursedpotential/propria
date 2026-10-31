@@ -4,12 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"github.com/Cursedpotential/probata/engine/xmlsourceframes"
 	"io"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -66,30 +63,7 @@ func (testEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error
 	return vectors, nil
 }
 
-type testTarget struct {
-	objects    map[string]SearchObject
-	puts, gets int
-	corrupt    bool
-}
-
-func (t *testTarget) Put(_ context.Context, o SearchObject) error {
-	t.puts++
-	t.objects[o.ID] = o
-	return nil
-}
-func (t *testTarget) Get(_ context.Context, id string) (SearchObject, error) {
-	t.gets++
-	o, ok := t.objects[id]
-	if !ok {
-		return o, errors.New("missing")
-	}
-	if t.corrupt {
-		o.Vector = []float32{9, 9}
-	}
-	return o, nil
-}
-
-// TestNativePathAndIndependentReadback covers stage retry, source order, pagination, independent indexing and readback failure.
+// TestNativePathAndIndependentReadback covers stage retry, source order, pagination and escaped-root rejection.
 // Fixture: synthetic native XML only. Effects: disposable derivative files under the test root, no live stores.
 func TestNativePathAndIndependentReadback(t *testing.T) {
 	ctx := context.Background()
@@ -117,62 +91,6 @@ func TestNativePathAndIndependentReadback(t *testing.T) {
 	next, err := b.ReadPage(ctx, extracted.ManifestRef, *page.NextOffset, 2)
 	if err != nil || len(next.Records) != 1 || next.Records[0].Ordinal != 3 || next.NextOffset != nil {
 		t.Fatalf("next %+v %v", next, err)
-	}
-	// Synthetic externally planned conversation chunk: three native records become one search object.
-	m, err := b.ReadManifest(extracted.ManifestRef)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := b.begin(req, "chunked")
-	if err != nil {
-		t.Fatal(err)
-	}
-	chunk := NativeChunk{ThreadID: "native-conversation:synthetic", Text: "first\nsecond\nthird", Chunker: "neural_distilbert", ChunkerVersion: "synthetic-neural", BoundaryVersion: "synthetic-boundary", Overlap: 0}
-	for ordinal := int64(1); ordinal <= 3; ordinal++ {
-		member := NativeChunkMember{Ordinal: ordinal, BodyEnd: 5}
-		member.Locator.SourceRef = m.Source.SourceRef
-		member.Locator.SourceVersionRef = m.Source.SourceVersionRef
-		member.Locator.Ordinal = ordinal
-		chunk.Members = append(chunk.Members, member)
-		chunk.MessageRefs = append(chunk.MessageRefs, "native-record:"+m.Source.SourceVersionRef+":"+strconv.FormatInt(ordinal, 10)+":0:5")
-	}
-	raw, err := EncodeNativeChunk(chunk)
-	if err != nil {
-		t.Fatal(err)
-	}
-	chunkPath := filepath.Join(dir, "chunks.jsonl")
-	if err := os.WriteFile(chunkPath, append(raw, '\n'), 0640); err != nil {
-		t.Fatal(err)
-	}
-	m.Stage = "chunked"
-	m.ChunksRef = fileRef(chunkPath)
-	m.Chunks = 1
-	m.IndexKind = IndexKind
-	chunked, err := b.save(ctx, req, dir, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := &testTarget{objects: map[string]SearchObject{}}
-	indexer := &Indexer{Bundles: b, Embedder: testEmbedder{}, Target: target}
-	req.ManifestRef = chunked.ManifestRef
-	published, err := indexer.Publish(ctx, req)
-	if err != nil || published.Published != 1 || target.gets != 0 {
-		t.Fatalf("publication %+v %v", published, err)
-	}
-	req.ManifestRef = published.ManifestRef
-	target.corrupt = true
-	if _, err := indexer.Verify(ctx, req); err == nil {
-		t.Fatal("acknowledged writes incorrectly verified corrupted vector")
-	}
-	target.corrupt = false
-	verified, err := indexer.Verify(ctx, req)
-	if err != nil || verified.Verified != 1 || target.gets != 2 {
-		t.Fatalf("readback %+v %v gets %d", verified, err, target.gets)
-	}
-	req.Source.SourceVersionRef = "wrong-source"
-	delete(meta, "verified")
-	if _, err := indexer.Verify(ctx, req); err == nil {
-		t.Fatal("cross-source manifest accepted")
 	}
 	if _, err := b.ReadPage(ctx, "file:///etc/passwd", 0, 1); err == nil {
 		t.Fatal("escaped root accepted")

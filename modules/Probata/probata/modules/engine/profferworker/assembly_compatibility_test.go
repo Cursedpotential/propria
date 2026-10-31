@@ -115,7 +115,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +1 select and mark containers and packages (ContainerWorkflow, ADR-0101).
 	// +2 workflows and +2 Activities for STEP 2 package processing (2026-10-31): PackageProcessWorkflow,
 	// MemberExtractWorkflow, detect_member_format_activity and sbv_extract_context_activity.
-	if counts["workflow"] != 46 || counts["activity"] != 149 {
+	if counts["workflow"] != 46 || counts["activity"] != 146 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {

@@ -76,9 +76,6 @@ func registerRealActivities(t *testing.T, env *testsuite.TestWorkflowEnvironment
 		}
 		env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(d.ID)})
 	}
-	// The Weaviate-first stage runs on every new history.
-	// Byline: Claude Code · Opus 5.5 · 2026-10-01
-	env.RegisterActivityWithOptions(placeholderStageActivity, activity.RegisterOptions{Name: string(stagegraph.PublishContextSearch)})
 	// The first-party context propose stage also runs on every new history; with
 	// no messages it is not applicable and confirm/commit are skipped.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -115,7 +112,6 @@ func registerRealActivities(t *testing.T, env *testsuite.TestWorkflowEnvironment
 		}
 		env.OnActivity(string(d.ID), mock.Anything, mock.Anything).Return(stageStub(d.ID), nil).Once()
 	}
-	env.OnActivity(string(stagegraph.PublishContextSearch), mock.Anything, mock.Anything).Return(stageStub(stagegraph.PublishContextSearch), nil).Maybe()
 	env.OnActivity(string(stagegraph.CommitCallLog), mock.Anything, mock.Anything).Return(proffer.StageResult{
 		Status: proffer.StatusNotApplicable, ReceiptRef: "call-log-receipt", Reason: "no call records",
 	}, nil).Maybe()
@@ -206,8 +202,8 @@ func TestIntegrationApprovedRunsAllStagesAndCallsRealParserHTTP(t *testing.T) {
 	if result.Status != proffer.StatusSuccess {
 		t.Errorf("result.Status = %q, want %q", result.Status, proffer.StatusSuccess)
 	}
-	if len(result.Stages) != len(stagegraph.Stages)+4 {
-		t.Errorf("result.Stages has %d entries, want %d (every stage exactly once, plus resolve_context_participants, publish_context_search, propose_first_party_context and commit_call_log)", len(result.Stages), len(stagegraph.Stages)+4)
+	if len(result.Stages) != len(stagegraph.Stages)+3 {
+		t.Errorf("result.Stages has %d entries, want %d (every stage exactly once, plus resolve_context_participants, propose_first_party_context and commit_call_log)", len(result.Stages), len(stagegraph.Stages)+3)
 	}
 	if got := atomic.LoadInt32(&n8n.selectCalls); got != 1 {
 		t.Errorf("fake n8n select endpoint called %d times, want exactly 1", got)
