@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -156,12 +157,14 @@ def catalog_search(
     """Search catalog object keys for a literal, case-insensitive substring.
 
     Inputs: connection, buckets to include, key prefix to stay inside, query text, limit. Output:
-    file entries keyed by bucket key. Effects: one read-only query; no wildcard in the user text
-    is interpreted. A hit is a pointer, not an ingestion decision.
+    file entries keyed by bucket key, each also naming the ``bucket`` it was found in (the caller
+    uses it to map the key back to a configured root, then drops it). Effects: one read-only
+    query; no wildcard in the user text is interpreted. A hit is a pointer, not an ingestion
+    decision.
     """
     marks = ",".join("?" for _ in buckets)
     rows = con.execute(
-        f"""SELECT key, size, CAST(modtime AS VARCHAR) FROM {CATALOG_VIEW}
+        f"""SELECT key, size, CAST(modtime AS VARCHAR), bucket FROM {CATALOG_VIEW}
             WHERE bucket IN ({marks}) AND starts_with(key, ?)
               AND lower(key) LIKE ? ESCAPE '\\'
             ORDER BY key LIMIT ?""",
@@ -175,6 +178,26 @@ def catalog_search(
             "size": int(size),
             "modified": modified,
             "marks": [],
+            "bucket": bucket,
         }
-        for key, size, modified in rows
+        for key, size, modified, bucket in rows
     ]
+
+
+def locate_hit(
+    roots: Iterable[ContainerRoot], bucket: str, key: str
+) -> tuple[ContainerRoot, str] | None:
+    """Map a catalog hit (bucket and full key) back to the configured root that holds it.
+
+    Inputs: the configured roots, the hit's bucket and full bucket key. Output: (root, path
+    relative to that root's prefix), or None when no configured root covers the key. Effects: none.
+    When roots nest, the longest matching prefix wins, so the path is the one the tree and the
+    Mark dialogs use for that root. A hit with no root cannot be marked.
+    """
+    covering = [
+        r for r in roots if r.bucket == bucket and key.startswith(r.prefix) and key != r.prefix
+    ]
+    if not covering:
+        return None
+    best = max(covering, key=lambda r: len(r.prefix))
+    return best, key[len(best.prefix) :]

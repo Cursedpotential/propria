@@ -43,6 +43,7 @@ from .container_tree import (
     connect_catalog,
     decode_cursor,
     encode_cursor,
+    locate_hit,
     shape_listing,
 )
 from .synapse import canonical
@@ -129,18 +130,30 @@ async def roots(request: Request) -> list[dict]:
 
 
 async def join_marks(
-    request_scope: tuple[str, str], root_id: str, prefix: str, entries: list[dict]
+    request_scope: tuple[str, str],
+    root_id: str,
+    prefix: str,
+    entries: list[dict],
+    *,
+    scattered: bool = False,
 ) -> None:
-    """Attach catalog marks to listed entries in place (container covering and package members)."""
+    """Attach catalog marks to listed entries in place (container covering and package members).
+
+    Inputs: trusted scope, root ID, the listed folder prefix, entries whose ``path`` is relative
+    to the root, and ``scattered``. Output: none. Effects: two indexed reads. A listing shares one
+    folder, so that folder's ancestors cover every entry; with ``scattered`` (search hits from
+    many folders) each entry's own ancestors are added so a container above any hit is found.
+    """
     subject, matter = request_scope
     paths = [e["path"] for e in entries]
     if not paths:
         return
+    covering = {*ancestors(prefix), *paths}
+    if scattered:
+        covering.update(a for path in paths for a in ancestors(path))
     async with graph_session(subject) as (cs, _, binding):
         await catalog.ensure_schema(cs)
-        marks = await catalog.marks_for(
-            cs, binding.actor, matter, root_id, paths, sorted({*ancestors(prefix), *paths})
-        )
+        marks = await catalog.marks_for(cs, binding.actor, matter, root_id, paths, sorted(covering))
     for entry in entries:
         entry["marks"] = marks.get(entry["path"], [])
 
@@ -213,8 +226,13 @@ async def search(
     """Search catalog object keys, optionally inside one root.
 
     Inputs: query text (literal, case-insensitive) and optional root ID. Output: {root, entries[]}
-    in the tree entry shape with marks. Effects: one read-only catalog query and one marks read. A
-    hit is a pointer from the Superindex, not an ingestion decision; use the live tree for versions.
+    in the tree entry shape with marks. Scoped to a root, ``path`` is relative to that root.
+    Unscoped, ``root`` is "catalog" and ``path`` is the full bucket key; each entry also has
+    ``root`` (the configured root ID that holds the key, or null) and ``root_path`` (the path
+    relative to that root, or null), and marks are joined for the matched ones. A hit with null
+    ``root`` lies outside every configured root and cannot be marked. Effects: one read-only catalog
+    query and one marks read per matched root. A hit is a pointer from the Superindex, not an
+    ingestion decision; use the live tree for versions.
     """
     scope = live(request)
     dsn = os.environ.get("INTAKE_CATALOG_DSN", "").strip()
@@ -232,12 +250,40 @@ async def search(
         )
     finally:
         con.close()
-    for entry in entries:
-        if chosen:
-            entry["path"] = entry["path"][len(chosen.prefix) :]
     if chosen:
-        await join_marks(scope, chosen.root_id, "", entries)
-    return {"root": root or "catalog", "entries": entries}
+        for entry in entries:
+            entry.pop("bucket", None)
+            entry["path"] = entry["path"][len(chosen.prefix) :]
+        await join_marks(scope, chosen.root_id, "", entries, scattered=True)
+        return {"root": root, "entries": entries}
+    await place_hits(scope, list(available.values()), entries)
+    return {"root": "catalog", "entries": entries}
+
+
+async def place_hits(
+    scope: tuple[str, str], roots: list[ContainerRoot], entries: list[dict]
+) -> None:
+    """Add ``root`` and ``root_path`` to unscoped search hits and join their marks, in place.
+
+    Inputs: trusted scope, the configured roots, and hits that carry ``bucket`` and a full key as
+    ``path``. Output: none. Effects: sets ``root`` (root ID or None) and ``root_path`` (path
+    relative to that root or None) on every hit, removes ``bucket``, and reads marks once per
+    matched root. ``path`` keeps the full bucket key. Choose it for a search that names no root,
+    so the caller can mark a hit under the root and path the tree uses.
+    """
+    by_root: dict[str, list[dict]] = {}
+    for entry in entries:
+        located = locate_hit(roots, entry.pop("bucket", ""), entry["path"])
+        entry["root"], entry["root_path"] = (
+            (located[0].root_id, located[1]) if located else (None, None)
+        )
+        if located:
+            by_root.setdefault(located[0].root_id, []).append(entry)
+    for root_id, hits in by_root.items():
+        relative = [{"path": hit["root_path"]} for hit in hits]
+        await join_marks(scope, root_id, "", relative, scattered=True)
+        for hit, joined in zip(hits, relative, strict=True):
+            hit["marks"] = joined["marks"]
 
 
 async def start_workflow(prefix: str, key: list[str], payload: dict[str, Any]) -> str:

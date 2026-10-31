@@ -470,3 +470,82 @@ async def test_catalog_tree_accepts_its_own_name_cursor(api, monkeypatch):
     )
     assert response.status_code == 200, response.text
     assert [e["name"] for e in response.json()["entries"]] == ["b.json"]
+
+
+def _search_catalog(rows: list[tuple[str, str]]) -> duckdb.DuckDBPyConnection:
+    """A catalog view holding (bucket, key) rows, each 1 byte."""
+    con = duckdb.connect()
+    con.execute("ATTACH ':memory:' AS catalog")
+    con.execute("CREATE SCHEMA catalog.raw_duck")
+    con.execute(
+        "CREATE TABLE catalog.raw_duck.superindex_source_current "
+        "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
+    )
+    con.executemany(
+        "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, 1, ?, '2026-01-01')",
+        [(key, bucket) for bucket, key in rows],
+    )
+    return con
+
+
+async def test_unscoped_search_maps_each_hit_to_its_root_and_a_selectable_path(api, monkeypatch):
+    """Hits come back as full bucket keys; the UI must be able to mark them under a real root."""
+    client, _, _ = api
+    await mark(command())
+    con = _search_catalog(
+        [
+            ("salem-data", PREFIX + "Exports/FB/message_1.json"),
+            ("salem-data", PREFIX + "Exports/Other/message_1.txt"),
+            ("salem-data", "elsewhere/message_1.json"),  # same bucket, outside every root
+            ("other-bucket", PREFIX + "Exports/message_1.json"),  # no configured root: bucket
+        ]
+    )
+    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
+    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
+    page = (
+        await client.get("/context/containers/search", params={"q": "message_1"}, headers=HEADERS)
+    ).json()
+    assert page["root"] == "catalog"
+    by_key = {e["path"]: e for e in page["entries"]}
+    inside = by_key[PREFIX + "Exports/FB/message_1.json"]
+    assert (inside["root"], inside["root_path"]) == ("b2-vault", "Exports/FB/message_1.json")
+    assert inside["marks"] == [{"kind": "container", "id": "c-fb", "name": "FB export"}]
+    assert by_key[PREFIX + "Exports/Other/message_1.txt"]["marks"] == []
+    outside = by_key["elsewhere/message_1.json"]
+    assert (outside["root"], outside["root_path"]) == (None, None)
+    assert PREFIX + "Exports/message_1.json" not in by_key, "buckets of no configured root"
+    assert all("bucket" not in e for e in page["entries"]), "the bucket is not exposed"
+
+
+async def test_unscoped_search_prefers_the_longest_matching_root_prefix(api, monkeypatch):
+    client, _, _ = api
+    monkeypatch.setenv(
+        "SOURCE_ROOTS_JSON",
+        '[{"id":"wide","label":"Wide","url":"b2://salem-data/consignatio/casevault/"},'
+        '{"id":"narrow","label":"Narrow","url":"b2://salem-data/consignatio/casevault/Exports/"}]',
+    )
+    con = _search_catalog([("salem-data", PREFIX + "Exports/FB/a.json")])
+    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
+    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
+    page = (
+        await client.get("/context/containers/search", params={"q": "a.json"}, headers=HEADERS)
+    ).json()
+    (hit,) = page["entries"]
+    assert (hit["root"], hit["root_path"]) == ("narrow", "FB/a.json")
+
+
+async def test_scoped_search_keeps_root_relative_paths_and_hides_the_bucket(api, monkeypatch):
+    client, _, _ = api
+    con = _search_catalog([("salem-data", PREFIX + "Exports/FB/a.json")])
+    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
+    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
+    page = (
+        await client.get(
+            "/context/containers/search",
+            params={"q": "a.json", "root": "b2-vault"},
+            headers=HEADERS,
+        )
+    ).json()
+    assert page["root"] == "b2-vault"
+    assert [e["path"] for e in page["entries"]] == ["Exports/FB/a.json"]
+    assert all("bucket" not in e and "root_path" not in e for e in page["entries"])
