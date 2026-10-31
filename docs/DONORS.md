@@ -2,6 +2,8 @@
 
 The owner's standing decisions on which donor application backs each Workbench surface. They were scattered across Engram, Docstore and dated handoffs and kept being lost between sessions, so they are consolidated here (owner, 2026-10-31). Newest decision wins. Change a row only on a new owner decision, and cite it.
 
+Definitions (container, package, human vs AI conversation layer, first/second/third party, device holder): [ADR-0101](decisions/2026-10-30-adr-0101-containers-packages-conversations.md).
+
 ## Anti-knockoff rule (owner, 2026-10-30)
 
 1. Prefer **PART**: transplant the donor's real code with an `UPSTREAM.json` pin (repo, commit, license).

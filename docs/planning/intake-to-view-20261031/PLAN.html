@@ -39,7 +39,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 </ul>
 </div>
 
-<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Every surface's donor is listed in <code>docs/DONORS.md</code>, which root <code>AGENTS.md</code> makes mandatory reading. Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
+<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Definitions (container, package, conversation layers, parties, device holder): <code>docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md</code>. Every surface's donor is listed in <code>docs/DONORS.md</code>, which root <code>AGENTS.md</code> makes mandatory reading. Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
 
 <h2>The screen</h2>
 <div class="card">
@@ -71,19 +71,19 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <td>Build the split pane. Add a character or byte position for each row during processing. SMS uses the SBV raw locator.</td></tr>
 
 <tr><td><b>4 Extract</b><br><span class="b part">PARTIAL</span></td>
-<td>Per unit, see the participants, threads, date range, attachments and device/account that were found, plus every unresolved item (an unknown number, a missing timezone).</td>
+<td>Per package, see the <b>device holder</b> (named person), device, platform, <b>source party</b> (first/second/third), each device's timezone and clock, and acquisition. Per message, see the <b>named sender and recipients</b> with their raw identifiers, the <b>communication party</b>, and attachments. Native sent/received flags are converted using the device holder. Unresolved items are listed as <code>unresolved: &lt;raw id&gt;</code> and never guessed (ADR-0101 §7–9).</td>
 <td>The ported SBV identity components; <code>components/identity/*</code></td>
 <td>The fields exist inside the raw JSON. Times are only parsed if they already carry a timezone; otherwise they're kept raw. Participant/identity logic exists in Go, but only against PostgreSQL.</td>
 <td>A projection step (stage 6) produces these. This view lists them with an "unresolved" queue.</td></tr>
 
 <tr><td><b>5 Correct / Fill</b><br><span class="b miss">MISSING (new path)</span></td>
-<td>Fix or fill context: which person a phone number belongs to, the timezone, a missing date, thread grouping, device and account. Every edit is append-only with who, when and why. Originals are never changed.</td>
+<td>Fix or fill context: which person a number belongs to (resolving <code>unresolved</code> ids), the device holder, source and communication party, each device's timezone and clock (conflicts are escalated, otherwise inferred), and missing dates. Every edit is append-only with who, when and why. Originals are never changed.</td>
 <td>Existing <code>who-is-this</code>, <code>unknown-numbers-list</code>, <code>number-source-sheet</code>, <code>source-metadata-panel</code>; Timesketch later for bulk curation</td>
 <td>This exists only on the old PostgreSQL handle path (<code>case_identity</code>, <code>review_overlays</code>). Nothing overlays SurrealDB records.</td>
 <td>Add correction-layer tables in SurrealDB (participant map, time, thread, metadata) and point the existing identity UI at them.</td></tr>
 
 <tr><td><b>6 Import</b><br><span class="b miss">MISSING (normalized)</span></td>
-<td>One action turns the parsed and corrected rows into normalized conversations, messages, participants and attachments. Every row links back to the exact unit, version and position in the original. For AI chats it also extracts <b>created works and topic chunks</b> (scan/tag → split → Chonkie chunk), which become searchable alongside the messages themselves.</td>
+<td><b>Human conversation layer:</b> normalized messages with named parties and labels. The same message found in two sources becomes two linked occurrences of one origin, never merged. Conversations are actual exchanges and can span platforms and packages; a single source's thread is not a conversation, and conversation boundary rules are a later design. <b>AI conversation layer:</b> each AI chat is normalized once per conversation, with no per-turn relational rows. Its turns are searchable, and created works and topic chunks are extracted (scan/tag → split → Chonkie). Every record traces to its package, member and native record.</td>
 <td>The field vocabulary comes from Go <code>engine/normalize</code> (<code>RecordEnvelope</code>, <code>Participant</code>, timestamp certainty) and is reused, not its PostgreSQL storage</td>
 <td>The lossless raw rows work (ChatGPT: 11 records accepted 10-30). No normalized tables exist in SurrealDB.</td>
 <td>Add normalized SurrealDB tables, plus a new step after verify in <code>ProcessUnitWorkflow</code> that builds them and applies the corrections. Re-running it is safe and gives the same result.</td></tr>
@@ -122,20 +122,15 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 </table>
 <p class="mute">Each phase ships, gets deployed and gets clicked through by you before the next one starts. I'll check every phase in a real browser against the deployed app, not just with tests.</p>
 
-<h2>Decisions I need from you</h2>
+<h2>Decisions (all settled)</h2>
 <div class="grid">
-<div class="card q"><h3>D1 — SMS parser</h3>
-<p><b>SBV streaming</b> (recommended): it handles large backups, keeps MMS attachments, and is already written in Go, needing only registration and a SurrealDB sink. <b>DuckDB <code>sms_xml</code></b> is faster to wire but is capped at 16 MiB and drops the attachment structure.</p></div>
+<div class="card q"><h3>D1 — SMS parser</h3><p><b>Decided (ADR-0101 §10):</b> streaming SBV.</p></div>
 <div class="card q"><h3>D2 — Intake selection donor</h3>
 <p><b>Decided:</b> Dremio PART transplant (owner, 2026-10-30), not Xplorer (owner, 2026-10-31).</p></div>
-<div class="card q"><h3>D3 — Size cap</h3>
-<p>Every original is read at most 16 MiB, and a real ChatGPT <code>conversations.json</code> is often larger. <b>Raise the cap, or stream large files through SBV and the native AI decoder</b> (recommended)? Without this, the first real export you pick will likely fail.</p></div>
-<div class="card q"><h3>D4 — Where corrections live</h3>
-<p>Phone → person mappings already exist in PostgreSQL (<code>registry.*</code>). Option one: <b>new SurrealDB correction tables</b> (recommended, per your 10-30 store rule), with the PostgreSQL registry imported into them once. Option two: keep identity in PostgreSQL and read it from both sides.</p></div>
-<div class="card q"><h3>D5 — Normalized namespace</h3>
-<p>The 10-27 plan allows exactly two SurrealDB namespaces, <code>intake</code> and <code>analysis</code>. Normalized messages and corrections go in <b><code>intake</code></b> (recommended), and model output later goes in <code>analysis</code>. Confirm?</p></div>
-<div class="card q"><h3>D6 — Timezone default</h3>
-<p>For raw times with no zone, default to <b>America/Detroit, flagged "assumed"</b> (recommended), or leave them unresolved until you set them per source?</p></div>
+<div class="card q"><h3>D3 — Size cap</h3><p><b>Decided (ADR-0101 §10):</b> no arbitrary caps, and files stream.</p></div>
+<div class="card q"><h3>D4 — Where data lives</h3><p><b>Decided (owner, 2026-10-30):</b> all data, identities included, goes in SurrealDB. PostgreSQL holds catalog metadata, membership, receipts and status only.</p></div>
+<div class="card q"><h3>D5 — Namespace</h3><p>SurrealDB <code>intake</code> for normalized records and corrections, <code>analysis</code> for model output (10-27 plan: exactly these two namespaces).</p></div>
+<div class="card q"><h3>D6 — Timezone</h3><p><b>Decided (ADR-0101 §9):</b> keep each device's timezone and clock per package. Conflicts are escalated; otherwise values are inferred. No blanket default.</p></div>
 </div>
 
 <h2>Out of scope for this plan</h2>

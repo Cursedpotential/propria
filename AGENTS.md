@@ -2,7 +2,7 @@
 
 Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
-**Donors:** before UI, donor or intake work, read [docs/DONORS.md](docs/DONORS.md). Don't re-ask the owner (owner, 2026-10-31).
+**Before UI, donor or intake work, read** [docs/DONORS.md](docs/DONORS.md) and [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) (container/package/conversation/party definitions). Don't re-ask the owner (owner, 2026-10-31).
 
 ## Sections
 
