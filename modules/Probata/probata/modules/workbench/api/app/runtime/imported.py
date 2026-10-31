@@ -7,7 +7,6 @@ Byline: Claude Code · Sonnet · 2026-10-02
     GET /api/imported/sources/{source_id}/threads   the conversations inside one source
     GET /api/imported/threads/{thread_id}/messages  one page of a thread, chat order
     GET /api/imported/calls                         calls (working.call_log when filled, else normalized records)
-    GET /api/imported/search?q=                     message search (Weaviate)
     GET /api/imported/identity                      named people a number can be merged into
     GET /api/imported/unknown-numbers?kind=         who still needs naming, most frequent first, as ONE list: numbers with no
                                                     person (no_person) and people still unconfirmed (unconfirmed)
@@ -24,14 +23,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
-from app.runtime.document_passage_search import router as document_search_router
 from app.runtime.imported_units import router as unit_router
-from app.service import ai_topic_search
 from app.service import imported as service
 
 router = APIRouter(prefix="/api/imported", tags=["imported"])
 router.include_router(unit_router)
-router.include_router(document_search_router)
 
 Opaque = Annotated[str, Path(min_length=1, max_length=2048, pattern=r"^[A-Za-z0-9_-]+$")]
 
@@ -118,119 +114,6 @@ async def calls_endpoint(
 ):
     try:
         return await service.calls(cursor=cursor, limit=limit)
-    except service.ImportedError as error:
-        raise _translate(error) from None
-
-
-@router.get("/search")
-async def search_endpoint(
-    q: Annotated[str, Query(min_length=1, max_length=200)],
-    limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    offset: Annotated[int, Query(ge=0, le=1000)] = 0,
-    corpus: Annotated[Literal["all", "human"], Query()] = "all",
-):
-    """Search indexed conversations, optionally restricted to independent human sources.
-
-    Inputs: keyword, page and corpus. Output: cited snippets and source links.
-    Effects: bounded read-only search. Use ai-topics/search for retained AI topics;
-    human scope excludes AI-derived passages before ranking and checks readback.
-    """
-    try:
-        if corpus == "human":
-            return await service.search(q, limit=limit, offset=offset, human_only=True)
-        return await service.search(q, limit=limit, offset=offset)
-    except service.ImportedError as error:
-        raise _translate(error) from None
-
-
-@router.get("/ai-topics/search")
-async def ai_topic_search_endpoint(
-    q: Annotated[str, Query(min_length=1, max_length=200)],
-    service_filter: Annotated[Literal["chatgpt", "claude", "gemini", "perplexity", "chat_memo"] | None,
-                              Query(alias="service")] = None,
-    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-    limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    cursor: Annotated[str | None, Query(max_length=4096)] = None,
-):
-    """Return read-only AI topic snippets and index-native source ranges.
-
-    Inputs: keyword, optional service/version filters and bounded continuation.
-    Outputs: one page or an explicit unavailable response. Effects: one Weaviate
-    read, no PG body access or processing. Choose human /search for independent
-    messages; this route cannot establish exact master/branch correspondence.
-    """
-    try:
-        return await ai_topic_search.search(q, service=service_filter, source_version_id=source_version_id,
-                                          limit=limit, cursor=cursor)
-    except service.ImportedError as error:
-        raise _translate(error) from None
-
-
-# Read-only vector inspector routes. Source filters and unit history above stay.
-# Grok Build · Grok 4.6 · 2026-10-22
-@router.get("/ai-topics/{object_id}/inspect")
-async def ai_topic_inspect_endpoint(
-    object_id: Annotated[str, Path(min_length=36, max_length=36)],
-    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-):
-    """Return an exact scoped index object's properties and actual numeric vectors.
-
-    Inputs: UUID and optional source/index bindings. Output: read-only inspection.
-    Effects: bounded Weaviate GET only. Choose after the user requests inspection;
-    this cannot create embeddings or upgrade indexed ranges to master identities.
-    """
-    try:
-        return await ai_topic_search.inspect_object(
-            object_id,
-            source_version_id=source_version_id,
-            index_conversation_digest=index_conversation_digest,
-        )
-    except service.ImportedError as error:
-        raise _translate(error) from None
-
-
-@router.get("/ai-topics/{object_id}/neighbors")
-async def ai_topic_neighbors_endpoint(
-    object_id: Annotated[str, Path(min_length=36, max_length=36)],
-    vector_name: Annotated[str, Query(min_length=1, max_length=128)],
-    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-):
-    """Return same-matter AI neighbors from a selected stored vector space.
-
-    Inputs: bound object and actual vector name. Output: at most ten hits/distances.
-    Effects: bounded Weaviate reads only, no provider or writes. Choose for numeric
-    neighborhood navigation; this route performs no cross-format consolidation.
-    """
-    try:
-        return await ai_topic_search.neighbors(
-            object_id,
-            vector_name,
-            source_version_id=source_version_id,
-            index_conversation_digest=index_conversation_digest,
-        )
-    except service.ImportedError as error:
-        raise _translate(error) from None
-
-
-@router.get("/ai-topics/{object_id}/map")
-async def ai_topic_map_endpoint(
-    object_id: Annotated[str, Path(min_length=36, max_length=36)],
-    vector_name: Annotated[str, Query(min_length=1, max_length=128)],
-    source_version_id: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-    index_conversation_digest: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
-):
-    """Return a bounded projected neighborhood with exact per-point source references.
-
-    Inputs: anchor UUID, actual vector space and optional source/index bindings.
-    Output: 2D PCA coordinates and at most eleven AI objects. Effects: Weaviate
-    reads and local projection only; no provider/PG/canonical mutation. Choose
-    for visual exploration; similarity does not consolidate source identities.
-    """
-    try:
-        return await ai_topic_search.vector_map(object_id, vector_name, source_version_id=source_version_id,
-                                                index_conversation_digest=index_conversation_digest)
     except service.ImportedError as error:
         raise _translate(error) from None
 

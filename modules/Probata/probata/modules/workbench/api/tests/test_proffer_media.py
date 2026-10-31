@@ -16,7 +16,7 @@ import json
 import pytest
 from app.repo import proffer_media_store
 from app.runtime import proffer as proffer_runtime
-from app.service import matter_mode, proffer_media
+from app.service import proffer_media
 from app.service.proffer_media_prefix import derived_media_prefix
 from app.types.source_roots import ROOTS_ENV
 from botocore.exceptions import ClientError

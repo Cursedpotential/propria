@@ -6,7 +6,6 @@ Byline amendment: Claude Code · Opus 5.5 · 2026-09-26 — unprovable runs are 
 from __future__ import annotations
 
 import asyncio
-from uuid import UUID
 
 import pytest
 from app.runtime import proffer_resources as runtime

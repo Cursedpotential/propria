@@ -13,15 +13,10 @@ import httpx
 import pytest
 from app.config import settings
 from app.runtime import case_identity, case_management, proffer as proffer_runtime
-from app.service import case_scope, matter_mode, proffer, proffer_batch
-from app.types.matter_mode import MatterMode
+from app.service import case_scope, matter_mode, proffer
 from app.types.proffer import ProfferStartRequest
-from app.types.proffer_batch import ProfferBatchStartRequest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from main import app as production_app
-from pydantic import TypeAdapter, ValidationError
-from starlette.middleware.base import BaseHTTPMiddleware
 
 MATTER = "11111111-1111-4111-8111-111111111111"
 COURT = "22222222-2222-4222-8222-222222222222"

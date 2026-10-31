@@ -65,12 +65,7 @@ from app.service.imported_calls import (
     _call_party as _call_party,
     calls as calls,
 )
-from app.service.imported_search import (
-    _snippet as _snippet,
-    _names_label as _names_label,
-    search as search,
-    review_queue as review_queue,
-)
+from app.service.imported_search import review_queue as review_queue
 from app.service.imported_numbers import (
     number_records as number_records,
     _activity as _activity,

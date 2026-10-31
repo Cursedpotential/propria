@@ -198,11 +198,6 @@ def get_table_detail(schema: str, table_name: str, *, limit: int = 5) -> dict:
     return result
 
 
-def get_vector_detail(collection_name: str, *, limit: int = 5) -> dict:
-    """Return bounded properties and vector previews for one Weaviate collection."""
-    return spine_json("GET", f"/v1/inspect/weaviate/{collection_name}", params={"limit": limit})
-
-
 def verify_sha256(sha256: str) -> dict:
     """POST /v1/verify/{sha256} passthrough -> the verdict panel payload.
 

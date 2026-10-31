@@ -156,13 +156,6 @@ class Settings(BaseSettings):
     imported_pg_database: str = "platform"
     imported_pg_user: str = "workbench_reader"
     imported_pg_password_file: str = "/run/secrets/workbench-pg-reader"
-    # Search reads the Weaviate chunks of the imported conversations directly (Postgres holds every message;
-    # Weaviate holds only chunks and one entry per call-log file; owner 2026-10-02).
-    imported_weaviate_url: str = "http://100.91.190.107:8082"
-    imported_weaviate_class: str = "ProfferChunks20261002"
-    # Retained topic collection declared by server/ai_chat_chunks/config.py in the
-    # preserved 2026-10-02 worktree. Reads only; never create/reindex from Workbench.
-    ai_topic_weaviate_class: str = "AiChatChunks20261002"
 
     # --- App ---
     app_port: int = 8020

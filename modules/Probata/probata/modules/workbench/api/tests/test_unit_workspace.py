@@ -1,7 +1,6 @@
 """Validate source-return authority and authenticated subject propagation at the BFF seam."""
 
 import copy
-from pathlib import Path
 
 import pytest
 from app.service import unit_workspace as service

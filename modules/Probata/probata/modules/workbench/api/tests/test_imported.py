@@ -223,17 +223,6 @@ def test_the_view_has_no_write_route():
     assert methods <= {"GET", "HEAD"}
 
 
-def test_search_failure_is_a_clean_503(monkeypatch):
-    class Boom:
-        def __init__(self, *a, **k): ...
-        async def __aenter__(self): return self
-        async def __aexit__(self, *a): return False
-        async def post(self, *a, **k):
-            raise service.httpx.ConnectError("down")
-
-    monkeypatch.setattr(service.httpx, "AsyncClient", Boom)
-    response = TestClient(_app()).get("/api/imported/search", params={"q": "title"})
-    assert response.status_code == 503 and "unavailable" in response.json()["detail"]
 
 
 def test_number_status_tells_named_placeholder_and_unknown_apart():

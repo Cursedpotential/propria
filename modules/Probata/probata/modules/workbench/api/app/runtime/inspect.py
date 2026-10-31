@@ -102,7 +102,7 @@ async def create_entity_endpoint(payload: EntityCreateRequest, request: Request)
 
 
 # ---------------------------------------------------------------------------
-# Data Explorer (raw PG + Weaviate read-only inspection views)
+# Data Explorer (raw PG read-only inspection views)
 # ---------------------------------------------------------------------------
 
 
@@ -118,14 +118,6 @@ async def get_schemas_endpoint():
 async def get_table_detail_endpoint(schema: str, table_name: str, limit: int = Query(5, ge=1, le=25)):
     try:
         return inspect_service.get_table_detail(schema, table_name, limit=limit)
-    except SpineError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail) from None
-
-
-@router.get("/schemas/weaviate/{collection_name}")
-async def get_vector_detail_endpoint(collection_name: str, limit: int = Query(5, ge=1, le=10)):
-    try:
-        return inspect_service.get_vector_detail(collection_name, limit=limit)
     except SpineError as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail) from None
 
