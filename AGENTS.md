@@ -148,6 +148,8 @@ _Byline: Codex · GPT-6 · 2026-10-08; direct owner correction in this chat._
 
 ### One case identity; independent operating and feature flags (owner, 2026-10-05)
 
+> **Superseded in part (owner, 2026-10-31): Dev mode is removed.** There is one operating mode, Live. Delete Dev/Live mode parameters, selectors, guards and blockers; do not add new ones. The single case identity below still holds. Errors are never hidden: a missing setting or failed step returns a clear error that names what to fix, at the point of use, and never stops unrelated services.
+
 **Live is the normal operating mode. Dev is an explicit operating policy, not a different case, dataset identity, person or source identity.** Every surface uses the same approved matter and court-case identifiers in both modes. Use **Dev / Live** and **Case page** in current product guidance.
 
 - Feature flags are separate, narrowly named controls. Operating mode must not silently flip authentication, evidence guards, retention, rollback or unrelated features together.
