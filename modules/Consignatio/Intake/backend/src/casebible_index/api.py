@@ -54,6 +54,7 @@ from .surrealfs_api import router as workspace_router
 from .surrealfs_webdav import router as filesystem_browser_router
 from .investigation.context_reader import router as context_reader_router
 from .investigation.unit_catalog import router as unit_catalog_router
+from .investigation.unit_process import router as unit_process_router
 from .investigation.synapse_api import router as synapse_router
 from .investigation.duckdb_api import router as duckdb_router
 
@@ -132,6 +133,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
     api.include_router(context_router)
     api.include_router(context_reader_router)
     api.include_router(unit_catalog_router)
+    api.include_router(unit_process_router)
     api.include_router(synapse_router)
     api.include_router(duckdb_router)
 
