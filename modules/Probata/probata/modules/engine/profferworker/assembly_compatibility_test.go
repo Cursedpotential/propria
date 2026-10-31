@@ -14,6 +14,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -112,7 +113,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// Synapse projection, dedicated DuckDB extraction and whole-unit registration;
 	// +1 first-run unit processing (ProcessUnitWorkflow, 2026-10-31);
 	// +1 select and mark containers and packages (ContainerWorkflow, ADR-0101).
-	if counts["workflow"] != 46 || counts["activity"] != 147 {
+	// +2 workflows and +2 Activities for STEP 2 package processing (2026-10-31): PackageProcessWorkflow,
+	// MemberExtractWorkflow, detect_member_format_activity and sbv_extract_context_activity.
+	if counts["workflow"] != 48 || counts["activity"] != 149 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -142,6 +145,11 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: superindex.IntakeUnitWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.ProcessUnitWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerWorkflowName},
+		// STEP 2 package processing, 2026-10-31.
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.PackageProcessWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.MemberExtractWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.DetectActivityName},
+		assemblyRegistration{Kind: "activity", Name: superindex.SBVExtractContextActivityName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))

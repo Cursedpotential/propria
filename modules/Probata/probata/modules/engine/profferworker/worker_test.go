@@ -15,6 +15,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/dedupe"
+	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
@@ -72,8 +73,9 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: whole-unit registration (superindex.IntakeUnitWorkflowName).
 	// +1: first-run unit processing (superindex.ProcessUnitWorkflowName).
 	// +1: select and mark containers and packages (superindex.ContainerWorkflowName, ADR-0101).
-	if recorder.workflowCount != 26 {
-		t.Fatalf("workflow registration count = %d, want 26", recorder.workflowCount)
+	// +2: STEP 2 package processing: PackageProcessWorkflow and its per-member child MemberExtractWorkflow.
+	if recorder.workflowCount != 28 {
+		t.Fatalf("workflow registration count = %d, want 28", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -81,7 +83,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, superindex.ProcessUnitWorkflowName, superindex.ContainerWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, superindex.ProcessUnitWorkflowName, superindex.ContainerWorkflowName, packageprocess.PackageProcessWorkflowName, packageprocess.MemberExtractWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}
@@ -108,11 +110,12 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: source-pinned atomic tool action; no direct browser-to-gateway execution.
 	// +1: exact native AI candidate bundle staging into the existing owner review store.
 	// +3: context source registration, package retention and package cataloging.
-	const standaloneActivityCount = 42
+	// +2: STEP 2 detect_member_format_activity and sbv_extract_context_activity.
+	const standaloneActivityCount = 44
 	const batchActivityCount = 5
 	repairActivityCount := len(stagegraph.RepairPlanActivities)
 	if len(recorder.names) != len(stagegraph.Stages)+replayAliasCount+standaloneActivityCount+batchActivityCount+repairActivityCount || len(stagegraph.Stages) != 26 || repairActivityCount != 5 {
-		t.Fatalf("activity registration count = %d, want 26 canonical + 3 replay aliases + 42 standalone + 5 batch + 5 repair-plan activities", len(recorder.names))
+		t.Fatalf("activity registration count = %d, want 26 canonical + 3 replay aliases + 44 standalone + 5 batch + 5 repair-plan activities", len(recorder.names))
 	}
 	for _, descriptor := range stagegraph.RepairPlanActivities {
 		found := 0

@@ -26,6 +26,33 @@ func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Store
 	if collection != "" && collection != "ProfferChunks20261002" {
 		return nil, errors.New("native human indexing requires the approved CONTEXT_CHUNKS_COLLECTION")
 	}
+	clients, err := humanObjectClients(stores)
+	if err != nil {
+		return nil, err
+	}
+	bundles := &humancontext.Bundles{
+		Root:      filepath.Join(cfg.DeriveScratchDir, "human-context"),
+		Opener:    &acquisition.HumanObjectSource{Clients: clients},
+		Extractor: &platformpostgres.HumanSourceDuckDB{Pool: pool},
+		Metadata:  &platformpostgres.HumanSourceMetadata{DB: pool},
+	}
+	embedder := embedding.NIM{BaseURL: cfg.ContextSearch.EmbedBaseURL, Model: cfg.ContextSearch.EmbedModel, APIKey: cfg.ContextSearch.EmbedAPIKey, StrictInput: true}
+	indexer := &humancontext.Indexer{Bundles: bundles, Embedder: embedder}
+	if collection != "" {
+		indexer.Target = &weaviate.HumanSourceTarget{Store: weaviate.Store{
+			BaseURL: cfg.ContextSearch.WeaviateURL, Collection: collection,
+			VectorName: cfg.ContextSearch.VectorName, EmbedModel: embedder.ModelName(),
+			CreateIfAbsent: false,
+		}}
+	}
+	return &humancontext.Activities{Bundles: bundles, Indexer: indexer}, nil
+}
+
+// humanObjectClients opens one S3 client per configured native object-store scheme.
+// Inputs: the configured stores; when empty, CASEBIBLE_R2_CONFIG_PATH and B2_CONFIG_PATH. Outputs: scheme-to-client map
+// or a configuration error. Effects: reads credential files and builds clients; no network call. Choose it for every
+// worker Activity that reads native originals directly (human context and package processing).
+func humanObjectClients(stores objectstores.Stores) (map[string]*s3.Client, error) {
 	configured := stores
 	if len(configured) == 0 {
 		configured = objectstores.Stores{}
@@ -47,20 +74,5 @@ func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Store
 		}
 		clients[scheme] = client
 	}
-	bundles := &humancontext.Bundles{
-		Root:      filepath.Join(cfg.DeriveScratchDir, "human-context"),
-		Opener:    &acquisition.HumanObjectSource{Clients: clients},
-		Extractor: &platformpostgres.HumanSourceDuckDB{Pool: pool},
-		Metadata:  &platformpostgres.HumanSourceMetadata{DB: pool},
-	}
-	embedder := embedding.NIM{BaseURL: cfg.ContextSearch.EmbedBaseURL, Model: cfg.ContextSearch.EmbedModel, APIKey: cfg.ContextSearch.EmbedAPIKey, StrictInput: true}
-	indexer := &humancontext.Indexer{Bundles: bundles, Embedder: embedder}
-	if collection != "" {
-		indexer.Target = &weaviate.HumanSourceTarget{Store: weaviate.Store{
-			BaseURL: cfg.ContextSearch.WeaviateURL, Collection: collection,
-			VectorName: cfg.ContextSearch.VectorName, EmbedModel: embedder.ModelName(),
-			CreateIfAbsent: false,
-		}}
-	}
-	return &humancontext.Activities{Bundles: bundles, Indexer: indexer}, nil
+	return clients, nil
 }

@@ -1,0 +1,264 @@
+package packageprocess
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/Cursedpotential/probata/engine/superindex"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+)
+
+// terminalStep reports whether a step can no longer change.
+func terminalStep(step string) bool {
+	switch step {
+	case StepVerified, StepDeferred, StepNeedsParser, StepFailed:
+		return true
+	}
+	return false
+}
+
+// failureMessage reduces a (possibly wrapped) Temporal failure to its application message, bounded for the card.
+func failureMessage(err error) string {
+	message := err.Error()
+	var app *temporal.ApplicationError
+	if errors.As(err, &app) && app.Message() != "" {
+		message = app.Message()
+	}
+	if len(message) > 500 {
+		message = message[:500]
+	}
+	return message
+}
+
+// retry builds a retry policy with the given attempts.
+func retry(attempts int32, initial, maximum time.Duration) *temporal.RetryPolicy {
+	return &temporal.RetryPolicy{InitialInterval: initial, MaximumInterval: maximum, MaximumAttempts: attempts}
+}
+
+// PackageProcessWorkflow processes every member of one package and reports per-member progress.
+// Inputs: a LIVE ProcessRequest naming the actor, matter, request key and package (unit) ID; no format, parser or
+// member list is accepted. Outputs: the final Progress, also served live by the `progress` query. Effects: one
+// Python Activity (package_resolve_members_activity) to read the members from the unit catalog, then one
+// MemberExtractWorkflow child per member, at most memberConcurrency at a time. A failing member records its error
+// and the rest continue; the workflow itself fails only on invalid input or when the package cannot be resolved.
+// State is completed when every member is verified, completed_with_issues when any member is failed, needs_parser,
+// deferred or partially decoded, and failed when the package could not be resolved or every member failed.
+// Choose it as the only entry point of STEP 2; it supersedes ProcessUnitWorkflow.
+func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, error) {
+	progress := &Progress{PackageID: in.PackageID, State: StateRunning, Members: []MemberProgress{}}
+	if err := workflow.SetQueryHandler(ctx, ProgressQuery, func() (Progress, error) { return progress.snapshot(), nil }); err != nil {
+		return *progress, err
+	}
+	if err := in.Validate(); err != nil {
+		progress.State, progress.Error = StateFailed, err.Error()
+		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact LIVE package processing command required: "+err.Error(), "PackageProcessSelection", nil)
+	}
+	queue := in.ActivityTaskQueue
+	if queue == "" {
+		queue = pythonTaskQueueDefault
+	}
+	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	var resolved ResolveResult
+	if err := workflow.ExecuteActivity(resolveCtx, ResolveMembersActivityName, ResolveRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID}).Get(ctx, &resolved); err != nil {
+		progress.State, progress.Error = StateFailed, failureMessage(err)
+		return progress.snapshot(), err
+	}
+	if len(resolved.Members) == 0 {
+		progress.State, progress.Error = StateFailed, "the package has no received members to process"
+		return progress.snapshot(), temporal.NewNonRetryableApplicationError(progress.Error, "PackageProcessEmpty", nil)
+	}
+	for _, m := range resolved.Members {
+		progress.Members = append(progress.Members, MemberProgress{Path: m.Path, B2Version: m.B2Version, Step: StepPending})
+	}
+	apply := func(u MemberUpdate, final bool) {
+		if u.Index < 0 || u.Index >= len(progress.Members) {
+			return
+		}
+		m := &progress.Members[u.Index]
+		if terminalStep(m.Step) && !final {
+			return
+		}
+		m.Step = u.Step
+		if u.DetectedFormat != "" {
+			m.DetectedFormat = u.DetectedFormat
+		}
+		if u.Route != "" {
+			m.Route = u.Route
+		}
+		if u.GenerationID != "" {
+			m.GenerationID = u.GenerationID
+		}
+		if u.NativeCount != nil {
+			n := *u.NativeCount
+			m.NativeCount = &n
+		}
+		if final {
+			m.RecordCount, m.Error = u.RecordCount, u.Error
+		}
+	}
+	signals := workflow.GetSignalChannel(ctx, MemberStepSignal)
+	workflow.Go(ctx, func(gctx workflow.Context) {
+		for {
+			var update MemberUpdate
+			signals.Receive(gctx, &update)
+			apply(update, false)
+		}
+	})
+	parentID := workflow.GetInfo(ctx).WorkflowExecution.ID
+	semaphore := workflow.NewSemaphore(ctx, memberConcurrency)
+	group := workflow.NewWaitGroup(ctx)
+	for i, member := range resolved.Members {
+		group.Add(1)
+		workflow.Go(ctx, func(gctx workflow.Context) {
+			defer group.Done()
+			if err := semaphore.Acquire(gctx, 1); err != nil {
+				apply(MemberUpdate{Index: i, Step: StepFailed, Error: failureMessage(err)}, true)
+				return
+			}
+			defer semaphore.Release(1)
+			child := workflow.WithChildOptions(gctx, workflow.ChildWorkflowOptions{WorkflowID: parentID + "/member/" + strconv.Itoa(i)})
+			request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: i, Member: member, ParentWorkflowID: parentID, ActivityTaskQueue: queue}
+			var result MemberUpdate
+			if err := workflow.ExecuteChildWorkflow(child, MemberExtractWorkflowName, request).Get(gctx, &result); err != nil {
+				apply(MemberUpdate{Index: i, Step: StepFailed, Error: failureMessage(err)}, true)
+				return
+			}
+			result.Index = i
+			apply(result, true)
+		})
+	}
+	group.Wait(ctx)
+	progress.State = packageState(progress.Members)
+	return progress.snapshot(), nil
+}
+
+// packageState summarises the members into the package state.
+// Inputs: the final member progress. Outputs: completed, completed_with_issues or failed. Effects: none.
+func packageState(members []MemberProgress) string {
+	failed, clean := 0, 0
+	for _, m := range members {
+		if m.Step == StepFailed {
+			failed++
+		}
+		if m.Step == StepVerified && m.Error == "" {
+			clean++
+		}
+	}
+	switch {
+	case clean == len(members):
+		return StateCompleted
+	case failed == len(members):
+		return StateFailed
+	default:
+		return StateCompletedWithIssues
+	}
+}
+
+// DetectRequest is the detection Activity's input.
+// Inputs: the trusted identities and the member's exact pins. Outputs: the payload. Effects: none.
+type DetectRequest struct {
+	Subject      string `json:"subject"`
+	MatterID     string `json:"matter_id"`
+	PackageID    string `json:"package_id"`
+	OccurrenceID string `json:"occurrence_id"`
+	VersionID    string `json:"version_id"`
+	Path         string `json:"path"`
+}
+
+// sbvVerifyReceipt is what sbv_verify_context_activity returns.
+type sbvVerifyReceipt struct {
+	Status             string `json:"status"`
+	RecordCount        int64  `json:"record_count"`
+	SHA256             string `json:"sha256"`
+	AttachmentFailures int    `json:"attachment_failures"`
+	RejectedRecords    int    `json:"rejected_records"`
+}
+
+// MemberExtractWorkflow detects one member's format, routes it, and extracts then independently verifies it.
+// Inputs: a MemberRequest from PackageProcessWorkflow. Outputs: the final MemberUpdate. Effects: one Go Activity
+// (detect_member_format_activity), then by route either sbv_extract_context_activity (Go) plus
+// sbv_verify_context_activity (Python), or duckdb_extract_context_activity plus duckdb_verify_context_activity
+// (Python), or nothing for deferred_embedded_material and needs_parser, which are recorded as visible statuses.
+// Every step change is signalled to the parent so its `progress` query is live. It never fails the parent: errors
+// become a failed step with the message. Choose it only as a child of PackageProcessWorkflow.
+func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate, error) {
+	update := MemberUpdate{Index: in.Index, Step: StepPending}
+	report := func(step string) {
+		update.Step = step
+		if in.ParentWorkflowID == "" {
+			return
+		}
+		_ = workflow.SignalExternalWorkflow(ctx, in.ParentWorkflowID, "", MemberStepSignal, MemberUpdate{
+			Index: in.Index, Step: step, DetectedFormat: update.DetectedFormat, Route: update.Route, GenerationID: update.GenerationID, NativeCount: update.NativeCount}).Get(ctx, nil)
+	}
+	fail := func(err error) (MemberUpdate, error) {
+		update.Error = failureMessage(err)
+		report(StepFailed)
+		return update, nil
+	}
+	short := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	report(StepDetecting)
+	var detection Detection
+	detectRequest := DetectRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Path: in.Member.Path}
+	if err := workflow.ExecuteActivity(short, DetectActivityName, detectRequest).Get(ctx, &detection); err != nil {
+		return fail(err)
+	}
+	update.DetectedFormat, update.Route, update.NativeCount = detection.DetectedFormat, detection.Route, detection.NativeCount
+	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Mode: "LIVE"}
+	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
+	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(5, 10*time.Second, 2*time.Minute)})
+	switch detection.Route {
+	case RouteSBV:
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "sbv_streaming_sms:1.4.0")
+		update.GenerationID = selection.GenerationID
+		report(StepExtracting)
+		var extracted superindex.SBVContextReceipt
+		if err := workflow.ExecuteActivity(goLong, superindex.SBVExtractContextActivityName, selection).Get(ctx, &extracted); err != nil {
+			return fail(err)
+		}
+		report(StepVerifying)
+		var verified sbvVerifyReceipt
+		if err := workflow.ExecuteActivity(pythonLong, SBVVerifyActivityName, selection).Get(ctx, &verified); err != nil {
+			return fail(err)
+		}
+		if (verified.Status != "verified" && verified.Status != "partial") || verified.RecordCount != extracted.RecordCount || verified.SHA256 != extracted.SHA256 {
+			return fail(errors.New("independent SBV readback differs from the extraction receipt"))
+		}
+		count := int(verified.RecordCount)
+		update.RecordCount = &count
+		if verified.Status == "partial" {
+			update.Error = fmt.Sprintf("partial decode: %d attachment failure(s), %d rejected record(s) remain visible", verified.AttachmentFailures, verified.RejectedRecords)
+		}
+		report(StepVerified)
+	case RouteDuckDB:
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "duckdb:"+detection.Template)
+		update.GenerationID = selection.GenerationID
+		request := superindex.DuckDBContextRequest{SynapseRequest: selection, Format: detection.Template}
+		report(StepExtracting)
+		var published, verified superindex.DuckDBContextReceipt
+		if err := workflow.ExecuteActivity(pythonLong, DuckDBExtractActivity, request).Get(ctx, &published); err != nil {
+			return fail(err)
+		}
+		report(StepVerifying)
+		if err := workflow.ExecuteActivity(pythonLong, DuckDBVerifyActivity, request).Get(ctx, &verified); err != nil {
+			return fail(err)
+		}
+		if published != verified || verified.Status != "verified" || verified.DuckDBVersion != "2.0.0" {
+			return fail(errors.New("dedicated extraction and Surreal readback differ"))
+		}
+		count := verified.RecordCount
+		update.RecordCount = &count
+		report(StepVerified)
+	case RouteDeferred:
+		update.Error = detection.Reason
+		report(StepDeferred)
+	default:
+		update.Route = RouteNeedsParser
+		update.Error = detection.Reason
+		report(StepNeedsParser)
+	}
+	return update, nil
+}

@@ -11,6 +11,8 @@ import (
 )
 
 // ProcessUnitWorkflowName identifies first-run unit processing (extract then verify context).
+// Superseded by packageprocess.PackageProcessWorkflow (2026-10-31); kept registered only while the deployed
+// /context/unit-catalog/{id}/process route still starts it.
 // Inputs: none. Outputs: the registered workflow name. Effects: none.
 const ProcessUnitWorkflowName = "ProcessUnitWorkflow"
 

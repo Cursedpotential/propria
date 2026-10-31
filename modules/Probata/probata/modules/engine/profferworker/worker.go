@@ -33,6 +33,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/nativeextraction"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
+	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
@@ -65,6 +66,14 @@ type Registrations struct {
 	// Inputs: configured bundles/indexer. Outputs: four named Activities and compact receipts.
 	// Effects: registration only; choose for registered human sources without legacy import admission.
 	HumanContext *humancontext.Activities
+	// PackageProcess serves PackageProcessWorkflow and MemberExtractWorkflow: member format detection through a
+	// pinned ranged B2 read. Inputs: the Intake context backend and the B2 opener. Outputs: detect_member_format_activity.
+	// Effects: registration only; nil registers a fail-closed detector. Choose with SBVContext (STEP 2).
+	PackageProcess *packageprocess.Activities
+	// SBVContext streams SMS Backup XML through the SBV parser into hosted Surreal context.
+	// Inputs: the Intake context backend, scratch root and B2 opener. Outputs: sbv_extract_context_activity.
+	// Effects: registration only; nil registers a fail-closed handler that names the missing configuration.
+	SBVContext *superindex.SBVContextActivities
 	// ContextPackage reuses exact native placement and compact metadata registration.
 	// Inputs: sealed refs. Outputs: package pins. Effects: none until its Activity runs.
 	ContextPackage activities.AIContextPackageActivities
@@ -278,9 +287,14 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
 	// First-run unit processing: DuckDB extract then verify per source, with a progress query.
+	// Superseded by PackageProcessWorkflow below, but still started by the deployed /context/unit-catalog/{id}/process
+	// route and Workbench client until the UI moves to /api/intake/packages. Remove with that route.
 	registrar.RegisterWorkflowWithOptions(superindex.ProcessUnitWorkflow, workflow.RegisterOptions{Name: superindex.ProcessUnitWorkflowName})
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
+	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
+	packageprocess.Register(registrar, registrations.PackageProcess)
+	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)
@@ -924,12 +938,18 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
+	packageProcess, sbvContext, err := buildPackageProcess(stores, cfg)
+	if err != nil {
+		return Registrations{}, err
+	}
 	aiWorkproductPlacement := activities.NewAIWorkproductPlacementActivities(cfg.DeriveScratchDir, objectStores)
 	unitHead, unitRead, unitAuthorize := batchUnitProvider(stores)
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
 		SourcePreview:          sourcePreview,
 		HumanContext:           humanContext,
+		PackageProcess:         packageProcess,
+		SBVContext:             sbvContext,
 		ContextPackage:         activities.AIContextPackageActivities{Placement: aiWorkproductPlacement, Metadata: contextSourceStore, Catalog: nativeContextCatalog(os.Getenv("AI_CONTEXT_CATALOG_DATABASE_URL_FILE"))},
 		ContextSource:          activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
 		// Optional worker-owned root: unset fails visibly when invoked; no source or DB writes.

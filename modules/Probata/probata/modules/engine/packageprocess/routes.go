@@ -1,0 +1,111 @@
+// Package packageprocess is STEP 2 of the owner's intake pipeline: process one package.
+//
+// A package is the processing unit (ADR-0101 sections 1 and 2). PackageProcessWorkflow resolves its members,
+// then runs one MemberExtractWorkflow child per member. Every step is its own Temporal Activity (ADR-0101
+// section 10): the orchestrator, never the owner, picks the parser, template and schema. The single
+// detected-format to route-and-template table lives in this file; nothing else decides a route.
+package packageprocess
+
+import "fmt"
+
+// Routes a member can take after format detection. They are the only four values the progress contract carries.
+const (
+	// RouteSBV streams the member through the SBV SMS parser (Go Activity, then independent Python verification).
+	RouteSBV = "sbv"
+	// RouteDuckDB extracts text with a retained DuckDB template on the dedicated duckdb-elt service.
+	RouteDuckDB = "duckdb"
+	// RouteDeferred marks media and embedded material that the separate, not yet built, embedded-material Activity owns.
+	RouteDeferred = "deferred_embedded_material"
+	// RouteNeedsParser marks a detected or undetected format for which no parser route exists yet. It is a visible
+	// status, never a silent skip.
+	RouteNeedsParser = "needs_parser"
+)
+
+// RouteEntry maps one detected format to its route and, for the DuckDB route, the retained template name.
+// Inputs: none (constant data). Outputs: one row of the routing table. Effects: none. Note explains the row for
+// the progress card and for reviewers.
+type RouteEntry struct {
+	Format   string
+	Route    string
+	Template string
+	Note     string
+}
+
+// UnroutedTemplate names a retained DuckDB template that is deliberately not reachable from detection.
+// Inputs: none. Outputs: one exception row. Effects: none. The table test requires every retained template to
+// appear either in a RouteEntry or here, with a reason.
+type UnroutedTemplate struct {
+	Template string
+	Reason   string
+}
+
+// routeTable is the ONE checked name-mapping table: detected format -> route and DuckDB template name.
+// Detected formats are the identifiers produced by sourceformat.Detect, the SBV parseonly.DetectFormat
+// identifiers, and the media classes of detectMedia. Template names are the keys of
+// postgres.DedicatedELTTemplates (checked by routes_test.go against the engine and against
+// deploy/duckdb-elt/templates.json).
+var routeTable = []RouteEntry{
+	{Format: "smsbackuprestore_xml", Route: RouteSBV, Note: "SMS Backup & Restore XML streams through the SBV parser (owner rule, ADR-0101 section 10)"},
+	{Format: "csv", Route: RouteDuckDB, Template: "csv"},
+	{Format: "ndjson", Route: RouteDuckDB, Template: "ndjson"},
+	{Format: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
+	{Format: "claude_ai_export_json", Route: RouteDuckDB, Template: "claude_ai_export_json"},
+	{Format: "messages_transcript", Route: RouteDuckDB, Template: "imessage_text"},
+	{Format: "facebook_messenger_json", Route: RouteDuckDB, Template: "facebook_messenger_json"},
+	{Format: "facebook_messenger_html", Route: RouteDuckDB, Template: "facebook_messenger_html"},
+	{Format: "generic_html_document", Route: RouteDuckDB, Template: "generic_html_document"},
+	{Format: "text", Route: RouteDuckDB, Template: "plain_text_document"},
+
+	{Format: "media_image", Route: RouteDeferred, Note: "image bytes; the embedded-material Activity is not built yet"},
+	{Format: "media_video", Route: RouteDeferred, Note: "video bytes; the embedded-material Activity is not built yet"},
+	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
+
+	{Format: "callsbackuprestore_xml", Route: RouteNeedsParser, Note: "SMS Backup & Restore call log; no call-log route in this pipeline yet"},
+	{Format: "imessage_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
+	{Format: "imessage_txt", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
+	{Format: "google_voice_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
+	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
+	{Format: "chatgpt_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "claude_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "gemini_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "json", Route: RouteNeedsParser, Note: "JSON without a recognised export signature"},
+	{Format: "xml", Route: RouteNeedsParser, Note: "XML without a recognised export root"},
+	{Format: "pdf", Route: RouteNeedsParser, Note: "document parser (Docling) is not routed here yet"},
+	{Format: "docx", Route: RouteNeedsParser, Note: "document parser is not routed here yet"},
+	{Format: "archive", Route: RouteNeedsParser, Note: "nested archive; the container extract step owns archives (ADR-0101 section 5)"},
+	{Format: "binary", Route: RouteNeedsParser, Note: "opaque binary content with no media or document signature"},
+	{Format: "email_eml", Route: RouteNeedsParser, Note: "SBV email importers do not expose record bytes"},
+	{Format: "email_mbox", Route: RouteNeedsParser, Note: "SBV email importers do not expose record bytes"},
+	{Format: "empty", Route: RouteNeedsParser, Note: "the member has no bytes"},
+}
+
+// unroutedTemplates lists retained templates detection must never select, each with the reason.
+var unroutedTemplates = []UnroutedTemplate{
+	{Template: "sms_xml", Reason: "SMS XML is owned by the SBV streaming route; the DuckDB template is retained for the legacy structured-ELT path only"},
+	{Template: "chatgpt_json_array_legacy", Reason: "explicit legacy-only template; the orchestrator never selects it automatically"},
+}
+
+// RouteTable returns a copy of the routing table.
+// Inputs: none. Outputs: every RouteEntry. Effects: none. Choose it for tests and diagnostics; production code
+// resolves one format through RouteFor.
+func RouteTable() []RouteEntry {
+	return append([]RouteEntry(nil), routeTable...)
+}
+
+// UnroutedTemplates returns a copy of the deliberately unrouted retained templates.
+// Inputs: none. Outputs: the exception rows. Effects: none. Choose it for tests and diagnostics.
+func UnroutedTemplates() []UnroutedTemplate {
+	return append([]UnroutedTemplate(nil), unroutedTemplates...)
+}
+
+// RouteFor resolves a detected format to its table row; an unknown format becomes a needs_parser row.
+// Inputs: a detected format identifier. Outputs: the RouteEntry, with ok=false when the format is not in the
+// table. Effects: none. Choose it as the only way to turn a detection into a route.
+func RouteFor(format string) (entry RouteEntry, ok bool) {
+	for _, row := range routeTable {
+		if row.Format == format {
+			return row, true
+		}
+	}
+	return RouteEntry{Format: format, Route: RouteNeedsParser, Note: fmt.Sprintf("no parser route for detected format %q", format)}, false
+}
