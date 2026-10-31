@@ -3,3 +3,14 @@
 @media(min-width:1600px){.pw-main{padding:22px}.pw-card{min-height:255px}.pw-package,.pw-metadata,.pw-provenance{min-height:310px}.pw-viewer,.pw-chunks,.pw-timeline{min-height:285px}}
 @media(max-width:1150px){.pw-heading{align-items:flex-start;flex-direction:column;gap:14px}.pw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pw-expanded{grid-template-columns:1fr}.pw-breadcrumb{display:none}.pw-top-actions{margin-left:auto}.pw-unit{width:100%}}
 @media(max-width:650px){.pw-shell{grid-template-columns:59px minmax(0,1fr);grid-template-rows:56px 1fr}.pw-brand span{font-size:14px;letter-spacing:4px}.pw-topbar{padding:0 14px;gap:10px}.pw-top-actions>button{display:none}.pw-sidebar span{display:none}.pw-sidebar>a,.pw-sidebar>button,.pw-sidebar-bottom>a{padding:14px;gap:0}.pw-main{padding:18px 12px}.pw-heading h1{font-size:23px}.pw-heading p{font-size:12px}.pw-grid{grid-template-columns:1fr}.pw-unit{gap:12px;padding:12px}.pw-unit>div{min-width:0}.pw-unit>div+div{padding-left:12px}.pw-unit>div:last-child{display:none}.pw-card{min-height:230px}.pw-top-actions .pw-button{font-size:11px;padding:0 9px}}
+/* Charcoal + blue/slate token override for everything rendered inside the unit workspace (owner, 2026-10-31).
+   /workspace mounts outside the desktop ThemeProvider, so shadcn components fell back to the light :root
+   palette and rendered cream panels. These values re-point every shadcn token to the workspace palette. */
+.pw-shell{--background:#0c0f12;--foreground:#ecf0f4;--card:#12171c;--card-foreground:#ecf0f4;--popover:#141a20;--popover-foreground:#ecf0f4;--primary:#57b2ff;--primary-foreground:#081521;--secondary:#1a2129;--secondary-foreground:#e1e7ee;--muted:#161c22;--muted-foreground:#9aa6b5;--accent:#17222e;--accent-foreground:#cfe6ff;--destructive:#e06e65;--border:#262b31;--input:#323a43;--ring:#57b2ff}
+.pw-shell table{width:100%;border-collapse:collapse;font-size:12px}
+.pw-shell th{background:#11161b;color:#9aa6b5;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--pw-border)}
+.pw-shell td{padding:6px 10px;border-bottom:1px solid #1c2229;color:#dbe2ea}
+.pw-shell tbody tr:hover td{background:#141b22}
+.pw-shell select,.pw-shell input,.pw-shell textarea{background:#11161b;color:#e7edf5;border:1px solid #2b323a;border-radius:6px;min-height:30px;padding:0 8px}
+.pw-shell textarea{padding:6px 8px}
+.pw-shell input[type=checkbox],.pw-shell input[type=radio]{min-height:auto;accent-color:#57b2ff}
