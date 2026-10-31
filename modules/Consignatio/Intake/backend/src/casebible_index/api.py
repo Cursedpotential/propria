@@ -58,6 +58,8 @@ from .investigation.unit_catalog import router as unit_catalog_router
 from .investigation.unit_process import router as unit_process_router
 from .investigation.synapse_api import router as synapse_router
 from .investigation.duckdb_api import router as duckdb_router
+from .investigation.package_process import router as package_process_router
+from .investigation.sbv_context import router as sbv_context_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -138,6 +140,9 @@ def create_api(settings: Settings | None = None) -> FastAPI:
     api.include_router(container_router)
     api.include_router(synapse_router)
     api.include_router(duckdb_router)
+    # STEP 2: package processing start/progress, and the SBV sink the Go streaming Activity publishes into.
+    api.include_router(package_process_router)
+    api.include_router(sbv_context_router)
 
     @api.post("/intake/selection/preview")
     def preview_intake_selection(request: IntakeSelectionPreviewRequest) -> dict:
