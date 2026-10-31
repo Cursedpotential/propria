@@ -40,7 +40,7 @@ th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{b
 <li>If a verify fails, the move stops for that file. The old copy stays and the error is shown on that file.</li>
 <li><b>Whole only:</b> every move or delete checks the intake catalog first. A marked package or container moves whole. A file that belongs to a package can't be moved or deleted alone, and the error names the package to move instead.</li>
 <li>Marks, manifests and package membership move with the files.</li>
-<li>This reuses the existing placement copy and verify code, without its Postgres admission and plan steps. Receipts are stored in SurrealDB.</li>
+<li>This reuses the existing placement copy and verify code, without its Postgres admission and plan steps. Receipts are stored in PostgreSQL.</li>
 </ul>
 <b>Default:</b> "delete" in a versioned bucket hides the old file behind a delete marker. Its old version stays recoverable in the bucket history, and nothing is purged.<br>
 <b>Needs:</b> a B2 key with list, read, write and delete on the case vault prefix. This one key covers both moves and manifests, replacing the earlier "no delete" manifest key.</td></tr>
@@ -173,6 +173,15 @@ Say "go" to take every default as written, or name the rows to change.</div>
 </ul>
 Every item links back to its source message and locator.</li>
 <li><b>Where the results go.</b> Into SurrealDB, using its graph relations, full-text and vector search, so people, events and claims can be queried together. INITE Brain gets the claims and knowledge, Synapse the graph, and Timesketch-style views the timeline. Models are called through LiteLLM.</li>
+</ol>
+
+<h2>Data boundary (owner, 2026-10-31), done with the fold into one Probata backend</h2>
+<ol>
+<li>Move receipts: PostgreSQL.</li>
+<li>Move the unit and container catalogs from SurrealDB to PostgreSQL. That covers <code>context_unit_catalog</code>, the container catalog tables (<code>context_container_*</code>, <code>context_package_member</code>) and the unit catalog.</li>
+<li>Point the Dremio adapter and package catalog reads at the PostgreSQL catalog.</li>
+<li>Store verification results and receipts in PostgreSQL. SurrealDB keeps only the data that was verified.</li>
+<li>Every SurrealDB record keeps its unit, source version and generation IDs. No catalog or receipt tables in SurrealDB.</li>
 </ol>
 
 <h2>Queued: Superindex migration and hybrid search (owner, 2026-10-31)</h2>
