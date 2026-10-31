@@ -77,12 +77,11 @@ services:
       # One bounded raw-view callback; no extraction or indexing side effects.
       SOURCE_PREVIEW_CALLBACK_URL: ${SOURCE_PREVIEW_CALLBACK_URL:-}
       PROFFER_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
-      # Opt-in (2026-10-31): STEP 2 package processing. The Intake context backend URL and the mounted service credential
-      # that Intake's PROFFER_PLACEMENT_SERVICE_TOKEN_FILE check accepts; both or neither. Unset leaves
-      # detect_member_format_activity and sbv_extract_context_activity registered but failing closed with a message that
-      # names these two variables. Mount the credential file under /run/secrets before setting the second variable.
-      INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-}
-      INTAKE_CONTEXT_BACKEND_TOKEN_FILE: ${INTAKE_CONTEXT_BACKEND_TOKEN_FILE:-}
+      # STEP 2 package processing (2026-10-31): the Go Activities call the Intake API (superindex, tailnet 8765) with
+      # the shared Propria service token. Intake checks it as PROFFER_PLACEMENT_SERVICE_TOKEN_FILE from the same host
+      # file (/data/probata/secrets/proffer/service-token, mounted below). SBV itself has no credential.
+      INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-http://100.91.190.107:8765}
+      INTAKE_CONTEXT_BACKEND_TOKEN_FILE: ${INTAKE_CONTEXT_BACKEND_TOKEN_FILE:-/run/secrets/proffer-service-token}
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
