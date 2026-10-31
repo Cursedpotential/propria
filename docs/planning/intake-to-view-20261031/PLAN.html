@@ -81,16 +81,16 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <td>Add correction-layer tables in SurrealDB (participant map, time, thread, metadata) and point the existing identity UI at them.</td></tr>
 
 <tr><td><b>6 Import</b><br><span class="b miss">MISSING (normalized)</span></td>
-<td>One action turns the parsed and corrected rows into normalized conversations, messages, participants and attachments. Every row links back to the exact unit, version and position in the original.</td>
+<td>One action turns the parsed and corrected rows into normalized conversations, messages, participants and attachments. Every row links back to the exact unit, version and position in the original. For AI chats it also extracts <b>created works and topic chunks</b> (scan/tag → split → Chonkie chunk), and those are what AI search indexes.</td>
 <td>The field vocabulary comes from Go <code>engine/normalize</code> (<code>RecordEnvelope</code>, <code>Participant</code>, timestamp certainty) and is reused, not its PostgreSQL storage</td>
 <td>The lossless raw rows work (ChatGPT: 11 records accepted 10-30). No normalized tables exist in SurrealDB.</td>
 <td>Add normalized SurrealDB tables, plus a new step after verify in <code>ProcessUnitWorkflow</code> that builds them and applies the corrections. Re-running it is safe and gives the same result.</td></tr>
 
 <tr><td><b>7 View</b><br><span class="b part">PARTIAL</span></td>
-<td>A threaded message viewer with a conversation list, chat bubbles, a media grid and search across sources. Filters cover person, date range and medium. Each message has "show in original".</td>
+<td><b>Human messages (SMS, Messenger and the like):</b> a threaded viewer with a conversation list, chat bubbles, a media grid and message-level search across sources. Filters cover person, date range and medium. Each message has "show in original".<br><b>AI chats:</b> whole-conversation navigation, including branches and tool turns, for reading. Search returns <i>created works and topic chunks</i> with source locators, never individual AI messages (root AGENTS.md, context-first rule).</td>
 <td><b>SBV</b>: <code>conversation-list, message-thread-view, message-bubble, media-only-grid, attachment-preview, date-range-filter</code> (already ported, MIT)</td>
 <td>The good viewer is real but reads PostgreSQL and Weaviate, which are being retired. The SurrealDB reader is one flat list.</td>
-<td>Add thread, message and search routes over the normalized SurrealDB tables, then reconnect the SBV components' data to them.</td></tr>
+<td>Add thread, message and search routes over the normalized SurrealDB tables, then reconnect the SBV components' data to them. Message search covers human messaging only. AI-chat search goes through work and topic-chunk records.</td></tr>
 </table>
 
 <h2>Cards on the overview</h2>
@@ -114,7 +114,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <tr><td><b>P2</b></td><td>Parse with detection and a dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
 <tr><td><b>P3</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
 <tr><td><b>P4</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
-<tr><td><b>P5</b></td><td>The SBV threaded viewer on normalized data, with search and filters</td><td>Read and search your normalized messages</td></tr>
+<tr><td><b>P5</b></td><td>The SBV threaded viewer on normalized human messages, with message search and filters. AI chats get conversation navigation, with search over created works and topic chunks.</td><td>Read and search your messages, and find AI work products without AI messages cluttering the results</td></tr>
 <tr><td><b>P6</b></td><td>Real Metadata and Provenance cards; Chunks re-pointed to the new data</td><td>A dashboard with no placeholders on the intake path</td></tr>
 <tr><td><b>P7</b></td><td>Timeline (Timesketch), then model extraction feeding Claims and Graph</td><td>Analysis on top of the clean context</td></tr>
 </table>
