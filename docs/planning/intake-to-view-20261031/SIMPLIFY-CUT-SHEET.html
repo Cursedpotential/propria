@@ -63,8 +63,8 @@ Per-message communication party (whether you took part) comes with the normalize
   </ul></li>
 <li><b>One config.</b> Intake's settings move onto the Workbench app: SurrealDB, B2 object stores, the catalog DSN and Temporal.</li>
 <li><b>Python worker.</b> The Python Activities keep running as a worker process, started from the same image with a different command.</li>
-<li><b>Re-point callers.</b> The Go worker calls the Workbench URL, with no token. Every <code>:8765</code> user moves there too: <code>PROPRIA_WORKSPACE_URL</code>, discovery and search.</li>
-<li><b>Retire superindex.</b> The superindex API app on 8765 is stopped after the merged app passes the live run.</li>
+<li><b>Re-point callers.</b> The Go worker calls the Probata URL with no token, for intake and context routes only.</li>
+<li><b>Superindex search stays up.</b> The superindex app on 8765 keeps serving search for <code>/messages/search</code>, the propria-search plugin (<code>PROPRIA_SUPERINDEX_URL</code>), <code>PROPRIA_WORKSPACE_URL</code> and discovery, all on its Weaviate data, until the owner handles it. Only the intake routes fold into Probata. Nothing that serves search is stopped.</li>
 </ol>
 
 <h2>3. What can stop the whole worker or starter (cut first)</h2>
