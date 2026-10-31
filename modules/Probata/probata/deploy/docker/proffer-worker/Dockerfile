@@ -26,6 +26,7 @@ COPY modules/Probata/probata/server/tools/__init__.py modules/Probata/probata/se
 COPY modules/Probata/probata/server/tools/extractors/__init__.py modules/Probata/probata/server/tools/extractors/extract_text.py /src/modules/Probata/probata/server/tools/extractors/
 COPY modules/Probata/probata/server/tools/extractors/html_text/__init__.py modules/Probata/probata/server/tools/extractors/html_text/_common.py modules/Probata/probata/server/tools/extractors/html_text/_ranks.py modules/Probata/probata/server/tools/extractors/html_text/lxml_html.py /src/modules/Probata/probata/server/tools/extractors/html_text/
 COPY modules/Probata/probata/sql/bootstrap/schema_snapshot_20260907.sql /src/modules/Probata/probata/sql/bootstrap/schema_snapshot_20260907.sql
+COPY modules/Probata/probata/server/analysis/native_semantica.py modules/Probata/probata/server/analysis/native_semantica_result.py /src/modules/Probata/probata/server/analysis/
 COPY modules/Probata/probata/tests/fixtures/probata_mixed_demo/imessage-thread.txt /src/modules/Probata/probata/tests/fixtures/probata_mixed_demo/imessage-thread.txt
 COPY modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql /src/modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql
 COPY modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql /src/modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql
