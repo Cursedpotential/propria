@@ -1,7 +1,7 @@
 """Thin starter for the two conversation-chunk workflows. It runs nothing itself; Temporal does, and keeps the record.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-Updated: Codex · GPT-5 · 2026-10-05 — explicit policy and neutral case-scope preflight.
+Updated: Claude Code · Opus 5.5 · 2026-10-31 — Dev mode and the starter round-trip removed.
 Updated: Codex · gpt-6.1-sol · 2026-10-06 — managed synchronous admission before async dispatch.
 
     python -m server.context_chunks.start rechunk --dry-run            # counts: threads, messages, chunks, embed calls
@@ -26,30 +26,21 @@ import time
 import uuid
 from typing import Any
 
-from server.temporal.chunk_write_guard import (
-    canonical_operating_mode,
-    configured_case_scope,
-    require_live_chunk_write,
-)
+from server.case_management.authoritative_case_scope import configured_matter_id
 
 BACKFILL_WORKFLOW = "proffer_conversation_chunks_backfill_workflow"
 REMOVAL_WORKFLOW = "proffer_conversation_chunks_removal_workflow"
 
 
 def build_input(args: argparse.Namespace) -> tuple[str, str, dict[str, Any]]:
-    """Validate a fresh CLI request and build the Go workflow's explicit input.
+    """Build the Go workflow's input from CLI flags and the configured matter.
 
-    Inputs: parsed command, flags and operating mode (fresh CLI defaults Live).
-    Outputs: workflow name/id/body. Effects: environment reads and, for writes,
-    one bounded authenticated scope GET; no Temporal dispatch.
-    Pick this over durable Activity admission only at the fresh-request boundary;
-    Dev mutations or missing approved scope fail before Temporal connection.
+    Inputs: parsed command and flags. Outputs: workflow name/id/body.
+    Effects: reads PROFFER_MATTER_ID; a write with no matter configured raises ValueError before
+    any Temporal connection. No Temporal dispatch here.
     """
-    mode = canonical_operating_mode(getattr(args, "operating_mode", "LIVE"))
-    matter_id, court_case_id = configured_case_scope(allow_empty=args.dry_run is True)
-    if args.dry_run is not True:
-        require_live_chunk_write(mode, matter_id, court_case_id)
-    policy = {"operating_mode": mode, "matter_id": matter_id, "court_case_id": court_case_id}
+    matter_id = configured_matter_id(allow_empty=args.dry_run is True)
+    policy = {"operating_mode": "LIVE", "matter_id": matter_id}
     request_id = args.request_id or f"{args.command}-{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:6]}"
     if args.command == "rechunk":
         body: dict[str, Any] = {
@@ -77,7 +68,7 @@ def build_input(args: argparse.Namespace) -> tuple[str, str, dict[str, Any]]:
 def parser() -> argparse.ArgumentParser:
     """Return the fresh-request CLI parser without I/O or dispatch.
 
-    Inputs: none. Outputs: parser with Live default and separate dry-run flags.
+    Inputs: none. Outputs: parser with separate dry-run flags.
     Effects: none. Pick build_input for preflight; parser defaults never authorize history.
     """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -85,7 +76,6 @@ def parser() -> argparse.ArgumentParser:
     for name in ("rechunk", "remove"):
         p = sub.add_parser(name)
         p.add_argument("--dry-run", action="store_true")
-        p.add_argument("--operating-mode", default="LIVE", help="DEV or LIVE; DEV permits dry-run only")
         p.add_argument("--request-id", default="")
         p.add_argument("--no-wait", action="store_true")
     rc = sub.choices["rechunk"]

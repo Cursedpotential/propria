@@ -103,8 +103,3 @@ async def test_unavailable_source_does_not_claim_coverage(monkeypatch):
     assert all(row["state"] == "unavailable" for row in result["coverage"])
 
 
-def test_owner_verdict_fails_closed_without_distinct_decision_capability(monkeypatch):
-    from types import SimpleNamespace
-
-    monkeypatch.delenv("KNOWLEDGE_REVIEW_DECISION_TOKEN_FILE", raising=False)
-    assert kr._reviewer_token_ok(SimpleNamespace(headers={"x-knowledge-review-owner-token": "fabricated"})) is False

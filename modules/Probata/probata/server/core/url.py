@@ -108,4 +108,18 @@ def build_db_url() -> str:
     return f"{driver}://{user}:{quote(password, safe='')}@{host}:{port}/{database}"
 
 
-db_url = build_db_url()
+_DB_URL: str | None = None
+
+
+def __getattr__(name: str) -> str:
+    """Resolve ``db_url`` on first use so importing this module never leases credentials or fails.
+
+    Inputs: attribute name (only ``db_url`` exists). Outputs: the cached URL. Effects: the first call may lease
+    Infisical credentials and raises its error to the caller that needs the database.
+    """
+    global _DB_URL
+    if name == "db_url":
+        if _DB_URL is None:
+            _DB_URL = build_db_url()
+        return _DB_URL
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

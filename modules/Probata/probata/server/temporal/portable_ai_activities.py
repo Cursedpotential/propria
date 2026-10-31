@@ -42,16 +42,10 @@ def _run(stage: str, params: PortableAIParams) -> dict[str, Any]:
 
     Inputs: owned stage and reference request. Output: validated compact receipt.
     Effects: bounded reads/tagging or local chunking plus one retained stage file.
-    Choose at each Activity boundary; DEV awaits isolated output storage.
+    Choose at each Activity boundary.
     """
     from server.analysis import ai_context
 
-    if params.operating_mode != "LIVE":
-        raise ApplicationError(
-            "isolated DEV output storage is unavailable; explicit LIVE required",
-            type="PortableAIModeUnsupported",
-            non_retryable=True,
-        )
     try:
         with _heartbeats():
             result = getattr(ai_context, "portable_" + stage)(asdict(params))

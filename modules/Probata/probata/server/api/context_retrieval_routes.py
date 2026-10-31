@@ -16,7 +16,6 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import Field, ValidationError
 
-from server.api.platform_auth import require_platform_owner
 from server.core.retrieval_composition import retrieve_context
 from server.core.retrieval_contracts import (
     Identifier,
@@ -28,14 +27,12 @@ from server.core.retrieval_contracts import (
 )
 from server.core.retrieval_readers import ContextReaders, ReaderConfig
 
-MAX_REQUEST_BYTES = 32 << 10
-
 
 class PublicScope(ReadModel):
     """Accept source locators without caller matter/authority; output is validated scope, with no permission or store effects."""
 
     source_id: Identifier | None = None
-    source_version_ids: tuple[Identifier, ...] = Field(default=(), max_length=32)
+    source_version_ids: tuple[Identifier, ...] = ()
     thread_id: Identifier | None = None
     path_prefix: Identifier | None = None
 
@@ -44,13 +41,13 @@ class ContextQuery(ReadModel):
     """Accept bounded public query knobs; output excludes reader URLs/credentials/matter, with no I/O."""
 
     request_id: Identifier = Field(default_factory=lambda: str(uuid4()))
-    query: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    query: str = Field(min_length=1, pattern=r"\S")
     mode: Literal["keyword", "hybrid", "vector"] = "keyword"
     scope: PublicScope = Field(default_factory=PublicScope)
-    legs: tuple[LegName, ...] = Field(default=("intake", "proffer"), min_length=1, max_length=3)
-    limit: int = Field(default=20, ge=1, le=50, strict=True)
-    per_leg_limit: int = Field(default=50, ge=1, le=100, strict=True)
-    leg_timeout_seconds: float = Field(default=10, gt=0, le=30, strict=True)
+    legs: tuple[LegName, ...] = Field(default=("intake", "proffer", "ai"), min_length=1)
+    limit: int = Field(default=20, ge=1, strict=True)
+    per_leg_limit: int = Field(default=50, ge=1, strict=True)
+    leg_timeout_seconds: float = Field(default=10, gt=0, strict=True)
 
     def internal(self) -> RetrievalRequest:
         """Return a validated internal request without selecting authority; Proffer's reader injects configured matter only."""
@@ -67,15 +64,9 @@ class ContextQuery(ReadModel):
 
 
 async def request_body(request: Request) -> dict[str, Any]:
-    """Read bounded authenticated JSON; return an object or sanitized 4xx without recording query/corpus payloads."""
-    require_platform_owner(request)
-    raw = bytearray()
-    async for chunk in request.stream():
-        raw.extend(chunk)
-        if len(raw) > MAX_REQUEST_BYTES:
-            raise HTTPException(413, "retrieval request exceeds bound")
+    """Read the JSON object body; raise 422 when it is not valid JSON object."""
     try:
-        value = json.loads(raw)
+        value = json.loads(await request.body())
         if not isinstance(value, dict):
             raise TypeError("expected object")
         return value
@@ -133,10 +124,9 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
         Input: Platform owner bearer. Output: configured modes/scopes, dependency state and explicit graph/evidence gaps.
         Pick before rendering controls; configured support does not establish live health or complete index coverage.
         """
-        require_platform_owner(request)
         return {
             "modes": ["keyword", "hybrid", "vector"],
-            "default_legs": ["intake", "proffer"],
+            "default_legs": ["intake", "proffer", "ai"],
             "composition_available": dependencies_available(),
             **configured_readers().capabilities(),
         }

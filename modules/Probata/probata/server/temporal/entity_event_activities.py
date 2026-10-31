@@ -49,12 +49,6 @@ def extract_retained_semantica_activity(params: RetainedPageRequest) -> dict[str
     from server.analysis.portable_master.reopen import MasterInvalid
     from server.analysis.retained_extraction import run_retained_page
 
-    if params.operating_mode != "LIVE":
-        raise ApplicationError(
-            "explicit LIVE mode is required; isolated DEV result storage is not implemented",
-            type="RetainedOperatingModeUnsupported",
-            non_retryable=True,
-        )
     try:
         return run_retained_page(params)
     except (ContentInvalid, MasterInvalid):

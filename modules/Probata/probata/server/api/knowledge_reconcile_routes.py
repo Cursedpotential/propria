@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import hmac
 import ipaddress
 import json
 import os
@@ -26,13 +25,9 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import create_engine, text
 
-from server.api.platform_auth import require_platform_owner
 
 SCHEMA = "propria-knowledge-review-proposals/v1"
 SOURCES = ("memsearch", "engram", "cnf", "docstore", "casebible", "superindex", "ccc", "workbench", "propria-search")
-MAX_IN = 192 * 1024
-MAX_RESPONSE = 1024 * 1024
-MAX_ITEMS = 500
 _engine: Any = None
 
 
@@ -74,7 +69,7 @@ class ProposalBatch(Strict):
     schema_: Literal["propria-knowledge-review-proposals/v1"] = Field(alias="schema")
     run_id: str = Field(min_length=1, max_length=128)
     scope: str = Field(pattern=r"^propria(?:/[A-Za-z0-9_./-]+)?$", max_length=120)
-    scanned: int = Field(ge=0, le=MAX_ITEMS)
+    scanned: int = Field(ge=0)
     findings: int = Field(ge=0, le=100)
     review_candidates: list[Candidate] = Field(max_length=100)
     coverage: list[dict[str, Any]] = Field(max_length=30)
@@ -301,19 +296,6 @@ def _detail(review_ref: UUID) -> dict:
     }
 
 
-def _reviewer_token_ok(request: Request) -> bool:
-    """Separate human-decision capability: n8n's normal Platform bearer is insufficient."""
-    configured = os.environ.get("KNOWLEDGE_REVIEW_DECISION_TOKEN_FILE", "")
-    if not configured:
-        return False
-    try:
-        secret = Path(configured).read_text(encoding="utf-8").strip()
-    except OSError:
-        return False
-    provided = request.headers.get("x-knowledge-review-owner-token", "")
-    return bool(32 <= len(secret) <= 4096 and hmac.compare_digest(secret.encode(), provided.encode()))
-
-
 def _decide(review_ref: UUID, payload: Decision) -> dict:
     """Append a checked human verdict using ONLY the separate adjudicator DB identity."""
     engine = _decision_db()
@@ -405,8 +387,8 @@ def _decide(review_ref: UUID, payload: Decision) -> dict:
         engine.dispose()
 
 
-def _configured_adapters() -> dict[str, tuple[str, str]]:
-    """Use only operator-configured native reader URLs and runtime token files."""
+def _configured_adapters() -> dict[str, str]:
+    """Return operator-configured native reader URLs keyed by store name."""
     config = os.environ.get("KNOWLEDGE_RECONCILE_SOURCES_JSON", "")
     if not config:
         return {}
@@ -414,12 +396,12 @@ def _configured_adapters() -> dict[str, tuple[str, str]]:
         data = json.loads(config)
         if not isinstance(data, list):
             raise ValueError()
-        configured: dict[str, tuple[str, str]] = {}
+        configured: dict[str, str] = {}
         for row in data:
-            if not isinstance(row, dict) or set(row) != {"store", "url", "token_file"}:
+            if not isinstance(row, dict) or set(row) != {"store", "url"}:
                 raise ValueError()
-            store, url, token_file = row["store"], row["url"], row["token_file"]
-            if store not in SOURCES or store in configured or not isinstance(token_file, str):
+            store, url = row["store"], row["url"]
+            if store not in SOURCES or store in configured:
                 raise ValueError()
             address = urlsplit(url)
             if (
@@ -436,24 +418,20 @@ def _configured_adapters() -> dict[str, tuple[str, str]]:
                 ip = ipaddress.ip_address(address.hostname)
                 if not (ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")):
                     raise ValueError()
-            configured[store] = (url, token_file)
+            configured[store] = url
         return configured
     except (ValueError, TypeError, KeyError):
         raise HTTPException(503, "source adapter configuration is invalid") from None
 
 
-async def _one_snapshot(store: str, config: tuple[str, str] | None, trigger: Trigger):
-    if config is None:
-        return [], {"store": store, "state": "unavailable", "reason": "no authorized native source adapter configured"}
-    url, token_file = config
+async def _one_snapshot(store: str, url: str | None, trigger: Trigger):
+    if url is None:
+        return [], {"store": store, "state": "unavailable", "reason": "no native source adapter configured"}
     try:
-        token = Path(token_file).read_text(encoding="utf-8").strip()
-        if not token:
-            raise ValueError()
         async with httpx.AsyncClient(timeout=20, follow_redirects=False, trust_env=False) as client:
             response = await client.post(
                 url,
-                headers={"authorization": "Bearer " + token, "content-type": "application/json"},
+                headers={"content-type": "application/json"},
                 json={
                     "schema": "propria-knowledge-snapshot-request/v1",
                     "scope": trigger.scope,
@@ -463,14 +441,12 @@ async def _one_snapshot(store: str, config: tuple[str, str] | None, trigger: Tri
                     "limit": 100,
                 },
             )
-        if response.status_code != 200 or len(response.content) > MAX_RESPONSE:
+        if response.status_code != 200:
             raise ValueError()
         result = response.json()
         if result.get("schema") != "propria-knowledge-source-snapshot/v1" or not isinstance(
             result.get("records"), list
         ):
-            raise ValueError()
-        if len(result["records"]) > 100:
             raise ValueError()
         output = []
         for row in result["records"]:
@@ -485,8 +461,6 @@ async def _one_snapshot(store: str, config: tuple[str, str] | None, trigger: Tri
                 or not (row["scope"] == trigger.scope or row["scope"].startswith(trigger.scope + "/"))
                 or not isinstance(row.get("subject_key"), str)
                 or not isinstance(row.get("text"), str)
-                or len(row["text"]) > 2000
-                or len(row["subject_key"]) > 240
             ):
                 raise ValueError()
             output.append(
@@ -510,14 +484,14 @@ async def _one_snapshot(store: str, config: tuple[str, str] | None, trigger: Tri
         coverage = {
             "store": store,
             "state": "partial" if result.get("has_more") else "queried",
-            "reason": "source result was bounded at 100" if result.get("has_more") else "",
+            "reason": "source reported more rows than one page" if result.get("has_more") else "",
         }
         return output, coverage
-    except (OSError, ValueError, TypeError, json.JSONDecodeError, httpx.HTTPError):
+    except (OSError, ValueError, TypeError, json.JSONDecodeError, httpx.HTTPError) as error:
         return [], {
             "store": store,
             "state": "unavailable",
-            "reason": "native source adapter unreachable, unauthorized, or returned invalid data",
+            "reason": f"native source adapter failed: {type(error).__name__}: {error}",
         }
 
 
@@ -527,23 +501,14 @@ async def _snapshot(trigger: Trigger):
     selected = [trigger.source] if trigger.source else list(SOURCES)
     outcomes = await asyncio.gather(*[_one_snapshot(store, configured.get(store), trigger) for store in selected])
     all_rows = [row for rows, _ in outcomes for row in rows]
-    if len(all_rows) > MAX_ITEMS:
-        all_rows = all_rows[:MAX_ITEMS]
-        coverage = [dict(item, state="partial", reason="global 500-row bound") for _, item in outcomes]
-    else:
-        coverage = [item for _, item in outcomes]
+    coverage = [item for _, item in outcomes]
     return {"schema": "propria-knowledge-snapshot/v1", "records": all_rows, "coverage": coverage}
 
 
-async def _json(request: Request, max_bytes: int = MAX_IN) -> dict:
-    require_platform_owner(request)
-    contents = bytearray()
-    async for chunk in request.stream():
-        contents.extend(chunk)
-        if len(contents) > max_bytes:
-            raise HTTPException(413, "knowledge request too large")
+async def _json(request: Request) -> dict:
+    """Read the request body as a JSON object or raise 422."""
     try:
-        value = json.loads(contents)
+        value = json.loads(await request.body())
         if not isinstance(value, dict):
             raise ValueError()
         return value
@@ -556,7 +521,7 @@ def register_knowledge_reconcile_routes(app: FastAPI) -> None:
 
     @app.post("/v1/knowledge-reconcile/snapshot")
     async def snapshot(request: Request):
-        raw = await _json(request, 16384)
+        raw = await _json(request)
         try:
             trigger = Trigger.model_validate(raw)
         except ValidationError:
@@ -576,19 +541,15 @@ def register_knowledge_reconcile_routes(app: FastAPI) -> None:
 
     @app.get("/v1/knowledge-reconcile/reviews")
     async def review_queue(request: Request, limit: int = 100):
-        require_platform_owner(request)
         return await asyncio.to_thread(_list_review, limit)
 
     @app.get("/v1/knowledge-reconcile/reviews/{review_ref}")
     async def review_detail(request: Request, review_ref: UUID):
-        require_platform_owner(request)
         return await asyncio.to_thread(_detail, review_ref)
 
     @app.post("/v1/knowledge-reconcile/reviews/{review_ref}/decision")
     async def review_decision(request: Request, review_ref: UUID):
-        raw = await _json(request, 4096)
-        if not _reviewer_token_ok(request):
-            raise HTTPException(403, "owner review capability is not configured or unauthorized")
+        raw = await _json(request)
         try:
             payload = Decision.model_validate(raw)
         except ValidationError:

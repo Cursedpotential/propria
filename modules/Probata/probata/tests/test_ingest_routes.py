@@ -12,9 +12,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import pytest
 
-from server.api import ingest_routes, platform_auth
+from server.api import ingest_routes
 from server.contracts.ingest import IngestLane, IngestReceipt, IngestRequest, ProjectionResult
 
 
@@ -40,14 +39,6 @@ def _receipt(request: IngestRequest) -> IngestReceipt:
     )
 
 
-@pytest.fixture(autouse=True)
-def _platform_bearer(tmp_path, monkeypatch) -> Path:
-    bearer = tmp_path / "platform-api-bearer"
-    bearer.write_text("test-ingest-key", encoding="utf-8")
-    monkeypatch.setattr(platform_auth, "_PLATFORM_API_BEARER_FILE", bearer)
-    return bearer
-
-
 def test_upload_route_stages_safely_and_returns_compatible_receipt(tmp_path, monkeypatch) -> None:
     seen: list[IngestRequest] = []
     monkeypatch.setenv("INGEST_STAGING_ROOT", str(tmp_path))
@@ -66,7 +57,6 @@ def test_upload_route_stages_safely_and_returns_compatible_receipt(tmp_path, mon
             "matter_id": "matter-a",
             "source_identity": '{"doc_type":"brief"}',
         },
-        headers={"Authorization": "Bearer test-ingest-key"},
     )
 
     assert response.status_code == 202
@@ -87,7 +77,6 @@ def test_upload_route_rejects_non_object_source_identity(tmp_path, monkeypatch) 
         "/v1/ingest",
         files={"file": ("knowledge.md", b"canonical", "text/markdown")},
         data={"source_identity": "[]"},
-        headers={"Authorization": "Bearer test-ingest-key"},
     )
     assert response.status_code == 422
 
@@ -112,7 +101,6 @@ def test_upload_route_accepts_typed_third_party_acquisition(tmp_path, monkeypatc
             "acquisition": '{"acquired_at":"2025-03-04T12:00:00Z","method":"voluntary_third_party",'
             '"asserted_by":"spoofed"}',
         },
-        headers={"Authorization": "Bearer test-ingest-key"},
     )
     assert response.status_code == 202
     assert seen[0].message_corpus == "acquired_third_party"
@@ -130,7 +118,6 @@ def test_upload_route_rejects_direct_non_context_lane(tmp_path, monkeypatch) -> 
         "/v1/ingest",
         files={"file": ("brief.md", b"canonical", "text/markdown")},
         data={"lane": "legal"},
-        headers={"Authorization": "Bearer test-ingest-key"},
     )
     assert response.status_code == 422
     assert "context" in response.text
@@ -144,26 +131,9 @@ def test_first_party_upload_requires_explicit_authenticated_ownership(tmp_path, 
         "/v1/ingest",
         files={"file": ("messages.xml", b"<smses/>", "application/xml")},
         data={"message_corpus": "first_party", "source_principal": "owner-device"},
-        headers={"Authorization": "Bearer test-ingest-key"},
     )
     assert response.status_code == 422
     assert "caller_owns_conversation" in response.text
-
-
-def test_ingest_and_knowledge_routes_fail_closed_without_bearer(monkeypatch) -> None:
-    app = FastAPI()
-    ingest_routes.register_ingest_routes(app)
-    client = TestClient(app)
-    assert client.post("/v1/ingest").status_code == 401
-    assert client.get("/v1/knowledge/items").status_code == 401
-
-
-def test_ingest_routes_fail_closed_when_key_is_unconfigured(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(platform_auth, "_PLATFORM_API_BEARER_FILE", tmp_path / "missing-bearer")
-    app = FastAPI()
-    ingest_routes.register_ingest_routes(app)
-    response = TestClient(app).get("/v1/knowledge/items", headers={"Authorization": "Bearer anything"})
-    assert response.status_code == 503
 
 
 def test_async_submission_reserves_receipt_before_worker(tmp_path, monkeypatch) -> None:

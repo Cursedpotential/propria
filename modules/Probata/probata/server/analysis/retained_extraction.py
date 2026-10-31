@@ -40,8 +40,6 @@ def _source_path(request: RetainedPageRequest) -> Path:
     only; choose before opening any source or returning a prior receipt.
     """
     source = request.source
-    if request.operating_mode != "LIVE":
-        raise MasterInvalid("explicit LIVE mode is required; isolated DEV result storage is not implemented")
     if not _identity(request.request_id) or request.extractor != "semantica":
         raise MasterInvalid("invalid operation identity or unsupported retained extractor")
     if not isinstance(source, RetainedSourceRef) or not _identity(source.master_id):

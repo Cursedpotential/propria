@@ -101,7 +101,6 @@ def validate_authorized(value):
     scope = selection["scope"]
     if (
         not isinstance(scope, dict)
-        or scope.get("operating_mode") != "LIVE"
         or not isinstance(scope.get("actor_subject_uid"), str)
         or not 0 < len(scope["actor_subject_uid"]) <= 512
         or not _uuid(scope.get("matter_id"))

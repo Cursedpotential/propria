@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 FLOW_NAME = "read_retrieval"
 # Match engine/temporal/n8n_client.go's compact HTTP response bound.
 MAX_FLOW_RESPONSE_BYTES = 64 << 10
-Identifier = Annotated[str, StringConstraints(min_length=1, max_length=2048, pattern=r"\S")]
+Identifier = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 LegName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 
 
@@ -31,21 +31,21 @@ class Citation(ReadModel):
     collection: Identifier
     object_id: Identifier
     source_id: Identifier | None = None
-    source_version_ids: tuple[Identifier, ...] = Field(default=(), max_length=32)
+    source_version_ids: tuple[Identifier, ...] = ()
     document_id: Identifier | None = None
     chunk_id: Identifier | None = None
     chunk_index: int | None = Field(default=None, ge=0, strict=True)
     thread_id: Identifier | None = None
     first_message_id: Identifier | None = None
     last_message_id: Identifier | None = None
-    message_ids: tuple[Identifier, ...] = Field(default=(), max_length=2048)
-    normalized_record_ids: tuple[Identifier, ...] = Field(default=(), max_length=2048)
+    message_ids: tuple[Identifier, ...] = ()
+    normalized_record_ids: tuple[Identifier, ...] = ()
     normalized_record_id: Identifier | None = None
     source_sha256: Identifier | None = None
     content_hash: Identifier | None = None
     vector_name: Identifier | None = None
     record_kind: Identifier | None = None
-    locator: dict[Identifier, Identifier] = Field(default_factory=dict, max_length=16)
+    locator: dict[Identifier, Identifier] = Field(default_factory=dict)
 
     def identity(self) -> str:
         """Encode exact supplied coordinates canonically; return an in-memory key without minting corpus IDs."""
@@ -58,7 +58,7 @@ class Citation(ReadModel):
 class ReadHit(ReadModel):
     """Carry an existing excerpt, score and citation; no parsing, indexing or provenance inference occurs."""
 
-    text: str = Field(max_length=8192)
+    text: str
     score: float
     citation: Citation
 
@@ -75,7 +75,7 @@ class RetrievalScope(ReadModel):
 
     matter_id: Identifier | None = None
     source_id: Identifier | None = None
-    source_version_ids: tuple[Identifier, ...] = Field(default=(), max_length=32)
+    source_version_ids: tuple[Identifier, ...] = ()
     thread_id: Identifier | None = None
     path_prefix: Identifier | None = None
 
@@ -88,13 +88,13 @@ class RetrievalRequest(ReadModel):
     """Bound a context query and selected injected legs; output validates without provider or storage access."""
 
     request_id: Identifier
-    query: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    query: str = Field(min_length=1, pattern=r"\S")
     mode: Literal["keyword", "hybrid", "vector"] = "keyword"
     scope: RetrievalScope = Field(default_factory=RetrievalScope)
-    legs: tuple[LegName, ...] = Field(min_length=1, max_length=4)
-    limit: int = Field(default=20, ge=1, le=50, strict=True)
-    per_leg_limit: int = Field(default=50, ge=1, le=100, strict=True)
-    leg_timeout_seconds: float = Field(default=10, gt=0, le=30, strict=True)
+    legs: tuple[LegName, ...] = Field(min_length=1)
+    limit: int = Field(default=20, ge=1, strict=True)
+    per_leg_limit: int = Field(default=50, ge=1, strict=True)
+    leg_timeout_seconds: float = Field(default=10, gt=0, strict=True)
 
     @field_validator("legs")
     @classmethod
@@ -110,7 +110,7 @@ class LegOutcome(ReadModel):
 
     name: LegName
     status: Literal["success", "failed"]
-    count: int = Field(default=0, ge=0, le=100)
+    count: int = Field(default=0, ge=0)
     error: (
         Literal[
             "unavailable", "timeout", "invalid_result", "identity_conflict", "unsupported_mode", "unsupported_scope"
@@ -147,7 +147,7 @@ def request_from_flow(payload: dict[str, Any]) -> RetrievalRequest:
         raise ValueError("invalid leg_names input")  # noqa: TRY004 -- one validation-error boundary for flow envelopes
     scope = {}
     if "scope_json" in inputs:
-        if not isinstance(inputs["scope_json"], str) or len(inputs["scope_json"]) > 16384:
+        if not isinstance(inputs["scope_json"], str):
             raise ValueError("invalid scope_json input")
         scope = json.loads(inputs["scope_json"])
     return RetrievalRequest.model_validate(

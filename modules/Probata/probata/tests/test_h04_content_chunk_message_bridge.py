@@ -27,8 +27,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "sql" / "0072_content_chunk_message_bridge.sql"
 
 _REWIRED_MODULES = (
-    "server/evidence/vector_projection.py",
-    "server/evidence/native_activation.py",
     "server/evidence/store.py",
     "server/proffer/query.py",
 )
@@ -54,7 +52,7 @@ def test_no_module_emits_sql_naming_the_dropped_chunk_table(relative: str) -> No
 
 @pytest.mark.parametrize(
     "relative",
-    ("server/evidence/vector_projection.py", "server/evidence/native_activation.py", "server/proffer/query.py"),
+    ("server/proffer/query.py",),
 )
 def test_every_chunk_reader_joins_the_bridge(relative: str) -> None:
     source = _source(relative)
@@ -62,23 +60,8 @@ def test_every_chunk_reader_joins_the_bridge(relative: str) -> None:
     assert "working.content_chunk" in source
 
 
-def test_projection_drain_resolves_one_message_per_job_through_the_center() -> None:
-    """One job -> one message coordinate (2026-08-29 dual-graph rule)."""
-    source = _source("server/evidence/vector_projection.py")
-    assert "JOIN working.content_chunk chunk ON chunk.id=job.chunk_id " in source
-    assert "ON bridge.chunk_id=chunk.id AND bridge.is_center " in source
-    assert "JOIN working.normalized_record nr ON nr.id=bridge.message_id " in source
-    # chunker_id and source_content_hash have no column on content_chunk; they
-    # come from the generation and the message row respectively.
-    assert "gen.chunker_id" in source
-    assert "encode(nr.source_content_sha256,'hex') AS source_content_hash" in source
 
 
-def test_projection_kind_default_is_the_surviving_chunk_model() -> None:
-    for relative in ("server/evidence/vector_projection.py", "server/evidence/native_activation.py"):
-        source = _source(relative)
-        assert "'normalized_record_chunk'" not in source
-        assert "projection_kind,'content_chunk'" in source
 
 
 def test_python_chunk_writer_is_retired_and_quarantined() -> None:
@@ -99,12 +82,6 @@ def test_store_record_batch_refuses_chunks() -> None:
         store_record_batch([], [object()], object())  # type: ignore[list-item, arg-type]
 
 
-def test_evidence_embedder_contract_is_the_live_nim_model() -> None:
-    from server.core.evidence_vector_store import EVIDENCE_EMBED_DIM, EVIDENCE_EMBED_MODEL
-
-    # nvidia/nv-embed-v1 was end-of-lifed on NIM 2026-08-25 (HTTP 410).
-    assert EVIDENCE_EMBED_MODEL == "nvidia/nemotron-3-embed-1b"
-    assert EVIDENCE_EMBED_DIM == 2048
 
 
 def test_migration_0072_declares_the_ruled_bridge_shape() -> None:
