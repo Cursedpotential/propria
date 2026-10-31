@@ -5,6 +5,7 @@ process cold-read receipts. Effects: two new synthetic projections in the fixed
 test database only; no DDL, cleanup, other database access or production mapping.
 Choose this bounded follow-up rather than rerunning the original broad v1 probe.
 """
+
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -16,7 +17,13 @@ import uuid
 
 from neo4j import GraphDatabase
 from server.analysis.retained_graph import (
-    FAMILIES, VERSION, LaneMapping, ResultPin, RetainedGraph, prepare, wrap_driver,
+    FAMILIES,
+    VERSION,
+    LaneMapping,
+    ResultPin,
+    RetainedGraph,
+    prepare,
+    wrap_driver,
 )
 
 DATABASE = "wb-graph-early-20261024"
@@ -32,7 +39,9 @@ def encode(value):
 def old_snapshot(driver, adapter):
     """Read and verify the retained v1 plan in the same test database, without writes."""
     with driver.session(database=DATABASE) as session:
-        payload = session.run("MATCH (b:ContextProjection {id:$id}) RETURN b.payload AS payload", id=OLD_ID).single()["payload"]
+        payload = session.run("MATCH (b:ContextProjection {id:$id}) RETURN b.payload AS payload", id=OLD_ID).single()[
+            "payload"
+        ]
     plan = json.loads(payload)
     assert plan["pin"]["adapter"] == "retained-graph/v1"
     assert adapter.verify(plan)["status"] == "verified"
@@ -78,9 +87,15 @@ def cold(state_path):
                     assert endpoint["payload"] == row["candidate"][endpoint["role"]]
                     assert endpoint["resolution"] == "unresolved"
                 endpoints += len(inspected["endpoints"])
-            checks.append({"receipt": adapter.verify(plan), "pages": pages,
-                           "inspected": len(rows), "literal_endpoints": endpoints,
-                           "exact_metadata": metadata})
+            checks.append(
+                {
+                    "receipt": adapter.verify(plan),
+                    "pages": pages,
+                    "inspected": len(rows),
+                    "literal_endpoints": endpoints,
+                    "exact_metadata": metadata,
+                }
+            )
         old, old_digest = old_snapshot(driver, adapter)
         assert old_digest == state["old_payload_sha256"]
         old_pin = ResultPin(**{k: old["pin"][k] for k in ResultPin.__dataclass_fields__})
@@ -96,10 +111,20 @@ def cold(state_path):
             else:
                 raise AssertionError("v2 unexpectedly accepted a legacy v1 pin")
         assert set(errors.values()) == {"projection does not match the authorized immutable selection"}
-    print(json.dumps({"reader_pid": os.getpid(), "writer_pid": state["writer_pid"],
-                      "cold_process": True, "checks": checks, "v1_rejection": errors,
-                      "v1_payload_sha256_unchanged": old_digest,
-                      "v1_candidates_endpoints_verified_unchanged": True}, indent=2))
+    print(
+        json.dumps(
+            {
+                "reader_pid": os.getpid(),
+                "writer_pid": state["writer_pid"],
+                "cold_process": True,
+                "checks": checks,
+                "v1_rejection": errors,
+                "v1_payload_sha256_unchanged": old_digest,
+                "v1_candidates_endpoints_verified_unchanged": True,
+            },
+            indent=2,
+        )
+    )
 
 
 def main(state_path):
@@ -115,9 +140,14 @@ def main(state_path):
     body["outcomes"][2].update(status="failed", code="provider_failed", shown_codepoints=0)
     raw = encode(body)
     token = str(uuid.uuid4())
-    pin = ResultPin("wb_graph_early_20261024", "synthetic-collection",
-                    "fixture://u16/v2-partial/" + token, "synthetic-v2-partial-" + token,
-                    hashlib.sha256(raw).hexdigest(), "v2-cold-" + token)
+    pin = ResultPin(
+        "wb_graph_early_20261024",
+        "synthetic-collection",
+        "fixture://u16/v2-partial/" + token,
+        "synthetic-v2-partial-" + token,
+        hashlib.sha256(raw).hexdigest(),
+        "v2-cold-" + token,
+    )
     successor = replace(pin, generation=pin.generation + "-lost-ack")
     with GraphDatabase.driver("bolt://100.91.190.107:7687", auth=None) as driver:
         with driver.session(database=DATABASE) as session:
@@ -133,10 +163,20 @@ def main(state_path):
 
         class LostSession:
             """Inject acknowledgment loss only after the real synthetic transaction commits."""
-            def __init__(self, session): self.session = session
-            def __enter__(self): self.session.__enter__(); return self
-            def __exit__(self, *args): return self.session.__exit__(*args)
-            def read_transaction(self, function): return self.session.read_transaction(function)
+
+            def __init__(self, session):
+                self.session = session
+
+            def __enter__(self):
+                self.session.__enter__()
+                return self
+
+            def __exit__(self, *args):
+                return self.session.__exit__(*args)
+
+            def read_transaction(self, function):
+                return self.session.read_transaction(function)
+
             def write_transaction(self, function):
                 calls["write_transactions"] += 1
                 self.session.write_transaction(function)
@@ -145,6 +185,7 @@ def main(state_path):
 
         class LostDriver:
             """Wrap only the synthetic session; count actual injected commit acknowledgments."""
+
             def session(self, **kwargs):
                 assert kwargs == {"database": DATABASE}
                 return LostSession(wrapper.session(**kwargs))
@@ -155,18 +196,35 @@ def main(state_path):
         assert recovered["status"] == "verified"
         assert lost_adapter.project(successor_plan) == recovered
         assert calls == {"write_transactions": 1, "lost_acknowledgments": 1}
-    state = {"writer_pid": os.getpid(), "raw_hex": raw.hex(),
-             "pins": [asdict(pin), asdict(successor)], "old_payload_sha256": old_digest}
+    state = {
+        "writer_pid": os.getpid(),
+        "raw_hex": raw.hex(),
+        "pins": [asdict(pin), asdict(successor)],
+        "old_payload_sha256": old_digest,
+    }
     state_path.write_text(json.dumps(state, indent=2))
     # Original driver is closed; the child imports code and reconstructs expectations afresh.
-    child = subprocess.run([sys.executable, __file__, "--cold", str(state_path)],
-                           capture_output=True, text=True, check=True)
-    print(json.dumps({"database": DATABASE, "adapter_version": VERSION,
-                      "first_write": first, "exact_retry_verified": True,
-                      "lost_ack_recovered": recovered, "injection_counts": calls,
-                      "cold": json.loads(child.stdout), "other_databases_accessed": [],
-                      "schema_changes": False, "production_mapping_verified": False,
-                      "cleanup": "none; prior and new synthetic data retained"}, indent=2))
+    child = subprocess.run(
+        [sys.executable, __file__, "--cold", str(state_path)], capture_output=True, text=True, check=True
+    )
+    print(
+        json.dumps(
+            {
+                "database": DATABASE,
+                "adapter_version": VERSION,
+                "first_write": first,
+                "exact_retry_verified": True,
+                "lost_ack_recovered": recovered,
+                "injection_counts": calls,
+                "cold": json.loads(child.stdout),
+                "other_databases_accessed": [],
+                "schema_changes": False,
+                "production_mapping_verified": False,
+                "cleanup": "none; prior and new synthetic data retained",
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

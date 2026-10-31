@@ -202,3 +202,6 @@ plugins/docstore/claude/.state/last_search_*.flag
 # `client.py sync --apply`; the Docstore re-creates them, so they are not source.
 # Byline: Claude Code · Opus 5.5 · 2026-09-26
 docs/adr/generated/
+
+# Owner transient staging area during reorganizations (AGENTS.md); never tracked.
+modules/apps/

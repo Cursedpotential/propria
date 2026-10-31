@@ -34,6 +34,7 @@ SEMANTICA_ACTIVITY = "extract_entities_events_semantica_activity"
 LANGEXTRACT_ACTIVITY = "extract_entities_events_langextract_activity"
 RETAINED_SEMANTICA_ACTIVITY = "extract_retained_semantica_activity"
 
+
 @activity.defn(name=RETAINED_SEMANTICA_ACTIVITY)
 def extract_retained_semantica_activity(params: RetainedPageRequest) -> dict[str, Any]:
     """Run one retained portable AI selection and return a persisted result reference.
@@ -49,13 +50,17 @@ def extract_retained_semantica_activity(params: RetainedPageRequest) -> dict[str
     from server.analysis.retained_extraction import run_retained_page
 
     if params.operating_mode != "LIVE":
-        raise ApplicationError("explicit LIVE mode is required; isolated DEV result storage is not implemented",
-                               type="RetainedOperatingModeUnsupported", non_retryable=True)
+        raise ApplicationError(
+            "explicit LIVE mode is required; isolated DEV result storage is not implemented",
+            type="RetainedOperatingModeUnsupported",
+            non_retryable=True,
+        )
     try:
         return run_retained_page(params)
     except (ContentInvalid, MasterInvalid):
-        raise ApplicationError("retained source or operation binding is invalid",
-                               type="RetainedExtractionInvalid", non_retryable=True) from None
+        raise ApplicationError(
+            "retained source or operation binding is invalid", type="RetainedExtractionInvalid", non_retryable=True
+        ) from None
 
 
 @dataclass
@@ -113,7 +118,10 @@ def extract_entities_events_semantica_activity(params: ExternalPageParams) -> di
     page = semantica_extractor.extract_page(window, params.after_ordinal)
     activity.logger.info(
         "semantica read %d messages after %d: %d people, %d events",
-        len(window), params.after_ordinal, len(page["people"]), len(page["events"]),
+        len(window),
+        params.after_ordinal,
+        len(page["people"]),
+        len(page["events"]),
     )
     return page
 
@@ -143,6 +151,9 @@ def extract_entities_events_langextract_activity(params: ExternalPageParams) -> 
         return skipped_page(lx.EXTRACTOR, str(unavailable), params.after_ordinal)
     activity.logger.info(
         "langextract read %d messages after %d: %d people, %d events",
-        len(window), params.after_ordinal, len(page["people"]), len(page["events"]),
+        len(window),
+        params.after_ordinal,
+        len(page["people"]),
+        len(page["events"]),
     )
     return page

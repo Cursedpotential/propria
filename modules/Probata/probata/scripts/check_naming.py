@@ -98,6 +98,11 @@ ALLOW_FILES = {
     "scripts/check_naming.py",
     "scripts/rename_routers_2026_09_06.py",  # carries the old names as search strings by design
     "scripts/rename_siblings_2026_09_06.py",  # same: sibling-repo sweep, old names are its search strings
+    # Literal names of real local things, not product references: the legacy ~/.secrets/Agno-MCP-Platform.env
+    # fallback file this importer still reads, and the venv / Claude project-directory names quoted by a dated
+    # mining note. Rewriting either would point at a path that does not exist.
+    "scripts/import_fct_bundle.py",
+    "data/chat-sample-analysis/prior-iterations-mining.md",
     "scripts/coolify_manual_deploys.py",  # same pattern: OLD_REPO="Cursedpotential/mcp-platform-agno-mvp"
     # is the literal search string this script uses to find and rename stale
     # Coolify apps still pointing at the retired GitHub repo name

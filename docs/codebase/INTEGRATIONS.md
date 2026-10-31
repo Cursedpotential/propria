@@ -60,7 +60,7 @@
 | Go runtimeapi `/reference-import/*`, `/discovery/*` | Tailnet peer allowlist + bearer (`tailnetServiceAuth`, `profferServiceAuth`, `overlayAuth`); some routes use `h.auth` | `engine/runtimeapi/internal_service_auth.go`, `*_api.go` |
 | Workbench API | Authentik headers + trusted-proxy CIDRs; `/health` public | `workbench/api/main.py` |
 | Advocatio API | Authentik JWT validation, BFF signature, tailnet owner access | `Legal-desktop/api/legal_workspace/api/auth.py` |
-| Intake `/context/*`, `/datasets/*` | Service bearer (`require_context_service`) | `Intake/.../context/api.py`, `datasets/api.py` |
+| Intake `/context/*` (`/datasets/*` RETIRED 2026-10-30, ADR-0101) | Service bearer (`require_context_service`) | `Intake/.../context/api.py` (`datasets/api.py` removed) |
 | Intake `/placement/*` | Inbound service bearer required (`require_service_token`, owner decision 2026-10-30, same credential as `/context`); also tailnet-only publish `100.91.190.107:8765`; outbound call carries the bearer | `Intake/.../shared_placement.py`, `backend/deploy/superindex.compose.yml` |
 | Intake `/context/synapse/*`, `/context/duckdb/*` | Take a `Header` parameter; check not traced [TODO] | `investigation/synapse_api.py`, `duckdb_api.py` |
 

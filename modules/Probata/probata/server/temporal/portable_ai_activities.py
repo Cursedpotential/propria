@@ -4,6 +4,7 @@ Inputs: U09 portable-ai-context/v1 coordinates and explicit operating policy.
 Outputs: bounded references, counts and excerpt coverage. Effects: each named
 stage alone; choose for retained AI masters without normalized-message ingestion.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -46,8 +47,11 @@ def _run(stage: str, params: PortableAIParams) -> dict[str, Any]:
     from server.analysis import ai_context
 
     if params.operating_mode != "LIVE":
-        raise ApplicationError("isolated DEV output storage is unavailable; explicit LIVE required",
-                               type="PortableAIModeUnsupported", non_retryable=True)
+        raise ApplicationError(
+            "isolated DEV output storage is unavailable; explicit LIVE required",
+            type="PortableAIModeUnsupported",
+            non_retryable=True,
+        )
     try:
         with _heartbeats():
             result = getattr(ai_context, "portable_" + stage)(asdict(params))
@@ -56,27 +60,48 @@ def _run(stage: str, params: PortableAIParams) -> dict[str, Any]:
             expected.add("coverage")
         if set(result) != expected or result["stage"] != stage:
             raise ValueError("invalid receipt shape")
-        if result["contract_version"] != params.contract_version or result["request_id"] != params.request_id or result["master_ref"] != asdict(params.master_ref):
+        if (
+            result["contract_version"] != params.contract_version
+            or result["request_id"] != params.request_id
+            or result["master_ref"] != asdict(params.master_ref)
+        ):
             raise ValueError("receipt identity differs")
-        keys = {"scan_tag": {"records", "topic_segments", "untagged_segments", "segment_model_calls", "segment_windows"},
-                "split": {"segments"}, "chunk": {"chunks", "segments"}}[stage]
+        keys = {
+            "scan_tag": {"records", "topic_segments", "untagged_segments", "segment_model_calls", "segment_windows"},
+            "split": {"segments"},
+            "chunk": {"chunks", "segments"},
+        }[stage]
         counts = result["counts"]
-        if not isinstance(counts, dict) or set(counts) != keys or any(type(v) is not int or not 0 <= v <= 1000000 for v in counts.values()):
+        if (
+            not isinstance(counts, dict)
+            or set(counts) != keys
+            or any(type(v) is not int or not 0 <= v <= 1000000 for v in counts.values())
+        ):
             raise ValueError("invalid receipt counters")
-        if result["status"] not in {"complete", "partial"} or result["bundle_ref"] != ai_context._portable_path(asdict(params), stage).as_uri():
+        if (
+            result["status"] not in {"complete", "partial"}
+            or result["bundle_ref"] != ai_context._portable_path(asdict(params), stage).as_uri()
+        ):
             raise ValueError("invalid receipt status or path")
-        if stage == "scan_tag" and result["coverage"] != {"user_excerpt_chars": 600, "assistant_excerpt_chars": 400, "window_exchanges": 40, "full_body_scan": False}:
+        if stage == "scan_tag" and result["coverage"] != {
+            "user_excerpt_chars": 600,
+            "assistant_excerpt_chars": 400,
+            "window_exchanges": 40,
+            "full_body_scan": False,
+        }:
             raise ValueError("unsupported excerpt coverage")
         return result
     except CancelledError:
         raise
     except (ai_context.ContextInvalid, ValueError, KeyError, TypeError):
-        raise ApplicationError("portable stage input or receipt is invalid",
-                               type="PortableAIInvalid", non_retryable=True) from None
+        raise ApplicationError(
+            "portable stage input or receipt is invalid", type="PortableAIInvalid", non_retryable=True
+        ) from None
     except Exception:  # noqa: BLE001 - prevent third-party source text entering Temporal failures
         # Third-party exceptions can contain source text or credentials.
-        raise ApplicationError("portable stage failed; retry uses the same retained operation",
-                               type="PortableAIStageFailed") from None
+        raise ApplicationError(
+            "portable stage failed; retry uses the same retained operation", type="PortableAIStageFailed"
+        ) from None
 
 
 @activity.defn(name="portable_ai_scan_tag_activity")

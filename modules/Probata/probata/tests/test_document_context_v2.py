@@ -41,10 +41,7 @@ def test_unknown_batch_never_repeats_paid_work_on_a_new_attempt(request_params):
         advance(params, "embed", embedder=first)
     assert first.actual_calls == 2
     folder = context._path(params, "embedded.json").parent
-    outcomes = [
-        json.loads(path.read_bytes())
-        for path in folder.glob("provider-embedding-*.outcome.json")
-    ]
+    outcomes = [json.loads(path.read_bytes()) for path in folder.glob("provider-embedding-*.outcome.json")]
     assert sorted(value["status"] for value in outcomes) == ["complete", "unknown"]
     resumed = {
         **params,
@@ -58,9 +55,7 @@ def test_unknown_batch_never_repeats_paid_work_on_a_new_attempt(request_params):
     assert context._journal(params).consumed() == 2
 
 
-def test_complete_batch_results_recover_after_aggregate_write_interruption(
-    request_params, monkeypatch
-):
+def test_complete_batch_results_recover_after_aggregate_write_interruption(request_params, monkeypatch):
     params = request_params
     prepared(params)
     save = context._save
@@ -109,16 +104,12 @@ def test_two_activity_attempts_cannot_own_the_same_provider_lease(request_params
     assert len(calls) == 1
 
 
-def test_target_changes_stop_before_any_provider_or_publication_write(
-    request_params, monkeypatch
-):
+def test_target_changes_stop_before_any_provider_or_publication_write(request_params, monkeypatch):
     params = request_params
     prepared(params)
     advance(params, "embed", embedder=Embedder())
     store = Store()
-    monkeypatch.setenv(
-        "CONTEXT_SEARCH_DOCUMENT_COLLECTION", "AnotherDocumentCollection"
-    )
+    monkeypatch.setenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION", "AnotherDocumentCollection")
     replacement = Embedder()
     with pytest.raises(context.ContextInvalid, match="pins changed"):
         advance(params, "embed", embedder=replacement)
@@ -147,17 +138,13 @@ def test_missing_target_blocks_before_adapter_creation(request_params, monkeypat
     params = request_params
     prepared(params)
     monkeypatch.delenv("CONTEXT_SEARCH_DOCUMENT_COLLECTION")
-    monkeypatch.setattr(
-        context, "_embedder", lambda: pytest.fail("no adapter should be built")
-    )
+    monkeypatch.setattr(context, "_embedder", lambda: pytest.fail("no adapter should be built"))
     with pytest.raises(context.ContextInvalid, match="before model work"):
         advance(params, "embed")
     assert context._journal(params).consumed() == 0
 
 
-def test_frozen_generation_cannot_switch_original_workflow_or_chunk_recipe(
-    request_params, monkeypatch
-):
+def test_frozen_generation_cannot_switch_original_workflow_or_chunk_recipe(request_params, monkeypatch):
     params = request_params
     advance(params, "retain")
     original = deepcopy(params)
@@ -176,9 +163,7 @@ def test_frozen_generation_cannot_switch_original_workflow_or_chunk_recipe(
 
 
 def test_legacy_retained_body_is_readable_but_cannot_be_relabeled(request_params):
-    legacy = {
-        key: value for key, value in request_params.items() if key != "pipeline_recipe"
-    }
+    legacy = {key: value for key, value in request_params.items() if key != "pipeline_recipe"}
     raw = context._source_bytes(legacy)
     body_ref = context._write_bytes(context._path(legacy, "body.raw"), raw)
     receipt = context._save(
@@ -198,9 +183,7 @@ def test_legacy_retained_body_is_readable_but_cannot_be_relabeled(request_params
 
 
 @pytest.mark.parametrize("changed", [None, "etag", "bytes", "redirect"])
-def test_upload_resolves_exact_existing_server_receipt_without_path_guessing(
-    request_params, monkeypatch, changed
-):
+def test_upload_resolves_exact_existing_server_receipt_without_path_guessing(request_params, monkeypatch, changed):
     raw = "Uploaded account 😀\r\nUncertain date remains unspecified.\n".encode()
     digest = hashlib.sha256(raw).hexdigest()
     params = {**request_params, "source_ref": "upload://" + digest}
@@ -227,12 +210,7 @@ def test_upload_resolves_exact_existing_server_receipt_without_path_guessing(
         assert not context._root().exists()
     else:
         retained = advance(params, "retain")
-        assert (
-            context._body(
-                params, context._read(params, "retained", retained["bundle_ref"])
-            )
-            == raw
-        )
+        assert context._body(params, context._read(params, "retained", retained["bundle_ref"])) == raw
     assert sent == ["https://synthetic-upload.invalid/acquisition/upload/" + digest]
 
 
@@ -267,10 +245,7 @@ def test_scan_tag_split_are_document_specific_and_preserve_full_text(request_par
     body = context._read(params, "decoded", params["decoded_ref"])["text"]
     prepared_body = context._read(params, "prepared", result["bundle_ref"])
     assert "".join(item["text"] for item in prepared_body["chunks"]) == body
-    assert all(
-        item["topic"] in {"Attributed account", "Closing question"}
-        for item in prepared_body["chunks"]
-    )
+    assert all(item["topic"] in {"Attributed account", "Closing question"} for item in prepared_body["chunks"])
 
 
 def test_model_budget_is_durable_across_batches(request_params):
@@ -328,10 +303,7 @@ def test_publication_unknown_ack_reconciles_without_changing_ids_or_sentinel(
     receipt = advance(resumed, "publish", store=store)
     assert len(store.calls) == len(set(store.calls)) == receipt["objects_written"]
     assert store.objects["unrelated-sentinel"] == sentinel
-    assert (
-        advance(resumed, "verify", store=store)["objects_verified"]
-        == receipt["objects_written"]
-    )
+    assert advance(resumed, "verify", store=store)["objects_verified"] == receipt["objects_written"]
     for obj in store.objects.values():
         if "properties" in obj:
             source = json.loads(obj["properties"]["provenance"][0])
@@ -369,9 +341,7 @@ def test_concurrent_scan_cannot_replace_confirmed_labels_with_unavailable(
     assert result["untagged_windows"] == 0 and len(calls) == 1
     params["scan_tag_ref"] = result["bundle_ref"]
     tagged = context._read(params, "scan_tag", result["bundle_ref"])
-    assert all(
-        segment["topic"] == "Confirmed source topic" for segment in tagged["segments"]
-    )
+    assert all(segment["topic"] == "Confirmed source topic" for segment in tagged["segments"])
 
 
 def test_unknown_scan_never_publishes_a_false_unavailable_aggregate(request_params):
@@ -391,9 +361,7 @@ def test_unknown_scan_never_publishes_a_false_unavailable_aggregate(request_para
     assert len(calls) == 1 and not context._path(params, "scan_tag.json").exists()
 
 
-def test_scan_observed_pending_stays_pending_when_owner_completes_before_handler(
-    request_params, monkeypatch
-):
+def test_scan_observed_pending_stays_pending_when_owner_completes_before_handler(request_params, monkeypatch):
     """Close the owner-completes-between-execute-and-handler race deterministically."""
     from server.analysis.document_context_journal import (
         DocumentProviderJournal,
@@ -436,7 +404,4 @@ def test_scan_observed_pending_stays_pending_when_owner_completes_before_handler
             release.set()
     assert len(calls) == 1
     retained = context._read(params, "scan_tag", first.result()["bundle_ref"])
-    assert all(
-        segment["topic"] == "Confirmed interleaved topic"
-        for segment in retained["segments"]
-    )
+    assert all(segment["topic"] == "Confirmed interleaved topic" for segment in retained["segments"])

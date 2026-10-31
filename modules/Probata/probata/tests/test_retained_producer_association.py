@@ -4,6 +4,7 @@ Inputs: retained synthetic portable master and explicit VPS fixture root. Output
 writer/opener/replay assertions. Effects: retained local files only, no DB/model.
 These checks do not substitute portable unit identity for registered document units.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -15,7 +16,7 @@ from uuid import uuid4
 
 import pytest
 
-from test_portable_master_reopen import fixture, save
+from tests.test_portable_master_reopen import fixture, save
 from server.analysis import retained_extraction as producer
 from server.analysis import retained_result_io as result_io
 from server.analysis.portable_master.reopen import MasterInvalid, digest
@@ -36,9 +37,15 @@ def actual_producer(monkeypatch):
     records["units"][0]["content"][0]["text"] = "Alice Smith met Bob Jones. SYNTHETIC-PRIVATE-PRODUCER-BODY"
     save(closure, manifest, records)
     pin = digest((closure / "manifest.json").read_bytes())
-    request = RetainedPageRequest("producer-association", RetainedSourceRef(
-        "conversation-1", manifest["master_id"], manifest["generation"], pin["value"], pin["byte_length"]),
-        "semantica", ["unit:0", "unit:2"], "LIVE")
+    request = RetainedPageRequest(
+        "producer-association",
+        RetainedSourceRef(
+            "conversation-1", manifest["master_id"], manifest["generation"], pin["value"], pin["byte_length"]
+        ),
+        "semantica",
+        ["unit:0", "unit:2"],
+        "LIVE",
+    )
     monkeypatch.setenv("AI_MASTER_ROOT", str(root / "masters"))
     monkeypatch.setenv("AI_CONTENT_ROOT", str(root / "results"))
     return request, root / "results"
@@ -46,8 +53,9 @@ def actual_producer(monkeypatch):
 
 def open_receipt(receipt, root):
     """Use the real bounded opener; inputs actual receipt/root, output exact stored bytes, file read only."""
-    return result_io.read_exact(receipt["result_ref"], root=root,
-                               sha256=receipt["result_sha256"], byte_length=receipt["result_bytes"])
+    return result_io.read_exact(
+        receipt["result_ref"], root=root, sha256=receipt["result_sha256"], byte_length=receipt["result_bytes"]
+    )
 
 
 def test_actual_producer_receipt_opens_exact_bytes_without_document_authority(actual_producer):
@@ -63,8 +71,15 @@ def test_actual_producer_receipt_opens_exact_bytes_without_document_authority(ac
     assert bundle["request"]["unit_ids"] == request.unit_ids
     assert "SYNTHETIC-PRIVATE-PRODUCER-BODY" not in json.dumps(receipt)
     assert bundle["support"] and bundle["outcomes"]
-    missing = {"actor_subject_uid", "source_version_id", "registration_receipt_ref",
-               "source_workflow_id", "collection_id", "collection_revision", "unit_revision"}
+    missing = {
+        "actor_subject_uid",
+        "source_version_id",
+        "registration_receipt_ref",
+        "source_workflow_id",
+        "collection_id",
+        "collection_revision",
+        "unit_revision",
+    }
     assert missing.isdisjoint(receipt)
     assert missing.isdisjoint(bundle["request"])
     assert missing.isdisjoint(bundle["request"]["source"])
@@ -107,8 +122,7 @@ def test_actual_result_rejects_changed_selection_and_wrong_byte_pin(actual_produ
     with pytest.raises(MasterInvalid, match="different pins"):
         producer.run_retained_page(replace(request, unit_ids=["unit:0"]))
     with pytest.raises(result_io.ResultInvalid):
-        result_io.read_exact(receipt["result_ref"], root=root, sha256="0" * 64,
-                             byte_length=receipt["result_bytes"])
+        result_io.read_exact(receipt["result_ref"], root=root, sha256="0" * 64, byte_length=receipt["result_bytes"])
     assert producer.run_retained_page(request) == receipt
 
 

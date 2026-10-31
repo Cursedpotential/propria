@@ -5,6 +5,7 @@ worker-local inventory, native exports, attachment bindings or verification repo
 Effects: bounded reads only; composition is pure. Use these separate operations at
 the existing retained-source seam, never legacy normalized archive ingestion.
 """
+
 from __future__ import annotations
 
 import base64
@@ -28,6 +29,7 @@ from .reopen import MAX_CLOSURE_BYTES, MAX_FILE_BYTES, MAX_FILES, MasterInvalid,
 @dataclass
 class ZipMember:
     """Hold one physical entry; inputs/outputs: ordinal, metadata, bytes or issue; effects: none."""
+
     index: int
     metadata: dict
     data: bytes | None
@@ -41,6 +43,7 @@ class ZipSnapshot:
     Inputs/outputs: source, archive comment, entries and enumeration issues.
     Effects: none. Select for package operations; retain references across Activities.
     """
+
     source: dict
     metadata: dict
     members: list[ZipMember]
@@ -49,13 +52,33 @@ class ZipSnapshot:
 
 def _metadata(info: zipfile.ZipInfo, index: int) -> dict:
     """Preserve central-directory attributes; inputs: ZipInfo/ordinal; outputs: JSON; effects: none."""
-    result = {key: getattr(info, key) for key in (
-        "filename", "orig_filename", "compress_type", "create_system", "create_version",
-        "extract_version", "reserved", "flag_bits", "volume", "internal_attr",
-        "external_attr", "header_offset", "CRC", "compress_size", "file_size")}
-    result.update(index=index, date_time=list(info.date_time), directory=info.is_dir(),
-                  comment_base64=base64.b64encode(info.comment).decode(),
-                  extra_base64=base64.b64encode(info.extra).decode())
+    result = {
+        key: getattr(info, key)
+        for key in (
+            "filename",
+            "orig_filename",
+            "compress_type",
+            "create_system",
+            "create_version",
+            "extract_version",
+            "reserved",
+            "flag_bits",
+            "volume",
+            "internal_attr",
+            "external_attr",
+            "header_offset",
+            "CRC",
+            "compress_size",
+            "file_size",
+        )
+    }
+    result.update(
+        index=index,
+        date_time=list(info.date_time),
+        directory=info.is_dir(),
+        comment_base64=base64.b64encode(info.comment).decode(),
+        extra_base64=base64.b64encode(info.extra).decode(),
+    )
     return result
 
 
@@ -92,12 +115,20 @@ def read_zip(source: dict, path: Path) -> ZipSnapshot:
         # Each entry needs five record shards and, conservatively, one byte object.
         if len(infos) > (MAX_FILES - 8) // 6:
             issues.append("package entry count exceeds this bounded adapter; enumeration is partial")
-        for index, info in enumerate(infos[:(MAX_FILES - 8) // 6]):
+        for index, info in enumerate(infos[: (MAX_FILES - 8) // 6]):
             member = ZipMember(index, _metadata(info, index), None)
             try:
                 member.data = _read_member(archive, info, remaining)
                 remaining -= len(member.data)
-            except (OSError, ValueError, RuntimeError, NotImplementedError, EOFError, zlib.error, zipfile.BadZipFile) as exc:
+            except (
+                OSError,
+                ValueError,
+                RuntimeError,
+                NotImplementedError,
+                EOFError,
+                zlib.error,
+                zipfile.BadZipFile,
+            ) as exc:
                 member.issue = type(exc).__name__ + ": " + str(exc)
                 issues.append(f"zip-entry:{index}: {member.issue}")
             members.append(member)
@@ -110,16 +141,23 @@ def member_source(snapshot: ZipSnapshot, member: ZipMember, format_id: str) -> d
     Inputs: snapshot, physical entry and profile. Outputs: derived source receipt
     with package/source/ordinal linkage. Effects: none. Never use basename as identity.
     """
-    return {"id": identity("source", snapshot.source["id"], "zip-entry", member.index),
-            "kind": "ai_export", "format": format_id, "platform": snapshot.source["platform"],
-            "classification": "ai_context", "availability": snapshot.source["availability"],
-            "native_ids": copy.deepcopy(snapshot.source.get("native_ids", {})),
-            "package_id": snapshot.source["id"], "member_path": member.metadata["orig_filename"],
-            "extensions": {"propria.zip-entry": {"source_version_id": snapshot.source["id"],
-                                                   "index": member.index}}}
+    return {
+        "id": identity("source", snapshot.source["id"], "zip-entry", member.index),
+        "kind": "ai_export",
+        "format": format_id,
+        "platform": snapshot.source["platform"],
+        "classification": "ai_context",
+        "availability": snapshot.source["availability"],
+        "native_ids": copy.deepcopy(snapshot.source.get("native_ids", {})),
+        "package_id": snapshot.source["id"],
+        "member_path": member.metadata["orig_filename"],
+        "extensions": {"propria.zip-entry": {"source_version_id": snapshot.source["id"], "index": member.index}},
+    }
 
 
-def decode_members(snapshot: ZipSnapshot, profiles: dict[int, str] | None = None) -> tuple[list[NativeExport], list[dict]]:
+def decode_members(
+    snapshot: ZipSnapshot, profiles: dict[int, str] | None = None
+) -> tuple[list[NativeExport], list[dict]]:
     """Decode supported transcript members while retaining other members as context.
 
     Inputs: read snapshot and optional explicit per-entry profiles. Outputs: exports
@@ -134,9 +172,13 @@ def decode_members(snapshot: ZipSnapshot, profiles: dict[int, str] | None = None
             profile = "chatgpt-official-json"
         if not profile:
             kind = "metadata" if posixpath.basename(name).lower() in _METADATA_BASENAMES else "opaque"
-            outcomes.append({"entry": member.index,
-                             "status": "retained_" + kind if member.data is not None else "unavailable",
-                             "issue": member.issue})
+            outcomes.append(
+                {
+                    "entry": member.index,
+                    "status": "retained_" + kind if member.data is not None else "unavailable",
+                    "issue": member.issue,
+                }
+            )
             continue
         try:
             if member.data is None:
@@ -156,17 +198,26 @@ def package_draft(snapshot: ZipSnapshot, *, created_at: str) -> MasterDraft:
     conversation masters. Effects: none. Use to retain sidecars/unknown files and
     duplicate entries; unresolved members stay explicit, never a completeness claim.
     """
-    components = [{"locator": "/zip", "native_id": None, "kind": "archive.metadata",
-                   "value": snapshot.metadata, "text": None}]
+    components = [
+        {"locator": "/zip", "native_id": None, "kind": "archive.metadata", "value": snapshot.metadata, "text": None}
+    ]
     attachments = []
     for member in snapshot.members:
         locator = f"/zip/entries/{member.index}"
-        components.append({"locator": locator, "native_id": None, "kind": "archive.member",
-                           "value": member.metadata, "text": None})
-        attachments.append({"source_ref": {"source_id": snapshot.source["id"], "locator": locator + "/bytes"},
-                            "node_locator": locator, "name": member.metadata["orig_filename"],
-                            "media_type": "application/octet-stream", "role": "archive_member",
-                            "data": member.data, "reason": member.issue or "unavailable"})
+        components.append(
+            {"locator": locator, "native_id": None, "kind": "archive.member", "value": member.metadata, "text": None}
+        )
+        attachments.append(
+            {
+                "source_ref": {"source_id": snapshot.source["id"], "locator": locator + "/bytes"},
+                "node_locator": locator,
+                "name": member.metadata["orig_filename"],
+                "media_type": "application/octet-stream",
+                "role": "archive_member",
+                "data": member.data,
+                "reason": member.issue or "unavailable",
+            }
+        )
     export = NativeExport(snapshot.source, None, "/zip", components, list(snapshot.issues))
     draft = compose([export], created_at=created_at, attachments=attachments)
     draft.manifest["profiles"] = ["propria.ai-zip:0.1"]
@@ -177,9 +228,13 @@ def package_draft(snapshot: ZipSnapshot, *, created_at: str) -> MasterDraft:
 def _safe_reference(name: str) -> bool:
     """Test a native member reference; inputs: text; outputs: safe-relative flag; effects: none."""
     path = PurePosixPath(name)
-    return bool(name and not path.is_absolute() and name == path.as_posix()
-                and not any(p in (".", "..") for p in path.parts)
-                and not re.search(r'[\\:\x00-\x1f]', name))
+    return bool(
+        name
+        and not path.is_absolute()
+        and name == path.as_posix()
+        and not any(p in (".", "..") for p in path.parts)
+        and not re.search(r"[\\:\x00-\x1f]", name)
+    )
 
 
 def _references(value, pointer=""):
@@ -205,7 +260,7 @@ def _references(value, pointer=""):
         elif isinstance(current, list):
             stack.extend((item, at + f"/{index}") for index, item in enumerate(current))
         elif isinstance(current, str):
-            for match in re.finditer(r'\[[^\]\n]*\]\((sandbox:/mnt/data/[^)\s]+)\)', current):
+            for match in re.finditer(r"\[[^\]\n]*\]\((sandbox:/mnt/data/[^)\s]+)\)", current):
                 yield at + f"/@link:{match.start(1)}:{match.end(1)}", match.group(1), {}
 
 
@@ -225,10 +280,16 @@ def discover_attachments(snapshot: ZipSnapshot, export: NativeExport) -> tuple[l
             continue
         for pointer, reference, metadata in _references(component["value"]):
             token = reference
-            scheme = next((prefix for prefix in ("file-service://", "sediment://", "sandbox:/mnt/data/")
-                           if token.startswith(prefix)), None)
+            scheme = next(
+                (
+                    prefix
+                    for prefix in ("file-service://", "sediment://", "sandbox:/mnt/data/")
+                    if token.startswith(prefix)
+                ),
+                None,
+            )
             if scheme:
-                token = token[len(scheme):]
+                token = token[len(scheme) :]
             candidates, methods = [], {}
             if _safe_reference(token):
                 exact = {token, posixpath.join(posixpath.dirname(export.source["member_path"]), token)}
@@ -253,21 +314,37 @@ def discover_attachments(snapshot: ZipSnapshot, export: NativeExport) -> tuple[l
             name = native_name if isinstance(native_name, str) and native_name else reference
             media_type = metadata.get("mime_type") or metadata.get("media_type")
             if not isinstance(media_type, str) or not media_type:
-                media_type = mimetypes.guess_type(chosen.metadata["filename"] if chosen else name)[0] or "application/octet-stream"
+                media_type = (
+                    mimetypes.guess_type(chosen.metadata["filename"] if chosen else name)[0]
+                    or "application/octet-stream"
+                )
             ref = {"source_id": export.source["id"], "locator": locator}
-            attachments.append({"source_ref": ref, "node_locator": component["locator"], "name": name,
-                                "media_type": media_type, "data": chosen.data if chosen else None, "reason": reason})
-            observations.append({"contract": "ai-zip-binding/v1", "source_ref": ref, "native_reference": reference,
-                                 "package_source_version_id": snapshot.source["id"],
-                                 "candidate_entries": [m.index for m in candidates],
-                                 "entry": chosen.index if chosen else None,
-                                 "resolution_basis": methods.get(chosen.index) if chosen else None,
-                                 "status": "resolved" if chosen and chosen.data is not None else "unresolved"})
+            attachments.append(
+                {
+                    "source_ref": ref,
+                    "node_locator": component["locator"],
+                    "name": name,
+                    "media_type": media_type,
+                    "data": chosen.data if chosen else None,
+                    "reason": reason,
+                }
+            )
+            observations.append(
+                {
+                    "contract": "ai-zip-binding/v1",
+                    "source_ref": ref,
+                    "native_reference": reference,
+                    "package_source_version_id": snapshot.source["id"],
+                    "candidate_entries": [m.index for m in candidates],
+                    "entry": chosen.index if chosen else None,
+                    "resolution_basis": methods.get(chosen.index) if chosen else None,
+                    "status": "resolved" if chosen and chosen.data is not None else "unresolved",
+                }
+            )
     return attachments, observations
 
 
-def verify_zip(path: Path, source: dict, package: ReopenedMaster,
-               conversations: list[ReopenedMaster]) -> dict:
+def verify_zip(path: Path, source: dict, package: ReopenedMaster, conversations: list[ReopenedMaster]) -> dict:
     """Independently compare original ZIP membership/bytes and every JSON conversation.
 
     Inputs: retained original, source receipt, reopened package and conversation
@@ -298,7 +375,7 @@ def verify_zip(path: Path, source: dict, package: ReopenedMaster,
             errors.append("archive metadata differs")
         if len(infos) > (MAX_FILES - 8) // 6:
             errors.append("independent check exceeds member budget")
-            infos = infos[:(MAX_FILES - 8) // 6]
+            infos = infos[: (MAX_FILES - 8) // 6]
         for index, info in enumerate(infos):
             locator = f"/zip/entries/{index}"
             unit = units.get(locator, {})
@@ -331,11 +408,19 @@ def verify_zip(path: Path, source: dict, package: ReopenedMaster,
                         if not isinstance(item, dict) or not isinstance(item.get("mapping"), dict):
                             semantic_errors.append(f"entry {index}: unsupported conversation {ordinal}")
                             continue
-                        targets = [master for master in conversations if any(
-                            ref == {"source_id": sid, "locator": prefix + "/@metadata"}
-                            for row in master.records["units"] for ref in row["source_refs"])]
+                        targets = [
+                            master
+                            for master in conversations
+                            if any(
+                                ref == {"source_id": sid, "locator": prefix + "/@metadata"}
+                                for row in master.records["units"]
+                                for ref in row["source_refs"]
+                            )
+                        ]
                         if len(targets) != 1:
-                            semantic_errors.append(f"entry {index}: conversation {ordinal} missing or multiply represented")
+                            semantic_errors.append(
+                                f"entry {index}: conversation {ordinal} missing or multiply represented"
+                            )
                         elif not verify_export(targets[0], sid, raw, "chatgpt-official-json", prefix)["passed"]:
                             semantic_errors.append(f"entry {index}: conversation {ordinal} content differs")
                         else:
@@ -346,41 +431,63 @@ def verify_zip(path: Path, source: dict, package: ReopenedMaster,
                     semantic_errors.append(f"entry {index}: conversation log unreadable")
     if not transcript_count:
         semantic_errors.append("no supported conversation log identified; opaque bytes are retained separately")
-    snapshot = ZipSnapshot({**source, "availability": source.get("availability", "active")},
-                           expected_meta, observed_members, [])
+    snapshot = ZipSnapshot(
+        {**source, "availability": source.get("availability", "active")}, expected_meta, observed_members, []
+    )
     by_index = {member.index: member for member in observed_members}
     for index, prefix, item, target in expected_exports:
-        components = [{"locator": prefix + "/mapping/" + pointer_token(key), "kind": "chat.node", "value": value}
-                      for key, value in item["mapping"].items()]
-        export = NativeExport(member_source(snapshot, by_index[index], "chatgpt-official-json"),
-                              None, prefix, components, [])
+        components = [
+            {"locator": prefix + "/mapping/" + pointer_token(key), "kind": "chat.node", "value": value}
+            for key, value in item["mapping"].items()
+        ]
+        export = NativeExport(
+            member_source(snapshot, by_index[index], "chatgpt-official-json"), None, prefix, components, []
+        )
         attachments, _ = discover_attachments(snapshot, export)
         for expected_attachment in attachments:
             ref = expected_attachment["source_ref"]
-            matches = [(asset, occurrence) for asset in target.manifest["assets"]
-                       for occurrence in asset["occurrences"] if occurrence["source_ref"] == ref]
+            matches = [
+                (asset, occurrence)
+                for asset in target.manifest["assets"]
+                for occurrence in asset["occurrences"]
+                if occurrence["source_ref"] == ref
+            ]
             if expected_attachment["data"] is None:
                 binding_errors.append("unresolved native file reference: " + ref["locator"])
             elif len(matches) != 1:
                 binding_errors.append("missing or duplicate attachment occurrence: " + ref["locator"])
             else:
                 asset, occurrence = matches[0]
-                if (target.asset_bytes.get(asset["id"]) != expected_attachment["data"]
-                        or occurrence["original_name"] != expected_attachment["name"]
-                        or occurrence.get("native_media_type") != expected_attachment["media_type"]):
+                if (
+                    target.asset_bytes.get(asset["id"]) != expected_attachment["data"]
+                    or occurrence["original_name"] != expected_attachment["name"]
+                    or occurrence.get("native_media_type") != expected_attachment["media_type"]
+                ):
                     binding_errors.append("attachment bytes or native occurrence differ: " + ref["locator"])
-                parents = [unit for unit in target.records["units"]
-                           if {"source_id": ref["source_id"], "locator": expected_attachment["node_locator"]}
-                           in unit["source_refs"]]
-                if len(parents) != 1 or not any(block.get("asset_id") == asset["id"] for block in parents[0]["content"]):
+                parents = [
+                    unit
+                    for unit in target.records["units"]
+                    if {"source_id": ref["source_id"], "locator": expected_attachment["node_locator"]}
+                    in unit["source_refs"]
+                ]
+                if len(parents) != 1 or not any(
+                    block.get("asset_id") == asset["id"] for block in parents[0]["content"]
+                ):
                     binding_errors.append("attachment parent link differs: " + ref["locator"])
-    return {"contract": "ai-zip-coverage/v1", "source_version_id": source["id"],
-            "checked_entries": checked, "retention_complete": not errors,
-            "known_conversations_complete": not errors and not semantic_errors,
-            "known_attachment_bindings_complete": not errors and not semantic_errors and not binding_errors,
-            "errors": errors, "conversation_errors": semantic_errors,
-            "attachment_errors": binding_errors,
-            "quarantine_authorized": False,
-            "limitations": ["Unknown sidecars are retained bytes, not interpreted semantics",
-                            "Reference discovery covers explicit ChatGPT pointers and sandbox Markdown links only",
-                            "No exact original ZIP byte identity or authenticated inventory authority asserted"]}
+    return {
+        "contract": "ai-zip-coverage/v1",
+        "source_version_id": source["id"],
+        "checked_entries": checked,
+        "retention_complete": not errors,
+        "known_conversations_complete": not errors and not semantic_errors,
+        "known_attachment_bindings_complete": not errors and not semantic_errors and not binding_errors,
+        "errors": errors,
+        "conversation_errors": semantic_errors,
+        "attachment_errors": binding_errors,
+        "quarantine_authorized": False,
+        "limitations": [
+            "Unknown sidecars are retained bytes, not interpreted semantics",
+            "Reference discovery covers explicit ChatGPT pointers and sandbox Markdown links only",
+            "No exact original ZIP byte identity or authenticated inventory authority asserted",
+        ],
+    }

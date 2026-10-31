@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { queryClient } from "@/lib/query-client";
 import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-import { datasetsClient, intakeWorkspaceHref } from "@/lib/datasets-client";
+import { datasetsClient } from "@/lib/datasets-client";
+import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { Empty, Field, FormDialog, More, RequestError, dateText, useDatasetAction, useDatasetPages } from "./shared";
 import { DocumentsView } from "./documents";
 import { ChunksView } from "./chunks";
@@ -21,8 +22,21 @@ import "./datasets.css";
 
 const sections = [ { id: "documents", label: "Files", icon: FileText }, { id: "chunks", label: "Chunks", icon: Layers }, { id: "metadata", label: "Metadata", icon: Tags }, { id: "retrieval", label: "Retrieval testing", icon: Search }, { id: "artifacts", label: "Artifacts", icon: BookOpen }, { id: "logs", label: "Logs", icon: Activity }, { id: "settings", label: "Configuration", icon: Settings2 } ];
 
-/** Supply the retained TanStack Query client to the dataset area. */
-export function DatasetPanels() { const mode = useOperatingMode(); return mode === "LIVE" ? <QueryClientProvider client={queryClient}><DatasetWorkspace /></QueryClientProvider> : <p role="alert" className="p-4 text-sm">Collection operations require the unavailable Dev isolation lifecycle. The selected mode and case identity were not changed.</p>; }
+/** Whether the retained curation panels have a live backend. The standalone `/api/datasets`
+ * backend was removed (owner ADR-0101: a dataset is not a separate object), so this stays
+ * false until the panels are rewired to the canonical unit path.
+ */
+const CURATION_BACKEND_CONNECTED: boolean = false;
+
+/** Show the retained RAGFlow-style curation panels, or an explicit not-connected state.
+ * Inputs: none. Output: the panels when a backend is connected, otherwise an honest notice.
+ * Effects: none while not connected; no request is sent to the removed `/api/datasets` routes.
+ */
+export function DatasetPanels() {
+  const mode = useOperatingMode();
+  if (!CURATION_BACKEND_CONNECTED) return <p role="status" className="p-4 text-sm">Not connected: pending rewiring to the canonical unit path (ADR-0101). The curation panels are retained, but no standalone dataset backend exists, so nothing is loaded or saved here.</p>;
+  return mode === "LIVE" ? <QueryClientProvider client={queryClient}><DatasetWorkspace /></QueryClientProvider> : <p role="alert" className="p-4 text-sm">Collection operations require the unavailable Dev isolation lifecycle. The selected mode and case identity were not changed.</p>;
+}
 
 /** Keep complete dataset/document/chunk identity in navigable URL state. */
 function DatasetWorkspace() {

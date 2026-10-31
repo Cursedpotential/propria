@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from starlette.background import BackgroundTask
 
-from app.runtime.datasets import connection
+from app.runtime.intake_connection import connection
 
 router = APIRouter(prefix="/api/context-reader", tags=["context-reader"])
 OPERATIONS = {"source", "generation", "records", "original"}

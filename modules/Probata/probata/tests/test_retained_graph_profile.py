@@ -1,4 +1,5 @@
 """Check exact graph profile and source coverage; synthetic in-memory data, no I/O."""
+
 from __future__ import annotations
 
 import copy
@@ -13,19 +14,56 @@ from server.analysis.retained_result_io import ResultInvalid
 
 def fixture():
     """Return actual v2-shaped literal support; no inputs/effects, output result object."""
-    span = {"master_id": "master:a", "generation": 1, "unit_id": "unit:a", "source_refs": [{"source_id": "native:a", "locator": "/mapping/a"}],
-            "content_pointer": "/content/0/text", "text_length": 10, "start": 0, "end": 4, "span_unit": "unicode_codepoint"}
-    return {"extractor": "go-kimi-k3", "extractor_version": "retained-window/v2", "classification": "ai_context", "status": "partial",
-            "people": [{"name": "Alex", "aliases": [], "mentions": [{"record_id": "unit:a", "text": "Alex", "source_spans": [span]}]}],
-            "places": [], "organizations": [], "events": [], "statements": [], "relationships": [],
-            "family_coverage": {"graph_endpoint_mapping": "unsupported"}, "outcomes": [{"unit_id": "unit:a", "status": "processed", "shown_codepoints": 6, "total_codepoints": 10}],
-            "model_id": "pinned-model", "reason": "partial_body", "attempts": 1, "predicate_vocabulary": {"opaque": ["reports"]}, "unknown_future_metadata": {"keep": True}}
+    span = {
+        "master_id": "master:a",
+        "generation": 1,
+        "unit_id": "unit:a",
+        "source_refs": [{"source_id": "native:a", "locator": "/mapping/a"}],
+        "content_pointer": "/content/0/text",
+        "text_length": 10,
+        "start": 0,
+        "end": 4,
+        "span_unit": "unicode_codepoint",
+    }
+    return {
+        "extractor": "go-kimi-k3",
+        "extractor_version": "retained-window/v2",
+        "classification": "ai_context",
+        "status": "partial",
+        "people": [
+            {
+                "name": "Alex",
+                "aliases": [],
+                "mentions": [{"record_id": "unit:a", "text": "Alex", "source_spans": [span]}],
+            }
+        ],
+        "places": [],
+        "organizations": [],
+        "events": [],
+        "statements": [],
+        "relationships": [],
+        "family_coverage": {"graph_endpoint_mapping": "unsupported"},
+        "outcomes": [{"unit_id": "unit:a", "status": "processed", "shown_codepoints": 6, "total_codepoints": 10}],
+        "model_id": "pinned-model",
+        "reason": "partial_body",
+        "attempts": 1,
+        "predicate_vocabulary": {"opaque": ["reports"]},
+        "unknown_future_metadata": {"keep": True},
+    }
 
 
 def convert(body, **overrides):
     """Call adapter with exact raw pins; inputs body/overrides, output adapter, no effects."""
     raw = json.dumps(body, indent=2).encode()
-    return adapt(raw, **{"profile": "retained-window/v2", "sha256": hashlib.sha256(raw).hexdigest(), "byte_length": len(raw), **overrides})
+    return adapt(
+        raw,
+        **{
+            "profile": "retained-window/v2",
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "byte_length": len(raw),
+            **overrides,
+        },
+    )
 
 
 def test_lossless_metadata_and_distinct_digests():
@@ -38,7 +76,17 @@ def test_lossless_metadata_and_distinct_digests():
     assert body["outcomes"][0]["shown_codepoints"] == 6
 
 
-@pytest.mark.parametrize("change", ["missing_family", "missing_support", "outside_prefix", "foreign_unit", "duplicate_outcome", "wrong_classification"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing_family",
+        "missing_support",
+        "outside_prefix",
+        "foreign_unit",
+        "duplicate_outcome",
+        "wrong_classification",
+    ],
+)
 def test_reject_incompatible_coverage(change):
     """Reject unsupported profiles without fabrication; inputs scenario, output assertions, no effects."""
     body = copy.deepcopy(fixture())

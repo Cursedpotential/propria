@@ -1,4 +1,5 @@
 """Prove native consolidation using synthetic exports and isolated retained files."""
+
 from __future__ import annotations
 
 import json
@@ -24,21 +25,42 @@ CID = "11111111-2222-3333-4444-555555555555"
 
 
 def source(name="one", fmt="chatgpt-official-json", account="account-a"):
-    return {"id": "source:" + name, "format": fmt, "platform": "chatgpt", "availability": "active",
-            "native_ids": {"account": account} if account else {}}
+    return {
+        "id": "source:" + name,
+        "format": fmt,
+        "platform": "chatgpt",
+        "availability": "active",
+        "native_ids": {"account": account} if account else {},
+    }
 
 
 def node(text, parent=None, role="user"):
-    return {"parent": parent, "children": [], "message": {"id": "native-message", "author": {"role": role},
-            "content": {"parts": [text]}, "metadata": {"unknown": [False, None, 3]}}, "extra": {"future": True}}
+    return {
+        "parent": parent,
+        "children": [],
+        "message": {
+            "id": "native-message",
+            "author": {"role": role},
+            "content": {"parts": [text]},
+            "metadata": {"unknown": [False, None, 3]},
+        },
+        "extra": {"future": True},
+    }
 
 
 def original():
-    return {"id": CID, "title": "Synthetic", "custom": {"untouched": [1, 2]}, "mapping": {
-        "root": {"parent": None, "children": ["u1", "system"], "message": None},
-        "u1": node("Repeated", "root"), "u2": node("Repeated", "u1"),
-        "system": node("", "root", "system"),
-        "tool": {**node("Result", "u1", "tool"), "tool": {"arguments": {"x": 1}, "result": [1, 2, 3]}}}}
+    return {
+        "id": CID,
+        "title": "Synthetic",
+        "custom": {"untouched": [1, 2]},
+        "mapping": {
+            "root": {"parent": None, "children": ["u1", "system"], "message": None},
+            "u1": node("Repeated", "root"),
+            "u2": node("Repeated", "u1"),
+            "system": node("", "root", "system"),
+            "tool": {**node("Result", "u1", "tool"), "tool": {"arguments": {"x": 1}, "result": [1, 2, 3]}},
+        },
+    }
 
 
 def raw(value):
@@ -46,8 +68,13 @@ def raw(value):
 
 
 def attachment(sid="one", name="generated.txt", data=b"Complete generated work\nTHE END"):
-    return {"source_ref": {"source_id": "source:" + sid, "locator": "/mapping/tool/files/0"},
-            "node_locator": "/mapping/tool", "name": name, "media_type": "text/plain", "data": data}
+    return {
+        "source_ref": {"source_id": "source:" + sid, "locator": "/mapping/tool/files/0"},
+        "node_locator": "/mapping/tool",
+        "name": name,
+        "media_type": "text/plain",
+        "data": data,
+    }
 
 
 class ConsolidationTests(unittest.TestCase):
@@ -68,17 +95,27 @@ class ConsolidationTests(unittest.TestCase):
         for item in master.records["inventory"]:
             ref = item["source_ref"]
             cov = next(r for r in master.records["coverage"] if r["inventory_id"] == item["id"])
-            observations.append(ComponentObservation(item["id"], ref, cov["targets"][0],
-                                                      "/extensions/propria.native", expected[ref["locator"]]))
+            observations.append(
+                ComponentObservation(
+                    item["id"], ref, cov["targets"][0], "/extensions/propria.native", expected[ref["locator"]]
+                )
+            )
         self.assertTrue(compare_components(master, observations)["passed"])
         self.assertTrue(verify_export(master, "source:one", self.bytes, "chatgpt-official-json")["passed"])
         self.assertEqual(len(master.records["units"]), 6)
         self.assertEqual(len([u for u in master.records["units"] if u.get("native_role") == "system"]), 1)
         self.assertNotIn("original_digest", draft.manifest["sources"][0])
-        self.assertFalse(quarantine_plan(master, {"passed": True, "manifest_digest": receipt["manifest_digest"]})["quarantine_authorized"])
+        self.assertFalse(
+            quarantine_plan(master, {"passed": True, "manifest_digest": receipt["manifest_digest"]})[
+                "quarantine_authorized"
+            ]
+        )
 
     def test_complementary_json_unions_shared_native_nodes_once(self):
-        other = {"id": CID, "mapping": {"u2": original()["mapping"]["u2"], "extra": node("New turn", "tool", "assistant")}}
+        other = {
+            "id": CID,
+            "mapping": {"u2": original()["mapping"]["u2"], "extra": node("New turn", "tool", "assistant")},
+        }
         exports = self.exports + decode(source("two"), raw(other))
         _, _, master = self.build(exports)
         repeated = [u for u in master.records["units"] if u["content"][0].get("text") == "Repeated"]
@@ -91,12 +128,18 @@ class ConsolidationTests(unittest.TestCase):
         text = f"Link: https://chatgpt.com/c/{CID}\n\nNew user turn\n\n**Response:**\nA complete new response\n\n[Continue Conversation](https://chatgpt.com/c/{CID})\nTAIL\n"
         exports = self.exports + decode(source("md", "chatgpt-share-markdown"), text.encode())
         draft, _, master = self.build(exports)
-        md = [(int(r["locator"].split(":")[1]), u["extensions"]["propria.native"])
-              for u in master.records["units"] for r in u["source_refs"] if r["source_id"] == "source:md"]
+        md = [
+            (int(r["locator"].split(":")[1]), u["extensions"]["propria.native"])
+            for u in master.records["units"]
+            for r in u["source_refs"]
+            if r["source_id"] == "source:md"
+        ]
         self.assertEqual("".join(v for _, v in sorted(md)), text)
         self.assertTrue(verify_export(master, "source:md", text.encode(), "chatgpt-share-markdown")["passed"])
         self.assertEqual(len(draft.manifest["sources"]), 2)
-        self.assertTrue(any("no native turn IDs" in i for i in draft.manifest["extensions"]["propria.composition"]["issues"]))
+        self.assertTrue(
+            any("no native turn IDs" in i for i in draft.manifest["extensions"]["propria.composition"]["issues"])
+        )
 
     def test_uncertain_account_never_merges(self):
         uncertain = decode(source("unknown", account=None), self.bytes)
@@ -106,15 +149,21 @@ class ConsolidationTests(unittest.TestCase):
         self.assertNotEqual(separate.manifest["master_id"], compose(self.exports, created_at=NOW).manifest["master_id"])
 
     def test_different_accounts_never_merge(self):
-        self.assertRaises(MasterInvalid, compose, self.exports + decode(source("two", account="other"), self.bytes), created_at=NOW)
+        self.assertRaises(
+            MasterInvalid, compose, self.exports + decode(source("two", account="other"), self.bytes), created_at=NOW
+        )
 
     def test_native_conflict_retains_both_variants(self):
         changed = {"id": CID, "mapping": {"u1": node("Different revision", "root")}}
         _, _, master = self.build(self.exports + decode(source("two"), raw(changed)))
-        variants = [u for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] == "u1"]
+        variants = [
+            u for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] == "u1"
+        ]
         self.assertEqual(len(variants), 2)
         self.assertTrue(all(len(u["extensions"]["propria.conflict"]) == 2 for u in variants))
-        child = next(u for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] == "u2")
+        child = next(
+            u for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] == "u2"
+        )
         self.assertNotIn("parent_id", child)
         self.assertEqual(len(child["extensions"]["propria.parents"]), 2)
 
@@ -195,20 +244,24 @@ class ConsolidationTests(unittest.TestCase):
 
     def test_independent_inventory_detects_producer_omission(self):
         _, _, master = self.build()
-        master.records["units"][:] = [u for u in master.records["units"]
-                                      if u["extensions"]["propria.coordinate"]["native_node_id"] != "system"]
+        master.records["units"][:] = [
+            u for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] != "system"
+        ]
         self.assertFalse(verify_export(master, "source:one", self.bytes, "chatgpt-official-json")["passed"])
 
     def test_partial_publication_retries_without_generation_overwrite(self):
         from unittest.mock import patch
 
         from server.analysis.portable_master import files
+
         draft = compose(self.exports, created_at=NOW)
         original_retain = files._retain
+
         def fail_manifest(path, data):
             if path.name == "manifest.json":
                 raise OSError("synthetic interrupted manifest publication")
             original_retain(path, data)
+
         with patch.object(files, "_retain", side_effect=fail_manifest):
             self.assertRaises(OSError, publish, draft, self.root)
         receipt = publish(draft, self.root)
@@ -240,7 +293,11 @@ class ConsolidationTests(unittest.TestCase):
         value["mapping"]["u1"]["parent"] = "u2"
         _, _, master = self.build(decode(source(), raw(value)))
         self.assertTrue(any("cycle" in i for i in master.manifest["extensions"]["propria.composition"]["issues"]))
-        native = next(u["extensions"]["propria.native"] for u in master.records["units"] if u["extensions"]["propria.coordinate"]["native_node_id"] == "u1")
+        native = next(
+            u["extensions"]["propria.native"]
+            for u in master.records["units"]
+            if u["extensions"]["propria.coordinate"]["native_node_id"] == "u1"
+        )
         self.assertEqual(native["parent"], "u2")
 
     def test_mapping_insertion_order_does_not_reverse_native_ancestry(self):

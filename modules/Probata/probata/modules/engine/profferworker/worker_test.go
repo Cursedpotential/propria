@@ -14,7 +14,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/activities"
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
-	"github.com/Cursedpotential/probata/engine/datasets"
 	"github.com/Cursedpotential/probata/engine/dedupe"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/repairplan"
@@ -67,13 +66,12 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: operator-started source-pinned atomic tool action.
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
 	// +1: the already registered document-context resume workflow; native extraction remains disabled here.
-	// +1: native dataset workflow (datasets.WorkflowName).
 	// +1: actor-private unit workspace preparation (superindex.WorkspaceWorkflowName).
 	// +1: Synapse context projection (SynapseContextWorkflow).
 	// +1: dedicated DuckDB extraction (DuckDBContextWorkflow).
 	// +1: whole-unit registration (superindex.IntakeUnitWorkflowName).
-	if recorder.workflowCount != 25 {
-		t.Fatalf("workflow registration count = %d, want 25", recorder.workflowCount)
+	if recorder.workflowCount != 24 {
+		t.Fatalf("workflow registration count = %d, want 24", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -81,7 +79,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, datasets.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}

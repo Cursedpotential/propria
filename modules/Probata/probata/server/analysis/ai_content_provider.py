@@ -6,6 +6,7 @@ requests and persistent AI-only cooldown/paid accounting under AI_CONTENT_ROOT.
 Choose for AI content extraction, never shared SMS/agent defaults or local inference.
 Byline: Codex / GPT-6.1-Sol / 2026-10-07.
 """
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -29,10 +30,15 @@ NIM_URL = "https://integrate.api.nvidia.com/v1"
 CLOUD_URL = "https://ollama.com/v1"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_FREE_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
-OPENROUTER_FREE_OPTIONS = {"temperature": 0, "response_format": {"type": "json_object"}, "max_tokens": 2048,
-                          "extra_body": {"reasoning": {"effort": "low"},
-                                         "provider": {"max_price": {"prompt": 0, "completion": 0},
-                                                      "allow_fallbacks": False, "require_parameters": True}}}
+OPENROUTER_FREE_OPTIONS = {
+    "temperature": 0,
+    "response_format": {"type": "json_object"},
+    "max_tokens": 2048,
+    "extra_body": {
+        "reasoning": {"effort": "low"},
+        "provider": {"max_price": {"prompt": 0, "completion": 0}, "allow_fallbacks": False, "require_parameters": True},
+    },
+}
 MIN_SPACING = 5.0
 BACKOFF_BASE = 60.0
 BACKOFF_CEILING = 900.0
@@ -43,9 +49,18 @@ MAX_OUTPUT_TOKENS = 6000
 STATE_VERSION = "ai-provider-state-v1"
 PLAN_VERSION = "ai-extraction-balanced-v1"
 SYSTEM_PROMPT = "Return one JSON object with exact grounded source quotations."
-SAFE_CODES = {"rate_limit_exceeded", "invalid_api_key", "insufficient_quota",
-              "billing_hard_limit_reached", "invalid_request_error", "model_not_found",
-              "permission_denied", "authentication_error", "server_error", "overloaded_error"}
+SAFE_CODES = {
+    "rate_limit_exceeded",
+    "invalid_api_key",
+    "insufficient_quota",
+    "billing_hard_limit_reached",
+    "invalid_request_error",
+    "model_not_found",
+    "permission_denied",
+    "authentication_error",
+    "server_error",
+    "overloaded_error",
+}
 
 
 class ProviderDeferred(RuntimeError):
@@ -54,6 +69,7 @@ class ProviderDeferred(RuntimeError):
     Inputs: safe reason, remaining delay and optional safe failure metadata.
     Outputs: typed error. Effects: none; choose for cooldown, spacing or busy lock.
     """
+
     def __init__(self, reason: str, delay: float, metadata: dict[str, Any] | None = None):
         """Initialize retry metadata; inputs reason/delay, outputs error, effects none; choose over untyped transport errors."""
         super().__init__(reason)
@@ -67,6 +83,7 @@ class ProviderUnavailable(RuntimeError):
     Inputs: safe reason and metadata. Outputs: permanent error. Effects: none;
     choose over blind retries after a hard provider failure.
     """
+
     def __init__(self, reason: str, metadata: dict[str, Any] | None = None):
         """Initialize permanent metadata; inputs safe fields, outputs error, effects none; choose for explicit operational repair."""
         super().__init__(reason)
@@ -80,6 +97,7 @@ class Profile:
     Inputs: provider, model, credential scope, key and options. Outputs: immutable
     profile. Effects: none; choose instead of implicit provider or model fallback.
     """
+
     provider: str
     model_id: str
     base_url: str
@@ -92,9 +110,16 @@ class Profile:
 
     def identity(self) -> dict[str, Any]:
         """Expose secret-free profile identity; inputs self, outputs exact plan fields, effects none; choose for retained provenance."""
-        return {"provider": self.provider, "model_id": self.model_id, "base_url": self.base_url,
-                "credential_scope": self.credential_scope, "options": self.options, "paid": self.paid,
-                "validation_ref": self.validation_ref, "disabled_reason": self.disabled_reason}
+        return {
+            "provider": self.provider,
+            "model_id": self.model_id,
+            "base_url": self.base_url,
+            "credential_scope": self.credential_scope,
+            "options": self.options,
+            "paid": self.paid,
+            "validation_ref": self.validation_ref,
+            "disabled_reason": self.disabled_reason,
+        }
 
 
 def _key_file(name: str) -> str:
@@ -132,7 +157,9 @@ def default_profiles() -> tuple[Profile, ...]:
     profiles = []
     for model in (*PRIMARY_MODELS, BACKUP_MODEL):
         options = dict(common)
-        options["extra_body"] = {"chat_template_kwargs": {"thinking": False} if model == PRIMARY_MODELS[0] else {"enable_thinking": False}}
+        options["extra_body"] = {
+            "chat_template_kwargs": {"thinking": False} if model == PRIMARY_MODELS[0] else {"enable_thinking": False}
+        }
         if model == PRIMARY_MODELS[0]:
             options["n"] = 1
         profiles.append(Profile("nvidia", model, NIM_URL, "ai-nim-primary", key, options))
@@ -141,15 +168,37 @@ def default_profiles() -> tuple[Profile, ...]:
             proof = os.environ.get("AI_CONTENT_OPENROUTER_PROOF_REF", "").strip()
             if not re.fullmatch(r"document:[a-zA-Z0-9_-]{1,128}", proof):
                 raise ProviderUnavailable("AI free route requires its governed catalog and task-validation reference")
-            free_key = (_key_file("OPENROUTER_API_KEY_FILE") if os.environ.get("OPENROUTER_API_KEY_FILE")
-                        else os.environ["OPENROUTER_API_KEY"].strip())
+            free_key = (
+                _key_file("OPENROUTER_API_KEY_FILE")
+                if os.environ.get("OPENROUTER_API_KEY_FILE")
+                else os.environ["OPENROUTER_API_KEY"].strip()
+            )
             if not free_key or any(c.isspace() for c in free_key):
                 raise ProviderUnavailable("AI free route credential is malformed")
-            profiles.append(Profile("openrouter_free", OPENROUTER_FREE_MODEL, OPENROUTER_URL,
-                                    "ai-openrouter-free", free_key, OPENROUTER_FREE_OPTIONS, False, proof))
+            profiles.append(
+                Profile(
+                    "openrouter_free",
+                    OPENROUTER_FREE_MODEL,
+                    OPENROUTER_URL,
+                    "ai-openrouter-free",
+                    free_key,
+                    OPENROUTER_FREE_OPTIONS,
+                    False,
+                    proof,
+                )
+            )
         except ProviderUnavailable as error:
-            profiles.append(Profile("openrouter_free", OPENROUTER_FREE_MODEL, OPENROUTER_URL,
-                                    "ai-openrouter-free", "", OPENROUTER_FREE_OPTIONS, disabled_reason=str(error)))
+            profiles.append(
+                Profile(
+                    "openrouter_free",
+                    OPENROUTER_FREE_MODEL,
+                    OPENROUTER_URL,
+                    "ai-openrouter-free",
+                    "",
+                    OPENROUTER_FREE_OPTIONS,
+                    disabled_reason=str(error),
+                )
+            )
     model = os.environ.get("AI_CONTENT_CLOUD_MODEL", "").strip()
     if model:
         cloud_options = {**common, "reasoning_effort": "low"}
@@ -159,11 +208,30 @@ def default_profiles() -> tuple[Profile, ...]:
             url = os.environ.get("AI_CONTENT_CLOUD_BASE_URL", CLOUD_URL).rstrip("/")
             if url != CLOUD_URL:
                 raise ProviderUnavailable("AI cloud route requires https://ollama.com/v1")
-            profiles.append(Profile("ollama_cloud", model, url, "ai-ollama-cloud",
-                                    _key_file("AI_CONTENT_CLOUD_API_KEY_FILE"), cloud_options, True))
+            profiles.append(
+                Profile(
+                    "ollama_cloud",
+                    model,
+                    url,
+                    "ai-ollama-cloud",
+                    _key_file("AI_CONTENT_CLOUD_API_KEY_FILE"),
+                    cloud_options,
+                    True,
+                )
+            )
         except ProviderUnavailable as error:
-            profiles.append(Profile("ollama_cloud", "glm-5.3", CLOUD_URL, "ai-ollama-cloud",
-                                    "", cloud_options, True, disabled_reason=str(error)))
+            profiles.append(
+                Profile(
+                    "ollama_cloud",
+                    "glm-5.3",
+                    CLOUD_URL,
+                    "ai-ollama-cloud",
+                    "",
+                    cloud_options,
+                    True,
+                    disabled_reason=str(error),
+                )
+            )
     return tuple(profiles)
 
 
@@ -203,10 +271,14 @@ def safe_failure(error: Exception, now: float) -> dict[str, Any]:
     if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", request_id):
         request_id = None
     cause = getattr(error, "__cause__", None)
-    return {"error_type": type(error).__name__, "status": status if isinstance(status, int) else None,
-            "error_code": code if isinstance(code, str) and code in SAFE_CODES else None, "request_id": request_id,
-            "cause_class": type(cause).__name__ if cause is not None else None,
-            "retry_after_until": retry_after(headers.get("retry-after"), now)}
+    return {
+        "error_type": type(error).__name__,
+        "status": status if isinstance(status, int) else None,
+        "error_code": code if isinstance(code, str) and code in SAFE_CODES else None,
+        "request_id": request_id,
+        "cause_class": type(cause).__name__ if cause is not None else None,
+        "retry_after_until": retry_after(headers.get("retry-after"), now),
+    }
 
 
 def decode_reply(raw: str | None, finish_reason: str | None) -> dict[str, Any]:
@@ -256,15 +328,27 @@ class ProviderRouter:
     with actual provider/model or typed operational failure. Effects: durable
     cooldown/paid state and SDK calls; choose only for AI workers sharing this mount.
     """
-    def __init__(self, root: Path, profiles: tuple[Profile, ...], *, clock: Callable[[], float] = time.time,
-                 jitter: Callable[[], float] = lambda: random.uniform(1, JITTER_CEILING),
-                 sleep: Callable[[float], None] = time.sleep, monotonic: Callable[[], float] = time.monotonic,
-                 client_factory: Callable[[Profile], Any] | None = None):
+
+    def __init__(
+        self,
+        root: Path,
+        profiles: tuple[Profile, ...],
+        *,
+        clock: Callable[[], float] = time.time,
+        jitter: Callable[[], float] = lambda: random.uniform(1, JITTER_CEILING),
+        sleep: Callable[[float], None] = time.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+        client_factory: Callable[[Profile], Any] | None = None,
+    ):
         """Bind route dependencies; inputs root/profiles/clock/transport, outputs router, effects validation only; choose injectable transport for tests."""
         self.root, self.profiles, self.clock, self.jitter = root.resolve(), profiles, clock, jitter
         self.sleep, self.monotonic = sleep, monotonic
         self.client_factory = client_factory or self._client
-        if not 3 <= len(profiles) <= 5 or tuple(p.model_id for p in profiles[:2]) != PRIMARY_MODELS or profiles[2].model_id != BACKUP_MODEL:
+        if (
+            not 3 <= len(profiles) <= 5
+            or tuple(p.model_id for p in profiles[:2]) != PRIMARY_MODELS
+            or profiles[2].model_id != BACKUP_MODEL
+        ):
             raise ProviderUnavailable("AI provider primary/backup plan differs from approved literals")
         optional = tuple(p.provider for p in profiles[3:])
         if optional not in ((), ("openrouter_free",), ("ollama_cloud",), ("openrouter_free", "ollama_cloud")):
@@ -274,43 +358,73 @@ class ProviderRouter:
                 if profile not in profiles[3:] or profile.api_key:
                     raise ProviderUnavailable("only optional AI providers may be explicitly disabled")
                 continue
-            if profile.provider not in {"nvidia", "openrouter_free", "ollama_cloud"} or profile.paid != (profile.provider == "ollama_cloud") or "glm-5.1" in profile.model_id.lower():
+            if (
+                profile.provider not in {"nvidia", "openrouter_free", "ollama_cloud"}
+                or profile.paid != (profile.provider == "ollama_cloud")
+                or "glm-5.1" in profile.model_id.lower()
+            ):
                 raise ProviderUnavailable("AI provider/model differs from the approved remote route")
             if not re.fullmatch(r"[a-z0-9_-]{1,80}", profile.credential_scope):
                 raise ProviderUnavailable("AI credential scope label is invalid")
-            approved_url = {"nvidia": NIM_URL, "ollama_cloud": CLOUD_URL, "openrouter_free": OPENROUTER_URL}[profile.provider]
+            approved_url = {"nvidia": NIM_URL, "ollama_cloud": CLOUD_URL, "openrouter_free": OPENROUTER_URL}[
+                profile.provider
+            ]
             if profile.base_url != approved_url:
                 raise ProviderUnavailable("AI provider endpoint is outside the approved remote route")
-            if profile.provider == "openrouter_free" and (profile.model_id != OPENROUTER_FREE_MODEL or
-                profile.options != OPENROUTER_FREE_OPTIONS or not profile.validation_ref or profile.credential_scope != "ai-openrouter-free"):
+            if profile.provider == "openrouter_free" and (
+                profile.model_id != OPENROUTER_FREE_MODEL
+                or profile.options != OPENROUTER_FREE_OPTIONS
+                or not profile.validation_ref
+                or profile.credential_scope != "ai-openrouter-free"
+            ):
                 raise ProviderUnavailable("AI free route lacks its exact zero-price profile and validation")
             maximum = profile.options.get("max_tokens")
             if isinstance(maximum, bool) or not isinstance(maximum, int) or not 0 < maximum <= MAX_OUTPUT_TOKENS:
                 raise ProviderUnavailable("AI output token ceiling is outside the approved bound")
-            if set(profile.options) - {"temperature", "response_format", "max_tokens", "extra_body", "reasoning_effort", "n"}:
+            if set(profile.options) - {
+                "temperature",
+                "response_format",
+                "max_tokens",
+                "extra_body",
+                "reasoning_effort",
+                "n",
+            }:
                 raise ProviderUnavailable("AI completion profile contains unsupported request fields")
 
     @staticmethod
     def _client(profile: Profile) -> Any:
         """Construct the existing remote SDK with retries disabled; inputs profile, outputs client, effects none until request; choose without local inference."""
         from openai import OpenAI
+
         return OpenAI(api_key=profile.api_key, base_url=profile.base_url, max_retries=0)
 
     def identity(self) -> dict[str, Any]:
         """Expose the full secret-free request plan; inputs router, outputs identity, effects none; choose for immutable checkpoint keys."""
-        return {"version": PLAN_VERSION, "profiles": [p.identity() for p in self.profiles],
-                "system_prompt": SYSTEM_PROMPT,
-                "reply_decoder": "whole_response_json_fence_v1",
-                "primary_assignment": "prepared_chunk_ordinal_parity", "minimum_spacing_seconds": MIN_SPACING,
-                "paid_calls_per_source": PAID_CALLS_PER_SOURCE, "paid_tokens_per_utc_day": PAID_TOKENS_PER_DAY,
-                "paid_reservation": "utf8_request_bytes_plus_1024_plus_max_tokens",
-                "cooldown": {"base_seconds": BACKOFF_BASE, "ceiling_seconds": BACKOFF_CEILING,
-                             "positive_jitter_max_seconds": JITTER_CEILING, "retry_after": "never_shorten",
-                             "rate_limit_scope": "all_models_using_this_credential_scope"},
-                "sdk_retries": 0, "timeout": {"connect": 5, "read": 600, "write": 600, "pool": 600}}
+        return {
+            "version": PLAN_VERSION,
+            "profiles": [p.identity() for p in self.profiles],
+            "system_prompt": SYSTEM_PROMPT,
+            "reply_decoder": "whole_response_json_fence_v1",
+            "primary_assignment": "prepared_chunk_ordinal_parity",
+            "minimum_spacing_seconds": MIN_SPACING,
+            "paid_calls_per_source": PAID_CALLS_PER_SOURCE,
+            "paid_tokens_per_utc_day": PAID_TOKENS_PER_DAY,
+            "paid_reservation": "utf8_request_bytes_plus_1024_plus_max_tokens",
+            "cooldown": {
+                "base_seconds": BACKOFF_BASE,
+                "ceiling_seconds": BACKOFF_CEILING,
+                "positive_jitter_max_seconds": JITTER_CEILING,
+                "retry_after": "never_shorten",
+                "rate_limit_scope": "all_models_using_this_credential_scope",
+            },
+            "sdk_retries": 0,
+            "timeout": {"connect": 5, "read": 600, "write": 600, "pool": 600},
+        }
 
     @contextmanager
-    def _locked(self, scope: str, beat: Callable[[str], None] = lambda _: None) -> Iterator[tuple[Path, dict[str, Any]]]:
+    def _locked(
+        self, scope: str, beat: Callable[[str], None] = lambda _: None
+    ) -> Iterator[tuple[Path, dict[str, Any]]]:
         """Acquire a nonblocking Linux credential lock and load persistent shared state.
 
         Inputs: nonsecret approved scope. Outputs: state directory/dictionary.
@@ -339,14 +453,33 @@ class ProviderRouter:
             try:
                 if path.is_symlink():
                     raise ValueError("state pointer must be a retained file hardlink")
-                state = json.loads(path.read_bytes()) if path.exists() else {
-                    "version": STATE_VERSION, "credential_scope": scope, "account_until": 0,
-                    "last_dispatch": 0, "account_failures": 0, "models": {}, "paid_days": {}, "paid_sources": {}, "paused": None}
+                state = (
+                    json.loads(path.read_bytes())
+                    if path.exists()
+                    else {
+                        "version": STATE_VERSION,
+                        "credential_scope": scope,
+                        "account_until": 0,
+                        "last_dispatch": 0,
+                        "account_failures": 0,
+                        "models": {},
+                        "paid_days": {},
+                        "paid_sources": {},
+                        "paused": None,
+                    }
+                )
             except (ValueError, OSError):
                 raise ProviderUnavailable("retained AI provider state is unreadable or invalid") from None
-            if (not isinstance(state, dict) or state.get("version") != STATE_VERSION or state.get("credential_scope") != scope or
-                any(not isinstance(state.get(name), dict) for name in ("models", "paid_days", "paid_sources")) or
-                any(not isinstance(state.get(name), (int, float)) or not math.isfinite(state[name]) for name in ("account_until", "last_dispatch"))):
+            if (
+                not isinstance(state, dict)
+                or state.get("version") != STATE_VERSION
+                or state.get("credential_scope") != scope
+                or any(not isinstance(state.get(name), dict) for name in ("models", "paid_days", "paid_sources"))
+                or any(
+                    not isinstance(state.get(name), (int, float)) or not math.isfinite(state[name])
+                    for name in ("account_until", "last_dispatch")
+                )
+            ):
                 raise ProviderUnavailable("retained AI provider state identity differs")
             yield directory, state
         finally:
@@ -376,7 +509,9 @@ class ProviderRouter:
         model = state["models"].get(profile.model_id, {})
         return max(state["account_until"], model.get("until", 0))
 
-    def _alternative_delay(self, pin: dict[str, str], prompt: str, beat: Callable[[str], None], *, minimum: float = BACKOFF_BASE) -> float | None:
+    def _alternative_delay(
+        self, pin: dict[str, str], prompt: str, beat: Callable[[str], None], *, minimum: float = BACKOFF_BASE
+    ) -> float | None:
         """Find a permitted nonpaused alternative after a hard provider failure.
 
         Inputs: source pins, exact prompt and cancellation callback. Outputs:
@@ -399,22 +534,39 @@ class ProviderRouter:
                     for profile in profiles:
                         if state["models"].get(profile.model_id, {}).get("paused"):
                             continue
-                        if profile.paid and state["paid_sources"].get(pin["source_version_id"], 0) >= PAID_CALLS_PER_SOURCE:
+                        if (
+                            profile.paid
+                            and state["paid_sources"].get(pin["source_version_id"], 0) >= PAID_CALLS_PER_SOURCE
+                        ):
                             continue
-                        delay = max(minimum, self._deadline(state, profile) - now, state["last_dispatch"] + MIN_SPACING - now)
+                        delay = max(
+                            minimum, self._deadline(state, profile) - now, state["last_dispatch"] + MIN_SPACING - now
+                        )
                         if profile.paid:
                             allowance = len(prompt.encode("utf-8")) + 1024 + profile.options["max_tokens"]
                             if state["paid_days"].get(day, 0) + allowance > PAID_TOKENS_PER_DAY:
-                                tomorrow = datetime.fromtimestamp(now, timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() + 86400
+                                tomorrow = (
+                                    datetime.fromtimestamp(now, timezone.utc)
+                                    .replace(hour=0, minute=0, second=0, microsecond=0)
+                                    .timestamp()
+                                    + 86400
+                                )
                                 delay = max(delay, tomorrow - now)
                         waits.append(delay)
             except ProviderDeferred as error:
                 waits.append(max(BACKOFF_BASE, error.delay))
         return min(waits) if waits else None
 
-    def complete(self, pin: dict[str, str], source: dict[str, Any], ordinal: int, prompt: str,
-                 reserve: Callable[[dict[str, Any], dict[str, Any]], tuple[str, str]],
-                 retain: Callable[[dict[str, Any]], None], beat: Callable[[str], None]) -> dict[str, Any]:
+    def complete(
+        self,
+        pin: dict[str, str],
+        source: dict[str, Any],
+        ordinal: int,
+        prompt: str,
+        reserve: Callable[[dict[str, Any], dict[str, Any]], tuple[str, str]],
+        retain: Callable[[dict[str, Any]], None],
+        beat: Callable[[str], None],
+    ) -> dict[str, Any]:
         """Dispatch one healthy eligible request and retain its actual provider identity.
 
         Inputs: exact source pins, ordinal/prompt, durable reserve/receipt callbacks
@@ -449,14 +601,17 @@ class ProviderRouter:
                         beat("pacing AI credential dispatch")
                         self.sleep(max(0, min(0.25, remaining, state["last_dispatch"] + MIN_SPACING - self.clock())))
                     now = self.clock()
-                    messages = [{"role": "system", "content": SYSTEM_PROMPT},
-                                {"role": "user", "content": prompt}]
+                    messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
                     request = {"model": profile.model_id, "messages": messages, **profile.options}
-                    allowance = len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) + 1024 + request["max_tokens"]
+                    allowance = (
+                        len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) + 1024 + request["max_tokens"]
+                    )
                     day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
                     source_key = pin["source_version_id"]
-                    if profile.paid and (state["paid_sources"].get(source_key, 0) >= PAID_CALLS_PER_SOURCE or
-                                         state["paid_days"].get(day, 0) + allowance > PAID_TOKENS_PER_DAY):
+                    if profile.paid and (
+                        state["paid_sources"].get(source_key, 0) >= PAID_CALLS_PER_SOURCE
+                        or state["paid_days"].get(day, 0) + allowance > PAID_TOKENS_PER_DAY
+                    ):
                         unavailable.append("paid_cap")
                         continue
                     actual = profile.identity()
@@ -466,9 +621,16 @@ class ProviderRouter:
                         state["paid_sources"][source_key] = state["paid_sources"].get(source_key, 0) + 1
                         state["paid_days"][day] = state["paid_days"].get(day, 0) + allowance
                     self._persist(directory, state)
-                    common = {"source": source, "pins": pin, "request": request, "actual_provider": actual,
-                              "intent_ref": intent_ref, "budget_ref": budget_ref,
-                              "paid_reserved_tokens": allowance if profile.paid else 0, "paid_utc_day": day if profile.paid else None}
+                    common = {
+                        "source": source,
+                        "pins": pin,
+                        "request": request,
+                        "actual_provider": actual,
+                        "intent_ref": intent_ref,
+                        "budget_ref": budget_ref,
+                        "paid_reserved_tokens": allowance if profile.paid else 0,
+                        "paid_utc_day": day if profile.paid else None,
+                    }
                     client = self.client_factory(profile)
                     beat("starting reserved AI provider request")
                     try:
@@ -476,15 +638,25 @@ class ProviderRouter:
                     except Exception as error:
                         failure = safe_failure(error, self.clock())
                         status, code = failure["status"], failure["error_code"]
-                        hard = status in (400, 401, 402, 403, 404, 422) or code in {"insufficient_quota", "billing_hard_limit_reached", "invalid_api_key"}
+                        hard = status in (400, 401, 402, 403, 404, 422) or code in {
+                            "insufficient_quota",
+                            "billing_hard_limit_reached",
+                            "invalid_api_key",
+                        }
                         model_state = state["models"].setdefault(profile.model_id, {})
                         if hard:
-                            if status in (401, 402, 403) or code in {"insufficient_quota", "billing_hard_limit_reached", "invalid_api_key"}:
+                            if status in (401, 402, 403) or code in {
+                                "insufficient_quota",
+                                "billing_hard_limit_reached",
+                                "invalid_api_key",
+                            }:
                                 state["paused"] = failure
                             else:
                                 model_state["paused"] = failure
                         else:
-                            count = (state.get("account_failures", 0) if status == 429 else model_state.get("failures", 0)) + 1
+                            count = (
+                                state.get("account_failures", 0) if status == 429 else model_state.get("failures", 0)
+                            ) + 1
                             if status == 429:
                                 state["account_failures"] = count
                             else:
@@ -496,12 +668,20 @@ class ProviderRouter:
                             else:
                                 model_state["until"] = max(model_state.get("until", 0), until)
                             failure["not_before"] = until
-                        failure["retry_decision"] = ("provider_paused" if state["paused"] else "model_profile_paused") if hard else ("credential_cooldown" if status == 429 else "model_cooldown")
+                        failure["retry_decision"] = (
+                            ("provider_paused" if state["paused"] else "model_profile_paused")
+                            if hard
+                            else ("credential_cooldown" if status == 429 else "model_cooldown")
+                        )
                         self._persist(directory, state)
                         retain({**common, "response": failure})
                         if hard:
-                            raise ProviderUnavailable("AI provider requires credential, billing or request-profile correction", failure) from None
-                        raise ProviderDeferred("AI provider failed; retained cooldown applies", MIN_SPACING, failure) from None
+                            raise ProviderUnavailable(
+                                "AI provider requires credential, billing or request-profile correction", failure
+                            ) from None
+                        raise ProviderDeferred(
+                            "AI provider failed; retained cooldown applies", MIN_SPACING, failure
+                        ) from None
                     data = response.model_dump(mode="json")
                     retain({**common, "response": data})
                     # Ambiguous completions remain retained but cannot become a first-use
@@ -512,13 +692,20 @@ class ProviderRouter:
                     model_state["failures"] = 0
                     state["account_failures"] = 0
                     self._persist(directory, state)
-                    return {**common, "raw_reply": raw, "finish_reason": choice.finish_reason if choice else None,
-                            "reported_model": data.get("model"), "usage": data.get("usage")}
+                    return {
+                        **common,
+                        "raw_reply": raw,
+                        "finish_reason": choice.finish_reason if choice else None,
+                        "reported_model": data.get("model"),
+                        "usage": data.get("usage"),
+                    }
             except ProviderDeferred as error:
                 if error.metadata:
                     delay = self._alternative_delay(pin, prompt, beat, minimum=MIN_SPACING)
                     if delay is None:
-                        raise ProviderUnavailable("AI provider routes are paused or paid capacity is unavailable", error.metadata) from None
+                        raise ProviderUnavailable(
+                            "AI provider routes are paused or paid capacity is unavailable", error.metadata
+                        ) from None
                     raise ProviderDeferred(str(error), delay, error.metadata) from None
                 busy_scopes.add(profile.credential_scope)
                 waits.append(error.delay)
@@ -527,7 +714,9 @@ class ProviderRouter:
                     raise
                 delay = self._alternative_delay(pin, prompt, beat)
                 if delay is not None:
-                    raise ProviderDeferred("AI provider path paused; configured alternative remains", delay, error.metadata) from None
+                    raise ProviderDeferred(
+                        "AI provider path paused; configured alternative remains", delay, error.metadata
+                    ) from None
                 raise
         if waits:
             raise ProviderDeferred("AI provider routes are cooling or busy", min(waits))

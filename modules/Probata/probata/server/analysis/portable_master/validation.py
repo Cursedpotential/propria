@@ -4,7 +4,10 @@ Inputs: manifests and decoded records. Outputs: structural/reference errors.
 Effects: reads the bundled schema only. Use for portable files, not admission.
 Adapted from the 2026-10-19 planning schema validator; provenance in U03 handoff.
 """
+
 from __future__ import annotations
+
+from typing import Any
 
 import json
 import re
@@ -15,6 +18,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text(encoding="utf-8"))
 FORMATS = FormatChecker()
+
 
 @FORMATS.checks("date-time")
 def supported_datetime(value):
@@ -40,9 +44,11 @@ def structural(value, definition=None):
     Inputs: decoded value and optional definition name. Outputs: errors.
     Effects: none. Use before cross-reference checks on untrusted records.
     """
-    schema = SCHEMA if definition is None else {
-        "$schema": SCHEMA["$schema"], "$defs": SCHEMA["$defs"],
-        "$ref": "#/$defs/" + definition}
+    schema = (
+        SCHEMA
+        if definition is None
+        else {"$schema": SCHEMA["$schema"], "$defs": SCHEMA["$defs"], "$ref": "#/$defs/" + definition}
+    )
     validator = Draft202012Validator(schema, format_checker=FORMATS)
     return [f"{list(e.absolute_path)}: {e.message}" for e in validator.iter_errors(value)]
 
@@ -54,9 +60,14 @@ def cross_checks(m, records):
     none. Use after schema checks, separately from independent input comparison.
     """
     errors = []
-    collections = {"source": m["sources"], "actor": m["actors"], "asset": m["assets"],
-                   "unit": records["units"], "relation": records["relations"]}
-    lookup = {}
+    collections = {
+        "source": m["sources"],
+        "actor": m["actors"],
+        "asset": m["assets"],
+        "unit": records["units"],
+        "relation": records["relations"],
+    }
+    lookup: dict[Any, Any] = {}
     all_ids = set()
     for kind, rows in collections.items():
         lookup[kind] = {}
@@ -85,14 +96,26 @@ def cross_checks(m, records):
                 for actor in value["recipient_ids"]:
                     if actor not in lookup["actor"]:
                         errors.append("unknown recipient: " + actor)
-            for lo, hi in [("offset_min_seconds", "offset_max_seconds"), ("char_start", "char_end"), ("start_seconds", "end_seconds")]:
+            for lo, hi in [
+                ("offset_min_seconds", "offset_max_seconds"),
+                ("char_start", "char_end"),
+                ("start_seconds", "end_seconds"),
+            ]:
                 if lo in value and hi in value and value[lo] > value[hi]:
                     errors.append("reversed range: " + lo)
-            if ("earliest" in value and "latest" in value
-                    and datetime.fromisoformat(value["earliest"]) > datetime.fromisoformat(value["latest"])):
+            if (
+                "earliest" in value
+                and "latest" in value
+                and datetime.fromisoformat(value["earliest"]) > datetime.fromisoformat(value["latest"])
+            ):
                 errors.append("reversed time interval")
             if value.get("kind") in ("point", "interval", "relative", "unknown"):
-                allowed = {"point": {"instant"}, "interval": {"earliest", "latest"}, "relative": set(), "unknown": set()}[value["kind"]]
+                allowed = {
+                    "point": {"instant"},
+                    "interval": {"earliest", "latest"},
+                    "relative": set(),
+                    "unknown": set(),
+                }[value["kind"]]
                 if (set(value) & {"instant", "earliest", "latest"}) - allowed:
                     errors.append("time representation contradicts kind")
             # Native extensions and opaque payload values have their own profile schema.
@@ -102,20 +125,33 @@ def cross_checks(m, records):
         elif isinstance(value, list):
             for child in value:
                 walk(child)
+
     walk(m)
     walk(records)
     for unit in records["units"]:
         for key in ("parent_id", "revision_of"):
             if key in unit and unit[key] not in lookup["unit"]:
                 errors.append("unknown " + key + ": " + unit[key])
-        if any(lookup["source"].get(r["source_id"], {}).get("classification") == "ai_context" for r in unit["source_refs"]) and unit["classification"] != "ai_context":
+        if (
+            any(
+                lookup["source"].get(r["source_id"], {}).get("classification") == "ai_context"
+                for r in unit["source_refs"]
+            )
+            and unit["classification"] != "ai_context"
+        ):
             errors.append("AI source has non-AI unit classification: " + unit["id"])
     # Acyclic message containment, revisions and temporal derivation anchors.
     for key in ("parent_id", "revision_of", "anchor_unit_id"):
         links = {}
         for u in records["units"]:
-            links[u["id"]] = ([u[key]] if key in u else []) if key != "anchor_unit_id" else [t[key] for t in u.get("times", {}).values() if key in t]
-        visiting, finished = set(), set()
+            links[u["id"]] = (
+                ([u[key]] if key in u else [])
+                if key != "anchor_unit_id"
+                else [t[key] for t in u.get("times", {}).values() if key in t]
+            )
+        visiting: set[Any] = set()
+        finished: set[Any] = set()
+
         def visit(node, visiting=visiting, finished=finished, links=links, key=key):
             if node in visiting:
                 errors.append("cycle in " + key)
@@ -127,15 +163,16 @@ def cross_checks(m, records):
                 visit(nxt)
             visiting.remove(node)
             finished.add(node)
+
         for node in links:
             visit(node)
     seen_assets = set()
     for asset in m["assets"]:
         if asset["status"] == "stored":
-            key = (asset["digest"]["value"], asset["digest"]["byte_length"])
-            if key in seen_assets:
+            asset_key = (asset["digest"]["value"], asset["digest"]["byte_length"])
+            if asset_key in seen_assets:
                 errors.append("duplicate stored asset bytes; reuse one asset id")
-            seen_assets.add(key)
+            seen_assets.add(asset_key)
     for rel in records["relations"]:
         endpoint(rel["from"])
         endpoint(rel["to"])
@@ -151,8 +188,15 @@ def cross_checks(m, records):
             target = lookup[note["subject"]["type"]].get(note["subject"]["id"], {})
             refs = list(target.get("source_refs", []))
             refs += [x["source_ref"] for x in target.get("occurrences", [])]
-            ai_supported = any(lookup["source"].get(x["source_id"], {}).get("classification") == "ai_context" for x in refs)
-            if m["classification"] == "ai_context" or target.get("classification") == "ai_context" or ai_supported or note["subject"]["type"] == "actor":
+            ai_supported = any(
+                lookup["source"].get(x["source_id"], {}).get("classification") == "ai_context" for x in refs
+            )
+            if (
+                m["classification"] == "ai_context"
+                or target.get("classification") == "ai_context"
+                or ai_supported
+                or note["subject"]["type"] == "actor"
+            ):
                 errors.append("AI/ambiguous subject cannot be an evidence candidate")
     inventory = [x["id"] for x in records["inventory"]]
     coverage = [x["inventory_id"] for x in records["coverage"]]

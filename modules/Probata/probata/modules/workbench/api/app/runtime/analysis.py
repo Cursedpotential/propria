@@ -8,7 +8,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.repo.analysis_artifacts import read_query_artifact
-from app.runtime.proffer import _decision_actor
+from app.service.actor_headers import actor_headers as _actor_headers
+from app.service.actor_headers import decision_actor as _decision_actor
 from app.service import proffer
 from app.service.matter_mode import MatterModeError, configured_court_case_id, configured_matter_id
 from app.service.proffer_errors import ProfferError
@@ -102,21 +103,6 @@ async def analysis_walk_step(workflow_id: str, index: int, request: Request):
             _decision_actor(request).subject_uid, _case(), index)
     except (ProfferError, MatterModeError) as error:
         _fail(error)
-
-
-def _actor_headers(request: Request, key: str | None = None) -> dict[str, str]:
-    """Reuse the personal tailnet actor for Go correlation, without a new login gate.
-
-    Inputs: existing middleware identity and optional click key. Output: original
-    Go headers. Effects: none; use for query start/status correlation only.
-    """
-    actor = _decision_actor(request)
-    headers = {"X-authentik-uid": actor.subject_uid, "X-authentik-username": actor.username}
-    if key is not None:
-        if not key.strip() or len(key) > 512:
-            raise HTTPException(422, "A bounded Idempotency-Key is required")
-        headers["Idempotency-Key"] = key.strip()
-    return headers
 
 
 def _case() -> dict[str, str]:

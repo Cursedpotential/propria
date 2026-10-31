@@ -3,7 +3,7 @@
 Inputs: trusted BFF actor/matter headers and exact unit/source/generation pins.
 Outputs: native source, generation, ordered records or version-pinned original
 bytes. Effects: existing hosted reads only; no parsing, schema, historical fallback,
-dataset copy or package-membership completion claim.
+standalone-dataset copy (retired, ADR-0101) or package-membership completion claim.
 """
 
 from __future__ import annotations
@@ -175,7 +175,9 @@ async def canonical_selection(
     version_id: str,
     generation_id: str | None = None,
 ):
-    """Open authorized native context without reading historical or dataset stores.
+    """Open authorized native context without reading historical stores.
+
+    The standalone dataset store is retired (ADR-0101).
 
     Inputs: trusted subject/matter and exact reader selection. Outputs: existing
     store, native source and additive visibility receipt. Effects: hosted reads

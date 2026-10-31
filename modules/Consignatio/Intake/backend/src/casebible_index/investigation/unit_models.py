@@ -96,7 +96,7 @@ class PhysicalLocation(ContextModel):
 
 
 class UnitDeclaration(ContextModel):
-    """Declare one whole logical unit independently of processing and dataset membership.
+    """Declare one whole logical unit independently of processing (no separate dataset object).
 
     Inputs: explicit unit boundary, complete slots and source pins. Output: canonical
     snapshot. Effects: none; full source URIs remain provenance when paths are stripped.

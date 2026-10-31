@@ -73,6 +73,8 @@ test("raw reader replaces pages, bounds cursor history and passes cancellation w
     "@tanstack/react-query": { useQuery: (value) => { options = value; return { isError: expired, error: new Error("Preview expired"), refetch() {}, data: { messages: [{ id: "m", direction: "incoming", participants: ["participant"], date_ms: null, body: "Bounded text", body_truncated: true, attachments: [{ name: "huge-photo.jpg", encoded_bytes: 900000000 }] }], next_cursor: `cursor-${states[2] + states[1]}`, truncation_reason: "byte_limit" } }; } },
     "@/components/ui/button": { Button: ({ children, ...props }) => { buttons.push({ children, ...props }); return React.createElement("button", props, children); } },
     "@/lib/source-message-preview-client": { getSourceMessagePreview: (...args) => calls.push(args) },
+    // The preview renders through the shared SBV bubble; this contract checks paging, not bubble layout.
+    "@/components/sbv/message-bubble": { MessageBubbleContent: ({ body, children, footer }) => React.createElement("div", null, body, children, footer) },
   });
   const render = () => { stateIndex = 0; buttons = []; return renderToStaticMarkup(React.createElement(SourceMessagePreview, { selection })); };
   let html = render();
@@ -99,7 +101,8 @@ test("raw reader replaces pages, bounds cursor history and passes cancellation w
   expired = false;
   assert.match(render(), /Page 1/);
   assert.equal(states[0].length, 1);
-  assert.equal(options.queryKey[3], null);
+  // The cursor is the last query-key element after the exact source/version identity.
+  assert.equal(options.queryKey.at(-1), null);
 });
 
 test("processed message navigation replaces pages, preserves server filters and stops scroll/load-all fetching", () => {

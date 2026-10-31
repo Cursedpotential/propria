@@ -284,8 +284,8 @@ def score_batch(batch: dict[str, Any], *, encoder: Any = None) -> dict[str, Any]
     hypotheses = batch.get("hypotheses") or DEFAULT_HYPOTHESES
     if not isinstance(hypotheses, list) or not 1 <= len(hypotheses) <= 32:
         raise DiscoveryInvalid("discovery hypothesis count exceeds bound")
-    prototype_spans = []
-    texts = []
+    prototype_spans: list[Any] = []
+    texts: list[Any] = []
     for hypothesis in hypotheses:
         descriptions = [hypothesis.get("text", ""), *(hypothesis.get("prototypes") or [])]
         if (
@@ -356,7 +356,7 @@ def score_batch(batch: dict[str, Any], *, encoder: Any = None) -> dict[str, Any]
             or set(item.get("record_ids") or []) & {record["record_id"] for record in records}
         ]
         scores = {}
-        detectors = {}
+        detectors: dict[Any, Any] = {}
         best_windows = {}
         label_neutral_scores = {}
         for hypothesis, (pstart, pstop) in zip(hypotheses, prototype_spans, strict=True):

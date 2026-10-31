@@ -29,17 +29,26 @@ from server.core.retrieval_contracts import (
 
 def hit(object_id: str, *, source: str = "source-a", text: str = "same excerpt", score: float = 1) -> ReadHit:
     """Create a synthetic cited hit; output is in-memory only and never represents genuine case material."""
-    return ReadHit(text=text, score=score, citation=Citation(
-        collection="Synthetic", object_id=object_id, source_id=source, chunk_id=object_id,
-        locator={"source_path": f"synthetic/{source}"},
-    ))
+    return ReadHit(
+        text=text,
+        score=score,
+        citation=Citation(
+            collection="Synthetic",
+            object_id=object_id,
+            source_id=source,
+            chunk_id=object_id,
+            locator={"source_path": f"synthetic/{source}"},
+        ),
+    )
 
 
 def reader(*hits: ReadHit) -> RetrievalLeg:
     """Wrap synthetic ranked hits as an async read port without I/O; use for real-library composition tests."""
+
     async def read(request: RetrievalRequest) -> list[ReadHit]:
         """Accept a bounded request and return fixture hits without external effects."""
         return list(hits)
+
     return RetrievalLeg(read)
 
 
@@ -94,6 +103,7 @@ def test_keyword_and_named_vector_share_source_but_retain_leg_targets():
 
 def test_partial_leg_failure_is_visible_and_provider_error_is_redacted():
     """Fail one injected leg; retain successful citations and expose a safe failure code without the exception body."""
+
     async def unavailable(request):
         """Raise a fabricated provider error without contacting any provider."""
         raise RuntimeError("secret-provider-body synthetic corpus excerpt")
@@ -136,15 +146,27 @@ def test_scope_and_mode_are_never_silently_broadened():
         observed.append(request)
         return [hit("scoped")]
 
-    request = RetrievalRequest(request_id="synthetic", query="example", mode="hybrid",
-                               scope={"matter_id": "synthetic-matter", "source_version_ids": ["version-1"]},
-                               legs=("keyword_only", "global", "scoped"))
-    result = asyncio.run(retrieve_context(request, {
-        "keyword_only": RetrievalLeg(scoped),
-        "global": RetrievalLeg(scoped, supported_modes=frozenset({"hybrid"})),
-        "scoped": RetrievalLeg(scoped, supported_modes=frozenset({"hybrid"}),
-                               supported_scopes=frozenset({"matter_id", "source_version_ids"})),
-    }))
+    request = RetrievalRequest(
+        request_id="synthetic",
+        query="example",
+        mode="hybrid",
+        scope={"matter_id": "synthetic-matter", "source_version_ids": ["version-1"]},
+        legs=("keyword_only", "global", "scoped"),
+    )
+    result = asyncio.run(
+        retrieve_context(
+            request,
+            {
+                "keyword_only": RetrievalLeg(scoped),
+                "global": RetrievalLeg(scoped, supported_modes=frozenset({"hybrid"})),
+                "scoped": RetrievalLeg(
+                    scoped,
+                    supported_modes=frozenset({"hybrid"}),
+                    supported_scopes=frozenset({"matter_id", "source_version_ids"}),
+                ),
+            },
+        )
+    )
     assert observed == [request]
     assert result.scope == request.scope
     assert result.mode == "hybrid"
@@ -170,8 +192,13 @@ def test_graph_skips_fusion_when_no_candidates(mode, monkeypatch):
 
 def test_verify_rejects_conflicting_text_for_same_identity():
     """Reject both conflicting origins for one exact identity; retain an independent valid leg without choosing a winner."""
-    result = run({"first": reader(hit("conflict", text="first")),
-                  "second": reader(hit("conflict", text="second")), "third": reader(hit("valid"))})
+    result = run(
+        {
+            "first": reader(hit("conflict", text="first")),
+            "second": reader(hit("conflict", text="second")),
+            "third": reader(hit("valid")),
+        }
+    )
     assert result.status == "partial"
     assert [outcome.error for outcome in result.legs] == ["identity_conflict", "identity_conflict", None]
     assert [item.citation.object_id for item in result.items] == ["valid"]
@@ -180,19 +207,33 @@ def test_verify_rejects_conflicting_text_for_same_identity():
 def test_verify_rejects_missing_source_locator_and_over_limit():
     """Fail malformed citation and over-limit legs explicitly; a bounded valid neighbor remains readable."""
     bad = ReadHit(text="unmapped", score=1, citation=Citation(collection="Synthetic", object_id="unmapped"))
-    result = run({"unmapped": reader(bad), "oversized": reader(hit("a"), hit("b")),
-                  "valid": reader(hit("valid"))}, per_leg_limit=1)
+    result = run(
+        {"unmapped": reader(bad), "oversized": reader(hit("a"), hit("b")), "valid": reader(hit("valid"))},
+        per_leg_limit=1,
+    )
     assert result.status == "partial"
     assert [outcome.error for outcome in result.legs] == ["invalid_result", "invalid_result", None]
 
 
 def test_intake_adapter_preserves_existing_vault_coordinates():
     """Adapt a synthetic existing Intake envelope; all source IDs and supplied locator fields survive without inferred hashes."""
-    payload = {"collection": "SyntheticIntake", "target_vector": "text_vector", "hits": [{
-        "object_id": "obj", "source_id": "src", "document_id": "doc", "chunk_id": "chunk",
-        "source_path": "synthetic/path", "vault_key": "synthetic/vault-key", "resolution": "catalog",
-        "text": "example", "score": 0.7,
-    }]}
+    payload = {
+        "collection": "SyntheticIntake",
+        "target_vector": "text_vector",
+        "hits": [
+            {
+                "object_id": "obj",
+                "source_id": "src",
+                "document_id": "doc",
+                "chunk_id": "chunk",
+                "source_path": "synthetic/path",
+                "vault_key": "synthetic/vault-key",
+                "resolution": "catalog",
+                "text": "example",
+                "score": 0.7,
+            }
+        ],
+    }
     adapted = intake_hits(payload)[0]
     assert adapted.citation.locator["vault_key"] == "synthetic/vault-key"
     assert adapted.citation.source_id == "src"
@@ -203,11 +244,19 @@ def test_intake_adapter_preserves_existing_vault_coordinates():
 
 def test_proffer_adapter_keeps_versions_message_and_real_object_id():
     """Adapt a synthetic Proffer row; preserve every returned version and message locator, refusing fabricated object IDs."""
-    row = {"text": "example", "source_version_ids": ["version-1", "version-2"],
-           "source_version_id": "version-3", "first_message_id": "message-1", "last_message_id": "message-2",
-           "message_ids": ["message-1", "message-2"], "normalized_record_ids": ["record-1", "record-2"],
-           "chunk_index": 3, "thread_id": "thread-1", "content_hash": "supplied-content-hash",
-           "_additional": {"id": "obj", "score": 2}}
+    row = {
+        "text": "example",
+        "source_version_ids": ["version-1", "version-2"],
+        "source_version_id": "version-3",
+        "first_message_id": "message-1",
+        "last_message_id": "message-2",
+        "message_ids": ["message-1", "message-2"],
+        "normalized_record_ids": ["record-1", "record-2"],
+        "chunk_index": 3,
+        "thread_id": "thread-1",
+        "content_hash": "supplied-content-hash",
+        "_additional": {"id": "obj", "score": 2},
+    }
     adapted = proffer_hits("SyntheticProffer", [row], vector_name="text_nim")[0]
     assert adapted.citation.source_version_ids == ("version-1", "version-2", "version-3")
     assert adapted.citation.first_message_id == "message-1"
@@ -223,10 +272,20 @@ def test_proffer_adapter_keeps_versions_message_and_real_object_id():
 
 def test_named_flow_contract_accepts_scalar_knobs_and_rejects_payloads():
     """Validate the wrapper's actual compact input; reject unknown fields, duplicate legs and source-body payloads."""
-    payload = {"flow": "read_retrieval", "request_id": "synthetic", "inputs": {"query": "example", "leg_names": "intake,proffer"}}
+    payload = {
+        "flow": "read_retrieval",
+        "request_id": "synthetic",
+        "inputs": {"query": "example", "leg_names": "intake,proffer"},
+    }
     assert request_from_flow(payload).legs == ("intake", "proffer")
-    scoped = {**payload, "inputs": {**payload["inputs"], "mode": "hybrid",
-                                   "scope_json": json.dumps({"source_version_ids": ["exact-version"]})}}
+    scoped = {
+        **payload,
+        "inputs": {
+            **payload["inputs"],
+            "mode": "hybrid",
+            "scope_json": json.dumps({"source_version_ids": ["exact-version"]}),
+        },
+    }
     assert request_from_flow(scoped).scope.source_version_ids == ("exact-version",)
     for invalid in (
         {**payload, "url": "https://untrusted.invalid"},
@@ -237,13 +296,23 @@ def test_named_flow_contract_accepts_scalar_knobs_and_rejects_payloads():
         with pytest.raises(ValueError):
             request_from_flow(invalid)
     with pytest.raises(ValueError):
-        RetrievalRequest.model_validate({"request_id": "synthetic", "query": "example", "legs": ["intake"],
-                                         "scope": {"horizon": "2099-01-01", "disclosure_tiers": ["hindsight"]}})
+        RetrievalRequest.model_validate(
+            {
+                "request_id": "synthetic",
+                "query": "example",
+                "legs": ["intake"],
+                "scope": {"horizon": "2099-01-01", "disclosure_tiers": ["hindsight"]},
+            }
+        )
 
 
 def test_actual_flow_callable_returns_compact_read_results():
     """Invoke the future wrapper target directly with synthetic readers; preserve request identity without excerpt payloads."""
-    payload = {"flow": "read_retrieval", "request_id": "synthetic", "inputs": {"query": "example", "leg_names": "intake"}}
+    payload = {
+        "flow": "read_retrieval",
+        "request_id": "synthetic",
+        "inputs": {"query": "example", "leg_names": "intake"},
+    }
     result = asyncio.run(retrieve_flow(payload, {"intake": reader(hit("object"))}))
     assert result["outputs"]["request_id"] == "synthetic"
     assert "same excerpt" not in json.dumps(result)
@@ -253,10 +322,22 @@ def test_actual_flow_callable_returns_compact_read_results():
 def test_compact_flow_result_refuses_oversized_citation_history():
     """Exceed the existing Go caller's 64-KiB envelope bound with fabricated locators; fail explicitly without writes."""
     large = hit("large")
-    large = large.model_copy(update={"citation": large.citation.model_copy(update={
-        "locator": {str(i): "x" * 2048 for i in range(16)},
-    })})
-    result = run({"one": reader(large, large.model_copy(update={"citation": large.citation.model_copy(update={"object_id": "two"})}))})
+    large = large.model_copy(
+        update={
+            "citation": large.citation.model_copy(
+                update={
+                    "locator": {str(i): "x" * 2048 for i in range(16)},
+                }
+            )
+        }
+    )
+    result = run(
+        {
+            "one": reader(
+                large, large.model_copy(update={"citation": large.citation.model_copy(update={"object_id": "two"})})
+            )
+        }
+    )
     with pytest.raises(ValueError, match="response bound"):
         compact_flow_result(result)
 
@@ -301,20 +382,40 @@ hidden.outputs.legs[0]={name:'one',status:'failed',count:0,error:'unavailable'};
 let rejected=false; try {execute(fixture.responseCode, hidden);} catch {rejected=true;}
 if(!rejected) throw new Error('hidden partial failure accepted');
 """
-    completed = subprocess.run([node, "-e", script], input=json.dumps({
-        "request": request, "response": response, "requestCode": code["Validate flow request"],
-        "responseCode": code["Validate compact result"],
-    }), capture_output=True, text=True, timeout=10, check=False)
+    completed = subprocess.run(
+        [node, "-e", script],
+        input=json.dumps(
+            {
+                "request": request,
+                "response": response,
+                "requestCode": code["Validate flow request"],
+                "responseCode": code["Validate compact result"],
+            }
+        ),
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
     assert completed.returncode == 0, completed.stderr
 
 
 def test_call_log_and_conversation_mix_keeps_both_actual_version_locators():
     """Fuse a conversation and locator-less call-log row; retain both exact source versions without invented thread/URI."""
     rows = [
-        {"text": "conversation", "source_version_ids": ["conversation-version"], "first_message_id": "message-1",
-         "record_kind": "conversation", "_additional": {"id": "conversation-object", "score": 3}},
-        {"text": "call log", "source_version_id": "call-log-version", "record_kind": "call_log_file",
-         "_additional": {"id": "call-object", "score": 2}},
+        {
+            "text": "conversation",
+            "source_version_ids": ["conversation-version"],
+            "first_message_id": "message-1",
+            "record_kind": "conversation",
+            "_additional": {"id": "conversation-object", "score": 3},
+        },
+        {
+            "text": "call log",
+            "source_version_id": "call-log-version",
+            "record_kind": "call_log_file",
+            "_additional": {"id": "call-object", "score": 2},
+        },
     ]
     result = run({"proffer": reader(*proffer_hits("SyntheticProffer", rows))})
     assert result.status == "success"
@@ -327,9 +428,15 @@ def test_call_log_and_conversation_mix_keeps_both_actual_version_locators():
 
 def test_vector_distance_only_results_fuse_nearest_first():
     """Adapt score-less vector results using negative finite distance; library fusion retains nearest-first ordering and IDs."""
-    rows = [{"text": "same", "source_version_id": version, "record_kind": "call_log_file",
-             "_additional": {"id": version, "distance": distance}}
-            for version, distance in (("far", 0.8), ("near", 0.1))]
+    rows = [
+        {
+            "text": "same",
+            "source_version_id": version,
+            "record_kind": "call_log_file",
+            "_additional": {"id": version, "distance": distance},
+        }
+        for version, distance in (("far", 0.8), ("near", 0.1))
+    ]
     hits = proffer_hits("SyntheticProffer", rows, vector_name="text_nim", mode="vector")
     leg = reader(*hits)
     result = run({"proffer": RetrievalLeg(leg.read, frozenset({"vector"}))}, mode="vector")
@@ -344,11 +451,24 @@ def test_vector_distance_only_results_fuse_nearest_first():
 
 def test_intake_vector_adapter_accepts_null_score_and_requires_finite_distance():
     """Adapt Intake's actual vector response with score:null; preserve original coordinates and monotonic distance ordering."""
-    base = {"source_id": "source", "source_path": "synthetic/path", "document_id": "doc", "chunk_id": "chunk",
-            "vault_key": "synthetic/vault", "resolution": "catalog", "text": "same", "score": None}
-    payload = {"collection": "SyntheticIntake", "target_vector": "text_vector", "hits": [
-        {**base, "object_id": "near", "distance": 0.1}, {**base, "object_id": "far", "distance": 0.9},
-    ]}
+    base = {
+        "source_id": "source",
+        "source_path": "synthetic/path",
+        "document_id": "doc",
+        "chunk_id": "chunk",
+        "vault_key": "synthetic/vault",
+        "resolution": "catalog",
+        "text": "same",
+        "score": None,
+    }
+    payload = {
+        "collection": "SyntheticIntake",
+        "target_vector": "text_vector",
+        "hits": [
+            {**base, "object_id": "near", "distance": 0.1},
+            {**base, "object_id": "far", "distance": 0.9},
+        ],
+    }
     adapted = intake_hits(payload, mode="vector")
     assert [hit.score for hit in adapted] == [-0.1, -0.9]
     assert adapted[0].citation.locator["vault_key"] == "synthetic/vault"

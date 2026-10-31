@@ -8,7 +8,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
-from app.runtime.datasets import connection
+from app.runtime.intake_connection import connection
 
 router = APIRouter(prefix="/api/unit-catalog", tags=["logical-units"])
 FILTERS = {"limit", "after", "source_kind", "platform", "medium", "device", "account", "category", "unit_id", "date_from", "date_to"}

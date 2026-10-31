@@ -62,7 +62,6 @@ from app.runtime import (
     upload,
 )
 from app.runtime import context_packages
-from app.runtime import datasets
 from app.runtime import context_reader, unit_catalog
 from app.runtime.auth import authentication_middleware
 from fastapi import FastAPI
@@ -156,7 +155,6 @@ app.include_router(health.router)
 app.include_router(analysis.router)
 app.include_router(context_sources.router)
 app.include_router(context_packages.router)
-app.include_router(datasets.router)
 app.include_router(context_reader.router)
 app.include_router(unit_catalog.router)
 app.include_router(intake_discovery.router)

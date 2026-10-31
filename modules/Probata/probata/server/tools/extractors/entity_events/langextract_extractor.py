@@ -144,8 +144,12 @@ def window_text(window: list[Message]) -> tuple[str, list[tuple[int, int, str]]]
 
 
 def _message_for(
-    span: tuple[Any, Any] | None, surface: str, text: str, spans: list[tuple[int, int, str]],
-    *, window: list[Message] | None = None,
+    span: tuple[Any, Any] | None,
+    surface: str,
+    text: str,
+    spans: list[tuple[int, int, str]],
+    *,
+    window: list[Message] | None = None,
 ) -> str | None:
     """Return the supporting message only for an exact body occurrence.
 
@@ -174,7 +178,7 @@ def _message_for(
             if first <= start and end <= last:
                 # window_text replaces each LF with one space, preserving length
                 # but not literal quotes. Validate this exact original slice too.
-                return record_id if body[start - first:end - first] == surface else None
+                return record_id if body[start - first : end - first] == surface else None
         return None
     match = None
     for (_, _, record_id), body in zip(spans, bodies):
@@ -190,8 +194,14 @@ _CLASS_KIND = {"person": "people", "place": "places", "organization": "organizat
 
 
 def page_from_extractions(
-    extractions: list[Any], window: list[Message], text: str, spans: list[tuple[int, int, str]],
-    after_ordinal: int, *, version: str, model_id: str,
+    extractions: list[Any],
+    window: list[Message],
+    text: str,
+    spans: list[tuple[int, int, str]],
+    after_ordinal: int,
+    *,
+    version: str,
+    model_id: str,
 ) -> dict[str, Any]:
     """Convert source-grounded LangExtract extractions into the unchanged shared page.
 
@@ -244,14 +254,21 @@ def _examples() -> list[Any]:
                     extraction_class="event",
                     extraction_text="get Emma from Lincoln Elementary at 3",
                     attributes={
-                        "title": "School pickup", "description": "Asked Katherine to get Emma from Lincoln Elementary at 3",
-                        "type": "custody_exchange", "when": "at 3",
+                        "title": "School pickup",
+                        "description": "Asked Katherine to get Emma from Lincoln Elementary at 3",
+                        "type": "custody_exchange",
+                        "when": "at 3",
                     },
                 ),
                 data.Extraction(
                     extraction_class="event",
                     extraction_text="Court is on 2025-07-02",
-                    attributes={"title": "Court date", "description": "Court is on 2025-07-02", "type": "court", "date": "2025-07-02"},
+                    attributes={
+                        "title": "Court date",
+                        "description": "Court is on 2025-07-02",
+                        "type": "court",
+                        "date": "2025-07-02",
+                    },
                 ),
             ],
         )
@@ -302,7 +319,9 @@ def build_model(config: Config) -> Any:
     )
 
 
-def extract_page(window: list[Message], after_ordinal: int, config: Config | None = None, model: Any = None) -> dict[str, Any]:
+def extract_page(
+    window: list[Message], after_ordinal: int, config: Config | None = None, model: Any = None
+) -> dict[str, Any]:
     """Run LangExtract over a window of messages and return the shared page.
 
     ``config`` is read from the environment when absent (raising :class:`ExtractorUnavailable` when no key is
@@ -312,7 +331,9 @@ def extract_page(window: list[Message], after_ordinal: int, config: Config | Non
 
     config = config or config_from_env()
     if not window:
-        return PageBuilder(EXTRACTOR, package_version("langextract"), model_id=config.model_id).page(window, after_ordinal)
+        return PageBuilder(EXTRACTOR, package_version("langextract"), model_id=config.model_id).page(
+            window, after_ordinal
+        )
     try:
         import langextract as lx
         from langextract import prompt_validation as pv
@@ -336,6 +357,11 @@ def extract_page(window: list[Message], after_ordinal: int, config: Config | Non
         prompt_validation_level=pv.PromptValidationLevel.OFF,
     )
     return page_from_extractions(
-        list(result.extractions or []), window, text, spans, after_ordinal,
-        version=package_version("langextract"), model_id=config.model_id,
+        list(result.extractions or []),
+        window,
+        text,
+        spans,
+        after_ordinal,
+        version=package_version("langextract"),
+        model_id=config.model_id,
     )

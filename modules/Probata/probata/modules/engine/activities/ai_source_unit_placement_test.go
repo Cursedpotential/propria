@@ -170,6 +170,9 @@ func (s *sourceUnitFake) CopyExact(_ context.Context, _, source, version, dest, 
 func sourceUnitFixture(t *testing.T, count int) (*AISourceUnitPlacementActivities, AISourceUnitPlacementInput, *sourceUnitFake, AISourceUnitManifest) {
 	t.Helper()
 	base := os.Getenv("AI_SOURCE_UNIT_TEST_ROOT")
+	if base == "" {
+		t.Skip("server-side integration test: requires retained VPS AI_SOURCE_UNIT_TEST_ROOT fixture directory")
+	}
 	if filepath.Base(base) != "to_be_deleted" {
 		t.Fatal("AI_SOURCE_UNIT_TEST_ROOT must be retained VPS to_be_deleted directory")
 	}

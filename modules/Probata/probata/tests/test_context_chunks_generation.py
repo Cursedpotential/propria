@@ -221,4 +221,6 @@ def test_human_generation_requires_real_provenance_and_keeps_missing_resolution_
     with pytest.raises(LookupError, match="no retained source/raw provenance"):
         GenerationSource(_Conn({"FROM context.normalized_generation generation": []}), GEN)  # type: ignore[arg-type]
     with pytest.raises(LookupError, match="no participant resolution"):
-        _source([_msg(1, "user", ["assistant"], "human record labels do not classify sources")], resolution=None).all_threads()
+        _source(
+            [_msg(1, "user", ["assistant"], "human record labels do not classify sources")], resolution=None
+        ).all_threads()

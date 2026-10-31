@@ -57,8 +57,11 @@ class ContextQuery(ReadModel):
         request = RetrievalRequest.model_validate(self.model_dump())
         if set(request.legs) - {"intake", "proffer", "casebible", "ai"}:
             raise ValueError("reader is not allowlisted")
-        if ("casebible" in request.legs and request.scope.path_prefix
-                and any(wildcard in request.scope.path_prefix for wildcard in ("*", "?"))):
+        if (
+            "casebible" in request.legs
+            and request.scope.path_prefix
+            and any(wildcard in request.scope.path_prefix for wildcard in ("*", "?"))
+        ):
             raise ValueError("CaseBible path_prefix wildcards are unsupported")
         return request
 
@@ -94,6 +97,7 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
     Outputs are route registrations. Default readers use server environment allowlists; inject a transport for synthetic tests.
     Parent owns app registration/deployment and installs the retrieval extra; this function creates no server or worker.
     """
+
     def configured_readers() -> ContextReaders:
         """Resolve current server-only reader settings without I/O; use injected ports only for trusted server/test callers."""
         return readers if readers is not None else ContextReaders(ReaderConfig.from_environment())
@@ -130,8 +134,12 @@ def register_context_retrieval_routes(app: FastAPI, *, readers: ContextReaders |
         Pick before rendering controls; configured support does not establish live health or complete index coverage.
         """
         require_platform_owner(request)
-        return {"modes": ["keyword", "hybrid", "vector"], "default_legs": ["intake", "proffer"],
-                "composition_available": dependencies_available(), **configured_readers().capabilities()}
+        return {
+            "modes": ["keyword", "hybrid", "vector"],
+            "default_legs": ["intake", "proffer"],
+            "composition_available": dependencies_available(),
+            **configured_readers().capabilities(),
+        }
 
     @app.post("/v1/context/retrieve-flow")
     async def retrieve_flow(request: Request) -> dict[str, Any]:

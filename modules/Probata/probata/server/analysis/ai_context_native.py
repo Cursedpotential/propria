@@ -6,6 +6,7 @@ Pick for the context decode Activity. Projection CTEs reuse the source-native
 semantics of engine/postgres/elt_templates/chatgpt_json_array_v2.sql and
 claude_ai_export_json_v1.sql; original bytes remain the byte-identity authority.
 """
+
 from __future__ import annotations
 
 import json
@@ -34,7 +35,9 @@ WITH document AS (SELECT ?::JSON AS value), conversations AS (
 )
 """
 
-_CHATGPT = _CONVERSATIONS + """
+_CHATGPT = (
+    _CONVERSATIONS
+    + """
 SELECT ci,pointer,
  coalesce(json_extract_string(conversation,'$.conversation_id'),
           json_extract_string(conversation,'$.id'),json_extract_string(conversation,'$.uuid')) AS conversation_id,
@@ -56,8 +59,11 @@ LEFT JOIN LATERAL json_each(CASE WHEN json_type(json_extract(node.value,'$.messa
  THEN json_extract(node.value,'$.message.content.parts') ELSE json_array() END) part ON true
 ORDER BY ci,node_key,part_index
 """
+)
 
-_CLAUDE = _CONVERSATIONS + """
+_CLAUDE = (
+    _CONVERSATIONS
+    + """
 SELECT ci,pointer,
  coalesce(json_extract_string(conversation,'$.conversation_id'),json_extract_string(conversation,'$.id'),
           json_extract_string(conversation,'$.uuid')) AS conversation_id,
@@ -84,6 +90,7 @@ LEFT JOIN LATERAL json_each(CASE WHEN json_type(json_extract(message.value,'$.te
  THEN json_extract(message.value,'$.content') ELSE json_array() END) part ON true
 ORDER BY ci,message_index,try_cast(part_index AS BIGINT)
 """
+)
 
 
 def _pointer(value: str) -> str:
@@ -103,14 +110,16 @@ def project_records(raw: bytes, source_format: str, maximum: int) -> list[dict[s
     chunking; malformed SQL/source fails closed without a Python JSON fallback.
     """
     import duckdb
+
     if source_format not in {"chatgpt", "claude"}:
         raise NativeDecodeInvalid("native JSON format is unsupported")
     if len(raw) > 32 << 20 or not 0 < maximum <= 1024:
         raise NativeDecodeInvalid("native JSON exceeds decode bounds")
     try:
         text = raw.decode("utf-8-sig")
-        with duckdb.connect(":memory:", config={"threads": 2, "memory_limit": "256MB",
-                                               "enable_external_access": "false"}) as connection:
+        with duckdb.connect(
+            ":memory:", config={"threads": 2, "memory_limit": "256MB", "enable_external_access": "false"}
+        ) as connection:
             query = connection.execute(_CHATGPT if source_format == "chatgpt" else _CLAUDE, [text])
             names = [column[0] for column in query.description]
             native = [dict(zip(names, row)) for row in query.fetchmany(32769)]
@@ -162,12 +171,21 @@ def project_records(raw: bytes, source_format: str, maximum: int) -> list[dict[s
             else:
                 pointer = f"{row['pointer']}/chat_messages/{mi}{row['field_pointer']}"
                 message_id = row["message_id"]
-            records.append({"conversation_index": ci, "conversation_id": row["conversation_id"],
-                            "conversation_title": row["title"], "record_id": pointer,
-                            "native_message_index": mi, "native_message_id": message_id,
-                            "role": row["role"], "native_time": json.loads(row["native_time"]) if row["native_time"] else None,
-                            "native_json_pointer": pointer, "body": body,
-                            "source_span": {"start": 0, "end": len(body), "unit": "unicode_codepoint"}})
+            records.append(
+                {
+                    "conversation_index": ci,
+                    "conversation_id": row["conversation_id"],
+                    "conversation_title": row["title"],
+                    "record_id": pointer,
+                    "native_message_index": mi,
+                    "native_message_id": message_id,
+                    "role": row["role"],
+                    "native_time": json.loads(row["native_time"]) if row["native_time"] else None,
+                    "native_json_pointer": pointer,
+                    "body": body,
+                    "source_span": {"start": 0, "end": len(body), "unit": "unicode_codepoint"},
+                }
+            )
             if len(records) > maximum:
                 raise NativeDecodeInvalid("native text fields exceed record bound")
     if not records:

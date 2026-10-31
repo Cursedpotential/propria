@@ -47,7 +47,7 @@ test("routes: /m is a sibling of the desktop shell with Imported, Calls, Search 
   for (const path of ['"/"', '"source/$sourceId"', '"thread/$threadId"', '"calls"', '"search"', '"review"', '"review/$handle"']) {
     assert.ok(router.includes(`mobileChild(${path},`), `missing mobile route ${path}`);
   }
-  assert.match(router, /rootRoute\.addChildren\(\[desktopTree, mobileTree\]\)/);
+  assert.match(router, /rootRoute\.addChildren\(\[desktopTree, mobileTree(?:, unitWorkspaceRoute)?\]\)/);
 });
 
 test("phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic viewport height", () => {

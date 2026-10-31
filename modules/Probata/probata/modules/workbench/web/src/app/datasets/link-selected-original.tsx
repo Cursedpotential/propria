@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Database, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { datasetsClient, intakeWorkspaceHref, type DatasetSourceSelection, type SourceVersion } from "@/lib/datasets-client";
+import { datasetsClient, type DatasetSourceSelection, type SourceVersion } from "@/lib/datasets-client";
+import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { Field, FormDialog, More, RequestError, useDatasetAction, useDatasetPages } from "./shared";
 

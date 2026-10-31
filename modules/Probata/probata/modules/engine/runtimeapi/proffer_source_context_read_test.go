@@ -69,7 +69,7 @@ func TestRunSourceContextReturnsNewestRevisionAndRegistration(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 	require.Equal(t, "request-1", reader.requestID)
-	require.Equal(t, "b2://fixture/SourceCorpus/documents/unit/source.xml?versionId=fixture-version", reader.sourceID)
+	require.Equal(t, "upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", reader.sourceID, "the reader is asked about the exact source_ref startPreview submitted")
 	var response RunSourceContext
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
 	require.Equal(t, handle, response.PreviewHandle)

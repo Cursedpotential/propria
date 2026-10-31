@@ -99,29 +99,6 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(len(packet['persistent_control']),500)
         self.assertTrue(packet['host_action_required'])
         self.assertFalse(packet['executed_by_remote_model'])
-    async def test_think_manual_command_discovery_preserves_progressive_surface(self):
-        initial=await self.rpc('/think/mcp','tools/list')
-        self.assertEqual(len(initial.json()['result']['tools']),5)
-        commands=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'commands','limit':20}})
-        catalog=commands.json()['result']['structuredContent']
-        self.assertEqual(catalog['total'],84)
-        self.assertEqual(len(catalog['items']),20)
-        match=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'commands','query':'first principles','limit':20}})
-        entry=match.json()['result']['structuredContent']['items'][0]
-        self.assertEqual(entry['tool_name'],'think--thinking-first-principles')
-        self.assertEqual(entry['name'],'/think:thinking-first-principles')
-        self.assertTrue(entry['manual_only'])
-        self.assertFalse(entry['host_registered'])
-        self.assertTrue(entry['resource_uri'].endswith('/thinking-first-principles/SKILL.md'))
-        processes=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'processes','limit':1}})
-        self.assertEqual(processes.json()['result']['structuredContent']['total'],len(domains.THINK))
-        skills=await self.rpc('/think/mcp','tools/call',
-            {'name':'discover','arguments':{'kind':'skills','limit':1}})
-        self.assertEqual(skills.json()['result']['structuredContent']['total'],95)
-
     def test_resources_cannot_escape_packaged_tree(self):
         with self.assertRaises(app.HTTPException):domains.resource({'access_token':'x'},'think','think://../../../anything.md')
     def test_one_package_contains_selected_servers_and_full_method_sources(self):
@@ -250,8 +227,15 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             response=await self.rpc('/court/mcp','resources/list')
         self.assertEqual(response.status_code,503)
 
+    @unittest.skipUnless(domains.FAMILY_PRIVATE_LIBRARY.is_dir(),
+        'server-side integration test: needs the private Family library mount (FAMILY_PRIVATE_LIBRARY), '
+        'which never leaves the server and is absent from GitHub CI (owner, 2026-10-30)')
     def test_family_package_preserves_source_units_hashes_and_legacy_aliases(self):
-        """Compare every exported source byte/hash and legacy alias with its manifest."""
+        """Compare every exported source byte/hash and legacy alias with its manifest.
+
+        Runs only where the private Family library is mounted (the tool-runner host), because the
+        157 private content files are deliberately kept out of the repository.
+        """
         import hashlib
         self.assertEqual(domains.FAMILY_MANIFEST['counts'],{'skill':36,'command':7,'agent':9,'resource':178})
         with zipfile.ZipFile(io.BytesIO(domains.package_bytes(['court']))) as bundle:

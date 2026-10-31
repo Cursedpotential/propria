@@ -47,17 +47,15 @@ export function SelectedUnitWorkspace() {
   const expanded = layout.handle === selectionKey ? layout.section : initialSection;
   const setExpanded = (section: string | null) => setLayout({ handle: selectionKey, section });
   const active = sections.find((section) => section.id === expanded);
-  const workspaceHref = (view: string) => { const next = new URLSearchParams(params); next.set("view", view); return `/workspace?${next}`; };
   return (
     <div className="pw-shell">
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
         <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><AppLink href={workspaceHref("datasets")} className="pw-button">Datasets</AppLink><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
-        <AppLink href={workspaceHref("datasets")}><FileText size={20} /><span>Datasets</span></AppLink>
         <AppLink href="/sources"><FileText size={20} /><span>Sources</span></AppLink>
         {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
           const section = sections.find((entry) => entry.id === id)!;

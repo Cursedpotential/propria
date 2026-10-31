@@ -353,7 +353,12 @@ async def run_tool(request):
         start = time.monotonic()
         if tool.get('_domain'):
             import domains
-            result = await domains.invoke(value, tool['_domain'], name, arguments, confirmed=payload.get('confirmed', False))
+            try:
+                result = await domains.invoke(value, tool['_domain'], name, arguments, confirmed=payload.get('confirmed', False))
+            except domains.docstore_operations.NotDispatched:
+                # Refused before any native call: the same request ID may be resubmitted with confirmation.
+                value['used_ids'].discard(rid)
+                raise
         else:
             result = await mcp(value, 'tools/call', {'name': name, 'arguments': arguments})
         native_error = bool(isinstance(result, dict) and (result.get('isError') or result.get('is_error')))

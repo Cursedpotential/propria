@@ -55,17 +55,6 @@ def catalog(domain,config,base,family_manifest,read_family,think):
             'description':item['description'],'resource_uri':'think://'+item['path'],
             'source':item['source'],'sha256':item['sha256'],'selectable':item.get('selectable',True)}
             for item in think]
-        # Direct commands are lightweight discovery aliases for existing models.
-        # They do not duplicate sources or imply a host has installed slash commands.
-        components.extend({
-            'id':'think/commands/'+item['id'],'kind':'command',
-            'name':'/think:'+item['id'],'tool_name':'think--'+item['id'],
-            'description':'Manual-only selection of '+item['title']+
-                '. Inspect/read the tool_name with depth, scope and output; do not route it automatically.',
-            'resource_uri':'think://'+item['path'],'source':item['source'],
-            'sha256':item['sha256'],'manual_only':True,
-            'host_registered':False,'selectable':False,
-        } for item in think if item['kind']=='process' and item.get('selectable',True))
     return {'schema_version':1,'domain':domain,'name':config['name'],
             'mcp_endpoint':base+config['path'],'registered_server_id':config['server_id'],
             'description':config.get('description',config['name']),

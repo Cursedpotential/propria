@@ -49,6 +49,7 @@ Actual user URL: https://workbench.tilapia-skilift.ts.net/workspace . `/datasets
 - BFF `datasets.py.connection` now propagates trusted `X-Propria-Subject` from authenticated uid; client-supplied identity is not forwarded. Native POST dataset documents verifies exact canonical source through `canonical_selection` before adding curation membership.
 - Removed dataset-based unit IDs and invented attachment occurrences from BFF linking/upload attachment. Existing SourceVersion must survive unchanged. B2 URI comparison preserves object/version identity when one reference includes versionId and the listing does not.
 - Earlier standalone `datasets/*` backend/store/Activities and Go `engine/datasets/*` remain preserved and registered. They are NOT the approved authoritative Intake processing path. Shared UI withholds standalone upload/link/parse; do not extend or advertise the old pipeline as the unified workflow.
+- Update 2026-10-30 (ADR-0101): the standalone `datasets/*` backend, store and Activities, Go `engine/datasets/*` (workflow, runtimeapi routes, starter composition) and the Workbench BFF `/api/datasets` routes were removed on branch `retire/standalone-datasets`, as was the separate Datasets navigation. The `web/src/app/datasets/*` curation panels are retained and show a not-connected state until rewired to the canonical unit path; `/datasets` stays as a redirect into the unit workspace. The BFF `connection()` helper moved to `api/app/runtime/intake_connection.py`.
 
 ## Verified — distinguish from incomplete acceptance
 

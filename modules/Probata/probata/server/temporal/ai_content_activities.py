@@ -6,6 +6,7 @@ payloads in Temporal history. Pick for verified standard AI exports rather than
 human chunks or the legacy chat-file/pending projector.
 Byline: Codex / GPT-6.1-Sol / 2026-10-06.
 """
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -27,6 +28,7 @@ class AIContentParams:
     generation pins, stage refs and approved bounds. Outputs: dataclass request.
     Effects: none; choose for all six Activities while bodies stay outside history.
     """
+
     request_id: str = ""
     source_version_id: str = ""
     normalized_generation_id: str = ""
@@ -104,6 +106,7 @@ def _run(name: str, params: AIContentParams) -> dict[str, Any]:
     """
     from server.analysis import ai_content
     from server.analysis.ai_content_provider import ProviderDeferred, ProviderUnavailable
+
     try:
         with _heartbeats() as beat:
             function = getattr(ai_content, name)
@@ -113,10 +116,16 @@ def _run(name: str, params: AIContentParams) -> dict[str, Any]:
     except ai_content.ContentInvalid as error:
         raise ApplicationError(str(error), type="AIContentInvalid", non_retryable=True) from None
     except ProviderDeferred as error:
-        raise ApplicationError(str(error), error.metadata, type="AIContentProviderDeferred",
-                               next_retry_delay=timedelta(seconds=error.delay)) from None
+        raise ApplicationError(
+            str(error),
+            error.metadata,
+            type="AIContentProviderDeferred",
+            next_retry_delay=timedelta(seconds=error.delay),
+        ) from None
     except ProviderUnavailable as error:
-        raise ApplicationError(str(error), error.metadata, type="AIContentProviderUnavailable", non_retryable=True) from None
+        raise ApplicationError(
+            str(error), error.metadata, type="AIContentProviderUnavailable", non_retryable=True
+        ) from None
 
 
 @activity.defn(name="ai_prepare_content_activity")
@@ -203,6 +212,7 @@ class AIContextParams:
     stage refs and bounds. Outputs: Activity request. Effects: none. Choose only
     for the new context-only Activities; historical requests use AIContentParams.
     """
+
     contract_version: str = "ai-context-v1"
     source_ref: str = ""
     provider_version_id: str | None = None
@@ -236,6 +246,7 @@ def _run_context(name: str, params: AIContextParams) -> dict[str, Any]:
     binding, LIVE admission and custody hash paths cannot be invoked.
     """
     from server.analysis import ai_context
+
     try:
         with _heartbeats() as beat:
             function = getattr(ai_context, name)

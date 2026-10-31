@@ -8,7 +8,7 @@ import json
 from urllib.parse import urlsplit
 
 from app.repo.object_store_client import get_store_client, validate_source_key
-from app.service.proffer_errors import ProfferError
+from app.types.proffer_errors import ProfferError
 from app.types.analysis import AnalysisArtifact
 
 QUERY_PREFIX = "consignatio/casevault/DerivedKnowledge/analysis/queries/"
