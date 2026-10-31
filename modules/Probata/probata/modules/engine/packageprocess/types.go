@@ -20,6 +20,10 @@ const (
 	DetectActivityName = "detect_member_format_activity"
 	// ResolveMembersActivityName is the Python Activity that reads a package's members from the unit catalog.
 	ResolveMembersActivityName = "package_resolve_members_activity"
+	// RegisterMemberSourceActivityName is the Python Activity that registers a container member as a context source
+	// once its source kind is known. The kind is derived from the detected format (SourceKindFor), so registration
+	// follows detection for a member that arrives unregistered.
+	RegisterMemberSourceActivityName = "package_register_member_source_activity"
 	// ProgressQuery is the Temporal query that returns the live Progress.
 	ProgressQuery = "progress"
 	// MemberStepSignal is the signal a member child sends its parent whenever its step changes.
@@ -89,6 +93,10 @@ func (r ProcessRequest) Validate() error {
 
 // Member is one package member as resolved from the unit catalog.
 // Inputs: the Python resolve Activity's output. Outputs: the exact B2 pins of one member. Effects: none.
+// A member of a direct unit arrives registered (OccurrenceID, VersionID and SourceKind set). A member of a package
+// marked in a container (ADR-0101) arrives unregistered: OccurrenceID, VersionID and SourceKind are empty, and
+// SourceRef, B2Version and ByteLength are the pins the package recorded. MemberExtractWorkflow registers it after
+// detection, once the source kind is known.
 type Member struct {
 	Path         string `json:"path"`
 	MemberID     string `json:"member_id"`
@@ -97,6 +105,29 @@ type Member struct {
 	B2Version    string `json:"b2_version"`
 	SourceRef    string `json:"source_ref"`
 	SourceKind   string `json:"source_kind"`
+	// ByteLength is the pinned size in bytes; only container members carry it.
+	ByteLength int64 `json:"byte_length,omitempty"`
+}
+
+// RegisterSourceRequest asks the Python Activity to register one container member as a context source.
+// Inputs: the trusted identities, the member's pins and the source kind SourceKindFor derived. Outputs: the
+// payload. Effects: none.
+type RegisterSourceRequest struct {
+	Subject    string `json:"subject"`
+	MatterID   string `json:"matter_id"`
+	PackageID  string `json:"package_id"`
+	Path       string `json:"path"`
+	B2Version  string `json:"b2_version"`
+	SourceRef  string `json:"source_ref"`
+	ByteLength int64  `json:"byte_length"`
+	SourceKind string `json:"source_kind"`
+}
+
+// RegisterSourceResult is the register Activity's answer: the pins the reader and the extractors select by.
+// Inputs: the unit catalog. Outputs: the member's occurrence and version IDs. Effects: none.
+type RegisterSourceResult struct {
+	OccurrenceID string `json:"occurrence_id"`
+	VersionID    string `json:"version_id"`
 }
 
 // ResolveRequest asks the Python Activity for a package's members.
@@ -177,8 +208,12 @@ type MemberRequest struct {
 // MemberUpdate is both the child's step signal and its final result.
 // Inputs: the child's bookkeeping. Outputs: JSON. Effects: none.
 type MemberUpdate struct {
-	Index          int    `json:"index"`
-	Step           string `json:"step"`
+	Index int    `json:"index"`
+	Step  string `json:"step"`
+	// OccurrenceID and VersionID are set once a container member has been registered as a source; the parent copies
+	// them into MemberProgress so the reader link can select the member.
+	OccurrenceID   string `json:"occurrence_id,omitempty"`
+	VersionID      string `json:"version_id,omitempty"`
 	DetectedFormat string `json:"detected_format,omitempty"`
 	Route          string `json:"route,omitempty"`
 	RecordCount    *int   `json:"record_count,omitempty"`

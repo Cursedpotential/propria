@@ -118,3 +118,70 @@ func TestRouteTableCoversEverySBVFormat(t *testing.T) {
 		t.Fatalf("unknown format must be a visible needs_parser row, got %+v (known=%v)", entry, ok)
 	}
 }
+
+// expectedSourceKinds is the checked mapping from every routed format to the source kind it registers with. A new
+// route-table format fails the coverage test below until it is listed here.
+var expectedSourceKinds = map[string]string{
+	"smsbackuprestore_xml":    "human_messaging",
+	"facebook_messenger_json": "human_messaging",
+	"facebook_messenger_html": "human_messaging",
+	"messages_transcript":     "human_messaging",
+	"chatgpt_official_json":   "ai_conversation",
+	"claude_ai_export_json":   "ai_conversation",
+	"media_image":             "image",
+	"media_video":             "document",
+	"media_audio":             "document",
+	"csv":                     "document",
+	"ndjson":                  "document",
+	"generic_html_document":   "document",
+	"text":                    "document",
+	"callsbackuprestore_xml":  "document",
+	"imessage_html":           "document",
+	"imessage_txt":            "document",
+	"google_voice_html":       "document",
+	"google_chat_json":        "document",
+	"chatgpt_markdown":        "document",
+	"claude_markdown":         "document",
+	"gemini_markdown":         "document",
+	"json":                    "document",
+	"xml":                     "document",
+	"pdf":                     "document",
+	"docx":                    "document",
+	"archive":                 "document",
+	"binary":                  "document",
+	"email_eml":               "document",
+	"email_mbox":              "document",
+	"empty":                   "document",
+}
+
+// TestSourceKindForCoversEveryDetectedFormat checks the mapping for each row of the route table, that only Intake
+// source kinds are produced, and that re-applying ApplySourceKind with the derived kind never downgrades a route the
+// table chose (the guards hold, and SMS keeps SBV).
+func TestSourceKindForCoversEveryDetectedFormat(t *testing.T) {
+	allowed := map[string]bool{"ai_conversation": true, "human_messaging": true, "document": true, "image": true, "geodata": true}
+	seen := map[string]bool{}
+	for _, row := range RouteTable() {
+		seen[row.Format] = true
+		want, listed := expectedSourceKinds[row.Format]
+		if !listed {
+			t.Errorf("format %q has no expected source kind; add it to expectedSourceKinds", row.Format)
+			continue
+		}
+		detection := finish(Detection{DetectedFormat: row.Format})
+		got := SourceKindFor(detection)
+		if got != want || !allowed[got] {
+			t.Errorf("format %q: source kind %q, want %q", row.Format, got, want)
+		}
+		if after := ApplySourceKind(detection, got); after.Route != detection.Route || after.Template != detection.Template {
+			t.Errorf("format %q: route %s/%s was downgraded to %s/%s by its own derived kind", row.Format, detection.Route, detection.Template, after.Route, after.Template)
+		}
+	}
+	for format := range expectedSourceKinds {
+		if !seen[format] {
+			t.Errorf("expected source kind for %q, which is not in the route table", format)
+		}
+	}
+	if got := SourceKindFor(Detection{DetectedFormat: "a-future-format"}); got != "document" {
+		t.Errorf("an unknown format must be a document, got %q", got)
+	}
+}

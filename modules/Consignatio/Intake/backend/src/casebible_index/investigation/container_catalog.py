@@ -562,7 +562,8 @@ async def write_package_row(
 
     Inputs: store, scope, package (unit) ID, container ID, validated UnitDeclaration dict, name.
     Output: the new projection revision. Effects: one CAS upsert on the unit catalog row; the
-    declaration lists no inline members, they are the package-member rows.
+    declaration lists no inline members, they are the package-member rows. A re-mark keeps the
+    ``versions`` already registered for the package's member sources (STEP 2).
     """
     from .unit_catalog import FIELDS, schema
 
@@ -570,10 +571,13 @@ async def write_package_row(
     key = identity([SCOPE, actor, matter, package_id])
     record = RecordID("context_unit_catalog", key)
     old = (await store._query("SELECT * FROM ONLY $id;", {"id": record}))[0]
+    # A re-mark must keep the source versions STEP 2 registered; dropping them would hide those
+    # sources from the reader until processing ran again.
+    kept = json.loads(old["payload_json"]).get("versions", {}) if old else {}
     row = {
         "unit_id": package_id,
         "declaration": declaration,
-        "versions": {},
+        "versions": kept,
         "missing_required_members": [],
         "classification": {f: "unknown" for f in FIELDS} | {"category": declaration["category"]},
         "missing_metadata": ["source_dates", "package_registration"],

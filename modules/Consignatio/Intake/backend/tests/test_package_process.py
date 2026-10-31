@@ -222,6 +222,18 @@ async def test_unknown_or_empty_packages_are_refused_before_dispatch(rig):
     assert state.temporal.started == []
 
 
+@pytest.mark.asyncio
+async def test_a_container_package_with_no_inline_members_is_started(rig):
+    client, state = rig
+    state.unit = {"unit_id": "pkg-1", "declaration": {"container_id": "c1", "member_count": 2}}
+    started = await client.post(START, json={"request_key": "k"}, headers=HEADERS)
+    assert started.status_code == 202 and len(state.temporal.started) == 1
+    state.unit = {"unit_id": "pkg-1", "declaration": {"container_id": "c1", "member_count": 0}}
+    assert (
+        await client.post(START, json={"request_key": "k2"}, headers=HEADERS)
+    ).status_code == 422
+
+
 PROGRESS = {
     "package_id": "pkg-1",
     "state": "running",

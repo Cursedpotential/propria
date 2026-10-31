@@ -82,6 +82,12 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 			return
 		}
 		m.Step = u.Step
+		if u.OccurrenceID != "" {
+			m.OccurrenceID = u.OccurrenceID
+		}
+		if u.VersionID != "" {
+			m.VersionID = u.VersionID
+		}
 		if u.DetectedFormat != "" {
 			m.DetectedFormat = u.DetectedFormat
 		}
@@ -159,13 +165,18 @@ func packageState(members []MemberProgress) string {
 
 // DetectRequest is the detection Activity's input.
 // Inputs: the trusted identities and the member's exact pins. Outputs: the payload. Effects: none.
+// A registered member is selected by OccurrenceID and VersionID. A container member that is not registered yet leaves
+// both empty and carries its pins directly: SourceRef, ProviderVersionID (the B2 version) and ByteLength.
 type DetectRequest struct {
-	Subject      string `json:"subject"`
-	MatterID     string `json:"matter_id"`
-	PackageID    string `json:"package_id"`
-	OccurrenceID string `json:"occurrence_id"`
-	VersionID    string `json:"version_id"`
-	Path         string `json:"path"`
+	Subject           string `json:"subject"`
+	MatterID          string `json:"matter_id"`
+	PackageID         string `json:"package_id"`
+	OccurrenceID      string `json:"occurrence_id"`
+	VersionID         string `json:"version_id"`
+	Path              string `json:"path"`
+	SourceRef         string `json:"source_ref,omitempty"`
+	ProviderVersionID string `json:"provider_version_id,omitempty"`
+	ByteLength        int64  `json:"byte_length,omitempty"`
 }
 
 // sbvVerifyReceipt is what sbv_verify_context_activity returns.
@@ -184,6 +195,13 @@ type sbvVerifyReceipt struct {
 // (Python), or nothing for deferred_embedded_material and needs_parser, which are recorded as visible statuses.
 // Every step change is signalled to the parent so its `progress` query is live. It never fails the parent: errors
 // become a failed step with the message. Choose it only as a child of PackageProcessWorkflow.
+//
+// A member of a package marked in a container arrives unregistered (empty OccurrenceID): the detect Activity reads
+// it through its recorded B2 pins, SourceKindFor derives the source kind from the detected format, ApplySourceKind
+// re-checks the route with it, and package_register_member_source_activity (Python queue) registers the source
+// before any extractor runs. The resulting occurrence and version IDs are signalled to the parent, which copies them
+// into the member's progress for the reader link. Deferred and needs_parser members are registered too, so they stay
+// in context; they then record their status exactly as before. A direct unit's member skips registration.
 func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate, error) {
 	update := MemberUpdate{Index: in.Index, Step: StepPending}
 	report := func(step string) {
@@ -192,7 +210,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 			return
 		}
 		_ = workflow.SignalExternalWorkflow(ctx, in.ParentWorkflowID, "", MemberStepSignal, MemberUpdate{
-			Index: in.Index, Step: step, DetectedFormat: update.DetectedFormat, Route: update.Route, GenerationID: update.GenerationID, NativeCount: update.NativeCount}).Get(ctx, nil)
+			Index: in.Index, Step: step, OccurrenceID: update.OccurrenceID, VersionID: update.VersionID, DetectedFormat: update.DetectedFormat, Route: update.Route, GenerationID: update.GenerationID, NativeCount: update.NativeCount}).Get(ctx, nil)
 	}
 	fail := func(err error) (MemberUpdate, error) {
 		update.Error = failureMessage(err)
@@ -202,11 +220,28 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	short := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	report(StepDetecting)
 	var detection Detection
-	detectRequest := DetectRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Path: in.Member.Path}
+	detectRequest := DetectRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Path: in.Member.Path,
+		SourceRef: in.Member.SourceRef, ProviderVersionID: in.Member.B2Version, ByteLength: in.Member.ByteLength}
 	if err := workflow.ExecuteActivity(short, DetectActivityName, detectRequest).Get(ctx, &detection); err != nil {
 		return fail(err)
 	}
 	update.DetectedFormat, update.Route, update.NativeCount = detection.DetectedFormat, detection.Route, detection.NativeCount
+	if in.Member.OccurrenceID == "" {
+		// A container member is not a registered source yet. Its kind comes from what was detected in its bytes,
+		// the guards are re-applied with that kind, and only then is the source registered (a deferred or
+		// needs_parser member is registered too: it stays in context and keeps a visible status).
+		kind := SourceKindFor(detection)
+		detection = ApplySourceKind(detection, kind)
+		update.Route = detection.Route
+		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+		var registered RegisterSourceResult
+		registerRequest := RegisterSourceRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Path: in.Member.Path, B2Version: in.Member.B2Version, SourceRef: in.Member.SourceRef, ByteLength: in.Member.ByteLength, SourceKind: kind}
+		if err := workflow.ExecuteActivity(pythonShort, RegisterMemberSourceActivityName, registerRequest).Get(ctx, &registered); err != nil {
+			return fail(err)
+		}
+		in.Member.OccurrenceID, in.Member.VersionID, in.Member.SourceKind = registered.OccurrenceID, registered.VersionID, kind
+		update.OccurrenceID, update.VersionID = registered.OccurrenceID, registered.VersionID
+	}
 	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Mode: "LIVE"}
 	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(5, 10*time.Second, 2*time.Minute)})

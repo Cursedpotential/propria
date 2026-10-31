@@ -19,7 +19,12 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..context.api import require_context_service
+from ..context.models import SourceVersion
+from . import container_catalog as catalog
+from .container_models import configured_roots
+from .synapse_activity import graph_session
 from .unit_catalog import caller, identity
+from .unit_catalog import project as project_unit_source
 from .unit_process import read_unit_payload, temporal_client
 
 WORKFLOW_PREFIX = "package-process-"
@@ -31,6 +36,8 @@ DEV_BLOCKER = {
         "Nothing was persisted or dispatched; switch to Live to process this package."
     ),
 }
+MEMBER_PAGE = 500
+SOURCE_KINDS = frozenset({"ai_conversation", "human_messaging", "document", "image", "geodata"})
 router = APIRouter(
     prefix="/context/packages",
     tags=["package-processing"],
@@ -85,13 +92,79 @@ def members_of(unit: dict) -> list[dict]:
     return members
 
 
+def container_of(unit: dict) -> str:
+    """Return the container ID of a package marked inside a container, or "" for a direct unit.
+
+    Inputs: the stored unit payload. Output: the declaration's container_id. Effects: none. A
+    container package (ADR-0101) lists no inline members: its members are reference rows in the
+    package-member table, so resolve and the Process route must read them from there.
+    """
+    return (unit.get("declaration") or {}).get("container_id") or ""
+
+
+def declared_member_count(unit: dict) -> int:
+    """Return how many members a container package declares (0 for a direct unit).
+
+    Inputs: the stored unit payload. Output: the declaration's member_count. Effects: none.
+    """
+    return int((unit.get("declaration") or {}).get("member_count") or 0)
+
+
+async def container_members(subject: str, matter: str, package_id: str) -> list[dict]:
+    """Page every member reference of a container package into the workflow's member shape.
+
+    Inputs: trusted subject, matter and package ID. Output: one dict per member in selection
+    order: path, member_id (= path), b2_version, source_ref (the B2 URI built from the member's
+    root), byte_length (= the pinned size), source_kind "" and empty occurrence_id/version_id,
+    because the member is not registered as a source until the Go workflow has detected its
+    format. Effects: keyed paged reads of ``context_package_member`` (no member cap, MEMBER_PAGE
+    rows a page). Raises a non-retryable error when a member names a root that is not
+    configured. Choose it for a package whose declaration carries a container_id; a direct unit
+    uses members_of.
+    """
+    members: list[dict] = []
+    roots = configured_roots()
+    async with graph_session(subject) as (store, _, binding):
+        await catalog.ensure_schema(store)
+        after = -1
+        while True:
+            page = await catalog.page_package_members(
+                store, binding.actor, matter, package_id, after_ordinal=after, limit=MEMBER_PAGE
+            )
+            for row in page:
+                root = roots.get(row["root"])
+                if root is None:
+                    raise ApplicationError(
+                        "Unknown or unavailable source root for a package member",
+                        non_retryable=True,
+                    )
+                members.append(
+                    {
+                        "path": row["path"],
+                        "member_id": row["path"],
+                        "occurrence_id": "",
+                        "version_id": "",
+                        "b2_version": row["b2_version"],
+                        "source_ref": root.uri(row["path"]),
+                        "byte_length": row["size"],
+                        "source_kind": "",
+                    }
+                )
+            if len(page) < MEMBER_PAGE:
+                return members
+            after = page[-1]["ordinal"]
+
+
 @activity.defn(name="package_resolve_members_activity")
 async def resolve_members(request: dict) -> dict:
     """Resolve a package's members from the actor-bound unit catalog.
 
     Inputs: subject, matter_id and package_id. Output: {package_id, members[]} with each
-    member's exact B2 pins. Effects: one keyed hosted read; no parsing, no writes. Choose it as
-    the first step of PackageProcessWorkflow; it is the one place that knows how packages are
+    member's exact B2 pins. A direct unit lists its registered sources (with occurrence and
+    version IDs); a container package lists its package-member rows with empty occurrence_id,
+    version_id and source_kind, plus byte_length, so the workflow registers each source after
+    detecting its format. Effects: keyed hosted reads; no parsing, no writes. Choose it as the
+    first step of PackageProcessWorkflow; it is the one place that knows how packages are
     stored, so the container/package model can change underneath without touching the workflow.
     """
     for key in ("subject", "matter_id", "package_id"):
@@ -104,10 +177,104 @@ async def resolve_members(request: dict) -> dict:
         )
     except HTTPException as exc:
         raise ApplicationError(str(exc.detail), non_retryable=exc.status_code < 500) from None
-    return {"package_id": request["package_id"], "members": members_of(unit)}
+    if container_of(unit):
+        members = await container_members(
+            request["subject"], request["matter_id"], request["package_id"]
+        )
+    else:
+        members = members_of(unit)
+    return {"package_id": request["package_id"], "members": members}
 
 
-ACTIVITIES = [resolve_members]
+def member_occurrence_id(package_id: str, path: str) -> str:
+    """Derive the stable occurrence ID of one container member within its package.
+
+    Inputs: package ID and the member's root-relative path. Output: a hex identity. Effects:
+    none. The same pair always yields the same ID, so a retried Activity and a second processing
+    run register the same source rather than a duplicate.
+    """
+    return identity(["package-member", package_id, path])
+
+
+@activity.defn(name="package_register_member_source_activity")
+async def register_member_source(request: dict) -> dict:
+    """Register one container member as a context source once its kind is known.
+
+    Inputs: subject, matter_id, package_id, path, b2_version, source_ref, byte_length and
+    source_kind (derived by the Go orchestrator from the detected format). Output:
+    {occurrence_id, version_id}, where occurrence_id is a stable identity of (package_id, path)
+    and version_id is the B2 version. Effects: refuses (non-retryable) a member that is not one
+    of the package's pinned member rows at that exact B2 version; registers an idempotent
+    ``SourceVersion`` (attribution "unknown": the device holder is resolved later, ADR-0101
+    section 9) and adds the source's version entry to the package's unit-catalog row so the
+    reader can open it. Choose it between detection and extraction for a container package; a
+    direct unit registers its sources when the unit is declared.
+    """
+    for key in (
+        "subject",
+        "matter_id",
+        "package_id",
+        "path",
+        "b2_version",
+        "source_ref",
+        "source_kind",
+    ):
+        value = request.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value) > 4096:
+            raise ApplicationError(f"Exact member source required: {key}", non_retryable=True)
+    size = request.get("byte_length")
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+        raise ApplicationError("Exact member source required: byte_length", non_retryable=True)
+    if request["source_kind"] not in SOURCE_KINDS:
+        raise ApplicationError("Unknown source kind for a member source", non_retryable=True)
+    subject, matter, package_id = request["subject"], request["matter_id"], request["package_id"]
+    async with graph_session(subject) as (store, _, binding):
+        row = (
+            await store._query(
+                "SELECT * FROM ONLY $id;",
+                {
+                    "id": catalog.package_member_rid(
+                        binding.actor, matter, package_id, request["path"]
+                    )
+                },
+            )
+        )[0]
+        if row is None or row.get("b2_version") != request["b2_version"]:
+            raise ApplicationError(
+                "Member is not pinned by this package at that B2 version", non_retryable=True
+            )
+        occurrence_id = member_occurrence_id(package_id, request["path"])
+        source = SourceVersion(
+            matter_id=matter,
+            unit_id=package_id,
+            occurrence_id=occurrence_id,
+            version_id=request["b2_version"],
+            source_ref=request["source_ref"],
+            provider_version_id=request["b2_version"],
+            source_kind=request["source_kind"],
+            attribution="unknown",
+            metadata={
+                "byte_length": size,
+                "path": request["path"],
+                "container_id": row["container_id"],
+            },
+        )
+        await store.register_source(source)
+    await project_unit_source(
+        {
+            "mode": "LIVE",
+            "subject": subject,
+            "matter_id": matter,
+            "unit_id": package_id,
+            "occurrence_id": occurrence_id,
+            "version_id": source.version_id,
+        },
+        enrich=False,
+    )
+    return {"occurrence_id": occurrence_id, "version_id": source.version_id}
+
+
+ACTIVITIES = [resolve_members, register_member_source]
 
 
 async def count_pollers(client) -> int | None:
@@ -163,7 +330,7 @@ async def start_processing(
         raise HTTPException(422, "Idempotency-Key must equal request_key")
     subject, matter = caller(request)
     unit = await read_unit_payload(subject, matter, package_id)
-    if not members_of(unit):
+    if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
         raise HTTPException(422, "Package has no received members to process")
     client = await temporal_client()
     wf_id = workflow_id(package_id, command.request_key)

@@ -73,10 +73,18 @@ type registeredSource struct {
 // one version- and ETag-pinned ranged B2 GET of at most PrefixBytes; nothing is written or hashed. Choose it as the
 // first step of every member; it detects from bytes only, so a name or declared format never decides a parser.
 // The prefix bound limits detection, never extraction, which streams the whole member in later steps.
+//
+// A container member has no registered source yet (empty OccurrenceID): when SourceRef and ProviderVersionID are set
+// the registered-source lookup is skipped, the prefix is read through those pins (ByteLength is the pinned size),
+// and the detection is returned without ApplySourceKind, because the member's source kind is derived from this very
+// detection afterwards (SourceKindFor) and registered by the next step.
 func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (Detection, error) {
 	var empty Detection
 	if a == nil || a.Opener == nil || strings.TrimSpace(a.BackendURL) == "" || strings.TrimSpace(a.Token) == "" {
 		return empty, temporal.NewNonRetryableApplicationError("member detection is not configured: set INTAKE_CONTEXT_BACKEND_URL and INTAKE_CONTEXT_BACKEND_TOKEN_FILE on the Go worker", "PackageProcessUnconfigured", nil)
+	}
+	if in.OccurrenceID == "" && in.VersionID == "" && in.SourceRef != "" && in.ProviderVersionID != "" {
+		return a.detectUnregistered(ctx, in)
 	}
 	if in.Subject == "" || in.MatterID == "" || in.PackageID == "" || in.OccurrenceID == "" || in.VersionID == "" {
 		return empty, temporal.NewNonRetryableApplicationError("exact member selection required", "PackageProcessSelection", nil)
@@ -104,6 +112,24 @@ func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (
 		return empty, err
 	}
 	return ApplySourceKind(DetectMember(head, in.Path), registered.SourceKind), nil
+}
+
+// detectUnregistered detects the format of a container member from the pins its package recorded.
+// Inputs: a DetectRequest with empty OccurrenceID and VersionID and with SourceRef and ProviderVersionID set.
+// Outputs: the Detection of the member's leading bytes, with the table's route and no source-kind downgrade.
+// Effects: one version-pinned B2 read of at most PrefixBytes; the Intake backend is not called because nothing is
+// registered yet. The identities must still be present, so a request cannot read outside a trusted selection.
+func (a *Activities) detectUnregistered(ctx context.Context, in DetectRequest) (Detection, error) {
+	var empty Detection
+	if in.Subject == "" || in.MatterID == "" || in.PackageID == "" || in.Path == "" {
+		return empty, temporal.NewNonRetryableApplicationError("exact member selection required", "PackageProcessSelection", nil)
+	}
+	source := humancontext.Source{SourceRef: in.SourceRef, SourceVersionRef: in.ProviderVersionID, ProviderVersionID: in.ProviderVersionID, ByteLength: in.ByteLength}
+	head, err := a.readPrefix(ctx, source)
+	if err != nil {
+		return empty, err
+	}
+	return DetectMember(head, in.Path), nil
 }
 
 // readPrefix reads at most PrefixBytes from the pinned original.

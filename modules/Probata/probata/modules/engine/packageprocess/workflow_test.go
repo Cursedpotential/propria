@@ -35,6 +35,23 @@ type pipeline struct {
 	failOn    map[string]string // occurrence -> activity name that fails
 	sbvStatus string
 	calls     []string
+	// detected and registered capture what a container member sent to the detect and register Activities.
+	detected   []DetectRequest
+	registered map[string]RegisterSourceRequest
+}
+
+// containerMember is a member as the resolve Activity returns it for a package marked in a container: pins only,
+// not registered as a source yet.
+func containerMember(name string) Member {
+	return Member{Path: "export/" + name, MemberID: "export/" + name, B2Version: "b2-" + name, SourceRef: "b2://bucket/export/" + name, ByteLength: int64(100 + len(name))}
+}
+
+// key names a member in the stand-in Activities: its occurrence once registered, otherwise its path.
+func key(occurrence, path string) string {
+	if occurrence != "" {
+		return occurrence
+	}
+	return "path:" + path
 }
 
 func (p *pipeline) record(name, occurrence string) {
@@ -54,12 +71,29 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		return ResolveResult{PackageID: in.PackageID, Members: p.members}, nil
 	}, activity.RegisterOptions{Name: ResolveMembersActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in DetectRequest) (Detection, error) {
-		p.record(DetectActivityName, in.OccurrenceID)
-		if err := fail(DetectActivityName, in.OccurrenceID); err != nil {
+		id := key(in.OccurrenceID, in.Path)
+		p.mu.Lock()
+		p.detected = append(p.detected, in)
+		p.mu.Unlock()
+		p.record(DetectActivityName, id)
+		if err := fail(DetectActivityName, id); err != nil {
 			return Detection{}, err
 		}
-		return p.detect[in.OccurrenceID], nil
+		return p.detect[id], nil
 	}, activity.RegisterOptions{Name: DetectActivityName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in RegisterSourceRequest) (RegisterSourceResult, error) {
+		p.record("register", "path:"+in.Path)
+		if err := fail("register", "path:"+in.Path); err != nil {
+			return RegisterSourceResult{}, err
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.registered == nil {
+			p.registered = map[string]RegisterSourceRequest{}
+		}
+		p.registered[in.Path] = in
+		return RegisterSourceResult{OccurrenceID: "occ:" + in.Path, VersionID: in.B2Version}, nil
+	}, activity.RegisterOptions{Name: RegisterMemberSourceActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SynapseRequest) (superindex.SBVContextReceipt, error) {
 		p.record("sbv_extract", in.OccurrenceID)
 		if err := fail("sbv_extract", in.OccurrenceID); err != nil {
@@ -308,6 +342,125 @@ func TestParentProgressIsLiveWhileAMemberRuns(t *testing.T) {
 	}
 	if seen.State != StateRunning || len(seen.Members) != 1 || seen.Members[0].Step != StepVerifying || seen.Members[0].DetectedFormat != "chatgpt_official_json" || seen.Members[0].Route != RouteDuckDB {
 		t.Fatalf("live progress while verifying: %+v", seen)
+	}
+}
+
+// containerPipeline resolves a package marked in a container: five unregistered members, one per kind of outcome.
+func containerPipeline() *pipeline {
+	return &pipeline{
+		members: []Member{containerMember("sms"), containerMember("chat"), containerMember("photo"), containerMember("report"), containerMember("notes")},
+		detect: map[string]Detection{
+			"path:export/sms":    {DetectedFormat: "smsbackuprestore_xml", Route: RouteSBV, NativeCount: &nativeSMS},
+			"path:export/chat":   {DetectedFormat: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
+			"path:export/photo":  {DetectedFormat: "media_image", Route: RouteDeferred, Reason: "image bytes; the embedded-material Activity is not built yet"},
+			"path:export/report": {DetectedFormat: "pdf", Route: RouteNeedsParser, Reason: "document parser (Docling) is not routed here yet"},
+			"path:export/notes":  {DetectedFormat: "text", Route: RouteDuckDB, Template: "plain_text_document"},
+		},
+	}
+}
+
+// TestContainerMembersAreDetectedThenRegisteredThenExtracted runs unregistered container members end to end: each is
+// detected from its pins, registered with the kind its format implies, then extracted with the registered IDs.
+func TestContainerMembersAreDetectedThenRegisteredThenExtracted(t *testing.T) {
+	p := containerPipeline()
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.State != StateCompletedWithIssues || len(out.Members) != 5 {
+		t.Fatalf("unexpected package result %+v", out)
+	}
+	byPath := map[string]MemberProgress{}
+	for _, m := range out.Members {
+		byPath[m.Path] = m
+	}
+	for path, m := range byPath {
+		if m.OccurrenceID != "occ:"+path || m.VersionID != m.B2Version || m.B2Version == "" {
+			t.Fatalf("reader pins missing for a container member: %+v", m)
+		}
+	}
+	sms, chat, photo, report, notes := byPath["export/sms"], byPath["export/chat"], byPath["export/photo"], byPath["export/report"], byPath["export/notes"]
+	if sms.Step != StepVerified || sms.Route != RouteSBV || sms.RecordCount == nil || *sms.RecordCount != 40 {
+		t.Fatalf("SMS must reach SBV once its derived kind is human_messaging, not needs_parser: %+v", sms)
+	}
+	if chat.Step != StepVerified || chat.Route != RouteDuckDB || notes.Step != StepVerified || notes.Route != RouteDuckDB {
+		t.Fatalf("duckdb members: %+v %+v", chat, notes)
+	}
+	if photo.Step != StepDeferred || photo.Error == "" || report.Step != StepNeedsParser || report.Error == "" {
+		t.Fatalf("deferred and needs_parser members must keep their visible status: %+v %+v", photo, report)
+	}
+	want := map[string]string{"export/sms": "human_messaging", "export/chat": "ai_conversation", "export/photo": "image", "export/report": "document", "export/notes": "document"}
+	if len(p.registered) != len(want) {
+		t.Fatalf("every member, including deferred and needs_parser ones, must be registered: %v", p.registered)
+	}
+	for path, kind := range want {
+		got := p.registered[path]
+		member := byPath[path]
+		if got.SourceKind != kind || got.B2Version != member.B2Version || got.SourceRef != "b2://bucket/"+path || got.ByteLength == 0 || got.PackageID != "pkg" || got.Subject != "owner" || got.MatterID != "matter" {
+			t.Fatalf("registration of %s: %+v", path, got)
+		}
+	}
+	for _, d := range p.detected {
+		if d.OccurrenceID != "" || d.VersionID != "" || d.SourceRef == "" || d.ProviderVersionID == "" || d.ByteLength == 0 {
+			t.Fatalf("a container member must be detected through its pins, not a registered source: %+v", d)
+		}
+	}
+	order := map[string]int{}
+	for i, call := range p.calls {
+		order[call] = i
+	}
+	detect, register, extract := order[DetectActivityName+":path:export/sms"], order["register:path:export/sms"], order["sbv_extract:occ:export/sms"]
+	if _, ok := order["sbv_extract:occ:export/sms"]; !ok || !(detect < register && register < extract) {
+		t.Fatalf("expected detect, then register, then extract for the SMS member: %v", p.calls)
+	}
+	for _, call := range p.calls {
+		if call == "sbv_extract:occ:export/report" || call == "duckdb_extract:occ:export/photo" {
+			t.Fatalf("a deferred or needs_parser member reached an extractor: %v", p.calls)
+		}
+	}
+}
+
+// TestContainerMemberRegistrationFailureIsAVisibleFailureAndNothingIsExtracted records the failure on the member.
+func TestContainerMemberRegistrationFailureIsAVisibleFailureAndNothingIsExtracted(t *testing.T) {
+	p := containerPipeline()
+	p.members = p.members[:2]
+	p.failOn = map[string]string{"path:export/sms": "register"}
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range out.Members {
+		switch m.Path {
+		case "export/sms":
+			if m.Step != StepFailed || m.Error == "" || m.OccurrenceID != "" {
+				t.Fatalf("registration failure: %+v", m)
+			}
+		case "export/chat":
+			if m.Step != StepVerified {
+				t.Fatalf("a failure stopped a sibling: %+v", m)
+			}
+		}
+	}
+	for _, call := range p.calls {
+		if call == "sbv_extract:occ:export/sms" {
+			t.Fatalf("an unregistered member was extracted: %v", p.calls)
+		}
+	}
+}
+
+// TestRegisteredMembersSkipRegistration keeps the direct-unit path unchanged: no register Activity is called.
+func TestRegisteredMembersSkipRegistration(t *testing.T) {
+	p := mixedPipeline()
+	if _, err, _ := run(t, p, request()); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.registered) != 0 {
+		t.Fatalf("a registered member was registered again: %v", p.registered)
+	}
+	for _, d := range p.detected {
+		if d.OccurrenceID == "" {
+			t.Fatalf("a registered member lost its pins: %+v", d)
+		}
 	}
 }
 

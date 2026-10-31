@@ -31,6 +31,34 @@ type RouteEntry struct {
 	Note     string
 }
 
+// sourceKinds maps a detected format to the source kind a container member is registered with. The kinds are the
+// values of the Intake SourceVersion.source_kind Literal. A format that is absent (an unknown or future one) is a
+// plain document; routes_test.go requires every routeTable format to be listed in its expected mapping.
+var sourceKinds = map[string]string{
+	// Human messaging exports: SMS Backup XML, Facebook Messenger and a messages transcript.
+	"smsbackuprestore_xml":    "human_messaging",
+	"facebook_messenger_json": "human_messaging",
+	"facebook_messenger_html": "human_messaging",
+	"messages_transcript":     "human_messaging",
+	// AI conversation exports: the two official chat exports with a retained AI-chat template.
+	"chatgpt_official_json": "ai_conversation",
+	"claude_ai_export_json": "ai_conversation",
+	// Images only; there is no video or audio kind in the Literal, so those stay documents.
+	"media_image": "image",
+}
+
+// SourceKindFor derives the source kind a container member is registered with from what was detected in its bytes.
+// Inputs: a Detection. Outputs: one of ai_conversation, human_messaging, document or image. Effects: none. Choose it
+// for a member that arrives unregistered: the kind is a function of the detected format only, never of a name, and
+// every format that has no better kind is a document (csv, ndjson, html, text, video, audio, empty and every
+// needs_parser format). The detection is then re-checked with ApplySourceKind so its guards still hold.
+func SourceKindFor(d Detection) string {
+	if kind, ok := sourceKinds[d.DetectedFormat]; ok {
+		return kind
+	}
+	return "document"
+}
+
 // UnroutedTemplate names a retained DuckDB template that is deliberately not reachable from detection.
 // Inputs: none. Outputs: one exception row. Effects: none. The table test requires every retained template to
 // appear either in a RouteEntry or here, with a reason.
