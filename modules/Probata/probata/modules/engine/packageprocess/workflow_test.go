@@ -38,6 +38,8 @@ type pipeline struct {
 	// detected and registered capture what a container member sent to the detect and register Activities.
 	detected   []DetectRequest
 	registered map[string]RegisterSourceRequest
+	// enriched captures every catalog-enrichment request, in call order.
+	enriched []superindex.SynapseRequest
 }
 
 // containerMember is a member as the resolve Activity returns it for a package marked in a container: pins only,
@@ -109,6 +111,16 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		}
 		return map[string]any{"status": status, "record_count": 40, "sha256": "s", "attachment_failures": 2, "rejected_records": 1}, nil
 	}, activity.RegisterOptions{Name: SBVVerifyActivityName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SynapseRequest) (map[string]any, error) {
+		p.record("enrich", in.OccurrenceID)
+		p.mu.Lock()
+		p.enriched = append(p.enriched, in)
+		p.mu.Unlock()
+		if err := fail("enrich", in.OccurrenceID); err != nil {
+			return nil, err
+		}
+		return map[string]any{"unit_id": in.UnitID, "metadata_state": "enriched_from_retained_generation"}, nil
+	}, activity.RegisterOptions{Name: EnrichUnitMetadataActivityName})
 	receipt := func(in superindex.DuckDBContextRequest) superindex.DuckDBContextReceipt {
 		return superindex.DuckDBContextReceipt{Status: "verified", GenerationKey: in.GenerationID, RecordCount: 7, SHA256: "d", DuckDBVersion: "2.0.0"}
 	}

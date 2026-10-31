@@ -24,6 +24,11 @@ const (
 	// once its source kind is known. The kind is derived from the detected format (SourceKindFor), so registration
 	// follows detection for a member that arrives unregistered.
 	RegisterMemberSourceActivityName = "package_register_member_source_activity"
+	// EnrichUnitMetadataActivityName is the Python Activity (context_enrich_unit_metadata_activity) that publishes a
+	// verified generation to the unit catalog: it adds the member's version entry pinned to that generation, which is
+	// what the reader's selection check matches. Registration alone leaves the entry without a generation, so "Open in
+	// reader" is refused until this has run.
+	EnrichUnitMetadataActivityName = "context_enrich_unit_metadata_activity"
 	// ProgressQuery is the Temporal query that returns the live Progress.
 	ProgressQuery = "progress"
 	// MemberStepSignal is the signal a member child sends its parent whenever its step changes.
@@ -61,6 +66,9 @@ const (
 	livenessHeartbeat   = 2 * time.Minute
 	extractionCeiling   = 72 * time.Hour
 	shortActivityBudget = 5 * time.Minute
+	// enrichCeiling bounds the catalog enrichment, which scans the generation's records for date bounds. That Activity
+	// does not heartbeat, so it carries no heartbeat timeout and this finite ceiling is what detects a dead worker.
+	enrichCeiling = time.Hour
 	// memberConcurrency matches the two extraction slots of the dedicated duckdb-elt server; a third concurrent
 	// extraction would only be answered with HTTP 429 and retried.
 	memberConcurrency = 2

@@ -192,7 +192,9 @@ type sbvVerifyReceipt struct {
 // Inputs: a MemberRequest from PackageProcessWorkflow. Outputs: the final MemberUpdate. Effects: one Go Activity
 // (detect_member_format_activity), then by route either sbv_extract_context_activity (Go) plus
 // sbv_verify_context_activity (Python), or duckdb_extract_context_activity plus duckdb_verify_context_activity
-// (Python), or nothing for deferred_embedded_material and needs_parser, which are recorded as visible statuses.
+// (Python), then, for either route and only after verification passed, context_enrich_unit_metadata_activity
+// (Python) with the verified generation ID so the unit catalog lists that generation for the reader (a failure
+// there marks the member failed, never verified), or nothing for deferred_embedded_material and needs_parser, which are recorded as visible statuses.
 // Every step change is signalled to the parent so its `progress` query is live. It never fails the parent: errors
 // become a failed step with the message. Choose it only as a child of PackageProcessWorkflow.
 //
@@ -245,6 +247,13 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Mode: "LIVE"}
 	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(5, 10*time.Second, 2*time.Minute)})
+	// publish makes the verified generation readable: it enriches the unit catalog entry for this exact member and
+	// generation. A failure here fails the member, so a member is never reported verified while the reader would
+	// refuse its generation.
+	publish := func() error {
+		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: enrichCeiling, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
+		return workflow.ExecuteActivity(enrichCtx, EnrichUnitMetadataActivityName, selection).Get(ctx, nil)
+	}
 	switch detection.Route {
 	case RouteSBV:
 		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "sbv_streaming_sms:1.4.0")
@@ -267,6 +276,10 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		if verified.Status == "partial" {
 			update.Error = fmt.Sprintf("partial decode: %d attachment failure(s), %d rejected record(s) remain visible", verified.AttachmentFailures, verified.RejectedRecords)
 		}
+		if err := publish(); err != nil {
+			update.RecordCount = nil
+			return fail(err)
+		}
 		report(StepVerified)
 	case RouteDuckDB:
 		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "duckdb:"+detection.Template)
@@ -286,6 +299,10 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		}
 		count := verified.RecordCount
 		update.RecordCount = &count
+		if err := publish(); err != nil {
+			update.RecordCount = nil
+			return fail(err)
+		}
 		report(StepVerified)
 	case RouteDeferred:
 		update.Error = detection.Reason

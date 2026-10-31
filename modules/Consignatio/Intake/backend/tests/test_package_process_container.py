@@ -230,6 +230,76 @@ async def test_registering_a_member_keeps_the_package_linked_to_its_container(wo
     assert any(p["name"] == "Messenger chats" and p["package_id"] != "pkg-2" for p in after)
 
 
+async def test_the_reader_opens_a_verified_generation_only_after_catalog_enrichment(world):
+    """Registration lists the member without a generation; enrichment publishes the verified one."""
+    from fastapi import HTTPException
+
+    from casebible_index.context.models import ContextBatch, ContextRecord, Generation
+    from casebible_index.investigation import container_catalog as catalog
+    from casebible_index.investigation import unit_catalog
+
+    _, store, _ = world
+    member = (await package_process.resolve_members(REQUEST))["members"][0]
+    registered = await package_process.register_member_source(
+        {
+            **REQUEST,
+            "path": member["path"],
+            "b2_version": member["b2_version"],
+            "source_ref": member["source_ref"],
+            "byte_length": member["byte_length"],
+            "source_kind": "human_messaging",
+        }
+    )
+    # What the extractor retains for the member: the same source plus one verified generation.
+    source = await store.get_source(MATTER, registered["occurrence_id"], registered["version_id"])
+    await store.ingest_batch(
+        ContextBatch(
+            source=source,
+            generation=Generation(generation_id="gen-1", parser_id="sbv", parser_version="1"),
+            records=[
+                ContextRecord(
+                    native_id="m-0",
+                    ordinal=0,
+                    locator={"xpath": "/smses/sms[1]"},
+                    kind="sms",
+                    content="hello",
+                    occurred_at="2026-01-02T03:04:05+00:00",
+                )
+            ],
+        )
+    )
+    pinned = Selection("pkg-1", registered["occurrence_id"], registered["version_id"], "gen-1")
+    with pytest.raises(HTTPException) as refused:
+        await _authorize(store, binding_for(ACTOR), MATTER, pinned)
+    assert refused.value.status_code == 404, "registration alone does not list the generation"
+
+    receipt = await unit_catalog.enrich_unit(
+        {
+            "mode": "LIVE",
+            "subject": "owner",
+            "matter_id": MATTER,
+            "unit_id": "pkg-1",
+            "occurrence_id": registered["occurrence_id"],
+            "version_id": registered["version_id"],
+            "generation_id": "gen-1",
+        }
+    )
+    assert receipt["metadata_state"] == "enriched_from_retained_generation"
+    projection, matches = await _authorize(store, binding_for(ACTOR), MATTER, pinned)
+    assert [m["selection"]["generation_id"] for m in matches] == ["gen-1"]
+    assert matches[0]["temporal_bounds"]["start"] == "2026-01-02T03:04:05+00:00"
+    # The unversioned selection still resolves, and enrichment kept the package under its container.
+    await _authorize(
+        store,
+        binding_for(ACTOR),
+        MATTER,
+        Selection("pkg-1", registered["occurrence_id"], registered["version_id"], None),
+    )
+    assert [p["package_id"] for p in await catalog.packages_of(store, ACTOR, MATTER, "c-fb")] == [
+        "pkg-1"
+    ]
+
+
 def _unit_rid():
     """Return the unit-catalog record ID of the fixture package."""
     from surrealdb import RecordID
