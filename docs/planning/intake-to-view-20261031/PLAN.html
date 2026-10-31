@@ -39,7 +39,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 </ul>
 </div>
 
-<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
+<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Every surface's donor is listed in <code>docs/DONORS.md</code>, which root <code>AGENTS.md</code> makes mandatory reading. Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
 
 <h2>The screen</h2>
 <div class="card">
@@ -66,7 +66,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 
 <tr><td><b>3 Examine</b><br><span class="b part">PARTIAL</span></td>
 <td>A split pane: the original source on the left, the parsed rows on the right. Click a row and the original scrolls to and highlights that spot.</td>
-<td>Existing Workbench readers: <code>ai-master-reader</code> (AI exports), <code>source-message-preview</code> (raw SMS), <code>document-reader</code> (text and documents)</td>
+<td>Existing Workbench readers: <code>ai-master-reader</code> (AI exports) and <code>source-message-preview</code> (raw SMS). <b>Documents: Retab / Extend</b> for extraction, preview and source-backed markup/review (repos to identify, then PART).</td>
 <td>The reader and record inspector are real. "Open exact original" opens the file in a new tab. Rows only know their row number in the original, not their position in the file.</td>
 <td>Build the split pane. Add a character or byte position for each row during processing. SMS uses the SBV raw locator.</td></tr>
 

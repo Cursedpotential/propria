@@ -1,0 +1,43 @@
+# Donor decisions: read before any UI, donor or workflow work
+
+The owner's standing decisions on which donor application backs each Workbench surface. They were scattered across Engram, Docstore and dated handoffs and kept being lost between sessions, so they are consolidated here (owner, 2026-10-31). Newest decision wins. Change a row only on a new owner decision, and cite it.
+
+## Anti-knockoff rule (owner, 2026-10-30)
+
+1. Prefer **PART**: transplant the donor's real code with an `UPSTREAM.json` pin (repo, commit, license).
+2. If a UI must be rebuilt, the donor's own source is the spec. Build a capability checklist from that source and review it side by side against the real donor before acceptance.
+3. Never ship a reduced imitation under the donor's name. "Every time we've copied likeness or borrowed features it ended up a wish.com version of what I wanted."
+
+Modes: **WHOLE** = run the donor engine behind an adapter. **PART** = copy its modules with an upstream pin. **LIKENESS** = rebuild its behavior from its source as spec. **REFERENCE** = idea only.
+
+## Donor contract
+
+Every donor reads only through Propria APIs and runs only as Go-started Temporal Activities. It stores to SurrealDB `intake`/`analysis` (SurrealFS for files); originals stay in B2. Every donor shows a compact card plus an expanded module in the nine-card dark shell, using the shared charcoal and blue/slate tokens (no yellow, no light panels). Every item links back to its container, package, member and record. Datasets, sketches and collections map onto packages.
+
+## Surfaces
+
+| Surface | Donor | Mode | Status | Decision source |
+|---|---|---|---|---|
+| Selection: catalog → container → package → dataset | **Dremio** (`dremio/dremio-oss`, Apache-2.0, React `dac/ui`) | PART: Spaces/folder tree, virtual-dataset pages, wiki/labels behind an adapter serving Dremio REST shapes from the SurrealDB package catalog. Engine not run. | Not started. Component inventory pending. | Owner 2026-10-27 (Engram `conv_1NThjqJ8u8oYTRn1Dok2F` seq 27–28), 2026-10-30 (`conv_ijQJ3txhfp5dMcu3t5Sov` seq 5) |
+| Datasets and chunks management | **RAGFlow** (pin 94369fc, Apache-2.0) | PART of the web UI only: preview, chunk list/edit, retrieval testing, parse config. No RAGFlow server. Dataset = package or collection. | Panels in `workbench/web/src/app/datasets`, not wired to canonical chunks | Owner 2026-10-28, 2026-10-30 |
+| Chunk / vector viewing | **turbopuffer-gui** (D008) and **Weavit UI** (D007) | Features from both | Repos and licenses to pin; feature inventory pending | Owner 2026-10-30 |
+| Documents: extraction, preview, markup/review | **Retab** and **Extend** | LIKENESS until the exact repos are identified, then PART | Repo identity unresolved | Pivot 2026-10-27 (`docs/planning/propria-unified-pivot-20261027`), WB-13 2026-10-17 |
+| Messaging viewer (SMS/MMS, Messenger, AI) | **SBV fork** (`modules/Probata/probata/modules/forks/sbv`, MIT) | PART, already ported (`components/sbv/*`) | Real on PostgreSQL data; needs re-pointing to the SurrealDB normalized records | Standing |
+| Messenger archive | **FB-Messages-Archive-Explorer** | PART (messengerExport services, attachmentReferenceIndex) | Not in repo | Donor plan 2026-10-30 |
+| Timeline | **Timesketch fork** (Apache-2.0) | Option B: React vis-timeline over SurrealDB, with analyzers as Activities via a SurrealDataStore adapter. No OpenSearch. | Not started | Owner 2026-10-30 |
+| Knowledge / claims | **INITE Brain** | WHOLE behind the Claims card | Deployed; search timeouts | Donor plan 2026-10-30 |
+| Investigation | **Synapse** (PART as Activities), **Taro** (PART as an Investigate action) | — | Synapse projection deployed | Donor plan 2026-10-30 |
+| Parsing | SBV Go parsers, DuckDB 2.0 templates, Docling, Unstructured, MarkItDown, html2text, xberg, Chonkie, Semantica, LangExtract, Vestigia | WHOLE | Varies | Donor plan 2026-10-30 |
+| Chrome | shadcn, ReUI, Origin/COSS (and Glide, TanStack, resizable panels) | PART under one dark token set | — | Donor plan 2026-10-30 |
+
+## Not a donor for these surfaces
+
+- **Xplorer** (`modules/Consignatio/Intake/xplorer-copilot-buildkit`) is a separate AI-assisted file-management and sorting project, not the intake picker or the document viewer (owner, 2026-10-31).
+
+## Search
+
+There is no source-type search barrier (owner, 2026-10-31). Everything is searchable, and type is a filter and a label. See root `AGENTS.md`.
+
+## Full plan of record
+
+Docstore `document:l1mydjz1b6oqysu7pwnp` (Engram `conv_ijQJ3txhfp5dMcu3t5Sov`); `docs/planning/workbench-rebuild-20261018/DONOR-ADOPTION.csv` (127+ rows); `docs/planning/intake-to-view-20261031/PLAN.html`.
