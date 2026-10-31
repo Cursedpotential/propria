@@ -38,6 +38,7 @@ th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{b
 <li>verifies the copy (same size and the same SHA-256 when re-read);</li>
 <li>only then deletes the old copy.</li></ol></li>
 <li>If a verify fails, the move stops for that file. The old copy stays and the error is shown on that file.</li>
+<li><b>Whole only:</b> every move or delete checks the intake catalog first. A marked package or container moves whole. A file that belongs to a package can't be moved or deleted alone, and the error names the package to move instead.</li>
 <li>Marks, manifests and package membership move with the files.</li>
 <li>This reuses the existing placement copy and verify code, without its Postgres admission and plan steps. Receipts are stored in SurrealDB.</li>
 </ul>
