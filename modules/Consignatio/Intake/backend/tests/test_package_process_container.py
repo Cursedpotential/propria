@@ -7,6 +7,7 @@ and the register Activity turns one member into a context source the reader can 
 
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 
 import pytest
@@ -28,7 +29,7 @@ from casebible_index.context.store import _SCHEMA as CONTEXT_SCHEMA
 from casebible_index.investigation import container_activities as act
 from casebible_index.investigation import package_process
 from casebible_index.investigation.context_reader import Selection, _authorize
-from casebible_index.investigation.unit_catalog import identity
+from casebible_index.investigation.unit_catalog import SCOPE, identity
 
 pytestmark = pytest.mark.asyncio
 SMS = b'<?xml version="1.0"?><smses count="1"></smses>'
@@ -200,6 +201,40 @@ async def test_registering_a_member_makes_it_readable_and_is_idempotent(world):
     projection, matches = await _authorize(store, binding_for(ACTOR), MATTER, selection)
     assert matches and matches[0]["source"]["source_kind"] == "human_messaging"
     assert projection["projection"]["declaration"]["container_id"] == "c-fb"
+
+
+async def test_registering_a_member_keeps_the_package_linked_to_its_container(world):
+    """Registering a member re-projects the unit row; the container link must survive it."""
+    from casebible_index.investigation import container_catalog as catalog
+
+    _, store, _ = world
+    before = await catalog.packages_of(store, ACTOR, MATTER, "c-fb")
+    assert [p["package_id"] for p in before] == ["pkg-1"]
+    for member in (await package_process.resolve_members(REQUEST))["members"]:
+        await package_process.register_member_source(
+            {
+                **REQUEST,
+                "path": member["path"],
+                "b2_version": member["b2_version"],
+                "source_ref": member["source_ref"],
+                "byte_length": member["byte_length"],
+                "source_kind": "human_messaging",
+            }
+        )
+    # The unit row now carries registered versions, and still its top-level container_id.
+    row = (await store._query("SELECT * FROM ONLY $id;", {"id": _unit_rid()}))[0]
+    assert row["container_id"] == "c-fb" and len(json.loads(row["payload_json"])["versions"]) == 2
+    after = await catalog.packages_of(store, ACTOR, MATTER, "c-fb")
+    assert after == before, "the container still lists the package and its count is unchanged"
+    # The route refuses a second package with the same name by reading exactly this list.
+    assert any(p["name"] == "Messenger chats" and p["package_id"] != "pkg-2" for p in after)
+
+
+def _unit_rid():
+    """Return the unit-catalog record ID of the fixture package."""
+    from surrealdb import RecordID
+
+    return RecordID("context_unit_catalog", identity([SCOPE, ACTOR, MATTER, "pkg-1"]))
 
 
 async def test_a_different_kind_for_the_same_member_never_overwrites_the_source(world):

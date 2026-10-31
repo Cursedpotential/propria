@@ -112,7 +112,10 @@ async def project(request: dict, *, enrich: bool) -> dict:
     """Project one registered source reference with locked, retry-safe unit membership.
 
     Inputs: exact LIVE actor/matter/unit/source/generation. Output: revision receipt.
-    Effects: hosted reads and mutable projection only; preserves native records and pins.
+    Effects: hosted reads and mutable projection only; preserves native records and pins. The
+    row is rewritten whole, so top-level fields the projection does not compute (a package's
+    ``container_id``) are carried over from the previous row instead of being dropped. Choose it
+    through the register or enrich Activity; it never links a unit to a container itself.
     """
     if enrich:
         operation_key(request)
@@ -210,6 +213,10 @@ async def project(request: dict, *, enrich: bool) -> dict:
                         "facets": {f: sorted({v["classification"][f] for v in values}) for f in FIELDS},
                         "date_start": row["date_start"], "date_end": row["date_end"],
                         "missing_metadata": row["missing_metadata"], "payload_json": canonical(row)}
+            # UPSERT ... CONTENT replaces the whole row. Keep every top-level field this projection
+            # does not own (a package's `container_id` from STEP 1 above all): `packages_of`, the
+            # container's package count and the package-name check all select on it.
+            document = {**{k: v for k, v in (old or {}).items() if k != "id"}, **document}
             await store._query("""BEGIN TRANSACTION;
                 LET $old = (SELECT * FROM ONLY $id);
                 IF ($old.revision ?? 0) != $expected { THROW 'context_unit_catalog_conflict'; };
