@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intake selection surface: interaction spec</title>
+<style>
+:root{--bg:#0c0f12;--card:#12171c;--fg:#ecf0f4;--muted:#9aa6b5;--primary:#57b2ff;--accent:#17222e;--destr:#e06e65;--border:#262b31;--ctl:#646f7c}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;margin:0;padding:24px 32px;max-width:1200px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;color:var(--primary)}h3{font-size:14px;margin:18px 0 6px}
+p,li{color:var(--fg)}.m{color:var(--muted)}code{background:var(--accent);padding:1px 4px;border-radius:3px;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:13px}th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{background:#0f1418}
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px 16px;margin:10px 0}
+.flag{border-left:3px solid var(--destr)}.dec{border-left:3px solid var(--primary)}
+pre{background:#0f1418;border:1px solid var(--border);padding:10px;overflow:auto;font-size:12.5px}
+</style>
+</head>
+<body>
+<h1>Intake selection surface: interaction spec</h1>
+<p class="m">P0, intake-to-view plan. 2026-10-31. Authority: ADR-0101, docs/DONORS.md, P0 API contract. Desktop first; mobile is stopped (owner, 2026-10-28).</p>
+
+<div class="card dec"><b>Precedence.</b> Where the code is transplanted Dremio code (tree, breadcrumbs, contents table, wiki/labels), <b>Dremio's own source is the behaviour spec</b> (anti-knockoff rule). This document governs:
+<ul>
+<li>the Propria-native parts: selection tray, Mark dialogs, manifest/member status, process view;</li>
+<li>theming of all states;</li>
+<li>any accessibility gap in the upstream code. Fix those as recorded patches in <code>UPSTREAM.json</code>.</li>
+</ul></div>
+
+<h2>1. Purpose</h2>
+<table>
+<tr><th>Component</th><th>Job</th><th>Origin</th><th>Lives in</th></tr>
+<tr><td>A. Intake tree + breadcrumbs</td><td>Browse B2 roots/catalog by prefix; show existing marks; check nodes</td><td>Dremio PART (FinderNav, BreadCrumbs, tree)</td><td>Source Package card, expanded module, left pane</td></tr>
+<tr><td>B. Contents table</td><td>List entries of the focused prefix with size, modified, B2 version, marks</td><td>Dremio PART (DatasetList/contents)</td><td>Centre pane</td></tr>
+<tr><td>C. Selection tray</td><td>Hold the checked set; validate it against ADR-0101; offer Mark container / Mark package</td><td>Native, Dremio styling</td><td>Right pane</td></tr>
+<tr><td>D. Mark dialogs</td><td>Name and confirm a container or package; submit with idempotency key</td><td>Native</td><td>Modal</td></tr>
+<tr><td>E. Container page</td><td>Manifest status, members (ok/changed/missing), packages, wiki/labels</td><td>Dremio dataset page + wiki/labels PART</td><td>Centre pane when a container node is opened</td></tr>
+<tr><td>F. Package process view</td><td>Process button; per-member detected format, route, step, records, errors; reader links</td><td>Native</td><td>Centre pane when a package node is opened; progress mirrored in the Activity/Workflow card</td></tr>
+</table>
+<p><b>Minimal viable version:</b> A + C + D + E with manifest status + F. Wiki/labels editing can land second inside P0, but not as a placeholder: hide it until it is wired.</p>
+
+<h2>2. Selection rules (derived from ADR-0101; enforced in the tray, re-enforced by the BFF)</h2>
+<table>
+<tr><th>Action</th><th>Enabled when</th><th>Disabled reason shown (verbatim pattern)</th></tr>
+<tr><td>Mark container</td><td>Exactly one folder or archive is checked, and it is not already a container</td><td>"Select one folder or archive" · "Already marked as container &lt;label&gt;"</td></tr>
+<tr><td>Mark package</td><td>≥1 file or folder is checked, and all of it is inside one marked container</td><td>"Selection is outside any container: mark the container first" · "Selection spans 2 containers: a package never spans containers"</td></tr>
+<tr><td>Overlap</td><td>Members already in another package are allowed (packages may overlap without copying)</td><td>Not a block. Show a chip: "also in &lt;package&gt;"</td></tr>
+<tr><td>Move / rename / delete / split</td><td>Never offered, on any marked member</td><td>No such controls exist on this surface</td></tr>
+<tr><td>Format / parser choice</td><td>Never offered (orchestrator picks)</td><td>No such control exists</td></tr>
+</table>
+
+<h2>3. State matrices</h2>
+<p class="m">Tokens are the <code>.pw-shell</code> overrides in <code>workspace.css</code>. <code>--ctl #646f7c</code> is a new token; see §6.</p>
+
+<h3>A. Tree row / contents row</h3>
+<table>
+<tr><th>State</th><th>Background</th><th>Border / indicator</th><th>Text</th><th>Icon</th><th>Cursor</th><th>When</th></tr>
+<tr><td>Default</td><td>card #12171c</td><td>none</td><td>fg</td><td>folder / file / archive glyph, muted</td><td>default</td><td>rest</td></tr>
+<tr><td>Hover</td><td>muted #161c22</td><td>none</td><td>fg</td><td>glyph fg</td><td>pointer</td><td>pointer over</td></tr>
+<tr><td>Focus</td><td>unchanged</td><td>2px ring --ring, inset</td><td>fg</td><td>—</td><td>—</td><td>roving tabindex lands on row</td></tr>
+<tr><td>Checked</td><td>accent #17222e</td><td>2px left bar primary + checkbox checked</td><td>accent-fg</td><td>—</td><td>pointer</td><td>Space / checkbox click</td></tr>
+<tr><td>Partial (folder)</td><td>card</td><td>checkbox indeterminate</td><td>fg</td><td>—</td><td>pointer</td><td>some descendants checked</td></tr>
+<tr><td>Expanding / loading</td><td>card</td><td>none</td><td>fg</td><td>chevron replaced by 12px spinner</td><td>progress</td><td>lazy page fetch in flight</td></tr>
+<tr><td>Load error</td><td>card</td><td>none</td><td>destructive, inline under row: "Couldn't list &lt;prefix&gt;: &lt;reason&gt;" + Retry</td><td>alert glyph</td><td>—</td><td>tree request failed</td></tr>
+<tr><td>Marked container</td><td>card</td><td>none</td><td>fg</td><td>container badge (primary outline) + label</td><td>pointer</td><td><code>marks[].kind=container</code></td></tr>
+<tr><td>Package member</td><td>card</td><td>none</td><td>fg</td><td>package chip(s), slate outline, max 2 + "+N"</td><td>pointer</td><td><code>marks[].kind=package</code></td></tr>
+<tr><td>Not checkable</td><td>card</td><td>checkbox hidden (not greyed)</td><td>muted</td><td>—</td><td>default</td><td>root nodes only</td></tr>
+<tr><td>Empty prefix</td><td colspan="5">Contents pane: "No objects under &lt;prefix&gt;", plus the B2 root name. No illustration.</td><td>entries=[] and no cursor</td></tr>
+<tr><td>Paging</td><td colspan="5">Next cursor loads on scroll near end (Dremio's virtualised list), with a "Loading more…" row. There is no total count, because B2 has none.</td><td>next_cursor present</td></tr>
+</table>
+
+<h3>C. Selection tray</h3>
+<table>
+<tr><th>State</th><th>Treatment</th><th>Transition</th></tr>
+<tr><td>Empty</td><td>"Nothing selected. Check folders, files or archives in the tree." Both Mark buttons are hidden, not disabled.</td><td>→ Has selection on first check</td></tr>
+<tr><td>Has selection</td><td>Count by kind ("3 files, 1 folder"), list of paths (middle-truncated), remove (×) per item, "Clear". Mark buttons are visible; enablement follows §2.</td><td>Each check updates the count within 100ms, announced politely</td></tr>
+<tr><td>Invalid for action</td><td>Button disabled (opacity .5, no pointer), with the reason as visible text under the button, not a tooltip only</td><td>Re-evaluated on every selection change</td></tr>
+<tr><td>Submitting</td><td>Both buttons disabled; spinner on the pressed one. Selection is frozen.</td><td>→ Workflow running after the POST returns <code>workflow_id</code></td></tr>
+<tr><td>Submit error</td><td>Inline <code>role=alert</code>: the server message plus Retry. Retry reuses the same <code>request_key</code>.</td><td>→ Submitting</td></tr>
+<tr><td>Done</td><td>Selection clears. The tray shows "Marked &lt;name&gt;" with "Open" for 5s, then returns to Empty. Tree rows pick up the new mark from refetch.</td><td>→ Empty</td></tr>
+</table>
+
+<h3>D. Mark dialogs</h3>
+<table>
+<tr><th>Field</th><th>Container</th><th>Package</th></tr>
+<tr><td>Name</td><td>Label. Defaults to the folder or archive base name. Optional.</td><td>Required, 1–120 chars, unique within the container (server-checked; error inline)</td></tr>
+<tr><td>Shown read-only</td><td>Root, path, entry kind. For an archive with an extracted sibling: both, marked as one container (§7 Q2).</td><td>Container, member count, overlap chips</td></tr>
+<tr><td>Not asked</td><td colspan="2">Format, parser, party, device holder, timezone. These are resolved downstream (ADR-0101 §8–10).</td></tr>
+<tr><td>Keys</td><td colspan="2">Enter submits when valid. Esc cancels; focus returns to the pressed button. Focus is trapped while open, and the first focus lands on Name.</td></tr>
+<tr><td>Idempotency</td><td colspan="2"><code>request_key</code> (UUID) is minted when the dialog opens and is reused by every retry and double-click, sent as the <code>Idempotency-Key</code> header.</td></tr>
+</table>
+
+<h3>E. Manifest status badge</h3>
+<table>
+<tr><th>Status</th><th>Text (always present)</th><th>Colour</th><th>Recovery</th></tr>
+<tr><td>pending</td><td>"Writing manifest…"</td><td>muted + spinner</td><td>none, polling</td></tr>
+<tr><td>written</td><td>"Manifest rev &lt;n&gt;", path copyable</td><td>primary outline</td><td>—</td></tr>
+<tr><td>credential_missing</td><td>"Mark saved in catalog. Manifest not written: B2 write credential missing."</td><td>destructive outline (not fill)</td><td>"Retry write" (enabled always; server decides)</td></tr>
+<tr><td>failed</td><td>"Manifest write failed: &lt;reason&gt;"</td><td>destructive</td><td>"Retry write"</td></tr>
+<tr><td>mismatches &gt; 0</td><td>"&lt;n&gt; archive mismatches" expander → table (entry path, archive size/CRC, extracted size/version, kind)</td><td>destructive text</td><td>none on this surface; shown, never auto-fixed</td></tr>
+</table>
+
+<h3>E. Member status cell</h3>
+<table>
+<tr><th>Status</th><th>Icon</th><th>Text</th><th>Colour</th></tr>
+<tr><td>ok</td><td>check</td><td>"ok"</td><td>muted slate</td></tr>
+<tr><td>changed</td><td>delta (Δ)</td><td>"changed since mark" + new B2 version on hover/focus</td><td>primary</td></tr>
+<tr><td>missing</td><td>slashed circle</td><td>"missing from B2"</td><td>destructive</td></tr>
+</table>
+<p class="m">There is no green and no amber, so the cell stays in the charcoal and blue/slate set. Status is never shown by colour alone.</p>
+
+<h3>F. Package process view</h3>
+<table>
+<tr><th>Run state</th><th>Process button</th><th>Header</th><th>Members table</th></tr>
+<tr><td>Never processed</td><td>"Process" primary, enabled</td><td>"Not processed"</td><td>Members with format "—", route "—"</td></tr>
+<tr><td>Submitting</td><td>disabled + spinner</td><td>—</td><td>unchanged</td></tr>
+<tr><td>Running</td><td>disabled, label "Processing…"</td><td>Elapsed time, "k / n members", Temporal status</td><td>Rows update in place. The step column shows the current Activity, and the row being worked gets a 2px left primary bar.</td></tr>
+<tr><td>Completed</td><td>"Process again", secondary</td><td>"Completed · &lt;records&gt; records · &lt;time&gt;"</td><td>Record count per member. Verified rows get "Open in reader" (<code>verifiedSourceReaderParams</code>).</td></tr>
+<tr><td>Completed with errors</td><td>"Process again"</td><td>"Completed · &lt;e&gt; members failed"</td><td>Failed rows sort first. Error text is inline, wrapped rather than truncated, and copyable.</td></tr>
+<tr><td>Failed / terminated</td><td>"Process again"</td><td><code>role=alert</code> with the workflow error and workflow id (copyable)</td><td>Last known per-member state</td></tr>
+</table>
+<table>
+<tr><th>Route chip</th><th>Text</th><th>Note</th></tr>
+<tr><td><code>sbv</code></td><td>"SBV stream"</td><td>slate outline</td></tr>
+<tr><td><code>duckdb</code></td><td>"DuckDB · &lt;template&gt;"</td><td>slate outline</td></tr>
+<tr><td><code>deferred_embedded_material</code></td><td>"Embedded material: separate Activity"</td><td>muted</td></tr>
+<tr><td><code>needs_parser</code></td><td>"No route for &lt;detected_format&gt;"</td><td>destructive text. The owner is <b>not</b> offered a picker. It is recorded as context metadata, and the source stays in context.</td></tr>
+</table>
+
+<h2>4. Transitions</h2>
+<pre>
+Tree row:   Default ⇄ Hover ; Default → Focus (keyboard) ; Focus/Hover → Checked (Space/click) ⇄ Default
+            Folder: Collapsed → Expanding (fetch) → Expanded | Load error → (Retry) → Expanding
+Tray:       Empty → Has selection → [Mark] → Dialog → Submitting → Workflow running → Done → Empty
+                                                    ↘ Submit error → (Retry, same key) → Submitting
+Container:  Workflow running → manifest pending → written | credential_missing | failed → (Retry write) → pending
+Package:    Never processed → Submitting → Running → Completed | Completed with errors | Failed → (Process again) → Submitting
+</pre>
+<table>
+<tr><th>Change</th><th>Duration / easing</th></tr>
+<tr><td>Hover and focus background</td><td>120ms ease-out</td></tr>
+<tr><td>Check toggle and tray count</td><td>100ms, no motion on the count</td></tr>
+<tr><td>Expand/collapse children</td><td>Dremio default. If Dremio has none, 0ms (instant), because a virtualised list jitters under height animation.</td></tr>
+<tr><td>Dialog open/close</td><td>150ms fade + 4px rise</td></tr>
+<tr><td>Process row update</td><td>No animation, with one exception: a background flash (accent, 400ms) when a row reaches a terminal state</td></tr>
+<tr><td><code>prefers-reduced-motion</code></td><td>All of the above become 0ms</td></tr>
+</table>
+<p><b>Polling:</b>
+<ul>
+<li>Workflow and process status are polled every 1s for the first 10s, then every 3s, stopping on a terminal state.</li>
+<li>Polling pauses while the tab is hidden.</li>
+<li>Temporal is the source of truth. On reload, the view resumes from the stored <code>workflow_id</code>; nothing is re-posted.</li>
+</ul></p>
+
+<h2>5. Accessibility</h2>
+<table>
+<tr><th>Element</th><th>Role / ARIA</th><th>Keys</th></tr>
+<tr><td>Tree</td><td><code>role=tree</code> + <code>aria-multiselectable=true</code>. Each row is a <code>treeitem</code> with <code>aria-level</code>, <code>aria-setsize</code>/<code>posinset</code> (set from the loaded page), <code>aria-expanded</code>, <code>aria-checked</code> (true/false/mixed) and <code>aria-busy</code> while loading. Label: the name plus its marks ("Messenger, container").</td><td>WAI-ARIA APG tree pattern:
+<ul><li>↑/↓ move between rows; → expands, or moves to the first child; ← collapses, or moves to the parent;</li>
+<li>Home/End go to the first/last row; type-ahead jumps by name;</li>
+<li>Space toggles the check, and Shift+Space checks the range;</li>
+<li>Enter opens the node in the contents pane.</li></ul>
+Roving tabindex, with a single Tab stop.</td></tr>
+<tr><td>Breadcrumbs</td><td><code>nav aria-label="Path"</code>, with <code>aria-current="page"</code> on the last crumb</td><td>Tab through the links</td></tr>
+<tr><td>Contents table</td><td>Native table with <code>th scope</code>; row checkbox labelled by the name</td><td>Tab to the table; checkbox Space</td></tr>
+<tr><td>Tray</td><td><code>region aria-label="Selection"</code>. The count is in <code>aria-live=polite</code>. A disabled reason is tied to its button via <code>aria-describedby</code>.</td><td>Esc inside the tray: Clear, after confirming once when there are more than 10 items</td></tr>
+<tr><td>Dialogs</td><td><code>role=dialog aria-modal=true aria-labelledby</code></td><td>Focus trap, Esc, Enter, focus return</td></tr>
+<tr><td>Workflow / process status</td><td>Step changes go to <code>aria-live=polite</code>, throttled to one announcement per 3s. Failures and credential_missing use <code>role=alert</code>.</td><td>—</td></tr>
+<tr><td>Search</td><td><code>role=search</code>, input labelled "Search intake catalog"</td><td><code>/</code> focuses the search when focus is not in a text field (proposal; drop it if Dremio binds <code>/</code> differently)</td></tr>
+</table>
+
+<h2>6. Contrast audit of current tokens (WCAG 2.1)</h2>
+<table>
+<tr><th>Pair</th><th>Ratio</th><th>Need</th><th>Result</th></tr>
+<tr><td>fg #ecf0f4 / card #12171c</td><td>15.74</td><td>4.5</td><td>pass</td></tr>
+<tr><td>muted #9aa6b5 / card</td><td>7.29</td><td>4.5</td><td>pass</td></tr>
+<tr><td>primary #57b2ff / card</td><td>7.91</td><td>4.5</td><td>pass</td></tr>
+<tr><td>primary-fg #081521 / primary</td><td>8.09</td><td>4.5</td><td>pass</td></tr>
+<tr><td>destructive #e06e65 / card</td><td>5.65</td><td>4.5</td><td>pass</td></tr>
+<tr><td>accent-fg #cfe6ff / accent #17222e (checked row)</td><td>12.58</td><td>4.5</td><td>pass</td></tr>
+<tr><td>ring #57b2ff / card</td><td>7.91</td><td>3.0</td><td>pass</td></tr>
+<tr><td><b>--input #323a43 / card</b> (checkbox and input edges)</td><td><b>1.56</b></td><td>3.0 (1.4.11)</td><td><b>fail</b>: add <code>--ctl:#646f7c</code> (3.52 on card, 3.15 on accent) for checkbox, input and select borders</td></tr>
+<tr><td>--border #262b31 / card</td><td>1.26</td><td>decorative</td><td>OK for dividers only; never the only edge of a control</td></tr>
+<tr><td>checked row bg accent / card</td><td>1.12</td><td>—</td><td>Not perceivable alone, so the left bar and the checkbox carry the state (already specified)</td></tr>
+</table>
+
+<h2>7. Responsive behaviour (desktop first)</h2>
+<table>
+<tr><th>Width</th><th>Layout</th></tr>
+<tr><td>≥1280px</td><td>Three panes in the expanded Source Package module: tree (280px, resizable) | contents / container / package | tray (300px). Hover affordances on.</td></tr>
+<tr><td>1024–1279px</td><td>Tree | centre. The tray becomes a bottom drawer inside the module, auto-opening on the first check and collapsible to a count bar.</td></tr>
+<tr><td>&lt;1024px</td><td>Out of scope (mobile stopped). It must still not break: single column, tree as a collapsible section, and no action reachable only by hover.</td></tr>
+<tr><td>Compact card (nine-card grid)</td><td>Counts only: containers, packages and the last run state, plus "Open" to expand. No tree in the compact card.</td></tr>
+</table>
+<p class="m">Row height is 32px (Dremio-dense, mouse desktop). That is above the WCAG 2.2 2.5.8 target-size minimum of 24px. The 44px touch target is not required while mobile is stopped.</p>
+
+<h2>8. Content constraints</h2>
+<ul>
+<li><b>Paths:</b>
+<ul><li>Middle-truncated, keeping the root and the last two segments.</li>
+<li>The full path is in <code>title</code> and has a copy button.</li>
+<li>Paths are never wrapped in tree rows; they wrap in tables.</li></ul></li>
+<li><b>Names:</b> container label ≤120 chars; package name 1–120. Never write "me", "them", "other" or "receiver" anywhere on this surface (ADR-0101 §8).</li>
+<li><b>Sizes:</b> IEC units, one decimal (<code>4.2 GiB</code>), with exact bytes on hover. Counts get thousands separators.</li>
+<li><b>Times:</b>
+<ul><li>B2 modified/upload time is shown in local time, with ISO 8601 UTC on hover.</li>
+<li>Labelled "uploaded" when it is the B2 time, never "created".</li>
+<li>Message and device timezones are not this surface's concern.</li></ul></li>
+<li><b>Identifiers:</b> B2 version, workflow id and package id are shown as the first 8 chars, with copy-full.</li>
+<li><b>Errors:</b> state what failed and on what (the path or id), then the server reason verbatim. No generic "Something went wrong".</li>
+<li><b>Language:</b> English only. Strings live in one module for later i18n; nothing is concatenated across grammar.</li>
+</ul>
+
+<h2>9. Component API (native parts)</h2>
+<pre>
+IntakeSelectionTray  { selection: IntakeEntry[]; containers: ContainerIndex;    // for §2 validation
+                       onRemove(path); onClear(); onMarked(result) }
+MarkContainerDialog  { root; entry: IntakeEntry; sibling?: IntakeEntry;         // archive + extracted pair
+                       open; onClose(); onSubmitted({container_id, workflow_id}) }
+MarkPackageDialog    { container: ContainerSummary; members: IntakeEntry[];
+                       open; onClose(); onSubmitted({package_id, workflow_id}) }
+ManifestStatusBadge  { manifest: {status, path?, revision?, mismatches[]}; onRetryWrite() }
+MemberStatusCell     { status: 'ok'|'changed'|'missing'; b2Version; currentVersion? }
+PackageProcessPanel  { packageId; workflowId?;                                  // resumes when present
+                       onOpenReader(params) }
+RouteChip            { route: 'sbv'|'duckdb'|'deferred_embedded_material'|'needs_parser'; template?; detectedFormat? }
+</pre>
+<p class="m">Every component carries a doc comment: a one-sentence first line, then inputs, outputs, side effects, and when to choose it (owner rule, 2026-10-02).</p>
+
+<h2>10. Defaults applied (change only if you say so)</h2>
+<div class="card flag"><b>Q1. Nested containers.</b> Marking a folder inside an existing container as a second container is <b>refused</b> ("Inside container &lt;label&gt;"). ADR-0101 defines a container as one export as it arrived, and nesting would let a package's members belong to two containers.</div>
+<div class="card flag"><b>Q2. Archive + extracted pair.</b> When <code>&lt;name&gt;.zip</code> and <code>&lt;name&gt;/</code> both exist, marking either one marks the pair as <b>one</b> container. Work runs on the extracted copy and the archive is locked, per ADR-0101 §4–5 naming.</div>
+
+<h2>Quality checks</h2>
+<ul>
+<li>All states are defined: default, hover, focus, active, loading, success, error, disabled, empty.</li>
+<li>Keyboard: APG tree, dialogs and tray.</li>
+<li>ARIA: labels on every non-text element; live regions are throttled.</li>
+<li>Recovery: every error state has a retry that reuses its idempotency key.</li>
+<li>Theme: no yellow, no green, no light panels; the one contrast fail is fixed (<code>--ctl</code>).</li>
+<li>No format picker, and no move, delete or split control.</li>
+</ul>
+</body>
+</html>
