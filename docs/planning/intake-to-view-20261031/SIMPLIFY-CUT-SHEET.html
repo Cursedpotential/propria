@@ -184,6 +184,13 @@ Every item links back to its source message and locator.</li>
 <li>Every SurrealDB record keeps its unit, source version and generation IDs. No catalog or receipt tables in SurrealDB.</li>
 </ol>
 
+<h2>Crash safety (owner, 2026-10-31)</h2>
+<ul>
+<li><b>Now:</b> each SurrealDB record ID is derived from unit, source version, generation and record position, so a retry rewrites the same IDs and never duplicates. The workflow's final Activity writes the one PostgreSQL receipt.</li>
+<li><b>Queued:</b> on permanent failure, record <code>failed</code> in PostgreSQL and show the partial generation as incomplete.</li>
+<li><b>Queued live crash test, before any correction you mean to keep:</b> kill the worker mid-write on a real package, then confirm the counts match, there are no duplicates, and there is exactly one finished receipt.</li>
+</ul>
+
 <h2>Queued: Superindex migration and hybrid search (owner, 2026-10-31)</h2>
 <ul>
 <li><b>Superindex data is kept.</b> The existing Weaviate collections move to SurrealDB or the Milvus memsearch store, whichever is easier, before any Weaviate code or data is removed.</li>
