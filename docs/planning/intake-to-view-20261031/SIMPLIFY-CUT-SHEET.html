@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simplify: merge plan and gate cut sheet</title>
+<style>
+:root{--bg:#0c0f12;--card:#12171c;--fg:#ecf0f4;--muted:#9aa6b5;--primary:#57b2ff;--accent:#17222e;--destr:#e06e65;--border:#262b31}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;margin:0;padding:24px 32px;max-width:1280px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;color:var(--primary)}h3{font-size:14px;margin:16px 0 6px}
+.m{color:var(--muted)}code{background:var(--accent);padding:1px 4px;border-radius:3px;font-size:12px}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:12.5px}th,td{border:1px solid var(--border);padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{background:#0f1418}
+.cut{color:var(--destr);font-weight:700}.keep{color:var(--primary);font-weight:700}.ask{color:#cfe6ff;font-weight:700}
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin:8px 0}
+</style>
+</head>
+<body>
+<h1>Simplify: merge plan and gate cut sheet</h1>
+<p class="m">2026-10-31. Built from four read-only scans of the intake → process → read path: Intake backend, Go engine, Workbench API, web. Every row has a <span class="cut">CUT</span>, <span class="keep">KEEP</span> or <span class="ask">YOU</span> default. Mark any row you disagree with, then say go. Nothing has been changed yet.</p>
+
+<h2>1. Decisions already made (owner, today)</h2>
+<table>
+<tr><th>Decision</th><th>Effect</th></tr>
+<tr><td>Merge Intake into the Workbench API: one app, one URL</td><td>Recorded in AGENTS.md (71cd1de2). The plan is §2.</td></tr>
+<tr><td>Remove the internal service token</td><td>Every bearer check and every send goes, between the Workbench, Intake, the Go starter and the worker. The private tailnet is the boundary.</td></tr>
+<tr><td>Agno is dead; keep the features</td><td>Copilot, classification, sentiment, repairs and tools call models through the <b>LiteLLM proxy on the server</b>, which speaks the OpenAI-compatible API. The web chat keeps the <b>Vercel AI SDK</b> (already in <code>copilot-chat.tsx</code>), pointed at the same LiteLLM proxy. One model route.</td></tr>
+<tr><td>DuckDB 2.0 everywhere</td><td>One <code>duckdb==2.0.0</code> pin across the Workbench/Intake and Probata core. The extraction server is already on 2.0.0. The exact version-string checks relax to "major 2" (row G7).</td></tr>
+</table>
+
+<h2>2. Merge plan</h2>
+<ol>
+<li><b>One image.</b> The Workbench builds from the repo root and installs the Intake package. The Coolify base directory changes to match.</li>
+<li><b>One app.</b> The Workbench API serves Intake's routes in-process at <code>/api/intake/...</code> and <code>/api/context/...</code>.
+  <ul>
+  <li>Delete the relay files: <code>intake_containers.py</code>, <code>intake_packages.py</code>, <code>intake_connection.py</code>, and the relay parts of <code>unit_catalog.py</code> and <code>context_reader.py</code>.</li>
+  <li>The identity comes from the signed-in Workbench user. The subject and matter header plumbing goes.</li>
+  </ul></li>
+<li><b>One config.</b> Intake's settings move onto the Workbench app: SurrealDB, B2 object stores, the catalog DSN and Temporal.</li>
+<li><b>Python worker.</b> The Python Activities keep running as a worker process, started from the same image with a different command.</li>
+<li><b>Re-point callers.</b> The Go worker calls the Workbench URL, with no token. Every <code>:8765</code> user moves there too: <code>PROPRIA_WORKSPACE_URL</code>, discovery and search.</li>
+<li><b>Retire superindex.</b> The superindex API app on 8765 is stopped after the merged app passes the live run.</li>
+</ol>
+
+<h2>3. What can stop the whole worker or starter (cut first)</h2>
+<table>
+<tr><th>#</th><th>Where</th><th>What it does</th><th>Default</th></tr>
+<tr><td>G1</td><td><code>worker.go:905-911</code></td><td>A missing <code>ANALYSIS_GRAPH_ROOT</code> or <code>ANALYSIS_SURREAL_*</code> kills the worker. This was today's crash.</td><td class="cut">CUT: log and skip the lane</td></tr>
+<tr><td>G2</td><td><code>worker.go:576</code>, <code>sourceplacementconfig/config.go:72-76</code></td><td>The source-placement probe kills the worker and the starter. This was today's other crash. Placement isn't on the package path.</td><td class="cut">CUT: log and skip</td></tr>
+<tr><td>G3</td><td><code>postgres/proffer_schema_probe.go</code></td><td>Probes 42 tables and 16 columns, plus roles, grants and a receipt row with fixed SHAs, and kills the worker and starter on any mismatch.</td><td class="cut">CUT to a warning</td></tr>
+<tr><td>G4</td><td><code>config.go:249-251</code>, <code>context_search.go</code>, <code>context_human.go:26</code></td><td>The worker won't boot without the Weaviate URL, three collections, the embed key and a pinned collection name. Weaviate is retired.</td><td class="cut">CUT</td></tr>
+<tr><td>G5</td><td><code>config.go:160-224</code></td><td>Requires <code>N8N_*</code> and <code>TOOL_GATEWAY_SERVICE_TOKEN_FILE</code> at boot. n8n is "not a prerequisite" (A:141).</td><td class="cut">CUT as boot requirements</td></tr>
+<tr><td>G6</td><td><code>worker.go:729-746</code></td><td>Every object-store credential file must load at boot, or the worker dies.</td><td class="cut">CUT: open lazily</td></tr>
+<tr><td>G7</td><td><code>config.go:299-338</code></td><td>Refuses any symlinked parent (e.g. <code>/data</code>).</td><td class="cut">CUT the symlink check; keep non-nesting</td></tr>
+<tr><td>G8</td><td><code>worker.go:312,384,396</code>, <code>operating_guard.go:69</code></td><td>Startup <code>panic</code>s on registration shape.</td><td class="cut">CUT</td></tr>
+<tr><td>G9</td><td>Intake <code>api.py:125-127,566</code></td><td>Old lake settings are validated at import, so one bad value stops all <code>/context/*</code> routes.</td><td class="cut">CUT</td></tr>
+</table>
+
+<h2>4. Locks, hash gates and caps that block real use</h2>
+<table>
+<tr><th>#</th><th>Where</th><th>What it does</th><th>Default</th></tr>
+<tr><td>L1</td><td><code>projections/surrealfs_service.py:30-64</code> and every caller</td><td>A database-wide file lock. Unset, every mark, register and SBV write fails. Set, everything is serialized, with a 30 s timeout. Row checks already protect each write.</td><td class="cut">CUT</td></tr>
+<tr><td>L2</td><td><code>container_catalog.ensure_schema</code> + <code>unit_catalog.schema</code> + <code>sbv_context.py:198,294</code></td><td>Table definitions run on every request, including reads.</td><td class="cut">CUT: run once at startup</td></tr>
+<tr><td>H1</td><td><code>duckdb_context.py:360-366</code>, <code>workflow.go:297</code>, <code>dedicatedelt/client.go:157</code>, <code>process_unit.go:181</code></td><td>The version must equal exactly <code>"2.0.0"</code>, plus whole-receipt equality. A 2.0.1 server would fail every member.</td><td class="cut">CUT to major 2, count and SHA only</td></tr>
+<tr><td>H2</td><td><code>duckdb_context.py:397-433</code>, <code>sbv_context.py:227-326</code></td><td>"Independent readback" verify steps re-read everything and fail the member on any difference. A:130/136 say no hashing gate.</td><td class="ask">YOU: default record the result as a status, don't fail</td></tr>
+<tr><td>H3</td><td><code>sbv_context.py:79-103</code></td><td>One odd SMS record refuses its whole 500-record batch (409).</td><td class="cut">CUT: keep the record, flag it</td></tr>
+<tr><td>H4</td><td><code>sbv_context.go:222-224,237-239</code></td><td>One record over 4 MiB fails the whole member; an empty backup fails.</td><td class="cut">CUT</td></tr>
+<tr><td>S1</td><td><code>ctx/imports.py:250</code></td><td>16 MiB import cap that reads the whole file into memory (ADR:110).</td><td class="cut">CUT</td></tr>
+<tr><td>S2</td><td><code>synapse.py:19-20</code></td><td>Graph projection fails over 500 records or 2 MiB. Every real package is bigger.</td><td class="cut">CUT</td></tr>
+<tr><td>S3</td><td><code>context_reader.py:38</code></td><td>The reader returns 413 on any page over 8 MiB, even at one record.</td><td class="cut">CUT</td></tr>
+<tr><td>S4</td><td><code>zip_member_enumerator.go:26-31</code>, <code>context_first.go:150-157</code>, <code>upload_ingress.go:46-53</code>, <code>attachments.py:32,53</code>, <code>unit_models.py:426</code></td><td>Caps: 2 GiB / 10,000-member archive, 32 MiB / 1024 records, the upload cap, 16 GiB artifacts, 2000 members.</td><td class="cut">CUT all (ADR:110)</td></tr>
+<tr><td>S5</td><td><code>container_tree.py:155</code>, <code>container_api.py:674</code></td><td>Search silently stops at 100 hits; the guard silently checks only 1000 paths.</td><td class="cut">CUT: page through</td></tr>
+<tr><td>T1</td><td><code>process_unit.go:162</code>, <code>duckdb_context.go:37</code></td><td>5 min / 12 min timeouts on the old process route the screen still uses.</td><td class="cut">CUT (the route goes too)</td></tr>
+<tr><td>T2</td><td><code>config.go:144</code>, <code>temporal_worker.py:316</code></td><td>4 Activity slots per worker, one queue shared with hour-long extractions.</td><td class="cut">CUT: raise, separate queue for extraction</td></tr>
+<tr><td>T3</td><td><code>duckdb_context.py:194-198</code>, <code>workflow.go:249</code></td><td>"No free slot" (429) gets only 5 retries, so two packages at once fail members.</td><td class="cut">CUT: retry 429 without a limit</td></tr>
+<tr><td>T4</td><td><code>types.go:66</code></td><td>2-minute heartbeat with no heartbeat during slow flushes or uploads.</td><td class="cut">CUT to 10 min</td></tr>
+</table>
+
+<h2>5. Duplicated checks (keep one)</h2>
+<table>
+<tr><th>Rule</th><th>Copies found</th><th>Default</th></tr>
+<tr><td>Dev blocks changes (A:157)</td><td>About 15: <code>main.py</code>, three BFF relays, Intake containers/packages/unit catalog/attachments/synapse/placement, five Python Activities, Go workflows, the starter, web clients. They parse the mode inconsistently, so <code>mode=REAL</code> passes two and dies at the third.</td><td class="keep">KEEP one: a single check on mutating routes in the merged app, plus the Go workflow check. CUT the rest.</td></tr>
+<tr><td>Dev blocks reads</td><td>BFF <code>connection()</code>, Intake container/unit reads, web reader, datasets, chunk reader, source picker</td><td class="cut">CUT: your rule covers changes only</td></tr>
+<tr><td>Subject and matter header checks</td><td>5 implementations in Intake + the BFF + web reader echo checks</td><td class="cut">CUT: one identity from the signed-in user after the merge</td></tr>
+<tr><td>Court-case id required</td><td>BFF only; nothing downstream reads it</td><td class="cut">CUT</td></tr>
+<tr><td>Request key and Idempotency-Key equality</td><td>BFF body + BFF header + Intake header==body; limits of 512 vs 256</td><td class="cut">CUT to the body key, which also names the workflow</td></tr>
+<tr><td>Body-size caps</td><td>BFF 2 MiB / 4 KiB / 512 KiB, Intake 1.5 MiB / 512 KiB, a 4 MiB response cap</td><td class="keep">KEEP one: the Temporal payload limit. CUT the rest.</td></tr>
+<tr><td>Container overlap, "nothing exists" and member checks</td><td>Route and Activity, with the B2 listing run twice</td><td class="cut">CUT the route copies</td></tr>
+<tr><td>Selection rules in the browser</td><td>Web copies of the server rules. They disable Mark package when the container list is still loading.</td><td class="cut">CUT: the server decides</td></tr>
+<tr><td>Source-kind list</td><td>3 copies (Python ×2, Go)</td><td class="cut">CUT to the Go table</td></tr>
+<tr><td>Bucket and prefix scope</td><td><code>SOURCE_ROOTS_JSON</code> vs <code>INTAKE_SOURCE_BUCKETS</code> + <code>INTAKE_CATALOG_PATH_PREFIX</code></td><td class="cut">CUT to <code>SOURCE_ROOTS_JSON</code></td></tr>
+<tr><td>Allowlists of query parameters</td><td>BFF tree/search/units/reader</td><td class="cut">CUT (they go with the relay)</td></tr>
+</table>
+
+<h2>6. Reader and screen gates</h2>
+<table>
+<tr><th>#</th><th>Where</th><th>What it does</th><th>Default</th></tr>
+<tr><td>R1</td><td>Intake <code>context_reader.py:128-142</code></td><td>Saved data is keyed to the sign-in door (Authentik uid vs <code>tailscale:&lt;login&gt;</code>), so the reader 404s after a door change.</td><td class="cut">CUT the actor pin: one owner, keep case + matter</td></tr>
+<tr><td>R2</td><td><code>context_reader.py:133-142, 207-222, 277-286</code></td><td>Re-checks equalities that are true by construction.</td><td class="cut">CUT</td></tr>
+<tr><td>R3</td><td><code>intake-client.ts:218</code></td><td>Reader link only after "verified".</td><td class="cut">CUT: link as soon as ids exist</td></tr>
+<tr><td>R4</td><td><code>context-reader-client.ts:31,35,64,67</code></td><td>One bad record or an echo mismatch blanks the whole page.</td><td class="cut">CUT: render with a per-record warning</td></tr>
+<tr><td>R5</td><td><code>fixed-case-context.tsx:111,61-80</code>, <code>matter-mode-selector.tsx:24</code></td><td>A bad <code>?mode=</code> blacks out the app; the mode toggle is disabled while the case loads.</td><td class="cut">CUT</td></tr>
+<tr><td>R6</td><td>Unhandled errors in the BFF</td><td>A missing setting shows as a bare 500.</td><td class="cut">FIX: real status and message (goes away with the merge)</td></tr>
+<tr><td>R7</td><td><code>unit-workspace/page.tsx</code></td><td>Review and Export are permanently disabled; 6 of 9 cards show placeholder text.</td><td class="ask">YOU: default hide until wired (ADR says no placeholders)</td></tr>
+<tr><td>R8</td><td>Old intake screen (<code>unified-intake.tsx</code>, parser picker, approval phases, hash wait, accept-list)</td><td>Approval, hashing and an owner parser pick, all against A:130 and ADR:105.</td><td class="cut">CUT: delete the old screen</td></tr>
+<tr><td>R9</td><td><code>auth.py:440-444</code></td><td>One trailing comma in <code>TRUSTED_AUTH_PROXY_CIDRS</code> locks everyone out.</td><td class="cut">FIX: tolerate blanks</td></tr>
+</table>
+
+<h2>7. Dead code to delete</h2>
+<ul>
+<li><code>ProcessUnitWorkflow</code>, Intake <code>unit_process.py</code>, and the BFF/web old process route. They're superseded by the package process.</li>
+<li><code>activities/ai_source_unit_placement.go</code> and <code>ai_source_unit_store.go</code>: registered nowhere, with a hard-coded bucket and caps.</li>
+<li>Web <code>unit-declaration.ts</code>, <code>registerUnit</code>/<code>readUnit</code>, the old vault-unit path.</li>
+<li>Agno and its adapters (<code>model_providers.py</code>, <code>nim_kimi.py</code>, <code>model_errors.py</code>), replaced by the LiteLLM route.</li>
+<li>Registration-count tests that break on any added workflow or Activity (<code>worker_test.go:77,90,114,117</code>). The uniqueness check stays.</li>
+</ul>
+
+<h2>8. Keep (your rules or real safety)</h2>
+<table>
+<tr><th>Keep</th><th>Why</th></tr>
+<tr><td>Dev blocks changes: one check</td><td>Your rule, A:157</td></tr>
+<tr><td>B2 version / ETag pins on every read</td><td>Your rule, A:168, ADR:24. This is what proves a record came from that exact file.</td></tr>
+<tr><td>Never split, nest, move or delete marked members; manifest writer only writes <code>*.propria.json</code></td><td>ADR:27, ADR:46</td></tr>
+<tr><td>Row revision checks (CAS)</td><td>Stop two writes clobbering each other. These replace the file lock.</td></tr>
+<tr><td>Path safety (no <code>..</code>, no leading <code>/</code>)</td><td>Stops path escape</td></tr>
+<tr><td>2 extractions at a time per package</td><td>Matches the DuckDB server's 2 slots</td></tr>
+<tr><td>Workbench sign-in (tailnet / Authentik)</td><td>Your auth contract, A:155. Only the internal token goes.</td></tr>
+<tr><td>Routing guards that send unknown formats to "needs parser"</td><td>Visible status, never a picker (ADR:105)</td></tr>
+</table>
+
+<h2>9. One question in the table</h2>
+<div class="card">Two rows default to <span class="ask">YOU</span>:
+<ul>
+<li><b>H2:</b> verify steps record a status instead of failing.</li>
+<li><b>R7:</b> hide the placeholder cards.</li>
+</ul>
+Say "go" to take every default as written, or name the rows to change.</div>
+
+<h2>Order of work after go</h2>
+<ol>
+<li>Worker and starter boot cuts (§3), so the services stay up.</li>
+<li>Token removal, the lock, schema-once, and caps and hash gates (§4).</li>
+<li>Merge Intake into the Workbench (§2), which deletes the relay and its duplicates (§5).</li>
+<li>Reader and screen cuts (§6), dead code (§7), Agno → LiteLLM, DuckDB 2.0 pins.</li>
+<li>All suites, push, deploy, then one live run: mark, process, read, purge.</li>
+</ol>
+</body>
+</html>

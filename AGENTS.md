@@ -206,6 +206,7 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 ### Product ownership
 
+- **Model calls (owner, 2026-10-31):** Agno is retired. The Workbench's model features (copilot, classification, sentiment, repairs, tools) call models through the LiteLLM proxy on the server (OpenAI-compatible); the web chat uses the Vercel AI SDK against the same proxy. DuckDB is 2.0 everywhere.
 - **Intake merges into the Workbench (owner, 2026-10-31):** the Intake backend (superindex API) becomes part of the Workbench API, one app and one URL. No relay layer, no service token between them. This supersedes the 2026-09-12 isolation line above for Intake and the Workbench only. Python Activities may still run in a separate worker process from the same codebase.
 
 - Module-local contracts govern product responsibilities. One Git repository does not merge runtime, credential, storage or evidence authority.
