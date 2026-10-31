@@ -284,12 +284,7 @@ func RegisterAll(registrar interface {
 	// Actor-private workspace preparation calls one Activity on the existing Python worker.
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
-	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
-	// First-run unit processing: DuckDB extract then verify per source, with a progress query.
-	// Superseded by PackageProcessWorkflow below, but still started by the deployed /context/unit-catalog/{id}/process
-	// route and Workbench client until the UI moves to /api/intake/packages. Remove with that route.
-	registrar.RegisterWorkflowWithOptions(superindex.ProcessUnitWorkflow, workflow.RegisterOptions{Name: superindex.ProcessUnitWorkflowName})
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.

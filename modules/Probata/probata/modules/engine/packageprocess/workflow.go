@@ -46,7 +46,7 @@ func retry(attempts int32, initial, maximum time.Duration) *temporal.RetryPolicy
 // and the rest continue; the workflow itself fails only on invalid input or when the package cannot be resolved.
 // State is completed when every member is verified, completed_with_issues when any member is failed, needs_parser,
 // deferred or partially decoded, and failed when the package could not be resolved or every member failed.
-// Choose it as the only entry point of STEP 2; it supersedes ProcessUnitWorkflow.
+// Choose it as the only entry point of STEP 2.
 func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, error) {
 	progress := &Progress{PackageID: in.PackageID, State: StateRunning, Members: []MemberProgress{}}
 	if err := workflow.SetQueryHandler(ctx, ProgressQuery, func() (Progress, error) { return progress.snapshot(), nil }); err != nil {
