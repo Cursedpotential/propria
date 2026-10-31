@@ -21,7 +21,7 @@ th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{b
 <h2>1. Decisions already made (owner, today)</h2>
 <table>
 <tr><th>Decision</th><th>Effect</th></tr>
-<tr><td>Merge Intake into the Workbench API: one app, one URL</td><td>Recorded in AGENTS.md (71cd1de2). The plan is §2.</td></tr>
+<tr><td>One Probata backend: the Workbench is Probata</td><td>The Workbench API routes and the Intake routes fold into the Probata Platform API (<code>server/</code>). One Python app, one URL, no relay hops. Recorded in AGENTS.md. The plan is §2.</td></tr>
 <tr><td>Remove the internal service token</td><td>Every bearer check and every send goes, between the Workbench, Intake, the Go starter and the worker. The private tailnet is the boundary.</td></tr>
 <tr><td>Agno is dead; keep the features</td><td>Copilot, classification, sentiment, repairs and tools call models through the <b>LiteLLM proxy on the server</b>, which speaks the OpenAI-compatible API. The web chat keeps the <b>Vercel AI SDK</b> (already in <code>copilot-chat.tsx</code>), pointed at the same LiteLLM proxy. One model route.</td></tr>
 <tr><td>DuckDB 2.0 everywhere</td><td>One <code>duckdb==2.0.0</code> pin across the Workbench/Intake and Probata core. The extraction server is already on 2.0.0. The exact version-string checks relax to "major 2" (row G7).</td></tr>
@@ -55,8 +55,8 @@ Per-message communication party (whether you took part) comes with the normalize
 
 <h2>2. Merge plan</h2>
 <ol>
-<li><b>One image.</b> The Workbench builds from the repo root and installs the Intake package. The Coolify base directory changes to match.</li>
-<li><b>One app.</b> The Workbench API serves Intake's routes in-process at <code>/api/intake/...</code> and <code>/api/context/...</code>.
+<li><b>One image.</b> The Probata image builds from the repo root and includes the Intake package and the Workbench web build. The Coolify base directory changes to match.</li>
+<li><b>One app.</b> The Probata Platform API serves the Workbench screen, the former Workbench API routes and Intake's routes in-process, at <code>/api/...</code>.
   <ul>
   <li>Delete the relay files: <code>intake_containers.py</code>, <code>intake_packages.py</code>, <code>intake_connection.py</code>, and the relay parts of <code>unit_catalog.py</code> and <code>context_reader.py</code>.</li>
   <li>The identity comes from the signed-in Workbench user. The subject and matter header plumbing goes.</li>
