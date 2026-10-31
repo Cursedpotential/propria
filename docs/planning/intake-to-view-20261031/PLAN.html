@@ -39,6 +39,8 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 </ul>
 </div>
 
+<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
+
 <h2>The screen</h2>
 <div class="card">
 <p>One unit workspace with a <b>stage rail</b> across the top. Each stage is a full working view, not a collapsed card. The nine cards remain as the unit's overview dashboard and link into the stages.</p>
@@ -51,10 +53,10 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <tr><th style="width:11%">Stage</th><th style="width:25%">What you do / see</th><th style="width:22%">Donor UI</th><th style="width:24%">What exists now</th><th style="width:18%">Build</th></tr>
 
 <tr><td><b>1 Intake</b><br><span class="b part">PARTIAL</span></td>
-<td>A simple file picker. A dropdown at the top picks where you're browsing: a B2 root, a prefix within it, or the catalog. Below it is a collapsible folder tree with checkboxes, size and date. A "Selected" panel lists your picks. Then choose the source type, name the unit and register. The exact B2 versions get pinned, and nothing is copied.</td>
-<td>The existing Workbench folder tree, <code>components/sources/source-tree.tsx</code>, plus shadcn chrome. <b>Not Xplorer</b>: that is a separate AI-assisted file-management project (owner, 2026-10-31).</td>
+<td>Navigate <b>catalog → container → package → dataset</b> the way Dremio does: a source/space dropdown (a B2 root or prefix, or the catalog), a Spaces and folder tree, and dataset pages with wiki and labels. Check files or folders and see them in a "Selected" panel, then <b>Mark container</b> or <b>Mark package</b> (ADR-0101). The exact B2 versions are pinned, a manifest is written, and nothing is copied. Datasets are composed from packages, never created name-first.</td>
+<td><b>Dremio</b> (<code>dremio/dremio-oss</code>, Apache-2.0, React <code>dac/ui</code>), <b>PART</b>: transplant the real Spaces/folder tree, virtual-dataset pages and wiki/labels, behind an adapter serving Dremio's REST shapes from the SurrealDB package catalog. The Dremio engine is not run (owner, 2026-10-30). <code>source-tree.tsx</code> provides live B2 listing. <b>Not Xplorer</b>: that is a separate AI-assisted file-management project (owner, 2026-10-31).</td>
 <td>The backend works: B2 listing, version HEAD, register via <code>IntakeUnitWorkflow</code>, SurrealDB unit catalog. The UI is a bare table, and the source type is locked to "AI chat".</td>
-<td>Build the source dropdown, the tree with checkboxes, and the selected panel on the existing listing and pin routes. Add a source-type selector covering AI chat, SMS/MMS and Messenger.</td></tr>
+<td>Pin <code>dremio-oss</code> (<code>UPSTREAM.json</code>) and inventory its <code>dac/ui</code> components. Transplant the tree, dataset and wiki/label components. Add the adapter over the SurrealDB catalog and the B2 listing. Add the selection panel with Mark container / Mark package, plus a Go <code>ContainerWorkflow</code>, a manifest writer and archive inventory (zip/tar members). Add a source-type selector.</td></tr>
 
 <tr><td><b>2 Parse</b><br><span class="b part">PARTIAL</span></td>
 <td>The format is auto-detected per file and shows which parser was picked. Preview the first rows <i>before</i> committing. Override the format if detection is wrong, then commit to run it.</td>
@@ -100,9 +102,9 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <tr><td>Metadata</td><td><span class="b miss">placeholder</span></td><td>Real source and generation metadata, plus corrected values (stage 5)</td></tr>
 <tr><td>Provenance</td><td><span class="b miss">placeholder</span></td><td>Chain from B2 version through parser and generation to normalized rows, including corrections</td></tr>
 <tr><td>Conversation / Viewer</td><td><span class="b part">flat reader</span></td><td>Opens View (stage 7)</td></tr>
-<tr><td>RAGFlow Chunks</td><td><span class="b part">old data</span></td><td>Re-point to chunks of the normalized messages (after stage 6)</td></tr>
+<tr><td>RAGFlow Chunks</td><td><span class="b part">old data</span></td><td><b>RAGFlow PART</b> (preview, chunk list and editing, retrieval testing, parse configuration) on packages and datasets, plus chunk/vector viewing features from <b>turbopuffer-gui</b> and <b>Weavit UI</b>. Reads chunks of the normalized records (after stage 6).</td></tr>
 <tr><td>Activity / Workflow</td><td><span class="b ok">real</span></td><td>Keep; add per-stage history</td></tr>
-<tr><td>Timeline</td><td><span class="b miss">placeholder</span></td><td>Timesketch fork over the normalized messages (later phase)</td></tr>
+<tr><td>Timeline</td><td><span class="b miss">placeholder</span></td><td><b>Timesketch option B</b> (owner, 2026-10-30): a React vis-timeline over SurrealDB, with the fork's analyzers run as Activities through a SurrealDataStore adapter. No OpenSearch.</td></tr>
 <tr><td>Claims &amp; Knowledge / Graph</td><td><span class="b miss">placeholder</span></td><td>Model extraction plus Synapse/Brain (later phase, after the context-first path works)</td></tr>
 </table>
 
@@ -110,7 +112,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <table>
 <tr><th>Phase</th><th>Delivers</th><th>You can then</th></tr>
 <tr><td><b>P0</b> (small)</td><td>Dark theme fix for the whole workspace. Source-type selector. SMS and the other formats unlocked. The real-size cap issue handled (D3).</td><td>Register and process an SMS backup or AI export without the light panels</td></tr>
-<tr><td><b>P1</b></td><td>Intake file picker: a source/root/prefix dropdown, a folder tree with checkboxes, a selected panel, then pin and register</td><td>Pick sources quickly from a clean tree</td></tr>
+<tr><td><b>P1</b></td><td>Dremio transplant for catalog → container → package → dataset navigation, with a selection panel, Mark container / Mark package, a manifest and archive inventory</td><td>Select and mark containers and packages in a real catalog browser</td></tr>
 <tr><td><b>P2</b></td><td>Parse with detection and a dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
 <tr><td><b>P3</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
 <tr><td><b>P4</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
@@ -124,8 +126,8 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <div class="grid">
 <div class="card q"><h3>D1 — SMS parser</h3>
 <p><b>SBV streaming</b> (recommended): it handles large backups, keeps MMS attachments, and is already written in Go, needing only registration and a SurrealDB sink. <b>DuckDB <code>sms_xml</code></b> is faster to wire but is capped at 16 MiB and drops the attachment structure.</p></div>
-<div class="card q"><h3>D2 — Intake file manager</h3>
-<p><b>Decided 2026-10-31:</b> a simple picker (source dropdown, folder tree, selected panel), not Xplorer.</p></div>
+<div class="card q"><h3>D2 — Intake selection donor</h3>
+<p><b>Decided:</b> Dremio PART transplant (owner, 2026-10-30), not Xplorer (owner, 2026-10-31).</p></div>
 <div class="card q"><h3>D3 — Size cap</h3>
 <p>Every original is read at most 16 MiB, and a real ChatGPT <code>conversations.json</code> is often larger. <b>Raise the cap, or stream large files through SBV and the native AI decoder</b> (recommended)? Without this, the first real export you pick will likely fail.</p></div>
 <div class="card q"><h3>D4 — Where corrections live</h3>
