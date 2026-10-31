@@ -1,8 +1,9 @@
 """Start and observe first-run processing (DuckDB extract + verify) for a registered logical unit.
 
-SUPERSEDED (2026-10-31) by package_process.py, where the orchestrator detects and picks every parser. This
-route still lets the caller name AI-chat formats and is kept only while the deployed Workbench client calls it;
-remove it with ProcessUnitWorkflow once the UI moves to /api/intake/packages.
+SUPERSEDED (2026-10-31) by package_process.py, where the orchestrator detects and picks
+every parser. This route still lets the caller name AI-chat formats and is kept only while
+the deployed Workbench client calls it; remove it with ProcessUnitWorkflow once the UI
+moves to /api/intake/packages.
 
 Inputs: service-authenticated actor/matter headers, a registered unit and a request key.
 Outputs: Go ProcessUnitWorkflow refs and its live progress. Effects: Temporal start/query
