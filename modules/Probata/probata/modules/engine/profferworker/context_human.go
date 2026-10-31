@@ -1,7 +1,6 @@
 package profferworker
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -32,11 +30,11 @@ func buildHumanContext(pool *pgxpool.Pool, cfg Config, stores objectstores.Store
 	return &humancontext.Activities{Bundles: bundles}, nil
 }
 
-// humanObjectClients opens one S3 client per configured native object-store scheme.
-// Inputs: the configured stores; when empty, CASEBIBLE_R2_CONFIG_PATH and B2_CONFIG_PATH. Outputs: scheme-to-client map
-// or a configuration error. Effects: reads credential files and builds clients; no network call. Choose it for every
-// worker Activity that reads native originals directly (human context and package processing).
-func humanObjectClients(stores objectstores.Stores) (map[string]*s3.Client, error) {
+// humanObjectClients returns one lazy S3 client per configured native object-store scheme.
+// Inputs: the configured stores; when empty, CASEBIBLE_R2_CONFIG_PATH and B2_CONFIG_PATH. Outputs: scheme-to-client map.
+// Effects: none at boot; each credential file is read on the first read of that store. Choose it for every worker
+// Activity that reads native originals directly (human context and package processing).
+func humanObjectClients(stores objectstores.Stores) (map[string]acquisition.ObjectGetter, error) {
 	configured := stores
 	if len(configured) == 0 {
 		configured = objectstores.Stores{}
@@ -46,17 +44,9 @@ func humanObjectClients(stores objectstores.Stores) (map[string]*s3.Client, erro
 			}
 		}
 	}
-	clients := make(map[string]*s3.Client, len(configured))
+	clients := make(map[string]acquisition.ObjectGetter, len(configured))
 	for _, scheme := range configured.Schemes() {
-		storeConfig, err := acquisition.LoadObjectStorageConfigFile(configured[scheme])
-		if err != nil {
-			return nil, errors.New("native human object-store configuration unavailable")
-		}
-		client, err := acquisition.NewS3Client(storeConfig)
-		if err != nil {
-			return nil, errors.New("native human object-store client unavailable")
-		}
-		clients[scheme] = client
+		clients[scheme] = acquisition.NewLazyObjectClient(scheme, configured[scheme])
 	}
 	return clients, nil
 }

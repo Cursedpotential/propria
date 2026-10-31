@@ -61,7 +61,6 @@ func TestLoadConfigCollectsEveryMissingVar(t *testing.T) {
 	}
 	for _, name := range []string{
 		"TEMPORAL_HOST_PORT", "TEMPORAL_NAMESPACE", "TEMPORAL_TASK_QUEUE",
-		"N8N_PROFFER_BASE_URL", "N8N_PROFFER_AUTH_HEADER",
 	} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("LoadConfig() error %q does not mention missing var %q", err.Error(), name)

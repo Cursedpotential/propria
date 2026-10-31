@@ -8,6 +8,7 @@ package profferworker
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -137,7 +138,7 @@ func loadCatalogConfig() (CatalogConfig, []string) {
 	return cfg, problems
 }
 
-const defaultMaxConcurrentActivities = 4
+const defaultMaxConcurrentActivities = 16
 
 // LoadConfig reads the fail-closed worker environment contract. The worker
 // intentionally uses TEMPORAL_TASK_QUEUE too, so the separately deployed HTTP
@@ -160,9 +161,9 @@ func LoadConfig() (Config, error) {
 		ParserBundleDir:      require("PARSER_BUNDLE_DIR"),
 		NormalizedBundleDir:  require("NORMALIZED_BUNDLE_DIR"),
 		InventoryManifestDir: require("INVENTORY_MANIFEST_DIR"),
-		PlatformToolsBaseURL: strings.TrimRight(require("PLATFORM_TOOLS_BASE_URL"), "/"),
-		N8NBaseURL:           strings.TrimRight(require("N8N_PROFFER_BASE_URL"), "/"),
-		N8NAuthHeader:        require("N8N_PROFFER_AUTH_HEADER"),
+		PlatformToolsBaseURL: strings.TrimRight(firstEnvironment("PLATFORM_TOOLS_BASE_URL"), "/"),
+		N8NBaseURL:           strings.TrimRight(firstEnvironment("N8N_PROFFER_BASE_URL"), "/"),
+		N8NAuthHeader:        firstEnvironment("N8N_PROFFER_AUTH_HEADER"),
 		N8NAuthValueFile:     firstEnvironment("N8N_PROFFER_AUTH_VALUE_FILE"),
 		N8NFlowBindingsFile:  firstEnvironment("N8N_FLOW_BINDINGS_FILE"),
 		SelectHTTPTimeout:    35 * time.Second,
@@ -194,20 +195,17 @@ func LoadConfig() (Config, error) {
 	} else {
 		cfg.DatabaseURL = value
 	}
+	// The tool gateway token is optional at boot: without it the worker still starts, and a repair or atomic tool
+	// call to a gateway that requires a token fails at that call with the gateway's 401, naming this setting.
 	cfg.ToolGatewayServiceTokenFile = firstEnvironment("TOOL_GATEWAY_SERVICE_TOKEN_FILE")
 	if cfg.ToolGatewayServiceTokenFile == "" {
 		cfg.ToolGatewayServiceTokenFile = "/run/secrets/tool-gateway-service-token"
 	}
-	if !absoluteRuntimePath(cfg.ToolGatewayServiceTokenFile) {
-		problems = append(problems, "TOOL_GATEWAY_SERVICE_TOKEN_FILE must be an absolute path")
-	} else if value, err := platformtemporal.ReadRuntimeSecretFile(cfg.ToolGatewayServiceTokenFile, 16<<10); err != nil || strings.TrimSpace(value) == "" {
-		// Fail closed. The gateway is the only sanctioned path to a platform
-		// tool (D-132) and answers 401 without this bearer token, so a worker
-		// that starts without it would poll the queue only to fail every
-		// repair Activity at call time.
-		problems = append(problems, "TOOL_GATEWAY_SERVICE_TOKEN_FILE is unavailable or empty")
+	if value, err := platformtemporal.ReadRuntimeSecretFile(cfg.ToolGatewayServiceTokenFile, 16<<10); err != nil || strings.TrimSpace(value) == "" {
+		slog.Warn("tool gateway token not loaded; tool Activities send no Authorization header and a gateway that requires a token will answer 401",
+			"setting", "TOOL_GATEWAY_SERVICE_TOKEN_FILE", "file", cfg.ToolGatewayServiceTokenFile)
 	} else {
-		cfg.ToolGatewayServiceToken = value
+		cfg.ToolGatewayServiceToken = strings.TrimSpace(value)
 	}
 	if cfg.N8NAuthValueFile == "" {
 		cfg.N8NAuthValueFile = "/run/secrets/n8n-proffer-auth"

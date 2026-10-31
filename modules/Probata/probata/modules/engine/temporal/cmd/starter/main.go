@@ -85,7 +85,7 @@ func run() error {
 		return errors.New("connect platform preview database: unavailable")
 	}
 	if err := platformpostgres.ProbeProfferSchema(context.Background(), pool); err != nil {
-		return err
+		slog.Warn("proffer schema probe found a mismatch; the starter starts anyway and affected routes will fail with their own database error", "error", err)
 	}
 
 	starter, err := platformtemporal.NewWorkflowStarter(c, cfg.TemporalTaskQueue)
@@ -152,7 +152,8 @@ func run() error {
 	}
 	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(context.Background())
 	if err != nil {
-		return err
+		slog.Warn("source placement lane skipped; its routes are not mounted", "error", err)
+		placementService, closePlacement = nil, func() {}
 	}
 	defer closePlacement()
 	if placementService != nil {

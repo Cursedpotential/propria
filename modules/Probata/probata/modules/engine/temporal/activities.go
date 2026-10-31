@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
@@ -17,6 +18,11 @@ import (
 // select_parser_activity carries no HeartbeatTimeout at all, so a heartbeat
 // recorded there is simply a no-op.
 const executeHeartbeatInterval = 20 * time.Second
+
+// errN8NNotConfigured is returned by the n8n-backed Activities when the worker started without n8n settings.
+var errN8NNotConfigured = temporal.NewNonRetryableApplicationError(
+	"n8n is not configured on this worker: set N8N_PROFFER_BASE_URL and N8N_PROFFER_AUTH_HEADER (and mount N8N_PROFFER_AUTH_VALUE_FILE)",
+	"N8NUnconfigured", nil)
 
 // N8NActivities implements the two n8n-backed Temporal Activity bodies for
 // engine/proffer.ProfferWorkflow: select_parser_activity and
@@ -33,12 +39,18 @@ type N8NActivities struct {
 // SelectParser is the select_parser_activity body: a synchronous HTTP proxy
 // to the n8n select workflow.
 func (a N8NActivities) SelectParser(ctx context.Context, req proffer.StageRequest) (proffer.StageResult, error) {
+	if a.Client == nil {
+		return proffer.StageResult{}, errN8NNotConfigured
+	}
 	return a.Client.CallStage(ctx, stagegraph.SelectParser, req)
 }
 
 // ExecuteParser is the execute_parser_activity body: a synchronous,
 // heartbeating HTTP proxy to the n8n execute workflow.
 func (a N8NActivities) ExecuteParser(ctx context.Context, req proffer.StageRequest) (proffer.StageResult, error) {
+	if a.Client == nil {
+		return proffer.StageResult{}, errN8NNotConfigured
+	}
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {

@@ -37,18 +37,14 @@ type ToolGatewayClient struct {
 	client       *http.Client
 }
 
-// NewToolGatewayClient requires an absolute HTTP(S) base URL and a non-empty
-// service token. An empty token is a configuration defect, never a permitted
-// "anonymous" mode: every authenticated gateway route would answer 401 and the
-// failure would surface far from its cause.
+// NewToolGatewayClient requires an absolute HTTP(S) base URL. The service token
+// is optional here: with none, no Authorization header is sent, and a gateway
+// that requires one answers 401, which Run reports with the setting to fix.
 func NewToolGatewayClient(baseURL, serviceToken string) (*ToolGatewayClient, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	parsed, err := url.Parse(baseURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return nil, errors.New("tool gateway client requires an absolute HTTP(S) base URL")
-	}
-	if strings.TrimSpace(serviceToken) == "" {
-		return nil, errors.New("tool gateway client requires a service token: the gateway is the only sanctioned path to platform tools (D-132) and rejects unauthenticated callers")
 	}
 	return &ToolGatewayClient{baseURL: baseURL, serviceToken: serviceToken, client: &http.Client{}}, nil
 }
@@ -86,7 +82,9 @@ func (c *ToolGatewayClient) Run(ctx context.Context, toolID string, sourceRef pr
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	if c.serviceToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	}
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("call tool gateway %q: %w", toolID, err)
@@ -101,7 +99,7 @@ func (c *ToolGatewayClient) Run(ctx context.Context, toolID string, sourceRef pr
 		return nil, fmt.Errorf("tool gateway %q response exceeds limit", toolID)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("tool gateway %q returned %d", toolID, resp.StatusCode)
+		return nil, c.statusError("tool gateway", toolID, resp.StatusCode)
 	}
 	var object map[string]any
 	if err := json.Unmarshal(data, &object); err != nil || object == nil {
@@ -142,7 +140,9 @@ func (c *ToolGatewayClient) RunPinned(ctx context.Context, toolID string, source
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	if c.serviceToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	}
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("call pinned tool gateway %q: %w", toolID, err)
@@ -156,11 +156,20 @@ func (c *ToolGatewayClient) RunPinned(ctx context.Context, toolID string, source
 		return nil, errors.New("pinned tool response exceeds limit")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("pinned tool gateway %q returned %d", toolID, resp.StatusCode)
+		return nil, c.statusError("pinned tool gateway", toolID, resp.StatusCode)
 	}
 	var object map[string]any
 	if err := json.Unmarshal(data, &object); err != nil || object == nil {
 		return nil, errors.New("pinned tool gateway returned invalid JSON object")
 	}
 	return append(json.RawMessage(nil), data...), nil
+}
+
+// statusError names the failing tool and, for 401, the setting to fix.
+// Inputs: a label, the tool id and the HTTP status. Outputs: the error. Effects: none.
+func (c *ToolGatewayClient) statusError(label, toolID string, status int) error {
+	if status == http.StatusUnauthorized && c.serviceToken == "" {
+		return fmt.Errorf("%s %q returned 401: the gateway requires a token; mount TOOL_GATEWAY_SERVICE_TOKEN_FILE on this worker", label, toolID)
+	}
+	return fmt.Errorf("%s %q returned %d", label, toolID, status)
 }

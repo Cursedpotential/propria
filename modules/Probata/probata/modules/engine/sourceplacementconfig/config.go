@@ -33,61 +33,61 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 	if file == "" {
 		return nil, func() {}, nil
 	}
-	fail := func() (*placement.Service, func(), error) {
-		return nil, nil, errors.New("shared source placement configuration or restricted catalog admission unavailable")
+	fail := func(reason string) (*placement.Service, func(), error) {
+		return nil, nil, errors.New("source placement unavailable: " + reason)
 	}
 	if !filepath.IsAbs(file) {
-		return fail()
+		return fail("SOURCE_PLACEMENT_DATABASE_URL_FILE must be an absolute path")
 	}
 	info, err := os.Lstat(file)
 	if err != nil || !info.Mode().IsRegular() || info.Size() < 1 || info.Size() > 8192 {
-		return fail()
+		return fail("SOURCE_PLACEMENT_DATABASE_URL_FILE must name a regular file of 1-8192 bytes")
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return fail()
+		return fail("SOURCE_PLACEMENT_DATABASE_URL_FILE cannot be read")
 	}
 	cfg, err := pgxpool.ParseConfig(strings.TrimSpace(string(raw)))
 	if err != nil {
-		return fail()
+		return fail("SOURCE_PLACEMENT_DATABASE_URL_FILE does not hold a valid PostgreSQL connection string")
 	}
 	cfg.MaxConns = 4
 	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return fail()
+		return fail("the placement database pool cannot be created")
 	}
 	closePool := pool.Close
 	probeCtx, cancelProbe := context.WithTimeout(ctx, 10*time.Second)
 	defer cancelProbe()
 	if err = pool.Ping(probeCtx); err != nil {
 		closePool()
-		return fail()
+		return fail("the placement database does not answer a ping")
 	}
 	repo, err := platformpostgres.NewSourcePlacementCatalog(pool)
 	if err != nil {
 		closePool()
-		return fail()
+		return fail("the placement catalog repository cannot be built")
 	}
 	_, err = repo.ReadUnit(probeCtx, "__placement_capability_probe__")
 	if err != nil && !errors.Is(err, placement.ErrNotFound) {
 		closePool()
-		return fail()
+		return fail("the placement catalog does not answer the capability probe (restricted writer role or schema missing)")
 	}
 	max, err := strconv.ParseInt(os.Getenv("SOURCE_PLACEMENT_MAX_BYTES"), 10, 64)
 	if err != nil || max < 1 || max > 5_000_000_000 {
 		closePool()
-		return fail()
+		return fail("SOURCE_PLACEMENT_MAX_BYTES must be an integer from 1 to 5000000000")
 	}
 	rawStores := os.Getenv("OBJECT_STORES_JSON")
 	if len(rawStores) > 64<<10 {
 		closePool()
-		return fail()
+		return fail("OBJECT_STORES_JSON is larger than 64 KiB")
 	}
 	var files map[string]string
 	if json.Unmarshal([]byte(rawStores), &files) != nil {
 		closePool()
-		return fail()
+		return fail("OBJECT_STORES_JSON is not a JSON object of scheme to credential file")
 	}
 	stores := map[string]placementio.ObjectAPI{}
 	for scheme, path := range files {
@@ -97,12 +97,12 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 		c, e := acquisition.LoadObjectStorageConfigFile(path)
 		if e != nil {
 			closePool()
-			return fail()
+			return fail("an object-store credential file in OBJECT_STORES_JSON cannot be loaded")
 		}
 		client, e := acquisition.NewS3Client(c)
 		if e != nil {
 			closePool()
-			return fail()
+			return fail("an object-store client in OBJECT_STORES_JSON cannot be built")
 		}
 		stores[scheme] = client
 	}
@@ -111,7 +111,7 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 	lockPool, err := pgxpool.NewWithConfig(ctx, cfg.Copy())
 	if err != nil {
 		closePool()
-		return fail()
+		return fail("the placement lock pool cannot be created")
 	}
 	closePool = func() { lockPool.Close(); pool.Close() }
 	provider := &placementio.Provider{Stores: stores, UploadRoot: os.Getenv("SOURCE_OBJECT_DIR"), ScratchRoot: os.Getenv("SOURCE_PLACEMENT_SCRATCH_ROOT"), MaxBytes: max, ClaimWrite: repo.ClaimWriteAttempt, Lock: func(ctx context.Context, token string, effect func() error) error {
@@ -119,12 +119,12 @@ func ConfigureSourcePlacement(ctx context.Context) (*placement.Service, func(), 
 	}}
 	if provider.Validate() != nil {
 		closePool()
-		return fail()
+		return fail("the placement provider settings (SOURCE_OBJECT_DIR, SOURCE_PLACEMENT_SCRATCH_ROOT) are invalid")
 	}
 	service, err := placement.NewService(repo, provider, placement.Config{Bucket: os.Getenv("SOURCE_PLACEMENT_BUCKET"), Prefix: os.Getenv("SOURCE_PLACEMENT_PREFIX"), MaxMemberBytes: max, MaxMembers: 256})
 	if err != nil {
 		closePool()
-		return fail()
+		return fail("SOURCE_PLACEMENT_BUCKET or SOURCE_PLACEMENT_PREFIX is invalid")
 	}
 	return service, closePool, nil
 }
