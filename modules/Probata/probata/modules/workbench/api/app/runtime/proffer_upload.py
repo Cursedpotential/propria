@@ -11,8 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.runtime.operating_mode import DEV_WRITE_DENIED
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE
 from app.service.proffer import ProfferError, complete_upload_response, open_upload_stream
 from app.types.proffer import ProfferUploadResponse
 
@@ -24,18 +23,16 @@ def _translate(error: ProfferError) -> HTTPException:
 
 
 @router.post("/upload", response_model=ProfferUploadResponse, response_model_exclude_none=True, status_code=201)
-async def upload_endpoint(request: Request, mode: Annotated[MatterMode, Query()] = "LIVE"):
+async def upload_endpoint(request: Request):
     """Retain original upload bytes without case scope; inputs: stream/policy; output: receipt; effects: landing upload only."""
-    if mode == "DEV":
-        raise HTTPException(409, DEV_WRITE_DENIED)
     try:
         client, response = await open_upload_stream(
             request.stream(),
-            mode=mode,
+            mode=LIVE,
             content_type=request.headers.get("content-type"),
             content_length=request.headers.get("content-length"),
         )
-        return await complete_upload_response(client, response, mode=mode)
+        return await complete_upload_response(client, response, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -45,7 +42,6 @@ async def upload_inspection_endpoint(
     sha256: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
     expected_byte_length: Annotated[int, Query(ge=0)],
     name: Annotated[str, Query(min_length=1, max_length=255)],
-    mode: Annotated[MatterMode, Query()] = "LIVE",
 ):
     """Return metadata for one retained upload without reading its body.
 
@@ -57,7 +53,7 @@ async def upload_inspection_endpoint(
     from app.service.upload_inspection import inspect_retained_upload
 
     try:
-        return await inspect_retained_upload(sha256, expected_byte_length, name, mode=mode)
+        return await inspect_retained_upload(sha256, expected_byte_length, name, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -115,13 +111,10 @@ async def upload_content_endpoint(
 @router.post("/staged/{staged_id}/acquisition", response_model=ProfferUploadResponse, response_model_exclude_none=True, status_code=201)
 async def staged_acquisition_endpoint(
     staged_id: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")],
-    mode: Annotated[MatterMode, Query()] = "LIVE",
 ):
-    if mode == "DEV":
-        raise HTTPException(409, DEV_WRITE_DENIED)
     from app.service.proffer_staged import acquire_staged
 
     try:
-        return await acquire_staged(staged_id, mode=mode)
+        return await acquire_staged(staged_id, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None

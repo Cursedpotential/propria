@@ -15,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 BatchItemStatus = Literal["queued", "running", "waiting_on_gate", "done", "failed", "skipped"]
 
@@ -48,7 +48,7 @@ class ProfferBatchStartRequest(BaseModel):
 class ProfferBatchStartResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     batch_id: str
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ProfferBatchCounts(BaseModel):
@@ -84,4 +84,4 @@ class ProfferBatchStatus(BaseModel):
     items_truncated: bool = False
     counts: ProfferBatchCounts
     items: list[ProfferBatchItem]
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

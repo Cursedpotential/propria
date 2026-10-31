@@ -8,11 +8,11 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from app.types.case_management import Matter, MatterDetail
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 
 class ModeBoundMatter(Matter):
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ModeBoundMatterList(BaseModel):
@@ -20,9 +20,9 @@ class ModeBoundMatterList(BaseModel):
     total: int
     limit: int
     offset: int
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ModeBoundMatterDetail(MatterDetail):
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     admitted_court_case_id: UUID

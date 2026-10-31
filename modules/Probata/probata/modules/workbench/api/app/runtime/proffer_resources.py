@@ -6,7 +6,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.runtime.operating_mode import OperatingMode
 from app.service.proffer import ProfferError
 from app.service.proffer_resources import list_proposal_resources
 from app.types.proffer_operations import ProfferOperationLifecycle
@@ -17,12 +16,11 @@ router = APIRouter(prefix="/api/proffer", tags=["proffer"])
 
 @router.get("/proposal-resources", response_model=ProfferProposalResourceCatalog)
 async def proposal_resources_endpoint(
-    mode: OperatingMode,
     status: Annotated[ProfferOperationLifecycle | None, Query()] = None,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
     try:
-        return await list_proposal_resources(mode=mode, status=status, cursor=cursor, limit=limit)
+        return await list_proposal_resources(status=status, cursor=cursor, limit=limit)
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None

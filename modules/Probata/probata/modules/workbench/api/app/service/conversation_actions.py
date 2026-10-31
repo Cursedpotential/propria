@@ -90,7 +90,7 @@ async def start_extraction(request: ExtractConversationsRequest, actor: ProfferD
     body = {
         "matter_id": imported.live_matter(),
         "operating_mode": "LIVE",
-        "court_case_id": str(configured_court_case_id("LIVE")),
+        "court_case_id": str(configured_court_case_id()),
         "conversations": conversations(request.thread_ids),
         "extractors": list(dict.fromkeys(request.extractors)),
         "preflight_token": request.preflight_token,
@@ -108,7 +108,7 @@ async def extraction_preflight(request: ExtractConversationsRequest) -> dict[str
     Effects: authenticated service read only; dispatch independently repeats admission.
     """
     body = {"matter_id": imported.live_matter(), "operating_mode": "LIVE",
-            "court_case_id": str(configured_court_case_id("LIVE")),
+            "court_case_id": str(configured_court_case_id()),
             "conversations": conversations(request.thread_ids), "extractors": list(dict.fromkeys(request.extractors))}
     response = await proffer._request("POST", "/reference-import/conversations/preflight", json=body)
     payload = proffer._json_payload(response, "extraction preflight")
@@ -139,7 +139,7 @@ async def start_send(request: SendConversationsRequest, actor: ProfferDecisionAc
     body = {
         "matter_id": imported.live_matter(),
         "operating_mode": "LIVE",
-        "court_case_id": str(configured_court_case_id("LIVE")),
+        "court_case_id": str(configured_court_case_id()),
         "conversations": conversations(request.thread_ids),
         "include_extractions": request.include_extractions,
     }

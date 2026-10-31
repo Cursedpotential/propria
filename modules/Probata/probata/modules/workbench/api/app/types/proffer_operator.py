@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import BoundedReason, NonBlank, OpaquePreviewHandle
 from app.types.proffer_operations import ProfferOperationStage
 
@@ -126,7 +126,7 @@ class ProfferOperatorSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     matter_id: NonBlank
     court_case_id: NonBlank
     request_id: NonBlank

@@ -13,9 +13,8 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 from app.config import settings
-from app.runtime import case_management, operating_mode
+from app.runtime import case_management
 from app.service import proffer, source_context
-from app.service.matter_mode import _clear_preview_modes_for_tests
 from app.types.proffer import (
     ProfferDecisionActor,
     ProfferHandlerSelectionDecisionRequest,
@@ -34,18 +33,10 @@ PREVIEW_HANDLE = "preview_handle_abcdefghijklmnopqrstuvwxyz"
 def canonical_scope(monkeypatch):
     monkeypatch.setattr(settings, "proffer_matter_id", TEST_MATTER_ID)
     monkeypatch.setattr(settings, "proffer_court_case_id", TEST_COURT_CASE_ID)
-    async def verified_scope(_mode):
-        return None
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
-    _clear_preview_modes_for_tests()
     yield
-    _clear_preview_modes_for_tests()
 
 
 def test_generic_content_projection_preserves_exact_chunks_and_mode(monkeypatch) -> None:
-    from app.service.matter_mode import bind_preview_mode
-
-    bind_preview_mode(PREVIEW_HANDLE, "LIVE")
 
     async def fake_request(method, path, **kwargs):
         assert method == "GET"
@@ -118,10 +109,6 @@ def test_generic_content_projection_preserves_exact_chunks_and_mode(monkeypatch)
     assert result.matter_mode == "LIVE"
     assert result.records[0].payload == {"title": "Exact record"}
     assert result.chunks[0].content == "Exact chunk"
-    with pytest.raises(proffer.ProfferError, match="different matter mode"):
-        asyncio.run(
-            proffer.preview_content(PREVIEW_HANDLE, mode="DEV", record_cursor=None, chunk_cursor=None, limit=25)
-        )
 
 
 def test_handler_choice_is_flat_actor_bound_and_mode_correlated(monkeypatch) -> None:
@@ -159,9 +146,6 @@ def test_handler_choice_is_flat_actor_bound_and_mode_correlated(monkeypatch) -> 
         )
 
     monkeypatch.setattr(proffer, "_request", fake_request)
-    from app.service.matter_mode import bind_preview_mode
-
-    bind_preview_mode(PREVIEW_HANDLE, "LIVE")
     choice = ProfferHandlerSelectionDecisionRequest(
         recommendation_ref="handler-recommendation://123",
         handler_id="duckdb.calls",
@@ -207,9 +191,6 @@ def test_handler_choice_outside_current_recommendation_never_posts(monkeypatch) 
         )
 
     monkeypatch.setattr(proffer, "_request", fake_request)
-    from app.service.matter_mode import bind_preview_mode
-
-    bind_preview_mode(PREVIEW_HANDLE, "LIVE")
     actor = ProfferDecisionActor(subject_uid="subject-1", username="operator")
     incompatible = ProfferHandlerSelectionDecisionRequest(
         recommendation_ref="handler-recommendation://123",
@@ -278,11 +259,7 @@ def test_source_context_mode_is_validated_and_forwarded_explicitly_upstream(monk
     asyncio.run(source_context.create_source_context(body, actor, mode="LIVE"))
     assert captured["kwargs"]["headers"]["Idempotency-Key"] == key
     before = dict(captured)
-    with pytest.raises(proffer.ProfferError) as denied:
-        asyncio.run(source_context.create_source_context(body.model_copy(update={"matter_mode": "DEV"}), actor, mode="DEV"))
-    assert denied.value.status_code == 409
-    assert captured == before
-    for changed in ({"matter_mode": "DEV"}, {"matter_id": "99999999-9999-4999-8999-999999999999"},
+    for changed in ({"matter_id": "99999999-9999-4999-8999-999999999999"},
                     {"court_case_id": "99999999-9999-4999-8999-999999999999"}):
         with pytest.raises(proffer.ProfferError) as mismatched:
             asyncio.run(source_context.create_source_context(body.model_copy(update=changed), actor, mode="LIVE"))

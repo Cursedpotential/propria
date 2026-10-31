@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _require_mode, _validated
+from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _validated
 from app.types.context_review import (
     ContextReviewReceipt,
     ContextReviewRequest,
@@ -34,7 +34,6 @@ async def read_context_review(
     preview_handle: str, message_id: str, *, mode: MatterMode, horizon: Horizon = "as_lived"
 ) -> ContextReviewView:
     """The message's review history; the foreshadowing history only when horizon is hindsight."""
-    await _require_mode(preview_handle, mode)
     response = await _request("GET", f"{_base(preview_handle, message_id)}/context-review?horizon={horizon}")
     payload = _mode_payload(_json_payload(response, "context review"), "context review", mode)
     if horizon != "hindsight":
@@ -78,7 +77,6 @@ async def write_context_review(
     mode: MatterMode,
 ) -> ContextReviewReceipt:
     """Append one review revision (to / about / about the child / relevant)."""
-    await _require_mode(preview_handle, mode)
     receipt = await _write(
         f"{_base(preview_handle, message_id)}/context-review",
         request.model_dump(mode="json"),
@@ -100,7 +98,6 @@ async def write_foreshadowing(
     mode: MatterMode,
 ) -> ContextReviewReceipt:
     """Set or clear the hindsight-only foreshadowing flag."""
-    await _require_mode(preview_handle, mode)
     receipt = await _write(
         f"{_base(preview_handle, message_id)}/foreshadowing",
         request.model_dump(mode="json"),

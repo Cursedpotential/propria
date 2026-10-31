@@ -490,21 +490,20 @@ class TestMalformedCIDR:
         assert client.get("/api/matters").status_code == 403
         assert client.get("/api/matters").json() == {"detail": "Authentication gateway not configured"}
 
-    def test_invalid_cidr_host_bits_set(self) -> None:
-        # 10.1.2.3/8 has host bits set - strict=True should reject
+    def test_host_bits_set_are_masked_and_the_proxy_is_trusted(self) -> None:
+        # 10.1.2.3/8 is read as 10.0.0.0/8: the gateway is configured, so only the identity headers are missing.
         client = _client("10.1.2.3", "10.1.2.3/8")
-        assert client.get("/api/matters").status_code == 403
-        assert client.get("/api/matters").json() == {"detail": "Authentication gateway not configured"}
+        assert client.get("/api/matters").json() == {"detail": "Missing or invalid Authentik identity"}
 
     def test_malformed_in_list(self) -> None:
         client = _client("10.1.2.3", "10.0.0.0/8,invalid,192.168.0.0/16")
         assert client.get("/api/matters").status_code == 403
         assert client.get("/api/matters").json() == {"detail": "Authentication gateway not configured"}
 
-    def test_empty_part_in_list(self) -> None:
-        client = _client("10.1.2.3", "10.0.0.0/8,,192.168.0.0/16")
-        assert client.get("/api/matters").status_code == 403
-        assert client.get("/api/matters").json() == {"detail": "Authentication gateway not configured"}
+    def test_empty_part_and_trailing_comma_do_not_lock_everyone_out(self) -> None:
+        for raw in ("10.0.0.0/8,,192.168.0.0/16", "10.0.0.0/8,"):
+            client = _client("10.1.2.3", raw)
+            assert client.get("/api/matters").json() == {"detail": "Missing or invalid Authentik identity"}
 
 
 class TestControlCharsAndLengthLimits:
@@ -668,7 +667,20 @@ class TestSettingsParsing:
         object.__setattr__(s, "trusted_auth_proxy_cidrs", "not-a-cidr")
         assert s.trusted_auth_proxy_cidrs_parsed == []
 
-    def test_host_bits_set_returns_empty_list(self) -> None:
+    def test_host_bits_are_masked_not_a_lockout(self) -> None:
         s = Settings(_env_file=None)
         object.__setattr__(s, "trusted_auth_proxy_cidrs", "10.1.2.3/8")
+        assert s.trusted_auth_proxy_cidrs_parsed == [ipaddress.ip_network("10.0.0.0/8")]
+
+    def test_blank_items_and_trailing_comma_are_ignored(self) -> None:
+        s = Settings(_env_file=None)
+        object.__setattr__(s, "trusted_auth_proxy_cidrs", "10.0.0.0/8, ,172.16.0.0/12,")
+        assert s.trusted_auth_proxy_cidrs_parsed == [
+            ipaddress.ip_network("10.0.0.0/8"),
+            ipaddress.ip_network("172.16.0.0/12"),
+        ]
+
+    def test_a_garbage_item_still_denies_everything(self) -> None:
+        s = Settings(_env_file=None)
+        object.__setattr__(s, "trusted_auth_proxy_cidrs", "10.0.0.0/8,oops")
         assert s.trusted_auth_proxy_cidrs_parsed == []

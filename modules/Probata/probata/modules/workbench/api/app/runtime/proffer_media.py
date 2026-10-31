@@ -10,9 +10,9 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Path
 from fastapi.responses import StreamingResponse
 
-from app.runtime.operating_mode import OperatingMode
 from app.service.proffer import ProfferError
 from app.service.proffer_media import stream_preview_media
+from app.types.matter_mode import LIVE
 
 router = APIRouter(tags=["proffer"])
 
@@ -28,11 +28,10 @@ def _translate(error: ProfferError) -> HTTPException:
 async def preview_media_endpoint(
     preview_handle: PreviewHandle,
     sha256: Sha256Hex,
-    mode: OperatingMode,
     range_header: Annotated[str | None, Header(alias="Range")] = None,
 ):
     try:
-        result = await stream_preview_media(preview_handle, sha256, mode=mode, range_header=range_header)
+        result = await stream_preview_media(preview_handle, sha256, mode=LIVE, range_header=range_header)
     except ProfferError as error:
         raise _translate(error) from None
 

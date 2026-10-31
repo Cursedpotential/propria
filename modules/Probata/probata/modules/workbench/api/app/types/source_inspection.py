@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 SourceKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1024)]
 OpaqueETag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
@@ -64,7 +64,7 @@ class SourceReaderDescriptor(BaseModel):
     source: str
     root_id: str
     active_root_id: str
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     source_location: str = "r2"
     bucket: str
     key: SourceKey

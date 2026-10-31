@@ -16,9 +16,12 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -62,8 +65,6 @@ class Settings(BaseSettings):
     # The adapter discovers only canonical ``bundle-manifest.json`` envelopes
     # and opens their DuckDB databases read-only after complete digest checks.
     proffer_proposal_root: str = ""
-    # Non-secret location only. Read once per outbound request for rotation.
-    proffer_service_token_file: str = "/run/secrets/proffer-service-token"
     # Separate runtime-read operator capability. Only the Workbench receives
     # the mounted file; bounded agent tasks use Temporal-provided walk context.
     evidence_operator_bearer_secret_file: str = "/run/secrets/evidence-operator-security-key"
@@ -166,16 +167,11 @@ class Settings(BaseSettings):
     # --- App ---
     app_port: int = 8020
     static_dir: str = "/app/static"
-    max_upload_mb: int = 200
     # Compatibility read only: older local .env files may contain this key.
     # The Workbench boundary does not consult or deploy it.
     workbench_api_key: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="allow")
-
-    @property
-    def max_upload_bytes(self) -> int:
-        return self.max_upload_mb * 1024 * 1024
 
     @property
     def mcp_servers_parsed(self) -> list[dict]:
@@ -233,20 +229,20 @@ class Settings(BaseSettings):
     def trusted_auth_proxy_cidrs_parsed(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
         """Parse TRUSTED_AUTH_PROXY_CIDRS into a list of IP networks.
 
-        Fail-closed: empty string, missing, or any malformed CIDR returns
+        Fail-closed: an empty setting or any malformed CIDR (logged by name) returns
         an empty list, which causes the auth middleware to deny all protected
-        traffic. No silent trust of Docker-wide or tailnet-wide ranges.
+        traffic. Blank items, trailing commas and host bits are tolerated.
+        No silent trust of Docker-wide or tailnet-wide ranges.
         """
-        if not self.trusted_auth_proxy_cidrs:
-            return []
         cidrs = []
         for part in self.trusted_auth_proxy_cidrs.split(","):
             part = part.strip()
             if not part:
-                return []
+                continue  # a blank item or trailing comma is ignored, not a lockout
             try:
-                cidrs.append(ipaddress.ip_network(part, strict=True))
+                cidrs.append(ipaddress.ip_network(part, strict=False))  # host bits (10.1.2.3/8) are masked off
             except ValueError:
+                logger.error("TRUSTED_AUTH_PROXY_CIDRS item %r is not an IP network; all protected traffic is denied", part)
                 return []
         return cidrs
 

@@ -85,11 +85,7 @@ def _bindings_and_root(monkeypatch):
         ROOTS_ENV,
         json.dumps([{"id": "b2-vault", "label": "B2 Vault", "url": "b2://salem-data/consignatio/vault/v1/"}]),
     )
-    matter_mode._clear_preview_modes_for_tests()
-    matter_mode.bind_preview_mode(HANDLE_A, "LIVE")
-    matter_mode.bind_preview_mode(HANDLE_B, "LIVE")
     yield
-    matter_mode._clear_preview_modes_for_tests()
 
 
 def _wire_run(monkeypatch, handle: str, source_key: str):

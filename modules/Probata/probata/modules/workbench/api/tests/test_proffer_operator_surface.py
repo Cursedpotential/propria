@@ -73,8 +73,8 @@ def _wire(monkeypatch: pytest.MonkeyPatch, preview, operation) -> None:
 
     monkeypatch.setattr(proffer, "preview", fake_preview)
     monkeypatch.setattr(proffer_operations, "operation", fake_operation)
-    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda mode: MATTER)
-    monkeypatch.setattr(matter_mode, "configured_court_case_id", lambda mode: CASE)
+    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda *_: MATTER)
+    monkeypatch.setattr(matter_mode, "configured_court_case_id", lambda *_: CASE)
 
 
 def test_repair_wait_has_forward_action_and_does_not_fabricate_repair_tool(monkeypatch) -> None:
@@ -147,7 +147,7 @@ def test_operator_route_returns_the_correlated_projection(monkeypatch) -> None:
         _operation("awaiting_repair_decision"),
     )
 
-    result = asyncio.run(runtime.operator_snapshot_endpoint(HANDLE, "LIVE"))
+    result = asyncio.run(runtime.operator_snapshot_endpoint(HANDLE))
 
     assert result.preview_handle == HANDLE
     assert result.matter_mode == "LIVE"

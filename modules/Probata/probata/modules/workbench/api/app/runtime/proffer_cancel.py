@@ -9,11 +9,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Request
 
-from app.runtime.operating_mode import OperatingMode
 from app.service.proffer_cancel import cancel
 from app.service.proffer_errors import ProfferError
 from app.types.proffer import ProfferDecisionActor
 from app.types.proffer_cancel import ProfferCancelRequest, ProfferCancelResponse
+from app.types.matter_mode import LIVE
 
 router = APIRouter(tags=["proffer"])
 
@@ -36,10 +36,9 @@ async def cancel_endpoint(
     preview_handle: PreviewHandle,
     body: ProfferCancelRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     actor = _actor(request)
     try:
-        return await cancel(preview_handle, body, actor, mode=mode)
+        return await cancel(preview_handle, body, actor, mode=LIVE)
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None

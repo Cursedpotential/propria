@@ -6,7 +6,7 @@ from uuid import UUID
 import httpx
 import pytest
 from app.config import settings
-from app.runtime import discovery, operating_mode
+from app.runtime import discovery
 from app.service import proffer
 from app.service.proffer_errors import ProfferError
 from app.types.discovery import FeedbackRequest
@@ -51,10 +51,8 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "proffer_matter_id", MATTER)
     monkeypatch.setattr(settings, "proffer_court_case_id", COURT)
 
-    async def verify(mode):
+    async def verify(header=None):
         assert mode in {"LIVE", "DEV"}
-
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verify)
     app = FastAPI()
 
     @app.middleware("http")
@@ -98,15 +96,6 @@ def test_actor_is_session_derived_and_body_cannot_spoof(client, monkeypatch):
     assert len(calls) == 1
 
 
-def test_dev_and_mode_mismatch_never_dispatch(client, monkeypatch):
-    calls = wire(monkeypatch, [])
-    body = request_body()
-    body["scope"] = {**SCOPE, "mode": "DEV"}
-    response = client.post("/api/discovery/runs?mode=DEV", json=body, headers={"Idempotency-Key": RUN})
-    assert response.status_code == 409
-    assert "isolated" in response.json()["detail"]
-    assert client.post("/api/discovery/runs?mode=LIVE", json=body, headers={"Idempotency-Key": RUN}).status_code == 409
-    assert calls == []
 
 
 def test_wrong_requested_or_returned_case_fails_closed(client, monkeypatch):

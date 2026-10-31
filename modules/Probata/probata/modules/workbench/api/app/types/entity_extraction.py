@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 PreviewHandle = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_-]{32,128}$")]
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -108,7 +108,7 @@ class WorkflowProgress(BaseModel):
     run_id: str | None = None
     outcome: str
     steps: list[WorkflowStep] = Field(default_factory=list)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ExtractionStarted(BaseModel):
@@ -119,7 +119,7 @@ class ExtractionStarted(BaseModel):
     extraction_id: str
     normalized_generation_id: str
     use_model: bool
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ValidationCheck(BaseModel):
@@ -137,7 +137,7 @@ class ValidationReport(BaseModel):
     checks: list[ValidationCheck]
     digest: str
     counts: dict[str, int] = Field(default_factory=dict)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class CommitStarted(BaseModel):
@@ -147,7 +147,7 @@ class CommitStarted(BaseModel):
     run_id: str
     commit_id: str
     counts: dict[str, int] = Field(default_factory=dict)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ProposalsResponse(BaseModel):
@@ -155,7 +155,7 @@ class ProposalsResponse(BaseModel):
 
     preview_handle: str
     normalized_generation_id: str
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     entities: Annotated[list[dict[str, Any]], Field(max_length=5000)]
     events: Annotated[list[dict[str, Any]], Field(max_length=5000)]
     extractions: list[dict[str, Any]] = Field(default_factory=list)
@@ -169,7 +169,7 @@ class CorrectionApplied(BaseModel):
 
     ok: bool
     normalized_generation_id: str
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class MarkedEvent(BaseModel):
@@ -177,7 +177,7 @@ class MarkedEvent(BaseModel):
 
     event: dict[str, Any]
     source_available_from: str | None = None
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class RecordAddressee(BaseModel):
@@ -197,7 +197,7 @@ class RecordView(BaseModel):
     source_available_from: str | None = None
     body: str = ""
     participants: list[RecordAddressee] = Field(default_factory=list)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class RegistryEntityView(BaseModel):
@@ -257,7 +257,7 @@ class AIReviewCandidatesResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     source_version_id: str
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     candidates: Annotated[list[AIReviewCandidate], Field(max_length=500)]
     next_cursor: str = ""
 
@@ -271,4 +271,4 @@ class AIReviewDecisionApplied(BaseModel):
     decision_id: str
     decision: Literal["approved", "rejected", "needs_info"]
     request_digest: Digest
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer_messages import BoundedReason, NonBlank, OpaqueCursor, OpaquePreviewHandle, Sha256Digest
 
 
@@ -118,7 +118,7 @@ class ProfferContentResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     package: ProfferPackageProjection
     attempt: ProfferAttemptProjection
     attempts_complete: bool

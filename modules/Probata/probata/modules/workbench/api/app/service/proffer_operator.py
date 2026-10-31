@@ -84,8 +84,8 @@ async def operator_snapshot(preview_handle: str, *, mode: MatterMode) -> Proffer
     if preview.preview_handle != operation.preview_handle or preview.matter_mode != mode:
         raise proffer.ProfferError("Proffer operator projection correlation failed", 502)
 
-    matter_id = str(matter_mode.configured_matter_id(mode))
-    court_case_id = str(matter_mode.configured_court_case_id(mode))
+    matter_id = str(matter_mode.configured_matter_id())
+    court_case_id = str(matter_mode.configured_court_case_id())
     stage_attempts = [stage.attempt or 0 for stage in operation.stages]
     selected = preview.recommended_handler
     ai_source = bool(preview.results and preview.results.source_kind == "ai_chat")

@@ -6,7 +6,7 @@ streams. Effects: backend reads/preparation; choose for Sources workspace open/r
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.runtime.source_inspection import source_content_endpoint
@@ -14,7 +14,7 @@ from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import SourceInspectionError
 from app.service.unit_workspace import workspace_original, workspace_request
 from app.service.workspace_selection import resolve_workspace_selection
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE
 from app.types.workspace_selection import WorkspaceSelectionRequest
 
 router = APIRouter(prefix="/workspaces", tags=["unit-workspaces"])
@@ -32,7 +32,6 @@ def _subject(request: Request) -> str:
 async def selection_endpoint(
     request: Request,
     body: WorkspaceSelectionRequest,
-    mode: Annotated[MatterMode, Query()] = "LIVE",
 ):
     """Resolve selected source pins to existing package candidates under normal authentication.
 
@@ -41,7 +40,7 @@ async def selection_endpoint(
     """
     _subject(request)
     try:
-        return await resolve_workspace_selection(body, mode=mode)
+        return await resolve_workspace_selection(body, mode=LIVE)
     except (SourceInspectionError, ProfferError) as error:
         raise HTTPException(error.status_code, error.detail) from None
 
@@ -52,7 +51,6 @@ async def workspace_endpoint(
     unit_id: str,
     revision: str,
     receipt_id: str,
-    mode: Annotated[MatterMode, Query()] = "LIVE",
 ):
     """Open/reopen with GET or explicitly prepare/retry pointers with POST.
 
@@ -66,7 +64,7 @@ async def workspace_endpoint(
             revision,
             receipt_id,
             publish=request.method == "POST",
-            mode=mode,
+            mode=LIVE,
         )
     except (SourceInspectionError, ProfferError) as error:
         raise HTTPException(error.status_code, error.detail) from None
@@ -79,7 +77,6 @@ async def original_endpoint(
     revision: str,
     receipt_id: str,
     member_id: str,
-    mode: Annotated[MatterMode, Query()] = "LIVE",
     range_header: Annotated[str | None, Header(alias="Range")] = None,
     download: bool = False,
 ):
@@ -95,7 +92,7 @@ async def original_endpoint(
             revision,
             receipt_id,
             member_id,
-            mode=mode,
+            mode=LIVE,
         )
         return await run_in_threadpool(
             source_content_endpoint,

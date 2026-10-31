@@ -117,7 +117,7 @@ def _cached(key: str, ttl: float, build: Callable[[], _CachedValue]) -> _CachedV
 def live_matter() -> str:
     """Resolve the single canonical case used by Live Imported views."""
     try:
-        return str(configured_matter_id("LIVE"))
+        return str(configured_matter_id())
     except MatterModeError as error:
         raise ImportedError(error.detail, error.status_code) from None
 

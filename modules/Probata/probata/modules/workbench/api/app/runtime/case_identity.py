@@ -26,10 +26,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Header, HTTPException, Path, Query, Request
 
-from app.runtime.operating_mode import OperatingMode
 from app.service import case_identity as service
 from app.service.proffer_errors import ProfferError
 from app.types.proffer import ProfferDecisionActor
+from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/api/case-identity", tags=["case identity"])
 
@@ -53,9 +53,9 @@ def _actor(request: Request) -> ProfferDecisionActor:
 
 
 @router.get("")
-async def read_endpoint(mode: OperatingMode):
+async def read_endpoint():
     try:
-        return await service.read(mode)
+        return await service.read(LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -85,103 +85,103 @@ UuidPath = Annotated[str, Path(pattern="^[0-9a-fA-F-]{36}$")]
 
 
 @router.get("/identifiers/{alias_id}/impact")
-async def identifier_impact_endpoint(alias_id: UuidPath, mode: OperatingMode):
+async def identifier_impact_endpoint(alias_id: UuidPath):
     """Preview one global identifier edit without changing registry or source rows.
 
     Inputs: alias ID and mode. Output: exact scope, current values and bounded counts.
     Effects: read-only service calls; pick before editing an existing mapping.
     """
     try:
-        return await service.identifier_impact(alias_id, mode)
+        return await service.identifier_impact(alias_id, LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/identifiers", status_code=201)
-async def identifier_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def identifier_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.add_identifier(body, actor, key, mode=mode)
+        return await service.add_identifier(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/identifiers/{alias_id}", status_code=201)
-async def identifier_edit_endpoint(alias_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def identifier_edit_endpoint(alias_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.edit_identifier(alias_id, body, actor, key, mode=mode)
+        return await service.edit_identifier(alias_id, body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/identifiers/{alias_id}/delete", status_code=201)
-async def identifier_delete_endpoint(alias_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def identifier_delete_endpoint(alias_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.delete_identifier(alias_id, body, actor, key, mode=mode)
+        return await service.delete_identifier(alias_id, body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/header", status_code=201)
-async def header_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def header_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.edit_header(body, actor, key, mode=mode)
+        return await service.edit_header(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/people", status_code=201)
-async def add_person_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def add_person_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.add_person(body, actor, key, mode=mode)
+        return await service.add_person(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/people/{person_id}", status_code=201)
-async def edit_person_endpoint(person_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def edit_person_endpoint(person_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.edit_person(person_id, body, actor, key, mode=mode)
+        return await service.edit_person(person_id, body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/triage", status_code=201)
-async def triage_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def triage_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.triage(body, actor, key, mode=mode)
+        return await service.triage(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/placeholders", status_code=201)
-async def placeholders_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def placeholders_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.add_placeholders(body, actor, key, mode=mode)
+        return await service.add_placeholders(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/contact-people", status_code=201)
-async def contact_people_endpoint(body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def contact_people_endpoint(body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.add_contact_people(body, actor, key, mode=mode)
+        return await service.add_contact_people(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/people/{person_id}/merge", status_code=201)
-async def merge_person_endpoint(person_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey, mode: OperatingMode):
+async def merge_person_endpoint(person_id: UuidPath, body: JsonObject, request: Request, key: IdempotencyKey):
     actor = _actor(request)
     try:
-        return await service.merge_person(person_id, body, actor, key, mode=mode)
+        return await service.merge_person(person_id, body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None

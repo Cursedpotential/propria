@@ -10,7 +10,6 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 
 from app.repo.imported_pg import ImportedError
-from app.runtime.operating_mode import OperatingMode
 from app.service import bulk_review as service
 from app.service.proffer_errors import ProfferError
 from app.types.bulk_review import (
@@ -21,6 +20,7 @@ from app.types.bulk_review import (
     SaveSelection,
 )
 from app.types.proffer import ProfferDecisionActor
+from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/bulk-review", tags=["review"])
 
@@ -43,30 +43,30 @@ async def _call(call):
 
 
 @router.post("/selections", response_model=SavedSelection)
-async def save_selection(body: SaveSelection, request: Request, mode: OperatingMode):
+async def save_selection(body: SaveSelection, request: Request):
     """Save complete bounded catalog membership; inputs query/actor, output receipt.
 
     Effects: one native correction; use a new selection ID only for a new intent.
     """
-    return await _call(service.save_selection(body, _actor(request), mode=mode))
+    return await _call(service.save_selection(body, _actor(request), mode=LIVE))
 
 
 @router.get("/selections/{anchor}/{selection_id}", response_model=SavedSelection)
-async def read_selection(anchor: UUID, selection_id: UUID, mode: OperatingMode):
+async def read_selection(anchor: UUID, selection_id: UUID):
     """Reopen exact saved members; inputs anchor/ID, output manifest; SELECT only."""
-    return await _call(service.read_selection(anchor, selection_id, mode=mode))
+    return await _call(service.read_selection(anchor, selection_id, mode=LIVE))
 
 
 @router.get("/sources/{version}", response_model=ReviewState)
-async def read_state(version: UUID, mode: OperatingMode):
+async def read_state(version: UUID):
     """Read source review revisions; input version, output state; no processing."""
-    return await _call(service.read_state(version, mode=mode))
+    return await _call(service.read_state(version, mode=LIVE))
 
 
 @router.post("/commands", response_model=CommandOutcome)
-async def apply_command(body: ReviewCommand, request: Request, mode: OperatingMode):
+async def apply_command(body: ReviewCommand, request: Request):
     """Apply one typed overlay; inputs pin/actor/revision, output truthful outcome.
 
     Effects: at most one native correction. Retry unchanged after unknown results.
     """
-    return await _call(service.apply_command(body, _actor(request), mode=mode))
+    return await _call(service.apply_command(body, _actor(request), mode=LIVE))

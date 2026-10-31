@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 Horizon = Literal["as_lived", "hindsight"]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
@@ -75,7 +75,7 @@ class ContextReviewView(BaseModel):
     horizon: Horizon
     reviews: list[ReviewRevision]
     foreshadowing: list[ForeshadowingRevision] | None = None
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ContextReviewRequest(BaseModel):
@@ -122,4 +122,4 @@ class ContextReviewReceipt(BaseModel):
     revision: Annotated[int, Field(ge=1)]
     recorded_at: datetime
     horizon: Horizon
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

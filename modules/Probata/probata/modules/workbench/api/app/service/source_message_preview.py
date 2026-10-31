@@ -5,7 +5,6 @@ import httpx
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from app.config import settings
-from app.service.proffer import _service_authorization_headers
 from app.service.proffer_errors import ProfferError
 from app.service.source_inspection import _metadata
 from app.types.proffer import ProfferDecisionActor
@@ -13,12 +12,11 @@ from app.types.source_message_preview import (
     SourceMessagePreviewPending, SourceMessagePreviewReady, SourceMessagePreviewRequest,
 )
 
-MAX_RESPONSE_BYTES = 512 * 1024
 BASE_PATH = "/reference-import/source-preview"
 
 
 async def _relay(method: str, path: str, actor: ProfferDecisionActor, body: dict | None = None):
-    """Read a capped Go response using the existing mounted service credential.
+    """Read a Go response.
 
     Inputs: fixed route, middleware-validated actor and optional JSON request. Outputs: typed page and
     HTTP status. Effects: one fifteen-second upstream call, cancelled with its task.
@@ -29,13 +27,10 @@ async def _relay(method: str, path: str, actor: ProfferDecisionActor, body: dict
     try:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
             async with client.stream(method, settings.proffer_starter_url.rstrip("/") + path,
-                                     headers={**_service_authorization_headers(),
-                                              "X-authentik-uid": actor.subject_uid,
+                                     headers={"X-authentik-uid": actor.subject_uid,
                                               "X-authentik-username": actor.username}, json=body) as response:
                 data = bytearray()
                 async for chunk in response.aiter_bytes(chunk_size=16384):
-                    if len(data) + len(chunk) > MAX_RESPONSE_BYTES:
-                        raise ProfferError("Message preview exceeded its response limit", 502)
                     data.extend(chunk)
                 status = response.status_code
     except httpx.TimeoutException:

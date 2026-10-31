@@ -17,7 +17,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _require_mode, _validated
+from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _validated
 from app.service.source_sidecars import find_sidecars
 from app.types.matter_mode import MatterMode
 from app.types.proffer import ProfferDecisionActor
@@ -119,7 +119,6 @@ async def metadata_screen(
     preview_handle: str, *, mode: MatterMode, subject_sha256: str | None = None
 ) -> MetadataScreenResponse:
     """Every metadata fact the platform holds for one file of the run, plus its sidecars."""
-    await _require_mode(preview_handle, mode)
     path = f"/reference-import/previews/{preview_handle}/metadata"
     if subject_sha256:
         path += f"?subject_sha256={subject_sha256}"
@@ -150,7 +149,6 @@ async def correct_metadata(
     mode: MatterMode,
 ) -> MetadataCorrectionReceipt:
     """Append one attributed correction; the observed value is never written."""
-    await _require_mode(preview_handle, mode)
     body = request.model_dump(mode="json")
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     key = hashlib.sha256(f"{preview_handle}\x00{actor.subject_uid}\x00{canonical}".encode()).hexdigest()

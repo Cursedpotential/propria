@@ -54,8 +54,8 @@ async def start_source_action(body: SourceAction, request: Request, idempotency_
     """
     headers = _actor_headers(request, idempotency_key)
     try:
-        matter = configured_matter_id("LIVE")
-        court_case = configured_court_case_id("LIVE")
+        matter = configured_matter_id()
+        court_case = configured_court_case_id()
         response = await proffer._request(
             "POST", "/reference-import/atomic-tools/actions",
             json={"operating_mode": "LIVE", "matter_id": str(matter), "court_case_id": str(court_case), **body.model_dump()},

@@ -1,7 +1,7 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-19
 import pytest
 from app.config import settings
-from app.runtime import operating_mode
+from app.service import case_scope
 from httpx import ASGITransport, AsyncClient
 from main import app
 
@@ -23,13 +23,17 @@ def fixed_case_boundary_fixture(monkeypatch, request):
     monkeypatch.setattr(imported, "warm", lambda: None)
     monkeypatch.setattr(settings, "proffer_matter_id", "11111111-1111-4111-8111-111111111111")
     monkeypatch.setattr(settings, "proffer_court_case_id", "22222222-2222-4222-8222-222222222222")
-    if request.module.__name__.endswith("test_proffer_mode_isolation"):
+    if request.module.__name__.endswith(("test_case_scope_transport", "test_case_identity", "test_single_case")):
         return
 
-    async def verified_scope(_mode):
+    async def verified_scope(_header=None):
         return None
 
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
+    monkeypatch.setattr(case_scope, "verify_case_scope", verified_scope)
+    from app.service import bulk_review, case_identity
+
+    monkeypatch.setattr(bulk_review, "verify_case_scope", verified_scope)
+    monkeypatch.setattr(case_identity, "verify_case_scope", verified_scope)
 
 
 @pytest.fixture

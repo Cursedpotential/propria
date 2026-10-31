@@ -10,7 +10,6 @@ import asyncio
 import pytest
 from app.runtime import proffer_cancel as runtime
 from app.service import proffer, proffer_cancel
-from app.service.matter_mode import _clear_preview_modes_for_tests, bind_preview_mode
 from app.types.proffer import ProfferDecisionActor
 from app.types.proffer_cancel import ProfferCancelRequest
 from fastapi import HTTPException
@@ -22,10 +21,7 @@ PREVIEW_HANDLE = "preview_handle_abcdefghijklmnopqrstuvwxyz"
 
 @pytest.fixture(autouse=True)
 def preview_mode_binding():
-    _clear_preview_modes_for_tests()
-    bind_preview_mode(PREVIEW_HANDLE, "LIVE")
     yield
-    _clear_preview_modes_for_tests()
 
 
 def test_cancel_requires_a_reason_and_rejects_browser_actor_fields() -> None:
@@ -65,7 +61,7 @@ def test_cancel_posts_to_the_engine_route_with_the_actor_in_trusted_headers(monk
 def test_cancel_route_fails_closed_without_an_authenticated_subject() -> None:
     request = Request({"type": "http", "headers": []})
     with pytest.raises(HTTPException) as error:
-        asyncio.run(runtime.cancel_endpoint(PREVIEW_HANDLE, ProfferCancelRequest(reason="x"), request, "LIVE"))
+        asyncio.run(runtime.cancel_endpoint(PREVIEW_HANDLE, ProfferCancelRequest(reason="x"), request))
     assert error.value.status_code == 401
 
 

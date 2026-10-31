@@ -29,7 +29,6 @@ async def decide(
     *,
     mode: MatterMode,
 ) -> ProfferDecisionResponse:
-    await proffer._require_mode(preview_handle, mode)
     response = await proffer._request(
         "POST",
         f"/reference-import/previews/{preview_handle}/decision",
@@ -72,7 +71,6 @@ async def decide_repair(
     *,
     mode: MatterMode,
 ) -> ProfferRepairDecisionResponse:
-    await proffer._require_mode(preview_handle, mode)
     response = await proffer._request(
         "POST",
         f"/reference-import/previews/{preview_handle}/repair-decision",

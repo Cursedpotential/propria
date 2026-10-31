@@ -11,13 +11,11 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.config import settings
-from app.service.matter_mode import MatterModeError, require_preview_mode
 from app.service.proffer import (
     ProfferError,
     _json_payload,
     _mode_payload,
     _require_mode_configuration,
-    _service_authorization_headers,
     _validated,
 )
 from app.types.proffer import MatterMode, ProfferPreviewEvent, ProfferUploadResponse
@@ -38,13 +36,9 @@ async def open_preview_event_stream(
     preview_handle: str, *, mode: MatterMode, last_event_id: int | None
 ) -> tuple[httpx.AsyncClient, httpx.Response]:
     """Open the dedicated Proffer event stream; legacy run events are never consulted."""
-    try:
-        require_preview_mode(preview_handle, mode)
-    except MatterModeError as error:
-        raise ProfferError(error.detail, error.status_code) from None
     if not settings.proffer_starter_url.strip():
         raise ProfferError("Proffer starter is not configured", 503)
-    headers = {"Accept": "text/event-stream", **_service_authorization_headers()}
+    headers = {"Accept": "text/event-stream"}
     if last_event_id is not None:
         headers["Last-Event-ID"] = str(last_event_id)
     client = httpx.AsyncClient(timeout=httpx.Timeout(connect=15.0, read=None, write=15.0, pool=15.0))
@@ -118,7 +112,7 @@ async def open_upload_stream(
     """Open a streaming acquisition upload; caller owns response/client closure."""
     if not settings.proffer_starter_url.strip():
         raise ProfferError("Proffer acquisition upload is not configured", 503)
-    headers: dict[str, str] = _service_authorization_headers()
+    headers: dict[str, str] = {}
     if content_type:
         headers["Content-Type"] = content_type
     if content_length:

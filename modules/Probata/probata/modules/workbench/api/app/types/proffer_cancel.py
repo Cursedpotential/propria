@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import OpaquePreviewHandle
 
 CancelReason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
@@ -26,4 +26,4 @@ class ProfferCancelResponse(BaseModel):
 
     preview_handle: OpaquePreviewHandle
     status: Literal["cancel_requested"]
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

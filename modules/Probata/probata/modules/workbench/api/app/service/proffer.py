@@ -10,23 +10,16 @@ app/service/proffer_content.py (DF-18: this module was over the 300-line cap).
 from __future__ import annotations
 
 import json
-import re
-import stat
-from pathlib import Path
 from typing import Any
 
 import httpx
 from pydantic import ValidationError
 
 from app.config import settings
-from app.service import preview_mode_recovery
-from app.service.matter_mode import (
-    MatterModeError,
-    configured_matter_id,
-)
+from app.service.matter_mode import MatterModeError, configured_matter_id
 from app.service.proffer_errors import ProfferError, upstream_payload
 from app.service.proffer_sources import browse_sources  # noqa: F401
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import (
     ProfferContentResponse,
     ProfferDecisionActor,
@@ -42,38 +35,12 @@ from app.types.proffer import (
 )
 from app.types.proffer_search import PreviewMessageFilter
 
-_SERVICE_TOKEN = re.compile(r"[A-Za-z0-9\-._~+/]+={0,}")
-_MIN_SERVICE_TOKEN_BYTES = 32
-_MAX_SERVICE_TOKEN_BYTES = 4096
-_MAX_SERVICE_TOKEN_FILE_BYTES = _MAX_SERVICE_TOKEN_BYTES + 2
-_SAFE_SERVICE_AUTH_ERROR = "Proffer service authentication is unavailable or invalid"
-
-
 def _service_authorization_headers() -> dict[str, str]:
-    """Read and validate the mounted Proffer service token for one request."""
-    path = Path(settings.proffer_service_token_file)
-    if not path.is_absolute():
-        raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503)
-    try:
-        file_info = path.lstat()
-        if not stat.S_ISREG(file_info.st_mode) or not (
-            _MIN_SERVICE_TOKEN_BYTES <= file_info.st_size <= _MAX_SERVICE_TOKEN_FILE_BYTES
-        ):
-            raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503)
-        with path.open("rb") as secret_file:
-            raw = secret_file.read(_MAX_SERVICE_TOKEN_FILE_BYTES + 1)
-    except OSError:
-        raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503) from None
-    raw = raw.rstrip(b"\r\n")
-    if not (_MIN_SERVICE_TOKEN_BYTES <= len(raw) <= _MAX_SERVICE_TOKEN_BYTES) or b"\x00" in raw:
-        raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503)
-    try:
-        token = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503) from None
-    if _SERVICE_TOKEN.fullmatch(token) is None:
-        raise ProfferError(_SAFE_SERVICE_AUTH_ERROR, 503)
-    return {"Authorization": f"Bearer {token}"}
+    """Return no headers: the internal service token was removed (owner, 2026-10-31); the private tailnet is the boundary.
+
+    Kept as a function only because the intake relay modules still import it until they are deleted.
+    """
+    return {}
 
 
 def _detail(response: httpx.Response) -> str:
@@ -85,7 +52,6 @@ async def _request(method: str, path: str, **kwargs: Any) -> httpx.Response:
     if not settings.proffer_starter_url.strip():
         raise ProfferError("Proffer starter is not configured", 503)
     headers = {key: value for key, value in dict(kwargs.pop("headers", {})).items() if key.lower() != "authorization"}
-    headers.update(_service_authorization_headers())
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.request(
@@ -106,37 +72,19 @@ def _mode_call(call, *args):
         raise ProfferError(error.detail, error.status_code) from None
 
 
-def _mode_payload(payload: Any, label: str, mode: MatterMode) -> dict[str, Any]:
-    """Add the BFF-only mode echo while rejecting contradictory upstream data."""
+def _mode_payload(payload: Any, label: str, mode: MatterMode = LIVE) -> dict[str, Any]:
+    """Stamp the one operating mode on an engine answer; an echo of any other value (an old run) reads as Live."""
     if not isinstance(payload, dict):
         raise ProfferError(f"Proffer starter returned an invalid {label}", 502)
-    upstream_mode = payload.get("matter_mode")
-    if upstream_mode is not None and upstream_mode != mode:
-        raise ProfferError(f"Proffer starter returned {label} for a different matter mode", 502)
-    result = dict(payload)
-    result["matter_mode"] = mode
-    return result
+    return {**payload, "matter_mode": mode}
 
 
-def _require_mode_configuration(mode: MatterMode) -> None:
-    _mode_call(configured_matter_id, mode)
+def _require_mode_configuration(mode: MatterMode = LIVE) -> None:
+    """Raise a ProfferError that names the missing setting when the configured matter is unusable."""
+    _mode_call(configured_matter_id)
 
 
-from app.service.proffer_start import operation_binding as _operation_binding
 from app.service.proffer_start import start as start
-
-
-async def _require_mode(preview_handle: str, mode: MatterMode) -> None:
-    """Mode check that survives a BFF restart (see preview_mode_recovery)."""
-    try:
-        await preview_mode_recovery.require(preview_handle, mode, _operation_binding)
-    except MatterModeError as error:
-        raise ProfferError(error.detail, error.status_code) from None
-
-
-async def require_preview_mode(preview_handle: str, *, mode: MatterMode) -> None:
-    """Bind a write to the handle's configured matter mode before admission."""
-    await _require_mode(preview_handle, mode)
 
 
 def _validated(model, payload: Any, label: str):
@@ -201,7 +149,6 @@ async def decide_repair(
 
 
 async def preview(preview_handle: str, *, mode: MatterMode) -> ProfferPreviewResponse:
-    await _require_mode(preview_handle, mode)
     response = await _request("GET", f"/reference-import/previews/{preview_handle}")
     result = _validated(
         ProfferPreviewResponse,
@@ -260,8 +207,6 @@ async def validated_preview_events(response, *, preview_handle: str, mode: Matte
 async def open_upload_stream(body, *, mode: MatterMode, content_type: str | None, content_length: str | None):
     from app.service.proffer_streams import open_upload_stream as implementation
 
-    if mode == "DEV":
-        raise ProfferError("Development writes require an isolated data workspace; no canonical write was dispatched", 409)
     return await implementation(body, content_type=content_type, content_length=content_length)
 
 

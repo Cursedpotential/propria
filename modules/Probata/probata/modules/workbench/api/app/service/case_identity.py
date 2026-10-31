@@ -83,7 +83,7 @@ async def read(mode: MatterMode) -> dict[str, Any]:
     """
     response = await proffer._request("GET", "/case-identity", params={"mode": mode})
     view = _object(response, "case identity", _VIEW_KEYS)
-    await verify_case_scope(mode, view)
+    await verify_case_scope(view)
     if view.get("mode") != mode:
         raise ProfferError("Proffer starter returned the case identity of a different mode", 502)
     view["catalog"] = await asyncio.to_thread(_catalog_section, view)
@@ -127,14 +127,13 @@ async def identifier_impact(alias_id: str, mode: MatterMode) -> dict[str, Any]:
 
 
 async def _write(path: str, body: dict[str, Any], actor: ProfferDecisionActor, key: str, *, mode: MatterMode) -> dict[str, Any]:
-    """Forward one Live identity edit; Dev has no isolated data workspace.
+    """Forward one Live identity edit.
 
     Inputs: bounded path/body, authenticated actor, retry key and canonical mode.
     Output: validated registry receipt. Effects: engine POST and cache invalidation.
     Pick through the typed sibling wrapper matching the intended registry edit.
     """
-    if mode == "DEV":
-        raise ProfferError("Development writes require an isolated data workspace; no canonical write was dispatched", 409)
+    await verify_case_scope()
     response = await proffer._request("POST", path, json=body, headers=_headers(actor, key), params={"mode": mode})
     receipt = _object(response, "case identity receipt", _RECEIPT_KEYS)
     receipt["replayed"] = bool(receipt.get("replayed"))

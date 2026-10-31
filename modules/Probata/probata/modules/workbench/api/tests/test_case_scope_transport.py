@@ -9,12 +9,11 @@ import time
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from app.config import settings
-from app.runtime import operating_mode
-from app.service import case_scope, proffer
+from app.service import case_scope
 from app.service.proffer_errors import ProfferError
 
 MATTER = "11111111-1111-4111-8111-111111111111"
@@ -46,14 +45,9 @@ def header(mode="LIVE"):
 
 @pytest.fixture(autouse=True)
 def configured(monkeypatch, tmp_path):
-    token = tmp_path / "mounted-token"
-    token.write_text(TOKEN + "\r\n")
     monkeypatch.setattr(settings, "proffer_matter_id", MATTER)
     monkeypatch.setattr(settings, "proffer_court_case_id", COURT)
     monkeypatch.setattr(settings, "proffer_starter_url", "http://starter.private:8000")
-    monkeypatch.setattr(settings, "proffer_service_token_file", str(token))
-    monkeypatch.setattr(operating_mode, "verify_case_scope", case_scope.verify_case_scope)
-    return token
 
 
 def transport(monkeypatch, handler):
@@ -67,8 +61,8 @@ def transport(monkeypatch, handler):
     return calls
 
 
-@pytest.mark.parametrize("mode", ["LIVE", "DEV"])
-def test_private_authenticated_scope_excludes_environment_proxies_and_is_fresh(monkeypatch, mode):
+def test_private_scope_read_excludes_environment_proxies_and_is_fresh(monkeypatch):
+    mode = "LIVE"
     for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
         monkeypatch.setenv(key, "http://untrusted-proxy.invalid:9999")
     monkeypatch.setenv("NO_PROXY", "")
@@ -81,7 +75,7 @@ def test_private_authenticated_scope_excludes_environment_proxies_and_is_fresh(m
         requests.append(request)
         assert str(request.url) == f"http://starter.private:8000/case-identity/scope?mode={mode}"
         assert request.method == "GET"
-        assert request.headers["authorization"] == f"Bearer {TOKEN}"
+        assert "authorization" not in request.headers  # no internal service token
         assert request.headers["accept-encoding"] == "identity"
         stream = Bytes([json.dumps(header(mode)).encode()])
         streams.append(stream)
@@ -89,34 +83,18 @@ def test_private_authenticated_scope_excludes_environment_proxies_and_is_fresh(m
 
     options = transport(monkeypatch, upstream)
     for _ in range(2):
-        asyncio.run(case_scope.verify_case_scope(mode))
+        asyncio.run(case_scope.verify_case_scope())
     assert len(requests) == len(options) == 2
     assert all(option == {"timeout": 5.0, "trust_env": False, "follow_redirects": False} for option in options)
     assert all(stream.closed for stream in streams)
 
 
-@pytest.mark.parametrize("size", [65535, 65536, 65537])
-def test_streaming_size_boundary_counts_actual_bytes_without_length_header(monkeypatch, size):
-    data = json.dumps(header()).encode()
-    data += b" " * (size - len(data))
-    stream = Bytes([data[:40000], data[40000:]])
-    transport(monkeypatch, lambda _: httpx.Response(200, stream=stream))
-    if size <= 65536:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
-    else:
-        with pytest.raises(ProfferError) as denied:
-            asyncio.run(case_scope.verify_case_scope("LIVE"))
-        assert denied.value.status_code == 502
-    assert stream.closed
-
-
-@pytest.mark.parametrize("headers", [{"content-length": "65537"}, {"content-length": "-1"},
-                                     {"content-length": "invalid"}, {"content-encoding": "gzip"}])
-def test_invalid_bounds_or_compression_reject_before_reading_body(monkeypatch, headers):
-    stream = Bytes([b"unbounded secret-bearing error body"])
+@pytest.mark.parametrize("headers", [{"content-encoding": "gzip"}])
+def test_compression_is_rejected_before_reading_the_body(monkeypatch, headers):
+    stream = Bytes([b"compressed body"])
     transport(monkeypatch, lambda _: httpx.Response(200, headers=headers, stream=stream))
     with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
+        asyncio.run(case_scope.verify_case_scope())
     assert denied.value.status_code == 502
     assert stream.reads == 0 and stream.closed
 
@@ -132,9 +110,9 @@ def test_non_200_is_denied_without_redirect_body_read_or_bearer_forwarding(monke
 
     transport(monkeypatch, upstream)
     with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
+        asyncio.run(case_scope.verify_case_scope())
     assert denied.value.status_code == 503
-    assert TOKEN not in str(denied.value)
+    assert str(status) in denied.value.detail
     assert len(requests) == 1 and requests[0].url.host == "starter.private"
     assert stream.reads == 0 and stream.closed
 
@@ -146,7 +124,7 @@ def test_ambiguous_or_invalid_json_fails_closed(monkeypatch, raw):
     stream = Bytes([raw])
     transport(monkeypatch, lambda _: httpx.Response(200, stream=stream))
     with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
+        asyncio.run(case_scope.verify_case_scope())
     assert denied.value.status_code == 502
     assert stream.closed
 
@@ -159,7 +137,7 @@ def test_total_deadline_stops_dripping_response_and_closes_stream(monkeypatch, d
     transport(monkeypatch, lambda _: httpx.Response(200, stream=stream))
     started = time.monotonic()
     with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
+        asyncio.run(case_scope.verify_case_scope())
     assert denied.value.status_code == 503
     assert deadline <= time.monotonic() - started < deadline + 0.5
     assert 0 < stream.reads < 100 and stream.closed
@@ -171,49 +149,26 @@ def test_total_deadline_stops_dripping_response_and_closes_stream(monkeypatch, d
                                 "http://starter\n", "http://starter/path with space"])
 def test_invalid_url_is_denied_before_auth_or_network(monkeypatch, url):
     monkeypatch.setattr(settings, "proffer_starter_url", url)
-    monkeypatch.setattr(proffer, "_service_authorization_headers", lambda: pytest.fail("must not read secret"))
     monkeypatch.setattr(case_scope.httpx, "AsyncClient", lambda **_: pytest.fail("must not open client"))
     with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
+        asyncio.run(case_scope.verify_case_scope())
     assert denied.value.status_code == 503
     assert "password" not in str(denied.value)
 
 
-@pytest.mark.parametrize("kind", ["relative", "missing", "directory", "symlink", "short", "oversized", "invalid"])
-def test_auth_requires_existing_regular_bounded_valid_mounted_file(monkeypatch, configured, tmp_path, kind):
-    path = configured
-    if kind == "relative":
-        path = "relative-token"
-    elif kind == "missing":
-        path = tmp_path / "missing"
-    elif kind == "directory":
-        path = tmp_path
-    elif kind == "symlink":
-        path = tmp_path / "link"
-        path.symlink_to(configured)
-    else:
-        path.write_bytes({"short": b"short", "oversized": b"a" * 4099, "invalid": b"a" * 40 + b"\x00"}[kind])
-    monkeypatch.setattr(settings, "proffer_service_token_file", str(path))
-    monkeypatch.setattr(case_scope.httpx, "AsyncClient", lambda **_: pytest.fail("must not open client"))
-    with pytest.raises(ProfferError) as denied:
-        asyncio.run(case_scope.verify_case_scope("LIVE"))
-    assert denied.value.status_code == 503 and TOKEN not in str(denied.value)
-
-
-@pytest.mark.parametrize("mode,field,value", [("unknown", None, None), ("LIVE", "proffer_matter_id", ""),
-                                            ("DEV", "proffer_court_case_id", "cafebabe-cafe-babe-cafe-babecafebabe")])
-def test_bad_mode_or_case_config_precedes_secret_and_network(monkeypatch, mode, field, value):
+@pytest.mark.parametrize("field,value", [("proffer_matter_id", ""),
+                                         ("proffer_court_case_id", "cafebabe-cafe-babe-cafe-babecafebabe")])
+def test_bad_case_config_precedes_network(monkeypatch, field, value):
     if field:
         monkeypatch.setattr(settings, field, value)
         monkeypatch.setattr(settings, "proffer_real_matter_id", "")
         monkeypatch.setattr(settings, "proffer_real_court_case_id", "")
-    monkeypatch.setattr(proffer, "_service_authorization_headers", lambda: pytest.fail("must not read secret"))
     monkeypatch.setattr(case_scope.httpx, "AsyncClient", lambda **_: pytest.fail("must not open client"))
     with pytest.raises(ProfferError):
-        asyncio.run(case_scope.verify_case_scope(mode))
+        asyncio.run(case_scope.verify_case_scope())
 
 
-@pytest.mark.parametrize("failure", ["redirect", "huge", "duplicate", "timeout", "network", "foreign-parent"])
+@pytest.mark.parametrize("failure", ["redirect", "duplicate", "timeout", "network", "foreign-parent"])
 def test_failed_scope_transport_cannot_dispatch_downstream_mutation(monkeypatch, failure):
     monkeypatch.setattr(case_scope, "_TIMEOUT_SECONDS", 0.08)
     requests, mutations = [], []
@@ -225,18 +180,22 @@ def test_failed_scope_transport_cannot_dispatch_downstream_mutation(monkeypatch,
         payload = header()
         payload["court_case"]["matter_id"] = "foreign" if failure == "foreign-parent" else MATTER
         raw = b'{"mode":"DEV","mode":"LIVE"}' if failure == "duplicate" else json.dumps(payload).encode()
-        stream = Bytes([b"a" * 65537] if failure == "huge" else [raw], delay=0.2 if failure == "timeout" else 0)
+        stream = Bytes([raw], delay=0.2 if failure == "timeout" else 0)
         return httpx.Response(302 if failure == "redirect" else 200, stream=stream)
 
     transport(monkeypatch, upstream)
     app = FastAPI()
 
     @app.post("/mutate")
-    async def mutation(mode: operating_mode.OperatingMode):
-        mutations.append(mode)
+    async def mutation():
+        try:
+            await case_scope.verify_case_scope()
+        except ProfferError as error:
+            raise HTTPException(error.status_code, error.detail) from None
+        mutations.append("ran")
         return {}
 
-    response = TestClient(app).post("/mutate?mode=LIVE")
+    response = TestClient(app).post("/mutate")
     assert response.status_code in {502, 503}
     assert len(requests) == 1 and mutations == []
-    assert TOKEN not in response.text and "private URL" not in response.text
+    assert response.json()["detail"]  # the real reason reaches the caller

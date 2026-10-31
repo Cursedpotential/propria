@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from app.repo.proffer_media_store import list_media_objects, open_media_object
-from app.service.proffer import ProfferError, _require_mode
+from app.service.proffer import ProfferError
 from app.service.proffer_media_prefix import derived_media_prefix
 from app.service.proffer_operations import operation
 from app.types.matter_mode import MatterMode
@@ -113,7 +113,6 @@ def _parse_range(header: str | None, size: int) -> tuple[int, int] | None:
 
 async def resolve_media(preview_handle: str, sha256: str, *, mode: MatterMode) -> ResolvedMedia:
     """Resolve `sha256` to one object, refusing anything outside the run's own prefix."""
-    await _require_mode(preview_handle, mode)
     run = await operation(preview_handle)
     return resolve_source_media(run.source_ref, sha256)
 

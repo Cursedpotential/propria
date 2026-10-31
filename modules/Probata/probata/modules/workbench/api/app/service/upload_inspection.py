@@ -10,7 +10,7 @@ from urllib.parse import quote
 import httpx
 
 from app.config import settings
-from app.service.proffer import ProfferError, _service_authorization_headers
+from app.service.proffer import ProfferError
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -97,7 +97,7 @@ async def inspect_retained_upload(
         request = client.build_request(
             "HEAD",
             f"{settings.proffer_starter_url.rstrip('/')}/acquisition/upload/{sha256}",
-            headers={"Accept-Encoding": "identity", "If-Match": etag, **_service_authorization_headers()},
+            headers={"Accept-Encoding": "identity", "If-Match": etag},
         )
         response = await client.send(request, stream=True)
         if response.status_code != 200:
@@ -165,7 +165,7 @@ async def open_retained_upload_content(
     if not settings.proffer_starter_url.strip():
         raise ProfferError("Proffer starter is not configured", 503)
     etag = f'"{sha256}"'
-    headers = {"If-Match": etag, **_service_authorization_headers()}
+    headers = {"If-Match": etag}
     if byte_range:
         headers["Range"] = byte_range
     client = httpx.AsyncClient(

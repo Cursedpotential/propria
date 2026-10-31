@@ -11,8 +11,8 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Path
 from fastapi.responses import StreamingResponse
 
-from app.runtime.operating_mode import OperatingMode
 from app.service.proffer import ProfferError, open_preview_event_stream, validated_preview_events
+from app.types.matter_mode import LIVE
 
 router = APIRouter(tags=["proffer"])
 
@@ -26,7 +26,6 @@ def _translate(error: ProfferError) -> HTTPException:
 @router.get("/previews/{preview_handle}/events")
 async def preview_events_endpoint(
     preview_handle: PreviewHandle,
-    mode: OperatingMode,
     last_event_id_header: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
 ):
     last_event_id: int | None = None
@@ -38,7 +37,7 @@ async def preview_events_endpoint(
         if last_event_id < 0:
             raise HTTPException(status_code=422, detail="Last-Event-ID must be a non-negative integer")
     try:
-        client, response = await open_preview_event_stream(preview_handle, mode=mode, last_event_id=last_event_id)
+        client, response = await open_preview_event_stream(preview_handle, mode=LIVE, last_event_id=last_event_id)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -47,7 +46,7 @@ async def preview_events_endpoint(
             async for event in validated_preview_events(
                 response,
                 preview_handle=preview_handle,
-                mode=mode,
+                mode=LIVE,
                 last_event_id=last_event_id,
             ):
                 yield event

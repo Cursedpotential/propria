@@ -83,11 +83,7 @@ async def start_batch(
     Effects: one engine POST then durable status GET; Dev dispatch is denied.
     Pick over single start for folder fan-out owned by the engine.
     """
-    if mode == "DEV":
-        raise ProfferError("Development writes require an isolated data workspace; no canonical write was dispatched", 409)
-    if request.matter_mode != mode:
-        raise ProfferError("matter_mode in the start-batch body must match the mode query", 409)
-    _mode_call(require_scope, mode, request.matter_id, request.court_case_id)
+    _mode_call(require_scope, request.matter_id, request.court_case_id)
     if request.unit_roots is not None:
         validate_unit_roots(request.folder_ref, request.unit_roots)
     body = request.model_dump(mode="json", exclude={"matter_mode", "unit_roots"})
@@ -118,8 +114,8 @@ async def batch_status(batch_id: str, *, mode: MatterMode) -> ProfferBatchStatus
     raw = _json_payload(response, "batch status")
     if not isinstance(raw, dict) or (
         raw.get("operating_mode") != mode
-        or raw.get("matter_id") != str(_mode_call(configured_matter_id, mode))
-        or raw.get("court_case_id") != str(_mode_call(configured_court_case_id, mode))
+        or raw.get("matter_id") != str(_mode_call(configured_matter_id))
+        or raw.get("court_case_id") != str(_mode_call(configured_court_case_id))
     ):
         raise ProfferError("Batch has no matching explicit durable operating policy and case scope", 409)
     # Durable proof fields belong to the engine boundary, not the projection's

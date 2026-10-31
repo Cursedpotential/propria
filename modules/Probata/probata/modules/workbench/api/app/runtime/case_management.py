@@ -11,7 +11,6 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import ValidationError
 
-from app.runtime.operating_mode import OperatingMode
 from app.service import case_management as service
 from app.service.matter_mode import MatterModeError, configured_court_case_id, configured_matter_id, require_matter, require_scope
 from app.types.case_management import (
@@ -33,7 +32,7 @@ from app.types.case_management import (
 from app.types.case_management_mode import ModeBoundMatter, ModeBoundMatterDetail, ModeBoundMatterList
 from app.types.conversation_context import ConversationContext
 from app.types.evidence_detail import CourtReadiness, EvidenceDetail
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 router = APIRouter(prefix="/api", tags=["matters"])
 
@@ -52,7 +51,7 @@ def get_case_management_capabilities_endpoint():
 
 def _configured_mode_matter(mode: MatterMode) -> tuple[UUID, dict]:
     try:
-        matter_id = configured_matter_id(mode)
+        matter_id = configured_matter_id()
     except MatterModeError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     try:
@@ -66,27 +65,26 @@ def _configured_mode_matter(mode: MatterMode) -> tuple[UUID, dict]:
 
 def _require_mode_matter(mode: MatterMode, matter_id: UUID) -> None:
     try:
-        require_matter(mode, matter_id)
+        require_matter(matter_id)
     except MatterModeError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
 
 
 def _require_mode_scope(mode: MatterMode, matter_id: UUID, court_case_id: UUID) -> None:
     try:
-        require_scope(mode, matter_id, court_case_id)
+        require_scope(matter_id, court_case_id)
     except MatterModeError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
 
 
 @router.get("/matters", response_model=ModeBoundMatterList)
 def list_matters_endpoint(
-    mode: OperatingMode,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    _, payload = _configured_mode_matter(mode)
+    _, payload = _configured_mode_matter(LIVE)
     try:
-        matter = ModeBoundMatter.model_validate({**payload, "matter_mode": mode})
+        matter = ModeBoundMatter.model_validate({**payload, "matter_mode": LIVE})
     except (ValidationError, ValueError, TypeError):
         raise HTTPException(status_code=502, detail="Spine returned an invalid configured matter") from None
     return ModeBoundMatterList(
@@ -94,14 +92,14 @@ def list_matters_endpoint(
         total=1,
         limit=limit,
         offset=offset,
-        matter_mode=mode,
+        matter_mode=LIVE,
     )
 
 
 @router.post("/matters", response_model=Matter, status_code=201)
-def create_matter_endpoint(payload: MatterCreate, mode: OperatingMode):
+def create_matter_endpoint(payload: MatterCreate):
     try:
-        configured_matter_id(mode)
+        configured_matter_id()
     except MatterModeError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     raise HTTPException(
@@ -114,12 +112,12 @@ def create_matter_endpoint(payload: MatterCreate, mode: OperatingMode):
 
 
 @router.get("/matters/{matter_id}", response_model=ModeBoundMatterDetail)
-def get_matter_endpoint(matter_id: UUID, mode: OperatingMode):
-    _require_mode_matter(mode, matter_id)
-    _, payload = _configured_mode_matter(mode)
+def get_matter_endpoint(matter_id: UUID):
+    _require_mode_matter(LIVE, matter_id)
+    _, payload = _configured_mode_matter(LIVE)
     try:
         return ModeBoundMatterDetail.model_validate({
-            **payload, "matter_mode": mode, "admitted_court_case_id": configured_court_case_id(mode)
+            **payload, "matter_mode": LIVE, "admitted_court_case_id": configured_court_case_id()
         })
     except (ValidationError, ValueError, TypeError):
         raise HTTPException(status_code=502, detail="Spine returned an invalid configured matter") from None
@@ -129,9 +127,8 @@ def get_matter_endpoint(matter_id: UUID, mode: OperatingMode):
 def create_court_case_endpoint(
     matter_id: UUID,
     payload: CourtCaseCreate,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.create_court_case(matter_id, payload)
     except service.SpineError as error:
@@ -145,9 +142,8 @@ def create_court_case_endpoint(
 def resolve_knowledge_source_endpoint(
     matter_id: UUID,
     payload: KnowledgeSourceRef,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.resolve_knowledge_source(matter_id, payload)
     except service.SpineError as error:
@@ -162,9 +158,8 @@ def resolve_knowledge_source_endpoint(
 def create_evidence_item_endpoint(
     matter_id: UUID,
     payload: EvidenceItemCreate,
-    mode: OperatingMode,
 ):
-    _require_mode_scope(mode, matter_id, payload.court_case_id)
+    _require_mode_scope(LIVE, matter_id, payload.court_case_id)
     try:
         return service.create_evidence_item(matter_id, payload)
     except service.SpineError as error:
@@ -174,11 +169,10 @@ def create_evidence_item_endpoint(
 @router.get("/matters/{matter_id}/evidence-items", response_model=EvidenceItemList)
 def list_evidence_items_endpoint(
     matter_id: UUID,
-    mode: OperatingMode,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.list_evidence_items(matter_id, limit=limit, offset=offset)
     except service.SpineError as error:
@@ -192,9 +186,8 @@ def list_evidence_items_endpoint(
 def get_evidence_detail_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.get_evidence_detail(matter_id, evidence_item_id)
     except service.SpineError as error:
@@ -208,9 +201,8 @@ def get_evidence_detail_endpoint(
 def get_court_readiness_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         readiness = CourtReadiness.model_validate(service.get_court_readiness(matter_id, evidence_item_id))
     except service.SpineError as error:
@@ -227,9 +219,8 @@ def get_court_readiness_endpoint(
 def get_original_source_content_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.get_original_source_content(matter_id, evidence_item_id)
     except service.SpineError as error:
@@ -243,11 +234,10 @@ def get_original_source_content_endpoint(
 def get_conversation_context_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
-    mode: OperatingMode,
     before: Annotated[int, Query(ge=0, le=100)] = 25,
     after: Annotated[int, Query(ge=0, le=100)] = 25,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.get_conversation_context(
             matter_id,
@@ -267,9 +257,8 @@ def review_evidence_item_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
     payload: EvidenceReviewCreate,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.review_evidence_item(matter_id, evidence_item_id, payload)
     except service.SpineError as error:
@@ -283,9 +272,8 @@ def review_evidence_item_endpoint(
 def list_evidence_reviews_endpoint(
     matter_id: UUID,
     evidence_item_id: UUID,
-    mode: OperatingMode,
 ):
-    _require_mode_matter(mode, matter_id)
+    _require_mode_matter(LIVE, matter_id)
     try:
         return service.list_evidence_reviews(matter_id, evidence_item_id)
     except service.SpineError as error:

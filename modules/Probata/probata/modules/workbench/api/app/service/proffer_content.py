@@ -22,7 +22,6 @@ async def preview_content(
     limit: int,
 ) -> ProfferContentResponse:
     """Read exact retained-package, generic-record, and pre-publication chunk data."""
-    await proffer._require_mode(preview_handle, mode)
     params: dict[str, str | int] = {"limit": limit}
     if record_cursor:
         params["record_cursor"] = record_cursor
@@ -43,7 +42,6 @@ async def preview_content_target(
     preview_handle: str, *, mode: MatterMode, scope: str, target_id: str
 ) -> tuple[str, bool]:
     """Resolve one current-attempt record or chunk independently of page cursors."""
-    await proffer._require_mode(preview_handle, mode)
     if scope not in ("record", "chunk") or not target_id or len(target_id) > 512:
         raise ProfferError("Preview content target is invalid or unsupported", 422)
     response = await proffer._request(

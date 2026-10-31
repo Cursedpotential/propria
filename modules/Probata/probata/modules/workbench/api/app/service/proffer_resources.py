@@ -7,43 +7,21 @@ Byline amendment: Codex · GPT-6.1-Sol · 2026-10-05 — canonical DEV/LIVE rece
 
 from __future__ import annotations
 
-from urllib.parse import urlencode
-
-from app.service import matter_mode, preview_mode_recovery, proffer, proffer_operations
-from app.types.matter_mode import MatterMode
+from app.service import matter_mode, proffer, proffer_operations
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer_operations import ProfferOperationLifecycle, ProfferOperationSummary
 from app.types.proffer_resources import ProfferProposalResource, ProfferProposalResourceCatalog
 
 
-def _mode_coordinate(callable_, mode: MatterMode):
+def _coordinate(callable_):
+    """Call a configured-identity lookup, turning its error into a ProfferError that names the setting to fix."""
     try:
-        return callable_(mode)
+        return callable_()
     except matter_mode.MatterModeError as error:
         raise proffer.ProfferError(error.detail, error.status_code) from None
 
 
-def _catalog_binding(
-    preview_handle: str, mode: MatterMode, matter_id=None, operating_mode: str | None = None
-) -> bool | None:
-    """True: the run belongs to `mode`. False: to the other mode. None: its mode cannot be proven.
-
-    One unprovable run used to refuse the whole catalog with a 503, which blanked the owner's
-    Review page (2026-09-25). It is now left out of both modes' lists and only counted: an
-    unproven run is never shown under either mode.
-    """
-    try:
-        matter_mode.require_preview_mode(preview_handle, mode)
-        return True
-    except matter_mode.MatterModeError as error:
-        if "different matter mode" in error.detail:
-            return False
-    # Only an explicit durable operating mode can recover after a restart.
-    proven = preview_mode_recovery.rebind(preview_handle, matter_id, operating_mode)
-    return None if proven is None else proven == mode
-
-
-async def _resource(operation: ProfferOperationSummary, mode: MatterMode) -> ProfferProposalResource:
-    query = urlencode({"mode": mode})
+async def _resource(operation: ProfferOperationSummary, mode: MatterMode = LIVE) -> ProfferProposalResource:
     root = f"/api/proffer/previews/{operation.preview_handle}"
     content_status = "pending"
     content_reason = "Preview content has not been published by the current operation state"
@@ -95,37 +73,30 @@ async def _resource(operation: ProfferOperationSummary, mode: MatterMode) -> Pro
         record_preview_available=record_preview_available,
         chunk_preview_available=chunk_preview_available,
         chunk_count=chunk_count,
-        open_path=f"{root}?{query}",
-        content_path=f"{root}/content?{query}",
-        operator_path=f"{root}/operator?{query}",
+        open_path=root,
+        content_path=f"{root}/content",
+        operator_path=f"{root}/operator",
     )
 
 
 async def list_proposal_resources(
     *,
-    mode: MatterMode,
+    mode: MatterMode = LIVE,
     status: ProfferOperationLifecycle | None,
     cursor: str | None,
     limit: int,
 ) -> ProfferProposalResourceCatalog:
-    matter_id = _mode_coordinate(matter_mode.configured_matter_id, mode)
-    court_case_id = _mode_coordinate(matter_mode.configured_court_case_id, mode)
+    matter_id = _coordinate(matter_mode.configured_matter_id)
+    court_case_id = _coordinate(matter_mode.configured_court_case_id)
     operations = await proffer_operations.list_operations(status=status, cursor=cursor, limit=limit)
 
-    resources: list[ProfferProposalResource] = []
-    unbound = 0
-    for operation in operations.items:
-        binding = _catalog_binding(operation.preview_handle, mode, operation.matter_id, operation.operating_mode)
-        if binding is None:
-            unbound += 1
-        elif binding:
-            resources.append(await _resource(operation, mode))
+    resources = [await _resource(operation, mode) for operation in operations.items]
 
     return ProfferProposalResourceCatalog(
         matter_mode=mode,
         matter_id=matter_id,
         court_case_id=court_case_id,
         items=resources,
-        unbound_count=unbound,
+        unbound_count=0,
         next_cursor=operations.next_cursor,
     )

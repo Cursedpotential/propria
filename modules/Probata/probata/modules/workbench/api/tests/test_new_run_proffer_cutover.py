@@ -30,9 +30,6 @@ def client():
 
 
 def test_fresh_upload_streams_exact_bytes_then_start_calls_go(monkeypatch, tmp_path):
-    token = tmp_path / "service-token"
-    token.write_text("t" * 40)
-    monkeypatch.setattr(service.settings, "proffer_service_token_file", str(token))
     monkeypatch.setattr(service.settings, "proffer_starter_url", "https://starter.internal")
     upstream = []
     original_client = httpx.AsyncClient
@@ -41,7 +38,7 @@ def test_fresh_upload_streams_exact_bytes_then_start_calls_go(monkeypatch, tmp_p
         upstream.append(request)
         assert request.url.path == "/acquisition/upload"
         assert await request.aread() == DATA
-        assert request.headers["authorization"] == "Bearer " + "t" * 40
+        assert "authorization" not in request.headers
         assert request.headers["content-type"] == "application/xml"
         assert request.headers["content-length"] == str(len(DATA))
         return httpx.Response(201, json={"acquisition_ref": f"upload://{SHA}", "sha256": SHA, "byte_length": len(DATA)})
@@ -112,13 +109,6 @@ def test_historical_listing_and_provenance_keep_original_r2_identity(monkeypatch
         assert browser.get(f"/api/files/{SHA}").json() == historical
 
 
-@pytest.mark.parametrize("mode", ["DEV", "TEST"])
-def test_dev_canonical_upload_rejects_before_stream_open(monkeypatch, mode):
-    async def forbidden(*_args, **_kwargs):
-        pytest.fail("Dev must not dispatch")
-    monkeypatch.setattr(service, "open_upload_stream", forbidden)
-    with client() as browser:
-        assert browser.post(f"/api/proffer/upload?mode={mode}", content=DATA).status_code == 409
 
 
 def test_legacy_create_and_retry_cannot_call_python(monkeypatch):

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import BoundedReason, NonBlank, OpaqueCursor, OpaquePreviewHandle
 from app.types.proffer_operations import ProfferOperationLifecycle, ProfferOperationWait
 
@@ -63,7 +63,7 @@ class ProfferProposalResourceCatalog(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scope: Literal["context_review_resources"] = "context_review_resources"
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     matter_id: UUID
     court_case_id: UUID
     approval_destination: Literal["neo4j"] = "neo4j"

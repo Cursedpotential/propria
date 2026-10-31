@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import NonBlank, Sha256Digest
 
 
@@ -252,7 +252,7 @@ class FrozenProposalDetail(BaseModel):
     schema_version: Literal["proffer-proposal/v1"]
     operation_id: NonBlank
     attempt_id: NonBlank
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     matter_id: NonBlank
     court_case_id: NonBlank
     created_at: datetime

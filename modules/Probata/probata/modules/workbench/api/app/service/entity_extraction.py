@@ -70,7 +70,6 @@ def _require_workflow_of_run(kind: str, workflow_id: str, preview_handle: str) -
 async def extract(
     request: EntityExtractRequest, actor: ProfferDecisionActor, idempotency_key: str, *, mode: MatterMode
 ) -> ExtractionStarted:
-    await proffer._require_mode(request.preview_handle, mode)
     response = await proffer._request(
         "POST",
         "/reference-import/entities/extract",
@@ -81,7 +80,6 @@ async def extract(
 
 
 async def workflow_progress(kind: str, workflow_id: str, preview_handle: str, *, mode: MatterMode) -> WorkflowProgress:
-    await proffer._require_mode(preview_handle, mode)
     _require_workflow_of_run(kind, workflow_id, preview_handle)
     segment = "extractions" if kind == "extraction" else "commits"
     response = await proffer._request(
@@ -93,7 +91,6 @@ async def workflow_progress(kind: str, workflow_id: str, preview_handle: str, *,
 
 
 async def proposals(preview_handle: str, *, mode: MatterMode) -> ProposalsResponse:
-    await proffer._require_mode(preview_handle, mode)
     response = await proffer._request(
         "GET",
         "/reference-import/entities/proposals",
@@ -108,7 +105,6 @@ async def proposals(preview_handle: str, *, mode: MatterMode) -> ProposalsRespon
 async def correct(
     request: EntityCorrectionRequest, actor: ProfferDecisionActor, idempotency_key: str, *, mode: MatterMode
 ) -> CorrectionApplied:
-    await proffer._require_mode(request.preview_handle, mode)
     if (request.target == "entity") != (request.entity is not None) or (request.target == "event") != (
         request.event is not None
     ):
@@ -125,7 +121,6 @@ async def correct(
 async def mark_event(
     request: EventFromRecordRequest, actor: ProfferDecisionActor, idempotency_key: str, *, mode: MatterMode
 ) -> MarkedEvent:
-    await proffer._require_mode(request.preview_handle, mode)
     response = await proffer._request(
         "POST",
         "/reference-import/events/from-record",
@@ -136,7 +131,6 @@ async def mark_event(
 
 
 async def record(preview_handle: str, record_id: str, *, mode: MatterMode) -> RecordView:
-    await proffer._require_mode(preview_handle, mode)
     response = await proffer._request(
         "GET",
         f"/reference-import/entities/records/{quote(record_id, safe='')}",
@@ -156,7 +150,6 @@ async def search_registry(query: str, limit: int) -> RegistrySearchResponse:
 
 
 async def validate(request: EntityRunRequest, *, mode: MatterMode) -> ValidationReport:
-    await proffer._require_mode(request.preview_handle, mode)
     response = await proffer._request("POST", "/reference-import/entities/validate", json=_body(request, mode))
     return _result(ValidationReport, response, "commit validation", mode)
 
@@ -164,7 +157,6 @@ async def validate(request: EntityRunRequest, *, mode: MatterMode) -> Validation
 async def commit(
     request: EntityCommitRequest, actor: ProfferDecisionActor, idempotency_key: str, *, mode: MatterMode
 ) -> CommitStarted:
-    await proffer._require_mode(request.preview_handle, mode)
     response = await proffer._request(
         "POST",
         "/reference-import/entities/commit",

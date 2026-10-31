@@ -1,4 +1,4 @@
-"""Single approved case, default-Live policy, durable receipts and Dev write isolation.
+"""Single approved case: configuration, scope verification and start under the one Live mode.
 
 Byline: Codex · GPT-6.1-Sol · 2026-10-05.
 Byline amendment: Codex · GPT-6.1-Sol · 2026-10-06 — separate policy stubs from scope transport tests.
@@ -13,14 +13,13 @@ import httpx
 import pytest
 from app.config import settings
 from app.runtime import case_identity, case_management, proffer as proffer_runtime
-from app.service import case_scope, matter_mode, preview_mode_recovery, proffer, proffer_batch
+from app.service import case_scope, matter_mode, proffer, proffer_batch
 from app.types.matter_mode import MatterMode
 from app.types.proffer import ProfferStartRequest
 from app.types.proffer_batch import ProfferBatchStartRequest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from main import app as production_app
-from main import development_write_guard
 from pydantic import TypeAdapter, ValidationError
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -36,12 +35,10 @@ ALIAS = "55555555-5555-4555-8555-555555555555"
 def canonical_case(monkeypatch):
     monkeypatch.setattr(settings, "proffer_matter_id", MATTER)
     monkeypatch.setattr(settings, "proffer_court_case_id", COURT)
-    async def scope_header(mode):
-        return _header(mode)
+    async def scope_header():
+        return _header()
     monkeypatch.setattr(case_scope, "_read_scope", scope_header)
-    matter_mode._clear_preview_modes_for_tests()
     yield
-    matter_mode._clear_preview_modes_for_tests()
 
 
 def _header(mode="LIVE"):
@@ -64,21 +61,8 @@ def _app():
     return app
 
 
-@pytest.mark.parametrize(("value", "expected"),
-                         [(None, "LIVE"), ("LIVE", "LIVE"), ("DEV", "DEV"), ("REAL", "LIVE"), ("TEST", "DEV")])
-def test_boundary_aliases_are_input_only(value, expected):
-    adapter = TypeAdapter(MatterMode)
-    mode = "LIVE" if value is None else adapter.validate_python(value)
-    assert mode == expected
-    assert adapter.dump_python(mode) in {"DEV", "LIVE"}
-    assert matter_mode.configured_matter_id(mode) == UUID(MATTER)
-    assert matter_mode.configured_court_case_id(mode) == UUID(COURT)
 
 
-@pytest.mark.parametrize("value", ["", "live", "dev", "unknown", 7])
-def test_unknown_modes_are_rejected(value):
-    with pytest.raises(ValidationError):
-        TypeAdapter(MatterMode).validate_python(value)
 
 
 @pytest.mark.parametrize("field", ["proffer_matter_id", "proffer_court_case_id"])
@@ -94,74 +78,44 @@ def test_missing_or_sentinel_configuration_fails_closed(monkeypatch, field, valu
     assert error.value.status_code == 503
 
 
-def test_only_authoritative_legacy_environment_is_a_rollout_fallback(monkeypatch):
-    monkeypatch.setattr(settings, "proffer_matter_id", "")
-    monkeypatch.setattr(settings, "proffer_court_case_id", "")
-    monkeypatch.setattr(settings, "proffer_test_matter_id", OTHER)
-    monkeypatch.setattr(settings, "proffer_test_court_case_id", OTHER)
-    monkeypatch.setattr(settings, "proffer_real_matter_id", MATTER)
-    monkeypatch.setattr(settings, "proffer_real_court_case_id", COURT)
-    for mode in ("DEV", "LIVE"):
-        assert matter_mode.require_scope(mode, UUID(MATTER), UUID(COURT)) == (UUID(MATTER), UUID(COURT))
-    monkeypatch.setattr(settings, "proffer_matter_id", OTHER)
-    assert matter_mode.configured_matter_id("LIVE") == UUID(OTHER)
-    with pytest.raises(matter_mode.MatterModeError):
-        matter_mode.require_matter("LIVE", UUID(MATTER))
 
 
 def test_authoritative_header_rejects_a_wrong_non_sentinel_config(monkeypatch):
     monkeypatch.setattr(settings, "proffer_matter_id", OTHER)
     with pytest.raises(proffer.ProfferError) as error:
-        asyncio.run(case_scope.verify_case_scope("LIVE", _header()))
+        asyncio.run(case_scope.verify_case_scope(_header()))
     assert error.value.status_code == 502
 
 
-def test_bad_config_cannot_select_an_unrelated_spine_case(monkeypatch):
-    monkeypatch.setattr(settings, "proffer_matter_id", OTHER)
+
+
+def test_scope_admission_uses_fresh_bounded_identity_read_without_full_page(monkeypatch):
     calls = []
 
-    async def engine(mode):
-        calls.append(mode)
-        return _header()
-
-    monkeypatch.setattr(case_scope, "_read_scope", engine)
-    monkeypatch.setattr(case_management.service, "get_matter", lambda *_: pytest.fail("spine must not run"))
-    response = TestClient(_app()).get("/api/matters")
-    assert response.status_code == 502
-    assert calls == ["LIVE"]
-
-
-@pytest.mark.parametrize("mode", ["LIVE", "DEV"])
-def test_scope_admission_uses_fresh_bounded_identity_read_without_full_page(monkeypatch, mode):
-    calls = []
-
-    async def engine(requested_mode):
-        calls.append(requested_mode)
-        return {"mode": mode, "matter": {"id": MATTER},
+    async def engine():
+        calls.append("read")
+        return {"mode": "LIVE", "matter": {"id": MATTER},
                 "court_case": {"id": COURT, "matter_id": MATTER}}
 
     monkeypatch.setattr(case_scope, "_read_scope", engine)
     for _ in range(2):
-        asyncio.run(case_scope.verify_case_scope(mode))
-    assert calls == [mode] * 2
+        asyncio.run(case_scope.verify_case_scope())
+    assert calls == ["read"] * 2
 
 
 @pytest.mark.parametrize("parent", [None, OTHER])
 def test_scope_missing_or_foreign_court_parent_blocks_read_and_mutation(monkeypatch, parent):
-    async def engine(mode):
-        assert mode == "LIVE"
+    async def engine():
         answer = _header()
         answer["court_case"]["matter_id"] = parent
         return answer
 
     monkeypatch.setattr(case_scope, "_read_scope", engine)
-    monkeypatch.setattr(case_management.service, "get_matter", lambda *_: pytest.fail("spine must not run"))
     client = TestClient(_app())
-    assert client.get("/api/matters").status_code == 502
     assert client.post("/api/case-identity/people", json={}, headers={"Idempotency-Key": "scope-test"}).status_code == 502
 
 
-def test_default_live_and_both_modes_preserve_case_people_and_source_ids(monkeypatch):
+def test_stray_mode_parameter_is_ignored_and_ids_preserved_case_people_and_source_ids(monkeypatch):
     async def engine(method, path, **kwargs):
         assert method == "GET"
         assert path in {"/case-identity", "/case-identity/scope"}
@@ -171,19 +125,14 @@ def test_default_live_and_both_modes_preserve_case_people_and_source_ids(monkeyp
     monkeypatch.setattr(case_identity.service, "_catalog_section", lambda _: {})
     client = TestClient(_app())
     responses = [client.get("/api/case-identity", params=params)
-                 for params in ({}, {"mode": "LIVE"}, {"mode": "DEV"}, {"mode": "REAL"}, {"mode": "TEST"})]
+                 for params in ({}, {"mode": "LIVE"}, {"mode": "DEV"})]
     assert all(response.status_code == 200 for response in responses)
     views = [response.json() for response in responses]
-    assert [view["mode"] for view in views] == ["LIVE", "LIVE", "DEV", "LIVE", "DEV"]
+    assert [view["mode"] for view in views] == ["LIVE"] * 3  # a stray mode parameter is ignored
     for key in ("matter", "court_case", "people", "source_versions"):
         assert all(view[key] == views[0][key] for view in views)
 
 
-@pytest.mark.parametrize("value", ["", "unknown", "dev"])
-def test_unknown_route_policy_never_dispatches(monkeypatch, value):
-    monkeypatch.setattr(proffer, "_request", lambda *_args, **_kwargs: pytest.fail("engine must not run"))
-    response = TestClient(_app()).get("/api/case-identity", params={"mode": value})
-    assert response.status_code == 422
 
 
 CASE_WRITES = [
@@ -193,14 +142,6 @@ CASE_WRITES = [
 ]
 
 
-@pytest.mark.parametrize("path", CASE_WRITES)
-@pytest.mark.parametrize("mode", ["DEV", "TEST"])
-def test_every_case_mutation_denies_dev_before_upstream(monkeypatch, path, mode):
-    monkeypatch.setattr(proffer, "_request", lambda *_args, **_kwargs: pytest.fail("engine must not run"))
-    response = TestClient(_app()).post("/api/case-identity" + path, params={"mode": mode},
-                                      json={}, headers={"Idempotency-Key": "key"})
-    assert response.status_code == 409
-    assert "isolated data workspace" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("path", CASE_WRITES)
@@ -225,51 +166,12 @@ def test_every_case_mutation_forwards_selected_canonical_policy(monkeypatch, pat
     assert posts[0][2]["headers"]["Idempotency-Key"] == "key"
 
 
-@pytest.mark.parametrize(("mode", "status"), [("DEV", 409), ("TEST", 409), ("unknown", 422), ("", 422)])
-def test_production_guard_blocks_all_api_mutation_routes_before_any_dispatch(monkeypatch, mode, status):
-    app = FastAPI()
-    app.add_middleware(BaseHTTPMiddleware, dispatch=development_write_guard)
-    calls = []
-
-    @app.api_route("/api/{tail:path}", methods=["POST", "PUT", "PATCH", "DELETE"])
-    async def forbidden(tail: str):
-        calls.append(tail)
-        return {}
-
-    client = TestClient(app)
-    tested = 0
-    for path, methods in production_app.openapi()["paths"].items():
-        for method in methods.keys() & {"post", "put", "patch", "delete"}:
-            if not path.startswith("/api/"):
-                continue
-            response = client.request(method, path, params={"mode": mode}, json={})
-            assert response.status_code == status, (method, path, response.text)
-            tested += 1
-    assert tested > 40
-    assert calls == []
 
 
-@pytest.mark.parametrize("mode", [None, "TEST", "REAL", "unknown"])
-def test_historical_identity_never_implies_durable_mode(mode):
-    assert preview_mode_recovery.rebind(HANDLE, UUID(MATTER), mode) is None
-    with pytest.raises(matter_mode.MatterModeError):
-        matter_mode.require_preview_mode(HANDLE, "LIVE")
 
 
-def test_explicit_durable_mode_recovers_after_restart_but_wrong_scope_does_not():
-    assert preview_mode_recovery.rebind(HANDLE, UUID(OTHER), "LIVE") is None
-    assert preview_mode_recovery.rebind(HANDLE, UUID(MATTER), "DEV") == "DEV"
-    matter_mode.require_preview_mode(HANDLE, "DEV")
-    with pytest.raises(matter_mode.MatterModeError):
-        matter_mode.require_preview_mode(HANDLE, "LIVE")
 
 
-def test_operation_binding_recovers_mode_without_identity_inference(monkeypatch):
-    async def engine(method, path, **kwargs):
-        return httpx.Response(200, json={"preview_handle": HANDLE, "matter_id": MATTER, "operating_mode": "LIVE"})
-    monkeypatch.setattr(proffer, "_request", engine)
-    asyncio.run(proffer._require_mode(HANDLE, "LIVE"))
-    matter_mode.require_preview_mode(HANDLE, "LIVE")
 
 
 def _start():
@@ -293,31 +195,8 @@ def test_single_start_defaults_live_and_sends_explicit_durable_flag(monkeypatch)
     assert calls[0][2]["json"]["matter_id"] == MATTER
 
 
-def test_single_and_batch_dev_start_deny_before_dispatch(monkeypatch):
-    monkeypatch.setattr(proffer, "_request", lambda *_args, **_kwargs: pytest.fail("dispatch forbidden"))
-    monkeypatch.setattr(proffer_batch, "_request", lambda *_args, **_kwargs: pytest.fail("dispatch forbidden"))
-    batch = ProfferBatchStartRequest(batch_id="batch_" + "a"*32, matter_id=MATTER, court_case_id=COURT,
-                                    folder_ref="r2://casebible-raw/folder", declared_format="xml",
-                                    parser_options_ref="parser-options://default", matter_mode="DEV")
-    for coroutine in (proffer.start(_start(), mode="DEV"), proffer_batch.start_batch(batch, mode="DEV")):
-        with pytest.raises(proffer.ProfferError) as error:
-            asyncio.run(coroutine)
-        assert error.value.status_code == 409
 
 
-@pytest.mark.parametrize("receipt_mode", [None, "", "REAL", "DEV", "unknown"])
-def test_fresh_start_never_binds_requested_live_without_durable_proof(monkeypatch, receipt_mode):
-    async def engine(method, path, **kwargs):
-        if method == "POST":
-            return httpx.Response(201, json={"preview_handle": HANDLE})
-        return httpx.Response(200, json={"preview_handle": HANDLE, "matter_id": MATTER,
-                                        "operating_mode": receipt_mode})
-    monkeypatch.setattr(proffer, "_request", engine)
-    with pytest.raises(proffer.ProfferError) as error:
-        asyncio.run(proffer.start(_start(), mode="LIVE"))
-    assert error.value.status_code == 502
-    with pytest.raises(matter_mode.MatterModeError):
-        matter_mode.require_preview_mode(HANDLE, "LIVE")
 
 
 @pytest.mark.parametrize("field", ["matter_id", "court_case_id"])
@@ -487,16 +366,3 @@ def test_matter_detail_admits_exact_engine_court_despite_multiple_spine_courts(m
     assert [court["id"] for court in response.json()["court_cases"]] == [OTHER, COURT]
 
 
-def test_openapi_policy_defaults_live_and_advertises_only_canonical_values():
-    schema = _app().openapi()
-    for path, operations in schema["paths"].items():
-        if path == "/api/case-identity" or path.startswith("/api/matters") or (
-            path.startswith("/api/case-identity") and "post" in operations
-        ):
-            for operation in operations.values():
-                parameters = operation.get("parameters", [])
-                mode = next((p for p in parameters if p["name"] == "mode"), None)
-                if mode is not None:
-                    assert mode["required"] is False
-                    assert mode["schema"]["default"] == "LIVE"
-                    assert mode["schema"]["enum"] == ["DEV", "LIVE"]

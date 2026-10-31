@@ -6,8 +6,6 @@ or source preview. Effects: Superindex/placement reads and allowlisted object HE
 
 import os
 import re
-import stat
-from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
@@ -20,32 +18,14 @@ from app.types.source_roots import in_configured_root
 
 
 def workspace_headers(subject: str) -> dict[str, str]:
-    """Read the dedicated BFF credential and attach only the middleware-verified subject.
+    """Attach only the middleware-verified subject; no internal service token is sent (removed 2026-10-31).
 
-    Inputs: trusted subject. Output: server-only headers. Effects: bounded secret read.
+    Inputs: trusted subject. Output: server-only headers. Effects: none.
     Choose for the workspace relay; browser-supplied identity headers are never forwarded.
     """
-    path = Path(os.environ.get("PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE", ""))
-    try:
-        info = path.lstat()
-        if not path.is_absolute() or not stat.S_ISREG(info.st_mode) or not 32 <= info.st_size <= 4098:
-            raise ValueError("invalid token file")
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-        with os.fdopen(fd, "rb") as stream:
-            current = os.fstat(stream.fileno())
-            if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
-                raise ValueError("token file changed")
-            data = stream.read(4099)
-        if len(data) > 4098:
-            raise ValueError("token file grew")
-        token = data.rstrip(b"\r\n").decode("utf-8")
-        if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{32,4096}", token):
-            raise ValueError("invalid token")
-    except (OSError, ValueError, UnicodeError):
-        raise SourceInspectionError(503, "Workspace service authentication is unavailable") from None
     if not subject or len(subject) > 512 or any(ord(c) < 32 for c in subject):
         raise SourceInspectionError(401, "Authenticated workspace subject is unavailable")
-    return {"Authorization": "Bearer " + token, "X-Propria-Subject": subject}
+    return {"X-Propria-Subject": subject}
 
 
 async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: str, *, mode: str) -> tuple[dict, dict]:
@@ -111,7 +91,7 @@ async def workspace_request(
         or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", receipt_id)
         or not re.fullmatch(r"[1-9][0-9]{0,18}", revision)
         or int(revision) > 2**63 - 1
-        or mode not in {"LIVE", "DEV"}
+        or mode != "LIVE"
     ):
         raise SourceInspectionError(422, "Invalid exact workspace selection")
     if publish and mode == "DEV":

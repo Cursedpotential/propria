@@ -11,7 +11,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.types.matter_mode import CanonicalMatterMode
 from app.types.proffer import (
     BoundedReason,
     NonBlank,
@@ -42,7 +41,7 @@ class ProfferOperationSummary(BaseModel):
     reason: BoundedReason = ""
     source_version_ref: NonBlank | None = None
     matter_id: UUID | None = None
-    operating_mode: CanonicalMatterMode | None = None  # absent old receipts remain unbound
+    operating_mode: str | None = None  # absent old receipts remain unbound
     completed_stage_count: Annotated[int, Field(ge=0)]
 
     @field_validator("operating_mode", mode="before")
