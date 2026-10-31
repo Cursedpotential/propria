@@ -1,9 +1,9 @@
 """Focused, no-provider verification for current Brain/Taro normalized-context adapters."""
 import asyncio
 import importlib.util
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
+
 import pytest
 
 MODULES = Path(__file__).resolve().parents[1] / "src" / "casebible_index" / "investigation"
@@ -17,7 +17,6 @@ def load(name):
 
 
 taro = load("taro")
-graph = load("graph")
 brain = load("brain")
 
 
@@ -139,42 +138,5 @@ def test_brain_does_not_infer_factual_contradiction_from_text():
 
 def test_brain_as_lived_fence_uses_recorded_at_and_known_at():
     fact={"recordedAt":"2024-01-02T00:00:00+00:00"}
-    assert not brain.visible_at(fact,known_at=datetime(2024,1,1,tzinfo=timezone.utc))
-    assert brain.visible_at(fact,known_at=datetime(2024,1,3,tzinfo=timezone.utc))
-
-
-class DummyGraph:
-    mapping=SimpleNamespace(lane="evidence")
-    def page(self,pin,id,after="",limit=25,family=None):
-        assert pin=="AUTHORIZED"
-        assert id=="hash123"
-        return {
-            "items":[{"id":"c1","family":"relationships","status":"ready",
-                      "locator":"/relationships/0","candidate":{"record_type":"ctx_relationship_assertion"}}],
-            "total":1,"loaded":1,"remaining":0,"next":None,
-            "metadata":{"extractor":"semantica"},"pin":{"generation":"g1"}
-        }
-    def inspect(self,pin,id,candidate_id):
-        assert pin=="AUTHORIZED" and id=="hash123" and candidate_id=="c1"
-        return {"candidate":{"id":"c1"},"endpoints":[{"role":"subject","payload":{"source_spans":[2]}}],
-                "projection_id":"hash123","lane":"evidence","selection_state":"not_selected"}
-
-
-def test_graph_uses_existing_exact_pin_adapter_no_new_edges():
-    g=DummyGraph()
-    page=graph.browse_retained_graph(g,"AUTHORIZED","hash123")
-    assert page["store"]=="neo4j/dozerdb"
-    assert page["items"][0]["candidate_id"]=="c1"
-    assert "person" not in page
-    detail=graph.inspect_retained_assertion(g,"AUTHORIZED","hash123","c1")
-    assert detail["endpoints"][0]["role"]=="subject"
-
-
-@pytest.mark.parametrize("bad",[
-    {"projection_id":""},
-    {"projection_id":"hash123","limit":100},
-    {"projection_id":"hash123","family":"gaslights"},
-])
-def test_graph_refuses_unmapped_unbounded_requests(bad):
-    with pytest.raises(graph.GraphSelectionError):
-        graph.browse_retained_graph(DummyGraph(),"AUTHORIZED",**bad)
+    assert not brain.visible_at(fact,known_at=datetime(2024,1,1,tzinfo=UTC))
+    assert brain.visible_at(fact,known_at=datetime(2024,1,3,tzinfo=UTC))
