@@ -40,9 +40,22 @@ var sourceKinds = map[string]string{
 	"facebook_messenger_json": "human_messaging",
 	"facebook_messenger_html": "human_messaging",
 	"messages_transcript":     "human_messaging",
-	// AI conversation exports: the two official chat exports with a retained AI-chat template.
+	// Human messaging exports with no parser route yet. They are registered with their real kind now because a
+	// SourceVersion is immutable; when a route lands they parse without a re-registration (ADR-0101 section 1).
+	"callsbackuprestore_xml": "human_messaging",
+	"imessage_html":          "human_messaging",
+	"imessage_txt":           "human_messaging",
+	"google_voice_html":      "human_messaging",
+	"google_chat_json":       "human_messaging",
+	"email_eml":              "human_messaging",
+	"email_mbox":             "human_messaging",
+	// AI conversation exports: the two official chat exports with a retained AI-chat template, and the AI
+	// created-work markdown exports, which belong to the AI conversation layer, not messaging.
 	"chatgpt_official_json": "ai_conversation",
 	"claude_ai_export_json": "ai_conversation",
+	"chatgpt_markdown":      "ai_conversation",
+	"claude_markdown":       "ai_conversation",
+	"gemini_markdown":       "ai_conversation",
 	// Images only; there is no video or audio kind in the Literal, so those stay documents.
 	"media_image": "image",
 }
@@ -50,8 +63,9 @@ var sourceKinds = map[string]string{
 // SourceKindFor derives the source kind a container member is registered with from what was detected in its bytes.
 // Inputs: a Detection. Outputs: one of ai_conversation, human_messaging, document or image. Effects: none. Choose it
 // for a member that arrives unregistered: the kind is a function of the detected format only, never of a name, and
-// every format that has no better kind is a document (csv, ndjson, html, text, video, audio, empty and every
-// needs_parser format). The detection is then re-checked with ApplySourceKind so its guards still hold.
+// every format that has no better kind is a document (csv, ndjson, html, text, video, audio, empty, pdf, docx,
+// generic json/xml, archives and binaries). Messaging and AI formats without a parser route yet keep their real kind,
+// because a registered SourceVersion is immutable. The detection is then re-checked with ApplySourceKind.
 func SourceKindFor(d Detection) string {
 	if kind, ok := sourceKinds[d.DetectedFormat]; ok {
 		return kind
