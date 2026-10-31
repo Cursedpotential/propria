@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { Database, FolderTree, MessageSquare } from "lucide-react";
 import { LogicalUnitBrowser } from "@/components/units/logical-unit-browser";
+import { VaultUnitPicker } from "@/components/units/vault-unit-picker";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { DatasetPanels } from "@/app/datasets/dataset-panels";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,6 @@ export function UnitIntakeWorkspace({ initialView = "units", embedded = false }:
       {selection && <dl className="grid gap-x-5 gap-y-1 rounded border bg-background px-3 py-2 text-xs md:grid-cols-2 xl:grid-cols-4"><div className="min-w-0"><dt className="text-muted-foreground">Selected logical unit</dt><dd className="break-all">{selection.unit_id}</dd></div><div className="min-w-0"><dt className="text-muted-foreground">Occurrence</dt><dd className="break-all">{selection.occurrence_id}</dd></div><div className="min-w-0"><dt className="text-muted-foreground">Source version</dt><dd className="break-all">{selection.version_id}</dd></div><div className="min-w-0"><dt className="text-muted-foreground">Parser generation</dt><dd className="break-all">{selection.generation_id || "No generation selected"}</dd></div></dl>}
       {params.has("source_selection") && <p className="text-sm text-muted-foreground">The selected original is retained in this browser session. Choose its canonical logical unit before reading or curating its results.</p>}
     </header>}
-    {active === "units" ? <div onClickCapture={openCanonicalVersion}><LogicalUnitBrowser /></div> : active === "reader" ? <main className="p-4">{selection ? <ContextMessageReader selection={selection} /> : <p role="status">Choose an exact source version from Logical units.</p>}</main> : <main className="[&_.ds-app]:min-h-0 [&_.ds-top]:hidden [&_.ds-workspace]:min-h-0"><DatasetPanels /></main>}
+    {active === "units" ? <div onClickCapture={openCanonicalVersion}><VaultUnitPicker /><LogicalUnitBrowser /></div> : active === "reader" ? <main className="p-4">{selection ? <ContextMessageReader selection={selection} /> : <p role="status">Choose an exact source version from Logical units.</p>}</main> : <main className="[&_.ds-app]:min-h-0 [&_.ds-top]:hidden [&_.ds-workspace]:min-h-0"><DatasetPanels /></main>}
   </div>;
 }

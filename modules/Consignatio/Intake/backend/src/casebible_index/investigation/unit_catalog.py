@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import uuid
 from contextlib import suppress
 from datetime import timedelta
 from datetime import datetime
@@ -64,6 +65,21 @@ async def schema(store) -> None:
         FIELDS scope, actor, matter_id, source_ref, provider_version_id, active;
         DEFINE INDEX IF NOT EXISTS context_unit_source_membership ON context_unit_source_lookup
         FIELDS scope, actor, matter_id, unit_id;""")
+
+
+def go_assigned_unit_id(subject: str, matter: str, request_key: str) -> str:
+    """Reproduce the unit ID Go IntakeUnitWorkflow assigns to a declaration without one.
+
+    Inputs: trusted actor, matter and request key. Output: UUIDv5 string. Effects: none.
+    Go hashes the JSON tuple [scope, subject, matter, request_key] under the OID namespace;
+    its encoder escapes <, >, & and U+2028/2029, which is mirrored here.
+    """
+    seed = json.dumps([SCOPE, subject, matter, request_key],
+                      separators=(",", ":"), ensure_ascii=False)
+    for raw, escaped in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026"),
+                         ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+        seed = seed.replace(raw, escaped)
+    return str(uuid.uuid5(uuid.NAMESPACE_OID, seed))
 
 
 def identity(parts: list[str]) -> str:
@@ -336,7 +352,8 @@ async def start_registration(request: Request) -> dict:
     """Start the Go-owned whole-unit workflow with bounded metadata and no HTTP writes.
 
     Inputs: service-authenticated actor, approved matter and explicit declaration.
-    Output: durable workflow ID. Effects: Temporal dispatch only; registration never
+    Output: workflow ID plus unit_id (declared, or the Go-assigned ID when expected_revision
+    is 0). Effects: Temporal dispatch only; registration never
     starts extraction, guesses folders, duplicates bytes or requires evidence admission.
     """
     from pydantic import ValidationError
@@ -375,7 +392,11 @@ async def start_registration(request: Request) -> dict:
         await client.start_workflow("IntakeUnitWorkflow", payload, id=workflow_id, task_queue=queue,
             execution_timeout=timedelta(minutes=10), id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY, rpc_timeout=timedelta(seconds=5))
-    return {"status": "started_or_existing", "workflow_id": workflow_id, "request_fingerprint": fingerprint}
+    unit_id = command.declaration.unit_id
+    if not unit_id and command.expected_revision == 0:
+        unit_id = go_assigned_unit_id(subject, matter, command.request_key)
+    return {"status": "started_or_existing", "workflow_id": workflow_id,
+            "request_fingerprint": fingerprint, "unit_id": unit_id}
 
 
 @router.get("/resolve-source")

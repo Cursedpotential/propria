@@ -50,6 +50,15 @@ type IntakeUnitReceipt struct {
 	MissingRequiredMembers []string           `json:"missing_required_members"`
 }
 
+// AssignedIntakeUnitID derives the unit ID given to a declaration that arrives without one.
+// Inputs: trusted actor, matter and request key. Outputs: UUIDv5 string. Effects: none. The JSON
+// tuple encoding prevents ambiguity between opaque values; the Intake API mirrors this exactly
+// (unit_catalog.go_assigned_unit_id) so it can report the ID before the workflow runs.
+func AssignedIntakeUnitID(subject, matterID, requestKey string) string {
+	seed, _ := json.Marshal([]string{"intake-probata-rebuild-20261029", subject, matterID, requestKey})
+	return uuid.NewSHA1(uuid.NameSpaceOID, seed).String()
+}
+
 // IntakeUnitWorkflow registers one complete unit, then exposes each received source before parsing.
 // Inputs: explicit LIVE declaration and trusted actor/matter/request key. Outputs: canonical
 // receipt. Effects: Python metadata Activities only; no extraction, dataset creation, hashing
@@ -77,9 +86,7 @@ func IntakeUnitWorkflow(ctx workflow.Context, command IntakeUnitCommand) (Intake
 		if command.ExpectedRevision != 0 {
 			return result, temporal.NewNonRetryableApplicationError("Existing revision requires an existing unit identity", "IntakeUnitSelection", nil)
 		}
-		// JSON tuple encoding prevents ambiguity between opaque actor/matter/request values.
-		seed, _ := json.Marshal([]string{"intake-probata-rebuild-20261029", command.Subject, command.MatterID, command.RequestKey})
-		unitID = uuid.NewSHA1(uuid.NameSpaceOID, seed).String()
+		unitID = AssignedIntakeUnitID(command.Subject, command.MatterID, command.RequestKey)
 		declaration["unit_id"], _ = json.Marshal(unitID)
 		command.Declaration, _ = json.Marshal(declaration)
 	}
