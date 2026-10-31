@@ -161,6 +161,20 @@ Per-message communication party (whether you took part) comes with the normalize
 </ul>
 Say "go" to take every default as written, or name the rows to change.</div>
 
+<h2>Queued next (owner, 2026-10-31): normalized messages and extraction</h2>
+<ol>
+<li><b>Normalized messages with named parties (P2–P3).</b> Each message records its sender, recipients and communication party. Unresolved identities show as <code>unresolved: &lt;raw id&gt;</code>, and you can correct or fill them in.</li>
+<li><b>Extraction, run over every package after processing:</b>
+<ul>
+<li>NER: people, organizations, places, phone numbers and accounts, resolved to named entities;</li>
+<li>events, with dates in each device's timezone;</li>
+<li>claims;</li>
+<li>a timeline.</li>
+</ul>
+Every item links back to its source message and locator.</li>
+<li><b>Where the results go.</b> Into SurrealDB, using its graph relations, full-text and vector search, so people, events and claims can be queried together. INITE Brain gets the claims and knowledge, Synapse the graph, and Timesketch-style views the timeline. Models are called through LiteLLM.</li>
+</ol>
+
 <h2>Order of work after go</h2>
 <ol>
 <li>Worker and starter boot cuts (§3), so the services stay up.</li>
