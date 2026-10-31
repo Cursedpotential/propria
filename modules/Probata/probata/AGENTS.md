@@ -15,7 +15,7 @@ Repository-local memory follows the same path hierarchy: after reading applicabl
 `AGENTS.md` files, read `AGENT_MEMORY.md` root-to-leaf and then an exact target's
 `.agent-memory/<filename>.md` when present. `AGENT_MEMORY.md` is a sourced context router,
 never authority over current canon, ADRs, decisions, or verified handoffs. Format and
-precedence: `docs/agent-memory/README.md`.
+precedence: the front matter of `AGENT_MEMORY.md` (a separate agent-memory README was never written; corrected 2026-10-31).
 
 ## Current intake authority: context first, no gate (owner, 2026-10-08)
 
@@ -244,12 +244,12 @@ with their original locations recorded in the dated handoffs and Git history.
 |---|---|---|
 | `server/` | The whole backend (`server.*` imports), dependency direction | `server/AGENTS.md` |
 | `server/contracts/` | Import-light `NormalizedRecord`/`RecordType` contract | `server/contracts/AGENTS.md` |
-| `modules/contracts/` | **Future home** of cross-language contract schemas (JSON/YAML consumed by Go + Python + n8n). Owner ruling 2026-09-01: the old root `contracts/` (a never-populated placeholder) was removed; recreate HERE — not `docs/` (machine-consumed artifacts drift as docs), not hidden `.contracts/` (boundary definitions must stay reviewable) — only when H-02 lands the first real schema files, so the directory is born with content. | — |
+| `modules/contracts/` (PLANNED-PATH) | **Future home** of cross-language contract schemas (JSON/YAML consumed by Go + Python + n8n). Owner ruling 2026-09-01: the old root `contracts/` (a never-populated placeholder) was removed; recreate HERE — not `docs/` (machine-consumed artifacts drift as docs), not hidden `.contracts/` (boundary definitions must stay reviewable) — only when H-02 lands the first real schema files, so the directory is born with content. | — |
 | `server/evidence/` | The evidence spine: custody, store, workflows, cli | `server/evidence/AGENTS.md` |
 | `server/tools/` | Cross-domain parser/extractor/gateway registry | `server/tools/AGENTS.md` |
 | `server/agents/` | Agent/team constructors, providers, `@tool` wrappers | `server/agents/AGENTS.md` |
 | `server/timeline/` | Canonical timeline membership and Timesketch projection | `server/timeline/AGENTS.md` |
-| `server/api/`, `server/core/`, `server/analysis/`, `server/ingest/` | Entrypoint/config, DB session/model factory, behavioral analysis, ingest application service | see `server/AGENTS.md` |
+| `server/api/`, `server/core/`, `server/analysis/` | Entrypoint/config, DB session/model factory, behavioral analysis (the former ingest application service directory is gone from this tree; corrected 2026-10-31) | see `server/AGENTS.md` |
 | `server/case_management/`, `server/observability/`, `server/temporal/` | Case views/workflows, audit/telemetry, and Temporal integration | see `server/AGENTS.md` |
 | `server/vendored/` | Third-party Python projects (chatminer, semantica) — not ours to lint | — |
 | `modules/engine/` | The Go engine (own `go.mod`; ~~UIW~~ **proffer** (D-140) custody writer, parsers, chunkers, stagegraph) — **moved from root `engine/` in the 2026-09-01 owner restructure** | — |
@@ -329,8 +329,8 @@ D-107 retired AgentOS and the Agno-native platform topology. Retained Agno
 definitions are disabled adapters, not the durable workflow or control plane.
 D-107 requires an explicit Temporal task ID, reference-only input/output
 contract, scope, tool allowlist and tested approval path before one is callable.
-Read `server/agents/AGENTS.md` and `server/agents/factory.py` for the retained
-source roster; apply D-107 and the Activity boundary above when working on it.
+Read `server/agents/AGENTS.md` for the retained source roster (the agent factory module
+was removed in 99152181, "Retire quarantined Agno agent stack"; it remains in Git history); apply D-107 and the Activity boundary above when working on it.
 The former Router / Platform Ops / Builder diagram remains in Git history.
 
 ## Model gateway and legacy provider settings
@@ -415,7 +415,7 @@ in Git history. Retired AgentOS operation instructions were removed under D-107.
 ## Documentation lifecycle
 
 Current truth is indexed by `docs/INDEX.md`; completed or superseded documents move under
-`docs/archive/` in the same change. ADRs and append-only `docs/DECISION_LOG.md` remain in
+`docs/archive/` (PLANNED-PATH: created by the first such move) in the same change. ADRs and append-only `docs/DECISION_LOG.md` remain in
 place. Mockup/design history is never production truth.
 
 ## Owner result-persistence rule

@@ -59,6 +59,8 @@ fi
 #    Tolerant of (skips the whole citing block/line, does not fail):
 #      - a `TODO(OQ-N)` marker anywhere in the same bullet/paragraph/row —
 #        an explicitly-flagged open question, not silent drift.
+#      - a `PLANNED-PATH` tag in the same bullet/paragraph/row: the path is deliberately
+#        absent until its first real content lands (owner, 2026-10-31);
 #      - a `WORKSPACE-ROOT-relative` tag anywhere in the same bullet/
 #        paragraph/row — the path is a deliberate sibling-of-this-repo
 #        reference (see the workspace-root CLAUDE.md), not a repo-internal
@@ -116,7 +118,7 @@ _check_doc_paths() {
   local block=""
   while IFS= read -r line; do
     if [[ "$line" == "@@BLOCK@@" ]]; then
-      if echo "$block" | grep -qiE 'WORKSPACE-ROOT-relative|TODO\(OQ-'; then
+      if echo "$block" | grep -qiE 'WORKSPACE-ROOT-relative|TODO\(OQ-|PLANNED-PATH'; then
         block=""
         continue
       fi
@@ -161,7 +163,8 @@ _check_adr_refs() {
     lc="$(sed -n "${lineno}p" "${REPO_ROOT}/${file}" 2>/dev/null)"
     echo "$lc" | grep -q 'TODO(OQ-' && continue
     for id in $(echo "$rest" | grep -oE '[0-9]{4}'); do
-      if ! ls "${REPO_ROOT}"/docs/adr/"${id}"-*.md >/dev/null 2>&1; then
+      if ! ls "${REPO_ROOT}"/docs/adr/"${id}"-*.md >/dev/null 2>&1 \
+        && ! grep -qE "^${id}[[:space:]]" "${REPO_ROOT}/docs/adr/DOCSTORE-ONLY.txt" 2>/dev/null; then
         echo -e "  ${RED}✗${NC} unresolved ADR-${id}  (${file}:${lineno})"
         failed=1
       fi
