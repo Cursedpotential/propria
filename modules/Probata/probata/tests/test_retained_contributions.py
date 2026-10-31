@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 from uuid import uuid4
 
-from test_portable_master_profiles import NOW, A, browser_html, native_chat, raw, source
+from tests.test_portable_master_profiles import NOW, A, browser_html, native_chat, raw, source
 
 from server.analysis.portable_master.compose import compose
 from server.analysis.portable_master.crossformat import consolidate

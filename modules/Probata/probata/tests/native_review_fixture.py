@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from test_portable_master_consolidation import source, node, raw
+from tests.test_portable_master_consolidation import source, node, raw
 from server.analysis.portable_master.native import decode
 from server.analysis.portable_master.compose import compose
 from server.analysis.portable_master.files import publish

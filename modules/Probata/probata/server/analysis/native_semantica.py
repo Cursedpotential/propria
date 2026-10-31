@@ -15,7 +15,7 @@ import sys
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -24,6 +24,7 @@ from server.analysis import retained_result_io as storage
 from server.analysis.native_review import inspect_selection
 from server.analysis.portable_master.reopen import reopen
 from server.analysis.retained_extraction import open_retained_component
+from server.analysis.semantica_contracts import ExtractionBatch
 
 PROFILE = "retained-native-semantica/v1"
 STAGE = "retained_extraction"
@@ -446,7 +447,7 @@ def validate_bundle(bundle):
         ExtractionFailure,
     )
 
-    models = dict(
+    models: dict[str, type[BaseModel]] = dict(
         zip(FAMILIES, (EntityCandidate, FactCandidate, EventCandidate, ExtractionRejection, ExtractionFailure))
     )
     entities = {}
@@ -574,13 +575,18 @@ def produce(authority, master_root: Path, original_root: Path):
     from server.analysis.semantica_worker import SemanticaPatternWorker
 
     worker = SemanticaPatternWorker()
-    families = {name: [] for name in FAMILIES}
+    families: dict[Any, list[Any]] = {name: [] for name in FAMILIES}
     if records:
+        # NativeBatch is the worker's structural input without normalized provenance (see its docstring); the
+        # worker reads only batch_id, matter_id and the records' fields, so it stands in for ExtractionBatch.
         batch = worker.extract(
-            NativeBatch(
-                batch_id=request["request_id"],
-                matter_id=authority["selection"]["scope"]["matter_id"],
-                records=tuple(records),
+            cast(
+                "ExtractionBatch",
+                NativeBatch(
+                    batch_id=request["request_id"],
+                    matter_id=authority["selection"]["scope"]["matter_id"],
+                    records=tuple(records),
+                ),
             )
         )
         families = _external_candidates(batch, support)

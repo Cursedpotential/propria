@@ -69,6 +69,13 @@ fi
 
 cd "${REPO_ROOT}" || exit 1
 
+# The monorepo root is where `modules/<product>/` lives; fall back to REPO_ROOT when this module is checked out
+# on its own (the directory three levels up then does not contain this module).
+MONOREPO_ROOT="$(cd "${REPO_ROOT}/../../.." 2>/dev/null && pwd)"
+if [[ ! -d "${MONOREPO_ROOT}/modules/Probata/probata" ]]; then
+  MONOREPO_ROOT="${REPO_ROOT}"
+fi
+
 echo ""
 echo -e "${DIM}> doc-path resolution (README.md / AGENTS.md / canon §9)${NC}"
 
@@ -85,6 +92,23 @@ _extract_blocks() {
     { if (block=="") block=$0; else block = block "\n" $0 }
     END { if (block!="") {print block; print "@@BLOCK@@"} }
   '
+}
+
+# Resolve one cited path. Docs in this module cite four kinds of target that are all legitimate:
+#   - a path under this module (REPO_ROOT);
+#   - a path under the monorepo root, three levels above this module (modules/<other-product>/...,
+#     modules/Probata/probata/...), since the 2026-09-26 import made this module a subtree;
+#   - a bare file name (no slash) naming a file that lives somewhere in this module (e.g. `sq.py`);
+#   - a Git-ignored path (build output, reports, worktrees, staging), absent from a clean checkout by design.
+_doc_path_resolves() {
+  local tok="${1#./}"
+  [[ -e "${REPO_ROOT}/${tok}" ]] && return 0
+  [[ -e "${MONOREPO_ROOT}/${tok}" ]] && return 0
+  if [[ "$tok" != */* ]]; then
+    [[ -n "$(find "${REPO_ROOT}" \( -name .git -o -name node_modules -o -name '.venv*' \) -prune -o -name "$tok" -print -quit 2>/dev/null)" ]] && return 0
+  fi
+  git -C "${REPO_ROOT}" check-ignore -q -- "$tok" 2>/dev/null && return 0
+  return 1
 }
 
 _check_doc_paths() {
@@ -107,10 +131,15 @@ _check_doc_paths() {
             *) continue ;;
           esac
         fi
-        if [[ ! -e "${REPO_ROOT}/${tok#./}" ]]; then
-          echo -e "  ${RED}✗${NC} [${label}] cited path not found: ${tok}"
-          failed=1
-        fi
+        # Not paths: provider/model identifiers (e.g. `moonshotai/kimi-k3`), `...` placeholders and
+        # single-segment directory names (`engine/`), which name a folder wherever it lives, mirroring the
+        # bare-name rule above.
+        [[ "$tok" =~ ^(moonshotai|nvidia|openai|anthropic|google|meta|mistralai|qwen|deepseek-ai|z-ai)/ ]] && continue
+        [[ "$tok" == *... ]] && continue
+        [[ "$tok" =~ ^\.?[A-Za-z0-9_.-]+/$ ]] && continue
+        if _doc_path_resolves "$tok"; then continue; fi
+        echo -e "  ${RED}✗${NC} [${label}] cited path not found: ${tok}"
+        failed=1
       done < <(printf '%s\n' "$block" | grep -oE '`[A-Za-z0-9_./-]+`' | tr -d '`' | sort -u)
       block=""
     else
@@ -146,7 +175,9 @@ _check_d_refs() {
     lc="$(sed -n "${lineno}p" "${REPO_ROOT}/${file}" 2>/dev/null)"
     echo "$lc" | grep -q 'TODO(OQ-' && continue
     for id in $(echo "$rest" | grep -oE '[0-9]{3}'); do
-      if ! grep -qE "^\| D-${id} " "${REPO_ROOT}/docs/DECISION_LOG.md" 2>/dev/null; then
+      # Rows recovered on 2026-09-26 (see the recovery note in DECISION_LOG.md) keep their original number plus an
+      # `R` suffix because the number was reused; a bare D-NNN written before then still names that row.
+      if ! grep -qE "^\| D-${id}R? " "${REPO_ROOT}/docs/DECISION_LOG.md" 2>/dev/null; then
         echo -e "  ${RED}✗${NC} unresolved D-${id}  (${file}:${lineno})"
         failed=1
       fi

@@ -132,7 +132,7 @@ def chunks(text: str, segments: list[dict], maximum: int) -> list[dict]:
     from server.analysis.ai_context_segments import _sentence_spans
 
     verified_segments(text, segments)
-    result = []
+    result: list[dict] = []
     headings = [(match.start(), match.group(0)) for match in re.finditer(r"(?m)^#{1,6}[^\n]*", text)]
     for segment_index, segment in enumerate(segments):
         body = text[segment["start"] : segment["end"]]

@@ -74,13 +74,13 @@ def _id(kind: str, *coordinates: Any) -> str:
     return _digest(content._json([VERSION, kind, *coordinates]))
 
 
-def _body(text: str, ref: str, *, inline_limit: int = MAX_BODY) -> dict[str, str]:
+def _body(text: str, ref: str, *, inline_limit: int = MAX_BODY) -> dict[str, Any]:
     """Preserve full bounded text or its exact full-text reference, never a summary.
 
     Input is source-owned text and a reproducible retained locator. Output includes
     its derived UTF-8 hash and complete reference; no reads or writes occur.
     """
-    result = {"body_hash": _digest(text.encode()), "body_ref": ref}
+    result: dict[str, Any] = {"body_hash": _digest(text.encode()), "body_ref": ref}
     if len(text.encode()) <= inline_limit:
         result["body"] = text
     return result

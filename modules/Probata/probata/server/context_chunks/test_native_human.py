@@ -1,5 +1,6 @@
 """Exercise native chunk coverage with synthetic sources; no models, live data or external writes."""
 
+from typing import Any
 import json
 import tempfile
 import unittest
@@ -84,7 +85,7 @@ class NativeChunkTests(unittest.TestCase):
             self.assertTrue(all(a[1] == b[0] for a, b in zip(ranges, ranges[1:])))
             self.assertTrue(all("normalized" not in json.dumps(c) for c in chunks))
             # Consecutive windows preserve their actual shared native record segments.
-            groups = {}
+            groups: dict[Any, set[Any]] = {}
             for c in chunks:
                 groups.setdefault(c["window_index"], set()).update(c["message_refs"])
             for left, right in zip(groups.values(), list(groups.values())[1:]):

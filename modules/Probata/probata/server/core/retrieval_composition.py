@@ -165,7 +165,7 @@ def fuse_results(state: RetrievalState) -> RetrievalState:
     originals: dict[str, ReadHit] = {}
     origins: dict[str, list[str]] = {}
     vector_targets: dict[str, dict[str, str | None]] = {}
-    retrievers = []
+    retrievers: list[BaseRetriever] = []
     for name, hits in state["hits"].items():
         if not hits:
             continue

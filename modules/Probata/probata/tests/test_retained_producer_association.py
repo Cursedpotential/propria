@@ -16,7 +16,7 @@ from uuid import uuid4
 
 import pytest
 
-from test_portable_master_reopen import fixture, save
+from tests.test_portable_master_reopen import fixture, save
 from server.analysis import retained_extraction as producer
 from server.analysis import retained_result_io as result_io
 from server.analysis.portable_master.reopen import MasterInvalid, digest

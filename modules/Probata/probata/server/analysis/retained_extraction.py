@@ -238,7 +238,9 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
     by_id = {unit["id"]: unit for unit in master.records["units"]}
     if any(unit_id not in by_id for unit_id in request.unit_ids):
         raise MasterInvalid("a selected unit is absent from this exact master")
-    window, support, outcomes = [], {}, []
+    window: list[Any] = []
+    support: dict[Any, Any] = {}
+    outcomes: list[Any] = []
     text_bytes = 0
     for unit_id in request.unit_ids:
         unit = by_id[unit_id]

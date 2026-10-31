@@ -45,7 +45,7 @@ def _identity(value: Any) -> str:
     return str(uuid5(NAMESPACE_URL, "propria-portable-ai-topic/v1|" + canonical(value)))
 
 
-def _loaded(manifest: dict, units: list[dict]) -> dict[str, dict]:
+def _loaded(manifest: dict, units: list[dict]) -> dict[Any, dict]:
     """Check loaded references without demanding source digests or successful extraction.
 
     Inputs: U03 manifest and units. Output: unit lookup. Effects: none. Validate
@@ -270,7 +270,8 @@ def from_segment_chunks(
     by_id = _loaded(manifest, units)
     if not construction or len(chunks) > MAX_CHUNKS or len(records) > MAX_UNITS:
         raise ValueError("bounded chunks and an explicit upstream construction are required")
-    grouped, record_map = {}, {}
+    grouped: dict[Any, Any] = {}
+    record_map: dict[Any, Any] = {}
     for record in records:
         key = record["record_id"]
         if key in record_map:
@@ -296,7 +297,7 @@ def from_segment_chunks(
     if sum(map(len, joined.values())) > MAX_CHARS:
         raise ValueError("upstream content exceeds projection text budget")
     result, issues = [], []
-    covered = {key: [] for key in record_map}
+    covered: dict[Any, list[Any]] = {key: [] for key in record_map}
     recipe_text = canonical(construction)
     for chunk in chunks:
         full = joined[chunk["conversation_index"]]

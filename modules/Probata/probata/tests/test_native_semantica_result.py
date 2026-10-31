@@ -11,7 +11,7 @@ import pytest
 from server.analysis import native_semantica_result as inspector
 from server.analysis import retained_result_io as storage
 from server.analysis.semantica_worker import SemanticaPatternWorker
-from test_native_semantica import native_result as native_result, execute
+from tests.test_native_semantica import native_result as native_result, execute
 
 
 def test_exact_inspection_does_not_extract(native_result, monkeypatch):

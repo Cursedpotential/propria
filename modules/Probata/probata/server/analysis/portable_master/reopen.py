@@ -162,7 +162,7 @@ def reopen(root: Path, expected_manifest_digest: dict) -> ReopenedMaster:
             raise MasterInvalid("invalid manifest: " + "; ".join(issues[:5]))
         if manifest["classification"] != "ai_context" or manifest["formal_evidence"] != "not_admitted":
             raise MasterInvalid("this reader requires a context-only AI master")
-        records = {kind: [] for kind in KINDS}
+        records: dict[Any, list[Any]] = {kind: [] for kind in KINDS}
         paths = {"manifest.json"}
         count = 0
         for descriptor in manifest["record_sets"]:

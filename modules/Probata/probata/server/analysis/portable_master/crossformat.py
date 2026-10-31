@@ -8,6 +8,8 @@ byte hashes, titles, embeddings or OCR similarity.
 
 from __future__ import annotations
 
+from typing import Any
+
 import copy
 from collections import Counter
 from graphlib import CycleError, TopologicalSorter
@@ -93,7 +95,8 @@ def _factor(value, target):
             for index, text in blocks:
                 # Whole turn inside an exported wrapper, or a DOM leaf inside it.
                 if text in item:
-                    fragments, parts = item.split(text), []
+                    fragments = item.split(text)
+                    parts: list[dict[str, Any]] = []
                     for position, fragment in enumerate(fragments):
                         if fragment:
                             parts.append({"literal": fragment})
@@ -288,7 +291,7 @@ def consolidate(
         issues = draft.manifest["extensions"]["propria.composition"]["issues"]
         issues.extend(issue for issue in export.issues if issue not in issues)
         # Make earlier complements available in source order for the next input.
-        graph = {uid: set() for uid in units}
+        graph: dict[Any, set[Any]] = {uid: set() for uid in units}
         for sequence in [list(original_units), *sequences]:
             for previous, following in zip(sequence, sequence[1:]):
                 if previous != following:

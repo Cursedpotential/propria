@@ -1067,7 +1067,11 @@ def _canonical_proffer_mode(mode: ProfferWireMode) -> ProfferOperatingMode:
     Side effects: none.
     Sibling choice: use this only at the Proffer flag API compatibility boundary.
     """
-    return {"TEST": "DEV", "REAL": "LIVE"}.get(mode, mode)
+    if mode == "TEST":
+        return "DEV"
+    if mode == "REAL":
+        return "LIVE"
+    return mode
 
 
 def _configured_proffer_matter(mode: ProfferWireMode) -> UUID:

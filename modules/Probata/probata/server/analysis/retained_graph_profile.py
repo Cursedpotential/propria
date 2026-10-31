@@ -48,7 +48,9 @@ def _spans(values, outcomes: dict) -> None:
             or span["generation"] < 1
             or span.get("span_unit") != "unicode_codepoint"
             or span.get("content_pointer") != "/content/0/text"
-            or any(type(v) is not int for v in (start, end, length))
+            or type(start) is not int
+            or type(end) is not int
+            or type(length) is not int
             or not 0 <= start < end <= unit["shown_codepoints"] <= length
             or length != unit["total_codepoints"]
             or not isinstance(refs, list)

@@ -288,7 +288,7 @@ def _html_inventory(raw):
     soup = BeautifulSoup(raw.decode("utf-8"), "html.parser")
     roles = [
         node
-        for node in soup.find_all(attrs={"data-message-author-role": True})
+        for node in soup.find_all(None, {"data-message-author-role": True})
         if not any(isinstance(parent, Tag) and parent.has_attr("data-message-author-role") for parent in node.parents)
     ]
     if len(roles) > MAX_RECORDS:
@@ -558,13 +558,14 @@ def inventory_native(raw: bytes, format_id: str) -> dict[str, Any]:
     if format_id == "role-markdown":
         return {c["locator"]: c["value"] for c in _role_markdown(raw)}
     if format_id == "claude-code-jsonl":
-        text, cursor, result = raw.decode("utf-8"), 0, {}
+        text, cursor = raw.decode("utf-8"), 0
+        lines: dict[str, Any] = {}
         for line in text.splitlines(keepends=True):
-            result[f"chars:{cursor}:{cursor + len(line)}"] = line
+            lines[f"chars:{cursor}:{cursor + len(line)}"] = line
             cursor += len(line)
-            if len(result) > MAX_RECORDS:
+            if len(lines) > MAX_RECORDS:
                 raise MasterInvalid("independent JSONL inventory exceeds record budget")
-        return result
+        return lines
     raise MasterInvalid("unsupported independent native profile")
 
 
@@ -629,7 +630,7 @@ def _source_value(unit, ref, units):
         raise MasterInvalid("source contribution is ambiguous")
     contribution = contributions[0]
     value = copy.deepcopy(contribution["template"])
-    paths = set()
+    paths: set[tuple[Any, ...]] = set()
     for slot in contribution["text_slots"]:
         path = tuple(slot["path"])
         if path in paths or any(path[: len(p)] == p or p[: len(path)] == path for p in paths):

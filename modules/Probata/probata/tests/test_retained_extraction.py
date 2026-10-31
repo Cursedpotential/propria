@@ -23,7 +23,7 @@ from uuid import uuid4
 from temporalio.converter import DataConverter
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
-from test_portable_master_reopen import fixture, save
+from tests.test_portable_master_reopen import fixture, save
 
 from server.analysis import ai_content
 from server.analysis import retained_result_io
@@ -63,7 +63,7 @@ class RetainedExecutionTests(unittest.TestCase):
         return json.loads(Path(url2pathname(urlsplit(receipt["result_ref"]).path)).read_bytes())
 
     def test_u03_native_locator_mapping_selects_exact_published_unit(self):
-        from test_portable_master_consolidation import node, raw, source
+        from tests.test_portable_master_consolidation import node, raw, source
 
         from server.analysis.portable_master.compose import compose
         from server.analysis.portable_master.files import load_context, publish

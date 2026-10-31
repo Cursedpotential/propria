@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from native_review_fixture import build
+from tests.native_review_fixture import build
 from server.analysis.native_review import inspect_selection, NativeDependency
 from urllib.parse import urlsplit
 
@@ -116,7 +116,7 @@ def test_changed_original_component_is_not_primary_substitution(native):
 
 def test_factored_contribution_preserves_exact_v2_mapping(native):
     """Use actual cross-format consolidation and native resolvers; metadata output, retained synthetic files."""
-    from test_portable_master_profiles import source, raw, native_chat, markdown
+    from tests.test_portable_master_profiles import source, raw, native_chat, markdown
     from server.analysis.portable_master.compose import compose
     from server.analysis.portable_master.crossformat import consolidate
     from server.analysis.portable_master.files import publish

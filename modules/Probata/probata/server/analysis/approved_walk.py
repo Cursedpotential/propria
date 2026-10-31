@@ -102,7 +102,7 @@ def validate_step(step: dict[str, Any]) -> dict[str, dict[str, Any]]:
         ):
             raise ValueError("claim needs retained object or complete native locator")
         known = stamp(claim.get("source_available_from"))
-        if step["perspective"] == "as_lived" and (known is None or known > horizon):
+        if step["perspective"] == "as_lived" and (known is None or horizon is None or known > horizon):
             raise ValueError("later or unknown material crossed horizon")
         indexed[claim["id"]] = claim
     previous = step.get("previous")
@@ -111,8 +111,9 @@ def validate_step(step: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "scope_digest"
         ):
             raise ValueError("checkpoint perspective/scope mismatch")
+        previous_horizon = stamp(previous.get("horizon"))
         if step["perspective"] == "as_lived" and (
-            stamp(previous.get("horizon")) is None or stamp(previous["horizon"]) > horizon
+            previous_horizon is None or horizon is None or previous_horizon > horizon
         ):
             raise ValueError("later checkpoint crossed horizon")
         validate_findings(previous.get("findings"), indexed)

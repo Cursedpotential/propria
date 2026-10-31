@@ -236,7 +236,7 @@ def parse_reply(text: str, ids: list[str]) -> list[dict[str, Any]]:
     items = data.get("segments") if isinstance(data, dict) else None
     if not isinstance(items, list) or not items:
         raise SegmentReplyInvalid("reply has no segments")
-    position = {value: index for index, value in enumerate(ids)}
+    position: dict[Any, int] = {value: index for index, value in enumerate(ids)}
     starts, result = [], []
     for item in items:
         if not isinstance(item, dict):
@@ -318,7 +318,7 @@ def segment_conversations(
             payload = [_excerpt(members, groups[i], f"E{i}") for i in window]
             prompt = PROMPT.format(first_id=ids[0], exchanges=json.dumps(payload, ensure_ascii=False))
             jobs.append((ci, offset, ids, prompt))
-    stats = {
+    stats: dict[str, Any] = {
         "segment_model": getattr(segmenter, "model_id", None) if segmenter else None,
         "segment_windows": len(jobs),
         "segment_model_calls": 0,
@@ -519,7 +519,9 @@ def segment_chunks(
     chunks, index = [], []
     for ci, members in grouped.items():
         groups = exchanges(members)
-        offsets, rendered, cursor = [], [], 0
+        offsets: list[Any] = []
+        rendered: list[Any] = []
+        cursor = 0
         for record in members:
             if rendered:
                 rendered.append("\n\n")
@@ -635,7 +637,7 @@ def scan_tag_records(
         segmenter = None
     if segmenter is not None and getattr(segmenter, "model_id", None):
         construction["segment_model"] = segmenter.model_id
-    grouped = {}
+    grouped: dict[Any, list[Any]] = {}
     for record in records:
         grouped.setdefault(record["conversation_index"], []).append(record)
     segmented, stats = segment_conversations(grouped, segmenter, beat)
@@ -659,7 +661,7 @@ def split_records(records: list[dict], source: dict, tagged: dict) -> list[dict]
     Outputs: exact full segment text, offsets, native records and segment index.
     Effects: none; no provider or Chonkie work. Pick as the separate split Activity.
     """
-    grouped = {}
+    grouped: dict[Any, list[Any]] = {}
     for record in records:
         grouped.setdefault(record["conversation_index"], []).append(record)
     result = []
@@ -717,7 +719,9 @@ def chunk_split_records(splits: list[dict]) -> tuple[list[dict], list[dict]]:
     source slices, prefix context and embedding bounds. Effects: local Chonkie
     computation only. Pick as the separate chunk Activity after split, never scan.
     """
-    chunks, index, counters = [], [], {}
+    chunks: list[Any] = []
+    index: list[Any] = []
+    counters: dict[Any, Any] = {}
     for split in splits:
         entry, text, offsets = split["entry"], split["text"], split["offsets"]
         if text != "\n\n".join(record["body"] for _, _, record in offsets)[entry["text_start"] : entry["text_end"]]:

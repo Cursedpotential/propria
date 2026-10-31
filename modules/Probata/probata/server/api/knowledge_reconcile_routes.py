@@ -41,7 +41,8 @@ class Strict(BaseModel):
 
 
 class Trigger(Strict):
-    schema: Literal["propria-knowledge-trigger/v1"]
+    # Wire name is "schema"; the attribute is renamed because BaseModel already defines a `schema` method.
+    schema_: Literal["propria-knowledge-trigger/v1"] = Field(alias="schema")
     kind: Literal["scheduled", "manual", "event"]
     scope: str = Field(pattern=r"^propria(?:/[A-Za-z0-9_./-]+)?$", max_length=120)
     source: str | None = None
@@ -69,7 +70,8 @@ class Candidate(Strict):
 
 
 class ProposalBatch(Strict):
-    schema: Literal["propria-knowledge-review-proposals/v1"]
+    # Wire name is "schema"; the attribute is renamed because BaseModel already defines a `schema` method.
+    schema_: Literal["propria-knowledge-review-proposals/v1"] = Field(alias="schema")
     run_id: str = Field(min_length=1, max_length=128)
     scope: str = Field(pattern=r"^propria(?:/[A-Za-z0-9_./-]+)?$", max_length=120)
     scanned: int = Field(ge=0, le=MAX_ITEMS)

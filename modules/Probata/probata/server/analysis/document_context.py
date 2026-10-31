@@ -763,6 +763,10 @@ def _embedder():
     class ExactNimEmbedder(NimEmbedder):
         """Embed exact document passages without truncation; provider failures escape for Temporal retry."""
 
+        # Pinned per instance by _embedder() from the loaded config; the journal plan records both values.
+        batch_size: int = 32
+        provider_url: str | None = None
+
         def embed(self, texts):
             """Send exactly one journal-owned batch; input texts, output vectors, one provider call.
 

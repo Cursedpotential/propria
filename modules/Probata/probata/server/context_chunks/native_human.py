@@ -7,6 +7,8 @@ Choose this path for human XML context; legacy generation planners require norma
 
 from __future__ import annotations
 
+from typing import Any
+
 import hashlib
 import json
 import os
@@ -258,7 +260,8 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
         thread_cursor = connection.execute("SELECT DISTINCT thread FROM pieces ORDER BY thread")
         for (thread,) in thread_cursor:
             rows = connection.execute("SELECT payload FROM pieces WHERE thread=? ORDER BY ordinal,segment", (thread,))
-            window, size, index, window_id = [], 0, 0, 0
+            window: list[Any] = []
+            size, index, window_id = 0, 0, 0
 
             def emit(items):
                 nonlocal chunks, windows, index, window_id
@@ -267,7 +270,7 @@ def plan_native_chunks(root: Path, request: dict, *, span_planner=None, version=
                 spans = span_planner(
                     [item["text"] for item in items], "neural_distilbert", OVERLAP, max_chars=MAX_TEXT_BYTES, beat=beat
                 )
-                covered = set()
+                covered: set[Any] = set()
                 ranges = list(_bounded_ranges(items, spans))
                 for range_index, (first, last) in enumerate(ranges):
                     members = items[first : last + 1]

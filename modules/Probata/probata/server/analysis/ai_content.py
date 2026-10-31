@@ -511,19 +511,19 @@ def validate_prepared_chunks(records: list[dict[str, Any]], chunks: list[dict[st
         if actual_slices != expected_slices:
             raise ContentInvalid("prepared topic segments do not reassemble the native source")
         for segment in chunk.get("segments", []):
-            record = by_record.get(segment.get("record_id"))
+            source_record = by_record.get(segment.get("record_id"))
             first, last = segment.get("body_start"), segment.get("body_end")
             if (
-                record is None
-                or str(record["conversation_index"]) != key
+                source_record is None
+                or str(source_record["conversation_index"]) != key
                 or not isinstance(first, int)
                 or not isinstance(last, int)
                 or first < 0
                 or last <= first
-                or last > len(record["body"])
+                or last > len(source_record["body"])
             ):
                 raise ContentInvalid("prepared topic segment has an invalid native source slice")
-            piece = record["body"][first:last]
+            piece = source_record["body"][first:last]
             if (
                 segment.get("text") != piece
                 or segment.get("source_span")
@@ -534,7 +534,7 @@ def validate_prepared_chunks(records: list[dict[str, Any]], chunks: list[dict[st
                     "unit": "unicode_codepoint",
                 }
                 or any(
-                    segment.get(field) != record.get(field)
+                    segment.get(field) != source_record.get(field)
                     for field in (
                         "source_version_id",
                         "source_object_id",
@@ -805,7 +805,7 @@ def read_generation_records(conn: Any, pin: dict[str, str], expected_records: in
 
     if not 0 < expected_records <= MAX_RECORDS:
         raise ContentInvalid("generation record count exceeds approved bounds")
-    window = []
+    window: list[Any] = []
     after = -1
     while len(window) < expected_records:
         limit = min(READER_PAGE_RECORDS, expected_records - len(window))
@@ -1180,7 +1180,7 @@ def conversation_created_works(records: list[dict[str, Any]]) -> list[dict[str, 
     for coordinate, members in grouped.items():
         offsets: list[tuple[int, int, dict[str, Any]]] = []
         cursor = 0
-        bodies = []
+        bodies: list[str] = []
         for record in members:
             if bodies:
                 bodies.append("\n\n")
@@ -1543,7 +1543,7 @@ def _candidate_checkpoint(
     if not matching or not any(budget["intent_ref"] in matching for budget in _provider_budget(pin, source)):
         raise ContentInvalid("candidate checkpoint has no matching durable provider intent")
     if identity.get("route_plan"):
-        actual = checkpoint.get("actual_provider")
+        actual: Any = checkpoint.get("actual_provider")
         if (
             actual not in identity["route_plan"]["profiles"]
             or reply.get("actual_provider") != actual
@@ -1593,7 +1593,7 @@ def _retained_chunk_replies(
     provenance-validated checkpoint candidates in slot order. Effects: bounded
     retained reads only; choose to recover enrichment after a semantic failure.
     """
-    recovered = []
+    recovered: list[dict[str, Any]] = []
     for intent in _chunk_intents(pin, chunk["content_key"]):
         if intent.get("source") != source or intent.get("identity") != identity:
             continue
@@ -1618,6 +1618,8 @@ def _retained_chunk_replies(
             "validation": validation,
         }
         _, verified = _candidate_checkpoint(pin, source, identity, chunk, prompt, recovered=checkpoint)
+        if verified is None:  # unreachable: a supplied `recovered` checkpoint is always verified or raises
+            raise ContentInvalid("retained chunk reply checkpoint did not verify")
         recovered.append(verified)
     return recovered
 

@@ -15,7 +15,7 @@ from server.analysis.portable_master.compose import compose
 from server.analysis.portable_master.files import publish
 from server.analysis.portable_master.native import decode
 from server.analysis.semantica_worker import SemanticaPatternWorker
-from test_portable_master_consolidation import source, node, raw
+from tests.test_portable_master_consolidation import source, node, raw
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@ from server.analysis.portable_master.files import publish, restore_draft
 from server.analysis.portable_master.native import decode, resolve_locator, verify_export
 from server.analysis.portable_master.recompose import head_pin, split_master, undo_split
 from server.analysis.portable_master.reopen import MasterInvalid, reopen
-from test_portable_master_profiles import NOW, browser_html, native_chat, raw, source
+from tests.test_portable_master_profiles import NOW, browser_html, native_chat, raw, source
 
 
 class RecompositionTests(unittest.TestCase):

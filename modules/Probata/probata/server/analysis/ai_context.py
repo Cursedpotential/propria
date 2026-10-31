@@ -68,7 +68,7 @@ def identity(params: dict[str, Any]) -> dict[str, Any]:
         raise ContextInvalid("file source_ref cannot have a host")
     if parsed.scheme in {"r2", "b2"} and not parsed.netloc:
         raise ContextInvalid("object source_ref needs a bucket")
-    fields = {"source_ref": ref}
+    fields: dict[str, str | None] = {"source_ref": ref}
     for name in ("provider_version_id", "package_ref", "source_format"):
         value = params.get(name)
         if value is not None and (not isinstance(value, str) or len(value) > 4096):
@@ -342,6 +342,7 @@ def decode_records(data: Any, params: dict[str, Any]) -> list[dict[str, Any]]:
             "conversation_id": native_conversation_id,
             "conversation_title": conversation.get("title") or conversation.get("name"),
         }
+        items: list[tuple[Any, ...]]
         if isinstance(conversation.get("mapping"), dict):
             items = []
             for mi, (node_id, node) in enumerate(_selected_path(conversation)):
@@ -993,7 +994,7 @@ def _model_reply(chunk: dict[str, Any], model: Any = None) -> dict[str, Any]:
             raise RuntimeError("optional context extraction provider is unconfigured")
         from server.analysis.ai_content_provider import PRIMARY_MODELS, NIM_URL, MAX_OUTPUT_TOKENS
 
-        options = {"temperature": 0}
+        options: dict[str, Any] = {"temperature": 0}
         if model_id == PRIMARY_MODELS[0] and base.rstrip("/") == NIM_URL:
             # The existing AI-only primary profile; no provider/model fallback.
             options.update(

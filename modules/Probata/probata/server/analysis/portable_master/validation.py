@@ -7,6 +7,8 @@ Adapted from the 2026-10-19 planning schema validator; provenance in U03 handoff
 
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import re
 from datetime import datetime
@@ -65,7 +67,7 @@ def cross_checks(m, records):
         "unit": records["units"],
         "relation": records["relations"],
     }
-    lookup = {}
+    lookup: dict[Any, Any] = {}
     all_ids = set()
     for kind, rows in collections.items():
         lookup[kind] = {}
@@ -147,7 +149,8 @@ def cross_checks(m, records):
                 if key != "anchor_unit_id"
                 else [t[key] for t in u.get("times", {}).values() if key in t]
             )
-        visiting, finished = set(), set()
+        visiting: set[Any] = set()
+        finished: set[Any] = set()
 
         def visit(node, visiting=visiting, finished=finished, links=links, key=key):
             if node in visiting:
@@ -166,10 +169,10 @@ def cross_checks(m, records):
     seen_assets = set()
     for asset in m["assets"]:
         if asset["status"] == "stored":
-            key = (asset["digest"]["value"], asset["digest"]["byte_length"])
-            if key in seen_assets:
+            asset_key = (asset["digest"]["value"], asset["digest"]["byte_length"])
+            if asset_key in seen_assets:
                 errors.append("duplicate stored asset bytes; reuse one asset id")
-            seen_assets.add(key)
+            seen_assets.add(asset_key)
     for rel in records["relations"]:
         endpoint(rel["from"])
         endpoint(rel["to"])

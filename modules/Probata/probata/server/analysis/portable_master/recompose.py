@@ -8,6 +8,8 @@ outputs before switching any head. These pins are not original-source gates.
 
 from __future__ import annotations
 
+from typing import Any
+
 import copy
 from dataclasses import dataclass
 
@@ -112,7 +114,8 @@ def _relationships(units, mappings, master_id):
     those new in-memory units/maps only. Never copy excluded primary projections.
     """
     by_id = {u["id"]: u for u in units}
-    by_source_node, variants = {}, {}
+    by_source_node: dict[Any, Any] = {}
+    variants: dict[Any, Any] = {}
     for mapping in mappings:
         node = mapping.get("native_node_id")
         if node is not None:
@@ -140,7 +143,8 @@ def _relationships(units, mappings, master_id):
             unit["parent_id"] = next(iter(parents))
     cyclic = set()
     for unit in units:
-        visited, current = set(), unit
+        visited: set[Any] = set()
+        current = unit
         while current.get("parent_id"):
             if current["id"] in visited:
                 cyclic.update(visited)
@@ -162,7 +166,9 @@ def _partition(base, selected, master_id, generation, created_at):
     mappings = {_mapping_key(m): m for m in base.mappings}
     if len(mappings) != len(base.mappings):
         raise MasterInvalid("duplicate source locator mapping")
-    units, output_maps, replacements = [], [], {}
+    units: list[Any] = []
+    output_maps: list[Any] = []
+    replacements: dict[Any, Any] = {}
     for old in base.records["units"]:
         retained = [r for r in old["source_refs"] if _ref_key(r) in refs]
         if not retained:
@@ -197,7 +203,7 @@ def _partition(base, selected, master_id, generation, created_at):
             unit["native_role"] = values[0]["attrs"]["data-message-author-role"]
         for ref, value in zip(retained, values):
             template, slots = _factor(value, unit)
-            original = next(
+            original: dict[str, Any] = next(
                 (c for c in old["extensions"].get("propria.contributions", []) if c["source_ref"] == ref), {}
             )
             unit["extensions"]["propria.contributions"].append(

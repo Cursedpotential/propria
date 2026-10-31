@@ -7,6 +7,8 @@ Use within one bounded worker; publication and completeness verification are sep
 
 from __future__ import annotations
 
+from typing import Any
+
 import copy
 import json
 from dataclasses import dataclass
@@ -77,7 +79,7 @@ def compose(
     master_id = identity("master", key)
     if previous and previous.manifest["master_id"] != master_id:
         raise MasterInvalid("prior master belongs to a different scoped conversation")
-    manifest = (
+    manifest: dict[str, Any] = (
         copy.deepcopy(previous.manifest)
         if previous
         else {
@@ -172,7 +174,7 @@ def compose(
                 "explanation": "Exact native component retained under propria.native; independent check pending",
             }
     # Parent references are projected only when the native target is unambiguous.
-    by_node = {}
+    by_node: dict[Any, Any] = {}
     for unit in units.values():
         node_id = unit["extensions"]["propria.coordinate"]["native_node_id"]
         if node_id is not None:
@@ -279,7 +281,8 @@ def compose(
         raise MasterInvalid("shared attachment bytes exceed bounded composition budget")
     # Mapping-object insertion order is not conversation order. Project parents
     # before their descendants while retaining encounter order for unrelated nodes.
-    ordered, visited = {}, set()
+    ordered: dict[Any, Any] = {}
+    visited: set[Any] = set()
     for uid in units:
         stack = [(uid, False)]
         while stack:
