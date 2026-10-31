@@ -279,6 +279,8 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
 	// First-run unit processing: DuckDB extract then verify per source, with a progress query.
 	registrar.RegisterWorkflowWithOptions(superindex.ProcessUnitWorkflow, workflow.RegisterOptions{Name: superindex.ProcessUnitWorkflowName})
+	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
+	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)

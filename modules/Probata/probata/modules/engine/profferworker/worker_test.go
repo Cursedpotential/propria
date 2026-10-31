@@ -71,8 +71,9 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: dedicated DuckDB extraction (DuckDBContextWorkflow).
 	// +1: whole-unit registration (superindex.IntakeUnitWorkflowName).
 	// +1: first-run unit processing (superindex.ProcessUnitWorkflowName).
-	if recorder.workflowCount != 25 {
-		t.Fatalf("workflow registration count = %d, want 25", recorder.workflowCount)
+	// +1: select and mark containers and packages (superindex.ContainerWorkflowName, ADR-0101).
+	if recorder.workflowCount != 26 {
+		t.Fatalf("workflow registration count = %d, want 26", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -80,7 +81,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, superindex.ProcessUnitWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, superindex.ProcessUnitWorkflowName, superindex.ContainerWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}
