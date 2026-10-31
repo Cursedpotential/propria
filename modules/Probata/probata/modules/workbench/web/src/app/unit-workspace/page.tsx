@@ -10,6 +10,7 @@ import { AppLink, useBrowserSearchParams, useCurrentPath } from "@/lib/router-co
 import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
+import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import "./workspace.css";
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -51,7 +52,7 @@ export function SelectedUnitWorkspace() {
     <div className="pw-shell">
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
-        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || handle || "No source selected"}</span></div>
+        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></div>
         <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
@@ -67,7 +68,7 @@ export function SelectedUnitWorkspace() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
-        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
+        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
         {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
           {sections.map((section) => {
@@ -77,7 +78,8 @@ export function SelectedUnitWorkspace() {
               {expanded === section.id && section.id === "package" ? <UnitIntakeWorkspace embedded initialView="units" />
                 : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
-                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <button className="pw-button pw-primary" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Browse units</button>}{section.id === "workflow" && <AppLink href={`/tools?${new URLSearchParams([...params.entries(), ["feature", "processing"]])}`} className="pw-button pw-primary">Open Processing tools</AppLink>}</div>}
+                : section.id === "workflow" ? <UnitProcessProgress />
+                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <button className="pw-button pw-primary" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Select from vault</button>}</div>}
 
             </section>;
           })}
