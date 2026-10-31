@@ -71,7 +71,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError(progress.Error, "PackageProcessEmpty", nil)
 	}
 	for _, m := range resolved.Members {
-		progress.Members = append(progress.Members, MemberProgress{Path: m.Path, B2Version: m.B2Version, Step: StepPending})
+		progress.Members = append(progress.Members, MemberProgress{Path: m.Path, B2Version: m.B2Version, OccurrenceID: m.OccurrenceID, VersionID: m.VersionID, Step: StepPending})
 	}
 	apply := func(u MemberUpdate, final bool) {
 		if u.Index < 0 || u.Index >= len(progress.Members) {

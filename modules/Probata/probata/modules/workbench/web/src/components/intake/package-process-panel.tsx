@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/donors/dremio/dremio-ui";
 import { cx } from "@/donors/dremio/dremio-util";
 import { AppLink } from "@/lib/router-compat";
-import { memberReaderParams, newRequestKey, readPackageProcess, runIsOpen, startPackageProcess, type PackageProcessMember, type PackageProcessStatus } from "@/lib/intake-client";
+import { memberReaderParams, newRequestKey, noWorkerWarning, readPackageProcess, recordCountText, runIsOpen, startPackageProcess, type PackageProcessMember, type PackageProcessStatus } from "@/lib/intake-client";
 import { middleTruncate, shortId } from "@/lib/intake-selection";
 import { usePolledRun, useThrottled } from "./use-polled-run";
 import { RouteChip, ShortId } from "./intake-status";
@@ -37,13 +37,13 @@ export function PackageProcessMembers({ packageId, members, readerHref }: { pack
                 <td className="process-members__path" title={member.path}>{middleTruncate("", member.path).replace(/^\//, "")}</td>
                 <td>{member.step}</td>
                 <td className="process-members__result">
-                  {member.error ? <span role="alert" className="process-members__error">{member.error}</span>
-                    : reader ? <AppLink className="intake-link" href={readerHref(reader)}>{S.openInReader}</AppLink>
-                    : memberIsTerminal(member) ? "—" : "In progress"}
+                  {member.error && <span role="alert" className="process-members__error">{member.error}</span>}
+                  {reader ? <AppLink className="intake-link" href={readerHref(reader)}>{S.openInReader}</AppLink>
+                    : member.error ? null : memberIsTerminal(member) ? "—" : "In progress"}
                 </td>
                 <td>{member.detected_format || "—"}</td>
                 <td><RouteChip route={member.route} detectedFormat={member.detected_format} /></td>
-                <td>{member.record_count === undefined ? "—" : member.record_count.toLocaleString("en-US")}</td>
+                <td className={cx(recordCountText(member).mismatch && "process-members__mismatch")}>{recordCountText(member).text}{recordCountText(member).mismatch && <span className="sr-only"> (count differs from the source's declared count)</span>}</td>
                 <td><ShortId id={member.b2_version} label="B2 version" /></td>
               </tr>
             );
@@ -88,7 +88,7 @@ export function PackageProcessPanel({ packageId, memberCount, workflowId, onWork
     : !status ? "Reading the process run…"
     : open ? `${S.processing} ${done} / ${members.length} members · Temporal ${status.temporal_status}`
     : failedRun ? `Failed · Temporal ${status.temporal_status}`
-    : failed > 0 ? `Completed · ${failed.toLocaleString("en-US")} member${failed === 1 ? "" : "s"} failed`
+    : failed > 0 ? `Completed · ${failed.toLocaleString("en-US")} member${failed === 1 ? "" : "s"} with issues`
     : `Completed · ${records.toLocaleString("en-US")} records`;
 
   return (
@@ -105,7 +105,8 @@ export function PackageProcessPanel({ packageId, memberCount, workflowId, onWork
       <span className="sr-only" aria-live="polite">{announce}</span>
       {startError && <div role="alert" className="intake-alert">{`Couldn't start processing package ${shortId(packageId)}: ${startError}`}<button type="button" className="intake-btn intake-btn--secondary" onClick={() => start.mutate()}>{S.retry}</button></div>}
       {readError && <div role="alert" className="intake-alert">{`Couldn't read process run ${shortId(workflowId)}: ${readError}`}<button type="button" className="intake-btn intake-btn--secondary" onClick={() => void run.refetch()}>{S.retry}</button></div>}
-      {failedRun && !readError && <div role="alert" className="intake-alert">{`Processing failed. Workflow ${workflowId} ended as ${status?.state}.`}</div>}
+      {noWorkerWarning(open, status?.pollers) && <div role="alert" className="intake-alert">{noWorkerWarning(open, status?.pollers)}</div>}
+      {failedRun && !readError && <div role="alert" className="intake-alert">{`Processing failed. Workflow ${workflowId} ended as ${status?.state}.${status?.error ? ` ${status.error}` : ""}`}</div>}
       {members.length > 0 ? <PackageProcessMembers packageId={packageId} members={members} readerHref={readerHref} />
         : <p className="process-panel__empty">{workflowId ? "No members reported yet." : memberCount !== undefined ? `${memberCount.toLocaleString("en-US")} member${memberCount === 1 ? "" : "s"}. Each member's format and route appear when processing starts.` : "Each member's format and route appear when processing starts."}</p>}
     </section>

@@ -100,6 +100,7 @@
 .process-members__working { box-shadow: inset 2px 0 0 var(--intake-primary); }
 .process-members__path { max-width: 24ch; overflow-wrap: anywhere; }
 .process-members__error { color: var(--intake-destructive); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.process-members__mismatch { color: var(--intake-destructive); }
 .route-chip { display: inline-block; border-radius: 12px; padding: 1px 8px; font-size: 12px; border: 1px solid transparent; }
 .route-chip--slate { border-color: #6e7f92; color: var(--intake-slate); }
 .route-chip--muted { color: var(--intake-muted); border-color: #323a43; }

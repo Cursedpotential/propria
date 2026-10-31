@@ -137,6 +137,9 @@ func TestPackageProcessRoutesEveryMemberAndReportsVisibleStatuses(t *testing.T) 
 		byPath[m.Path] = m
 	}
 	sms, chat, photo, report := byPath["export/sms"], byPath["export/chat"], byPath["export/photo"], byPath["export/report"]
+	if sms.OccurrenceID != "occ-sms" || sms.VersionID != "ver-sms" {
+		t.Fatalf("reader pins not carried into progress: %+v", sms)
+	}
 	if sms.Step != StepVerified || sms.Route != RouteSBV || sms.DetectedFormat != "smsbackuprestore_xml" || sms.RecordCount == nil || *sms.RecordCount != 40 || sms.GenerationID == "" || sms.B2Version != "b2-sms" || sms.NativeCount == nil || *sms.NativeCount != 41 {
 		t.Fatalf("sbv member: %+v", sms)
 	}

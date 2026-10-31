@@ -8,7 +8,7 @@ import { containerEntity, packageToNode } from "@/donors/dremio/adapter";
 import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
 import { INTAKE_CAPABILITIES } from "@/lib/intake-capabilities";
-import { markContainer, newRequestKey, readContainerWorkflow, readIntakeContainer, runIsOpen, type IntakeContainerDetail, type IntakeContainerSummary, type MemberStatus } from "@/lib/intake-client";
+import { markContainer, newRequestKey, noWorkerWarning, readContainerWorkflow, readIntakeContainer, runIsOpen, type IntakeContainerDetail, type IntakeContainerSummary, type MemberStatus } from "@/lib/intake-client";
 import { usePollInterval, usePolledRun } from "./use-polled-run";
 import { ManifestStatusBadge, MemberStatusCell } from "./intake-status";
 
@@ -47,6 +47,7 @@ export function ContainerWorkflowSteps({ containerId, workflowId }: { containerI
   return (
     <section aria-label="Marking workflow" className="workflow-steps">
       <p role="status">{`Marking: ${run.data.state}`}</p>
+      {noWorkerWarning(runIsOpen(run.data.state), run.data.pollers) && <div role="alert" className="intake-alert">{noWorkerWarning(runIsOpen(run.data.state), run.data.pollers)}</div>}
       <ol>{run.data.steps.map((step) => <li key={step.name} className={`workflow-steps__${step.state}`}><strong>{step.name}</strong> {step.state}{step.detail ? `: ${step.detail}` : ""}</li>)}</ol>
     </section>
   );

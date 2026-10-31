@@ -119,8 +119,11 @@ type ResolveResult struct {
 // detection completes. RecordCount is set only after independent readback. Error carries the failure message for
 // a failed member and the reason for a needs_parser or deferred member (and a partial-decode note for a verified one).
 type MemberProgress struct {
-	Path           string `json:"path"`
-	B2Version      string `json:"b2_version"`
+	Path      string `json:"path"`
+	B2Version string `json:"b2_version"`
+	// OccurrenceID and VersionID are the unit-catalog pins the reader selects by (with the package ID and GenerationID).
+	OccurrenceID   string `json:"occurrence_id,omitempty"`
+	VersionID      string `json:"version_id,omitempty"`
 	DetectedFormat string `json:"detected_format"`
 	Route          string `json:"route"`
 	Step           string `json:"step"`

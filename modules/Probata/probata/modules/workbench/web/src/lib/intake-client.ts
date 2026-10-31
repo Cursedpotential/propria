@@ -29,7 +29,8 @@ export interface IntakeContainerDetail {
   packages: IntakePackageSummary[]; manifest: IntakeManifest; members: IntakeContainerMember[]; members_next_cursor: string | null;
 }
 export interface IntakeStep { name: string; state: string; detail?: string }
-export interface IntakeContainerWorkflow { state: string; steps: IntakeStep[] }
+/** Marking workflow progress. `pollers` and `activity_pollers` are live Temporal DescribeTaskQueue counts, or null when the lookup failed (never a faked 0). */
+export interface IntakeContainerWorkflow { state: string; steps: IntakeStep[]; pollers?: number | null; activity_pollers?: number | null }
 
 export interface MarkContainerBody { root: string; path: string; label?: string; request_key: string }
 export interface MarkPackageBody { name: string; members: Array<{ path: string }>; request_key: string }
@@ -41,9 +42,32 @@ export interface ProcessReceipt { workflow_id: string }
 export type ProcessRoute = "sbv" | "duckdb" | "deferred_embedded_material" | "needs_parser";
 export interface PackageProcessMember {
   path: string; b2_version: string; detected_format: string; route: ProcessRoute; step: string;
+  /** Unit-catalog occurrence and version ids: the reader selects by these, not by path or B2 version. */
+  occurrence_id?: string; version_id?: string;
   record_count?: number; generation_id?: string; error?: string;
+  /** The count the source itself declares (e.g. the SMS XML root `count=`), when the format has one. */
+  native_count?: number;
 }
-export interface PackageProcessStatus { package_id: string; state: string; temporal_status: string; members: PackageProcessMember[] }
+/** Package process run. `pollers` is the live worker count on the run's task queue, or null when the lookup failed. */
+export interface PackageProcessStatus { package_id: string; state: string; temporal_status: string; members: PackageProcessMember[]; pollers?: number | null; error?: string }
+
+/** Text for a run that is open while no worker polls its queue, or null when workers are present or the count is unknown.
+ * Inputs: the run's open flag and its `pollers` count. Output: the owner-facing warning or null. Effects: none.
+ */
+export function noWorkerWarning(open: boolean, pollers: number | null | undefined): string | null {
+  return open && pollers === 0 ? "Queued: no worker is polling this run's task queue. It will not progress until a worker starts." : null;
+}
+
+/** Record count text with the source's declared count, flagging a difference.
+ * Inputs: a process member. Output: `{text, mismatch}`; text is "—" until a count exists. Effects: none.
+ */
+export function recordCountText(member: PackageProcessMember): { text: string; mismatch: boolean } {
+  if (member.record_count === undefined) return { text: "—", mismatch: false };
+  const got = member.record_count.toLocaleString("en-US");
+  if (member.native_count === undefined) return { text: got, mismatch: false };
+  const mismatch = member.native_count !== member.record_count;
+  return { text: `${got} of ${member.native_count.toLocaleString("en-US")} declared`, mismatch };
+}
 
 /** Error from the intake BFF that keeps the HTTP status and the parsed upstream body. */
 export class IntakeError extends Error {
@@ -131,10 +155,16 @@ export function readPackageProcess(packageId: string, workflowId: string, signal
   return intakeCall(`/packages/${encodeURIComponent(packageId)}/process/${encodeURIComponent(workflowId)}`, { signal });
 }
 
-/** True while a process or marking run can still change. States other than the closed ones are treated as open so polling never stops early. */
+/** True while a process or marking run can still change.
+ * Inputs: the run state from the BFF. Output: false for every closed state, true otherwise, so polling never stops early.
+ * Closed: any `completed*` state (the package run reports `completed_with_issues`, the container run `completed_with_warnings`),
+ * plus failed, succeeded, canceled, terminated and timed_out.
+ */
 export function runIsOpen(state: string | undefined): boolean {
   if (!state) return false;
-  return !["completed", "completed_with_errors", "failed", "succeeded", "canceled", "cancelled", "terminated", "timed_out"].includes(state.toLowerCase());
+  const s = state.toLowerCase();
+  if (s.startsWith("completed")) return false;
+  return !["failed", "succeeded", "canceled", "cancelled", "terminated", "timed_out"].includes(s);
 }
 
 /** Name the URL parameter that remembers the last process workflow for one package. */
@@ -145,11 +175,13 @@ export function newRequestKey(): string { return crypto.randomUUID(); }
 
 /** Link a verified member into the workspace reader with the exact package/member/version/generation pins.
  * Inputs: the package id and one process member. Output: reader params, or null until the member is verified and has a generation.
- * The package id is the reader's `context_unit`; the member path is its `occurrence`; the B2 version is the `version`.
+ * A verified member may still carry a note in `error` (a partial SBV decode); it stays readable and the note is shown beside it.
+ * The package id is the reader's `context_unit`; the catalog `occurrence_id` and `version_id` are its `occurrence` and `version`
+ * (the reader resolves by these, so a member without them gets no link rather than a broken one).
  */
 export function memberReaderParams(packageId: string, member: PackageProcessMember): Record<string, string> | null {
-  if (member.step !== "verified" || !member.generation_id || member.error) return null;
-  return { view: "reader", context_unit: packageId, occurrence: member.path, version: member.b2_version, generation: member.generation_id };
+  if (member.step !== "verified" || !member.generation_id || !member.occurrence_id || !member.version_id) return null;
+  return { view: "reader", context_unit: packageId, occurrence: member.occurrence_id, version: member.version_id, generation: member.generation_id };
 }
 
 /** Human label for a route; `needs_parser` is a state, not a choice. */

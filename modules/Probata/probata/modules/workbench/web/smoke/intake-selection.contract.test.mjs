@@ -79,18 +79,20 @@ test("errors carry status and the upstream detail verbatim", async () => {
 test("runIsOpen keeps polling for unknown states and stops on closed ones", () => {
   const api = client();
   for (const state of ["running", "RUNNING", "pending", "started"]) assert.equal(api.runIsOpen(state), true, state);
-  for (const state of ["completed", "completed_with_errors", "failed", "canceled", "terminated"]) assert.equal(api.runIsOpen(state), false, state);
+  for (const state of ["completed", "completed_with_issues", "completed_with_warnings", "failed", "canceled", "terminated"]) assert.equal(api.runIsOpen(state), false, state);
   assert.equal(api.runIsOpen(undefined), false);
   assert.equal(api.packageProcessParam("p-1"), "wf_p-1");
 });
 
 test("verified members link to the reader with exact package, member, version and generation pins", () => {
   const api = client();
-  const member = { path: "Facebook/message_1.json", b2_version: "v1", detected_format: "facebook_messenger_json", route: "sbv", step: "verified", record_count: 12, generation_id: "g1" };
-  assert.deepEqual(plain(api.memberReaderParams("p", member)), { view: "reader", context_unit: "p", occurrence: "Facebook/message_1.json", version: "v1", generation: "g1" });
+  const member = { path: "Facebook/message_1.json", b2_version: "v1", occurrence_id: "occ-1", version_id: "ver-1", detected_format: "facebook_messenger_json", route: "duckdb", step: "verified", record_count: 12, generation_id: "g1" };
+  assert.deepEqual(plain(api.memberReaderParams("p", member)), { view: "reader", context_unit: "p", occurrence: "occ-1", version: "ver-1", generation: "g1" });
+  assert.equal(api.memberReaderParams("p", { ...member, occurrence_id: undefined }), null, "no catalog pins, no link");
   assert.equal(api.memberReaderParams("p", { ...member, step: "extracting" }), null);
   assert.equal(api.memberReaderParams("p", { ...member, generation_id: undefined }), null);
-  assert.equal(api.memberReaderParams("p", { ...member, error: "bad" }), null);
+  // A partial SBV decode is verified with a note in `error`; it stays readable.
+  assert.deepEqual(plain(api.memberReaderParams("p", { ...member, error: "partial decode: 3 rows skipped" })), plain(api.memberReaderParams("p", member)));
 });
 
 const selection = load("../src/lib/intake-selection.ts");
@@ -249,4 +251,16 @@ test("polling, request keys and tree ARIA are wired as the spec says", () => {
   for (const aria of ["aria-level", "aria-setsize", "aria-posinset", "aria-expanded", "aria-checked", "aria-busy", 'role="treeitem"']) assert.ok(node.includes(aria), aria);
   const tree = text("../src/donors/dremio/resource-tree.tsx");
   for (const needle of ['role="tree"', "aria-multiselectable", "Shift", '"Home"', '"End"', "typeahead"]) assert.ok(tree.includes(needle) || tree.includes(needle.replace(/"/g, "")), needle);
+});
+
+test("no-worker warning and declared counts follow the backend fields", () => {
+  const api = client();
+  assert.match(api.noWorkerWarning(true, 0), /no worker is polling/);
+  assert.equal(api.noWorkerWarning(true, null), null, "unknown poller count is not reported as zero");
+  assert.equal(api.noWorkerWarning(true, 2), null);
+  assert.equal(api.noWorkerWarning(false, 0), null);
+  assert.deepEqual(plain(api.recordCountText({ record_count: 1200, native_count: 1200 })), { text: "1,200 of 1,200 declared", mismatch: false });
+  assert.deepEqual(plain(api.recordCountText({ record_count: 1199, native_count: 1200 })), { text: "1,199 of 1,200 declared", mismatch: true });
+  assert.deepEqual(plain(api.recordCountText({ record_count: 5 })), { text: "5", mismatch: false });
+  assert.deepEqual(plain(api.recordCountText({})), { text: "—", mismatch: false });
 });
