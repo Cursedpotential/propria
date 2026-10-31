@@ -51,10 +51,10 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <tr><th style="width:11%">Stage</th><th style="width:25%">What you do / see</th><th style="width:22%">Donor UI</th><th style="width:24%">What exists now</th><th style="width:18%">Build</th></tr>
 
 <tr><td><b>1 Intake</b><br><span class="b part">PARTIAL</span></td>
-<td>Browse the B2 vault (later, local folders too) in a real file manager with tree, details, grid and gallery views, preview pane, breadcrumbs and multi-select. Select files or a whole folder, the exact B2 versions get pinned, choose the source type, name it, register. Nothing is copied.</td>
-<td><b>Xplorer</b> (in-repo fork): <code>explorer/TreeView, DetailsView, FileGrid, GalleryView, ColumnView, NavigationBar</code>, <code>panels/PreviewPanel, MetadataPanel</code></td>
+<td>A simple file picker. A dropdown at the top picks where you're browsing: a B2 root, a prefix within it, or the catalog. Below it is a collapsible folder tree with checkboxes, size and date. A "Selected" panel lists your picks. Then choose the source type, name the unit and register. The exact B2 versions get pinned, and nothing is copied.</td>
+<td>The existing Workbench folder tree, <code>components/sources/source-tree.tsx</code>, plus shadcn chrome. <b>Not Xplorer</b>: that is a separate AI-assisted file-management project (owner, 2026-10-31).</td>
 <td>The backend works: B2 listing, version HEAD, register via <code>IntakeUnitWorkflow</code>, SurrealDB unit catalog. The UI is a bare table, and the source type is locked to "AI chat".</td>
-<td>Copy the Xplorer components into the Workbench and swap their transport to the existing BFF routes. Add a source-type selector covering AI chat, SMS/MMS and Messenger.</td></tr>
+<td>Build the source dropdown, the tree with checkboxes, and the selected panel on the existing listing and pin routes. Add a source-type selector covering AI chat, SMS/MMS and Messenger.</td></tr>
 
 <tr><td><b>2 Parse</b><br><span class="b part">PARTIAL</span></td>
 <td>The format is auto-detected per file and shows which parser was picked. Preview the first rows <i>before</i> committing. Override the format if detection is wrong, then commit to run it.</td>
@@ -64,7 +64,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 
 <tr><td><b>3 Examine</b><br><span class="b part">PARTIAL</span></td>
 <td>A split pane: the original source on the left, the parsed rows on the right. Click a row and the original scrolls to and highlights that spot.</td>
-<td>Xplorer <code>previews/JsonPreview, TextPreview, DocumentPreview, CsvPreview</code>; existing <code>ai-master-reader</code>, <code>source-message-preview</code></td>
+<td>Existing Workbench readers: <code>ai-master-reader</code> (AI exports), <code>source-message-preview</code> (raw SMS), <code>document-reader</code> (text and documents)</td>
 <td>The reader and record inspector are real. "Open exact original" opens the file in a new tab. Rows only know their row number in the original, not their position in the file.</td>
 <td>Build the split pane. Add a character or byte position for each row during processing. SMS uses the SBV raw locator.</td></tr>
 
@@ -110,7 +110,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <table>
 <tr><th>Phase</th><th>Delivers</th><th>You can then</th></tr>
 <tr><td><b>P0</b> (small)</td><td>Dark theme fix for the whole workspace. Source-type selector. SMS and the other formats unlocked. The real-size cap issue handled (D3).</td><td>Register and process an SMS backup or AI export without the light panels</td></tr>
-<tr><td><b>P1</b></td><td>Xplorer-based Intake screen (tree, details, grid, preview, multi-select, pin, register)</td><td>Pick sources like in a real file manager</td></tr>
+<tr><td><b>P1</b></td><td>Intake file picker: a source/root/prefix dropdown, a folder tree with checkboxes, a selected panel, then pin and register</td><td>Pick sources quickly from a clean tree</td></tr>
 <tr><td><b>P2</b></td><td>Parse with detection and a dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
 <tr><td><b>P3</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
 <tr><td><b>P4</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
@@ -125,7 +125,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <div class="card q"><h3>D1 — SMS parser</h3>
 <p><b>SBV streaming</b> (recommended): it handles large backups, keeps MMS attachments, and is already written in Go, needing only registration and a SurrealDB sink. <b>DuckDB <code>sms_xml</code></b> is faster to wire but is capped at 16 MiB and drops the attachment structure.</p></div>
 <div class="card q"><h3>D2 — Intake file manager</h3>
-<p><b>Copy the Xplorer components into the Workbench</b> (recommended): one app, one theme, wired to the existing BFF. Embedding the hosted Xplorer release is the alternative: faster, but it keeps its own look and chrome.</p></div>
+<p><b>Decided 2026-10-31:</b> a simple picker (source dropdown, folder tree, selected panel), not Xplorer.</p></div>
 <div class="card q"><h3>D3 — Size cap</h3>
 <p>Every original is read at most 16 MiB, and a real ChatGPT <code>conversations.json</code> is often larger. <b>Raise the cap, or stream large files through SBV and the native AI decoder</b> (recommended)? Without this, the first real export you pick will likely fail.</p></div>
 <div class="card q"><h3>D4 — Where corrections live</h3>
@@ -140,6 +140,7 @@ ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
 <ul class="mute">
 <li>Evidence promotion: it stays a separate step you take yourself. Nothing here promotes anything.</li>
 <li>PDF, image and geodata intake (their pipelines exist elsewhere and come after messages).</li>
+<li>Xplorer AI-assisted file management and sorting: a separate project.</li>
 <li>Re-enabling the old PostgreSQL placement lane, which needs its schema applied first.</li>
 <li>The 81 old Probata pytest failures, which go in their own PR, as you decided.</li>
 </ul>
