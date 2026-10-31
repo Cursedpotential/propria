@@ -38,3 +38,5 @@
 .pw-shell .ds-document-name>svg,.pw-shell .ds-log summary>svg,.pw-shell .ds-graph svg{color:#7d9cc0}
 .pw-shell .ds-graph line{stroke:#3a4a5c}.pw-shell .ds-graph circle{fill:#17222e;stroke:#57b2ff}.pw-shell .ds-graph text{fill:#c3cdd8}
 .pw-shell .ds-graph .ds-graph-selected circle{fill:#1d3550;stroke:#8fcbff}
+.pw-shell .ds-dataset-card,.pw-shell .ds-chunk,.pw-shell .ds-source-pane,.pw-shell .ds-settings-section,.pw-shell .ds-testing-form,.pw-shell .ds-testing-results,.pw-shell .ds-artifact-layout,.pw-shell .ds-log-list,.pw-shell .ds-menu>div{background:#12171c;color:#ecf0f4}
+.pw-shell .ds-search input{background:#11161b;color:#e7edf5;border-color:#646f7c}
