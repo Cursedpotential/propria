@@ -109,8 +109,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		counts[entry.Kind]++
 	}
 	// +4 workflows over the 2026-10-30 main baseline: unit workspace preparation,
-	// Synapse projection, dedicated DuckDB extraction and whole-unit registration.
-	if counts["workflow"] != 44 || counts["activity"] != 147 {
+	// Synapse projection, dedicated DuckDB extraction and whole-unit registration;
+	// +1 first-run unit processing (ProcessUnitWorkflow, 2026-10-31).
+	if counts["workflow"] != 45 || counts["activity"] != 147 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -138,6 +139,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: "SynapseContextWorkflow"},
 		assemblyRegistration{Kind: "workflow", Name: "DuckDBContextWorkflow"},
 		assemblyRegistration{Kind: "workflow", Name: superindex.IntakeUnitWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: superindex.ProcessUnitWorkflowName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))
