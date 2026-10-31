@@ -50,7 +50,7 @@ Plan values: **copy** = byte-for-byte asset or string; **adapt** = port of the r
 |---|---|---|---|---|
 | B1 | Listing header: entity icon, breadcrumbs, copy-path | `pages/HomePage/components/MainInfo.jsx#render`, `CatalogListingView.tsx` | adapt | `catalog-listing.tsx` |
 | B2 | Filter box (expands from a search icon, 250 ms debounce, Ctrl+F focuses it) | `CatalogListingView.tsx` | adapt (`keydown` handler replaces Mousetrap) | `catalog-listing.tsx` |
-| B3 | Contents table with sortable columns (`columnSorting`), fixed header, loading skeleton rows, empty state, error message | `ui-common/src/sonar/components/CatalogListingTable/*`, `MainInfo.jsx` | adapt (leantable replaced by a semantic sortable table; columns Name, Size, Modified, Marks, Actions in place of Name, Jobs, Created, Actions) | `catalog-listing.tsx` |
+| B3 | Contents table with sortable columns (`columnSorting`), fixed header, loading skeleton rows, empty state, error message | `ui-common/src/sonar/components/CatalogListingTable/*`, `MainInfo.jsx` | adapt (leantable replaced by a semantic sortable table; columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions) | `catalog-listing.tsx` |
 | B4 | Name cell: type icon, link to open, ellipsis with title, copy-path button, label pills with overflow | `MainInfoItemName.jsx`, `MainInfoItemNameAndTag.jsx`, `TagList.jsx`, `Tag.jsx` | adapt | `catalog-listing.tsx`, `tag-list.tsx` |
 | B5 | Details-panel toggle (`interface/meta`) in the header; selecting a row opens the panel | `MainInfo.jsx#renderDatasetDetailsIcon`, `openDetailsPanel` | adapt | `catalog-listing.tsx` |
 | B6 | Header buttons: add folder, upload file, add dataset, format wizard | `HeaderButtons.jsx`, `HeaderButtonsMixin.js` | out: marking moves, copies and deletes nothing (ADR-0101 section 3); the BFF has no folder or upload routes. |
@@ -92,11 +92,11 @@ Dremio has no multi-select of files or "mark" action; its closest equivalents ar
 
 | # | Capability | Plan | File |
 |---|---|---|---|
-| F1 | Check files, folders and archives in the tree | new checkbox slot in the ported `tree-node.tsx` row | `tree-node.tsx` |
-| F2 | "Mark container" for a folder or archive (`POST /api/intake/containers`, `Idempotency-Key` = `request_key`) | new | `src/components/intake/selection-panel.tsx` |
-| F3 | "Mark package": a named subset of members inside one marked container (`POST /containers/{id}/packages`) | new | `selection-panel.tsx` |
-| F4 | Show manifest status, members with ok/changed/missing, marks on tree nodes (a refresh never drops a mark) | new, rendered with the ported `Tag`/icon styles | `selection-panel.tsx`, `tree-node.tsx` |
-| F5 | Process a package and show detected format, route, step, record count and errors per member; no format picker; verified members open the reader | new | `src/components/intake/package-process-panel.tsx` |
+| F1 | Check files, folders and archives in the tree (tri-state, Space, Shift+Space range) | new checkbox slot in the ported `tree-node.tsx` row | `tree-node.tsx`, `resource-tree.tsx` |
+| F2 | "Mark container" for a folder or archive (`POST /api/intake/containers`, `Idempotency-Key` = `request_key`) | new | `src/components/intake/selection-tray.tsx`, `mark-dialogs.tsx` |
+| F3 | "Mark package": a named subset of members inside one marked container (`POST /containers/{id}/packages`); folders are expanded to files through the tree API | new | `selection-tray.tsx`, `mark-dialogs.tsx` |
+| F4 | Show manifest status, members with ok/changed/missing, marks on tree nodes (a refresh never drops a mark) | new, rendered with the ported `Tag`/icon styles | `selection-tray.tsx`, `container-page.tsx`, `tree-node.tsx` |
+| F5 | Process a package and show detected format, route, step, record count and errors per member; no format picker; verified members open the reader | new | `src/components/intake/package-process-panel.tsx`, `intake-status.tsx` |
 
 ## 3. Dremio concept to ADR-0101 mapping
 
@@ -115,3 +115,13 @@ Dremio has no multi-select of files or "mark" action; its closest equivalents ar
 ## 4. Adapter
 
 `adapter.ts` is the only module that knows both shapes. It converts `/api/intake/roots`, `/tree`, `/search`, `/containers`, `/containers/{id}` into the Dremio node/entity shapes the ports consume (`{id, name, type: "SOURCE" | "SPACE" | "FOLDER" | "VIRTUAL_DATASET" | "PHYSICAL_DATASET" | "FILE", fullPath: string[], resources, tags, state}`), builds ids from `root` + `path` + `b2_version`, and maps `marks[]` to labels and badges. It performs no network I/O; fetching stays in `src/lib/intake-client.ts` and TanStack Query hooks so the ports stay pure and testable.
+
+## 5. Recorded patches to upstream behavior
+
+The selection interaction spec (`docs/planning/intake-to-view-20261031/SELECTION-INTERACTION-SPEC.html`, section 5) makes accessibility gaps in upstream code a recorded patch. Each is in `UPSTREAM.json` under `patches` with the upstream file, the gap, the change and the port that carries it: `aria-tree` (roles, roving tabindex, APG keys), `tree-load-error`, `search-label`, `breadcrumb-landmark`, `collapsible-controls`, `listing-table`, `tag-delete`, `theme-contrast` and `reduced-motion`. Dremio's click, expand, sort, filter, breadcrumb, label-edit and wiki behavior is otherwise unchanged.
+
+## 6. Gaps
+
+- Wiki and label editing: no write route in the `/api/intake` contract. `src/lib/intake-capabilities.ts` holds `wikiWrite` and `labelsWrite` as false and the controls do not render.
+- The spec's "Retry write" has no route in the contract; the container page re-sends the mark for the same root and path with a new request key. The BFF must confirm that this rewrites the manifest and does not create a second container.
+- An archive with an extracted sibling is marked as a pair only when both are checked; the contract carries a single `path`.

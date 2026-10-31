@@ -1,4 +1,5 @@
-// Contract checks for select-from-vault -> register -> process on the unit workspace. No browser, no live services.
+// Contract checks for the retained unit declaration and unit-catalog reads. The vault picker, the format prompt and the unit process routes were
+// replaced by the intake selection surface (see intake-selection.contract.test.mjs). No browser, no live services.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -99,53 +100,16 @@ test("registerUnit posts the command with Idempotency-Key = request_key", async 
   assert.equal(JSON.parse(seen[0].init.body).request_key, "rk-9");
 });
 
-test("process routes use the contract paths and surface upstream errors with status", async () => {
+test("readUnit keeps the unit-catalog path and surfaces upstream errors with status", async () => {
   const seen = [];
-  let client = load("../src/lib/unit-catalog-client.ts", { globals: { fetch: fakeFetch(200, { unit_id: "u/1", state: "running", temporal_status: "RUNNING", sources: [] }, seen) } });
-  await client.readUnitProcess("u/1", "wf 1");
+  let client = load("../src/lib/unit-catalog-client.ts", { globals: { fetch: fakeFetch(200, { unit_id: "u/1" }, seen) } });
   await client.readUnit("u/1");
-  assert.deepEqual(seen.map((s) => s.url), ["/api/unit-catalog/u%2F1/process/wf%201", "/api/unit-catalog/u%2F1"]);
+  assert.deepEqual(seen.map((s) => s.url), ["/api/unit-catalog/u%2F1"]);
   client = load("../src/lib/unit-catalog-client.ts", { globals: { fetch: fakeFetch(503, { detail: "Temporal down" }, []) } });
-  await assert.rejects(client.readUnitProcess("u", "w"), (e) => e.status === 503 && /Temporal down \(503\)/.test(e.message));
+  await assert.rejects(client.readUnit("u"), (e) => e.status === 503 && /Temporal down \(503\)/.test(e.message));
 });
 
-test("startUnitProcess turns a 422 into a per-source format request", async () => {
-  const seen = [];
-  const body = { detail: { message: "format unresolved", unresolved_sources: [{ occurrence_id: "o1", version_id: "v1" }], allowed_formats: ["claude_ai_export_json", "bogus"] } };
-  const client = load("../src/lib/unit-catalog-client.ts", { globals: { fetch: fakeFetch(422, body, seen) } });
-  await assert.rejects(client.startUnitProcess("unit-1", { request_key: "p1", mode: "LIVE" }), (e) => {
-    assert.equal(e.name, "UnresolvedFormatError");
-    assert.deepEqual(JSON.parse(JSON.stringify(e.unresolved)), [{ occurrence_id: "o1", version_id: "v1" }]);
-    assert.deepEqual(JSON.parse(JSON.stringify(e.allowedFormats)), ["claude_ai_export_json"]);
-    return true;
-  });
-  assert.equal(seen[0].url, "/api/unit-catalog/unit-1/process");
-  assert.deepEqual(JSON.parse(JSON.stringify(client.PROCESS_FORMATS)), ["chatgpt_json_array", "chatgpt_json_array_legacy", "claude_ai_export_json"]);
-  // A 422 without a source list is an ordinary explicit error, not a picker.
-  const plain = load("../src/lib/unit-catalog-client.ts", { globals: { fetch: fakeFetch(422, { detail: "bad body" }, []) } });
-  await assert.rejects(plain.startUnitProcess("u", { request_key: "p", mode: "LIVE" }), (e) => e.name === "UnitCatalogError" && e.status === 422);
-});
-
-test("polling stops when the run closes and verified sources link to the exact reader pins", () => {
+test("the format prompt is gone from the unit-catalog client", () => {
   const client = load("../src/lib/unit-catalog-client.ts");
-  assert.equal(client.processIsOpen({ state: "running" }), true);
-  for (const state of ["completed", "completed_with_errors", "failed"]) assert.equal(client.processIsOpen({ state }), false);
-  assert.equal(client.processParamName("u-1"), "wf_u-1");
-  const verified = { occurrence_id: "o", version_id: "v", format: "f", generation_id: "g", step: "verified", record_count: 3 };
-  assert.deepEqual(JSON.parse(JSON.stringify(client.verifiedSourceReaderParams("u", verified))), { view: "reader", context_unit: "u", occurrence: "o", version: "v", generation: "g" });
-  assert.equal(client.verifiedSourceReaderParams("u", { ...verified, step: "verifying" }), null);
-});
-
-test("components are wired select -> pin -> register -> process without the legacy path or localStorage", () => {
-  const picker = text("../src/components/units/vault-unit-picker.tsx");
-  for (const needle of ["listProfferSources", "getProfferSourceVersion", "buildRegisterCommand", "registerUnit(", "collectFolderObjects"]) assert.ok(picker.includes(needle), needle);
-  assert.ok(picker.indexOf("Pin exact versions") < picker.indexOf("Name and register"), "naming follows pinning");
-  const browser = text("../src/components/units/logical-unit-browser.tsx");
-  for (const needle of ["startUnitProcess", "type=\"radio\"", ">Process<", "UnresolvedFormatError", "processParamName"]) assert.ok(browser.includes(needle) || browser.includes(needle.replace(">", "").replace("<", "")), needle);
-  const progress = text("../src/components/units/unit-process-progress.tsx");
-  assert.match(progress, /refetchInterval[^\n]*3000/);
-  assert.ok(progress.includes("readUnitProcess") && progress.includes("verifiedSourceReaderParams"));
-  const page = text("../src/app/unit-workspace/page.tsx");
-  assert.ok(page.includes("<UnitProcessProgress />"));
-  for (const file of [picker, browser, progress]) { assert.doesNotMatch(file, /localStorage|sessionStorage/); assert.doesNotMatch(file, /placement|ProfferWorkflow|\/sources/); }
+  for (const removed of ["PROCESS_FORMATS", "UnresolvedFormatError", "startUnitProcess", "readUnitProcess"]) assert.equal(removed in client, false, removed);
 });

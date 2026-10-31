@@ -1,0 +1,163 @@
+/** Typed client for the intake selection API: roots, tree, search, containers, packages and package processing.
+ * Every call is a same-origin `/api/intake` request; the BFF supplies the actor and matter. Nothing here picks a
+ * parser or format: the orchestrator does (ADR-0101 section 10), so no request carries a format.
+ */
+
+/** Root kinds the tree can browse: a B2 bucket or the Superindex catalog. */
+export type IntakeRootKind = "b2" | "catalog";
+export interface IntakeRoot { id: string; label: string; kind: IntakeRootKind }
+
+/** What a tree row is: a folder (B2 prefix), a file, or an archive (zip/tar.gz) that can become a container. */
+export type IntakeEntryKind = "folder" | "file" | "archive";
+export type IntakeMarkKind = "container" | "package";
+export interface IntakeMark { kind: IntakeMarkKind; id: string; name: string }
+export interface IntakeEntry {
+  name: string; path: string; kind: IntakeEntryKind; size?: number; modified?: string; b2_version?: string; marks: IntakeMark[];
+}
+export interface IntakeTreePage { root: string; prefix: string; entries: IntakeEntry[]; next_cursor: string | null }
+export interface IntakeSearchPage { root?: string; prefix?: string; entries: IntakeEntry[]; next_cursor?: string | null }
+
+export type ManifestStatus = "pending" | "written" | "credential_missing" | "failed";
+export type MemberStatus = "ok" | "changed" | "missing";
+export interface IntakeContainerSummary { container_id: string; label: string; root: string; path: string; member_count: number; package_count: number; manifest_status: ManifestStatus }
+export interface IntakeContainerList { items: IntakeContainerSummary[]; next_cursor: string | null }
+export interface IntakeManifest { status: ManifestStatus; path?: string; revision?: number | string; mismatches: unknown[] }
+export interface IntakeContainerMember { path: string; size: number; b2_version: string; archive_entry?: string; status: MemberStatus }
+export interface IntakePackageSummary { package_id: string; name: string; member_count: number }
+export interface IntakeContainerDetail {
+  container: IntakeContainerSummary | Record<string, unknown>;
+  packages: IntakePackageSummary[]; manifest: IntakeManifest; members: IntakeContainerMember[]; members_next_cursor: string | null;
+}
+export interface IntakeStep { name: string; state: string; detail?: string }
+export interface IntakeContainerWorkflow { state: string; steps: IntakeStep[] }
+
+export interface MarkContainerBody { root: string; path: string; label?: string; request_key: string }
+export interface MarkPackageBody { name: string; members: Array<{ path: string }>; request_key: string }
+export interface MarkContainerReceipt { container_id: string; workflow_id: string }
+export interface MarkPackageReceipt { package_id: string; workflow_id: string }
+export interface ProcessReceipt { workflow_id: string }
+
+/** The orchestrator's routing decision for one member; `needs_parser` means no parser is registered for it yet. */
+export type ProcessRoute = "sbv" | "duckdb" | "deferred_embedded_material" | "needs_parser";
+export interface PackageProcessMember {
+  path: string; b2_version: string; detected_format: string; route: ProcessRoute; step: string;
+  record_count?: number; generation_id?: string; error?: string;
+}
+export interface PackageProcessStatus { package_id: string; state: string; temporal_status: string; members: PackageProcessMember[] }
+
+/** Error from the intake BFF that keeps the HTTP status and the parsed upstream body. */
+export class IntakeError extends Error {
+  constructor(message: string, public readonly status: number, public readonly body: unknown = undefined) { super(message); this.name = "IntakeError"; }
+}
+
+/** Pull a readable message out of a FastAPI-style error body without hiding the upstream detail. */
+function detailText(body: unknown, status: number): string {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return `${detail} (${status})`;
+  if (detail && typeof detail === "object") {
+    const message = (detail as { message?: unknown }).message;
+    return `${typeof message === "string" ? message : JSON.stringify(detail)} (${status})`;
+  }
+  return `Intake request failed (${status})`;
+}
+
+/** Send one JSON request to the intake BFF; non-2xx raises IntakeError with status and body. */
+async function intakeCall<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<T> {
+  const response = await fetch(`/api/intake${path}`, {
+    method: init.method ?? "GET", credentials: "same-origin", signal: init.signal,
+    headers: { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const text = await response.text();
+  let body: unknown = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = { detail: text.slice(0, 500) }; }
+  if (!response.ok) throw new IntakeError(detailText(body, response.status), response.status, body);
+  return body as T;
+}
+
+/** Build a query string from defined, non-empty values only. */
+function query(values: Record<string, string | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** List the roots the tree can browse (B2 buckets and the catalog). Read only. */
+export function listIntakeRoots(signal?: AbortSignal): Promise<IntakeRoot[]> { return intakeCall("/roots", { signal }); }
+
+/** Read one page of one folder's entries, including the container/package marks on each entry. Read only; `cursor` is the previous `next_cursor`. */
+export function readIntakeTree(args: { root: string; prefix?: string; cursor?: string }, signal?: AbortSignal): Promise<IntakeTreePage> {
+  return intakeCall(`/tree${query({ root: args.root, prefix: args.prefix, cursor: args.cursor })}`, { signal });
+}
+
+/** Search entries by name or label within a root (or all roots when `root` is omitted). Read only. */
+export function searchIntake(args: { q: string; root?: string }, signal?: AbortSignal): Promise<IntakeSearchPage> {
+  return intakeCall(`/search${query({ q: args.q, root: args.root })}`, { signal });
+}
+
+/** Mark a folder or archive as a container. Effects: POST with `Idempotency-Key` = `request_key`; writes a catalog mark and a manifest next to the files, and moves, copies and deletes nothing. */
+export function markContainer(body: MarkContainerBody, signal?: AbortSignal): Promise<MarkContainerReceipt> {
+  return intakeCall("/containers", { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
+}
+
+/** Mark a named subset of one container's members as a package. Effects: POST with `Idempotency-Key` = `request_key`; writes a package manifest, moves nothing. */
+export function markPackage(containerId: string, body: MarkPackageBody, signal?: AbortSignal): Promise<MarkPackageReceipt> {
+  return intakeCall(`/containers/${encodeURIComponent(containerId)}/packages`, { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
+}
+
+/** List marked containers, newest first by the server's order. Read only. */
+export function listIntakeContainers(cursor?: string, signal?: AbortSignal): Promise<IntakeContainerList> {
+  return intakeCall(`/containers${query({ cursor })}`, { signal });
+}
+
+/** Read one container with its packages, manifest status and one page of members. Read only. */
+export function readIntakeContainer(containerId: string, membersCursor?: string, signal?: AbortSignal): Promise<IntakeContainerDetail> {
+  return intakeCall(`/containers/${encodeURIComponent(containerId)}${query({ members_cursor: membersCursor })}`, { signal });
+}
+
+/** Read the marking workflow (manifest write) steps for one container. Read only; poll while `state` is open. */
+export function readContainerWorkflow(containerId: string, workflowId: string, signal?: AbortSignal): Promise<IntakeContainerWorkflow> {
+  return intakeCall(`/containers/${encodeURIComponent(containerId)}/workflow/${encodeURIComponent(workflowId)}`, { signal });
+}
+
+/** Start processing one package. Effects: POST with `Idempotency-Key` = `request_key`; starts a Temporal workflow. The body carries no format: the orchestrator picks parsers. */
+export function startPackageProcess(packageId: string, requestKey: string, signal?: AbortSignal): Promise<ProcessReceipt> {
+  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, { method: "POST", body: { request_key: requestKey }, headers: { "Idempotency-Key": requestKey }, signal });
+}
+
+/** Read one package process run with per-member format, route, step, record count and error. Read only. */
+export function readPackageProcess(packageId: string, workflowId: string, signal?: AbortSignal): Promise<PackageProcessStatus> {
+  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process/${encodeURIComponent(workflowId)}`, { signal });
+}
+
+/** True while a process or marking run can still change. States other than the closed ones are treated as open so polling never stops early. */
+export function runIsOpen(state: string | undefined): boolean {
+  if (!state) return false;
+  return !["completed", "completed_with_errors", "failed", "succeeded", "canceled", "cancelled", "terminated", "timed_out"].includes(state.toLowerCase());
+}
+
+/** Name the URL parameter that remembers the last process workflow for one package. */
+export function packageProcessParam(packageId: string): string { return `wf_${packageId}`; }
+
+/** Mint a request key for an idempotent write. */
+export function newRequestKey(): string { return crypto.randomUUID(); }
+
+/** Link a verified member into the workspace reader with the exact package/member/version/generation pins.
+ * Inputs: the package id and one process member. Output: reader params, or null until the member is verified and has a generation.
+ * The package id is the reader's `context_unit`; the member path is its `occurrence`; the B2 version is the `version`.
+ */
+export function memberReaderParams(packageId: string, member: PackageProcessMember): Record<string, string> | null {
+  if (member.step !== "verified" || !member.generation_id || member.error) return null;
+  return { view: "reader", context_unit: packageId, occurrence: member.path, version: member.b2_version, generation: member.generation_id };
+}
+
+/** Human label for a route; `needs_parser` is a state, not a choice. */
+export function routeLabel(route: ProcessRoute): string {
+  switch (route) {
+    case "sbv": return "SBV parser";
+    case "duckdb": return "DuckDB template";
+    case "deferred_embedded_material": return "Embedded material (deferred)";
+    case "needs_parser": return "Needs a parser";
+  }
+}

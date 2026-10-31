@@ -10,6 +10,7 @@ import { AppLink, useBrowserSearchParams, useCurrentPath } from "@/lib/router-co
 import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
+import { IntakeCompactCard } from "@/components/intake/intake-compact-card";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import "./workspace.css";
 
@@ -78,8 +79,9 @@ export function SelectedUnitWorkspace() {
               {expanded === section.id && section.id === "package" ? <UnitIntakeWorkspace embedded initialView="units" />
                 : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
+                : section.id === "package" ? <IntakeCompactCard onOpen={() => setExpanded("package")} />
                 : section.id === "workflow" ? <UnitProcessProgress />
-                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p>{section.id === "package" && <button className="pw-button pw-primary" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Select from vault</button>}</div>}
+                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p></div>}
 
             </section>;
           })}

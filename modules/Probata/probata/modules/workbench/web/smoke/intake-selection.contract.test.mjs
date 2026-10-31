@@ -1,0 +1,252 @@
+// Contract checks for the intake selection surface: the /api/intake client, the ADR-0101 selection rules, the adapter onto Dremio shapes,
+// polling, the no-format-picker rule and the Source Package wiring. No browser, no live services.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const require = createRequire(import.meta.url);
+
+const text = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
+/** Transpile one production TypeScript module and run it with injected globals and module overrides. */
+function load(relative, { overrides = {}, globals = {} } = {}) {
+  const code = ts.transpileModule(text(relative), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  runInNewContext(code, { module, exports: module.exports, URLSearchParams, DOMException, ...globals, require: (id) => overrides[id] ?? require(id) });
+  return module.exports;
+}
+const plain = (value) => JSON.parse(JSON.stringify(value));
+/** Fake fetch that records the request and answers with a fixed status/body. */
+function fakeFetch(status, body, seen) {
+  return async (url, init) => { seen.push({ url, init }); return { ok: status < 400, status, text: async () => JSON.stringify(body) }; };
+}
+const client = (status = 200, body = {}, seen = []) => load("../src/lib/intake-client.ts", { globals: { fetch: fakeFetch(status, body, seen), crypto: { randomUUID: () => "uuid-1" } } });
+
+test("every call uses the contract path, method and query", async () => {
+  const seen = [];
+  const api = client(200, {}, seen);
+  await api.listIntakeRoots();
+  await api.readIntakeTree({ root: "b2:vault", prefix: "Messenger/inbox/", cursor: "c1" });
+  await api.searchIntake({ q: "katrina sms", root: "b2:vault" });
+  await api.listIntakeContainers("k2");
+  await api.readIntakeContainer("c/1", "m3");
+  await api.readContainerWorkflow("c/1", "wf 1");
+  await api.readPackageProcess("p/1", "wf 2");
+  assert.deepEqual(seen.map((s) => s.url), [
+    "/api/intake/roots",
+    "/api/intake/tree?root=b2%3Avault&prefix=Messenger%2Finbox%2F&cursor=c1",
+    "/api/intake/search?q=katrina+sms&root=b2%3Avault",
+    "/api/intake/containers?cursor=k2",
+    "/api/intake/containers/c%2F1?members_cursor=m3",
+    "/api/intake/containers/c%2F1/workflow/wf%201",
+    "/api/intake/packages/p%2F1/process/wf%202",
+  ]);
+  assert.ok(seen.every((s) => s.init.method === "GET" && s.init.credentials === "same-origin"));
+});
+
+test("marking and processing POST the contract bodies with the request key as the Idempotency-Key", async () => {
+  const seen = [];
+  const api = client(202, { container_id: "c", workflow_id: "w" }, seen);
+  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
+  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
+  await api.startPackageProcess("p/1", "rk-3");
+  assert.deepEqual(seen.map((s) => [s.url, s.init.method, s.init.headers["Idempotency-Key"]]), [
+    ["/api/intake/containers", "POST", "rk-1"],
+    ["/api/intake/containers/c%2F1/packages", "POST", "rk-2"],
+    ["/api/intake/packages/p%2F1/process", "POST", "rk-3"],
+  ]);
+  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
+  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
+  assert.equal(api.newRequestKey(), "uuid-1");
+});
+
+test("the process request carries only request_key: there is no format or parser choice", async () => {
+  const seen = [];
+  await client(202, { workflow_id: "w" }, seen).startPackageProcess("p", "rk");
+  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { request_key: "rk" });
+  const api = client();
+  for (const removed of ["PROCESS_FORMATS", "UnresolvedFormatError", "processFormat"]) assert.equal(removed in api, false, removed);
+});
+
+test("errors carry status and the upstream detail verbatim", async () => {
+  const api = client(409, { detail: "name already used in this container" });
+  await assert.rejects(api.markPackage("c", { name: "x", members: [], request_key: "k" }), (error) => error.name === "IntakeError" && error.status === 409 && /name already used in this container \(409\)/.test(error.message));
+  const object = client(422, { detail: { message: "path outside root" } });
+  await assert.rejects(object.markContainer({ root: "r", path: "p", request_key: "k" }), /path outside root \(422\)/);
+});
+
+test("runIsOpen keeps polling for unknown states and stops on closed ones", () => {
+  const api = client();
+  for (const state of ["running", "RUNNING", "pending", "started"]) assert.equal(api.runIsOpen(state), true, state);
+  for (const state of ["completed", "completed_with_errors", "failed", "canceled", "terminated"]) assert.equal(api.runIsOpen(state), false, state);
+  assert.equal(api.runIsOpen(undefined), false);
+  assert.equal(api.packageProcessParam("p-1"), "wf_p-1");
+});
+
+test("verified members link to the reader with exact package, member, version and generation pins", () => {
+  const api = client();
+  const member = { path: "Facebook/message_1.json", b2_version: "v1", detected_format: "facebook_messenger_json", route: "sbv", step: "verified", record_count: 12, generation_id: "g1" };
+  assert.deepEqual(plain(api.memberReaderParams("p", member)), { view: "reader", context_unit: "p", occurrence: "Facebook/message_1.json", version: "v1", generation: "g1" });
+  assert.equal(api.memberReaderParams("p", { ...member, step: "extracting" }), null);
+  assert.equal(api.memberReaderParams("p", { ...member, generation_id: undefined }), null);
+  assert.equal(api.memberReaderParams("p", { ...member, error: "bad" }), null);
+});
+
+const selection = load("../src/lib/intake-selection.ts");
+const entry = (path, kind = "file", marks = []) => ({ name: path.split("/").filter(Boolean).pop(), path, kind, marks });
+const item = (path, kind, marks, root = "b2:vault") => ({ root, entry: entry(path, kind, marks) });
+const container = (id, path, label = id, root = "b2:vault") => ({ container_id: id, label, root, path, member_count: 3, package_count: 0, manifest_status: "written" });
+
+test("Mark container needs exactly one folder or archive, not already marked, not inside a container", () => {
+  const known = [container("c1", "Facebook/", "Facebook")];
+  assert.deepEqual(plain(selection.validateMarkContainer([], known)), { ok: false, reason: "Select one folder or archive" });
+  assert.equal(selection.validateMarkContainer([item("a/x.json", "file")], known).reason, "Select one folder or archive");
+  assert.equal(selection.validateMarkContainer([item("a/", "folder"), item("b/", "folder")], known).reason, "Select one folder or archive");
+  assert.equal(selection.validateMarkContainer([item("SMS/", "folder")], known).ok, true);
+  assert.equal(selection.validateMarkContainer([item("SMS/backup.zip", "archive")], known).ok, true);
+  assert.equal(selection.validateMarkContainer([item("Facebook/", "folder", [{ kind: "container", id: "c1", name: "Facebook" }])], known).reason, "Already marked as container Facebook");
+  assert.equal(selection.validateMarkContainer([item("Facebook/inbox/", "folder")], known).reason, "Inside container Facebook");
+});
+
+test("an archive and its extracted sibling are one container selection", () => {
+  const known = [];
+  const pair = [item("SMS/backup.zip", "archive"), item("SMS/backup/", "folder")];
+  assert.equal(selection.validateMarkContainer(pair, known).ok, true);
+  assert.equal(selection.archivePair(pair).folder.entry.path, "SMS/backup/");
+  assert.equal(selection.validateMarkContainer([item("SMS/backup.zip", "archive"), item("SMS/other/", "folder")], known).ok, false);
+});
+
+test("Mark package needs everything inside one marked container and allows overlap", () => {
+  const known = [container("c1", "Facebook/", "Facebook"), container("c2", "SMS/", "SMS")];
+  assert.equal(selection.validateMarkPackage([], known).ok, false);
+  assert.equal(selection.validateMarkPackage([item("Elsewhere/a.json", "file")], known).reason, "Selection is outside any container: mark the container first");
+  const spans = selection.validateMarkPackage([item("Facebook/a.json", "file"), item("SMS/b.xml", "file")], known);
+  assert.equal(spans.ok, false);
+  assert.equal(spans.reason, "Selection spans 2 containers: a package never spans containers");
+  const overlap = selection.validateMarkPackage([item("Facebook/a.json", "file", [{ kind: "package", id: "p9", name: "Other" }]), item("Facebook/images/", "folder")], known);
+  assert.equal(overlap.ok, true);
+  assert.equal(overlap.container.container_id, "c1");
+});
+
+test("check state is mixed when only descendants are checked", () => {
+  const map = new Map([["b2:vault::Facebook/inbox/a.json", item("Facebook/inbox/a.json", "file")]]);
+  assert.equal(selection.checkStateFor("b2:vault", "Facebook/inbox/a.json", map), "true");
+  assert.equal(selection.checkStateFor("b2:vault", "Facebook/", map), "mixed");
+  assert.equal(selection.checkStateFor("b2:vault", "SMS/", map), "false");
+  assert.equal(selection.checkStateFor("other", "Facebook/", map), "false");
+});
+
+test("text helpers follow the content constraints", () => {
+  assert.equal(selection.countsText([item("a", "file"), item("b", "file"), item("c", "file"), item("d/", "folder")]), "3 files, 1 folder");
+  assert.equal(selection.middleTruncate("b2:vault", "a/b/c"), "b2:vault/a/b/c");
+  assert.equal(selection.middleTruncate("b2:vault", "a/b/c/d/e"), "b2:vault/a/…/d/e");
+  assert.equal(selection.shortId("0123456789abcdef"), "01234567");
+  assert.equal(selection.pollIntervalMs(0), 1000);
+  assert.equal(selection.pollIntervalMs(9999), 1000);
+  assert.equal(selection.pollIntervalMs(10000), 3000);
+});
+
+test("folder members are expanded to files by following every cursor, without a cap", async () => {
+  const pages = {
+    "Facebook/": [{ entries: [entry("Facebook/a.json"), entry("Facebook/images/", "folder")], next_cursor: "n1" }, { entries: [entry("Facebook/b.json")], next_cursor: null }],
+    "Facebook/images/": [{ entries: Array.from({ length: 2500 }, (_, i) => entry(`Facebook/images/${i}.jpg`)), next_cursor: null }],
+  };
+  const calls = [];
+  const read = async ({ prefix, cursor }) => { calls.push([prefix, cursor ?? null]); return { root: "r", prefix, ...pages[prefix][cursor ? 1 : 0] }; };
+  const paths = await selection.collectMemberPaths([item("Facebook/", "folder"), item("Facebook/a.json", "file")], read);
+  assert.equal(paths.length, 2 + 2500);
+  assert.deepEqual(calls, [["Facebook/", null], ["Facebook/images/", null], ["Facebook/", "n1"]]);
+  assert.equal(new Set(paths).size, paths.length, "duplicates are removed");
+});
+
+const adapter = load("../src/donors/dremio/adapter.ts");
+const bucket = { id: "b2:vault", label: "Vault", kind: "b2" };
+
+test("the adapter maps marks and kinds onto Dremio entity types", () => {
+  const root = adapter.rootToNode(bucket);
+  assert.deepEqual(plain([root.type, root.fullPath, root.meta.kind]), ["SOURCE", ["Vault"], "root"]);
+  const folder = adapter.entryToNode({ ...entry("Facebook/", "folder", [{ kind: "container", id: "c1", name: "Facebook" }]), name: "Facebook" }, bucket, root);
+  assert.equal(folder.type, "SPACE");
+  assert.deepEqual(plain(folder.tags), ["Container: Facebook"]);
+  assert.deepEqual(plain(folder.meta.ancestors), [root.id]);
+  assert.equal(adapter.entryToNode(entry("a/x.json"), bucket, folder).type, "FILE");
+  assert.equal(adapter.entryToNode(entry("a/x.zip", "archive"), bucket, folder).type, "ARCHIVE");
+  assert.equal(adapter.entryToNode(entry("a/sub/", "folder"), bucket, folder).type, "FOLDER");
+  assert.equal(adapter.treeNodeExpandable(adapter.entryToNode(entry("a/x.zip", "archive"), bucket, folder)), false);
+  assert.equal(adapter.treeNodeExpandable(adapter.entryToNode(entry("a/sub/", "folder"), bucket, folder)), true);
+  const dataset = adapter.packageToNode({ package_id: "p1", name: "Messenger", member_count: 7 }, container("c1", "Facebook/", "Facebook"));
+  assert.deepEqual(plain([dataset.type, dataset.meta.packageId]), ["VIRTUAL_DATASET", "p1"]);
+});
+
+test("the container wiki is generated from the manifest and invents nothing", () => {
+  const detail = { container: container("c1", "Facebook/", "Facebook"), packages: [{ package_id: "p1", name: "Messenger", member_count: 2 }],
+    manifest: { status: "written", path: "Facebook.propria.json", revision: 3, mismatches: ["entry a.json: crc differs"] },
+    members: [{ path: "Facebook/a.json", size: 10, b2_version: "v1", status: "changed" }, { path: "Facebook/b.json", size: 5, b2_version: "v2", status: "ok" }], members_next_cursor: null };
+  const wiki = adapter.containerWiki(detail, container("c1", "Facebook/", "Facebook"));
+  assert.match(wiki, /Manifest written\*\*, revision `3`/);
+  assert.match(wiki, /Facebook\.propria\.json/);
+  assert.match(wiki, /Mismatches \(1\)/);
+  assert.match(wiki, /`Facebook\/a\.json`: changed/);
+  assert.doesNotMatch(wiki, /Facebook\/b\.json/, "ok members are not flagged");
+  const entity = adapter.containerEntity(detail, container("c1", "Facebook/", "Facebook"));
+  assert.equal(entity.columns.length, 2);
+  assert.equal(entity.overview.find((field) => field.label === "Flagged members").tone, "warn");
+});
+
+test("the manifest and member status text follow the spec", () => {
+  const strings = load("../src/components/intake/intake-strings.ts");
+  assert.equal(strings.manifestText("credential_missing"), "Mark saved in catalog. Manifest not written: B2 write credential missing.");
+  assert.equal(strings.manifestText("pending"), "Writing manifest…");
+  assert.equal(strings.manifestText("written", 4), "Manifest rev 4");
+  assert.equal(strings.manifestText("failed", undefined, "quota"), "Manifest write failed: quota");
+  assert.equal(strings.noRouteText("kakao_html"), "No route for kakao_html");
+  assert.equal(strings.S.memberChanged, "changed since mark");
+  assert.equal(strings.S.memberMissing, "missing from B2");
+});
+
+test("no component on this surface offers a format picker or a move, rename, delete or split control", () => {
+  const files = ["intake-source-package", "selection-tray", "mark-dialogs", "package-process-panel", "package-page", "container-page", "intake-status", "intake-compact-card"].map((name) => [name, text(`../src/components/intake/${name}.tsx`)]);
+  for (const [name, source] of files) {
+    assert.doesNotMatch(source, /<select\b|<option\b/, `${name} has no select`);
+    assert.doesNotMatch(source, /Choose format|chatgpt_json_array|claude_ai_export_json|PROCESS_FORMATS|UnresolvedFormatError/, `${name} has no format prompt`);
+    assert.doesNotMatch(source, />\s*(Move|Rename|Delete|Split)\b/, `${name} has no destructive control`);
+    assert.doesNotMatch(source, /localStorage|sessionStorage/, `${name} keeps no browser storage`);
+  }
+});
+
+test("the Source Package card mounts the new surface and the old picker and unit browser are gone", () => {
+  const workspace = text("../src/components/units/unit-intake-workspace.tsx");
+  assert.ok(workspace.includes("IntakeSourcePackage"));
+  assert.doesNotMatch(workspace, /VaultUnitPicker|LogicalUnitBrowser/);
+  for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx"]) assert.throws(() => text(gone), /ENOENT/);
+  const page = text("../src/app/unit-workspace/page.tsx");
+  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("IntakeCompactCard"));
+  const progress = text("../src/components/units/unit-process-progress.tsx");
+  assert.ok(progress.includes("PackageProcessPanel") && progress.includes("readOnly"));
+});
+
+test("the dark tokens add --ctl and use it for control edges", () => {
+  const css = text("../src/app/unit-workspace/workspace.css");
+  assert.match(css, /--ctl:#646f7c/);
+  assert.match(css, /\.pw-shell select,\.pw-shell input,\.pw-shell textarea\{[^}]*border:1px solid var\(--ctl\)/);
+  for (const file of ["../src/donors/dremio/dremio.css", "../src/components/intake/intake.css"]) {
+    const source = text(file).replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(source, /#(?:ffc|ffd|fe[0-9a-f]|f5a|facc|e6b)|yellow|amber|#(?:2e7d32|3ACBAC|8BD282|22c55e|16a34a)/i, `${file} has no yellow, amber or green`);
+    assert.match(text(file), /prefers-reduced-motion/);
+  }
+});
+
+test("polling, request keys and tree ARIA are wired as the spec says", () => {
+  const polled = text("../src/components/intake/use-polled-run.ts");
+  assert.match(polled, /pollIntervalMs/);
+  assert.match(polled, /state\.error \|\| !isOpen/);
+  const panel = text("../src/components/intake/package-process-panel.tsx");
+  assert.match(panel, /requestKey\.current \?\?= newRequestKey\(\)/, "one key per intent, reused by retries");
+  const dialogs = text("../src/components/intake/mark-dialogs.tsx");
+  assert.match(dialogs, /useState\(\(\) => newRequestKey\(\)\)/, "minted when the dialog opens");
+  const node = text("../src/donors/dremio/tree-node.tsx");
+  for (const aria of ["aria-level", "aria-setsize", "aria-posinset", "aria-expanded", "aria-checked", "aria-busy", 'role="treeitem"']) assert.ok(node.includes(aria), aria);
+  const tree = text("../src/donors/dremio/resource-tree.tsx");
+  for (const needle of ['role="tree"', "aria-multiselectable", "Shift", '"Home"', '"End"', "typeahead"]) assert.ok(tree.includes(needle) || tree.includes(needle.replace(/"/g, "")), needle);
+});

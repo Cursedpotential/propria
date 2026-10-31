@@ -35,10 +35,6 @@ export class UnitCatalogError extends Error {
   constructor(message: string, public readonly status: number, public readonly body: unknown = undefined) { super(message); this.name = "UnitCatalogError"; }
 }
 
-/** Formats the process route accepts for an AI chat export source. */
-export const PROCESS_FORMATS = ["chatgpt_json_array", "chatgpt_json_array_legacy", "claude_ai_export_json"] as const;
-export type ProcessFormat = (typeof PROCESS_FORMATS)[number];
-
 /** One pinned original in a declaration; mirrors MemberSource in unit_models.py (matter/unit are Go-assigned, so omitted). */
 export interface RegisterMemberSource {
   source_ref: string; occurrence_id: string; version_id: string; provider_version_id: string;
@@ -56,21 +52,6 @@ export interface RegisterDeclaration {
 export interface RegisterUnitCommand { request_key: string; expected_revision: number; mode: "LIVE"; declaration: RegisterDeclaration }
 /** Registration is a started Temporal workflow; `unit_id` is present only if the BFF reports it. */
 export interface RegisterUnitReceipt { status: string; workflow_id: string; request_fingerprint?: string; unit_id?: string }
-
-export interface ProcessSourceRequest { occurrence_id: string; version_id: string; format: ProcessFormat }
-export interface ProcessStartBody { request_key: string; mode: "LIVE"; sources?: ProcessSourceRequest[] }
-export interface ProcessStartReceipt { workflow_id: string; unit_id: string; sources: Array<ProcessSourceRequest & { generation_id: string }> }
-export type ProcessStep = "pending" | "extracting" | "verifying" | "verified" | "failed";
-export type ProcessState = "running" | "completed" | "completed_with_errors" | "failed";
-export interface ProcessSourceStatus { occurrence_id: string; version_id: string; format: string; generation_id: string; step: ProcessStep; record_count?: number; error?: string }
-export interface ProcessStatus { unit_id: string; state: ProcessState; temporal_status: string; sources: ProcessSourceStatus[] }
-
-/** Raised when the process route cannot infer a format; carries what the picker needs to resubmit. */
-export class UnresolvedFormatError extends UnitCatalogError {
-  constructor(message: string, body: unknown, public readonly unresolved: Array<{ occurrence_id: string; version_id: string }>, public readonly allowedFormats: ProcessFormat[]) {
-    super(message, 422, body); this.name = "UnresolvedFormatError";
-  }
-}
 
 /** Pull a readable message out of a FastAPI-style error body without hiding the upstream detail. */
 function detailText(body: unknown, status: number): string {
@@ -108,48 +89,4 @@ export function registerUnit(command: RegisterUnitCommand, signal?: AbortSignal)
 /** Read one registered unit by canonical id; raises on 404 instead of returning an empty unit. */
 export function readUnit(unitId: string, signal?: AbortSignal): Promise<LogicalUnit> {
   return catalogCall(`/${encodeURIComponent(unitId)}`, { signal });
-}
-
-/** Read the unresolved sources and allowed formats from a 422 body (shape assumed, parsed leniently). */
-function unresolvedFrom(body: unknown): { unresolved: Array<{ occurrence_id: string; version_id: string }>; allowed: ProcessFormat[] } {
-  const root = (body ?? {}) as Record<string, unknown>;
-  const detail = (typeof root.detail === "object" && root.detail ? root.detail : root) as Record<string, unknown>;
-  const list = [detail.unresolved_sources, detail.unresolved, detail.sources].find(Array.isArray) as Array<Record<string, unknown>> | undefined;
-  const unresolved = (list ?? []).filter(item => typeof item?.occurrence_id === "string" && typeof item?.version_id === "string")
-    .map(item => ({ occurrence_id: item.occurrence_id as string, version_id: item.version_id as string }));
-  const offered = Array.isArray(detail.allowed_formats) ? (detail.allowed_formats as unknown[]).filter((f): f is ProcessFormat => PROCESS_FORMATS.includes(f as ProcessFormat)) : [];
-  return { unresolved, allowed: offered.length ? offered : [...PROCESS_FORMATS] };
-}
-
-/** Start extraction and verification for one unit's AI chat sources.
- * Inputs: unit id and {request_key, mode, sources?}. Output: workflow id and per-source generation ids.
- * Effects: starts a Temporal workflow. A 422 with unresolved sources raises UnresolvedFormatError so the UI can ask for formats.
- */
-export async function startUnitProcess(unitId: string, body: ProcessStartBody, signal?: AbortSignal): Promise<ProcessStartReceipt> {
-  try {
-    return await catalogCall<ProcessStartReceipt>(`/${encodeURIComponent(unitId)}/process`, { method: "POST", body, signal });
-  } catch (error) {
-    if (error instanceof UnitCatalogError && error.status === 422) {
-      const { unresolved, allowed } = unresolvedFrom(error.body);
-      if (unresolved.length) throw new UnresolvedFormatError(error.message, error.body, unresolved, allowed);
-    }
-    throw error;
-  }
-}
-
-/** Read the current state of one process run; polling callers stop when state is not "running". */
-export function readUnitProcess(unitId: string, workflowId: string, signal?: AbortSignal): Promise<ProcessStatus> {
-  return catalogCall(`/${encodeURIComponent(unitId)}/process/${encodeURIComponent(workflowId)}`, { signal });
-}
-
-/** True while a process run can still change; false once the workflow is closed. */
-export function processIsOpen(status: Pick<ProcessStatus, "state"> | undefined): boolean { return status?.state === "running"; }
-
-/** Name the URL parameter that remembers the last process workflow for one unit. */
-export function processParamName(unitId: string): string { return `wf_${unitId}`; }
-
-/** Link a verified source into the workspace reader with its exact unit/occurrence/version/generation pins. */
-export function verifiedSourceReaderParams(unitId: string, source: ProcessSourceStatus): Record<string, string> | null {
-  if (source.step !== "verified" || !source.generation_id) return null;
-  return { view: "reader", context_unit: unitId, occurrence: source.occurrence_id, version: source.version_id, generation: source.generation_id };
 }
