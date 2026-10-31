@@ -134,3 +134,7 @@ The Propria Intelligence Workspace Dashboard image is the visual direction. It i
 Its sidebar lists Workspace, Sources, RAGFlow, Timeline, Graph, Claims, Search, Exports, Settings and Help. Every card is backed by real data, with no placeholders.
 
 Follow-up pipeline audit and plan: Docstore `document:s44rc56ttpvnah2sxhbx`, Engram `conv_w2J0CGv3wpm-W0uaH9Mra`.
+
+## Amendment (owner, 2026-10-31): owner-directed move
+
+The owner may move a selected file, package or container to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted. A failed verify stops the move, keeps the old copy and shows the error. Marks, manifests and package membership follow the files to their new paths. This replaces the "refuses to split, move or delete marked members" rule in section 3 for this move only, and the section 5 placement step becomes this move. Dev mode is removed (root `AGENTS.md`, 2026-10-31).

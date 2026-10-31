@@ -208,6 +208,7 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 ### Product ownership
 
+- **Move to the case vault (owner, 2026-10-31):** the owner can select a file, package or container and move it to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted; a failed verify stops the move and keeps the old copy, with a visible error. This supersedes ADR-0101's "refuse to move or delete marked members" for this owner-directed move only; nothing else moves or deletes originals.
 - **Model calls (owner, 2026-10-31):** Agno is retired. The Workbench's model features (copilot, classification, sentiment, repairs, tools) call models through the LiteLLM proxy on the server (OpenAI-compatible); the web chat uses the Vercel AI SDK against the same proxy. DuckDB is 2.0 everywhere.
 - **Intake merges into the Workbench (owner, 2026-10-31):** the Intake backend (superindex API) becomes part of the Workbench API, one app and one URL. No relay layer, no service token between them. This supersedes the 2026-09-12 isolation line above for Intake and the Workbench only. Python Activities may still run in a separate worker process from the same codebase.
 
