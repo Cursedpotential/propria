@@ -2,7 +2,7 @@
 
 Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
-**Before any UI, donor, intake or workflow work, read [docs/DONORS.md](docs/DONORS.md).** It lists the owner's donor decision for every Workbench surface (Dremio for catalog/container/package/dataset selection, RAGFlow plus turbopuffer-gui/Weavit UI for chunks, Retab/Extend for documents, SBV for messaging, Timesketch option B for the timeline) and the anti-knockoff rule: transplant real donor code, never ship a reduced imitation. Do not re-ask the owner for these decisions (owner, 2026-10-31).
+**Donors:** before UI, donor or intake work, read [docs/DONORS.md](docs/DONORS.md). Don't re-ask the owner (owner, 2026-10-31).
 
 ## Sections
 
