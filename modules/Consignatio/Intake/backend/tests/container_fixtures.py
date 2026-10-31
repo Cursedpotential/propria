@@ -55,16 +55,40 @@ class FakeBucket:
         )
         return version
 
+    def remove(self, key: str) -> str:
+        """Remove ``key`` as a versioned bucket does: add a delete marker, keep every version."""
+        self._counter += 1
+        version = f"d{self._counter:04d}"
+        self.objects.setdefault(key, []).append(
+            {
+                "version": version,
+                "data": b"",
+                "meta": {},
+                "modified": "2026-10-31T00:00:00.000Z",
+                "marker": True,
+            }
+        )
+        return version
+
     def latest(self, key: str) -> dict | None:
-        """Return the newest version record of a key."""
+        """Return the newest version record of a key, or None when it is absent or deleted."""
         versions = self.objects.get(key)
-        return versions[-1] if versions else None
+        if not versions or versions[-1].get("marker"):
+            return None
+        return versions[-1]
 
     def find(self, key: str, version: str | None) -> dict | None:
         """Return a specific version, or the newest when none is named."""
         if not version:
             return self.latest(key)
-        return next((v for v in self.objects.get(key, []) if v["version"] == version), None)
+        return next(
+            (
+                v
+                for v in self.objects.get(key, [])
+                if v["version"] == version and not v.get("marker")
+            ),
+            None,
+        )
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         """Serve one signed S3 request."""
@@ -144,8 +168,15 @@ class FakeBucket:
         for name, kind, record in page:
             if kind == "prefix":
                 xml.append(f"<CommonPrefixes><Prefix>{escape(name)}</Prefix></CommonPrefixes>")
+            elif record.get("marker"):
+                latest = self.objects[name][-1] is record
+                xml.append(
+                    f"<DeleteMarker><Key>{escape(name)}</Key><VersionId>{record['version']}</VersionId>"  # noqa: E501
+                    f"<IsLatest>{str(latest).lower()}</IsLatest>"
+                    f"<LastModified>{record['modified']}</LastModified></DeleteMarker>"
+                )
             else:
-                latest = self.latest(name) is record
+                latest = self.objects[name][-1] is record
                 xml.append(
                     f"<Version><Key>{escape(name)}</Key><VersionId>{record['version']}</VersionId>"
                     f"<IsLatest>{str(latest).lower()}</IsLatest><LastModified>{record['modified']}</LastModified>"  # noqa: E501

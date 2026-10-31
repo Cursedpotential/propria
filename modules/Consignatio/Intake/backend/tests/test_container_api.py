@@ -24,7 +24,7 @@ from container_fixtures import (
 )
 from fastapi import FastAPI
 
-from casebible_index.investigation import container_api, container_tree
+from casebible_index.investigation import container_activities, container_api, container_tree
 from casebible_index.investigation.container_api import queue_pollers
 
 pytestmark = pytest.mark.asyncio
@@ -211,6 +211,39 @@ async def test_creation_rejects_bad_requests_before_dispatch(api):
     )
     assert nested.status_code == 409 and "split" in nested.json()["detail"]
     assert started == []
+
+
+async def test_a_folder_whose_first_key_is_deleted_still_counts_as_existing(api, monkeypatch):
+    """Delete markers are filtered, so the first page can be empty while a later one is not."""
+    client, bucket, started = api
+    for name in ("a-gone.txt", "b-gone.txt"):
+        bucket.put(PREFIX + "Exports/Mixed/" + name, b"old")
+        bucket.remove(PREFIX + "Exports/Mixed/" + name)
+    bucket.put(PREFIX + "Exports/Mixed/c-live.txt", b"live")
+    # One key per page, so the first two pages hold nothing but delete markers.
+    monkeypatch.setattr(container_activities, "EXISTENCE_PAGE", 1)
+    body = {"root": "b2-vault", "path": "Exports/Mixed", "request_key": "mixed"}
+    created = await client.post("/context/containers", json=body, headers=HEADERS)
+    assert created.status_code == 202, created.text
+    assert started[-1]["payload"]["base"] == "Exports/Mixed"
+    # A folder whose every key is deleted is still reported as empty.
+    bucket.remove(PREFIX + "Exports/Mixed/c-live.txt")
+    gone = await client.post("/context/containers", json=body, headers=HEADERS)
+    assert gone.status_code == 422 and "Nothing exists" in gone.json()["detail"]
+
+
+async def test_any_under_follows_the_cursor_past_many_filtered_pages(api):
+    _, bucket, _ = api
+    for number in range(250):
+        key = PREFIX + f"Exports/Wide/{number:04d}.txt"
+        bucket.put(key, b"old")
+        bucket.remove(key)
+    bucket.put(PREFIX + "Exports/Wide/9999.txt", b"live")
+    root = container_api.root_of("b2-vault")
+    async with httpx.AsyncClient() as http:
+        store = container_api.read_store(root, http)
+        assert await container_activities.any_under(store, root, "Exports/Wide/") is True
+        assert await container_activities.any_under(store, root, "Exports/Nothing/") is False
 
 
 async def test_dev_mode_fails_before_any_persistence_or_dispatch(api):

@@ -56,6 +56,8 @@ from .synapse_activity import graph_session
 from .unit_models import UnitDeclaration
 
 SELECTION = "ContainerSelection"
+# Keys per ListObjectVersions page while looking for one live object under a folder (any_under).
+EXISTENCE_PAGE = 100
 
 
 def beat(*details: Any) -> None:
@@ -119,9 +121,30 @@ async def find_archive(
 
 
 async def any_under(store: ObjectStore, root: ContainerRoot, prefix: str) -> bool:
-    """Whether at least one object exists below a folder prefix."""
-    page = await store.list_versions(root.key(prefix), delimiter=None, max_keys=1)
-    return bool(page.versions)
+    """Whether at least one live object exists below a folder prefix.
+
+    Inputs: store, root and a root-relative folder prefix ending in ``/``. Output: True once a
+    live (latest, not deleted) object is found, False when the listing ends without one.
+    Effects: ListObjectVersions reads, following the version cursor page by page. A page can hold
+    only delete markers or superseded versions, which ``list_versions`` filters out, so an empty
+    page with a cursor means "keep looking", not "nothing here". Choose it before marking a
+    folder (``create_container`` and ``intake_container_members_activity``) to confirm the folder
+    still holds files; it stops at the first live object, so a populated folder costs one page.
+    """
+    key_marker = version_marker = None
+    while True:
+        page = await store.list_versions(
+            root.key(prefix),
+            delimiter=None,
+            key_marker=key_marker,
+            version_id_marker=version_marker,
+            max_keys=EXISTENCE_PAGE,
+        )
+        if page.versions:
+            return True
+        if not (page.next_key_marker or page.next_version_marker):
+            return False
+        key_marker, version_marker = page.next_key_marker, page.next_version_marker
 
 
 def merge_archive(found: dict | None, previous: dict | None) -> dict | None:
