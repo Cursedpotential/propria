@@ -2,7 +2,7 @@
  * Everything here is deterministic and free of I/O so the tray, the dialogs and the tests share one definition of "what may be marked".
  * Nothing here offers or implies moving, renaming, deleting, splitting or choosing a format.
  */
-import type { IntakeContainerSummary, IntakeEntry, IntakeTreePage } from "./intake-client";
+import type { IntakeContainerSummary, IntakeEntry, IntakeRoot, IntakeSearchEntry, IntakeTreePage } from "./intake-client";
 
 /** A checked tree or listing entry together with the root it came from. */
 export interface SelectedItem { root: string; entry: IntakeEntry }
@@ -130,4 +130,33 @@ export async function collectMemberPaths(items: readonly SelectedItem[], readPag
     else found.set(itemKey(item.root, item.entry.path), item.entry.path);
   }
   return [...found.values()];
+}
+
+/** Build the member selectors for a package request: a folder becomes a trailing-slash selector and a file or archive stays its own path.
+ * Inputs: the checked items. Output: `[{ path }]` with root-relative paths, folders as `<folder>/`, unique, and with no file that a selected folder already covers.
+ * Effects: none. The server resolves a trailing-slash selector page by page against the container's members (`package_members_activity`), so the request body stays small
+ * however large the folder is; expanding folders to files here would push a big folder past Intake's 1.5 MiB bound (413). Paths are root-relative, as in the tree API and in the container catalog.
+ */
+export function packageSelectors(items: readonly SelectedItem[]): Array<{ path: string }> {
+  const folders = [...new Set(items.filter((item) => item.entry.kind === "folder").map((item) => `${trimSlash(item.entry.path)}/`))];
+  const files = [...new Set(items.filter((item) => item.entry.kind !== "folder").map((item) => item.entry.path))].filter((path) => !folders.some((folder) => path.startsWith(folder)));
+  return [...folders, ...files].map((path) => ({ path }));
+}
+
+/** Where one catalog search hit can be marked. `root` is null when no configured B2 root covers it; `entry` then keeps the hit as the server sent it. */
+export interface PlacedHit { root: IntakeRoot | null; entry: IntakeEntry }
+
+/** Map a catalog search hit back to the configured B2 root that holds it, with the path relative to that root.
+ * Inputs: the hit, the root id the search was scoped to (the page's `root`; "catalog" when unscoped) and the roots from `/roots`.
+ * Output: the B2 root plus the entry with its root-relative `path`, or `root: null` when the hit lies outside every configured B2 root (or the server named none), so it must not be offered for marking.
+ * Effects: none. An unscoped hit carries `root` and `root_path` from the server (it alone knows each root's bucket and prefix); a hit from a root-scoped search already has a root-relative path.
+ */
+export function placeSearchHit(hit: IntakeSearchEntry, pageRoot: string | undefined, roots: readonly IntakeRoot[]): PlacedHit {
+  const b2 = (id: string | null | undefined) => roots.find((root) => root.id === id && root.kind === "b2") ?? null;
+  const { root: hitRoot, root_path: rootPath, ...entry } = hit;
+  const mapped = b2(hitRoot);
+  if (mapped && typeof rootPath === "string" && rootPath) return { root: mapped, entry: { ...entry, path: rootPath } };
+  const scoped = hitRoot === undefined && rootPath === undefined ? b2(pageRoot) : null;
+  if (scoped) return { root: scoped, entry };
+  return { root: null, entry };
 }

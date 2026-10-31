@@ -7,25 +7,52 @@ import CatalogListingView from "@/donors/dremio/catalog-listing";
 import FinderNav, { type FinderNavEntry } from "@/donors/dremio/finder-nav";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import { PureEntityIcon } from "@/donors/dremio/entity-icon";
-import { entryToNode, rootToNode, treeNodeExpandable } from "@/donors/dremio/adapter";
+import { entryToNode, nodeId, pathSegments, rootToNode, treeNodeExpandable } from "@/donors/dremio/adapter";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
-import { listIntakeContainers, listIntakeRoots, packageProcessParam, searchIntake, type IntakeContainerSummary, type IntakeEntry, type IntakeMark } from "@/lib/intake-client";
-import { checkStateFor, itemKey, type SelectedItem } from "@/lib/intake-selection";
+import { listIntakeContainers, listIntakeRoots, markingRefreshKeys, markingSettled, packageProcessParam, readContainerWorkflow, runIsOpen, searchIntake, type IntakeContainerSummary, type IntakeEntry, type IntakeMark } from "@/lib/intake-client";
+import { checkStateFor, itemKey, placeSearchHit, type SelectedItem } from "@/lib/intake-selection";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { ContainerPage } from "./container-page";
 import { PackagePage } from "./package-page";
 import { IntakeSelectionTray, type MarkedResult } from "./selection-tray";
 import { MemberStatusCell } from "./intake-status";
+import { S } from "./intake-strings";
 import { useIntakeTree } from "./use-intake-tree";
+import { usePolledRun } from "./use-polled-run";
 
 /** Read the node's own container mark, if any. */
 function containerMarkOf(node: DremioNode): IntakeMark | undefined {
   return ((node.meta?.marks as IntakeMark[] | undefined) ?? []).find((mark) => mark.kind === "container");
 }
 
-/** Whether an entry can be checked: everything except a root. */
-function isCheckableNode(node: DremioNode): boolean { return node.meta?.kind !== "root" && !!node.meta?.entry; }
+/** Whether an entry can be checked: everything except a root, and except a node that carries an `unselectableReason` (a catalog key outside every B2 root). */
+function isCheckableNode(node: DremioNode): boolean { return node.meta?.kind !== "root" && !!node.meta?.entry && !node.meta?.unselectableReason; }
+
+/** The visible reason a row cannot be checked, from the first row that has one, or undefined. */
+function unselectableReasonOf(rows: readonly DremioNode[]): string | undefined {
+  const reason = rows.find((row) => row.meta?.unselectableReason)?.meta?.unselectableReason;
+  return typeof reason === "string" ? reason : undefined;
+}
+
+/** Watch one marking workflow and refresh what the mark changed when it closes.
+ * Inputs: the receipt of a Mark container or Mark package (`kind`, ids and `workflowId`) and `onSettled`. Output: nothing rendered.
+ * Effects: Mark only starts a Temporal workflow (HTTP 202); the catalog rows exist when it ends. This polls `readContainerWorkflow` for that `workflowId` on the shared 1 s then 3 s schedule
+ * (`usePolledRun`), and when the run reaches a closed state (`runIsOpen`) or the read fails it calls `onSettled` once. The container workflow route serves both kinds, so a package's id works too.
+ * Choose it once per receipt, keyed by `workflowId`, from the Source Package module.
+ */
+function MarkingWatcher({ result, onSettled }: { result: MarkedResult; onSettled: (result: MarkedResult) => void }) {
+  const containerId = result.kind === "container" ? result.id : result.containerId;
+  const run = usePolledRun({ queryKey: ["intake-container-workflow", containerId, result.workflowId], enabled: true, queryFn: (signal) => readContainerWorkflow(containerId, result.workflowId, signal), isOpen: (data) => !data || runIsOpen(data.state) });
+  const settled = markingSettled(run.data, !!run.error);
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!settled || reported.current) return;
+    reported.current = true;
+    onSettled(result);
+  }, [settled, result, onSettled]);
+  return null;
+}
 
 /** Turn a node that carries a tree entry into a selected item. */
 function itemOf(node: DremioNode): SelectedItem | undefined {
@@ -62,6 +89,7 @@ export function IntakeSourcePackage() {
   const [detailsContainerId, setDetailsContainerId] = useState<string | undefined>(undefined);
   const [trayOpen, setTrayOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState({ roots: false, containers: false });
+  const [marking, setMarking] = useState<MarkedResult[]>([]);
 
   const containerId = params.get("container") || "";
   const packageId = params.get("unit") || "";
@@ -121,24 +149,36 @@ export function IntakeSourcePackage() {
     });
   }, [tree.index]);
 
+  // Mark returns 202 after the workflow starts, not after the catalog is written: keep the workflow id and refresh when it closes.
   const onMarked = useCallback((result: MarkedResult) => {
     setSelected(new Map());
-    tree.refresh();
-    void queryClient.invalidateQueries({ queryKey: ["intake-containers"] });
-    if (result.kind === "package") void queryClient.invalidateQueries({ queryKey: ["intake-container", result.containerId] });
+    setMarking((previous) => (previous.some((item) => item.workflowId === result.workflowId) ? previous : [...previous, result]));
     if (result.kind === "container") go({ mark_wf: result.workflowId });
-  }, [tree, queryClient, go]);
+  }, [go]);
+  const refreshTree = tree.refresh;
+  const onMarkSettled = useCallback((result: MarkedResult) => {
+    refreshTree();
+    for (const queryKey of markingRefreshKeys(result)) void queryClient.invalidateQueries({ queryKey });
+    setMarking((previous) => previous.filter((item) => item.workflowId !== result.workflowId));
+  }, [refreshTree, queryClient]);
   const onOpenMarked = useCallback((result: MarkedResult) => {
     if (result.kind === "container") go({ container: result.id, unit: null, mark_wf: result.workflowId });
     else go({ container: result.containerId, unit: null });
   }, [go]);
 
+  // An unscoped search returns full bucket keys under root "catalog". Each hit is mapped back to the B2 root that holds it, with that root's prefix removed,
+  // so the checked path is the one Mark accepts. A hit outside every configured B2 root stays visible but cannot be checked, and says why.
   const search = useCallback(async (q: string, signal: AbortSignal): Promise<DremioNode[]> => {
     const page = await searchIntake({ q }, signal);
-    const rootById = new Map((roots ?? []).map((root) => [root.id, root]));
-    const fallback = rootById.get(page.root ?? "") ?? (roots ?? [])[0];
-    if (!fallback) return [];
-    return page.entries.map((entry) => entryToNode(entry, fallback, { id: `${fallback.id}::`, fullPath: [fallback.label], meta: { ancestors: [] } }));
+    const known = roots ?? [];
+    const catalogRoot = known.find((root) => root.kind === "catalog") ?? known[0];
+    return page.entries.flatMap((hit) => {
+      const placed = placeSearchHit(hit, page.root, known);
+      const root = placed.root ?? catalogRoot;
+      if (!root) return [];
+      const parent = { id: nodeId(root.id, ""), fullPath: [root.label, ...pathSegments(placed.entry.path).slice(0, -1)], meta: { ancestors: [] as string[] } };
+      return [entryToNode(placed.entry, root, parent, placed.root ? {} : { unselectableReason: S.hitOutsideRoots })];
+    });
   }, [roots]);
   const onSearchSelect = useCallback((node: DremioNode) => {
     const mark = containerMarkOf(node);
@@ -175,13 +215,16 @@ export function IntakeSourcePackage() {
     const rows = searchResults ? searchResults.nodes : focusRows;
     const focus = liveFocus;
     const loadInfo = focus ? tree.loading[focus.id] : undefined;
+    const reason = unselectableReasonOf(rows);
+    const reasonText = reason ? <span role="note" className="intake-field__help intake-listing__reason">{reason}</span> : null;
     const title = focus ? (
       <>
         <PureEntityIcon entityType={focus.type} style={{ width: 24, height: 24 }} />
         <h3 className="container-page__title"><BreadCrumbs fullPath={focus.fullPath} showCopyButton copyText={`${String(focus.meta?.root ?? "")}:${String(focus.meta?.path ?? "")}`}
           onNavigate={(index) => { const target = tree.index.get(trail(focus)[index]); if (target) open(target); }} /></h3>
+        {reasonText}
       </>
-    ) : <h3 className="container-page__title">{searchResults ? `Search results for “${searchResults.q}”` : "Choose a root or folder"}</h3>;
+    ) : <><h3 className="container-page__title">{searchResults ? `Search results for “${searchResults.q}”` : "Choose a root or folder"}</h3>{reasonText}</>;
     return (
       <CatalogListingView title={title} rows={rows} isLoading={!!focus && !!loadInfo?.isInProgress && rows.length === 0 && tree.children[focus.id] === undefined}
         error={loadInfo?.isFailed ? `Couldn't list ${String(focus?.meta?.path || focus?.name)}: ${loadInfo.error}` : undefined} onRetry={() => focus && tree.retry(focus)}
@@ -202,6 +245,7 @@ export function IntakeSourcePackage() {
 
   return (
     <div className="intake-workspace dremio-ui" ref={rootRef} onKeyDown={onKeyDown} data-intake-workspace="selection">
+      {marking.map((result) => <MarkingWatcher key={result.workflowId} result={result} onSettled={onMarkSettled} />)}
       <aside className="intake-workspace__left" aria-label="Storage">
         <FinderNav title="Roots" navItems={navRoots} isInProgress={rootsQuery.isPending} isCollapsible isCollapsed={navCollapsed.roots} onToggle={() => setNavCollapsed((value) => ({ ...value, roots: !value.roots }))}
           onSelect={(item) => { const node = rootNodes.find((candidate) => candidate.id === item.id); if (node) { const live = tree.index.get(node.id) ?? node; handleSelectedNodeChange(live, tree.expanded.has(node.id)); } }} noMarginTop emptyText="No roots available." />

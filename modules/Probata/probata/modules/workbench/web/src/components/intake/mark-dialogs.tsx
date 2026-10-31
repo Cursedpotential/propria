@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Icon } from "@/donors/dremio/dremio-ui";
 import { markContainer, markPackage, newRequestKey, readIntakeTree, type IntakeContainerSummary, type IntakeEntry, type MarkContainerReceipt, type MarkPackageReceipt } from "@/lib/intake-client";
-import { baseName, collectMemberPaths, middleTruncate, type SelectedItem } from "@/lib/intake-selection";
+import { baseName, collectMemberPaths, middleTruncate, packageSelectors, type SelectedItem } from "@/lib/intake-selection";
 
 /** Modal shell for the Mark dialogs.
  * Inputs: open state, title, description, children and the element to focus first. Output: a modal with `role=dialog`, `aria-modal`, a focus trap, Esc to cancel and focus return to the pressed button.
@@ -72,8 +72,10 @@ function ContainerForm({ root, entry, sibling, onClose, onSubmitted }: { root: s
 
 /** Confirm marking a named subset of one container as a package.
  * Inputs: the container summary, the checked items, and open/close/submitted callbacks. Output: a dialog with a required Name (1 to 120 characters; a server uniqueness error shows inline),
- * the container, the member count after folders are expanded to files, and an "also in <package>" chip for members that are already in another package (overlap is allowed).
- * Effects: reads folder pages to list the files, then POST `/containers/{id}/packages` with an `Idempotency-Key` minted when the dialog opens and reused by retries and double clicks. Choose it from the tray.
+ * the container, a member count read from the tree API (informational, it never blocks Mark), and an "also in <package>" chip for members that are already in another package (overlap is allowed).
+ * Effects: POST `/containers/{id}/packages` with an `Idempotency-Key` minted when the dialog opens and reused by retries and double clicks. The body holds selectors, not files: a selected folder goes as a
+ * trailing-slash path that the server resolves page by page, and a checked file goes as its own path, so a huge folder cannot exceed Intake's request bound. The dialog also reads folder pages to show the count.
+ * Choose it from the tray.
  */
 export function MarkPackageDialog({ container, members, open, onClose, onSubmitted }: { container: IntakeContainerSummary; members: SelectedItem[]; open: boolean; onClose: () => void; onSubmitted: (receipt: MarkPackageReceipt & { name: string }) => void }) {
   return open ? <PackageForm container={container} members={members} onClose={onClose} onSubmitted={onSubmitted} /> : null;
@@ -82,22 +84,23 @@ export function MarkPackageDialog({ container, members, open, onClose, onSubmitt
 function PackageForm({ container, members, onClose, onSubmitted }: { container: IntakeContainerSummary; members: SelectedItem[]; onClose: () => void; onSubmitted: (receipt: MarkPackageReceipt & { name: string }) => void }) {
   const [requestKey] = useState(() => newRequestKey());
   const [name, setName] = useState("");
-  const [files, setFiles] = useState<{ status: "collecting" | "ready" | "error"; paths: string[]; progress: string; error?: string }>({ status: "collecting", paths: [], progress: "" });
+  const [count, setCount] = useState<{ status: "counting" | "ready" | "error"; total: number; progress: string; error?: string }>({ status: "counting", total: 0, progress: "" });
   const nameRef = useRef<HTMLInputElement>(null);
+  const selectors = useMemo(() => packageSelectors(members), [members]);
   useEffect(() => {
     const controller = new AbortController();
-    collectMemberPaths(members, (args) => readIntakeTree(args, controller.signal), controller.signal, (folder, found) => setFiles((previous) => ({ ...previous, progress: `Collecting files in ${folder || "root"}: ${found.toLocaleString("en-US")} found` })))
-      .then((paths) => setFiles({ status: "ready", paths, progress: "" }), (error: unknown) => { if (!controller.signal.aborted) setFiles({ status: "error", paths: [], progress: "", error: error instanceof Error ? error.message : "request failed" }); });
+    collectMemberPaths(members, (args) => readIntakeTree(args, controller.signal), controller.signal, (folder, found) => setCount((previous) => ({ ...previous, progress: `Counting files in ${folder || "root"}: ${found.toLocaleString("en-US")} found` })))
+      .then((paths) => setCount({ status: "ready", total: paths.length, progress: "" }), (error: unknown) => { if (!controller.signal.aborted) setCount({ status: "error", total: 0, progress: "", error: error instanceof Error ? error.message : "request failed" }); });
     return () => controller.abort();
   }, [members]);
   const mutation = useMutation({
-    mutationFn: () => markPackage(container.container_id, { name: name.trim(), members: files.paths.map((path) => ({ path })), request_key: requestKey }),
+    mutationFn: () => markPackage(container.container_id, { name: name.trim(), members: selectors, request_key: requestKey }),
     onSuccess: (receipt) => onSubmitted({ ...receipt, name: name.trim() }),
   });
   const trimmed = name.trim();
   const invalid = trimmed.length < 1 || trimmed.length > 120;
   const overlaps = members.flatMap((item) => item.entry.marks.filter((mark) => mark.kind === "package").map((mark) => ({ path: item.entry.path, package: mark.name })));
-  const submit = (event: FormEvent) => { event.preventDefault(); if (!invalid && files.status === "ready" && files.paths.length > 0 && !mutation.isPending) mutation.mutate(); };
+  const submit = (event: FormEvent) => { event.preventDefault(); if (!invalid && selectors.length > 0 && !mutation.isPending) mutation.mutate(); };
   return (
     <IntakeDialog open onClose={onClose} title="Mark package" description="A package is the processing unit: a group of files in this container that belong together. Marking moves nothing." initialFocus={nameRef}>
       <form onSubmit={submit}>
@@ -105,15 +108,15 @@ function PackageForm({ container, members, onClose, onSubmitted }: { container: 
           <input ref={nameRef} type="text" required value={name} maxLength={140} aria-invalid={trimmed.length > 120} aria-describedby="package-name-help" onChange={(event) => setName(event.target.value)} />
         </label>
         <p id="package-name-help" className={trimmed.length > 120 ? "intake-field__error" : "intake-field__help"}>Required, 1 to 120 characters, unique within the container.</p>
-        <Facts rows={[["Container", container.label || container.path], ["Members", files.status === "ready" ? files.paths.length.toLocaleString("en-US") : files.status === "error" ? "unknown" : "…"]]} />
-        {files.status === "collecting" && <p role="status" className="intake-field__help">{files.progress || "Listing files…"}</p>}
-        {files.status === "error" && <div role="alert" className="intake-alert">{`Couldn't list the selected files: ${files.error}`}</div>}
-        {files.status === "ready" && files.paths.length === 0 && <div role="alert" className="intake-alert">The selection contains no files.</div>}
+        <Facts rows={[["Container", container.label || container.path], ["Members", count.status === "ready" ? count.total.toLocaleString("en-US") : count.status === "error" ? "unknown" : "…"]]} />
+        {count.status === "counting" && <p role="status" className="intake-field__help">{count.progress || "Counting files…"}</p>}
+        {count.status === "error" && <p role="status" className="intake-field__help">{`Couldn't count the selected files: ${count.error}. Marking does not need the count; the server resolves the folders itself.`}</p>}
+        {count.status === "ready" && count.total === 0 && <p role="status" className="intake-field__help">The live listing shows no files under the selection. The server checks the container's members when you mark.</p>}
         {overlaps.length > 0 && <ul className="intake-chips" aria-label="Members already in another package">{overlaps.slice(0, 8).map((overlap) => <li key={`${overlap.path}-${overlap.package}`} className="intake-chip" title={overlap.path}>{`${middleTruncate("", overlap.path).replace(/^\//, "")}: also in ${overlap.package}`}</li>)}{overlaps.length > 8 && <li className="intake-chip">{`+${overlaps.length - 8} more`}</li>}</ul>}
         {mutation.isError && <div role="alert" className="intake-alert">{`Couldn't mark package ${trimmed}: ${mutation.error instanceof Error ? mutation.error.message : "request failed"}`}</div>}
         <div className="intake-dialog__actions">
           <button type="button" className="intake-btn intake-btn--secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="intake-btn intake-btn--primary" disabled={invalid || files.status !== "ready" || files.paths.length === 0 || mutation.isPending}>{mutation.isPending ? <><Icon name="interface/spinner" size={16} className="intake-spin" /> Marking…</> : mutation.isError ? "Retry" : "Mark package"}</button>
+          <button type="submit" className="intake-btn intake-btn--primary" disabled={invalid || selectors.length === 0 || mutation.isPending}>{mutation.isPending ? <><Icon name="interface/spinner" size={16} className="intake-spin" /> Marking…</> : mutation.isError ? "Retry" : "Mark package"}</button>
         </div>
       </form>
     </IntakeDialog>

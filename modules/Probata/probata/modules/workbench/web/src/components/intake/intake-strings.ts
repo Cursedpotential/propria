@@ -18,6 +18,8 @@ export const S = {
   memberChanged: "changed since mark",
   memberMissing: "missing from B2",
   searchLabel: "Search intake catalog",
+  hitOutsideRoots: "Not selectable: this catalog key is not under any configured B2 root, so it cannot be marked.",
+  catalogEntry: "Not selectable here: catalog entries are bucket keys. Open the same folder under a B2 root to select it.",
 } as const;
 
 /** Text for a manifest status exactly as the spec words it. `reason` and `revision` come from the API. */

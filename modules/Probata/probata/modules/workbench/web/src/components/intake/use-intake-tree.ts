@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readIntakeTree, type IntakeRoot } from "@/lib/intake-client";
+import { S } from "./intake-strings";
 import { entryToNode, rootToNode } from "@/donors/dremio/adapter";
 import { mergeResources, type DremioNode } from "@/donors/dremio/resource-tree-utils";
 import type { LoadingItem, PageItem } from "@/donors/dremio/tree-node";
@@ -42,7 +43,7 @@ export function useIntakeTree(roots: IntakeRoot[] | undefined) {
     }));
     try {
       const page = await readIntakeTree({ root: root.id, prefix: String(meta.path ?? ""), cursor }, controller.signal);
-      const incoming = page.entries.map((entry) => entryToNode(entry, root, node));
+      const incoming = page.entries.map((entry) => entryToNode(entry, root, node, root.kind === "catalog" ? { unselectableReason: S.catalogEntry } : {}));
       setState((previous) => ({
         ...previous,
         children: { ...previous.children, [node.id]: replace ? mergeResources(undefined, incoming) : mergeResources(previous.children[node.id], incoming) },

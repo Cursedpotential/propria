@@ -47,13 +47,16 @@ export function rootToNode(root: IntakeRoot): DremioNode {
   return { id: nodeId(root.id, ""), name: root.label, type: "SOURCE", fullPath: [root.label], state: { status: "good" }, meta: { root: root.id, path: "", kind: "root", rootKind: root.kind, ancestors: [] as string[] } };
 }
 
-/** Convert a tree entry into a Dremio node under its parent. Marks become label pills and are kept in `meta.marks`. */
-export function entryToNode(entry: IntakeEntry, root: IntakeRoot, parent: Pick<DremioNode, "id" | "fullPath" | "meta">): DremioNode {
+/** Convert a tree entry into a Dremio node under its parent. Marks become label pills and are kept in `meta.marks`.
+ * Inputs: the entry, its root, its parent node and optionally `unselectableReason`. Output: the node. Effects: none.
+ * When `unselectableReason` is given the node is shown but cannot be checked, and the reason is kept in `meta.unselectableReason` for the surface to print.
+ */
+export function entryToNode(entry: IntakeEntry, root: IntakeRoot, parent: Pick<DremioNode, "id" | "fullPath" | "meta">, options: { unselectableReason?: string } = {}): DremioNode {
   const ancestors = [...((parent.meta?.ancestors as string[] | undefined) ?? []), parent.id];
   return {
     id: nodeId(root.id, entry.path), name: entry.name, type: entryNodeType(entry), fullPath: [...parent.fullPath, entry.name],
     tags: entry.marks.map(markTag),
-    meta: { root: root.id, path: entry.path, kind: entry.kind, size: entry.size, modified: entry.modified, b2_version: entry.b2_version, marks: entry.marks, entry, ancestors },
+    meta: { root: root.id, path: entry.path, kind: entry.kind, size: entry.size, modified: entry.modified, b2_version: entry.b2_version, marks: entry.marks, entry, ancestors, unselectableReason: options.unselectableReason },
   };
 }
 

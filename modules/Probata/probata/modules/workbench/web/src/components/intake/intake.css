@@ -7,6 +7,7 @@
 .intake-workspace__tree { flex: 1; min-height: 240px; }
 .intake-workspace__centre { position: relative; min-width: 0; min-height: 0; display: flex; overflow: auto; }
 .intake-workspace__centre > .catalog-listing-view, .intake-workspace__centre > .container-page, .intake-workspace__centre > .package-page { flex: 1; min-width: 0; }
+.intake-listing__reason { margin: 0 0 0 12px; align-self: center; }
 .intake-workspace__details { width: 340px; flex: none; border-left: 1px solid #262b31; min-height: 0; }
 .intake-workspace__tray { border-left: 1px solid #262b31; padding: 12px; overflow: auto; min-height: 0; }
 .intake-workspace__tray-toggle { display: none; }

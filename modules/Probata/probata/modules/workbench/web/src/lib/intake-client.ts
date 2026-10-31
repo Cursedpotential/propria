@@ -15,7 +15,12 @@ export interface IntakeEntry {
   name: string; path: string; kind: IntakeEntryKind; size?: number; modified?: string; b2_version?: string; marks: IntakeMark[];
 }
 export interface IntakeTreePage { root: string; prefix: string; entries: IntakeEntry[]; next_cursor: string | null }
-export interface IntakeSearchPage { root?: string; prefix?: string; entries: IntakeEntry[]; next_cursor?: string | null }
+/** One catalog search hit. Unscoped, `path` is the full bucket key and the server also names the configured B2 root that holds it:
+ * `root` (its id) and `root_path` (the path relative to that root, the one the tree and the Mark calls use); both are null when no configured root covers the key.
+ * Scoped to a root, `path` is already root-relative and neither field is present.
+ */
+export interface IntakeSearchEntry extends IntakeEntry { root?: string | null; root_path?: string | null }
+export interface IntakeSearchPage { root?: string; prefix?: string; entries: IntakeSearchEntry[]; next_cursor?: string | null }
 
 export type ManifestStatus = "pending" | "written" | "credential_missing" | "failed";
 export type MemberStatus = "ok" | "changed" | "missing";
@@ -165,6 +170,23 @@ export function runIsOpen(state: string | undefined): boolean {
   const s = state.toLowerCase();
   if (s.startsWith("completed")) return false;
   return !["failed", "succeeded", "canceled", "cancelled", "terminated", "timed_out"].includes(s);
+}
+
+/** Whether a marking workflow read means the mark is settled, so the surface can refetch what the mark changed.
+ * Inputs: the latest workflow read (or undefined before the first read) and whether the read failed. Output: true once the run is in a closed state, or when the read failed (a refetch is then the best that can be done).
+ * Effects: none. Choose it with `usePolledRun` to decide when to refresh after Mark container or Mark package, which only start a workflow (HTTP 202) and have persisted nothing yet.
+ */
+export function markingSettled(run: Pick<IntakeContainerWorkflow, "state"> | undefined, failed: boolean): boolean {
+  return failed || (run !== undefined && !runIsOpen(run.state));
+}
+
+/** Query keys to invalidate when a marking workflow settles: the container list, plus the detail of the container the mark changed.
+ * Inputs: the kind of mark and the ids the receipt gave (`id` is the container id for a container mark; a package mark also names its `containerId`). Output: the TanStack Query keys.
+ * Effects: none. The browse tree is refreshed separately because it is not a query.
+ */
+export function markingRefreshKeys(mark: { kind: "container" | "package"; id: string; containerId?: string }): string[][] {
+  const containerId = mark.kind === "container" ? mark.id : mark.containerId;
+  return [["intake-containers"], ...(containerId ? [["intake-container", containerId]] : [])];
 }
 
 /** Name the URL parameter that remembers the last process workflow for one package. */
