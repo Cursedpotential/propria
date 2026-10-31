@@ -567,6 +567,43 @@ async def write_manifest_activity(request: dict) -> dict:
         return await publish(root, keys.container, header, sections, footer)
 
 
+def committed_by_this_request(existing: dict | None, revision: int, request: dict) -> bool:
+    """Say whether a container row already holds this exact mark, so a retried commit is a no-op.
+
+    Inputs: the stored container row (or None), the ``target_revision`` this commit would write,
+    and the Activity request. Output: True when the row is at ``revision`` and was written by the
+    same workflow ID or the same non-empty request key. Effects: none. A row at the same revision
+    written by anyone else is a genuinely competing write and returns False, so the CAS still
+    conflicts. Choose it before the CAS in ``mark_container_activity``: Temporal retries an
+    Activity whose completion was lost after the write committed, and without this the stored
+    revision would equal ``revision`` and the CAS (which expects ``revision - 1``) would conflict
+    forever.
+    """
+    if not existing or existing.get("revision") != revision:
+        return False
+    key = (request.get("command") or {}).get("request_key") or ""
+    same_workflow = existing.get("last_workflow_id") == request.get("workflow_id")
+    same_key = bool(key) and existing.get("last_request_key") == key
+    return same_workflow or same_key
+
+
+def mark_result(row: dict, container_id: str, revision: int) -> dict:
+    """Build the Activity result for a committed container row.
+
+    Inputs: the stored (or just-built) container document, container ID and revision. Output:
+    {container_id, revision, manifest_status, member_count, detail}. Effects: none. The first
+    commit and a retry that finds the commit already stored return the same dict.
+    """
+    status = row["manifest_status"]
+    return {
+        "container_id": container_id,
+        "revision": revision,
+        "manifest_status": status,
+        "member_count": row["member_count"],
+        "detail": f"revision {revision} recorded; manifest {status}",
+    }
+
+
 @activity.defn(name="intake_mark_container_activity")
 async def mark_container_activity(request: dict) -> dict:
     """Commit the container mark: one catalog row recording the revision and the manifest outcome.
@@ -574,9 +611,13 @@ async def mark_container_activity(request: dict) -> dict:
     Inputs: {command, members, inventory, manifest, marked_at, workflow_id}. Output: {container_id,
     revision, manifest_status, member_count}. Effects: one CAS write of the container row (a
     concurrent refresh raises a conflict and is retried by Temporal); member rows already hold the
-    pins, so a refresh never drops a mark. Choose last: it records what the manifest step reported
-    (written, credential_missing or failed), so a missing credential leaves the mark visible and
-    the manifest explicitly pending rather than silently absent.
+    pins, so a refresh never drops a mark. It is idempotent on retry: if the stored row already
+    carries this ``target_revision`` and was written by this workflow (or this request key), the
+    commit succeeded earlier and only its completion was lost, so the stored result is returned
+    and nothing is written. A different writer at the same revision still conflicts. Choose last:
+    it records what the manifest step reported (written, credential_missing or failed), so a
+    missing credential leaves the mark visible and the manifest explicitly pending rather than
+    silently absent.
     """
     command, pinned = request["command"], request["members"]
     inventory, manifest = request.get("inventory") or {}, request["manifest"]
@@ -590,6 +631,8 @@ async def mark_container_activity(request: dict) -> dict:
             await catalog.ensure_schema(cs)
             existing = await catalog.get_container(cs, actor, matter, container_id)
             revision = pinned["target_revision"]
+            if committed_by_this_request(existing, revision, request):
+                return mark_result(existing, container_id, revision)
             count = await catalog.count_rows(
                 cs, catalog.MEMBERS, actor, matter, "container_id = $cid", cid=container_id
             )
@@ -660,6 +703,7 @@ async def mark_container_activity(request: dict) -> dict:
                 "first_marked_by": (existing or {}).get("first_marked_by", subject),
                 "first_marked_at": (existing or {}).get("first_marked_at", request["marked_at"]),
                 "last_workflow_id": request["workflow_id"],
+                "last_request_key": command.get("request_key", ""),
             }
             try:
                 await catalog.write_container(
@@ -669,13 +713,7 @@ async def mark_container_activity(request: dict) -> dict:
                 raise ApplicationError(
                     "Container changed while marking; retrying", type="ContainerConflict"
                 ) from None
-    return {
-        "container_id": container_id,
-        "revision": revision,
-        "manifest_status": manifest["status"],
-        "member_count": count,
-        "detail": f"revision {revision} recorded; manifest {manifest['status']}",
-    }
+    return mark_result(document, container_id, revision)
 
 
 @activity.defn(name="intake_package_members_activity")

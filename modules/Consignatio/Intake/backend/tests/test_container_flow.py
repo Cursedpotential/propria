@@ -194,6 +194,51 @@ async def test_refresh_flags_changed_and_missing_members_and_never_drops_a_mark(
     assert row["revision"] == 2 and row["flagged_member_count"] == 2
 
 
+async def test_a_retried_container_commit_returns_the_stored_result_not_a_conflict(world):
+    """Temporal retries an Activity whose completion was lost after the CAS write committed."""
+    _, store, _ = world
+    cmd = {**command(), "request_key": "retry-key"}
+    first = await mark(cmd)
+    request = {
+        "command": cmd,
+        "members": first["pinned"],
+        "inventory": first["inventory"],
+        "manifest": first["manifest"],
+        "marked_at": "2026-10-31T10:00:00Z",
+        "workflow_id": "wf",
+    }
+    before = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    again = await act.mark_container_activity(request)
+    assert again == first["done"], "the retry reports exactly what the first commit reported"
+    assert again["revision"] == 1
+    assert await catalog.get_container(store, ACTOR, MATTER, "c-fb") == before, "nothing rewritten"
+    # A different workflow ID is still recognised by the same request key (and the reverse).
+    assert await act.mark_container_activity({**request, "workflow_id": "wf-other"}) == again
+    other_key = {**cmd, "request_key": "other-key"}
+    assert await act.mark_container_activity({**request, "command": other_key}) == again
+
+
+async def test_a_competing_container_write_at_the_same_revision_still_conflicts(world):
+    _, store, _ = world
+    first = await mark(command())
+    competing = {
+        "command": {**command(), "request_key": "someone-else"},
+        "members": first["pinned"],
+        "inventory": first["inventory"],
+        "manifest": first["manifest"],
+        "marked_at": "2026-10-31T10:05:00Z",
+        "workflow_id": "wf-competing",
+    }
+    with pytest.raises(ApplicationError) as caught:
+        await act.mark_container_activity(competing)
+    assert caught.value.type == "ContainerConflict" and not caught.value.non_retryable
+    row = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    assert row["last_workflow_id"] == "wf" and row["revision"] == 1, "the competing write lost"
+    # A genuine refresh (next revision) is not mistaken for a retry.
+    refreshed = await mark(command())
+    assert refreshed["done"]["revision"] == 2
+
+
 async def test_a_selection_that_would_split_a_marked_container_is_refused(world):
     await mark(command())
     nested = {**command("Exports/FB/photos"), "container_id": "c-nested"}
