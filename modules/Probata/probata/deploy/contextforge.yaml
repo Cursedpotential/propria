@@ -96,6 +96,14 @@ services:
       PASSWORD_POLICY_ENABLED: "false"                # disables complexity rules (upper/lower/special)
       PASSWORD_MIN_LENGTH_PRIVILEGED: "10"            # v1.0.4 default 22; owner password is 10 chars
       PASSWORD_MAX_AGE_DAYS: "36500"                  # default 90 would silently expire the headless admin login
+      # v1.1.0 refuses to start when the admin or default-user password is shorter than this (default 12).
+      # The owner kept the 10-character admin password (2026-11-01).
+      PASSWORD_MIN_LENGTH_USER: "10"
+      # Unset, this falls back to `changeme`, which v1.1.0 refuses at startup. Random; used only for new users.
+      DEFAULT_USER_PASSWORD: ${CF_DEFAULT_USER_PASSWORD:?set CF_DEFAULT_USER_PASSWORD}
+      # v1.1.0's default adds 100.64.0.0/10, which is every tailnet address, and most of this gateway's
+      # upstreams are on the tailnet. This is the v1.0.4 list, so behaviour does not change with the upgrade.
+      SSRF_BLOCKED_NETWORKS: '["169.254.169.254/32","169.254.169.123/32","fd00::1/128","169.254.0.0/16","fe80::/10"]'
       GUNICORN_WORKERS: "1"
     volumes:
       # Preserve the former SQLite registry as migration/rollback source.
@@ -131,3 +139,4 @@ networks:
 # Byline: Codex · GPT-5 · 2026-08-16 (held PostgreSQL cutover contract; SQLite preserved for migration/rollback only)
 # Byline: Claude Code · Opus 5.5 · 2026-10-02 (rate limit: lockout off, MEDIUM 1200/min; owner 08:33 "get rid of the lockout")
 # Byline: Claude Code · Sonnet · 2026-10-03 (rate limit sized from measured load: MEDIUM 6000/min; ignored BURST setting removed; comment corrected to the v1.0.4 behaviour)
+# Byline: Claude Code · Opus 5.5 · 2026-11-01 (v1.1.0 startup settings: password minimum, default-user password, SSRF list)
