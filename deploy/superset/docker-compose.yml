@@ -3,8 +3,8 @@ version: '3.8'
 services:
   superset:
     build:
-      context: ../..
-      dockerfile: deploy/superset/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     container_name: superset
     environment:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
