@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 WATCH_ONLY = {"SecretsDetection", "EncodedExfilDetector", "CircuitBreaker", "Watchdog"}
-NO_BLOCK = {"SecretsDetection", "EncodedExfilDetector"}
+DETECTORS = {"SecretsDetection", "EncodedExfilDetector"}
 
 
 def main(path: str) -> None:
@@ -30,8 +30,9 @@ def main(path: str) -> None:
         if plugin["name"] not in WATCH_ONLY:
             continue
         plugin["mode"] = "audit"
-        if plugin["name"] in NO_BLOCK:
-            plugin["config"].update({"redact": False, "block_on_detection": False})
+        if plugin["name"] in DETECTORS:
+            # block_on_detection is what raises the violation audit mode logs; audit suppresses the block itself.
+            plugin["config"].update({"redact": False, "block_on_detection": True})
         if plugin["name"] == "EncodedExfilDetector":
             plugin["config"]["include_detection_details"] = False  # keep case text out of logs
         if plugin["name"] == "SecretsDetection":
