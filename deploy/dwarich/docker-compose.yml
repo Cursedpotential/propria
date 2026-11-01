@@ -22,7 +22,7 @@ services:
       RAILS_ENV: ${RAILS_ENV:-production}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       SELF_HOSTED: ${SELF_HOSTED:-true}
-      REDIS_URL: ${REDIS_URL:-redis://dragonfly:6379/0}
+      REDIS_URL: ${REDIS_URL:-redis://dawarich-dragonfly:6379/0}
       DATABASE_HOST: ${DATABASE_HOST:-probata-db}
       DATABASE_PORT: ${DATABASE_PORT:-5432}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-dawarich}
