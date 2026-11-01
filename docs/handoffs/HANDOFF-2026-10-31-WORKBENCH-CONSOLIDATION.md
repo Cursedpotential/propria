@@ -54,9 +54,10 @@ All three hit the 5-hour rate limit 2026-10-31 (~14:15 UTC) and were resumed by 
 3. Push; wait for PR #49 CI.
 4. Deploy the five apps via Coolify, `git_commit_sha` pinned to HEAD: workbench, superindex (+its worker), starter, proffer-worker, duckdb-elt. Coolify MCP is signed in (owner, 2026-11-01).
 5. Live run: mark → process → read → purge test data; check `/messages/search` returns real results.
-6. Fold into one Probata backend (catalog → PostgreSQL; delete `POST /v1/ingest` + BFF promote/runs callers; drop Workbench reads of removed Weaviate data — schema view, health).
-7. Move-to-vault + live classification list.
-8. Queued: failure receipt + incomplete-generation display; live crash test (kill worker mid-package); normalized messages with named parties; NER/claims/events/timeline (Brain, Synapse, SurrealDB); Superindex migration (owner); hybrid search.
+6. **Next deploy: six apps → three (owner, 2026-11-01).** (a) Probata = workbench (`xjbuo6drbwjfby75lalk8bk7`) + propria-platform-api (`rz41wqhpjfh1rj796ixvjhfs`) + superindex (`f12skzwshwp85b1k4lbgm0pp`) as one app/URL, Python Activity worker as a second process from the same codebase, `/messages/search` kept working. (b) Go worker = proffer-worker (`d24bb9eoo47qtw9eq1xc6u64`) absorbing proffer-starter (`r1084s1lsm80fsv4ol9ocij0`) — starter code not yet read; confirm. (c) duckdb-elt (`6xjiaoeqy5czdag6dkltdixr`) stays separate. (d) Retire the `proffer-v1` worker copy in service `f6kiic6d1upammgioqqz2q3h` once nothing still starts work there. No new containers.
+7. Fold into one Probata backend (catalog → PostgreSQL; delete `POST /v1/ingest` + BFF promote/runs callers; drop Workbench reads of removed Weaviate data — schema view, health).
+8. Move-to-vault + live classification list.
+9. Queued: failure receipt + incomplete-generation display; live crash test (kill worker mid-package); normalized messages with named parties; NER/claims/events/timeline (Brain, Synapse, SurrealDB); Superindex migration (owner); hybrid search.
 
 ## Open items
 | Item | Status |
