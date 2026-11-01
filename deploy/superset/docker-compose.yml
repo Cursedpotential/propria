@@ -9,6 +9,12 @@ services:
       SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
       SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:${SUPERSET_DB_PASSWORD}@postgresql:5432/superset
+      # Superset auto-admin creation via env vars
+      SUPERSET_ADMIN_USERNAME: admin
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+      SUPERSET_ADMIN_FIRSTNAME: Superset
+      SUPERSET_ADMIN_LASTNAME: Admin
     volumes:
       - superset-home:/app/superset_home
     ports:
@@ -16,12 +22,6 @@ services:
     command: >
       bash -c "
         superset db upgrade &&
-        superset fab create-admin \
-          --username admin \
-          --firstname Superset \
-          --lastname Admin \
-          --email $$SUPERSET_ADMIN_EMAIL \
-          --password $$SUPERSET_ADMIN_PASSWORD &&
         superset init &&
         superset run -h 0.0.0.0 -p 8088 --with-threads --reload --debugger
       "
