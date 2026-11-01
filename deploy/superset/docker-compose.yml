@@ -14,7 +14,7 @@ services:
       - "8088:8088"
     command: >
       bash -c "
-        cat > /app/pythonpath/superset_config.py << 'EOF'
+        cat > /app/pythonpath/superset_config.py << 'PYEOF'
 import os
 
 class Config:
@@ -51,7 +51,7 @@ class Config:
         'allow_headers': ['Content-Type', 'Authorization', 'X-CSRFToken'],
         'methods': ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     }
-EOF
+PYEOF
         superset db upgrade &&
         superset fab create-admin \
           --username admin \
