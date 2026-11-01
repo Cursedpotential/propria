@@ -1,42 +1,14 @@
 version: '3.8'
 
+# Dawarich - location tracking & journaling (self-hosted)
+# DB: existing probata-db (PostgreSQL 18 + PostGIS) on shared `probata` network
+# Cache/Jobs: dedicated dragonfly (separate Coolify app) on shared `probata` network
+# Data: bind-mounted under /data/probata/volumes/dawarich/*
+# Access:
+#   - tailnet:    dawarich.tilapia-skilift.ts.net  -> host:3000  (no auth)
+#   - public:     dawarich.int.mitechconsult.com  -> Traefik + Authentik
+
 services:
-  dawarich_db:
-    image: postgis/postgis:17-3.5-alpine
-    container_name: dawarich_db
-    shm_size: 1G
-    volumes:
-      - dawarich_db_data:/var/lib/postgresql/data
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      POSTGRES_DB: ${POSTGRES_DB:-dawarich_development}
-    restart: always
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-dawarich_development}" ]
-      interval: 10s
-      retries: 5
-      start_period: 30s
-      timeout: 10s
-
-  dawarich_redis:
-    image: redis:8-alpine
-    container_name: dawarich_redis
-    command: >
-      redis-server
-      --save 900 1
-      --save 300 10
-      --appendonly no
-    volumes:
-      - dawarich_shared:/data
-    restart: always
-    healthcheck:
-      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
-      interval: 10s
-      retries: 5
-      start_period: 30s
-      timeout: 10s
-
   dawarich_app:
     image: freikin/dawarich:latest
     container_name: dawarich_app
@@ -50,30 +22,28 @@ services:
     stop_grace_period: 60s
     environment:
       RAILS_ENV: ${RAILS_ENV:-production}
-      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-"CHANGE_ME"}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       SELF_HOSTED: ${SELF_HOSTED:-true}
-      REDIS_URL: ${REDIS_URL:-redis://dawarich_redis:6379}
-      DATABASE_HOST: ${DATABASE_HOST:-dawarich_db}
+      REDIS_URL: ${REDIS_URL:-redis://dragonfly:6379/0}
+      DATABASE_HOST: ${DATABASE_HOST:-probata-db}
       DATABASE_PORT: ${DATABASE_PORT:-5432}
-      DATABASE_USERNAME: ${DATABASE_USERNAME:-postgres}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-password}
-      DATABASE_NAME: ${DATABASE_NAME:-dawarich_development}
-      APPLICATION_HOSTS: ${APPLICATION_HOSTS:-localhost,::1,127.0.0.1}
-      TIME_ZONE: ${TIME_ZONE:-Europe/London}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-dawarich}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_NAME: ${DATABASE_NAME:-dawarich}
+      APPLICATION_HOSTS: ${APPLICATION_HOSTS:-localhost,::1,127.0.0.1,dawarich.int.mitechconsult.com,dawarich.tilapia-skilift.ts.net}
+      TIME_ZONE: ${TIME_ZONE:-UTC}
       APPLICATION_PROTOCOL: ${APPLICATION_PROTOCOL:-http}
+      DOMAIN: ${DOMAIN:-dawarich.int.mitechconsult.com}
       PROMETHEUS_EXPORTER_ENABLED: ${PROMETHEUS_EXPORTER_ENABLED:-false}
       RAILS_LOG_TO_STDOUT: ${RAILS_LOG_TO_STDOUT:-true}
       STORE_GEODATA: ${STORE_GEODATA:-true}
       SIDEKIQ_EMBEDDED: 'true'
       WEB_CONCURRENCY: '0'
       BACKGROUND_PROCESSING_CONCURRENCY: ${BACKGROUND_PROCESSING_CONCURRENCY:-2}
-    depends_on:
-      dawarich_db:
-        condition: service_healthy
-        restart: true
-      dawarich_redis:
-        condition: service_healthy
-        restart: true
+      RAILS_CACHE_DB: ${RAILS_CACHE_DB:-0}
+      RAILS_JOB_QUEUE_DB: ${RAILS_JOB_QUEUE_DB:-1}
+      RAILS_WS_DB: ${RAILS_WS_DB:-2}
+    depends_on: {}
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'" ]
       interval: 10s
@@ -81,14 +51,25 @@ services:
       start_period: 30s
       timeout: 10s
     volumes:
-      - dawarich_public:/var/app/public
-      - dawarich_watched:/var/app/tmp/imports/watched
-      - dawarich_storage:/var/app/storage
-      - dawarich_db_data:/dawarich_db_data
+      - /data/probata/volumes/dawarich/public:/var/app/public
+      - /data/probata/volumes/dawarich/watched:/var/app/tmp/imports/watched
+      - /data/probata/volumes/dawarich/storage:/var/app/storage
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dawarich.rule=Host(`dawarich.int.mitechconsult.com`)
+      - traefik.http.routers.dawarich.entrypoints=https
+      - traefik.http.routers.dawarich.tls=true
+      - traefik.http.routers.dawarich.tls.certresolver=letsencrypt
+      - traefik.http.routers.dawarich.middlewares=dawarich-authentik
+      - traefik.http.services.dawarich.loadbalancer.server.port=3000
+      - 'traefik.http.middlewares.dawarich-authentik.forwardauth.address=http://100.66.241.25:9075/outpost.goauthentik.io/auth/traefik'
+      - traefik.http.middlewares.dawarich-authentik.forwardauth.trustForwardHeader=true
+      - coolify.traefik.middlewares=dawarich-authentik
+      - coolify.managed=true
+      - coolify.version=4.5.3
+    networks:
+      - probata
 
-volumes:
-  dawarich_db_data:
-  dawarich_shared:
-  dawarich_public:
-  dawarich_watched:
-  dawarich_storage:
+networks:
+  probata:
+    external: true
