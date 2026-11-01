@@ -562,7 +562,4 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 
 - [ ] **Verify the Probata Platform API agent's report.** It reports two unmerged commits with no newly failing tests: nothing built at import (Weaviate or a missing file can't stop startup); internal tokens and Dev mode removed; chunk writes no longer blocked on a call to the starter; size caps removed; Agno replaced by one LiteLLM client, with Chonkie no longer depending on Agno; DuckDB 2.0; evidence-search Weaviate code removed, so evidence search returns "not enabled"; Superindex-style search legs and the chunk index kept. Go, Intake, and Workbench API plus web agents were still running.
 - [ ] **Verify its two items left for the fold step.** Delete `POST /v1/ingest` (the broken evidence custody path) together with the Workbench API promote and runs callers that still use it, and drop the Workbench screen reads of removed data (Weaviate keys on the schema view and health).
-
-### From: 2026-11-01 — ContextForge plugins (Claude Code · Opus 5.5)
-
-- [ ] **Prove the audit plugins detect something.** They load and tool calls pass, but no detection has been observed. Send a tool result containing a clearly fake AWS-format key through the gateway, confirm a log line appears, the result is unchanged and no case text or key value is logged. Also check that SecretsDetection logs no matched values.
+
