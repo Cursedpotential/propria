@@ -4,11 +4,21 @@ version: '3.8'
 # Sits on the same shared `probata` Docker network as probata-db so other apps on
 # that network reach it at `dawarich-dragonfly:6379`.
 # Data: bind-mounted under /data/probata/volumes/dragonfly/*
+#
+# --default_lua_flags=allow-undeclared-keys:
+#   Dragonfly enforces declared KEYS in Lua scripts. sidekiq-limit_fetch's
+#   selector accesses keys it does not declare, so its EVALSHA fails and the
+#   Sidekiq fetcher never picks up jobs (processed=0). This flag restores the
+#   Redis-compatible behaviour.
 
 services:
   dawarich-dragonfly:
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.30.0
     container_name: dawarich-dragonfly
+    command:
+      - dragonfly
+      - --logtostderr
+      - --default_lua_flags=allow-undeclared-keys
     volumes:
       - /data/probata/volumes/dragonfly:/data
     restart: unless-stopped
