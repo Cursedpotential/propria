@@ -3651,3 +3651,21 @@ Owner asked for the newest version. `555947d74` pinned upstream v1.1.0, but its 
 Verified after rollback: 28 gateways reachable and 18 enabled, 208 tools and 22 servers, all identical to the pre-upgrade snapshot; real tool calls work through the gateway; 4 plugins in `audit` still log violations, test results unchanged and no test value in logs. Alembic stayed at `6c0e5f8a9b1d`, so the database was never migrated. Pre-upgrade dump: `/data/propria/audits/contextforge-upgrade-20261101/contextforge-1.0.4-before-1.1.0.dump` on ovh-files.
 
 Checked for the retry: no tool-name collisions, `JWT_SECRET_KEY` and `AUTH_ENCRYPTION_SECRET` are 64 characters, the rate-limit and password settings still exist, and v1.1.0 includes the structured-result fix, so the 1.0.4 transport patch can go.
+
+## 2026-11-01 — ContextForge upgraded to v1.1.0
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-01_
+
+`exec-contextforge` runs `local/propria-contextforge:1.1.0-plugins-20261101-r2` from `dcf1373b6`. The owner kept the 10-character admin password. The database migrated from `6c0e5f8a9b1d` to `c7e91a2b4d60`.
+
+**Settings added (`187cb226a`):** `PASSWORD_MIN_LENGTH_USER=10`, a random `DEFAULT_USER_PASSWORD` that the owner generated and set by script, and `SSRF_BLOCKED_NETWORKS` holding the v1.0.4 list. The settings passed an offline load of the real v1.1.0 package before deploying.
+
+**Outage, about 5 minutes (17:53–17:58 UTC):** the first v1.1.0 image started and listed every tool, but calls to tailnet upstreams failed with "Outbound URL blocked by URL policy". v1.1.0 also rejects `100.64.0.0/10` in code with no setting, so `SSRF_BLOCKED_NETWORKS` wasn't enough. It also shipped `PIIFilterPlugin` in `enforce` mode, so results in that window may have been altered. `dcf1373b6` patches out that one check at build time (`patch_allow_tailnet.py`) and disables the plugin. The rest of SSRF protection stays on.
+
+**Verified live on r2:** version 1.1.0, 28 gateways reachable and 18 enabled, 208 tools and 22 servers, identical to the pre-upgrade snapshot. A read-only tool call succeeded on 12 upstream groups, including `coolify-write`, `docstore`, `memsearch`, `mem`, `family-court`, `docs` and `n8n`. Structured results are kept. An MCP handshake on the public `https://mcp.mitechconsult.com/coolify/mcp` works. Four plugins are in `audit` and none enforce. Detectors logged `SECRETS_DETECTED` and `ENCODED_EXFIL_DETECTED`, results came back unchanged, and the test key isn't in the logs. No restarts and no "URL policy" errors since the r2 start.
+
+**Not checked:** browser OAuth sign-in. `/.well-known/oauth-authorization-server` on the public host returns 404, with no 1.0.4 reading to compare against.
+
+**Rollback:** needs the 1.0.4 image and the database dump together: `/data/propria/audits/contextforge-upgrade-20261101/contextforge-1.0.4-before-1.1.0-retry.dump` on ovh-files (sha256 starts `b7cbbf03d580b712`, 70 data tables).
+
+**Also found:** `MsgEvents20260918` and `ProfferMsgEvents20261002` report 0 rows, so `/messages/search` returns nothing. They returned hits on 2026-10-26. Open item in [URGENT-TODO.md](URGENT-TODO.md).

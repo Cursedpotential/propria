@@ -1142,3 +1142,7 @@ _Byline: Codex · GPT-6 · 2026-10-06._
 ### 2026-11-01 — ContextForge audit plugins (Claude Code · Opus 5.5)
 
 - [x] **Prove the audit plugins detect something.** Both detectors logged violations on live test values; results came back unchanged and no value was logged. Proof in [LOG.md](LOG.md), 2026-11-01 entry. CircuitBreaker and Watchdog loaded but were not triggered.
+
+### 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
+
+- [x] **Upgrade ContextForge to v1.1.0.** Live on `dcf1373b6`; gateways, tools and servers match the pre-upgrade snapshot. Proof in [LOG.md](LOG.md), 2026-11-01 entry.

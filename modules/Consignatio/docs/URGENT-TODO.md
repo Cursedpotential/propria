@@ -75,7 +75,6 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 - [ ] **cloudflare-api/bindings/builds/observability:** per-user OAuth only — cannot federate with a static key; stay direct (or revisit if ContextForge supports OAuth passthrough).
   - _Unclear (2026-10-02 triage):_ Decision-type note (stay direct); no later change found, nothing to execute
 
-- [ ] **ContextForge v1.0.4 → v1.0.10 upgrade** still pending.
 
 ### From: 2026-09-15 — where file-truth lives (one place), receipts moved into the repo, handoff_write fix
 
@@ -566,4 +565,9 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 
 ### From: 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
 
-- [ ] **Upgrade to v1.1.0 (owner choice pending).** v1.1.0 won't start with the current settings: `platform_admin_password` is 10 characters against a default minimum of 12, and `default_user_password` is unset, so it falls back to `changeme`, which the known-weak check should reject next (read from source, not seen). Options: set `PASSWORD_MIN_LENGTH_USER=10` and a random `DEFAULT_USER_PASSWORD`, keeping the admin password; or set a new admin password of 12+ characters plus the same random default. Then reapply `555947d74`, take a fresh database dump, deploy and compare against the 2026-11-01 snapshot. Other startup blockers may still appear.
+- [ ] **Re-apply the tailnet patch on every ContextForge upgrade.** v1.1.0 blocks `100.64.0.0/10` in code with no setting. `patch_allow_tailnet.py` removes that check and stops the image build if the check has changed. Consider raising it upstream as a setting request.
+
+### From: 2026-11-01 — Superindex search (Claude Code · Opus 5.5)
+
+- [ ] **Find out why the message collections are empty.** `MsgEvents20260918` and `ProfferMsgEvents20261002` report 0 rows on 2026-11-01, and `/messages/search` returns nothing. Both returned hits on 2026-10-26 (see [LOG.md](LOG.md)), so they were emptied after that. Cause not checked; the 10-29 fresh start and the Weaviate retirement are the first places to look.
+- [ ] **Make catalog search fast (owner asked 2026-11-01; recommendation sent to the owner, not yet approved).** It lives on the cloud agent's branch `claude/charming-keller-5cs88s` (`container_tree.py`, `catalog_search`). Its `lower(key) LIKE '%text%'` scan reads every row, and the cloud agent reports about 60 seconds. Recommended: a trigram GIN index on `lower(key)` with the search run in Postgres, `match=exact|prefix|contains|regex`, and bucket, root, prefix, extension, size and date filters. Add a result cache only if measurements call for it.
