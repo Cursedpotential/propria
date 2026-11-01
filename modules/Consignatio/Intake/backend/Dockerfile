@@ -47,6 +47,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY --from=probata_server context_chunks /app/server/context_chunks
 # Reuse lossless native decoders without a second runtime or source-tree fork.
 COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
+COPY --from=probata_server analysis/ai_context_segments.py /app/server/analysis/ai_context_segments.py
 COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
 RUN touch /app/server/__init__.py \
     && uv pip install --python /app/.venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch \

@@ -263,6 +263,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if routes, err = mountDatasetRoutes(routes, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
+		return err
+	}
 	if routes, err = mountContextCollectionRegistry(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
 		return err
 	}

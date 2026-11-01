@@ -60,3 +60,7 @@ Read OWNER-CORRECTIONS-20261021.md before inherited chunking instructions. The r
 ## Current owner correction — 21 October 08:07 EDT
 
 Official provider JSON, Chrome/plugin HTML/Markdown/JSON and print/PDF representations can contribute to one complete AI conversation master. Same-format or ZIP integrity is not cross-format coverage. Preserve exact per-source contributions, unique native/visual content, repeated turns and uncertain matches; deduplicate verified overlap and attachment bytes without hiding permanent full-export copies inside the master. Read the cross-format correction in AI-EXPORT-CONSOLIDATION.md (package root) and dispatch/OWNER-CORRECTIONS-20261021.md. A45 and A51-A54 require the multi-format union, independent coverage, cold reopening and honest storage accounting. This is a requirement update, not a completed capability.
+
+## Current delivery correction - 24 October 2026
+
+Read OWNER-CORRECTIONS-20261024.md. Each independently usable tested increment is integrated, deployed and browser/readback verified immediately through the parent release owner; do not wait for all modules. Existing five rolling slots and one release writer per application remain. Preserve current B2/catalog, logical collections, source-type boundaries, broad Neo4j and exact selected Surreal. EARLY-GRAPH-RELEASE-20261024.md defines the first graph slice and next U16/U17 routing. The parent is assembling a bounded human package Results inspection release from deployed7eb; narrative U01/U04/U09 work continues separately.

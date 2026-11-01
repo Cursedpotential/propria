@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { DocumentContextEntry, type DocumentContextEntryHandle } from "@/components/sources/document-context-entry";
+import { DatasetSourceEntry } from "@/components/sources/dataset-source-entry";
 import { isTextDocument } from "@/lib/document-context";
 import { SourceMetadataPanel, type SourceSelection } from "@/components/sources/source-metadata-panel";
 import { CatalogUnitPanel } from "@/components/sources/catalog-unit-panel";
@@ -878,6 +879,7 @@ function SourcesScreenMode() {
         )}
       </div>
 
+      {selectedObject && !selectedFolder && !localSource && checkedRefs.size === 0 && !showContentSearch && <DatasetSourceEntry key={JSON.stringify([activeRootId, selectedObject.source_ref, selectedObject.etag, selectedObject.byte_length])} source={selectedObject} rootId={activeRootId} expectedVersion={inspectionQuery.data?.source_ref === selectedObject.source_ref ? inspectionQuery.data.provider_version_id : restored?.selectedRef === selectedRef ? restored.providerVersion : null} />}
       <DocumentContextEntry key={selectedDocument ? JSON.stringify([activeRootId, selectedDocument.source_ref, selectedDocument.etag, selectedDocument.byte_length, selectedDocumentVersion]) : "upload"} ref={documentEntry} mode={mode} matterId={matter?.id} courtCaseId={primaryCourtCase?.id} selection={selectedDocument ? { object: selectedDocument, rootId: activeRootId, providerVersion: selectedDocumentVersion } : undefined} />
 
       <details id="source-placement" className="border-b bg-card px-3 py-2">
