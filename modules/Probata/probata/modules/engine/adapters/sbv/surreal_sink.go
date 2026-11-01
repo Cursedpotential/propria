@@ -64,9 +64,6 @@ func (b *ContextBackend) Call(ctx context.Context, method, path string, body any
 		if err != nil {
 			return errors.New("SBV context request encoding failed")
 		}
-		if len(raw) > 5*1024*1024 {
-			return errors.New("SBV context request exceeds metadata bound")
-		}
 		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, b.URL+path, reader)

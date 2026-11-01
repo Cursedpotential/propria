@@ -3,6 +3,7 @@ package packageprocess
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -40,6 +41,12 @@ type pipeline struct {
 	registered map[string]RegisterSourceRequest
 	// enriched captures every catalog-enrichment request, in call order.
 	enriched []superindex.SynapseRequest
+	// receipts captures every package_process_receipt_activity request; receiptErr, when set, makes it fail.
+	receipts   []ReceiptRequest
+	receiptErr error
+	// sbvVerifyCount and duckdbVersion override the readback values to model a mismatch or a newer DuckDB.
+	sbvVerifyCount int
+	duckdbVersion  string
 }
 
 // containerMember is a member as the resolve Activity returns it for a package marked in a container: pins only,
@@ -109,7 +116,11 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		if p.sbvStatus != "" {
 			status = p.sbvStatus
 		}
-		return map[string]any{"status": status, "record_count": 40, "sha256": "s", "attachment_failures": 2, "rejected_records": 1}, nil
+		count := 40
+		if p.sbvVerifyCount != 0 {
+			count = p.sbvVerifyCount
+		}
+		return map[string]any{"status": status, "record_count": count, "sha256": "s", "attachment_failures": 2, "rejected_records": 1}, nil
 	}, activity.RegisterOptions{Name: SBVVerifyActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SynapseRequest) (map[string]any, error) {
 		p.record("enrich", in.OccurrenceID)
@@ -122,8 +133,21 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		return map[string]any{"unit_id": in.UnitID, "metadata_state": "enriched_from_retained_generation"}, nil
 	}, activity.RegisterOptions{Name: EnrichUnitMetadataActivityName})
 	receipt := func(in superindex.DuckDBContextRequest) superindex.DuckDBContextReceipt {
-		return superindex.DuckDBContextReceipt{Status: "verified", GenerationKey: in.GenerationID, RecordCount: 7, SHA256: "d", DuckDBVersion: "2.0.0"}
+		version := "2.0.0"
+		if p.duckdbVersion != "" {
+			version = p.duckdbVersion
+		}
+		return superindex.DuckDBContextReceipt{Status: "verified", GenerationKey: in.GenerationID, RecordCount: 7, SHA256: "d", DuckDBVersion: version}
 	}
+	env.RegisterActivityWithOptions(func(_ context.Context, in ReceiptRequest) (ReceiptResult, error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.receipts = append(p.receipts, in)
+		if p.receiptErr != nil {
+			return ReceiptResult{}, p.receiptErr
+		}
+		return ReceiptResult{WorkflowID: in.WorkflowID, Members: len(in.Members)}, nil
+	}, activity.RegisterOptions{Name: ReceiptActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.DuckDBContextRequest) (superindex.DuckDBContextReceipt, error) {
 		p.record("duckdb_extract:"+in.Format, in.OccurrenceID)
 		if err := fail("duckdb_extract", in.OccurrenceID); err != nil {
@@ -484,5 +508,152 @@ func TestGenerationIDIsDeterministicPerMemberAndParser(t *testing.T) {
 	}
 	if len(a) != 64 {
 		t.Fatalf("expected a hex SHA-256, got %q", a)
+	}
+}
+
+// TestFinalReceiptRunsOnceWithTheFullSummary proves one receipt, after every member finished, carrying every member's line.
+func TestFinalReceiptRunsOnceWithTheFullSummary(t *testing.T) {
+	p := mixedPipeline()
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.receipts) != 1 {
+		t.Fatalf("receipt Activity ran %d times, want exactly once", len(p.receipts))
+	}
+	r := p.receipts[0]
+	if r.PackageID != "pkg" || r.WorkflowID == "" || r.RunID == "" || r.State != out.State || len(r.Members) != 4 {
+		t.Fatalf("receipt summary: %+v", r)
+	}
+	byPath := map[string]ReceiptMember{}
+	for _, m := range r.Members {
+		byPath[m.Path] = m
+	}
+	sms := byPath["export/sms"]
+	if sms.B2Version != "b2-sms" || sms.OccurrenceID != "occ-sms" || sms.VersionID != "ver-sms" || sms.GenerationID == "" || sms.Route != RouteSBV ||
+		sms.RecordCount == nil || *sms.RecordCount != 40 || sms.NativeCount == nil || *sms.NativeCount != 41 || sms.VerifyResult != VerifyVerified {
+		t.Fatalf("sms receipt line: %+v", sms)
+	}
+	if byPath["export/report"].Step != StepNeedsParser || byPath["export/report"].Error == "" {
+		t.Fatalf("a needs_parser member must appear in the receipt with its reason: %+v", byPath["export/report"])
+	}
+	// The receipt is the last thing the workflow does: it follows every member's enrichment.
+	if p.calls[len(p.calls)-1] == "" {
+		t.Fatal("no calls recorded")
+	}
+}
+
+// TestReceiptFailureIsVisibleNotSilent proves a failed receipt write is reported on the package, never swallowed.
+func TestReceiptFailureIsVisibleNotSilent(t *testing.T) {
+	p := mixedPipeline()
+	p.receiptErr = temporal.NewNonRetryableApplicationError("package process receipt cannot be recorded: set PLATFORM_DATABASE_URL_FILE", "x", nil)
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Error, "receipt not recorded") || !strings.Contains(out.Error, "PLATFORM_DATABASE_URL_FILE") {
+		t.Fatalf("package error does not show the receipt failure: %q", out.Error)
+	}
+}
+
+// TestVerifyMismatchDoesNotFailTheMemberAndStillPublishes proves item H2/H1: a readback that differs is a visible
+// error string, the member ends verified-with-issue, and the generation is still published to the catalog.
+func TestVerifyMismatchDoesNotFailTheMemberAndStillPublishes(t *testing.T) {
+	p := mixedPipeline()
+	p.sbvVerifyCount = 38
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sms MemberProgress
+	for _, m := range out.Members {
+		if m.Path == "export/sms" {
+			sms = m
+		}
+	}
+	if sms.Step != StepVerified || sms.VerifyResult != VerifyMismatch || sms.Error != "verify mismatch: stored 38 vs extracted 40" {
+		t.Fatalf("mismatch member: %+v", sms)
+	}
+	if sms.RecordCount == nil || *sms.RecordCount != 38 {
+		t.Fatalf("records must stay readable with the stored count: %+v", sms)
+	}
+	published := false
+	for _, e := range p.enriched {
+		published = published || e.OccurrenceID == "occ-sms"
+	}
+	if !published {
+		t.Fatal("a mismatching generation was not published to the catalog")
+	}
+	if out.State != StateCompletedWithIssues {
+		t.Fatalf("state = %q", out.State)
+	}
+}
+
+// TestAnyDuckDBTwoVersionIsAccepted proves 2.0.1 and 2.3.0 pass while a 1.x server is a visible mismatch.
+func TestAnyDuckDBTwoVersionIsAccepted(t *testing.T) {
+	for _, tc := range []struct {
+		version, wantResult string
+	}{{"2.0.1", VerifyVerified}, {"2.3.0", VerifyVerified}, {"1.4.0", VerifyMismatch}} {
+		p := mixedPipeline()
+		p.duckdbVersion = tc.version
+		out, err, _ := run(t, p, request())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range out.Members {
+			if m.Path == "export/chat" && (m.Step != StepVerified || m.VerifyResult != tc.wantResult) {
+				t.Fatalf("duckdb %s: %+v", tc.version, m)
+			}
+		}
+	}
+}
+
+// TestGroupDigits covers the thousands separators of the verify message.
+func TestGroupDigits(t *testing.T) {
+	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 48209: "48,209", 1234567: "1,234,567"} {
+		if got := groupDigits(in); got != want {
+			t.Fatalf("groupDigits(%d) = %q, want %q", in, got, want)
+		}
+	}
+	if got := verifyMismatchMessage(48209, 48211); got != "verify mismatch: stored 48,209 vs extracted 48,211" {
+		t.Fatal(got)
+	}
+}
+
+// TestReceiptActivityWithoutADatabaseNamesTheSetting proves an unconfigured store fails clearly, never silently.
+func TestReceiptActivityWithoutADatabaseNamesTheSetting(t *testing.T) {
+	_, err := ReceiptActivities{}.RecordPackageProcessReceipt(t.Context(), ReceiptRequest{WorkflowID: "w", RunID: "r", PackageID: "p", State: StateCompleted})
+	if err == nil || !strings.Contains(err.Error(), "PLATFORM_DATABASE_URL_FILE") {
+		t.Fatalf("error = %v, want one naming PLATFORM_DATABASE_URL_FILE", err)
+	}
+}
+
+// memoryReceiptStore is an upsert-by-workflow-id store for the retry test.
+type memoryReceiptStore struct {
+	rows  map[string]ReceiptRequest
+	calls int
+}
+
+func (m *memoryReceiptStore) UpsertPackageProcessReceipt(_ context.Context, r ReceiptRequest) error {
+	m.calls++
+	m.rows[r.WorkflowID] = r
+	return nil
+}
+
+// TestReceiptRetryIsIdempotent proves a retried Activity rewrites the one row keyed by workflow id.
+func TestReceiptRetryIsIdempotent(t *testing.T) {
+	store := &memoryReceiptStore{rows: map[string]ReceiptRequest{}}
+	acts := ReceiptActivities{Store: store}
+	in := ReceiptRequest{WorkflowID: "w1", RunID: "r1", PackageID: "pkg", State: StateCompleted, Members: []ReceiptMember{{Path: "a", Step: StepVerified}}}
+	for i := 0; i < 3; i++ {
+		if _, err := acts.RecordPackageProcessReceipt(t.Context(), in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if store.calls != 3 || len(store.rows) != 1 {
+		t.Fatalf("calls=%d rows=%d, want 3 calls and one row", store.calls, len(store.rows))
+	}
+	if _, err := acts.RecordPackageProcessReceipt(t.Context(), ReceiptRequest{WorkflowID: "w1", RunID: "r1", PackageID: "pkg", State: StateRunning}); err == nil {
+		t.Fatal("an unfinished state was recorded")
 	}
 }

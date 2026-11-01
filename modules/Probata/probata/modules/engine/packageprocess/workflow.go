@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -38,6 +39,22 @@ func retry(attempts int32, initial, maximum time.Duration) *temporal.RetryPolicy
 	return &temporal.RetryPolicy{InitialInterval: initial, MaximumInterval: maximum, MaximumAttempts: attempts}
 }
 
+// recordReceipt writes the run's single PostgreSQL receipt from the final progress.
+// Inputs: the workflow context and final progress. Outputs: none. Effects: one Go Activity (package_process_receipt_activity).
+// A failure is never silent: it is appended to Progress.Error so the card and the query show it.
+func recordReceipt(ctx workflow.Context, progress *Progress) {
+	info := workflow.GetInfo(ctx)
+	options := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(5, time.Second, time.Minute)})
+	request := receiptFrom(info.WorkflowExecution.ID, info.WorkflowExecution.RunID, progress.snapshot())
+	if err := workflow.ExecuteActivity(options, ReceiptActivityName, request).Get(ctx, nil); err != nil {
+		message := "receipt not recorded: " + failureMessage(err)
+		if progress.Error != "" {
+			message = progress.Error + "; " + message
+		}
+		progress.Error = message
+	}
+}
+
 // PackageProcessWorkflow processes every member of one package and reports per-member progress.
 // Inputs: a LIVE ProcessRequest naming the actor, matter, request key and package (unit) ID; no format, parser or
 // member list is accepted. Outputs: the final Progress, also served live by the `progress` query. Effects: one
@@ -64,10 +81,12 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 	var resolved ResolveResult
 	if err := workflow.ExecuteActivity(resolveCtx, ResolveMembersActivityName, ResolveRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID}).Get(ctx, &resolved); err != nil {
 		progress.State, progress.Error = StateFailed, failureMessage(err)
+		recordReceipt(ctx, progress)
 		return progress.snapshot(), err
 	}
 	if len(resolved.Members) == 0 {
 		progress.State, progress.Error = StateFailed, "the package has no received members to process"
+		recordReceipt(ctx, progress)
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError(progress.Error, "PackageProcessEmpty", nil)
 	}
 	for _, m := range resolved.Members {
@@ -103,6 +122,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 		}
 		if final {
 			m.RecordCount, m.Error = u.RecordCount, u.Error
+			m.VerifyResult, m.VerifyMessage = u.VerifyResult, u.VerifyMessage
 		}
 	}
 	signals := workflow.GetSignalChannel(ctx, MemberStepSignal)
@@ -138,6 +158,8 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 	}
 	group.Wait(ctx)
 	progress.State = packageState(progress.Members)
+	// The final Activity: one receipt for the whole run, written after every member has finished.
+	recordReceipt(ctx, progress)
 	return progress.snapshot(), nil
 }
 
@@ -268,13 +290,18 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		if err := workflow.ExecuteActivity(pythonLong, SBVVerifyActivityName, selection).Get(ctx, &verified); err != nil {
 			return fail(err)
 		}
-		if (verified.Status != "verified" && verified.Status != "partial") || verified.RecordCount != extracted.RecordCount || verified.SHA256 != extracted.SHA256 {
-			return fail(errors.New("independent SBV readback differs from the extraction receipt"))
-		}
 		count := int(verified.RecordCount)
 		update.RecordCount = &count
-		if verified.Status == "partial" {
-			update.Error = fmt.Sprintf("partial decode: %d attachment failure(s), %d rejected record(s) remain visible", verified.AttachmentFailures, verified.RejectedRecords)
+		// A readback that differs from the extraction is recorded, never fatal: the records stay readable and
+		// the generation is still published. Only count and SHA are compared.
+		if message := sbvVerifyMismatch(extracted, verified); message != "" {
+			update.VerifyResult, update.VerifyMessage, update.Error = VerifyMismatch, message, message
+		} else if verified.Status == "partial" {
+			update.VerifyResult = VerifyPartial
+			update.VerifyMessage = fmt.Sprintf("partial decode: %d attachment failure(s), %d rejected record(s) remain visible", verified.AttachmentFailures, verified.RejectedRecords)
+			update.Error = update.VerifyMessage
+		} else {
+			update.VerifyResult = VerifyVerified
 		}
 		if err := publish(); err != nil {
 			update.RecordCount = nil
@@ -294,11 +321,13 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		if err := workflow.ExecuteActivity(pythonLong, DuckDBVerifyActivity, request).Get(ctx, &verified); err != nil {
 			return fail(err)
 		}
-		if published != verified || verified.Status != "verified" || verified.DuckDBVersion != "2.0.0" {
-			return fail(errors.New("dedicated extraction and Surreal readback differ"))
-		}
 		count := verified.RecordCount
 		update.RecordCount = &count
+		if message := duckdbVerifyMismatch(published, verified); message != "" {
+			update.VerifyResult, update.VerifyMessage, update.Error = VerifyMismatch, message, message
+		} else {
+			update.VerifyResult = VerifyVerified
+		}
 		if err := publish(); err != nil {
 			update.RecordCount = nil
 			return fail(err)
@@ -313,4 +342,66 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		report(StepNeedsParser)
 	}
 	return update, nil
+}
+
+// groupDigits formats a count with thousands separators for a readable verify message.
+// Inputs: a count. Outputs: for example 48,209. Effects: none.
+func groupDigits(n int64) string {
+	text := strconv.FormatInt(n, 10)
+	negative := strings.HasPrefix(text, "-")
+	text = strings.TrimPrefix(text, "-")
+	var out []byte
+	for i := range text {
+		if i > 0 && (len(text)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, text[i])
+	}
+	if negative {
+		return "-" + string(out)
+	}
+	return string(out)
+}
+
+// verifyMismatchMessage words a count difference the way the card shows it.
+// Inputs: the stored (readback) and extracted counts. Outputs: "verify mismatch: stored 48,209 vs extracted 48,211". Effects: none.
+func verifyMismatchMessage(stored, extracted int64) string {
+	return fmt.Sprintf("verify mismatch: stored %s vs extracted %s", groupDigits(stored), groupDigits(extracted))
+}
+
+// sbvVerifyMismatch compares the SBV readback with the extraction by count and SHA only.
+// Inputs: both receipts. Outputs: an empty string when they agree, otherwise the visible message. Effects: none.
+func sbvVerifyMismatch(extracted superindex.SBVContextReceipt, verified sbvVerifyReceipt) string {
+	switch {
+	case verified.Status != "verified" && verified.Status != "partial":
+		return fmt.Sprintf("verify mismatch: readback status %q", verified.Status)
+	case verified.RecordCount != extracted.RecordCount:
+		return verifyMismatchMessage(verified.RecordCount, extracted.RecordCount)
+	case verified.SHA256 != extracted.SHA256:
+		return "verify mismatch: stored and extracted SHA-256 differ (counts agree)"
+	}
+	return ""
+}
+
+// duckdbMajorTwo reports whether a DuckDB version string is any 2.x release.
+// Inputs: a version such as 2.0.1. Outputs: true for major version 2. Effects: none.
+func duckdbMajorTwo(version string) bool {
+	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
+	return version == "2" || strings.HasPrefix(version, "2.")
+}
+
+// duckdbVerifyMismatch compares the DuckDB readback with the extraction by count and SHA only.
+// Inputs: the extract and verify receipts. Outputs: an empty string when they agree, otherwise the visible message. Effects: none.
+func duckdbVerifyMismatch(published, verified superindex.DuckDBContextReceipt) string {
+	switch {
+	case verified.Status != "verified":
+		return fmt.Sprintf("verify mismatch: readback status %q", verified.Status)
+	case !duckdbMajorTwo(verified.DuckDBVersion):
+		return fmt.Sprintf("verify mismatch: DuckDB version %q is not 2.x", verified.DuckDBVersion)
+	case verified.RecordCount != published.RecordCount:
+		return verifyMismatchMessage(int64(verified.RecordCount), int64(published.RecordCount))
+	case verified.SHA256 != published.SHA256:
+		return "verify mismatch: stored and extracted SHA-256 differ (counts agree)"
+	}
+	return ""
 }

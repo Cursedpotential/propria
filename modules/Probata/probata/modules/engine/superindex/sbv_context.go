@@ -219,9 +219,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 				return errors.New("SBV wire batch encoding failed")
 			}
 		}
-		if len(body) > sbvBatchBytes {
-			return errors.New("SBV single native record exceeds publication bound; source remains retained")
-		}
+		// A single record larger than sbvBatchBytes is published alone as its own batch: there is no per-record size cap.
 		batch.WireRecords = candidate.WireRecords
 		digest.Write(wire)
 		digest.Write([]byte{'\n'})
@@ -234,9 +232,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err := importer.ParseWithArtifacts(ctx, buffered, in.VersionID, sink, emit); err != nil {
 		return empty, errors.New("SBV source parsing or artifact publication failed")
 	}
-	if count == 0 {
-		return empty, errors.New("SBV parser emitted no records")
-	}
+	// An empty backup is a complete extraction of 0 records, not an error.
 	if err := flush(); err != nil {
 		return empty, err
 	}

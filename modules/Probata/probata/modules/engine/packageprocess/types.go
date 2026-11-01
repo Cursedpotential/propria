@@ -165,8 +165,12 @@ type MemberProgress struct {
 	RecordCount    *int   `json:"record_count,omitempty"`
 	GenerationID   string `json:"generation_id,omitempty"`
 	// NativeCount is the record count the format declares about itself (SMS XML root count), omitted when it declares none.
-	NativeCount *int   `json:"native_count,omitempty"`
-	Error       string `json:"error,omitempty"`
+	NativeCount *int `json:"native_count,omitempty"`
+	// VerifyResult is "verified", "partial" or "mismatch" once the independent readback has run; VerifyMessage
+	// explains a mismatch or partial result. A mismatch never fails the member: the generation is still published.
+	VerifyResult  string `json:"verify_result,omitempty"`
+	VerifyMessage string `json:"verify_message,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -223,8 +227,17 @@ type MemberUpdate struct {
 	RecordCount    *int   `json:"record_count,omitempty"`
 	GenerationID   string `json:"generation_id,omitempty"`
 	NativeCount    *int   `json:"native_count,omitempty"`
+	VerifyResult   string `json:"verify_result,omitempty"`
+	VerifyMessage  string `json:"verify_message,omitempty"`
 	Error          string `json:"error,omitempty"`
 }
+
+// Verify results of the independent readback.
+const (
+	VerifyVerified = "verified"
+	VerifyPartial  = "partial"
+	VerifyMismatch = "mismatch"
+)
 
 // GenerationID derives the deterministic generation ID for one member and one parser.
 // Inputs: package, occurrence, version and a parser identity such as "duckdb:plain_text_document". Outputs: a hex

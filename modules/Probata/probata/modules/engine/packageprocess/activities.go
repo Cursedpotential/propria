@@ -38,16 +38,19 @@ type Registrar interface {
 	RegisterActivityWithOptions(interface{}, activity.RegisterOptions)
 }
 
-// Register installs PackageProcessWorkflow, MemberExtractWorkflow and detect_member_format_activity on a worker.
-// Inputs: the registrar and the (possibly nil) Activities. Outputs: three registrations. Effects: registry
-// mutation only. A nil Activities registers a fail-closed detector, so a member never waits unclaimed.
-func Register(r Registrar, a *Activities) {
+// Register installs PackageProcessWorkflow, MemberExtractWorkflow, detect_member_format_activity and
+// package_process_receipt_activity on a worker.
+// Inputs: the registrar, the (possibly nil) Activities and the receipt Activity group. Outputs: four registrations.
+// Effects: registry mutation only. A nil Activities registers a fail-closed detector, so a member never waits
+// unclaimed; a receipt group without a store fails with an error naming PLATFORM_DATABASE_URL_FILE.
+func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	if a == nil {
 		a = &Activities{}
 	}
 	r.RegisterWorkflowWithOptions(PackageProcessWorkflow, workflow.RegisterOptions{Name: PackageProcessWorkflowName})
 	r.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflow.RegisterOptions{Name: MemberExtractWorkflowName})
 	r.RegisterActivityWithOptions(a.DetectMemberFormat, activity.RegisterOptions{Name: DetectActivityName})
+	r.RegisterActivityWithOptions(receipts.RecordPackageProcessReceipt, activity.RegisterOptions{Name: ReceiptActivityName})
 }
 
 // registeredSource is the part of the Intake backend's /context/source answer detection needs.

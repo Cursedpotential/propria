@@ -34,6 +34,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/packageprocess/pgreceipt"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
@@ -70,6 +71,9 @@ type Registrations struct {
 	// pinned ranged B2 read. Inputs: the Intake context backend and the B2 opener. Outputs: detect_member_format_activity.
 	// Effects: registration only; nil registers a fail-closed detector. Choose with SBVContext (STEP 2).
 	PackageProcess *packageprocess.Activities
+	// PackageReceipts writes the one PostgreSQL receipt of a finished package run (package_process_receipt_activity).
+	// Inputs: the platform database store. Effects: one idempotent upsert per run; unwired it fails naming PLATFORM_DATABASE_URL_FILE.
+	PackageReceipts packageprocess.ReceiptActivities
 	// SBVContext streams SMS Backup XML through the SBV parser into hosted Surreal context.
 	// Inputs: the Intake context backend, scratch root and B2 opener. Outputs: sbv_extract_context_activity.
 	// Effects: registration only; nil registers a fail-closed handler that names the missing configuration.
@@ -282,7 +286,7 @@ func RegisterAll(registrar interface {
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
-	packageprocess.Register(registrar, registrations.PackageProcess)
+	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
 	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
@@ -905,6 +909,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
+	packageReceiptStore, err := pgreceipt.NewStore(pool)
+	if err != nil {
+		return Registrations{}, err
+	}
 	packageProcess, sbvContext, err := buildPackageProcess(stores, cfg)
 	if err != nil {
 		skipLane("package processing (INTAKE_CONTEXT_BACKEND_URL)", err)
@@ -917,6 +925,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		SourcePreview:          sourcePreview,
 		HumanContext:           humanContext,
 		PackageProcess:         packageProcess,
+		PackageReceipts:        packageprocess.ReceiptActivities{Store: packageReceiptStore},
 		SBVContext:             sbvContext,
 		ContextPackage:         activities.AIContextPackageActivities{Placement: aiWorkproductPlacement, Metadata: contextSourceStore, Catalog: nativeContextCatalog(os.Getenv("AI_CONTEXT_CATALOG_DATABASE_URL_FILE"))},
 		ContextSource:          activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
