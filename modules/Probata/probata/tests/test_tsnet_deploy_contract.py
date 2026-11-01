@@ -76,9 +76,7 @@ def test_every_tsnet_service_declares_a_canonical_hostname_and_service_name() ->
         assert env["TSNET_SERVICE"].endswith(f":-svc:{canonical}}}"), (
             f"{manifest}: TSNET_SERVICE must default to svc:{canonical}"
         )
-        assert "tag:docker" in env["TSNET_TAGS"], (
-            f"{manifest}: a Tailscale Service needs a tag-based identity (D-134)"
-        )
+        assert "tag:docker" in env["TSNET_TAGS"], f"{manifest}: a Tailscale Service needs a tag-based identity (D-134)"
 
 
 def test_auth_keys_are_read_only_file_mounts_and_never_environment_values() -> None:
@@ -86,9 +84,9 @@ def test_auth_keys_are_read_only_file_mounts_and_never_environment_values() -> N
         service = _service(manifest)
         env = service["environment"]
         assert env["TSNET_AUTHKEY_FILE"] == TSNET_AUTHKEY_CONTAINER
-        assert not any(
-            key.startswith("TSNET_AUTHKEY") and key != "TSNET_AUTHKEY_FILE" for key in env
-        ), f"{manifest}: the auth key value must never be an environment variable"
+        assert not any(key.startswith("TSNET_AUTHKEY") and key != "TSNET_AUTHKEY_FILE" for key in env), (
+            f"{manifest}: the auth key value must never be an environment variable"
+        )
         mounts = [m for m in service["volumes"] if isinstance(m, str)]
         authkey = [m for m in mounts if m.endswith(f"{TSNET_AUTHKEY_CONTAINER}:ro")]
         assert len(authkey) == 1, f"{manifest}: exactly one read-only auth key mount"
@@ -165,11 +163,8 @@ def test_no_deploy_manifest_publishes_a_wildcard_address() -> None:
 def test_the_tsnet_front_image_declares_no_exposed_port() -> None:
     dockerfile = (DEPLOY / "docker/tsnet-front/Dockerfile").read_text(encoding="utf-8")
     assert "./cmd/tsnet-front" in dockerfile
-    instructions = [
-        line.strip() for line in dockerfile.splitlines() if not line.lstrip().startswith("#")
-    ]
+    instructions = [line.strip() for line in dockerfile.splitlines() if not line.lstrip().startswith("#")]
     assert not any(line.upper().startswith("EXPOSE") for line in instructions), (
-        "the front's only listener is its tsnet one; an EXPOSE advertises a socket it "
-        "does not have"
+        "the front's only listener is its tsnet one; an EXPOSE advertises a socket it does not have"
     )
     assert f"TSNET_STATE_DIR={TSNET_STATE_CONTAINER}" in dockerfile

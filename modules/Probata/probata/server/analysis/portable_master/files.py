@@ -4,6 +4,7 @@ Inputs: complete draft and explicitly configured isolated storage root. Outputs:
 generation references or reader data. Effects: derivative file writes/reads only.
 Use for controlled integration proof; production G19/B2 transport remains U01-owned.
 """
+
 from __future__ import annotations
 
 import copy
@@ -62,8 +63,9 @@ def publish(draft: MasterDraft, storage_root: Path) -> dict:
             fingerprint = digest(raw)
             path = "records/" + fingerprint["value"] + ".jsonl"
             objects[path] = raw
-            manifest["record_sets"].append({"kind": kind, "path": path, "digest": fingerprint,
-                                            "record_count": 1, "format": "jsonl"})
+            manifest["record_sets"].append(
+                {"kind": kind, "path": path, "digest": fingerprint, "record_count": 1, "format": "jsonl"}
+            )
     for asset in manifest["assets"]:
         if asset["status"] == "stored":
             raw = draft.assets[asset["id"]]
@@ -77,12 +79,19 @@ def publish(draft: MasterDraft, storage_root: Path) -> dict:
     manifest_raw = encoded(manifest)
     for name in objects:
         relative = PurePosixPath(name)
-        if (relative.is_absolute() or name != relative.as_posix() or ".." in relative.parts
-                or re.search(r'[\\:\x00-\x1f]', name)
-                or any(p.endswith((".", " ")) for p in relative.parts)):
+        if (
+            relative.is_absolute()
+            or name != relative.as_posix()
+            or ".." in relative.parts
+            or re.search(r"[\\:\x00-\x1f]", name)
+            or any(p.endswith((".", " ")) for p in relative.parts)
+        ):
             raise MasterInvalid("unsafe generated member path")
-    if (len(objects) + 1 > MAX_FILES or any(len(raw) > MAX_FILE_BYTES for raw in [manifest_raw, *objects.values()])
-            or sum(map(len, objects.values())) + len(manifest_raw) > MAX_CLOSURE_BYTES):
+    if (
+        len(objects) + 1 > MAX_FILES
+        or any(len(raw) > MAX_FILE_BYTES for raw in [manifest_raw, *objects.values()])
+        or sum(map(len, objects.values())) + len(manifest_raw) > MAX_CLOSURE_BYTES
+    ):
         raise MasterInvalid("generation exceeds bounded local publication budget")
     created = reused = 0
     for name, raw in objects.items():
@@ -103,9 +112,15 @@ def publish(draft: MasterDraft, storage_root: Path) -> dict:
             raise MasterInvalid("published closure member differs")
     # The manifest is the commit marker. Partial writes before it are never a generation.
     _retain(package / "manifest.json", manifest_raw)
-    return {"master_id": manifest["master_id"], "generation": manifest["generation"],
-            "package_path": str(package), "manifest_digest": digest(manifest_raw),
-            "objects_created": created, "objects_reused": reused, "production_storage": False}
+    return {
+        "master_id": manifest["master_id"],
+        "generation": manifest["generation"],
+        "package_path": str(package),
+        "manifest_digest": digest(manifest_raw),
+        "objects_created": created,
+        "objects_reused": reused,
+        "production_storage": False,
+    }
 
 
 def load_context(package: Path) -> dict:
@@ -125,8 +140,13 @@ def load_context(package: Path) -> dict:
         try:
             raw = closure.read(descriptor["path"], descriptor.get("digest"))
             rows = [_json(line) for line in raw.splitlines() if line.strip()]
-            definition = {"units": "unit", "inventory": "inventory_item", "coverage": "coverage",
-                          "annotations": "annotation", "relations": "relation"}[descriptor["kind"]]
+            definition = {
+                "units": "unit",
+                "inventory": "inventory_item",
+                "coverage": "coverage",
+                "annotations": "annotation",
+                "relations": "relation",
+            }[descriptor["kind"]]
             if len(rows) != descriptor["record_count"] or any(structural(row, definition) for row in rows):
                 raise MasterInvalid("invalid record shard")
             result.setdefault(descriptor["kind"], []).extend(rows)

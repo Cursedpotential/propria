@@ -3,6 +3,7 @@
 Inputs/outputs: source pins, operation identity and exact unit IDs. Effects: none.
 Choose for Activity registration without loading file readers or extractor code.
 """
+
 from dataclasses import dataclass, field
 
 
@@ -14,6 +15,7 @@ class RetainedSourceRef:
     none. Choose instead of normalized generation IDs for retained AI sources.
     This is an optional post-storage extraction pin, never an intake/search gate.
     """
+
     closure: str = ""
     master_id: str = ""
     generation: int = 0
@@ -28,6 +30,7 @@ class RetainedPageRequest:
     Inputs/outputs: stable request ID, source pin, selector and bounded unit IDs.
     Effects: none. Choose for direct, Temporal and n8n reference-only boundaries.
     """
+
     request_id: str = ""
     source: RetainedSourceRef = field(default_factory=RetainedSourceRef)
     extractor: str = "semantica"

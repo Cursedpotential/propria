@@ -10,22 +10,22 @@ export interface PlacementMemberResult { member_id: string; location: PlacementL
 export interface PlacementUnit {
   unit_id: string; unit_slug: string; identity_ref: string; identity_verified?: boolean;
   identity_provenance: AcquisitionProvenance;
-  content_version: string; member_revision: number; revision: number;
+  content_version: string; member_revision: string; revision: string;
   boundary: "independent" | "atomic-package"; category: SourceCategory; package_format?: string;
   decision_ref: string; members: PlacementMember[]; final_home?: PlacementLocation; final_members?: PlacementMemberResult[];
 }
 export interface PlacementPlan {
   operation_id: string; fingerprint: string; unit: PlacementUnit; home: PlacementLocation;
-  request: { unit_id: string; content_version: string; member_revision: number; expected_revision: number; operation_id: string };
+  request: { unit_id: string; content_version: string; member_revision: string; expected_revision: string; operation_id: string };
   members: { member: PlacementMember; destination: PlacementLocation; retain: boolean }[];
 }
 export interface PlacementOperation {
-  plan: PlacementPlan; revision: number; state: string; attempts: number; members: PlacementMemberResult[];
+  plan: PlacementPlan; revision: string; state: string; attempts: number; members: PlacementMemberResult[];
   blocker?: { code: string; message: string; action: string; unit_id?: string; member_id?: string; operation_id?: string };
   receipt_id?: string;
 }
-export interface PlacementReceipt { receipt_id: string; operation_id: string; fingerprint: string; unit_id: string; content_version: string; member_revision: number; home: PlacementLocation; members: PlacementMemberResult[] }
-export interface PlacementProof { unit_id: string; content_version: string; member_revision: number; receipt_id: string; member_ids: string[] }
+export interface PlacementReceipt { receipt_id: string; operation_id: string; fingerprint: string; unit_id: string; content_version: string; member_revision: string; home: PlacementLocation; members: PlacementMemberResult[] }
+export interface PlacementProof { unit_id: string; content_version: string; member_revision: string; receipt_id: string; member_ids: string[] }
 export interface PlacementAdmission { receipt: PlacementReceipt; members: PlacementMemberResult[] }
 
 /** Call one case-independent placement action through the authenticated same-origin BFF.

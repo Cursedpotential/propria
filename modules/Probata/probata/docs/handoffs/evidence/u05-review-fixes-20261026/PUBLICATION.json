@@ -1,0 +1,15 @@
+{
+  "id": "document:d15s3aifis0fu8qrlh2f",
+  "source_commit": "0e4e4be5127a6098f4dae0cecea93c64afcbe9c3",
+  "source_sha256": "340e9b90bee1826431f407acd70eb00ebf27b8aa9bac0bc58b1fa7f47da85624",
+  "exact_body_equality": false,
+  "indexing_triggered": false,
+  "memory_publication": "not performed",
+  "source_chars": 9499,
+  "readback_chars": 9498,
+  "first_difference": 9498,
+  "terminal_whitespace_normalized_equality": true,
+  "readback_sha256": "9689f1f792154793ec77ed6ad383f67b8cbdaaef5cf80fefad8ee841751514ae",
+  "readback_bytes": 9502,
+  "qualification": "Docstore removed exactly one terminal LF; raw equality false, terminal-whitespace-normalized equality true."
+}

@@ -45,6 +45,7 @@ test("legacy bookmarks retain exact opaque IDs, policy, search and fragment", ()
   assert.equal(canonicalWorkflowHref("/conversations", "?source=s&thread=t&around=m"), "/read?source=s&thread=t&around=m");
   assert.equal(canonicalWorkflowHref("/intake", "?preview_handle=h"), "/activity?preview_handle=h");
   assert.equal(canonicalWorkflowHref("/", "?root=b2&prefix=folder%2F"), "/sources?root=b2&prefix=folder%2F");
+  assert.equal(canonicalWorkflowHref("/"), "/workspace");
   assert.equal(canonicalWorkflowHref("/m/review", "?resource=h"), "/m/review?resource=h");
   assert.equal(attemptReadHref("a/b+c", "LIVE"), "/read?resource=a%2Fb%2Bc&mode=LIVE");
 });

@@ -4,7 +4,7 @@ Byline: Claude Code · Opus 5.5 · 2026-09-24. Owner 04:43: Jev picks from a lis
 option; 04:44 "sure" to setting up the per-bout run. Nothing is sent to Jev without --send.
 Answer key = Opus bout-tone-v1 labels (owner spot-check 2026-09-24: 5 of 5 right overall). Scoring is a separate step.
 
-Runs in the ovh-files devbox, key passed with `docker exec --env-file /data/probata/secrets/jev-eval/openrouter.env`:
+Runs in the ovh-files devbox, LiteLLM key read from LITELLM_API_KEY or the protected LiteLLM key file:
     .venv/bin/python code/bouts_jev.py bouts/c2024_bouts_v2.jsonl --dry-run
     .venv/bin/python code/bouts_jev.py bouts/c2024_bouts_v2.jsonl --send [--only N] [--max-cost 1.00]
 Standard library only (plus the tone wording shared with bouts_tone_opus.py).
@@ -23,8 +23,9 @@ import urllib.error
 import urllib.request
 
 from bouts_tone_opus import TONES  # same tone wording Opus labelled with
+from litellm_decisions import gateway_key, gateway_model, gateway_url
 
-ENDPOINT = "https://openrouter.ai/api/v1/systemone"
+ENDPOINT = gateway_url("systemone")
 MODEL = "typesafe/jev-1.13"
 VERSION = "bout-q-v1"
 WORK = pathlib.Path(os.environ.get("JEV_WORK", "/home/kasm-user/persist/jev-eval"))
@@ -104,7 +105,7 @@ def send(win: dict, bout: dict, key: str, outdir: pathlib.Path, max_cost: float)
     with spent_lock:
         if spent["cost"] >= max_cost:
             return "cap"
-    req_body = body(win)
+    req_body = {**body(win), "model": gateway_model(MODEL)}
     for attempt in range(1, RETRIES + 1):
         req = urllib.request.Request(ENDPOINT, data=json.dumps(req_body, ensure_ascii=False).encode(), method="POST",
                                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
@@ -118,7 +119,8 @@ def send(win: dict, bout: dict, key: str, outdir: pathlib.Path, max_cost: float)
             status, raw = 0, repr(e)
         record = {"window_id": win["window_id"], "bout_id": bout["bout_id"], "day": bout["day"],
                   "from_i": win["from_i"], "to_i": win["to_i"], "n_messages": len(win["messages"]),
-                  "question_set_version": VERSION, "questions_sha256": QUESTIONS_SHA256, "provider": "openrouter",
+                  "question_set_version": VERSION, "questions_sha256": QUESTIONS_SHA256, "provider": "litellm/openrouter",
+                  "upstream_provider": "openrouter", "gateway_model": gateway_model(MODEL),
                   "model": MODEL, "attempt": attempt, "http_status": status,
                   "request_ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   "latency_ms": round((time.monotonic() - t0) * 1000), "response_raw": raw}
@@ -150,9 +152,7 @@ def main() -> None:
     if "--send" not in sys.argv:
         print("dry run: nothing sent", flush=True)
         return
-    key = os.environ.get("OPENROUTER_API_KEY", "").strip().strip("\"'")
-    if not key:
-        raise SystemExit("OPENROUTER_API_KEY not in environment (pass --env-file)")
+    key = gateway_key()
     outdir = WORK / "raw" / "jev_bouts"
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "_questions.json").write_text(json.dumps({"version": VERSION, "about": ABOUT, "questions": QUESTIONS,

@@ -66,8 +66,13 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	// +1: operator-started source-pinned atomic tool action.
 	// +1: bounded raw-source read preview, independent of the ingestion graph.
 	// +1: the already registered document-context resume workflow; native extraction remains disabled here.
-	if recorder.workflowCount != 20 {
-		t.Fatalf("workflow registration count = %d, want 20", recorder.workflowCount)
+	// +1: actor-private unit workspace preparation (superindex.WorkspaceWorkflowName).
+	// +1: Synapse context projection (SynapseContextWorkflow).
+	// +1: dedicated DuckDB extraction (DuckDBContextWorkflow).
+	// +1: whole-unit registration (superindex.IntakeUnitWorkflowName).
+	// +1: first-run unit processing (superindex.ProcessUnitWorkflowName).
+	if recorder.workflowCount != 25 {
+		t.Fatalf("workflow registration count = %d, want 25", recorder.workflowCount)
 	}
 	wantNamed := []string{
 		sourcepreview.WorkflowName,
@@ -75,7 +80,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.DocumentContextResumeWorkflowName,
 		proffer.AIContentResumeWorkflowName,
 		proffer.BatchWorkflowName, atomictool.WorkflowName, proffer.CallLogBackfillWorkflowName, proffer.SourceIntegrityWorkflowName, proffer.ConversationChunksBackfillWorkflowName,
-		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
+		proffer.ConversationChunksRemovalWorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.WorkspaceWorkflowName, "SynapseContextWorkflow", "DuckDBContextWorkflow", superindex.IntakeUnitWorkflowName, superindex.ProcessUnitWorkflowName, repairplan.WorkflowName, contacts.WorkflowName, activities.ToolkitPackageInventoryWorkflowName, activities.ToolkitSelectedTextWorkflowName, activities.ToolkitLedgerComparisonWorkflowName,
 		activities.ToolkitPackagePreservationWorkflowName,
 		activities.ToolkitPackageConditionalWriteProbeWorkflowName,
 	}

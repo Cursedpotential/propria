@@ -23,11 +23,18 @@ from server.tools.extractors.entity_events import pages, semantica_extractor
 AT = datetime(2025, 6, 1, 14, 46, tzinfo=timezone.utc)
 
 
-def message(ordinal: int, body: str, record_id: str | None = None, sender: str = "self", recipients: tuple[str, ...] = ("+18105550101",)):
+def message(
+    ordinal: int,
+    body: str,
+    record_id: str | None = None,
+    sender: str = "self",
+    recipients: tuple[str, ...] = ("+18105550101",),
+):
     return pages.Message(record_id or f"00000000-0000-4000-8000-{ordinal:012d}", ordinal, AT, body, sender, recipients)
 
 
 # --------------------------------------------------------------------------- the shared page
+
 
 def test_page_merges_a_name_across_messages_and_reports_where_the_window_ended():
     builder = pages.PageBuilder("semantica", "1")
@@ -44,7 +51,18 @@ def test_page_merges_a_name_across_messages_and_reports_where_the_window_ended()
     court, odd = page["events"]
     assert court["date"] == "2025-07-02" and court["type"] == "court"
     assert odd["date"] is None and odd["type"] == "other" and odd["when"] == "next Tuesday"
-    assert set(page) >= {"extractor", "extractor_version", "after_ordinal", "last_ordinal", "messages", "done", "people", "places", "organizations", "events"}
+    assert set(page) >= {
+        "extractor",
+        "extractor_version",
+        "after_ordinal",
+        "last_ordinal",
+        "messages",
+        "done",
+        "people",
+        "places",
+        "organizations",
+        "events",
+    }
 
 
 def test_a_full_window_is_not_done():
@@ -57,8 +75,19 @@ def test_read_window_reads_the_same_keyset_page_the_engine_does():
 
     class Result:
         def mappings(self):
-            return [{"id": "r1", "ordinal": 3, "occurred_at": AT, "body": "hi",
-                     "participants": [{"role": "sender", "identifier": "self"}, {"role": "recipient", "identifier": "+1810"}, {"role": "unknown", "identifier": "self"}]}]
+            return [
+                {
+                    "id": "r1",
+                    "ordinal": 3,
+                    "occurred_at": AT,
+                    "body": "hi",
+                    "participants": [
+                        {"role": "sender", "identifier": "self"},
+                        {"role": "recipient", "identifier": "+1810"},
+                        {"role": "unknown", "identifier": "self"},
+                    ],
+                }
+            ]
 
     class Conn:
         def execute(self, statement, params):
@@ -67,11 +96,16 @@ def test_read_window_reads_the_same_keyset_page_the_engine_does():
 
     window = pages.read_window(Conn(), "g1", 2, 50)
     assert seen["params"] == {"g": "g1", "after": 2, "limit": 50}
-    assert "record_ordinal > :after" in seen["sql"] and "ORDER BY record_ordinal" in seen["sql"] and "record_type = 'message'" in seen["sql"]
+    assert (
+        "record_ordinal > :after" in seen["sql"]
+        and "ORDER BY record_ordinal" in seen["sql"]
+        and "record_type = 'message'" in seen["sql"]
+    )
     assert window[0].sender == "self" and window[0].recipients == ("+1810",)
 
 
 # --------------------------------------------------------------------------- semantica
+
 
 def test_semantica_finds_names_and_ties_each_to_its_message():
     window = [
@@ -96,6 +130,7 @@ def test_semantica_finds_names_and_ties_each_to_its_message():
 
 # --------------------------------------------------------------------------- langextract
 
+
 def test_reply_problem_names_every_failure_the_default_extractor_retries():
     assert lx_module.reply_problem(None, "stop") == "empty reply"
     assert lx_module.reply_problem("   ", "stop") == "empty reply"
@@ -119,7 +154,11 @@ def test_config_refuses_glm_and_too_few_tokens_and_skips_without_a_key(tmp_path,
     monkeypatch.setenv(lx_module.ENV_API_KEY_FILE, str(key))
     config = lx_module.config_from_env()
     assert (config.model_id, config.base_url, config.max_tokens, config.api_key) == (
-        "moonshotai/kimi-k3", "https://integrate.api.nvidia.com/v1", 6000, "nvapi-test-0000000000")
+        "moonshotai/kimi-k3",
+        "https://integrate.api.nvidia.com/v1",
+        6000,
+        "nvapi-test-0000000000",
+    )
     monkeypatch.setenv(lx_module.ENV_MODEL_ID, "z-ai/GLM-5.1")
     with pytest.raises(ValueError, match="GLM"):
         lx_module.config_from_env()
@@ -133,7 +172,7 @@ def test_window_text_maps_a_span_back_to_its_message():
     window = [message(0, "Hi Katherine"), message(1, "Court on 2025-07-02", sender="+1810", recipients=("self",))]
     text, spans = lx_module.window_text(window)
     first = spans[0]
-    assert text[first[0]:first[1]] == "Hi Katherine"
+    assert text[first[0] : first[1]] == "Hi Katherine"
     assert lx_module._message_for((spans[1][0] + 9, spans[1][0] + 19), "2025-07-02", text, spans) == window[1].record_id
     # no aligned span: found by where the text occurs
     assert lx_module._message_for(None, "Katherine", text, spans) == window[0].record_id
@@ -149,12 +188,21 @@ def test_extractions_become_a_page_and_unmappable_ones_are_dropped():
         data.Extraction(extraction_class="person", extraction_text="Katherine"),
         data.Extraction(extraction_class="organization", extraction_text="Lincoln Elementary"),
         data.Extraction(extraction_class="place", extraction_text="Nowhere Town"),
-        data.Extraction(extraction_class="event", extraction_text="court is on 2025-07-02",
-                        attributes={"title": "Court date", "type": "court", "date": "2025-07-02"}),
+        data.Extraction(
+            extraction_class="event",
+            extraction_text="court is on 2025-07-02",
+            attributes={"title": "Court date", "type": "court", "date": "2025-07-02"},
+        ),
         data.Extraction(extraction_class="mood", extraction_text="Hi"),
     ]
-    page = lx_module.page_from_extractions(extractions, window, text, spans, -1, version="1.7.0", model_id="moonshotai/kimi-k3")
-    assert page["extractor"] == "langextract" and page["extractor_version"] == "1.7.0" and page["model_id"] == "moonshotai/kimi-k3"
+    page = lx_module.page_from_extractions(
+        extractions, window, text, spans, -1, version="1.7.0", model_id="moonshotai/kimi-k3"
+    )
+    assert (
+        page["extractor"] == "langextract"
+        and page["extractor_version"] == "1.7.0"
+        and page["model_id"] == "moonshotai/kimi-k3"
+    )
     assert [p["name"] for p in page["people"]] == ["Katherine"]
     assert [o["name"] for o in page["organizations"]] == ["Lincoln Elementary"]
     assert page["places"] == []
@@ -172,11 +220,15 @@ class FakeClient:
     def create(self, **params):
         self.requests.append(params)
         content, finish = self.replies.pop(0)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content, refusal=None), finish_reason=finish)])
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content, refusal=None), finish_reason=finish)]
+        )
 
 
 def nim_model(replies):
-    model = lx_module.build_model(lx_module.Config("https://integrate.api.nvidia.com/v1", "moonshotai/kimi-k3", "nvapi-test-0000000000", 6000))
+    model = lx_module.build_model(
+        lx_module.Config("https://integrate.api.nvidia.com/v1", "moonshotai/kimi-k3", "nvapi-test-0000000000", 6000)
+    )
     model._client = FakeClient(replies)
     return model
 
@@ -199,7 +251,9 @@ def test_the_configured_token_budget_reaches_the_request_through_the_providers_o
     model = nim_model([(GOOD, "stop")])
     outputs = list(model.infer(["short prompt"]))
     assert outputs[0][0].output == GOOD
-    assert model._client.requests[0]["max_tokens"] == 6000, "max_tokens must be >= 1500 on every call (a reasoning model returns empty content below)"
+    assert model._client.requests[0]["max_tokens"] == 6000, (
+        "max_tokens must be >= 1500 on every call (a reasoning model returns empty content below)"
+    )
 
 
 def test_a_long_prompt_starts_with_thinking_on():
@@ -219,10 +273,12 @@ def test_two_bad_replies_fail_loudly_with_the_reason():
 
 # --------------------------------------------------------------------------- the Activities
 
+
 def test_semantica_activity_returns_the_shared_page(monkeypatch):
     monkeypatch.setattr(activities, "_window", lambda params: [message(0, "Call Acme Corp Inc today")])
     page = ActivityEnvironment().run(
-        activities.extract_entities_events_semantica_activity, activities.ExternalPageParams(generation_id="g", after_ordinal=-1)
+        activities.extract_entities_events_semantica_activity,
+        activities.ExternalPageParams(generation_id="g", after_ordinal=-1),
     )
     assert page["extractor"] == "semantica" and page["messages"] == 1 and page["done"] is True
 
@@ -230,7 +286,8 @@ def test_semantica_activity_returns_the_shared_page(monkeypatch):
 def test_langextract_activity_is_skipped_with_a_reason_when_no_key_is_mounted(monkeypatch):
     monkeypatch.delenv(lx_module.ENV_API_KEY_FILE, raising=False)
     page = ActivityEnvironment().run(
-        activities.extract_entities_events_langextract_activity, activities.ExternalPageParams(generation_id="g", after_ordinal=4)
+        activities.extract_entities_events_langextract_activity,
+        activities.ExternalPageParams(generation_id="g", after_ordinal=4),
     )
     assert page["skipped"] is True and lx_module.ENV_API_KEY_FILE in page["reason"] and page["last_ordinal"] == 4
 
@@ -251,7 +308,10 @@ def test_langextract_activity_fails_non_retryably_on_a_glm_model(tmp_path, monke
 
 def test_the_activities_are_registered_on_the_evidence_pipeline_worker():
     source = open("server/temporal/worker.py", encoding="utf-8").read()
-    assert "extract_entities_events_semantica_activity," in source and "extract_entities_events_langextract_activity," in source
+    assert (
+        "extract_entities_events_semantica_activity," in source
+        and "extract_entities_events_langextract_activity," in source
+    )
 
 
 def test_the_python_activity_names_match_the_go_registry():

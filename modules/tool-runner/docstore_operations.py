@@ -19,6 +19,16 @@ from referencing import Registry
 from starlette.exceptions import HTTPException
 
 PREFIX = 'docstore-op--'
+
+
+class NotDispatched(HTTPException):
+    """Signal that a gate refused a request before any native call was made.
+
+    Inputs: HTTP status and detail, as for HTTPException. Outputs: none; it is raised.
+    Side effects: none. Callers may safely release the request ID reserved for the
+    attempt, because nothing was sent to the native service. Use plain HTTPException
+    for failures that can occur after dispatch, where the ID must stay consumed.
+    """
 MAX_GROUPS = 24
 MAX_OPERATIONS = 192
 MAX_SCHEMA_BYTES = 131072
@@ -209,9 +219,9 @@ async def invoke(call: Call, tools: list[dict], menu_name: str, arguments: dict,
         raise HTTPException(422, 'Inputs do not match the current selected operation schema.') from None
     declared_read = tool['annotations']['readOnlyHint'] is True
     if read_only and not declared_read:
-        raise HTTPException(409, 'This process writes; use the explicitly authorized execute action.')
+        raise NotDispatched(409, 'This process writes; use the explicitly authorized execute action.')
     if not declared_read and confirmed is not True:
-        raise HTTPException(409, 'Explicit confirmation is required for the selected sync/write process.')
+        raise NotDispatched(409, 'Explicit confirmation is required for the selected sync/write process.')
     return await call(query, {'operation': tool['_operation'], 'arguments': arguments,
                               'mode': 'read' if declared_read else 'write'})
 

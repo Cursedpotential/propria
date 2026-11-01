@@ -7,6 +7,7 @@ Choose for portable AI units, never the normalized human-message page route.
 These integrity checks bind optional extraction to an already retained master;
 they are not prerequisites for context ingestion, storage or search.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -47,20 +48,29 @@ def _source_path(request: RetainedPageRequest) -> Path:
         raise MasterInvalid("an exact retained master identity is required")
     if type(source.generation) is not int or source.generation < 1:
         raise MasterInvalid("an exact positive master generation is required")
-    if (not isinstance(source.manifest_sha256, str)
-            or not re.fullmatch(r"[0-9a-f]{64}", source.manifest_sha256)
-            or type(source.manifest_bytes) is not int or not 0 < source.manifest_bytes <= 16 * 1024 * 1024):
+    if (
+        not isinstance(source.manifest_sha256, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", source.manifest_sha256)
+        or type(source.manifest_bytes) is not int
+        or not 0 < source.manifest_bytes <= 16 * 1024 * 1024
+    ):
         raise MasterInvalid("an exact manifest digest and byte length are required")
-    if (not isinstance(request.unit_ids, list) or not 1 <= len(request.unit_ids) <= MAX_UNITS
-            or any(not _identity(unit) for unit in request.unit_ids)
-            or len(set(request.unit_ids)) != len(request.unit_ids)):
+    if (
+        not isinstance(request.unit_ids, list)
+        or not 1 <= len(request.unit_ids) <= MAX_UNITS
+        or any(not _identity(unit) for unit in request.unit_ids)
+        or len(set(request.unit_ids)) != len(request.unit_ids)
+    ):
         raise MasterInvalid("select between 1 and 200 distinct bounded unit identities")
     if not isinstance(source.closure, str) or not 0 < len(source.closure) <= 1024:
         raise MasterInvalid("a bounded materialized closure locator is required")
     relative = PurePosixPath(source.closure)
-    if (relative.is_absolute() or source.closure != relative.as_posix()
-            or any(p in (".", "..") or p.endswith((".", " ")) for p in relative.parts)
-            or re.search(r"[\\:\x00-\x20]", source.closure)):
+    if (
+        relative.is_absolute()
+        or source.closure != relative.as_posix()
+        or any(p in (".", "..") or p.endswith((".", " ")) for p in relative.parts)
+        or re.search(r"[\\:\x00-\x20]", source.closure)
+    ):
         raise MasterInvalid("invalid materialized closure locator")
     root_text = os.environ.get("AI_MASTER_ROOT", "")
     if not root_text or not Path(root_text).is_absolute():
@@ -82,11 +92,15 @@ def _tool_revision() -> str:
     code reads only. Choose over reusing old results after a tool code change.
     """
     server = Path(__file__).resolve().parents[1]
-    names = ["analysis/semantica_worker.py", "analysis/semantica_contracts.py",
-             "tools/extractors/entity_events/semantica_extractor.py", "tools/extractors/entity_events/pages.py",
-             "vendored/semantica/semantica/semantic_extract/methods.py",
-             "vendored/semantica/semantica/semantic_extract/event_detector.py",
-             "vendored/semantica/semantica/semantic_extract/ner_extractor.py"]
+    names = [
+        "analysis/semantica_worker.py",
+        "analysis/semantica_contracts.py",
+        "tools/extractors/entity_events/semantica_extractor.py",
+        "tools/extractors/entity_events/pages.py",
+        "vendored/semantica/semantica/semantic_extract/methods.py",
+        "vendored/semantica/semantica/semantic_extract/event_detector.py",
+        "vendored/semantica/semantica/semantic_extract/ner_extractor.py",
+    ]
     return retained._key([[name, hashlib.sha256((server / name).read_bytes()).hexdigest()] for name in names])
 
 
@@ -105,14 +119,20 @@ def _summary(ref: str, bundle: dict) -> dict:
     Inputs: committed result. Outputs: bounded receipt without quotes or errors.
     Effects: none. Choose over returning the extractor's inline page to history.
     """
-    return {"request_id": bundle["request"]["request_id"], "source": bundle["request"]["source"],
-            "operating_mode": bundle["request"]["operating_mode"],
-            "extractor": bundle["request"]["extractor"], "extractor_version": bundle["extractor_version"],
-            "tool_revision": bundle["tool_revision"], "status": bundle["status"],
-            "result_ref": ref, "receipt_ref": ref,
-            "result_sha256": hashlib.sha256(retained._json(bundle)).hexdigest(),
-            "result_bytes": len(retained._json(bundle)),
-            **bundle["counts"]}
+    return {
+        "request_id": bundle["request"]["request_id"],
+        "source": bundle["request"]["source"],
+        "operating_mode": bundle["request"]["operating_mode"],
+        "extractor": bundle["request"]["extractor"],
+        "extractor_version": bundle["extractor_version"],
+        "tool_revision": bundle["tool_revision"],
+        "status": bundle["status"],
+        "result_ref": ref,
+        "receipt_ref": ref,
+        "result_sha256": hashlib.sha256(retained._json(bundle)).hexdigest(),
+        "result_bytes": len(retained._json(bundle)),
+        **bundle["counts"],
+    }
 
 
 def _ground_page(page: dict, window: list[Message], support: dict) -> None:
@@ -135,7 +155,8 @@ def _ground_page(page: dict, window: list[Message], support: dict) -> None:
                 if not starts:
                     raise MasterInvalid("extractor mention cannot be grounded literally")
                 mention["source_spans"] = [
-                    {**support[unit_id], "start": start, "end": start + len(text)} for start in starts]
+                    {**support[unit_id], "start": start, "end": start + len(text)} for start in starts
+                ]
     for event in page["events"]:
         if event["record_id"] not in support:
             raise MasterInvalid("extractor event has no selected source support")
@@ -153,21 +174,32 @@ def open_retained_component(unit: dict, mapping: dict, units: dict) -> Any:
     from server.analysis.portable_master.native import source_value
 
     ref = {"source_id": mapping.get("source_version_id"), "locator": mapping.get("native_locator")}
-    if (mapping.get("unit_id") != unit["id"] or mapping.get("branch_id") != unit.get("branch_id")
-            or mapping.get("precision") != "native_component" or ref not in unit["source_refs"]):
+    if (
+        mapping.get("unit_id") != unit["id"]
+        or mapping.get("branch_id") != unit.get("branch_id")
+        or mapping.get("precision") != "native_component"
+        or ref not in unit["source_refs"]
+    ):
         raise MasterInvalid("native component binding differs")
     extensions = unit.get("extensions", {})
     if mapping.get("contract") == "ai-master-locator/v1":
-        if (mapping.get("native_value_pointer") != "/extensions/propria.native"
-                or "propria.native" not in extensions
-                or any(c.get("source_ref") == ref for c in extensions.get("propria.contributions", []))):
+        if (
+            mapping.get("native_value_pointer") != "/extensions/propria.native"
+            or "propria.native" not in extensions
+            or any(c.get("source_ref") == ref for c in extensions.get("propria.contributions", []))
+        ):
             raise MasterInvalid("v1 mapping cannot select a factored contribution")
     elif mapping.get("contract") == "ai-master-locator/v2":
-        if (mapping.get("native_value_pointer") != "/extensions/propria.contributions"
-                or mapping.get("native_resolver") != "source-native-value/v1"):
+        if (
+            mapping.get("native_value_pointer") != "/extensions/propria.contributions"
+            or mapping.get("native_resolver") != "source-native-value/v1"
+        ):
             raise MasterInvalid("unsupported native contribution resolver")
         contributions = extensions.get("propria.contributions", [])
-        if not isinstance(contributions, list) or len([c for c in contributions if isinstance(c, dict) and c.get("source_ref") == ref]) != 1:
+        if (
+            not isinstance(contributions, list)
+            or len([c for c in contributions if isinstance(c, dict) and c.get("source_ref") == ref]) != 1
+        ):
             raise MasterInvalid("exact native contribution is missing or ambiguous")
     else:
         raise MasterInvalid("unsupported native locator contract")
@@ -198,23 +230,28 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
         return _summary(result_path.as_uri(), bundle)
 
     source = request.source
-    master = reopen(path, {"algorithm": "sha256", "value": source.manifest_sha256,
-                           "byte_length": source.manifest_bytes})
+    master = reopen(
+        path, {"algorithm": "sha256", "value": source.manifest_sha256, "byte_length": source.manifest_bytes}
+    )
     if master.manifest["master_id"] != source.master_id or master.manifest["generation"] != source.generation:
         raise MasterInvalid("master identity/generation differs from requested source")
     by_id = {unit["id"]: unit for unit in master.records["units"]}
     if any(unit_id not in by_id for unit_id in request.unit_ids):
         raise MasterInvalid("a selected unit is absent from this exact master")
-    window, support, outcomes = [], {}, []
+    window: list[Any] = []
+    support: dict[Any, Any] = {}
+    outcomes: list[Any] = []
     text_bytes = 0
     for unit_id in request.unit_ids:
         unit = by_id[unit_id]
         blocks = unit["content"]
         native_mappings = []
         mapping_invalid = False
-        if (unit["kind"] in {"chat.node", "chat.message"}
-                and set(master.manifest.get("profiles", [])) & {
-                    "propria.chatgpt-native:0.1", "propria.claude-native:0.1", "propria.gemini-native:0.1"}):
+        if unit["kind"] in {"chat.node", "chat.message"} and set(master.manifest.get("profiles", [])) & {
+            "propria.chatgpt-native:0.1",
+            "propria.claude-native:0.1",
+            "propria.gemini-native:0.1",
+        }:
             for row in master.manifest.get("extensions", {}).get("propria.locators", []):
                 if not isinstance(row, dict) or row.get("unit_id") != unit_id:
                     continue
@@ -230,8 +267,12 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
             continue
         # This bounded adapter deliberately does not flatten mixed blocks or tool
         # payloads into fabricated message text. Those units remain explicit gaps.
-        supported = ((unit["kind"] == "chat.message" or bool(native_mappings)) and len(blocks) == 1
-                     and blocks[0]["type"] == "text" and isinstance(blocks[0].get("text"), str))
+        supported = (
+            (unit["kind"] == "chat.message" or bool(native_mappings))
+            and len(blocks) == 1
+            and blocks[0]["type"] == "text"
+            and isinstance(blocks[0].get("text"), str)
+        )
         if not supported:
             outcomes.append({"unit_id": unit_id, "status": "unsupported", "code": "requires_typed_content_adapter"})
             continue
@@ -241,16 +282,23 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
             raise MasterInvalid("selected text exceeds the explicit tool byte budget")
         # ordinal is selection-window position, never an invented source clock/order.
         window.append(Message(unit_id, len(window), None, body))
-        support[unit_id] = {"master_id": source.master_id, "generation": source.generation,
-                            "unit_id": unit_id, "source_refs": unit["source_refs"],
-                            "content_pointer": "/content/0/text", "text_length": len(body),
-                            **{k: unit[k] for k in ("branch_id", "time", "order") if k in unit}}
+        support[unit_id] = {
+            "master_id": source.master_id,
+            "generation": source.generation,
+            "unit_id": unit_id,
+            "source_refs": unit["source_refs"],
+            "content_pointer": "/content/0/text",
+            "text_length": len(body),
+            **{k: unit[k] for k in ("branch_id", "time", "order") if k in unit},
+        }
         if native_mappings:
-            support[unit_id].update(native_component_locators=native_mappings,
-                                    text_origin="retained_content_projection")
+            support[unit_id].update(
+                native_component_locators=native_mappings, text_origin="retained_content_projection"
+            )
         outcomes.append({"unit_id": unit_id, "status": "processed"})
 
     from server.tools.extractors.entity_events import semantica_extractor
+
     page: dict = {}
     status = "partial" if len(window) != len(request.unit_ids) else "success"
     if not window:
@@ -267,12 +315,27 @@ def run_retained_page(request: RetainedPageRequest) -> dict:
             for outcome in outcomes:
                 if outcome["status"] == "processed":
                     outcome.update(status="failed", code="extractor_failed")
-    counts = {"selected": len(request.unit_ids), "processed": len(window) if page else 0,
-              "unsupported": len(request.unit_ids) - len(window),
-              "failed": len(window) if status == "failed" else 0,
-              "entities": sum(len(page.get(kind, [])) for kind in ("people", "places", "organizations")),
-              "events": len(page.get("events", []))}
-    ref = retained._save(result_path, pin, STAGE, {**binding, "classification": "ai_context",
-                         "status": status, "extractor_version": page.get("extractor_version", ""),
-                         "page": page, "support": support, "outcomes": outcomes, "counts": counts})
+    counts = {
+        "selected": len(request.unit_ids),
+        "processed": len(window) if page else 0,
+        "unsupported": len(request.unit_ids) - len(window),
+        "failed": len(window) if status == "failed" else 0,
+        "entities": sum(len(page.get(kind, [])) for kind in ("people", "places", "organizations")),
+        "events": len(page.get("events", [])),
+    }
+    ref = retained._save(
+        result_path,
+        pin,
+        STAGE,
+        {
+            **binding,
+            "classification": "ai_context",
+            "status": status,
+            "extractor_version": page.get("extractor_version", ""),
+            "page": page,
+            "support": support,
+            "outcomes": outcomes,
+            "counts": counts,
+        },
+    )
     return _summary(ref, _read_result(ref, pin))

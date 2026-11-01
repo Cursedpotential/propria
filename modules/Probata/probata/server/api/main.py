@@ -4,8 +4,7 @@ AgentOS is deliberately absent. This module owns only the plain FastAPI
 process, platform-owned route registration, the owner API security boundary,
 and restart-safe background lifecycle work. Durable orchestration belongs to
 Temporal; MCP publication belongs to ContextForge; model routing belongs to
-Portkey. Bounded Agno agents, when introduced, run only inside explicitly
-allowlisted Temporal activities and are never mounted here.
+Portkey. The retired Agno/AgentOS runtime is not mounted or scheduled here.
 
 Byline: Codex · GPT-5.6-Sol · 2026-08-29
 Byline: Codex · GPT-6.1-Sol · 2026-10-06 — register bounded context reads under existing owner authentication.

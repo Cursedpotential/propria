@@ -6,6 +6,7 @@ identity. Effects are read-only source queries and private derived graph files.
 Pick for the Go graph projection workflow; no Python workflow is introduced.
 Byline: Codex · GPT-6 · 2026-10-07.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -30,6 +31,7 @@ class GraphPrepareParams:
     request value. No effects occur; pick for graph preparation independently of
     ingestion or model extraction. Backend configuration supplies the service scope.
     """
+
     request_id: str = ""
     source_version_id: str = ""
     normalized_generation_id: str = ""
@@ -60,9 +62,12 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
     from server.analysis import ai_content, ai_context_graph
 
     try:
-        bindings = {"matter_id": "ANALYSIS_GRAPH_MATTER_ID", "court_case_id": "ANALYSIS_GRAPH_CASE_ID",
-                    "access_policy_id": "ANALYSIS_GRAPH_ACCESS_POLICY_ID",
-                    "created_by_service": "ANALYSIS_GRAPH_CREATED_BY_SERVICE"}
+        bindings = {
+            "matter_id": "ANALYSIS_GRAPH_MATTER_ID",
+            "court_case_id": "ANALYSIS_GRAPH_CASE_ID",
+            "access_policy_id": "ANALYSIS_GRAPH_ACCESS_POLICY_ID",
+            "created_by_service": "ANALYSIS_GRAPH_CREATED_BY_SERVICE",
+        }
         for field, name in bindings.items():
             configured = os.environ.get(name, "")
             if not configured or getattr(params, field) != configured:
@@ -72,36 +77,62 @@ def ai_prepare_context_graph_activity(params: GraphPrepareParams) -> dict[str, A
             parsed = urlsplit(receipt["manifest_ref"])
             root = Path(os.environ.get("ANALYSIS_GRAPH_ROOT", "/data/proffer/derive-scratch/analysis-graphs"))
             path = Path(unquote(parsed.path))
-            if (parsed.scheme != "file" or parsed.netloc or parsed.query or parsed.fragment
-                    or path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root.resolve())
-                    or path.stat().st_size > 2 * 1024 * 1024):
+            if (
+                parsed.scheme != "file"
+                or parsed.netloc
+                or parsed.query
+                or parsed.fragment
+                or path.is_symlink()
+                or not path.is_file()
+                or not path.resolve().is_relative_to(root.resolve())
+                or path.stat().st_size > 2 * 1024 * 1024
+            ):
                 raise ai_content.ContentInvalid("graph manifest is outside the private prepared root")
             encoded = path.read_bytes()
             if hashlib.sha256(encoded).hexdigest() != receipt["manifest_hash"]:
                 raise ai_content.ContentInvalid("retained graph manifest readback hash differs")
             manifest = json.loads(encoded)
-            for expected, observed in ((params.expected_source_turns, manifest["observed_source_turns"]),
-                                       (params.expected_created_works, manifest["observed_created_works"]),
-                                       (params.expected_conversations, manifest["conversations"])):
+            for expected, observed in (
+                (params.expected_source_turns, manifest["observed_source_turns"]),
+                (params.expected_created_works, manifest["observed_created_works"]),
+                (params.expected_conversations, manifest["conversations"]),
+            ):
                 if isinstance(expected, bool) or expected < 0 or expected != observed:
                     raise ai_content.ContentInvalid("prepared graph counts differ from exact requested source coverage")
             if not 0 < len(manifest["batches"]) <= 512:
                 raise ai_content.ContentInvalid("graph batch reference count exceeds workflow bound")
-            batches = [{"bundle_ref": item["bundle_ref"], "bundle_sha256": item["bundle_hash"],
-                        "generation_id": item["generation_id"], "extraction_run_ref": params.prepared_ref,
-                        **{key: item[key] for key in ("source_turns", "created_works", "nodes", "edges")}}
-                       for item in manifest["batches"]]
+            batches = [
+                {
+                    "bundle_ref": item["bundle_ref"],
+                    "bundle_sha256": item["bundle_hash"],
+                    "generation_id": item["generation_id"],
+                    "extraction_run_ref": params.prepared_ref,
+                    **{key: item[key] for key in ("source_turns", "created_works", "nodes", "edges")},
+                }
+                for item in manifest["batches"]
+            ]
             info = activity.info()
             if params.source_pins:
                 first = Path(unquote(urlsplit(batches[0]["bundle_ref"]).path))
-                if first.is_symlink() or not first.resolve().is_relative_to(root.resolve()) or first.stat().st_size > 384 * 1024:
+                if (
+                    first.is_symlink()
+                    or not first.resolve().is_relative_to(root.resolve())
+                    or first.stat().st_size > 384 * 1024
+                ):
                     raise ai_content.ContentInvalid("first graph batch lies outside private bounded output")
                 data = json.loads(first.read_bytes())
-                actual_pins = [pin for node in data["nodes"] if node["kind"] == "ctx_source" for pin in node["source_pins"]]
+                actual_pins = [
+                    pin for node in data["nodes"] if node["kind"] == "ctx_source" for pin in node["source_pins"]
+                ]
                 if params.source_pins != actual_pins:
                     raise ai_content.ContentInvalid("requested root source pins differ from verified retained source")
-            result = {**ai_content.pins(asdict(params)), **receipt, "batch_refs": batches,
-                      "temporal_workflow_id": info.workflow_id, "temporal_run_id": info.workflow_run_id}
+            result = {
+                **ai_content.pins(asdict(params)),
+                **receipt,
+                "batch_refs": batches,
+                "temporal_workflow_id": info.workflow_id,
+                "temporal_run_id": info.workflow_run_id,
+            }
             if len(json.dumps(result).encode()) > 256 * 1024:
                 raise ai_content.ContentInvalid("graph reference-only Activity receipt exceeds bound")
             beat("real graph batch preparation verified")

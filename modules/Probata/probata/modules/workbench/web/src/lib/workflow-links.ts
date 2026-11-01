@@ -16,7 +16,9 @@ export function canonicalWorkflowHref(pathname: string, search = "", hash = ""):
     target = params.has("preview_handle") || params.has("operation_status") || params.has("operation_source") || params.has("batch")
       ? "/activity" : "/sources";
   } else if (pathname === "/") {
-    target = params.has("resource") || params.has("attempt") || params.has("preview_handle") ? "/read" : "/sources";
+    // Root opens the Unit Workspace; a bookmark carrying Sources browser state keeps its browser.
+    target = params.has("resource") || params.has("attempt") || params.has("preview_handle") ? "/read"
+      : params.has("root") || params.has("prefix") ? "/sources" : "/workspace";
   }
   const query = params.toString();
   return `${target}${query ? `?${query}` : ""}${hash ? `#${hash.replace(/^#/, "")}` : ""}`;

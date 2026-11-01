@@ -4,6 +4,7 @@ Inputs: server-resolved original metadata and a pinned portable unit. Outputs:
 metadata-only contributor observations. Effects: bounded local file reads; no
 registration, catalog changes, provider calls or evidence promotion.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -20,8 +21,7 @@ from server.analysis.portable_master.native import inventory_native, resolve_loc
 
 MAX_ORIGINAL = 16 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
-FORMATS = {"chatgpt": {"chatgpt-official-json"}, "claude": {"claude-ai-json"},
-           "gemini_markdown": {"role-markdown"}}
+FORMATS = {"chatgpt": {"chatgpt-official-json"}, "claude": {"claude-ai-json"}, "gemini_markdown": {"role-markdown"}}
 
 
 class NativeDependency(MasterInvalid):
@@ -47,11 +47,16 @@ def _declared_original_digest(source: dict, raw: bytes | None = None) -> None:
         raise NativeDependency("portable_original_digest_invalid")
     if declared["algorithm"] != "sha256":
         raise NativeDependency("portable_original_digest_algorithm_unsupported")
-    if (not isinstance(declared["value"], str) or not re.fullmatch(r"[a-f0-9]{64}", declared["value"])
-            or type(declared["byte_length"]) is not int or declared["byte_length"] < 0):
+    if (
+        not isinstance(declared["value"], str)
+        or not re.fullmatch(r"[a-f0-9]{64}", declared["value"])
+        or type(declared["byte_length"]) is not int
+        or declared["byte_length"] < 0
+    ):
         raise NativeDependency("portable_original_digest_invalid")
-    if raw is not None and (declared["byte_length"] != len(raw)
-                            or declared["value"] != hashlib.sha256(raw).hexdigest()):
+    if raw is not None and (
+        declared["byte_length"] != len(raw) or declared["value"] != hashlib.sha256(raw).hexdigest()
+    ):
         raise NativeDependency("portable_original_digest_mismatch")
 
 
@@ -143,8 +148,13 @@ def inspect_selection(request: dict, master_root: Path, original_root: Path) -> 
     mappings = master.manifest.get("extensions", {}).get("propria.locators", [])
     contributions = []
     for ref in sorted(refs, key=lambda r: (r["source_id"], r["locator"])):
-        matching = [m for m in mappings if m.get("unit_id") == unit["id"]
-                    and m.get("source_version_id") == ref["source_id"] and m.get("native_locator") == ref["locator"]]
+        matching = [
+            m
+            for m in mappings
+            if m.get("unit_id") == unit["id"]
+            and m.get("source_version_id") == ref["source_id"]
+            and m.get("native_locator") == ref["locator"]
+        ]
         if len(matching) != 1:
             raise NativeDependency("exact_contribution_mapping_required")
         mapping = matching[0]
@@ -152,13 +162,21 @@ def inspect_selection(request: dict, master_root: Path, original_root: Path) -> 
         # Confirm that a v1 mapping cannot substitute a primary value for a factored contribution.
         exact = source_value(unit, ref, units)
         expected = inventory[ref["source_id"]].get(ref["locator"])
-        if ref["locator"] not in inventory[ref["source_id"]] or _canonical(value) != _canonical(exact) or _canonical(exact) != _canonical(expected):
+        if (
+            ref["locator"] not in inventory[ref["source_id"]]
+            or _canonical(value) != _canonical(exact)
+            or _canonical(exact) != _canonical(expected)
+        ):
             raise NativeDependency("original_contribution_mismatch")
-        contribution = {"source_label": ref["source_id"], "native_locator": ref["locator"],
-                        "mapping_contract": mapping["contract"], "native_value_pointer": mapping["native_value_pointer"],
-                        "native_resolver": mapping.get("native_resolver", ""),
-                        "mapping": mapping,
-                        "component_sha256": hashlib.sha256(_canonical(exact).encode()).hexdigest()}
+        contribution = {
+            "source_label": ref["source_id"],
+            "native_locator": ref["locator"],
+            "mapping_contract": mapping["contract"],
+            "native_value_pointer": mapping["native_value_pointer"],
+            "native_resolver": mapping.get("native_resolver", ""),
+            "mapping": mapping,
+            "component_sha256": hashlib.sha256(_canonical(exact).encode()).hexdigest(),
+        }
         contributions.append(contribution)
     return {"pin": pin, "originals": originals, "contributions": contributions}
 
@@ -169,8 +187,11 @@ def main() -> None:
     try:
         if len(raw) > 262144:
             raise NativeDependency("request_byte_limit")
-        result = inspect_selection(json.loads(raw), Path(os.environ["NATIVE_REVIEW_MASTER_ROOT"]),
-                                   Path(os.environ["NATIVE_REVIEW_ORIGINAL_ROOT"]))
+        result = inspect_selection(
+            json.loads(raw),
+            Path(os.environ["NATIVE_REVIEW_MASTER_ROOT"]),
+            Path(os.environ["NATIVE_REVIEW_ORIGINAL_ROOT"]),
+        )
         encoded = json.dumps({"observation": result}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         if len(encoded.encode()) > 262144:
             raise NativeDependency("observation_byte_limit")

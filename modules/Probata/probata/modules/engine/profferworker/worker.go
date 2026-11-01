@@ -23,6 +23,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
+	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/dedupe"
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
@@ -271,6 +272,13 @@ func RegisterAll(registrar interface {
 	// Byline: Claude Code · Opus 5.5 · 2026-10-02
 	registrar.RegisterWorkflowWithOptions(dedupe.MessageDedupeWorkflow, workflow.RegisterOptions{Name: dedupe.WorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.CycleWorkflow, workflow.RegisterOptions{Name: superindex.WorkflowName})
+	// Actor-private workspace preparation calls one Activity on the existing Python worker.
+	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
+	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
+	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
+	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
+	// First-run unit processing: DuckDB extract then verify per source, with a progress query.
+	registrar.RegisterWorkflowWithOptions(superindex.ProcessUnitWorkflow, workflow.RegisterOptions{Name: superindex.ProcessUnitWorkflowName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)
@@ -753,7 +761,11 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	structuredELTRepo, err := platformpostgres.NewStructuredELTRepository(pool)
+	dedicatedClient, err := dedicatedelt.FromEnv()
+	if err != nil {
+		return Registrations{}, err
+	}
+	structuredELTRepo, err := platformpostgres.NewDedicatedStructuredELTRepository(pool, dedicatedClient, openObject)
 	if err != nil {
 		return Registrations{}, err
 	}

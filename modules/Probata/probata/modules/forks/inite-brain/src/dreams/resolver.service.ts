@@ -1,0 +1,410 @@
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Surreal, StringRecordId } from 'surrealdb';
+import OpenAI from 'openai';
+import {
+  chatCallParams,
+  offlineServiceTier,
+  chatModel,
+  createOpenAiClient,
+} from '../ai/openai-client';
+import { Semaphore } from '../common/semaphore';
+import { withGenAiCall } from '../common/gen-ai-observability';
+import { MetricsService } from '../metrics/metrics.service';
+import { withSpan } from '../common/tracing';
+import { envFlagEnabled } from '../common/env-validation';
+import { derivedVersionFence } from '../episodes/read-pin.service';
+
+/**
+ * DreamsResolverService — auto-resolve competing fact pairs that
+ * have aged past a threshold without human action.
+ *
+ * Brain's conflict resolver writes facts to status='competing' when
+ * two contradicting facts arrive at near-identical confidence (the
+ * margin gate doesn't fire). That status keeps both visible to
+ * search by design — the operator decides which is true. But pairs
+ * that linger for weeks usually mean the operator forgot, not that
+ * the data is genuinely ambiguous. This service finds those, asks
+ * an LLM to pick the winner using surrounding context, and either:
+ *   - marks the loser as superseded with reason='dreams_resolution', or
+ *   - leaves both alone and logs an unsure verdict for ops.
+ *
+ * Bounded by DREAMS_RESOLVE_MAX_PAIRS per run. Min-age gate
+ * (DREAMS_RESOLVE_MIN_AGE_DAYS) means freshly created competing
+ * pairs aren't auto-resolved before the operator can.
+ *
+ * Failure modes are explicit. LLM outage on a pair → log + continue.
+ * The optimistic update keeps the loser fact intact on any DB error
+ * — there is no "partial state" branch.
+ */
+export interface ResolverResolution {
+  winnerFactId: string;
+  loserFactId: string;
+  predicate: string;
+  entityId: string;
+  winnerObject: string;
+  loserObject: string;
+}
+
+export interface ResolverResult {
+  pairsConsidered: number;
+  llmJudgements: number;
+  resolutionsApplied: number;
+  unsurePairs: number;
+  /** Per-resolution detail for the admin UI drill-down. */
+  resolutions: ResolverResolution[];
+}
+
+interface CompetingFactRow {
+  id: unknown;
+  entityId: unknown;
+  predicate: string;
+  object: string;
+  confidence: number;
+  validFrom: string;
+  recordedAt: string;
+  source: unknown;
+  /** The memory slice the fact belongs to — absent for tenant-global. */
+  userId?: string | null;
+}
+
+@Injectable()
+export class DreamsResolverService {
+  private readonly logger = new Logger(DreamsResolverService.name);
+  private readonly openai: OpenAI;
+  private readonly enabled: boolean;
+  private readonly model: string;
+  private readonly minAgeDays: number;
+  private readonly maxPairs: number;
+  private readonly limiter: Semaphore;
+
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional() private readonly metrics?: MetricsService,
+  ) {
+    this.enabled = envFlagEnabled(this.configService.get<string>('DREAMS_RESOLVE_ENABLED'));
+    this.openai = createOpenAiClient(this.configService) ?? (undefined as unknown as OpenAI);
+    this.model = this.configService.get<string>(
+      'DREAMS_RESOLVE_MODEL',
+      chatModel(this.configService),
+    );
+    this.minAgeDays = parseInt(
+      this.configService.get<string>('DREAMS_RESOLVE_MIN_AGE_DAYS', '7'),
+      10,
+    );
+    this.maxPairs = parseInt(this.configService.get<string>('DREAMS_RESOLVE_MAX_PAIRS', '20'), 10);
+    this.limiter = new Semaphore(
+      parseInt(this.configService.get<string>('DREAMS_RESOLVE_CONCURRENCY', '4'), 10),
+    );
+  }
+
+  isEnabled(): boolean {
+    return this.enabled && !!this.openai;
+  }
+
+  async run(db: Surreal, derivedVersion: string | null = null): Promise<ResolverResult> {
+    const result: ResolverResult = {
+      pairsConsidered: 0,
+      llmJudgements: 0,
+      resolutionsApplied: 0,
+      unsurePairs: 0,
+      resolutions: [],
+    };
+    if (!this.isEnabled()) return result;
+
+    const pairs = await withSpan(
+      'dreams.resolve.find_pairs',
+      () => this.findCompetingPairs(db, derivedVersion),
+      { 'resolve.min_age_days': this.minAgeDays },
+    );
+    result.pairsConsidered = pairs.length;
+    if (pairs.length === 0) return result;
+
+    // Judge in parallel under the semaphore, apply serially. The old
+    // per-iteration await never let the Semaphore hold more than one
+    // task, so DREAMS_RESOLVE_CONCURRENCY was a no-op and the nightly
+    // leg ran at 1× LLM latency per pair.
+    const judged = await Promise.all(
+      pairs.map((pair) =>
+        withSpan('dreams.resolve.judge', () =>
+          this.limiter.run(() => this.judge(db, pair, derivedVersion)),
+        ).then((verdict) => ({ pair, verdict })),
+      ),
+    );
+
+    for (const { pair, verdict } of judged) {
+      result.llmJudgements++;
+      if (verdict.kind === 'unsure') {
+        result.unsurePairs++;
+        this.logger.warn(
+          `[dreams.resolve] unsure: entity=${String(pair.a.entityId)} predicate=${pair.a.predicate} a='${pair.a.object}' vs b='${pair.b.object}'`,
+        );
+        continue;
+      }
+      const loserId = verdict.kind === 'a_wins' ? String(pair.b.id) : String(pair.a.id);
+      const winnerId = verdict.kind === 'a_wins' ? String(pair.a.id) : String(pair.b.id);
+      const winner = verdict.kind === 'a_wins' ? pair.a : pair.b;
+      const loser = verdict.kind === 'a_wins' ? pair.b : pair.a;
+      await this.markSuperseded(db, loserId, winnerId);
+      result.resolutionsApplied++;
+      result.resolutions.push({
+        winnerFactId: winnerId,
+        loserFactId: loserId,
+        predicate: winner.predicate,
+        entityId: String(winner.entityId),
+        winnerObject: winner.object,
+        loserObject: loser.object,
+      });
+    }
+
+    return result;
+  }
+
+  /**
+   * Find competing fact pairs aged past the min-age gate. Group by
+   * (entityId, predicate); only return pairs (exactly 2 per group).
+   * If a group has 3+ competing facts, skip — that's a multi-way
+   * disagreement that needs operator attention, not auto-resolution.
+   */
+  private async findCompetingPairs(
+    db: Surreal,
+    derivedVersion: string | null,
+  ): Promise<Array<{ a: CompetingFactRow; b: CompetingFactRow }>> {
+    const cutoff = new Date(Date.now() - this.minAgeDays * 24 * 60 * 60 * 1000);
+    const fence = derivedVersionFence(derivedVersion);
+    // Fetch ALL competing facts (no age filter in the query). The group-size
+    // check that follows decides what's a 2-way pair vs a 3+-way disagreement,
+    // so it must see every competing member. Filtering by age here would hide a
+    // recent member of a genuine 3-way group and make it look like a clean pair
+    // we could auto-resolve — exactly the multi-way case we must NOT touch.
+    // The version fence is NOT an age-style filter hazard: worlds are
+    // disjoint namespaces, so scoping to one world never hides a member
+    // of that world's group — it hides the SAME fact re-derived into
+    // other worlds, which used to masquerade as a 3-way disagreement.
+    const [rows] = await db.query<[CompetingFactRow[]]>(
+      `SELECT id, entityId, predicate, object, confidence, validFrom, recordedAt, source, userId
+       FROM knowledge_fact
+       WHERE status = 'competing'
+         AND retractedAt IS NONE
+         ${fence.clause}
+       ORDER BY entityId, predicate, recordedAt ASC`,
+      fence.params,
+    );
+    const all = (rows as CompetingFactRow[]) ?? [];
+
+    // Group by (scope, entityId, predicate). A disagreement lives inside one
+    // memory slice: the tenant's, or one user's. This pass used to read the
+    // tenant-global slice only (`userId IS NONE`), so on a deployment whose
+    // memory is personal — every fact a user-bound key writes — it never
+    // saw a single competing pair. Two users' facts are never one pair.
+    const byKey = new Map<string, CompetingFactRow[]>();
+    for (const r of all) {
+      const key = `${r.userId ?? ''}::${String(r.entityId)}::${r.predicate}`;
+      const arr = byKey.get(key);
+      if (arr) arr.push(r);
+      else byKey.set(key, [r]);
+    }
+
+    const cutoffMs = cutoff.getTime();
+    const pairs: Array<{ a: CompetingFactRow; b: CompetingFactRow }> = [];
+    for (const group of byKey.values()) {
+      // Exactly two competing facts = a resolvable pair. One = nothing to do;
+      // three or more = a multi-way disagreement that needs operator review,
+      // never auto-resolution.
+      if (group.length !== 2) continue;
+      // Min-age gate is now an eligibility condition on the pair: both members
+      // must have settled past the cutoff before we let the LLM adjudicate.
+      const aged = group.every(
+        (r) => new Date(r.recordedAt as unknown as string).getTime() <= cutoffMs,
+      );
+      if (!aged) continue;
+      pairs.push({ a: group[0]!, b: group[1]! }); // group.length === 2 (checked)
+      if (pairs.length >= this.maxPairs) break;
+    }
+    return pairs;
+  }
+
+  /**
+   * Ask the LLM which fact in a competing pair is more likely true.
+   * Verdict ∈ {a_wins, b_wins, unsure}. The strict-schema response
+   * carries a one-sentence rationale we log on resolution apply for
+   * audit, but never persist server-side.
+   */
+  private async judge(
+    db: Surreal,
+    pair: { a: CompetingFactRow; b: CompetingFactRow },
+    derivedVersion: string | null,
+  ): Promise<{ kind: 'a_wins' | 'b_wins' | 'unsure' }> {
+    // Pull a few neighbouring active facts on the same entity to give
+    // the LLM context — sometimes the resolution depends on what's
+    // around the conflict (e.g. status: active vs churned, where a
+    // recent payment fact tilts toward "active").
+    const ctxFacts = await this.fetchEntityContext(
+      db,
+      { entityId: String(pair.a.entityId), userId: pair.a.userId ?? undefined },
+      derivedVersion,
+    );
+    const sys = `You resolve a CONTRADICTION between two facts in a knowledge graph.
+
+Both facts share the same entity and the same predicate but disagree on the object value (e.g. status=active vs status=churned). Decide which is more likely TRUE based on:
+- recency (newer fact > older when there's no other signal)
+- source trust (human_declared > inbox_extraction > voice_transcript)
+- coherence with surrounding context facts about the same entity
+
+Verdict:
+- "a_wins": fact A is more likely true; fact B should be marked superseded
+- "b_wins": vice versa
+- "unsure": evidence does not disambiguate; leave both for human review
+
+Be conservative — pick "unsure" when there's no clear signal. Better to leave a competing pair than to silently drop the wrong one.
+
+Output strictly the JSON shape requested.`;
+    const user =
+      `Entity context:\n${ctxFacts}\n\n` +
+      `Fact A: ${pair.a.predicate} = "${pair.a.object}" ` +
+      `(confidence=${pair.a.confidence.toFixed(2)}, validFrom=${pair.a.validFrom.slice(0, 10)}, recordedAt=${pair.a.recordedAt.slice(0, 10)})\n` +
+      `Fact B: ${pair.b.predicate} = "${pair.b.object}" ` +
+      `(confidence=${pair.b.confidence.toFixed(2)}, validFrom=${pair.b.validFrom.slice(0, 10)}, recordedAt=${pair.b.recordedAt.slice(0, 10)})`;
+
+    try {
+      const res = await withGenAiCall(
+        {
+          kind: 'chat',
+          spanName: 'gen_ai.chat.dreams_resolver',
+          system: 'openai',
+          model: this.model,
+        },
+        this.metrics,
+        () =>
+          this.openai.chat.completions.create({
+            model: this.model,
+            messages: [
+              { role: 'system', content: sys },
+              { role: 'user', content: user },
+            ],
+            response_format: {
+              type: 'json_schema',
+              json_schema: {
+                name: 'resolve_verdict',
+                strict: true,
+                schema: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    verdict: {
+                      type: 'string',
+                      enum: ['a_wins', 'b_wins', 'unsure'],
+                    },
+                    rationale: { type: 'string' },
+                  },
+                  required: ['verdict', 'rationale'],
+                },
+              },
+            },
+            ...chatCallParams(this.model, {
+              tier: offlineServiceTier(),
+              temperature: 0,
+              visibleCap: 200,
+              reasoningEffort: 'none',
+            }),
+          }),
+      );
+      const content = res.choices[0]?.message?.content;
+      if (!content) return { kind: 'unsure' };
+      const parsed = JSON.parse(content) as {
+        verdict: unknown;
+        rationale: string;
+      };
+      if (parsed.verdict === 'a_wins') return { kind: 'a_wins' };
+      if (parsed.verdict === 'b_wins') return { kind: 'b_wins' };
+      return { kind: 'unsure' };
+    } catch (err) {
+      this.logger.warn(`Resolve judge failed: ${(err as Error).message}`);
+      return { kind: 'unsure' };
+    }
+  }
+
+  private async fetchEntityContext(
+    db: Surreal,
+    subject: { entityId: string; userId?: string | undefined },
+    derivedVersion: string | null,
+  ): Promise<string> {
+    const fence = derivedVersionFence(derivedVersion);
+    type R = { predicate: string; object: string; recordedAt: string };
+    // The judge reads what the pair's own slice can read: the tenant's
+    // facts, plus the user's when the pair is personal.
+    const scope = subject.userId ? '(userId IS NONE OR userId = $scopeUserId)' : 'userId IS NONE';
+    const [rows] = await db.query<[R[]]>(
+      `SELECT predicate, object, recordedAt FROM knowledge_fact
+       WHERE entityId = $eid
+         AND status = 'active'
+         AND retractedAt IS NONE
+         AND ${scope}
+         ${fence.clause}
+       ORDER BY recordedAt DESC
+       LIMIT 6`,
+      {
+        eid: new StringRecordId(subject.entityId),
+        ...(subject.userId ? { scopeUserId: subject.userId } : {}),
+        ...fence.params,
+      },
+    );
+    const r = (rows as R[]) ?? [];
+    if (r.length === 0) return '(no other active facts)';
+    return r.map((f) => `- [${f.recordedAt.slice(0, 10)}] ${f.predicate}: ${f.object}`).join('\n');
+  }
+
+  private async markSuperseded(db: Surreal, loserId: string, winnerId: string): Promise<void> {
+    const loser = new StringRecordId(loserId);
+    const winner = new StringRecordId(winnerId);
+    // Match fn::resolve_fact's supersede shape (migration 0033). The old
+    // version set only {status, supersededBy, retractionReason} and left
+    // the loser's validUntil OPEN. Default-now search hid it via
+    // status='superseded', but the asOf path gates purely on the validity
+    // axis (validFrom/validUntil) — so the loser kept resurfacing in
+    // point-in-time / audit reads. We must CLOSE the interval like the
+    // resolver does: validUntil = winner.validFrom, priorValidUntil =
+    // loser's original validUntil. retractedBy='dreams' preserves the
+    // "auto-resolved by the dreams cron" audit signal that the old
+    // retractionReason='dreams_resolution' tag carried.
+    type Bound = { validFrom: string; validUntil: string | null };
+    const [winRows] = await db.query<[Array<{ validFrom: string }>]>(`SELECT validFrom FROM $w`, {
+      w: winner,
+    });
+    const [loseRows] = await db.query<[Bound[]]>(`SELECT validFrom, validUntil FROM $l`, {
+      l: loser,
+    });
+    const winnerValidFrom = (winRows as Array<{ validFrom: string }>)?.[0]?.validFrom;
+    const loserRow = (loseRows as Bound[])?.[0];
+    if (!winnerValidFrom || !loserRow) {
+      // A row vanished between selection and here (concurrent forget /
+      // compaction). Nothing safe to close — skip.
+      return;
+    }
+    // Never produce an inverted interval: for a same-instant dedup the
+    // winner's validFrom can equal/precede the loser's, so close no earlier
+    // than the loser's own start.
+    const closeAt =
+      new Date(winnerValidFrom).getTime() > new Date(loserRow.validFrom).getTime()
+        ? new Date(winnerValidFrom)
+        : new Date(loserRow.validFrom);
+    // option<datetime> rejects NULL, so only assign priorValidUntil when the
+    // loser actually had a bounded interval to snapshot.
+    const priorClause = loserRow.validUntil != null ? 'priorValidUntil = $priorValidUntil,' : '';
+    await db.query(
+      `UPDATE $loser SET
+         status = 'superseded',
+         retractionReason = 'superseded',
+         retractedBy = 'dreams',
+         supersededBy = $winner,
+         ${priorClause}
+         validUntil = $closeAt`,
+      {
+        loser,
+        winner,
+        closeAt,
+        ...(loserRow.validUntil != null ? { priorValidUntil: new Date(loserRow.validUntil) } : {}),
+      },
+    );
+  }
+}

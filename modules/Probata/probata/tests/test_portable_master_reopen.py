@@ -4,6 +4,7 @@ Run directly with the module root on PYTHONPATH. No test deletes files, contacts
 service, reads original exports or writes a database. Fixtures are contract-level
 inputs, not native decoder or production storage integration acceptance.
 """
+
 from __future__ import annotations
 
 import copy
@@ -38,20 +39,39 @@ def fixture(root):
     refs = [{"source_id": "source:native", "locator": "/mapping/n" + str(i)} for i in range(3)]
     refs.append({"source_id": "source:browser", "locator": "heading:Assistant:2"})
     bodies = ["Again", "Again", "Tool result", "Complementary browser turn"]
-    units = [{"id": f"unit:{i}", "kind": "chat.message", "classification": "ai_context",
-              "native_role": "user" if i < 2 else "assistant", "order": i,
-              "content": [{"type": "text", "text": body, "media_type": "text/plain"}], "source_refs": [refs[i]],
-              "extensions": {"synthetic.native": {"node_id": f"n{i}", "unknown_field": [False, None, 7]}}}
-             for i, body in enumerate(bodies)]
+    units = [
+        {
+            "id": f"unit:{i}",
+            "kind": "chat.message",
+            "classification": "ai_context",
+            "native_role": "user" if i < 2 else "assistant",
+            "order": i,
+            "content": [{"type": "text", "text": body, "media_type": "text/plain"}],
+            "source_refs": [refs[i]],
+            "extensions": {"synthetic.native": {"node_id": f"n{i}", "unknown_field": [False, None, 7]}},
+        }
+        for i, body in enumerate(bodies)
+    ]
     units[2].update(parent_id="unit:0", branch_id="branch:alternative", tool_call_id="tool-1")
     units[2]["extensions"]["synthetic.native"]["tool_result"] = {"text": "Done", "code": 0}
     asset_raw = b"Synthetic shared generated file\n"
-    asset_refs = [{"source_id": "source:native", "locator": "/mapping/n2/files/0"},
-                  {"source_id": "source:browser", "locator": "link:1"}]
-    assets = [{"id": "asset:shared", "status": "stored", "media_type": "text/plain",
-               "digest": digest(asset_raw), "path": "assets/shared.txt",
-               "occurrences": [{"source_ref": ref, "original_name": name, "role": "attachment"}
-                               for ref, name in zip(asset_refs, ["generated.txt", "download.txt"])]}]
+    asset_refs = [
+        {"source_id": "source:native", "locator": "/mapping/n2/files/0"},
+        {"source_id": "source:browser", "locator": "link:1"},
+    ]
+    assets = [
+        {
+            "id": "asset:shared",
+            "status": "stored",
+            "media_type": "text/plain",
+            "digest": digest(asset_raw),
+            "path": "assets/shared.txt",
+            "occurrences": [
+                {"source_ref": ref, "original_name": name, "role": "attachment"}
+                for ref, name in zip(asset_refs, ["generated.txt", "download.txt"])
+            ],
+        }
+    ]
     (root / "assets").mkdir()
     (root / "assets/shared.txt").write_bytes(asset_raw)
     observations = []
@@ -59,33 +79,80 @@ def fixture(root):
     for i, unit in enumerate(units):
         item_id = f"inventory:turn-{i}"
         target = {"type": "unit", "id": unit["id"]}
-        inventory.append({"id": item_id, "source_ref": refs[i], "component_kind": "native-turn",
-                          "expectation": "Full retained unit including native fields"})
-        coverage.append({"inventory_id": item_id, "disposition": "represented", "targets": [target],
-                         "explanation": "Synthetic independently compared turn"})
+        inventory.append(
+            {
+                "id": item_id,
+                "source_ref": refs[i],
+                "component_kind": "native-turn",
+                "expectation": "Full retained unit including native fields",
+            }
+        )
+        coverage.append(
+            {
+                "inventory_id": item_id,
+                "disposition": "represented",
+                "targets": [target],
+                "explanation": "Synthetic independently compared turn",
+            }
+        )
         observations.append(ComponentObservation(item_id, copy.deepcopy(refs[i]), target, "", copy.deepcopy(unit)))
     for i, ref in enumerate(asset_refs):
         item_id = f"inventory:asset-{i}"
         target = {"type": "asset", "id": "asset:shared"}
-        inventory.append({"id": item_id, "source_ref": ref, "component_kind": "attachment",
-                          "expectation": "Exact bytes, occurrence and source name"})
-        coverage.append({"inventory_id": item_id, "disposition": "represented", "targets": [target],
-                         "explanation": "Two source occurrences, one object"})
+        inventory.append(
+            {
+                "id": item_id,
+                "source_ref": ref,
+                "component_kind": "attachment",
+                "expectation": "Exact bytes, occurrence and source name",
+            }
+        )
+        coverage.append(
+            {
+                "inventory_id": item_id,
+                "disposition": "represented",
+                "targets": [target],
+                "explanation": "Two source occurrences, one object",
+            }
+        )
         observations.append(ComponentObservation(item_id, copy.deepcopy(ref), target, "", asset_raw))
     records = {"units": units, "inventory": inventory, "coverage": coverage}
-    manifest = {"schema_version": "0.1.0", "master_id": "master:synthetic", "generation": 1,
-                "title": "Synthetic complementary conversation", "created_at": "2026-10-21T09:00:00Z",
-                "state": "draft", "profiles": ["synthetic.ai-chat:0.1"], "classification": "ai_context",
-                "formal_evidence": "not_admitted", "actors": [], "assets": assets,
-                "record_sets": [], "sources": [
-                    {"id": "source:" + name, "kind": "ai_export", "platform": "synthetic-ai",
-                     "format": fmt, "classification": "ai_context", "availability": "active",
-                     "original_name": filename, "native_ids": {"account": "synthetic-account", "conversation": "c1"}}
-                    for name, fmt, filename in [("native", "json", "multiple-conversations.zip"),
-                                                ("browser", "markdown", "conversation.md")]],
-                "verification": {k: {"status": "pending"} for k in ["input_inventory", "content_coverage", "cold_reopen"]},
-                "quarantine": {"policy": "redundant_ai_exports_only", "state": "blocked",
-                               "source_ids": ["source:native", "source:browser"]}}
+    manifest = {
+        "schema_version": "0.1.0",
+        "master_id": "master:synthetic",
+        "generation": 1,
+        "title": "Synthetic complementary conversation",
+        "created_at": "2026-10-21T09:00:00Z",
+        "state": "draft",
+        "profiles": ["synthetic.ai-chat:0.1"],
+        "classification": "ai_context",
+        "formal_evidence": "not_admitted",
+        "actors": [],
+        "assets": assets,
+        "record_sets": [],
+        "sources": [
+            {
+                "id": "source:" + name,
+                "kind": "ai_export",
+                "platform": "synthetic-ai",
+                "format": fmt,
+                "classification": "ai_context",
+                "availability": "active",
+                "original_name": filename,
+                "native_ids": {"account": "synthetic-account", "conversation": "c1"},
+            }
+            for name, fmt, filename in [
+                ("native", "json", "multiple-conversations.zip"),
+                ("browser", "markdown", "conversation.md"),
+            ]
+        ],
+        "verification": {k: {"status": "pending"} for k in ["input_inventory", "content_coverage", "cold_reopen"]},
+        "quarantine": {
+            "policy": "redundant_ai_exports_only",
+            "state": "blocked",
+            "source_ids": ["source:native", "source:browser"],
+        },
+    }
     save(root, manifest, records)
     return manifest, records, observations
 
@@ -97,8 +164,9 @@ def save(root, manifest, records):
         raw = b"".join(encode(row) + b"\n" for row in rows)
         path = "records/" + kind + ".jsonl"
         (root / path).write_bytes(raw)
-        manifest["record_sets"].append({"kind": kind, "format": "jsonl", "path": path,
-                                        "digest": digest(raw), "record_count": len(rows)})
+        manifest["record_sets"].append(
+            {"kind": kind, "format": "jsonl", "path": path, "digest": digest(raw), "record_count": len(rows)}
+        )
     (root / "manifest.json").write_bytes(encode(manifest))
     return digest(encode(manifest))
 
@@ -124,12 +192,20 @@ class PortableMasterTests(unittest.TestCase):
         pin = save(self.root, self.manifest, self.records)
         empty = self.root / "empty-worker"
         empty.mkdir()
-        code = ("import sys,json; sys.path.insert(0,sys.argv[1]); "
-                "from server.analysis.portable_master.reopen import reopen; "
-                "m=reopen(sys.argv[2],json.loads(sys.argv[3])); "
-                "print(json.dumps([len(m.records['units']),len(m.asset_bytes)]))")
-        result = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(MODULE), str(self.root), json.dumps(pin)],
-                                cwd=empty, capture_output=True, text=True, timeout=30, check=True)
+        code = (
+            "import sys,json; sys.path.insert(0,sys.argv[1]); "
+            "from server.analysis.portable_master.reopen import reopen; "
+            "m=reopen(sys.argv[2],json.loads(sys.argv[3])); "
+            "print(json.dumps([len(m.records['units']),len(m.asset_bytes)]))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", code, str(MODULE), str(self.root), json.dumps(pin)],
+            cwd=empty,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
         self.assertEqual(json.loads(result.stdout), [4, 1])
 
     def test_equal_text_positions_remain_separate(self):
@@ -174,8 +250,9 @@ class PortableMasterTests(unittest.TestCase):
     def test_component_pointer_checks_occurrence_metadata(self):
         original = copy.deepcopy(self.manifest["assets"][0]["occurrences"])
         old = self.observations[-1]
-        self.observations[-1] = ComponentObservation(old.inventory_id, old.source_ref, old.target,
-                                                     "/occurrences", original)
+        self.observations[-1] = ComponentObservation(
+            old.inventory_id, old.source_ref, old.target, "/occurrences", original
+        )
         self.assertTrue(compare_components(self.open(), self.observations)["passed"])
         self.manifest["assets"][0]["occurrences"][1]["original_name"] = "lost-name.txt"
         self.assertFalse(compare_components(self.open(), self.observations)["passed"])

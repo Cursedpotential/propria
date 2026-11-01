@@ -519,3 +519,46 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 - [ ] **ovh-files `/data` is 97% full (467G of 492G, 20G free) and swap is 8.0G of 8.0G used** (2026-10-26). Not the cause of this report, but the next likely outage.
 - [ ] **Messages lane: copies across collections can differ by seconds.** MsgEvents20260918 stores minute-precision times for some exports (2024-10-25 19:01:00 vs Proffer 19:01:31), so those copies stay two hits. Decide whether to collapse on body + minute, or leave them distinct.
 - [ ] **SuperIndex worker has no runtime healthcheck**, so Coolify reports the app `running:unknown`; add one to `deploy/superindex.compose.yml` (the API service has one).
+
+### From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5)
+
+Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming-keller-5cs88s` (plan, ADR-0101, handoffs, cut sheet). No code or live system was tested; host figures are from 2026-10-26.
+
+**Verify when the cloud agent reports back (session on `claude/charming-keller-5cs88s`).** The owner said on 2026-10-31 that the first three items go to it. The other two were drafted for it in this chat; confirm whether they were sent.
+
+- [ ] **Given to cloud — search survives the merge.** The plan stops the `:8765` SuperIndex API while `AGENTS.md` says to leave Superindex search alone. Verify `/messages/search` and the `propria-search` plugin's `PROPRIA_SUPERINDEX_URL` still return real results after the merge.
+- [ ] **Given to cloud — Dev mode.** `77ebfd81d` still sends the operating mode so Dev reaches a blocker, and the cut sheet still says "Dev blocks changes: one check", but Dev mode is removed (owner 2026-10-31). Verify the code and cut sheet no longer keep it.
+- [ ] **Given to cloud — possible double worker (never checked live).** `proffer-worker` (`d24bb9eoo47qtw9eq1xc6u64`) was redeployed per the 10-30 handoff while `proffer-evidence` (service `f6kiic6d1upammgioqqz2q3h`) also serves `proffer-v1`. Verify only one polls it, then update the "Retire `proffer-worker`" item above.
+- [ ] **Drafted for cloud — PostgreSQL / SurrealDB boundary (owner decision 2026-10-31).** PostgreSQL holds the records about the work: what a unit, container or package is, its members, marks, pinned B2 versions, processing runs, status and receipts, including move receipts. SurrealDB holds the actual data: native and normalized records, attachments, chunks, search data, corrections and extracted results. Originals stay in B2; manifests stay next to them. Verify the cut sheet's move receipts, `context_unit_catalog`, `container_catalog`, `unit_catalog`, the Dremio adapter and SurrealDB verification records conform. Whether corrections are data or records follows D4 for now; the owner may change it.
+- [ ] **Drafted for cloud — crash safety, first part (do now).** Temporal owns recovery between the two stores, with no separate reconciliation system. SurrealDB record IDs derive from unit, source version, generation and record position; the PostgreSQL receipt is written in the workflow's final Activity. Verify both.
+
+**Queued for later**
+
+- [ ] **Crash safety, second part.** On permanent failure, record `failed` in PostgreSQL and show the partial generation as incomplete; a rerun replaces it. Live test: kill the worker mid-write on a real package, then confirm matching counts, no duplicates and one finished receipt. Until this passes, treat processed data as disposable and enter no corrections you intend to keep.
+
+**Open failure modes from the analysis**
+
+- [ ] **Critical — device-holder rule.** ADR-0101 §9 makes an unconfirmed number or account export "the owner", while §8 says never guess. A second party's phone with an unconfirmed number would attribute that person's messages to the owner. Proposed: unconfirmed holder is `unresolved`; rebuild normalized records when corrected.
+- [ ] **Critical — AI chats in open search.** A UI label alone can be lost. Proposed: `context, not evidence` in every API result; block AI records from evidence promotion and exports on the server.
+- [ ] **Critical — SurrealDB unproven at scale.** The largest accepted runs found are 11 ChatGPT records and a 2 MB attachment. Load test a real SMS backup with attachments, search and restart before P2. The 600,398 existing Weaviate objects are about 4.9 GB of raw vectors on a 22 GB shared host.
+- [ ] **Critical — `/data` disk.** 97% full with swap full on 2026-10-26, and cap removal plus SurrealFS attachments add more. Estimate per package, stop before full, alert at 85% and 95%, free or grow space first.
+- [ ] **Critical — backups.** Test a restore of SurrealDB before P3 (corrections live there; export them too) and of PostgreSQL (it now decides what is safe to move or delete). No tested restore was found in these documents.
+- [ ] **High — vault move can split a package.** The per-file design can stop midway despite "moves only whole". Proposed: copy and verify every file, then delete; resume from a saved receipt.
+- [ ] **High — archive lock versus move.** ADR-0101 §5 makes archives immutable while the amendment deletes the old copy. Decide what happens to locked archives, and test the largest real archive against copy limits.
+- [ ] **High — retiring old systems early.** The good viewer and message search use PostgreSQL and Weaviate until P4 and the search migration. Retire nothing until the replacement passes the same real queries.
+- [ ] **High — merged backend blast radius.** One process serves everything. Isolate failures by route, keep heavy work in workers, keep one-step redeploy of the last good image.
+- [ ] **High — identity without tokens.** The plan takes identity from the signed-in user, but the Go worker has none. Define worker identity; start moves only from a signed-in action, with tailnet limits and an audit log.
+- [ ] **High — late locators.** P0 processes files but positions arrive in P1, forcing reprocessing. Capture them in P0.
+- [ ] **High — duplicate-message links.** Keep links reversible with a confidence and reason, and send uncertain ones for review.
+- [ ] **High — inferred timezones.** Always keep the raw time, and store inferred values with their basis.
+- [ ] **Medium — open workflows.** Drain or finish open runs before deleting `ProcessUnitWorkflow`; show unlimited retries as "still retrying".
+- [ ] **Medium — unproven dependencies.** No LiteLLM app appeared on the 2026-10-26 list, Brain has search timeouts, and Retab and Extend are unidentified. Prove each with a real request before removing the old route.
+- [ ] **Medium — donor sprawl.** Prove one thin end-to-end path before polishing surfaces.
+- [ ] **Medium — releases off `main`.** Apps have deployed from branches and a stale merge reverted Workbench files. Merge first and record the deployed commit per app.
+- [ ] **Medium — verification access.** Confirm the cloud agent can reach the tailnet-only Workbench for the browser checks its plan promises, or have a tailnet session run them.
+- [ ] **Analysis gaps.** Recovery times are not estimated, existing monitoring is unknown, and the no-token and Move delete risks need a threat model.
+
+**Cloud status as reported (relayed by the owner 2026-10-31; not verified here)**
+
+- [ ] **Verify the Probata Platform API agent's report.** It reports two unmerged commits with no newly failing tests: nothing built at import (Weaviate or a missing file can't stop startup); internal tokens and Dev mode removed; chunk writes no longer blocked on a call to the starter; size caps removed; Agno replaced by one LiteLLM client, with Chonkie no longer depending on Agno; DuckDB 2.0; evidence-search Weaviate code removed, so evidence search returns "not enabled"; Superindex-style search legs and the chunk index kept. Go, Intake, and Workbench API plus web agents were still running.
+- [ ] **Verify its two items left for the fold step.** Delete `POST /v1/ingest` (the broken evidence custody path) together with the Workbench API promote and runs callers that still use it, and drop the Workbench screen reads of removed data (Weaviate keys on the schema view and health).

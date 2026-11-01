@@ -1,4 +1,5 @@
 """Focused offline contracts for optional contextual descriptions and full-source routing."""
+
 from __future__ import annotations
 
 import asyncio
@@ -12,7 +13,15 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/docstore"))
 from context_sources import ContextualSourceItems, PolicyFile, contextual_items
-from contextual_retrieval import ContextPolicy, build_request, cache_identity, digest, provider_input, search_metadata, selected_policy
+from contextual_retrieval import (
+    ContextPolicy,
+    build_request,
+    cache_identity,
+    digest,
+    provider_input,
+    search_metadata,
+    selected_policy,
+)
 from nim_input import EMBED_MAX_CHARS, embed_input
 
 
@@ -54,10 +63,17 @@ class ContextContracts(unittest.TestCase):
         self.policy = ContextPolicy("configured/model", "https://example.invalid/v1")
         self.body = "# Original\r\nDocument context.\r\nThe chunk stays unchanged."
         self.chunk = "The chunk stays unchanged."
-        self.request = build_request(source_path="docs/a.md", source_hash=digest(self.body),
-                                     title="Original", heading="Original", ordinal=1,
-                                     offset=self.body.index(self.chunk), chunk_text=self.chunk,
-                                     normalized_document=self.body, policy=self.policy)
+        self.request = build_request(
+            source_path="docs/a.md",
+            source_hash=digest(self.body),
+            title="Original",
+            heading="Original",
+            ordinal=1,
+            offset=self.body.index(self.chunk),
+            chunk_text=self.chunk,
+            normalized_document=self.body,
+            policy=self.policy,
+        )
 
     def test_original_and_hash_unchanged(self):
         description, search, raw = search_metadata(self.request, self.policy, "Document section.")
@@ -71,12 +87,23 @@ class ContextContracts(unittest.TestCase):
     def test_identity_deterministic_and_all_context_inputs_change_it(self):
         base = cache_identity(self.request, self.policy)
         self.assertEqual(base, cache_identity(self.request, self.policy))
-        for field, value in {"source_hash": "a" * 64, "document_context": "changed context",
-                             "chunk_text": "changed chunk", "heading": "changed", "ordinal": 2,
-                             "source_path": "docs/b.md", "offset": 0, "rendering": "changed"}.items():
+        for field, value in {
+            "source_hash": "a" * 64,
+            "document_context": "changed context",
+            "chunk_text": "changed chunk",
+            "heading": "changed",
+            "ordinal": 2,
+            "source_path": "docs/b.md",
+            "offset": 0,
+            "rendering": "changed",
+        }.items():
             self.assertNotEqual(base, cache_identity(replace(self.request, **{field: value}), self.policy), field)
-        for field, value in {"model": "other/model", "api_base": "https://other.invalid/v1",
-                             "embedding_model": "other/embed", "disable_thinking": True}.items():
+        for field, value in {
+            "model": "other/model",
+            "api_base": "https://other.invalid/v1",
+            "embedding_model": "other/embed",
+            "disable_thinking": True,
+        }.items():
             self.assertNotEqual(base, cache_identity(self.request, replace(self.policy, **{field: value})), field)
 
     def test_exact_ceiling_drops_prefix_without_truncating_chunk(self):
@@ -111,14 +138,31 @@ class ContextContracts(unittest.TestCase):
 
     def test_bad_locator_rejected(self):
         with self.assertRaises(ValueError):
-            build_request(source_path="docs/a.md", source_hash=digest(self.body), title="", heading="",
-                          ordinal=0, offset=0, chunk_text="absent", normalized_document=self.body, policy=self.policy)
+            build_request(
+                source_path="docs/a.md",
+                source_hash=digest(self.body),
+                title="",
+                heading="",
+                ordinal=0,
+                offset=0,
+                chunk_text="absent",
+                normalized_document=self.body,
+                policy=self.policy,
+            )
 
     def test_large_document_context_is_bounded_with_coverage(self):
         body = "x" * 100_000 + self.chunk
-        request = build_request(source_path="docs/a.md", source_hash=digest(body), title="", heading="",
-                                ordinal=0, offset=100_000, chunk_text=self.chunk,
-                                normalized_document=body, policy=self.policy)
+        request = build_request(
+            source_path="docs/a.md",
+            source_hash=digest(body),
+            title="",
+            heading="",
+            ordinal=0,
+            offset=100_000,
+            chunk_text=self.chunk,
+            normalized_document=body,
+            policy=self.policy,
+        )
         self.assertLessEqual(sum(b - a for a, b in request.context_spans), self.policy.max_document_chars)
         self.assertIn(self.chunk, request.document_context)
         self.assertEqual(request.source_chars, len(body))
@@ -145,8 +189,12 @@ class SourceContracts(unittest.TestCase):
     """Check full membership, default identity and selected policy invalidation."""
 
     def setUp(self):
-        self.env = {"DOCSTORE_CONTEXT_ENABLED": "1", "DOCSTORE_CONTEXT_SOURCES": '["docs/a.md"]',
-                    "DOCSTORE_LLM_MODEL": "configured/model", "DOCSTORE_LLM_BASE_URL": "https://example.invalid/v1"}
+        self.env = {
+            "DOCSTORE_CONTEXT_ENABLED": "1",
+            "DOCSTORE_CONTEXT_SOURCES": '["docs/a.md"]',
+            "DOCSTORE_LLM_MODEL": "configured/model",
+            "DOCSTORE_LLM_BASE_URL": "https://example.invalid/v1",
+        }
 
     def test_default_source_object_is_identical(self):
         items = FakeItems()
@@ -159,8 +207,10 @@ class SourceContracts(unittest.TestCase):
 
     def test_full_membership_and_unchanged_sibling_objects(self):
         items = FakeItems()
+
         async def scan():
             return [entry async for entry in ContextualSourceItems(items, "docs/", self.env)]
+
         result = asyncio.run(scan())
         self.assertEqual([key for key, _ in result], [key for key, _ in items.files])
         self.assertIsInstance(result[0][1], PolicyFile)
@@ -170,11 +220,20 @@ class SourceContracts(unittest.TestCase):
 
     def test_live_membership_lifecycle_forwarded(self):
         events = []
+
         class Subscriber:
-            async def update_all(self): events.append("all")
-            async def update(self, key, file): events.append((key, isinstance(file, PolicyFile)))
-            async def delete(self, key): events.append(("delete", key))
-            async def mark_ready(self): events.append("ready")
+            async def update_all(self):
+                events.append("all")
+
+            async def update(self, key, file):
+                events.append((key, isinstance(file, PolicyFile)))
+
+            async def delete(self, key):
+                events.append(("delete", key))
+
+            async def mark_ready(self):
+                events.append("ready")
+
         asyncio.run(ContextualSourceItems(FakeItems(), "docs/", self.env).watch(Subscriber()))
         self.assertEqual(events, ["all", ("a.md", True), ("delete", "retired.md"), "ready"])
 
@@ -201,7 +260,9 @@ class UpgradeContracts(unittest.TestCase):
 
     def test_context_migration_is_pending_after_existing_release(self):
         import upgrade
+
         checksum = digest((upgrade.SCHEMA / "100_release_080.surql").read_bytes().decode())
+
         class Database:
             async def query(self, query):
                 if query == "INFO FOR DB;":
@@ -209,6 +270,7 @@ class UpgradeContracts(unittest.TestCase):
                 if "docstore_migration" in query:
                     return [{"name": "100_release_080.surql", "checksum": checksum, "state": "applied"}]
                 return [{"version": upgrade.VERSION}]
+
         plan = asyncio.run(upgrade.plan(Database()))
         self.assertEqual([item["name"] for item in plan["pending"]], ["101_contextual_chunks.surql"])
         self.assertFalse(plan["automatic_indexing"])
@@ -217,6 +279,7 @@ class UpgradeContracts(unittest.TestCase):
 
     def test_applied_release_checksum_drift_still_refused(self):
         import upgrade
+
         class Database:
             async def query(self, query):
                 if query == "INFO FOR DB;":
@@ -224,29 +287,38 @@ class UpgradeContracts(unittest.TestCase):
                 if "docstore_migration" in query:
                     return [{"name": "100_release_080.surql", "checksum": "wrong", "state": "applied"}]
                 return [{"version": upgrade.VERSION}]
+
         with self.assertRaisesRegex(ValueError, "checksum drift"):
             asyncio.run(upgrade.plan(Database()))
 
     def test_verify_requires_ready_index_even_with_applied_ledger(self):
         import upgrade
+
         state = dict(pending=[], missing_tables=[], current_version=upgrade.VERSION)
         for status in ("cleaning", "indexing", "error", None, "ready"):
             with self.subTest(status=status):
-                database = SimpleNamespace(query=AsyncMock(return_value=[{"building": {"status": status}}]),
-                                           close=AsyncMock())
-                with patch.object(upgrade.sq, "connect", AsyncMock(return_value=database)), \
-                     patch.object(upgrade, "plan", AsyncMock(return_value=dict(state))):
+                database = SimpleNamespace(
+                    query=AsyncMock(return_value=[{"building": {"status": status}}]), close=AsyncMock()
+                )
+                with (
+                    patch.object(upgrade.sq, "connect", AsyncMock(return_value=database)),
+                    patch.object(upgrade, "plan", AsyncMock(return_value=dict(state))),
+                ):
                     result = asyncio.run(upgrade.operation("verify"))
                 self.assertEqual(result["verified"], status == "ready")
                 database.close.assert_awaited_once()
 
     def test_pending_migration_does_not_query_absent_index(self):
         import upgrade
-        state = dict(pending=[{"name": "101_contextual_chunks.surql"}], missing_tables=[],
-                     current_version=upgrade.VERSION)
+
+        state = dict(
+            pending=[{"name": "101_contextual_chunks.surql"}], missing_tables=[], current_version=upgrade.VERSION
+        )
         database = SimpleNamespace(query=AsyncMock(), close=AsyncMock())
-        with patch.object(upgrade.sq, "connect", AsyncMock(return_value=database)), \
-             patch.object(upgrade, "plan", AsyncMock(return_value=state)):
+        with (
+            patch.object(upgrade.sq, "connect", AsyncMock(return_value=database)),
+            patch.object(upgrade, "plan", AsyncMock(return_value=state)),
+        ):
             result = asyncio.run(upgrade.operation("verify"))
         self.assertFalse(result["verified"])
         self.assertEqual(result["contextual_index"]["status"], "migration-pending")
@@ -254,6 +326,7 @@ class UpgradeContracts(unittest.TestCase):
 
     def test_indexing_admission_refuses_unready_index(self):
         import upgrade
+
         with patch.object(upgrade, "operation", AsyncMock(return_value={"verified": False})):
             with self.assertRaisesRegex(RuntimeError, "ready contextual index"):
                 asyncio.run(upgrade.verify_required())

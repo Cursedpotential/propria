@@ -22,13 +22,10 @@ from app.service.source_context import create_source_context, run_source_context
 from app.service.source_inspection import (
     SourceInspectionError,
     inspect_source,
-    read_source_version,
     open_source_content,
-    preview_source,
     read_source_version,
     stream_source_content,
 )
-from app.types.matter_mode import MatterMode
 from app.types.proffer import ProfferDecisionActor
 from app.types.source_context import (
     ProfferRunSourceContext,
@@ -38,7 +35,6 @@ from app.types.source_context import (
 from app.types.source_inspection import (
     SourceInspectionRequest,
     SourceInspectionResponse,
-    SourcePreviewResponse,
     SourceVersionResponse,
 )
 

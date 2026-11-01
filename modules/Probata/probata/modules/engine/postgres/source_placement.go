@@ -89,7 +89,7 @@ func (s *SourcePlacementCatalog) callSourcePlacement(ctx context.Context, name s
 	switch name {
 	case "read_unit", "read_operation", "read_receipt":
 		query = "SELECT source_placement_api." + name + "($1::text)"
-	case "register_unit", "edit_unit", "create_operation", "claim_write_attempt":
+	case "register_unit", "edit_unit", "create_operation", "claim_write_attempt", "resolve_source":
 		query = "SELECT source_placement_api." + name + "($1::jsonb)"
 	case "update_operation":
 		query = "SELECT source_placement_api.update_operation($1::jsonb,$2::bigint)"
@@ -132,6 +132,19 @@ func (s *SourcePlacementCatalog) ReadUnit(ctx context.Context, id string) (place
 	var v placement.Unit
 	err := s.callSourcePlacement(ctx, "read_unit", true, &v, id)
 	return v, err
+}
+
+// ResolveSource reads existing finalized occurrences of one exact provider version.
+// Inputs: retained locator. Outputs: bounded candidate pins. Effects: read-only transaction.
+// Choose for optional workspace selection; it never registers, promotes or moves a source.
+func (s *SourcePlacementCatalog) ResolveSource(ctx context.Context, pin placement.Location) (placement.SourceSelections, error) {
+	var out placement.SourceSelections
+	b, err := sourcePlacementJSON(pin)
+	if err != nil {
+		return out, err
+	}
+	err = s.callSourcePlacement(ctx, "resolve_source", true, &out, b)
+	return out, err
 }
 
 // RegisterUnit admits a new acquisition or catalog-validated legacy identity without merging equal bytes.

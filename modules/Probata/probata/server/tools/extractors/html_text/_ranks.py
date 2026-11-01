@@ -10,6 +10,11 @@ Byline: Claude Code · Sonnet · 2026-10-02
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from server.tools.registry import ToolQuality
+
 TOOL_VERSION = {
     "docling": "docling-slim-2.132.0",
     "unstructured": "unstructured-0.27.10",
@@ -21,7 +26,7 @@ TOOL_VERSION = {
 }
 
 # Best tool per file type at generation time (fidelity in brackets): facebook_export_section_html: html2text (0.843); facebook_messenger_html: html2text (0.966); generic_html_document: markitdown (0.758); google_takeout_activity_html: html2text (1.0); google_voice_html: docling (0.922); imessage_export_html: none (0.001); snapchat_export_html: html2text (1.0); whatsapp_chat_html: html2text (1.0)
-QUALITY = {
+QUALITY: dict[str, dict[str, ToolQuality]] = {
     "docling": {
         "facebook_export_section_html": "experimental",
         "facebook_messenger_html": "experimental",

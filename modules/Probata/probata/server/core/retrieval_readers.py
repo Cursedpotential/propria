@@ -23,7 +23,15 @@ from uuid import UUID
 import httpx
 
 from server.core.retrieval_adapters import intake_hits, proffer_hits
-from server.core.retrieval_ai import AI_EMBED_DIMENSIONS, AI_EMBED_MODEL, AI_FIELDS, AI_SCOPES, AI_VECTOR, ai_hits, ai_where
+from server.core.retrieval_ai import (
+    AI_EMBED_DIMENSIONS,
+    AI_EMBED_MODEL,
+    AI_FIELDS,
+    AI_SCOPES,
+    AI_VECTOR,
+    ai_hits,
+    ai_where,
+)
 from server.core.retrieval_casebible import (
     CASEBIBLE_EMBED_DIMENSIONS,
     CASEBIBLE_EMBED_MODEL,
@@ -45,8 +53,15 @@ HYBRID_ALPHA = 0.7  # Existing Intake filesystem-search contract.
 def configured_origin(value: str) -> str:
     """Validate a server-configured HTTP origin; return it without credentials/paths, with no network effects."""
     parsed = urlsplit(value)
-    if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password
-            or parsed.query or parsed.fragment or parsed.path not in {"", "/"}):
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in {"", "/"}
+    ):
         raise RuntimeError("context upstream origin is not configured")
     return value.rstrip("/")
 
@@ -114,8 +129,15 @@ class ReaderConfig:
     def embedding_settings(self) -> tuple[str, str, int]:
         """Validate explicit remote embedding configuration; return endpoint/model/dimension without provider discovery."""
         parsed = urlsplit(self.embed_url)
-        if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password
-                or parsed.query or parsed.fragment or parsed.path.rstrip("/") != "/v1"):
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or parsed.path.rstrip("/") != "/v1"
+        ):
             raise RuntimeError("query embedding endpoint is not configured")
         try:
             dimensions = int(self.embed_dimensions)
@@ -157,22 +179,40 @@ class ContextReaders:
         headers = bearer_headers(self.config.embed_key_file, fallback=os.getenv("NVIDIA_API_KEY", ""))
         if not headers:
             raise RuntimeError("query embedding credential unavailable")
-        result = await self.post(url, {
-            "model": model, "input": [request.query], "input_type": "query",
-            "encoding_format": "float", "truncate": "NONE",
-        }, headers, request.leg_timeout_seconds)
+        result = await self.post(
+            url,
+            {
+                "model": model,
+                "input": [request.query],
+                "input_type": "query",
+                "encoding_format": "float",
+                "truncate": "NONE",
+            },
+            headers,
+            request.leg_timeout_seconds,
+        )
         rows = result["data"]
         if not isinstance(rows, list) or len(rows) != 1:
             raise ValueError("invalid query embedding result")
         vector = rows[0]["embedding"]
-        if (not isinstance(vector, list) or len(vector) != dimensions
-                or any(type(v) not in {int, float} or not math.isfinite(v) for v in vector) or not any(vector)):
+        if (
+            not isinstance(vector, list)
+            or len(vector) != dimensions
+            or any(type(v) not in {int, float} or not math.isfinite(v) for v in vector)
+            or not any(vector)
+        ):
             raise ValueError("query embedding dimension/value mismatch")
         return vector
 
     async def graphql(
-        self, request: RetrievalRequest, collection: str, vector_name: str, where: str, fields: str,
-        *, lexical_properties: tuple[str, ...] | None = ("text",),
+        self,
+        request: RetrievalRequest,
+        collection: str,
+        vector_name: str,
+        where: str,
+        fields: str,
+        *,
+        lexical_properties: tuple[str, ...] | None = ("text",),
     ) -> list[dict[str, Any]]:
         """Query one configured collection with pre-ranking scope and explicit vector target; return original rows.
 
@@ -183,8 +223,7 @@ class ContextReaders:
         origin = configured_origin(self.config.weaviate_url)
         collection = configured_name(collection, collection=True)
         query = json.dumps(request.query)
-        properties = (f", properties: {json.dumps(lexical_properties)}"
-                      if lexical_properties is not None else "")
+        properties = f", properties: {json.dumps(lexical_properties)}" if lexical_properties is not None else ""
         additional = "id score"
         if request.mode == "keyword":
             operator = f"bm25: {{query: {query}{properties}}}"
@@ -196,12 +235,21 @@ class ContextReaders:
                 additional = "id distance"
             else:
                 # Keep the selected reader's alpha and target-vector contract explicit.
-                operator = (f"hybrid: {{query: {query}, alpha: {HYBRID_ALPHA}{properties}, "
-                            f"vector: {vector}, targetVectors: [{target}]}}")
-        result = await self.post(origin + "/v1/graphql", {"query": (
-            f"{{ Get {{ {collection}(limit: {request.per_leg_limit}, {operator}, where: {where}) "
-            f"{{ {fields} _additional {{ {additional} }} }} }} }}"
-        )}, bearer_headers(self.config.weaviate_key_file), request.leg_timeout_seconds)
+                operator = (
+                    f"hybrid: {{query: {query}, alpha: {HYBRID_ALPHA}{properties}, "
+                    f"vector: {vector}, targetVectors: [{target}]}}"
+                )
+        result = await self.post(
+            origin + "/v1/graphql",
+            {
+                "query": (
+                    f"{{ Get {{ {collection}(limit: {request.per_leg_limit}, {operator}, where: {where}) "
+                    f"{{ {fields} _additional {{ {additional} }} }} }} }}"
+                )
+            },
+            bearer_headers(self.config.weaviate_key_file),
+            request.leg_timeout_seconds,
+        )
         if result.get("errors"):
             raise RuntimeError("context GraphQL read rejected")
         rows = result["data"]["Get"][collection]
@@ -218,8 +266,12 @@ class ContextReaders:
         body: dict[str, Any] = {"query": request.query, "mode": request.mode, "limit": request.per_leg_limit}
         if request.mode == "vector":
             body["vector"] = await self.embedding(request)
-        result = await self.post(origin + "/filesystem/search", body, bearer_headers(self.config.intake_key_file),
-                                 request.leg_timeout_seconds)
+        result = await self.post(
+            origin + "/filesystem/search",
+            body,
+            bearer_headers(self.config.intake_key_file),
+            request.leg_timeout_seconds,
+        )
         if result.get("collection") != collection:
             raise ValueError("Intake collection differs from server allowlist")
         if request.mode != "keyword" and result.get("target_vector") != configured_name(self.config.intake_vector):
@@ -238,14 +290,29 @@ class ContextReaders:
                 '{path: ["source_version_ids"], operator: ContainsAny, valueText: ' + json.dumps(versions) + "}",
                 *['{path: ["source_version_id"], operator: Equal, valueText: ' + json.dumps(v) + "}" for v in versions],
             ]
-            where = "{operator: And, operands: [" + where + ",{operator: Or, operands: [" + ",".join(version_filters) + "]}]}"
-        rows = await self.graphql(request, self.config.proffer_collection, self.config.proffer_vector, where,
-                                  "matter_id text thread_id first_message_id last_message_id message_ids "
-                                  "normalized_record_ids chunk_index content_hash source_version_ids source_version_id record_kind")
+            where = (
+                "{operator: And, operands: ["
+                + where
+                + ",{operator: Or, operands: ["
+                + ",".join(version_filters)
+                + "]}]}"
+            )
+        rows = await self.graphql(
+            request,
+            self.config.proffer_collection,
+            self.config.proffer_vector,
+            where,
+            "matter_id text thread_id first_message_id last_message_id message_ids "
+            "normalized_record_ids chunk_index content_hash source_version_ids source_version_id record_kind",
+        )
         if any(row.get("matter_id") != matter for row in rows):
             raise ValueError("Proffer returned an out-of-scope object")
-        return proffer_hits(self.config.proffer_collection, rows, mode=request.mode,
-                            vector_name=self.config.proffer_vector if request.mode != "keyword" else None)
+        return proffer_hits(
+            self.config.proffer_collection,
+            rows,
+            mode=request.mode,
+            vector_name=self.config.proffer_vector if request.mode != "keyword" else None,
+        )
 
     async def casebible(self, request: RetrievalRequest) -> list[ReadHit]:
         """Read active CaseBible chunks from an explicitly configured collection and preserve native source/version locators.
@@ -261,11 +328,17 @@ class ContextReaders:
             if model != CASEBIBLE_EMBED_MODEL or dimensions != CASEBIBLE_EMBED_DIMENSIONS:
                 raise RuntimeError("CaseBible query embedding does not match text_nim")
         rows = await self.graphql(
-            request, collection, vector_name, casebible_where(request.scope), CASEBIBLE_FIELDS,
+            request,
+            collection,
+            vector_name,
+            casebible_where(request.scope),
+            CASEBIBLE_FIELDS,
             lexical_properties=None,
         )
         return casebible_hits(
-            collection, rows, mode=request.mode,
+            collection,
+            rows,
+            mode=request.mode,
             vector_name=vector_name if request.mode != "keyword" else None,
         )
 
@@ -281,21 +354,33 @@ class ContextReaders:
             _, model, dimensions = self.config.embedding_settings()
             if model != AI_EMBED_MODEL or dimensions != AI_EMBED_DIMENSIONS or self.config.ai_vector != AI_VECTOR:
                 raise RuntimeError("AI query embedding does not match its published vector")
-        rows = await self.graphql(request, self.config.ai_collection, self.config.ai_vector,
-                                  ai_where(request.scope), AI_FIELDS, lexical_properties=("search_text",))
+        rows = await self.graphql(
+            request,
+            self.config.ai_collection,
+            self.config.ai_vector,
+            ai_where(request.scope),
+            AI_FIELDS,
+            lexical_properties=("search_text",),
+        )
         if request.scope.source_version_ids and any(
             row.get("source_version_id") not in request.scope.source_version_ids for row in rows
         ):
             raise ValueError("AI search returned a different source version")
-        return ai_hits(self.config.ai_collection, rows, mode=request.mode,
-                       vector_name=self.config.ai_vector if request.mode != "keyword" else None)
+        return ai_hits(
+            self.config.ai_collection,
+            rows,
+            mode=request.mode,
+            vector_name=self.config.ai_vector if request.mode != "keyword" else None,
+        )
 
     def legs(self) -> Mapping[str, RetrievalLeg]:
         """Return the Intake/CaseBible/Proffer/AI allowlist without I/O; evidence and unbound graph readers stay excluded."""
-        return {"intake": RetrievalLeg(self.intake, MODES),
-                "proffer": RetrievalLeg(self.proffer, MODES, frozenset({"source_version_ids"})),
-                "casebible": RetrievalLeg(self.casebible, CASEBIBLE_MODES, CASEBIBLE_SCOPES),
-                "ai": RetrievalLeg(self.ai, MODES, AI_SCOPES)}
+        return {
+            "intake": RetrievalLeg(self.intake, MODES),
+            "proffer": RetrievalLeg(self.proffer, MODES, frozenset({"source_version_ids"})),
+            "casebible": RetrievalLeg(self.casebible, CASEBIBLE_MODES, CASEBIBLE_SCOPES),
+            "ai": RetrievalLeg(self.ai, MODES, AI_SCOPES),
+        }
 
     def capabilities(self) -> dict[str, Any]:
         """Describe configured support without network health claims or credential/endpoint disclosure; never infer coverage."""
@@ -315,12 +400,19 @@ class ContextReaders:
                     modes.append(mode)
                 except (ValueError, RuntimeError):
                     continue
-            result[name] = {"configured_modes": modes, "supported_scopes": sorted(self.legs()[name].supported_scopes),
-                            "scope_policy": "server_matter" if name == "proffer" else "global_index",
-                            "coverage": "unknown", "live_verified": False}
+            result[name] = {
+                "configured_modes": modes,
+                "supported_scopes": sorted(self.legs()[name].supported_scopes),
+                "scope_policy": "server_matter" if name == "proffer" else "global_index",
+                "coverage": "unknown",
+                "live_verified": False,
+            }
         result["casebible"] = self.casebible_capability()
-        return {"legs": result, "graph": {"available": False, "reason": "reader_not_bound"},
-                "evidence": {"available": False, "reason": "approved_capability_adapter_required"}}
+        return {
+            "legs": result,
+            "graph": {"available": False, "reason": "reader_not_bound"},
+            "evidence": {"available": False, "reason": "approved_capability_adapter_required"},
+        }
 
     def casebible_capability(self) -> dict[str, Any]:
         """Describe opt-in CaseBible configuration and schema-compatible modes without probing the collection or claiming coverage.
@@ -329,9 +421,14 @@ class ContextReaders:
         No network or index operation occurs. Pick this capability before exposing modes; collection absence at query
         time remains a leg failure, while a valid collection returning zero active rows is a successful empty result.
         """
-        base = {"configured_modes": [], "supported_scopes": sorted(CASEBIBLE_SCOPES),
-                "scope_policy": "server_allowlisted_collection", "coverage": "unknown", "live_verified": False,
-                "collection_configured": bool(self.config.casebible_collection.strip())}
+        base = {
+            "configured_modes": [],
+            "supported_scopes": sorted(CASEBIBLE_SCOPES),
+            "scope_policy": "server_allowlisted_collection",
+            "coverage": "unknown",
+            "live_verified": False,
+            "collection_configured": bool(self.config.casebible_collection.strip()),
+        }
         if not self.config.casebible_collection.strip():
             return {"state": "unconfigured", **base}
         try:
@@ -346,6 +443,10 @@ class ContextReaders:
                 modes.extend(("hybrid", "vector"))
         except RuntimeError:
             pass
-        return {"state": "configured", **base, "configured_modes": modes,
-                "vector_name": CASEBIBLE_VECTOR_NAME if len(modes) > 1 else None,
-                "vector_dimensions": CASEBIBLE_EMBED_DIMENSIONS if len(modes) > 1 else None}
+        return {
+            "state": "configured",
+            **base,
+            "configured_modes": modes,
+            "vector_name": CASEBIBLE_VECTOR_NAME if len(modes) > 1 else None,
+            "vector_dimensions": CASEBIBLE_EMBED_DIMENSIONS if len(modes) > 1 else None,
+        }

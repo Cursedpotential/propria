@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { UnitWorkspacePanel } from "./unit-workspace-panel";
 import { Button } from "@/components/ui/button";
 import { ApiError, uploadProfferSource } from "@/lib/api-client";
 import { placementCall as sharedPlacementCall, receiptProof, SOURCE_CATEGORIES, type PlacementAdmission, type PlacementMember, type PlacementOperation, type PlacementReceipt, type PlacementUnit, type SourceCategory } from "@/lib/placement-client";
@@ -31,7 +32,7 @@ function invalidatePlacementRequests(generation: { current: number }): number {
  * exact plan/recovery/receipt and selected processing pins. Effects: explicit shared HTTP calls;
  * choose for Sources preparation without case scope; originals are never renamed locally.
  */
-export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch, onContextChange }: { landing: UploadedLanding | null; mode: MatterMode; onSelection: (value: PlacementSelection | null) => void; contextSearch?: string; onContextChange?: (search: string) => void }) {
+export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch, onContextChange }: { landing: UploadedLanding | null; mode: MatterMode; onSelection?: (value: PlacementSelection | null) => void; contextSearch?: string; onContextChange?: (search: string) => void }) {
   /** Preserve all Sources query parameters while publishing placement references through the parent router. */
   function publishContext(nextUnitId = unitId, nextOperationId = operationId) {
     onContextChange?.(mergePlacementSearchContext(contextSearch ?? location.search, nextUnitId, nextOperationId));
@@ -49,13 +50,13 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
     invalidatePlacementRequests(requestGeneration);
     setBusy(false);
     setStatusFresh(false);
-    onSelection(null);
+    onSelection?.(null);
   }
-  const [initial] = useState(rememberedContext);
+  const [initial] = useState(() => landing ? { unit: "", operation: "" } : rememberedContext());
   const requestGeneration = useRef(0);
   const contextInitialized = useRef(false);
-  const [unitId, setUnitId] = useState(() => new URLSearchParams(location.search).get("unit") ?? initial.unit);
-  const [operationId, setOperationId] = useState(() => new URLSearchParams(location.search).get("operation") ?? initial.operation);
+  const [unitId, setUnitId] = useState(() => landing ? "" : new URLSearchParams(location.search).get("unit") ?? initial.unit);
+  const [operationId, setOperationId] = useState(() => landing ? "" : new URLSearchParams(location.search).get("operation") ?? initial.operation);
   const [unit, setUnit] = useState<PlacementUnit | null>(null);
   const [operation, setOperation] = useState<PlacementOperation | null>(null);
   const [receipt, setReceipt] = useState<PlacementReceipt | null>(null);
@@ -85,7 +86,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
   /** Keep selection proof absent until a fresh backend admission succeeds; inputs: action; effects: shared HTTP. */
   async function act(work: () => Promise<void>, confirmsCurrentStatus = false) {
     const generation = ++requestGeneration.current;
-    setBusy(true); setError(null); setBlocker(null); setStatusFresh(false); onSelection(null);
+    setBusy(true); setError(null); setBlocker(null); setStatusFresh(false); onSelection?.(null);
     try {
       await work();
       if (generation === requestGeneration.current && confirmsCurrentStatus) setStatusFresh(true);
@@ -145,13 +146,14 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
     setBusy(false);
     queueMicrotask(() => {
       setUnitId(nextUnitId); setOperationId(nextOperationId); setUnit(null); setOperation(null);
-      setReceipt(null); setSelectedMembers([]); setStatusFresh(false); setBlocker(null); onSelection(null);
+      setReceipt(null); setSelectedMembers([]); setStatusFresh(false); setBlocker(null); onSelection?.(null);
       if (nextUnitId || nextOperationId) void act(async () => { await refresh(nextUnitId, nextOperationId); }, true);
     });
     // The external router search string is the trigger; refresh uses the matching IDs captured above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contextSearch]);
   useEffect(() => {
+    if (landing) return;
     const query = new URLSearchParams(contextSearch ?? location.search);
     const requestedUnitId = query.get("unit") ?? initial.unit;
     const requestedOperationId = query.get("operation") ?? initial.operation;
@@ -166,7 +168,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
     queueMicrotask(() => {
     if (!active) return;
     setBusy(false);
-    setUnit(null); setOperation(null); setReceipt(null); setSelectedMembers([]); setBlocker(null); setStatusFresh(false); onSelection(null);
+    setUnit(null); setOperation(null); setReceipt(null); setSelectedMembers([]); setBlocker(null); setStatusFresh(false); onSelection?.(null);
     setUnitId(""); setOperationId(""); setContentVersion(landing.receipt.sha256);
     setMembersText(JSON.stringify([{
       member_id: `member-${landing.selectionId}`, native_path: landing.name, required: true,
@@ -264,7 +266,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       const saved = await placementCall<PlacementUnit>("/units", "POST", {
         unit_id: id, unit_slug: id, identity_ref: `acquisition:${landing.receipt.acquisition_id}`,
         identity_provenance: { kind: "new-upload", acquisition_id: landing.receipt.acquisition_id, acquisition_ref: landing.receipt.acquisition_ref, validation_ref: landing.receipt.validation_ref },
-        content_version: contentVersion, member_revision: 1, revision: 1, boundary, category,
+        content_version: contentVersion, member_revision: "1", revision: "1", boundary, category,
         package_format: format, decision_ref: decision, members,
       });
       if (generation !== requestGeneration.current) return;
@@ -304,7 +306,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
   async function selectProcessing() {
     if (!statusFresh || !receipt || !selectedMembers.length) throw new Error("Refresh current backend status and read a completed receipt before selecting members for Process.");
     const admitted = await placementCall<PlacementAdmission>("/admission", "POST", receiptProof(receipt, selectedMembers));
-    onSelection({ receipt: admitted.receipt, members: admitted.members });
+    onSelection?.({ receipt: admitted.receipt, members: admitted.members });
     setNotice("The backend verified the selected member pins. Use the separate Process action to explicitly start application processing in place.");
   }
 
@@ -357,7 +359,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !unit || hasPendingCatalogEdits()} onClick={() => void act(plan, true)}>Review placement / verify existing home</Button>
       <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !statusFresh || !operation} onClick={() => void act(() => execute("execute"), true)}>Execute reviewed plan</Button>
       <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !statusFresh || !operationId} onClick={() => void act(() => execute("recover"), true)}>Resume same operation / reconcile</Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOperationId(""); setOperation(null); setReceipt(null); setStatusFresh(false); publishContext(unitId, ""); onSelection(null); }}>Prepare a new plan after catalog edits</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOperationId(""); setOperation(null); setReceipt(null); setStatusFresh(false); publishContext(unitId, ""); onSelection?.(null); }}>Prepare a new plan after catalog edits</Button>
     </div>
     {(blocker || operation?.blocker) && <div className="my-2 rounded border border-destructive p-2" role="alert">
       <strong>{(blocker ?? operation?.blocker)?.code}: {(blocker ?? operation?.blocker)?.message}</strong>
@@ -383,13 +385,14 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
       <details><summary>Exact operation / collision and dependency details</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(operation, null, 2)}</pre></details>
     </div>}
     {receipt && <div className="my-2 rounded border p-2"><p className="break-all">Completed placement receipt {receipt.receipt_id} · Content {receipt.content_version} · Membership {receipt.member_revision}</p>
-      {receipt.members.map((member) => <label key={member.member_id} className="my-1 block"><input type="checkbox" checked={selectedMembers.includes(member.member_id)} onChange={(e) => { onSelection(null); setSelectedMembers((current) => e.target.checked ? [...current, member.member_id] : current.filter((id) => id !== member.member_id)); }} /> {unit?.members.find((m) => m.member_id === member.member_id)?.native_path ?? member.member_id} · {JSON.stringify(member.location)}</label>)}
-      <Button size="sm" variant="outline" disabled={busy || !statusFresh || !selectedMembers.length} onClick={() => void act(selectProcessing, true)}>Verify selected members for Process</Button>
+      {receipt.members.map((member) => <label key={member.member_id} className="my-1 block">{onSelection && <input type="checkbox" checked={selectedMembers.includes(member.member_id)} onChange={(e) => { onSelection?.(null); setSelectedMembers((current) => e.target.checked ? [...current, member.member_id] : current.filter((id) => id !== member.member_id)); }} />} {unit?.members.find((m) => m.member_id === member.member_id)?.native_path ?? member.member_id} · {JSON.stringify(member.location)}</label>)}
+      {onSelection && <Button size="sm" variant="outline" disabled={busy || !statusFresh || !selectedMembers.length} onClick={() => void act(selectProcessing, true)}>Verify selected members for Process</Button>}
     </div>}
+    {unit && receipt && statusFresh && receipt.unit_id === unit.unit_id && <UnitWorkspacePanel key={`${unit.unit_id}:${unit.revision}:${receipt.receipt_id}:${mode}`} unit={unit} receipt={receipt} mode={mode} />}
     {busy && <p role="status">Checking shared catalog / placement service…</p>}
-    {mode === "DEV" && <p role="status" className="my-2">DEV mode is read-only for upload and placement. Process admission remains a separate backend check.</p>}
+    {mode === "DEV" && <p role="status" className="my-2">DEV mode is read-only for upload and placement.</p>}
     {notice && <p role="status" className="my-2">{notice}</p>}
     {error && <p role="alert" className="my-2 text-destructive">{error} Keep this unit and operation selected; use recheck, catalog/member editing, or same-operation resume above.</p>}
-    {receipt && !statusFresh && <p role="status" className="my-2">The displayed receipt is the last read only. Refresh failed or the record changed; Process stays disabled until backend status is refreshed.</p>}
+    {receipt && !statusFresh && <p role="status" className="my-2">The displayed receipt is the last verified view. Recheck the package before preparing its workspace.</p>}
   </details>;
 }

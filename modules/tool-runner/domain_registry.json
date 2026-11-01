@@ -21,7 +21,8 @@
       "path": "/n8n/mcp",
       "native_count": 54,
       "resource_root": "n8n",
-      "availability": "registered"
+      "availability": "registered",
+      "tool_exposure": "full-native"
     },
     "docstore": {
       "name": "Governed documentation, decisions and records",
@@ -186,6 +187,123 @@
         "trial-surreal-docs",
         "workbench",
         "workbench-trial"
+      ]
+    },
+    "codex": {
+      "name": "remote-codex",
+      "server_id": "184bba45ab93427696fea7f62d578ade",
+      "path": "/codex/mcp",
+      "native_count": 6,
+      "resource_root": "codex",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "cloudflare-docs": {
+      "name": "cloudflare-docs",
+      "server_id": "cdb7aa4198bc4fc394ee8b11037559d6",
+      "path": "/cloudflare-docs/mcp",
+      "native_count": 2,
+      "resource_root": "cloudflare-docs",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "n8n-docs": {
+      "name": "n8n-docs",
+      "server_id": "4cd2eda15e634147a07f9c9848d97e6e",
+      "path": "/n8n-docs/mcp",
+      "native_count": 3,
+      "resource_root": "n8n-docs",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "context7": {
+      "name": "context7",
+      "server_id": "afab426b3755478080a349052f99254a",
+      "path": "/context7/mcp",
+      "native_count": 2,
+      "resource_root": "context7",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "glide": {
+      "name": "glide-data-grid",
+      "server_id": "4c217785d57f48da9b12014eec7d91e7",
+      "path": "/glide/mcp",
+      "native_count": 3,
+      "resource_root": "glide",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "memsearch": {
+      "name": "memsearch",
+      "server_id": "3b578fe024194f4ca1ef93c8ad362d95",
+      "path": "/memsearch/mcp",
+      "native_count": 4,
+      "resource_root": "memsearch",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "surrealdb": {
+      "name": "surrealdb",
+      "server_id": "b67cbe99052a46209acad26308a871e9",
+      "path": "/surrealdb/mcp",
+      "native_count": 10,
+      "resource_root": "surrealdb",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "atomic": {
+      "name": "atomic-tools",
+      "server_id": "85016c5244f6440eb665e2e9c9338eb1",
+      "path": "/atomic/mcp",
+      "native_count": 1,
+      "resource_root": "atomic",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "advocatio": {
+      "name": "advocatio",
+      "server_id": "48d341d4e7b441618ec79c96e6671dc1",
+      "path": "/advocatio/mcp",
+      "native_count": 5,
+      "resource_root": "advocatio",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "coolify": {
+      "name": "coolify-write",
+      "server_id": "e0bc95b5e93148e785154c350fc72830",
+      "path": "/coolify/mcp",
+      "native_count": 43,
+      "resource_root": "coolify",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "dev-docs": {
+      "name": "dev-docs",
+      "server_id": "e6bf594590134686a2f10990c244f97b",
+      "path": "/dev-docs/mcp",
+      "native_count": 7,
+      "resource_root": "dev-docs",
+      "availability": "registered",
+      "tool_exposure": "full-native"
+    },
+    "processing": {
+      "name": "Processing: Brain and source tools",
+      "server_id": "85016c5244f6440eb665e2e9c9338eb1",
+      "path": "/processing/mcp",
+      "native_count": 1,
+      "resource_root": "processing",
+      "availability": "registered",
+      "tool_exposure": "full-native",
+      "description": "On-demand source processing through the registered atomic_tools catalog: parsers, extraction, chunking, repair and ingest.context-drain; Brain operations appear when registered by the existing tool runtime. Browse exact contracts before execution. Data placement and Go/Temporal orchestration are not exposed unless present in that catalog.",
+      "keywords": [
+        "processing",
+        "Brain",
+        "parsers",
+        "chunking",
+        "ingest",
+        "sources"
       ]
     }
   }

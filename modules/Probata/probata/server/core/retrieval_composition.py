@@ -58,6 +58,7 @@ async def collect_legs(request: RetrievalRequest, legs: Mapping[str, RetrievalLe
     Inputs are a validated request and injected readers; output is per-leg hits/outcomes for graph verification.
     Pick this boundary to isolate one unavailable provider without silently declaring the whole query complete.
     """
+
     async def collect(name: str) -> tuple[str, list[ReadHit], LegOutcome]:
         """Read one named leg; return hits and a safe outcome, with only the injected callback's read effects."""
         if name not in legs:
@@ -117,7 +118,8 @@ def verify_coordinates(state: RetrievalState) -> RetrievalState:
                 unique[name].append(hit)
     outcomes = [
         LegOutcome(name=outcome.name, status="failed", error=invalid[outcome.name])
-        if outcome.name in invalid else outcome.model_copy(update={"count": len(unique[outcome.name])})
+        if outcome.name in invalid
+        else outcome.model_copy(update={"count": len(unique[outcome.name])})
         for outcome in state["outcomes"]
     ]
     return {
@@ -147,17 +149,23 @@ def fuse_results(state: RetrievalState) -> RetrievalState:
 
         def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
             """Return nodes for an already-executed query; source identity participates in library deduplication."""
-            return [NodeWithScore(
-                # TextNode.hash includes metadata. Text-only deduplication would erase distinct origins.
-                node=TextNode(id_=hit.citation.identity(), text=hit.text,
-                              metadata={"citation_identity": hit.citation.identity()}),
-                score=hit.score,
-            ) for hit in self.hits]
+            return [
+                NodeWithScore(
+                    # TextNode.hash includes metadata. Text-only deduplication would erase distinct origins.
+                    node=TextNode(
+                        id_=hit.citation.identity(),
+                        text=hit.text,
+                        metadata={"citation_identity": hit.citation.identity()},
+                    ),
+                    score=hit.score,
+                )
+                for hit in self.hits
+            ]
 
     originals: dict[str, ReadHit] = {}
     origins: dict[str, list[str]] = {}
     vector_targets: dict[str, dict[str, str | None]] = {}
-    retrievers = []
+    retrievers: list[BaseRetriever] = []
     for name, hits in state["hits"].items():
         if not hits:
             continue
@@ -170,14 +178,25 @@ def fuse_results(state: RetrievalState) -> RetrievalState:
     # QueryFusionRetriever resolves an LLM even with expansion disabled. Explicit inert MockLLM prevents
     # resolving global Settings.llm (and an implicit OpenAI credential/provider); it is never invoked.
     fusion = QueryFusionRetriever(
-        retrievers, llm=MockLLM(), num_queries=1, use_async=False,
-        mode=FUSION_MODES.RECIPROCAL_RANK, similarity_top_k=state["request"].limit,
+        retrievers,
+        llm=MockLLM(),
+        num_queries=1,
+        use_async=False,
+        mode=FUSION_MODES.RECIPROCAL_RANK,
+        similarity_top_k=state["request"].limit,
     )
     ranked = fusion.retrieve(state["request"].query)
-    return {"items": tuple(RankedHit(
-        **originals[node.node.id_].model_dump(exclude={"score"}),
-        score=node.score, legs=tuple(origins[node.node.id_]), vector_targets=vector_targets[node.node.id_],
-    ) for node in ranked)}
+    return {
+        "items": tuple(
+            RankedHit(
+                **originals[node.node.id_].model_dump(exclude={"score"}),
+                score=node.score,
+                legs=tuple(origins[node.node.id_]),
+                vector_targets=vector_targets[node.node.id_],
+            )
+            for node in ranked
+        )
+    }
 
 
 def finish_results(state: RetrievalState) -> RetrievalState:
@@ -186,10 +205,16 @@ def finish_results(state: RetrievalState) -> RetrievalState:
     status: Literal["success", "partial", "failed"] = (
         "failed" if failed == len(state["outcomes"]) else "partial" if failed else "success"
     )
-    return {"response": RetrievalResponse(
-        request_id=state["request"].request_id, mode=state["request"].mode, scope=state["request"].scope, status=status,
-        items=state.get("items", ()), legs=tuple(state["outcomes"]),
-    )}
+    return {
+        "response": RetrievalResponse(
+            request_id=state["request"].request_id,
+            mode=state["request"].mode,
+            scope=state["request"].scope,
+            status=status,
+            items=state.get("items", ()),
+            legs=tuple(state["outcomes"]),
+        )
+    }
 
 
 def route_hits(state: RetrievalState) -> str:

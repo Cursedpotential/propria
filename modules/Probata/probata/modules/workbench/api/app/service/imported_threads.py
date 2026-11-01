@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-from datetime import timedelta
 from typing import Any
 
 from app.service import imported
@@ -115,28 +114,39 @@ async def thread_messages(
     if around and not cursor:
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", around):
             raise imported.ImportedError("Unknown message", 422)
-        found = await asyncio.to_thread(imported.pg.message_time, matter, around)
+        found = await asyncio.to_thread(imported.pg.message_time, matter, around, export_key, conv)
         if found is None:
-            raise imported.ImportedError("Unknown message", 404)
-        ts = (found["occurred_at"] + timedelta(hours=12)).isoformat()
-        row_id = "ffffffff-ffff-ffff-ffff-ffffffffffff"
-        direction, limit = "before", max(limit, 60)
-    rows = await asyncio.to_thread(
-        imported.pg.messages, matter, export_key, conv, ts=ts, row_id=row_id, direction=direction, limit=limit)
-    more = len(rows) > limit
-    rows = rows[:limit]
-    if direction == "before":
-        rows.reverse()  # newest page, shown oldest-first like a chat
+            raise imported.ImportedError("Message does not belong to this conversation", 404)
+        if found["occurred_at"] is None:
+            raise imported.ImportedError("Message timestamp unavailable for paging", 422)
+        ts, row_id = found["occurred_at"].isoformat(), around
+        older_limit = limit // 2
+        newer_limit = limit - older_limit
+        older, newer = await asyncio.gather(
+            asyncio.to_thread(imported.pg.messages, matter, export_key, conv,
+                              ts=ts, row_id=row_id, direction="before", limit=older_limit),
+            asyncio.to_thread(imported.pg.messages, matter, export_key, conv,
+                              ts=ts, row_id=row_id, direction="after", limit=newer_limit, inclusive=True),
+        )
+        rows = list(reversed(older[:older_limit])) + newer[:newer_limit]
+        if not any(row["id"].lower() == around.lower() for row in rows):
+            raise imported.ImportedError("Requested message is no longer available", 404)
+        has_older, has_newer = len(older) > older_limit, len(newer) > newer_limit
+    else:
+        rows = await asyncio.to_thread(
+            imported.pg.messages, matter, export_key, conv, ts=ts, row_id=row_id, direction=direction, limit=limit)
+        more = len(rows) > limit
+        rows = rows[:limit]
+        if direction == "before":
+            rows.reverse()
+        # The inverse boundary lets the client revisit pages evicted from its bounded window.
+        has_older = more if direction == "before" else bool(cursor)
+        has_newer = more if direction == "after" else bool(cursor)
     items = [imported._message(row, people, source["owner"]) for row in rows]
     first = rows[0] if rows else None
     last = rows[-1] if rows else None
-    if direction == "before":
-        older_cursor = imported._cursor_encode(first["occurred_at"], first["id"]) if first and more else None
-        # A window opened around a search hit ends before the thread's newest message.
-        newer_cursor = imported._cursor_encode(last["occurred_at"], last["id"]) if last and around else None
-    else:
-        older_cursor = None
-        newer_cursor = imported._cursor_encode(last["occurred_at"], last["id"]) if last and more else None
+    older_cursor = imported._cursor_encode(first["occurred_at"], first["id"]) if first and has_older else None
+    newer_cursor = imported._cursor_encode(last["occurred_at"], last["id"]) if last and has_newer else None
     return {
         "thread_id": thread_id,
         "source": {k: source[k] for k in ("id", "file_name", "format", "device", "owner", "owner_name")},

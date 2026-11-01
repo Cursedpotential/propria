@@ -55,6 +55,14 @@ services:
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
+      # Opt-in (2026-10-31): the shared placement lane starts only once its restricted catalog secret is
+      # provisioned on the host; set SOURCE_PLACEMENT_DATABASE_URL_FILE=/run/secrets/source-placement-database-url
+      # in Coolify then. Unset leaves placement disabled instead of stopping the whole service at startup.
+      SOURCE_PLACEMENT_DATABASE_URL_FILE: ${SOURCE_PLACEMENT_DATABASE_URL_FILE:-}
+      SOURCE_PLACEMENT_BUCKET: salem-data
+      SOURCE_PLACEMENT_PREFIX: SourceCorpus/
+      SOURCE_PLACEMENT_MAX_BYTES: "268435456"
+      SOURCE_PLACEMENT_SCRATCH_ROOT: /data/proffer/derive-scratch/source-placement
       # STEP 2 OF THE TSNET CUTOVER DELETES THESE TWO LINES (and drops
       # network_mode: host, which only exists to preserve the direct Tailscale
       # socket peer for this host bind). The binary fails closed if
@@ -111,6 +119,8 @@ services:
       # up to 16. Byline: Claude Code · Opus 5 · 2026-09-21
       PROFFER_BATCH_MAX_IN_FLIGHT: ${PROFFER_BATCH_MAX_IN_FLIGHT:-1}
     volumes:
+      - /data/probata/secrets/source-placement/database-url:/run/secrets/source-placement-database-url:ro
+      - /data/probata/volumes/proffer/derive-scratch/source-placement:/data/proffer/derive-scratch/source-placement
       # Native AI review verifies external bundles through the existing shared volume.
       # Keep short-form read-only mounts: the managed renderer preserves their access mode.
       - /data/probata/volumes/proffer/derive-scratch/ai-content:/data/proffer/derive-scratch/ai-content:ro

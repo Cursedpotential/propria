@@ -3,7 +3,6 @@ package libraryvalidation
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,9 +13,7 @@ import (
 func TestRuntimeAdmissionUsesExistingParserImportsAndRegularInterpreter(t *testing.T) {
 	python := os.Getenv("LIBRARY_VALIDATION_TEST_PYTHON")
 	if python == "" {
-		var err error
-		python, err = exec.LookPath("python")
-		require.NoError(t, err)
+		t.Skip("server-side integration test: set LIBRARY_VALIDATION_TEST_PYTHON to the existing parser environment (regular interpreter with lxml and pypdf)")
 	}
 	python, err := filepath.Abs(python)
 	require.NoError(t, err)

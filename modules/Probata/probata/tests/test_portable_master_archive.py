@@ -1,4 +1,5 @@
 """Exercise real ZIP entry reads and cold closures using retained synthetic packages."""
+
 from __future__ import annotations
 
 import copy
@@ -29,12 +30,21 @@ SOURCE = {"id": "source:synthetic-zip-v1", "platform": "chatgpt", "native_ids": 
 
 
 def chat(cid="one", pointer="file-service://file-alpha"):
-    return {"id": cid, "unknown": {"keep": [False, 4]}, "mapping": {
-        "root": {"parent": None, "message": None},
-        "turn": {"parent": "root", "message": {"author": {"role": "user"},
-                 "content": {"parts": ["Repeated", {"asset_pointer": pointer}]}}},
-        "repeat": {"parent": "turn", "message": {"author": {"role": "assistant"},
-                   "content": {"parts": ["Repeated"]}}}}}
+    return {
+        "id": cid,
+        "unknown": {"keep": [False, 4]},
+        "mapping": {
+            "root": {"parent": None, "message": None},
+            "turn": {
+                "parent": "root",
+                "message": {"author": {"role": "user"}, "content": {"parts": ["Repeated", {"asset_pointer": pointer}]}},
+            },
+            "repeat": {
+                "parent": "turn",
+                "message": {"author": {"role": "assistant"}, "content": {"parts": ["Repeated"]}},
+            },
+        },
+    }
 
 
 class ArchiveTests(unittest.TestCase):
@@ -45,12 +55,17 @@ class ArchiveTests(unittest.TestCase):
         self.source = copy.deepcopy(SOURCE)
 
     def write(self, entries=None):
-        entries = entries if entries is not None else [
-            ("conversations.json", json.dumps([chat(), chat("two")]).encode()),
-            ("user.json", b'{"uninterpreted":{"metadata":true}}'),
-            ("assets/file-alpha-report.txt", b"Complete generated work\nTHE END"),
-            ("unknown.bin", b"\x00\xff\x10"),
-            ("empty-dir/", b"")]
+        entries = (
+            entries
+            if entries is not None
+            else [
+                ("conversations.json", json.dumps([chat(), chat("two")]).encode()),
+                ("user.json", b'{"uninterpreted":{"metadata":true}}'),
+                ("assets/file-alpha-report.txt", b"Complete generated work\nTHE END"),
+                ("unknown.bin", b"\x00\xff\x10"),
+                ("empty-dir/", b""),
+            ]
+        )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             with zipfile.ZipFile(self.path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -99,10 +114,17 @@ class ArchiveTests(unittest.TestCase):
         self.assertTrue(all(row["status"] == "resolved" for row in bindings))
         shared = masters[0].manifest["assets"][0]
         self.assertIn(shared["id"], package.asset_bytes)
-        self.assertTrue(os.path.samefile(Path(receipt["package_path"]) / shared["path"],
-                                        Path(conv_receipts[0]["package_path"]) / shared["path"]))
-        self.assertTrue(os.path.samefile(Path(conv_receipts[1]["package_path"]) / shared["path"],
-                                        Path(conv_receipts[0]["package_path"]) / shared["path"]))
+        self.assertTrue(
+            os.path.samefile(
+                Path(receipt["package_path"]) / shared["path"], Path(conv_receipts[0]["package_path"]) / shared["path"]
+            )
+        )
+        self.assertTrue(
+            os.path.samefile(
+                Path(conv_receipts[1]["package_path"]) / shared["path"],
+                Path(conv_receipts[0]["package_path"]) / shared["path"],
+            )
+        )
         # Archive-only retained unknown bytes are part of the package, not lost.
         self.assertIn(b"\x00\xff\x10", package.asset_bytes.values())
 
@@ -115,8 +137,13 @@ class ArchiveTests(unittest.TestCase):
         self.assertFalse(report["known_conversations_complete"])
 
     def test_duplicate_names_preserve_both_bytes_and_block_ambiguous_pointer(self):
-        snapshot = self.write([("conversations.json", json.dumps(chat(pointer="file-service://same.txt")).encode()),
-                               ("same.txt", b"First"), ("same.txt", b"Second")])
+        snapshot = self.write(
+            [
+                ("conversations.json", json.dumps(chat(pointer="file-service://same.txt")).encode()),
+                ("same.txt", b"First"),
+                ("same.txt", b"Second"),
+            ]
+        )
         _, package = self.save(package_draft(snapshot, created_at=NOW))
         self.assertIn(b"First", package.asset_bytes.values())
         self.assertIn(b"Second", package.asset_bytes.values())
@@ -140,8 +167,13 @@ class ArchiveTests(unittest.TestCase):
         link = zipfile.ZipInfo("file-alpha")
         link.create_system = 3
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
-        snapshot = self.write([("conversations.json", json.dumps(chat()).encode()),
-                               ("../escape", b"not extracted"), (link, b"/etc/passwd")])
+        snapshot = self.write(
+            [
+                ("conversations.json", json.dumps(chat()).encode()),
+                ("../escape", b"not extracted"),
+                (link, b"/etc/passwd"),
+            ]
+        )
         _, package = self.save(package_draft(snapshot, created_at=NOW))
         exports, _ = decode_members(snapshot)
         attachments, observations = discover_attachments(snapshot, exports[0])
@@ -153,10 +185,12 @@ class ArchiveTests(unittest.TestCase):
     def test_unreadable_member_does_not_hide_available_siblings(self):
         self.write()
         original_open = zipfile.ZipFile.open
+
         def broken_open(archive, member, *args, **kwargs):
             if isinstance(member, zipfile.ZipInfo) and member.filename == "unknown.bin":
                 raise zipfile.BadZipFile("synthetic unreadable member")
             return original_open(archive, member, *args, **kwargs)
+
         with patch.object(zipfile.ZipFile, "open", broken_open):
             snapshot = read_zip(self.source, self.path)
         self.assertEqual(len(snapshot.members), 5)
@@ -203,8 +237,12 @@ class ArchiveTests(unittest.TestCase):
         self.assertFalse(report["known_conversations_complete"])
 
     def test_duplicate_transcript_names_have_distinct_source_versions(self):
-        snapshot = self.write([("conversations.json", json.dumps(chat("one", "none")).encode()),
-                               ("conversations.json", json.dumps(chat("two", "none")).encode())])
+        snapshot = self.write(
+            [
+                ("conversations.json", json.dumps(chat("one", "none")).encode()),
+                ("conversations.json", json.dumps(chat("two", "none")).encode()),
+            ]
+        )
         exports, _ = decode_members(snapshot)
         self.assertEqual(len({export.source["id"] for export in exports}), 2)
         self.assertEqual({export.source["extensions"]["propria.zip-entry"]["index"] for export in exports}, {0, 1})
@@ -212,10 +250,17 @@ class ArchiveTests(unittest.TestCase):
     def test_native_attachment_metadata_and_generated_download_links(self):
         value = chat()
         message = value["mapping"]["turn"]["message"]
-        message["metadata"] = {"attachments": [{"id": "file-alpha", "name": "My original.txt", "mime_type": "text/plain"}]}
+        message["metadata"] = {
+            "attachments": [{"id": "file-alpha", "name": "My original.txt", "mime_type": "text/plain"}]
+        }
         message["content"]["parts"].append("[Download](sandbox:/mnt/data/generated.py)")
-        snapshot = self.write([("conversations.json", json.dumps(value).encode()),
-                               ("file-alpha-doc.txt", b"native attachment"), ("generated.py", b"print('complete')")])
+        snapshot = self.write(
+            [
+                ("conversations.json", json.dumps(value).encode()),
+                ("file-alpha-doc.txt", b"native attachment"),
+                ("generated.py", b"print('complete')"),
+            ]
+        )
         exports, _ = decode_members(snapshot)
         attachments, observations = discover_attachments(snapshot, exports[0])
         self.assertEqual(len(attachments), 3)
@@ -239,8 +284,11 @@ class ArchiveTests(unittest.TestCase):
         exports, outcomes = decode_members(snapshot)
         self.assertEqual(outcomes[0]["status"], "decoded")
         draft = compose(exports, created_at=NOW)
-        unit = next(unit for unit in draft.records["units"]
-                    if unit["extensions"]["propria.coordinate"]["native_node_id"] == "turn")
+        unit = next(
+            unit
+            for unit in draft.records["units"]
+            if unit["extensions"]["propria.coordinate"]["native_node_id"] == "turn"
+        )
         self.assertEqual(unit["extensions"]["propria.native"]["parent"], ["unknown shape"])
         self.assertNotIn("parent_id", unit)
 
@@ -273,8 +321,9 @@ class ArchiveTests(unittest.TestCase):
     def test_same_chat_repeated_in_one_log_keeps_both_native_contributions(self):
         first, second = chat(), chat()
         second["mapping"]["repeat"]["message"]["content"]["parts"] = ["Variant retained"]
-        snapshot = self.write([("conversations.json", json.dumps([first, second]).encode()),
-                               ("file-alpha-report.txt", b"Generated")])
+        snapshot = self.write(
+            [("conversations.json", json.dumps([first, second]).encode()), ("file-alpha-report.txt", b"Generated")]
+        )
         _, package = self.save(package_draft(snapshot, created_at=NOW))
         masters, _, _, _ = self.conversations(snapshot)
         self.assertEqual(len(masters), 1)

@@ -25,7 +25,7 @@
 
 services:
   surreal-case:
-    image: surrealdb/surrealdb:v3.2.4
+    image: surrealdb/surrealdb:v3.3.4
     container_name: surreal-case
     restart: unless-stopped
     user: root                      # RocksDB dir is a host bind; run as root to avoid uid drift (single-tenant host)

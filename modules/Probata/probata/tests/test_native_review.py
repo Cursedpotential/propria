@@ -1,4 +1,5 @@
 """Exercise real native reopen/contribution validation on retained synthetic files only."""
+
 import copy
 import hashlib
 import json
@@ -7,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from native_review_fixture import build
+from tests.native_review_fixture import build
 from server.analysis.native_review import inspect_selection, NativeDependency
 from urllib.parse import urlsplit
 
@@ -23,8 +24,11 @@ def native():
 
 def inspect(value, request=None):
     """Invoke actual pure inspector with configured roots; outputs metadata, bounded file reads."""
-    return inspect_selection(request or {"pin": value["pin"], "originals": value["originals"]},
-                             Path(value["master_root"]), Path(value["original_root"]))
+    return inspect_selection(
+        request or {"pin": value["pin"], "originals": value["originals"]},
+        Path(value["master_root"]),
+        Path(value["original_root"]),
+    )
 
 
 def test_multi_original_and_many_units(native):
@@ -49,13 +53,25 @@ def test_matching_optional_original_digest_and_absent_pin(native):
     assert present["contributions"] == absent["contributions"]
 
 
-@pytest.mark.parametrize("variant,code", [
-    ("different_export_same_component", "portable_original_digest_mismatch"),
-    ("wrong_length", "portable_original_digest_mismatch"),
-    ("unsupported_algorithm", "portable_original_digest_algorithm_unsupported"),
-    *[(name, "portable_original_digest_invalid") for name in
-      ("malformed_value", "missing_length", "null", "boolean_length", "negative_length", "extra_field")],
-])
+@pytest.mark.parametrize(
+    "variant,code",
+    [
+        ("different_export_same_component", "portable_original_digest_mismatch"),
+        ("wrong_length", "portable_original_digest_mismatch"),
+        ("unsupported_algorithm", "portable_original_digest_algorithm_unsupported"),
+        *[
+            (name, "portable_original_digest_invalid")
+            for name in (
+                "malformed_value",
+                "missing_length",
+                "null",
+                "boolean_length",
+                "negative_length",
+                "extra_field",
+            )
+        ],
+    ],
+)
 def test_conflicting_or_malformed_present_original_digest(native, variant, code):
     """Reject conflicting/malformed declared original pins with safe exact codes; actual reopen path only."""
     with pytest.raises(NativeDependency, match="^" + code + "$"):
@@ -72,7 +88,11 @@ def test_same_selected_component_cannot_replace_declared_original(native):
     assert json.loads(before)["mapping"]["n1"] == json.loads(changed)["mapping"]["n1"]
     different = path.with_name("different-export-same-component.json")
     different.write_bytes(changed)
-    original.update(original_ref=different.as_uri(), original_bytes=len(changed), original_sha256=hashlib.sha256(changed).hexdigest())
+    original.update(
+        original_ref=different.as_uri(),
+        original_bytes=len(changed),
+        original_sha256=hashlib.sha256(changed).hexdigest(),
+    )
     with pytest.raises(NativeDependency, match="^portable_original_digest_mismatch$"):
         inspect(native, {"pin": native["digest_pins"]["matching"], "originals": originals})
 
@@ -87,20 +107,25 @@ def test_changed_original_component_is_not_primary_substitution(native):
     raw = json.dumps(value).encode()
     changed = path.with_name("changed-original.json")
     changed.write_bytes(raw)
-    original.update(original_ref=changed.as_uri(), original_bytes=len(raw), original_sha256=hashlib.sha256(raw).hexdigest())
+    original.update(
+        original_ref=changed.as_uri(), original_bytes=len(raw), original_sha256=hashlib.sha256(raw).hexdigest()
+    )
     with pytest.raises(NativeDependency, match="original_contribution_mismatch"):
         inspect(native, request)
 
 
 def test_factored_contribution_preserves_exact_v2_mapping(native):
     """Use actual cross-format consolidation and native resolvers; metadata output, retained synthetic files."""
-    from test_portable_master_profiles import source, raw, native_chat, markdown
+    from tests.test_portable_master_profiles import source, raw, native_chat, markdown
     from server.analysis.portable_master.compose import compose
     from server.analysis.portable_master.crossformat import consolidate
     from server.analysis.portable_master.files import publish
     from server.analysis.portable_master.native import decode
-    inputs = [(source("native", "chatgpt-official-json"), raw(native_chat()), "chatgpt"),
-              (source("markdown", "role-markdown"), markdown(), "gemini_markdown")]
+
+    inputs = [
+        (source("native", "chatgpt-official-json"), raw(native_chat()), "chatgpt"),
+        (source("markdown", "role-markdown"), markdown(), "gemini_markdown"),
+    ]
     draft = compose(decode(*inputs[0][:2]), created_at="2026-10-25T08:00:00Z")
     combined, _, separate = consolidate(draft, [decode(*inputs[1][:2])[0]], created_at="2026-10-25T08:00:00Z")
     assert not separate
@@ -112,33 +137,54 @@ def test_factored_contribution_preserves_exact_v2_mapping(native):
         path = Path(native["original_root"]) / (src["id"].split(":")[1] + ".original")
         path.write_bytes(data)
         if src["id"] in labels:
-            originals.append({"source_label": src["id"], "original_ref": path.as_uri(), "source_format": fmt,
-                              "original_bytes": len(data), "original_sha256": hashlib.sha256(data).hexdigest()})
+            originals.append(
+                {
+                    "source_label": src["id"],
+                    "original_ref": path.as_uri(),
+                    "source_format": fmt,
+                    "original_bytes": len(data),
+                    "original_sha256": hashlib.sha256(data).hexdigest(),
+                }
+            )
     receipt = publish(combined, Path(native["master_root"]))
-    pin = {"closure": Path(receipt["package_path"]).relative_to(native["master_root"]).as_posix(),
-           "master_id": combined.manifest["master_id"], "generation": combined.manifest["generation"],
-           "manifest_sha256": receipt["manifest_digest"]["value"], "manifest_bytes": receipt["manifest_digest"]["byte_length"],
-           "native_unit_id": target["id"]}
+    pin = {
+        "closure": Path(receipt["package_path"]).relative_to(native["master_root"]).as_posix(),
+        "master_id": combined.manifest["master_id"],
+        "generation": combined.manifest["generation"],
+        "manifest_sha256": receipt["manifest_digest"]["value"],
+        "manifest_bytes": receipt["manifest_digest"]["byte_length"],
+        "native_unit_id": target["id"],
+    }
     observed = inspect(native, {"pin": pin, "originals": originals})
     assert any(c["mapping"] == mapping for c in observed["contributions"])
     assert len(observed["contributions"]) == len(target["source_refs"])
 
 
-@pytest.mark.parametrize("change,code", [
-    ("missing", "all_contributing_originals_required"),
-    ("duplicate", "original_binding_ambiguous"),
-    ("wrong_digest", "original_digest_mismatch"),
-    ("wrong_format", "original_native_format_unsupported"),
-    ("wrong_length", "original_byte_length_mismatch"),
-    ("outside", "original_outside_materialization_root"),
-])
+@pytest.mark.parametrize(
+    "change,code",
+    [
+        ("missing", "all_contributing_originals_required"),
+        ("duplicate", "original_binding_ambiguous"),
+        ("wrong_digest", "original_digest_mismatch"),
+        ("wrong_format", "original_native_format_unsupported"),
+        ("wrong_length", "original_byte_length_mismatch"),
+        ("outside", "original_outside_materialization_root"),
+    ],
+)
 def test_no_partial_observation(native, change, code):
     """Reject missing/altered contributor authority before returning a usable observation; reads only."""
     request = {"pin": native["pin"], "originals": copy.deepcopy(native["originals"])}
-    if change == "missing": request["originals"].pop()
-    elif change == "duplicate": request["originals"].append(request["originals"][0])
-    elif change == "wrong_digest": request["originals"][1]["original_sha256"] = "0" * 64
-    elif change == "wrong_format": request["originals"][1]["source_format"] = "claude"
-    elif change == "wrong_length": request["originals"][1]["original_bytes"] -= 1
-    elif change == "outside": request["originals"][1]["original_ref"] = "file:///outside/original.json"
-    with pytest.raises(NativeDependency, match=code): inspect(native, request)
+    if change == "missing":
+        request["originals"].pop()
+    elif change == "duplicate":
+        request["originals"].append(request["originals"][0])
+    elif change == "wrong_digest":
+        request["originals"][1]["original_sha256"] = "0" * 64
+    elif change == "wrong_format":
+        request["originals"][1]["source_format"] = "claude"
+    elif change == "wrong_length":
+        request["originals"][1]["original_bytes"] -= 1
+    elif change == "outside":
+        request["originals"][1]["original_ref"] = "file:///outside/original.json"
+    with pytest.raises(NativeDependency, match=code):
+        inspect(native, request)

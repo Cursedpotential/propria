@@ -71,7 +71,7 @@ class ProjectionConnection(FakeConnection):
         super().__init__()
         self.fail_relation = False
 
-    async def query(self, statement, variables=None):
+    async def _statement(self, statement, variables=None):
         if statement.startswith("RELATE"):
             if self.fail_relation:
                 raise RuntimeError("injected network failure")
@@ -84,7 +84,7 @@ class ProjectionConnection(FakeConnection):
             }
             self.records[variables["edge"]] = result
             return result
-        return await super().query(statement, variables)
+        return await super()._statement(statement, variables)
 
 
 @pytest.mark.parametrize(

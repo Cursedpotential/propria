@@ -7,6 +7,7 @@ content, never human-message chunking or the legacy pending-chat projector.
 Application fingerprints below identify derived outputs; they are not custody hashes.
 Byline: Codex / GPT-6.1-Sol / 2026-10-06.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -33,8 +34,13 @@ CHUNK_CHARS = 7000
 MAX_BUNDLE_BYTES = 32 * 1024 * 1024
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 KINDS = {"artifact", "entity", "event", "fact", "strategy", "history", "document", "work_product"}
-FORMATS = {"chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json",
-           "claude_ai_export_json", "claude_conversations_json"}
+FORMATS = {
+    "chatgpt_official_json",
+    "chatgpt_json_array",
+    "chatgpt_conversations_json",
+    "claude_ai_export_json",
+    "claude_conversations_json",
+}
 PIN_FIELDS = ("request_id", "source_version_id", "operating_mode", "matter_id", "court_case_id")
 
 
@@ -140,7 +146,12 @@ def _read(ref: str, pin: dict[str, str], stage: str) -> dict[str, Any]:
         result = json.loads(path.read_bytes())
     except (ValueError, UnicodeError):
         raise ContentInvalid("retained AI bundle is not valid JSON") from None
-    if not isinstance(result, dict) or result.get("version") != VERSION or result.get("stage") != stage or result.get("pins") != pin:
+    if (
+        not isinstance(result, dict)
+        or result.get("version") != VERSION
+        or result.get("stage") != stage
+        or result.get("pins") != pin
+    ):
         raise ContentInvalid("bundle stage, version, or retained-source pins differ")
     if result.get("bundle_fingerprint") != _key({k: v for k, v in result.items() if k != "bundle_fingerprint"}):
         raise ContentInvalid("retained AI bundle application fingerprint differs")
@@ -181,13 +192,18 @@ def _save(path: Path, pin: dict[str, str], stage: str, data: dict[str, Any], *, 
     retry-safe payloads outside history; this protocol is not a hardware failure test.
     """
     pin = pins(pin)
-    if ("pins" in data and pins(data["pins"]) != pin) or (
-        "version" in data and data["version"] != VERSION
-    ) or ("stage" in data and data["stage"] != stage):
+    if (
+        ("pins" in data and pins(data["pins"]) != pin)
+        or ("version" in data and data["version"] != VERSION)
+        or ("stage" in data and data["stage"] != stage)
+    ):
         raise ContentInvalid("derived payload attempts to override retained bundle identity")
-    bundle = {**{key: value for key, value in data.items()
-                 if key not in {"version", "pins", "stage", "bundle_fingerprint"}},
-              "version": VERSION, "pins": pin, "stage": stage}
+    bundle = {
+        **{key: value for key, value in data.items() if key not in {"version", "pins", "stage", "bundle_fingerprint"}},
+        "version": VERSION,
+        "pins": pin,
+        "stage": stage,
+    }
     bundle["bundle_fingerprint"] = _key(bundle)
     encoded = _json(bundle)
     if len(encoded) > MAX_BUNDLE_BYTES:
@@ -227,7 +243,10 @@ def source_binding(conn: Any, pin: dict[str, str]) -> dict[str, Any]:
     select for source-only extraction without raw or normalized generation rows.
     """
     from sqlalchemy import text
-    row = conn.execute(text("""
+
+    row = (
+        conn.execute(
+            text("""
         SELECT s.workflow_id, s.status AS source_status, s.declared_format, src.source_key,
                s.matter_id::text AS matter_id, s.court_case_id::text AS court_case_id,
                (SELECT e.detail::jsonb FROM context.proffer_preview_binding b
@@ -242,7 +261,12 @@ def source_binding(conn: Any, pin: dict[str, str]) -> dict[str, Any]:
         JOIN context.source_version_object so ON so.source_version_id=s.id
           AND so.object_id=o.id AND so.object_role='original'
         WHERE s.id=CAST(:source AS uuid)
-    """), {"source": pin["source_version_id"]}).mappings().one_or_none()
+    """),
+            {"source": pin["source_version_id"]},
+        )
+        .mappings()
+        .one_or_none()
+    )
     if row is None or row["source_status"] != "retained":
         raise ContentInvalid("exact retained source and original-object membership are required")
     if row["workflow_id"] != pin["request_id"]:
@@ -250,12 +274,19 @@ def source_binding(conn: Any, pin: dict[str, str]) -> dict[str, Any]:
     admission = row["admission"] or {}
     if not isinstance(admission, dict):
         raise ContentInvalid("durable operating admission is malformed")
-    if any(row[name] != pin[name] or admission.get(name) != pin[name] for name in ("matter_id", "court_case_id")) or admission.get("operating_mode") != "LIVE":
+    if (
+        any(row[name] != pin[name] or admission.get(name) != pin[name] for name in ("matter_id", "court_case_id"))
+        or admission.get("operating_mode") != "LIVE"
+    ):
         raise ContentInvalid("stored source scope or durable LIVE admission differs from request pins")
     if row["declared_format"] not in FORMATS:
-        raise ContentInvalid("this bounded AI content rollout admits standard ChatGPT/Claude exports only; journals unsupported")
+        raise ContentInvalid(
+            "this bounded AI content rollout admits standard ChatGPT/Claude exports only; journals unsupported"
+        )
     if row["storage_class"] not in {"inline", "filesystem"}:
-        raise ContentInvalid("remote original needs independently verified provider VersionId before source-only processing")
+        raise ContentInvalid(
+            "remote original needs independently verified provider VersionId before source-only processing"
+        )
     if not isinstance(row["original_bytes"], int) or not 0 < row["original_bytes"] <= MAX_SOURCE_BYTES:
         raise ContentInvalid("retained original exceeds approved source byte bound")
     # These two local storage classes have no provider VersionId. A remote row
@@ -274,8 +305,10 @@ def read_verified_original(conn: Any, source: dict[str, Any]) -> Any:
     from sqlalchemy import text
 
     if source["storage_class"] == "inline":
-        payload = conn.execute(text("SELECT inline_bytes FROM context.retained_object WHERE id=CAST(:id AS uuid)"),
-                               {"id": source["original_object_id"]}).scalar_one()
+        payload = conn.execute(
+            text("SELECT inline_bytes FROM context.retained_object WHERE id=CAST(:id AS uuid)"),
+            {"id": source["original_object_id"]},
+        ).scalar_one()
         if not isinstance(payload, (bytes, memoryview)):
             raise ContentInvalid("retained inline original is unavailable")
         body = bytes(payload)
@@ -308,6 +341,7 @@ def _bound_source(pin: dict[str, str]) -> dict[str, Any]:
     select before loading a prepared, extracted, embedded, or publication bundle.
     """
     from server.context_chunks.db import read_only_connection
+
     with read_only_connection() as conn:
         return source_binding(conn, pin)
 
@@ -320,22 +354,35 @@ def _receipt(ref: str, bundle: dict[str, Any], **extra: Any) -> dict[str, Any]:
     """
     parsed = urlsplit(ref)
     path = Path(unquote(parsed.path))
-    if parsed.scheme != "file" or parsed.netloc or not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(_root()):
+    if (
+        parsed.scheme != "file"
+        or parsed.netloc
+        or not path.is_file()
+        or path.is_symlink()
+        or not path.resolve().is_relative_to(_root())
+    ):
         raise ContentInvalid("receipt bundle is outside retained AI root")
     if path.stat().st_size > MAX_BUNDLE_BYTES:
         raise ContentInvalid("receipt bundle exceeds bounded representation")
     source = bundle.get("source")
-    if (not isinstance(source, dict) or
-            source.get("source_version_id") != bundle["pins"]["source_version_id"] or
-            not isinstance(source.get("original_object_id"), str) or
-            not re.fullmatch(r"[0-9a-f]{64}", source.get("original_sha256", ""))):
+    if (
+        not isinstance(source, dict)
+        or source.get("source_version_id") != bundle["pins"]["source_version_id"]
+        or not isinstance(source.get("original_object_id"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", source.get("original_sha256", ""))
+    ):
         raise ContentInvalid("receipt lacks the verified retained original binding")
-    return {**bundle["pins"], "stage": bundle["stage"], "bundle_ref": ref,
-            "bundle_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            "source_object_id": source["original_object_id"],
-            "source_sha256": source["original_sha256"],
-            "version_id": source.get("version_id"),
-            **bundle.get("counts", {}), **extra}
+    return {
+        **bundle["pins"],
+        "stage": bundle["stage"],
+        "bundle_ref": ref,
+        "bundle_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "source_object_id": source["original_object_id"],
+        "source_sha256": source["original_sha256"],
+        "version_id": source.get("version_id"),
+        **bundle.get("counts", {}),
+        **extra,
+    }
 
 
 def conversation_windows(records: list[dict[str, Any]], max_chunks: int) -> list[dict[str, Any]]:
@@ -376,20 +423,37 @@ def conversation_windows(records: list[dict[str, Any]], max_chunks: int) -> list
                     continue
                 body_start, body_end = left - first, right - first
                 piece = record["body"][body_start:body_end]
-                pieces.append({**{k: v for k, v in record.items() if k != "body"},
-                    "body_start": body_start, "body_end": body_end, "text": piece,
-                    "source_span": {"start": body_start, "end": body_end,
-                                    "sha256": hashlib.sha256(piece.encode("utf-8")).hexdigest(),
-                                    "unit": "unicode_codepoint"}})
+                pieces.append(
+                    {
+                        **{k: v for k, v in record.items() if k != "body"},
+                        "body_start": body_start,
+                        "body_end": body_end,
+                        "text": piece,
+                        "source_span": {
+                            "start": body_start,
+                            "end": body_end,
+                            "sha256": hashlib.sha256(piece.encode("utf-8")).hexdigest(),
+                            "unit": "unicode_codepoint",
+                        },
+                    }
+                )
             if not pieces:
                 if not chunks or chunks[-1]["conversation_index"] != coordinate:
                     raise ContentInvalid("semantic split selected only a conversation separator")
                 chunks[-1]["text"] += text[start:end]
                 chunks[-1]["text_end"] = end
                 continue
-            chunks.append({"conversation_index": coordinate, "conversation_id": members[0].get("conversation_id"),
-                           "chunk_index": index, "text_start": start, "text_end": end,
-                           "segments": pieces, "text": text[start:end]})
+            chunks.append(
+                {
+                    "conversation_index": coordinate,
+                    "conversation_id": members[0].get("conversation_id"),
+                    "chunk_index": index,
+                    "text_start": start,
+                    "text_end": end,
+                    "segments": pieces,
+                    "text": text[start:end],
+                }
+            )
             index += 1
     if not chunks or len(chunks) > max_chunks:
         raise ContentInvalid("AI content has no searchable text or exceeds the approved chunk count")
@@ -435,30 +499,56 @@ def validate_prepared_chunks(records: list[dict[str, Any]], chunks: list[dict[st
             raise ContentInvalid("prepared native topic chunks do not partition conversation text")
         if chunk.get("text") != expected[key][start:end]:
             raise ContentInvalid("prepared native topic chunk differs from source text")
-        expected_slices = [(record["record_id"], max(start, first) - first,
-                            min(end, last) - first)
-                           for first, last, record in offsets[key]
-                           if max(start, first) < min(end, last)]
-        actual_slices = [(segment.get("record_id"), segment.get("body_start"),
-                          segment.get("body_end")) for segment in chunk.get("segments", [])]
+        expected_slices = [
+            (record["record_id"], max(start, first) - first, min(end, last) - first)
+            for first, last, record in offsets[key]
+            if max(start, first) < min(end, last)
+        ]
+        actual_slices = [
+            (segment.get("record_id"), segment.get("body_start"), segment.get("body_end"))
+            for segment in chunk.get("segments", [])
+        ]
         if actual_slices != expected_slices:
             raise ContentInvalid("prepared topic segments do not reassemble the native source")
         for segment in chunk.get("segments", []):
-            record = by_record.get(segment.get("record_id"))
+            source_record = by_record.get(segment.get("record_id"))
             first, last = segment.get("body_start"), segment.get("body_end")
-            if (record is None or str(record["conversation_index"]) != key or
-                    not isinstance(first, int) or not isinstance(last, int) or
-                    first < 0 or last <= first or last > len(record["body"])):
+            if (
+                source_record is None
+                or str(source_record["conversation_index"]) != key
+                or not isinstance(first, int)
+                or not isinstance(last, int)
+                or first < 0
+                or last <= first
+                or last > len(source_record["body"])
+            ):
                 raise ContentInvalid("prepared topic segment has an invalid native source slice")
-            piece = record["body"][first:last]
-            if (segment.get("text") != piece or segment.get("source_span") != {
-                    "start": first, "end": last,
+            piece = source_record["body"][first:last]
+            if (
+                segment.get("text") != piece
+                or segment.get("source_span")
+                != {
+                    "start": first,
+                    "end": last,
                     "sha256": hashlib.sha256(piece.encode("utf-8")).hexdigest(),
-                    "unit": "unicode_codepoint"} or
-                    any(segment.get(field) != record.get(field) for field in (
-                        "source_version_id", "source_object_id", "version_id", "source_sha256",
-                        "native_json_pointer", "span_unit", "role", "occurred_at",
-                        "native_message_id", "native_message_index"))):
+                    "unit": "unicode_codepoint",
+                }
+                or any(
+                    segment.get(field) != source_record.get(field)
+                    for field in (
+                        "source_version_id",
+                        "source_object_id",
+                        "version_id",
+                        "source_sha256",
+                        "native_json_pointer",
+                        "span_unit",
+                        "role",
+                        "occurred_at",
+                        "native_message_id",
+                        "native_message_index",
+                    )
+                )
+            ):
                 raise ContentInvalid("prepared topic segment differs from its native source")
         cursors[key], indexes[key] = end, indexes[key] + 1
     if any(cursors[key] != len(text) for key, text in expected.items()):
@@ -526,9 +616,16 @@ def verify_native_citation(data: Any, citation: dict[str, Any], quote: str) -> N
             raise ContentInvalid("native citation pointer does not resolve") from None
     span = citation.get("source_span") or {}
     start, end = span.get("start"), span.get("end")
-    if not isinstance(value, str) or span.get("unit") != "unicode_codepoint" or (
-        not isinstance(start, int) or isinstance(start, bool) or
-        not isinstance(end, int) or isinstance(end, bool) or not 0 <= start <= end <= len(value)
+    if (
+        not isinstance(value, str)
+        or span.get("unit") != "unicode_codepoint"
+        or (
+            not isinstance(start, int)
+            or isinstance(start, bool)
+            or not isinstance(end, int)
+            or isinstance(end, bool)
+            or not 0 <= start <= end <= len(value)
+        )
     ):
         raise ContentInvalid("native citation has no valid codepoint span")
     selected = value[start:end]
@@ -587,9 +684,11 @@ def decode_native_conversations(data: Any, source: dict[str, Any], max_records: 
         if not isinstance(conversation, dict):
             raise ContentInvalid("native conversation is not an object")
         base = f"{prefix}/{ci}" if prefix or isinstance(data, list) else ""
-        common = {"conversation_index": ci,
-                  "conversation_id": conversation.get("id") or conversation.get("uuid"),
-                  "conversation_title": conversation.get("title") or conversation.get("name")}
+        common = {
+            "conversation_index": ci,
+            "conversation_id": conversation.get("id") or conversation.get("uuid"),
+            "conversation_title": conversation.get("title") or conversation.get("name"),
+        }
         if isinstance(conversation.get("mapping"), dict):
             for mi, (node_id, node) in enumerate(_selected_chatgpt_path(conversation)):
                 if not isinstance(node, dict) or not isinstance(node.get("message"), dict):
@@ -603,8 +702,19 @@ def decode_native_conversations(data: Any, source: dict[str, Any], max_records: 
                     if not isinstance(part, str) or not part:
                         continue
                     pointer = f"{base}/mapping/{_pointer_token(node_id)}/message/content/parts/{pi}"
-                    records.append(_native_record(source, common, message, pointer, part,
-                        mi, node_id, (message.get("author") or {}).get("role"), message.get("create_time")))
+                    records.append(
+                        _native_record(
+                            source,
+                            common,
+                            message,
+                            pointer,
+                            part,
+                            mi,
+                            node_id,
+                            (message.get("author") or {}).get("role"),
+                            message.get("create_time"),
+                        )
+                    )
         elif isinstance(conversation.get("chat_messages"), list):
             for mi, message in enumerate(conversation["chat_messages"]):
                 if not isinstance(message, dict):
@@ -612,14 +722,28 @@ def decode_native_conversations(data: Any, source: dict[str, Any], max_records: 
                 if isinstance(message.get("text"), str) and message["text"]:
                     fields = [(f"{base}/chat_messages/{mi}/text", message["text"])]
                 else:
-                    fields = [(f"{base}/chat_messages/{mi}/content/{bi}/text", block["text"])
-                              for bi, block in enumerate(message.get("content") or [])
-                              if isinstance(block, dict) and block.get("type") == "text"
-                              and isinstance(block.get("text"), str) and block["text"]]
+                    fields = [
+                        (f"{base}/chat_messages/{mi}/content/{bi}/text", block["text"])
+                        for bi, block in enumerate(message.get("content") or [])
+                        if isinstance(block, dict)
+                        and block.get("type") == "text"
+                        and isinstance(block.get("text"), str)
+                        and block["text"]
+                    ]
                 for pointer, body in fields:
-                    records.append(_native_record(source, common, message, pointer, body,
-                        mi, message.get("uuid") or message.get("id"), message.get("sender"),
-                        message.get("created_at")))
+                    records.append(
+                        _native_record(
+                            source,
+                            common,
+                            message,
+                            pointer,
+                            body,
+                            mi,
+                            message.get("uuid") or message.get("id"),
+                            message.get("sender"),
+                            message.get("created_at"),
+                        )
+                    )
         else:
             raise ContentInvalid("native conversation has no supported ChatGPT or Claude messages")
         if len(records) > max_records:
@@ -631,9 +755,17 @@ def decode_native_conversations(data: Any, source: dict[str, Any], max_records: 
     return records
 
 
-def _native_record(source: dict[str, Any], common: dict[str, Any], message: dict[str, Any],
-                   pointer: str, body: str, index: int, native_id: Any,
-                   role: Any, occurred_at: Any) -> dict[str, Any]:
+def _native_record(
+    source: dict[str, Any],
+    common: dict[str, Any],
+    message: dict[str, Any],
+    pointer: str,
+    body: str,
+    index: int,
+    native_id: Any,
+    role: Any,
+    occurred_at: Any,
+) -> dict[str, Any]:
     """Attach one exact native text field to its retained original coordinate.
 
     Inputs: source pin, conversation/message coordinates, pointer and text.
@@ -641,16 +773,23 @@ def _native_record(source: dict[str, Any], common: dict[str, Any], message: dict
     choose for each native text field after the format-specific decoder finds it.
     """
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    return {**common, "record_id": str(uuid5(NAMESPACE_URL, source["original_object_id"] + pointer)),
-            "ordinal": index, "native_message_index": index, "native_message_id": native_id,
-            "role": role, "occurred_at": occurred_at if occurred_at is not None else None,
-            "body": body, "native_json_pointer": pointer,
-            "source_version_id": source["source_version_id"],
-            "source_object_id": source["original_object_id"], "version_id": source.get("version_id"),
-            "source_sha256": source["original_sha256"],
-            "span_unit": "unicode_codepoint",
-            "source_span": {"start": 0, "end": len(body), "sha256": digest,
-                            "unit": "unicode_codepoint"}}
+    return {
+        **common,
+        "record_id": str(uuid5(NAMESPACE_URL, source["original_object_id"] + pointer)),
+        "ordinal": index,
+        "native_message_index": index,
+        "native_message_id": native_id,
+        "role": role,
+        "occurred_at": occurred_at if occurred_at is not None else None,
+        "body": body,
+        "native_json_pointer": pointer,
+        "source_version_id": source["source_version_id"],
+        "source_object_id": source["original_object_id"],
+        "version_id": source.get("version_id"),
+        "source_sha256": source["original_sha256"],
+        "span_unit": "unicode_codepoint",
+        "source_span": {"start": 0, "end": len(body), "sha256": digest, "unit": "unicode_codepoint"},
+    }
 
 
 def read_generation_records(conn: Any, pin: dict[str, str], expected_records: int) -> list[dict[str, Any]]:
@@ -663,9 +802,10 @@ def read_generation_records(conn: Any, pin: dict[str, str], expected_records: in
     """
     from sqlalchemy import text
     from server.tools.extractors.entity_events.pages import read_window
+
     if not 0 < expected_records <= MAX_RECORDS:
         raise ContentInvalid("generation record count exceeds approved bounds")
-    window = []
+    window: list[Any] = []
     after = -1
     while len(window) < expected_records:
         limit = min(READER_PAGE_RECORDS, expected_records - len(window))
@@ -677,7 +817,8 @@ def read_generation_records(conn: Any, pin: dict[str, str], expected_records: in
                 raise ContentInvalid("exact generation reader returned non-increasing ordinals")
             after = message.ordinal
         window.extend(page)
-    metadata = conn.execute(text("""SELECT n.id::text AS record_id,
+    metadata = conn.execute(
+        text("""SELECT n.id::text AS record_id,
         n.normalized_payload->'content'->'native_fields' AS native_fields,
         n.normalized_payload->'content'->'native_metadata' AS native_metadata,
         coalesce((SELECT jsonb_agg(jsonb_build_object('raw_record_id',r.id::text,'raw_ordinal',r.record_ordinal,
@@ -688,7 +829,8 @@ def read_generation_records(conn: Any, pin: dict[str, str], expected_records: in
           WHERE l.normalized_record_id=n.id AND l.normalized_generation_id=n.normalized_generation_id),'[]'::jsonb) AS raw_occurrences
         FROM context.normalized_record_identity n WHERE n.normalized_generation_id=CAST(:g AS uuid)
         ORDER BY n.record_ordinal LIMIT :limit"""),
-        {"g": pin["normalized_generation_id"], "limit": expected_records + 1}).mappings()
+        {"g": pin["normalized_generation_id"], "limit": expected_records + 1},
+    ).mappings()
     by_id = {row["record_id"]: dict(row) for row in metadata}
     if len(by_id) != expected_records or len({message.record_id for message in window}) != expected_records:
         raise ContentInvalid("exact generation metadata or reader count changed")
@@ -698,9 +840,16 @@ def read_generation_records(conn: Any, pin: dict[str, str], expected_records: in
         if facts is None or not facts["raw_occurrences"]:
             raise ContentInvalid("normalized AI record has no original raw occurrence lineage")
         coordinates = native_coordinates(facts.get("native_fields") or {}, facts.get("native_metadata") or {})
-        records.append({"record_id": message.record_id, **coordinates,
-            "raw_occurrences": facts["raw_occurrences"], "ordinal": message.ordinal, "body": message.body,
-            "occurred_at": message.occurred_at.isoformat() if message.occurred_at else None})
+        records.append(
+            {
+                "record_id": message.record_id,
+                **coordinates,
+                "raw_occurrences": facts["raw_occurrences"],
+                "ordinal": message.ordinal,
+                "body": message.body,
+                "occurred_at": message.occurred_at.isoformat() if message.occurred_at else None,
+            }
+        )
     return records
 
 
@@ -713,10 +862,13 @@ def prepare_content(params: dict[str, Any]) -> dict[str, Any]:
     NeuralChunker inference, immutable derived file; choose before extraction.
     """
     from server.context_chunks.db import read_only_connection
+
     pin = pins(params)
-    limits = {"max_records": _limit(params, "max_records", MAX_RECORDS),
-              "max_text_bytes": _limit(params, "max_text_bytes", MAX_TEXT_BYTES),
-              "max_chunks": _limit(params, "max_chunks", MAX_CHUNKS)}
+    limits = {
+        "max_records": _limit(params, "max_records", MAX_RECORDS),
+        "max_text_bytes": _limit(params, "max_text_bytes", MAX_TEXT_BYTES),
+        "max_chunks": _limit(params, "max_chunks", MAX_CHUNKS),
+    }
     path = _path(pin, "prepared", [METHOD, limits])
     with read_only_connection() as conn:
         source = source_binding(conn, pin)
@@ -742,15 +894,34 @@ def prepare_content(params: dict[str, Any]) -> dict[str, Any]:
         raise ContentInvalid("native AI text exceeds approved byte bound")
     chunks = conversation_windows(records, limits["max_chunks"])
     validate_prepared_chunks(records, chunks)
-    counts = {"records": len(records), "conversations": len({str(r["conversation_index"]) for r in records}),
-              "chunks": len(chunks), "text_bytes": text_bytes}
-    ref = _save(path, pin, "prepared", {"source": source, "method": METHOD, "limits": limits,
-        "source_validation": {"source_version_id": source["source_version_id"],
-            "source_object_id": source["original_object_id"], "version_id": source["version_id"],
-            "source_sha256": source["original_sha256"], "bytes": source["original_bytes"],
-            "method": "full_retained_object_sha256_then_native_json_pointer_codepoint_span"},
-        "records": records, "chunks": chunks, "counts": counts,
-        "empty_record_ids": [r["record_id"] for r in records if not r["body"]]})
+    counts = {
+        "records": len(records),
+        "conversations": len({str(r["conversation_index"]) for r in records}),
+        "chunks": len(chunks),
+        "text_bytes": text_bytes,
+    }
+    ref = _save(
+        path,
+        pin,
+        "prepared",
+        {
+            "source": source,
+            "method": METHOD,
+            "limits": limits,
+            "source_validation": {
+                "source_version_id": source["source_version_id"],
+                "source_object_id": source["original_object_id"],
+                "version_id": source["version_id"],
+                "source_sha256": source["original_sha256"],
+                "bytes": source["original_bytes"],
+                "method": "full_retained_object_sha256_then_native_json_pointer_codepoint_span",
+            },
+            "records": records,
+            "chunks": chunks,
+            "counts": counts,
+            "empty_record_ids": [r["record_id"] for r in records if not r["body"]],
+        },
+    )
     return _receipt(ref, _read(ref, pin, "prepared"), method=METHOD)
 
 
@@ -770,9 +941,12 @@ def ground_candidates(chunk: dict[str, Any], reply: dict[str, Any]) -> list[dict
         if not isinstance(candidate, dict) or candidate.get("kind") not in KINDS:
             raise ContentInvalid("model returned an unsupported candidate kind")
         confidence = candidate.get("confidence")
-        if confidence is not None and (isinstance(confidence, bool) or
-                                       not isinstance(confidence, (int, float)) or
-                                       not math.isfinite(confidence) or not 0 <= confidence <= 1):
+        if confidence is not None and (
+            isinstance(confidence, bool)
+            or not isinstance(confidence, (int, float))
+            or not math.isfinite(confidence)
+            or not 0 <= confidence <= 1
+        ):
             raise ContentInvalid("candidate confidence must be finite and within [0,1] when supplied")
         quote, record_id = candidate.get("quote"), candidate.get("record_id")
         if not isinstance(quote, str) or not quote or not isinstance(record_id, str):
@@ -783,14 +957,19 @@ def ground_candidates(chunk: dict[str, Any], reply: dict[str, Any]) -> list[dict
                 continue
             start = 0
             while (start := segment["text"].find(quote, start)) >= 0:
-                occurrence = {**{k: v for k, v in segment.items() if k != "text"},
+                occurrence = {
+                    **{k: v for k, v in segment.items() if k != "text"},
                     "body_start": segment["body_start"] + start,
-                    "body_end": segment["body_start"] + start + len(quote), "quote": quote,
+                    "body_end": segment["body_start"] + start + len(quote),
+                    "quote": quote,
                     "evidence_quote": quote,
-                    "source_span": {"start": segment["body_start"] + start,
-                                    "end": segment["body_start"] + start + len(quote),
-                                    "sha256": hashlib.sha256(quote.encode("utf-8")).hexdigest(),
-                                    "unit": "unicode_codepoint"}}
+                    "source_span": {
+                        "start": segment["body_start"] + start,
+                        "end": segment["body_start"] + start + len(quote),
+                        "sha256": hashlib.sha256(quote.encode("utf-8")).hexdigest(),
+                        "unit": "unicode_codepoint",
+                    },
+                }
                 occurrence_bytes += len(_json(occurrence))
                 if occurrence_bytes > MAX_BUNDLE_BYTES:
                     raise ContentInvalid("exact repeated occurrence evidence exceeds the retained bundle bound")
@@ -801,9 +980,13 @@ def ground_candidates(chunk: dict[str, Any], reply: dict[str, Any]) -> list[dict
         title = candidate.get("title", "")
         if not isinstance(title, str) or len(title) > 300:
             raise ContentInvalid("candidate title must be a bounded descriptive label")
-        required = {"entity": ("name", "entity_type"), "event": ("event_type", "statement"),
-                    "fact": ("predicate", "statement"), "strategy": ("statement",),
-                    "history": ("statement",)}.get(candidate["kind"], ())
+        required = {
+            "entity": ("name", "entity_type"),
+            "event": ("event_type", "statement"),
+            "fact": ("predicate", "statement"),
+            "strategy": ("statement",),
+            "history": ("statement",),
+        }.get(candidate["kind"], ())
         typed = {}
         for field in ("name", "entity_type", "event_type", "predicate", "statement"):
             value = candidate.get(field)
@@ -825,23 +1008,39 @@ def ground_candidates(chunk: dict[str, Any], reply: dict[str, Any]) -> list[dict
         missing = [field for field in required if field not in typed]
         if candidate["kind"] in {"entity", "event", "fact", "strategy", "history"} and confidence is None:
             missing.append("confidence")
-        disposition = ("pending_go_candidate" if candidate["kind"] in {"entity", "event", "fact", "strategy", "history"}
-                       and not missing else "held_unclassified" if missing else "held_unsupported_kind")
-        output.append({"kind": candidate["kind"], "title": title, "quote": quote,
-            "evidence_quote": quote,
-            "span_unit": "unicode_codepoint",
-            "confidence": confidence,
-            **typed, "occurred_at": occurred_at if candidate["kind"] == "event" else None,
-            "classification_status": "typed" if not missing else "unclassified",
-            "unclassified_fields": missing,
-            "reported_kind": candidate["kind"],
-            "review_domain": ("ai_chat_account" if candidate["kind"] in {"strategy", "history"}
-                              else "ai_chat_content"),
-            "bridge_disposition": disposition,
-            "conversation_index": chunk["conversation_index"], "conversation_id": chunk["conversation_id"],
-            "chunk_index": chunk["chunk_index"], "content_key": chunk["content_key"],
-            "status": "unreviewed_candidate", "grounding": "exact_source_quote_codepoint_spans",
-            "occurrences": occurrences})
+        disposition = (
+            "pending_go_candidate"
+            if candidate["kind"] in {"entity", "event", "fact", "strategy", "history"} and not missing
+            else "held_unclassified"
+            if missing
+            else "held_unsupported_kind"
+        )
+        output.append(
+            {
+                "kind": candidate["kind"],
+                "title": title,
+                "quote": quote,
+                "evidence_quote": quote,
+                "span_unit": "unicode_codepoint",
+                "confidence": confidence,
+                **typed,
+                "occurred_at": occurred_at if candidate["kind"] == "event" else None,
+                "classification_status": "typed" if not missing else "unclassified",
+                "unclassified_fields": missing,
+                "reported_kind": candidate["kind"],
+                "review_domain": (
+                    "ai_chat_account" if candidate["kind"] in {"strategy", "history"} else "ai_chat_content"
+                ),
+                "bridge_disposition": disposition,
+                "conversation_index": chunk["conversation_index"],
+                "conversation_id": chunk["conversation_id"],
+                "chunk_index": chunk["chunk_index"],
+                "content_key": chunk["content_key"],
+                "status": "unreviewed_candidate",
+                "grounding": "exact_source_quote_codepoint_spans",
+                "occurrences": occurrences,
+            }
+        )
     return output
 
 
@@ -884,27 +1083,47 @@ def full_work_product_spans(record: dict[str, Any]) -> list[dict[str, Any]]:
         content_end, closed = len(body), False
         while index < len(lines):
             line = lines[index]
-            if re.fullmatch(r"[ \t]{0,3}" + re.escape(marker[0]) + "{" + str(len(marker)) + r",}[ \t]*(?:\r?\n)?", line):
+            if re.fullmatch(
+                r"[ \t]{0,3}" + re.escape(marker[0]) + "{" + str(len(marker)) + r",}[ \t]*(?:\r?\n)?", line
+            ):
                 content_end, closed = cursor, True
                 cursor += len(line)
                 index += 1
                 break
             cursor += len(line)
             index += 1
-        products.append({"kind": "fenced_content", "language": language, "closed": closed,
-            "body_start": start, "body_end": cursor, "content": body[start:cursor],
-            "inner_body_start": content_start, "inner_body_end": content_end,
-            "inner_content": body[content_start:content_end]})
+        products.append(
+            {
+                "kind": "fenced_content",
+                "language": language,
+                "closed": closed,
+                "body_start": start,
+                "body_end": cursor,
+                "content": body[start:cursor],
+                "inner_body_start": content_start,
+                "inner_body_end": content_end,
+                "inner_content": body[content_start:content_end],
+            }
+        )
     markers = list(re.finditer(r"(?im)^[ \t]*(?:#{1,6}[ \t]+)?(?:DRAFT\b[^\r\n]*|Subject:[^\r\n]*)(?:\r?\n|$)", body))
     for index, marker in enumerate(markers):
         end = markers[index + 1].start() if index + 1 < len(markers) else len(body)
-        products.append({"kind": "explicit_draft_candidate", "body_start": marker.start(), "body_end": end,
-                         "content": body[marker.start():end], "closed": None,
-                         "boundary_method": "next_explicit_draft_marker_or_body_end"})
+        products.append(
+            {
+                "kind": "explicit_draft_candidate",
+                "body_start": marker.start(),
+                "body_end": end,
+                "content": body[marker.start() : end],
+                "closed": None,
+                "boundary_method": "next_explicit_draft_marker_or_body_end",
+            }
+        )
     locator = {k: v for k, v in record.items() if k != "body"}
     products.sort(key=lambda product: (product["body_start"], product["body_end"], product["kind"]))
-    return [{**product, "occurrence_index": index, "status": "unreviewed_candidate", "locator": locator}
-            for index, product in enumerate(products)]
+    return [
+        {**product, "occurrence_index": index, "status": "unreviewed_candidate", "locator": locator}
+        for index, product in enumerate(products)
+    ]
 
 
 def _save_created_work(pin: dict[str, str], product: dict[str, Any]) -> dict[str, Any]:
@@ -938,8 +1157,12 @@ def _save_created_work(pin: dict[str, str], product: dict[str, Any]) -> dict[str
                 raise ContentInvalid("concurrent created-work file differs") from None
     if path.read_bytes() != content:
         raise ContentInvalid("created-work file readback differs")
-    return {"file_ref": path.as_uri(), "sha256": digest, "bytes": len(content),
-            "case_vault_relative_path": f"created-works/{product['conversation_index']}/{digest}.txt"}
+    return {
+        "file_ref": path.as_uri(),
+        "sha256": digest,
+        "bytes": len(content),
+        "case_vault_relative_path": f"created-works/{product['conversation_index']}/{digest}.txt",
+    }
 
 
 def conversation_created_works(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -957,7 +1180,7 @@ def conversation_created_works(records: list[dict[str, Any]]) -> list[dict[str, 
     for coordinate, members in grouped.items():
         offsets: list[tuple[int, int, dict[str, Any]]] = []
         cursor = 0
-        bodies = []
+        bodies: list[str] = []
         for record in members:
             if bodies:
                 bodies.append("\n\n")
@@ -972,18 +1195,25 @@ def conversation_created_works(records: list[dict[str, Any]]) -> list[dict[str, 
                 left, right = max(product["body_start"], first), min(product["body_end"], last)
                 if left >= right:
                     continue
-                piece = record["body"][left - first:right - first]
-                source_segments.append({"source_version_id": record["source_version_id"],
-                    "source_object_id": record["source_object_id"], "version_id": record["version_id"],
-                    "source_sha256": record["source_sha256"],
-                    "span_unit": "unicode_codepoint",
-                    "native_json_pointer": record["native_json_pointer"],
-                    "source_span": {"start": left - first, "end": right - first,
-                                    "sha256": hashlib.sha256(piece.encode("utf-8")).hexdigest(),
-                                    "unit": "unicode_codepoint"}})
+                piece = record["body"][left - first : right - first]
+                source_segments.append(
+                    {
+                        "source_version_id": record["source_version_id"],
+                        "source_object_id": record["source_object_id"],
+                        "version_id": record["version_id"],
+                        "source_sha256": record["source_sha256"],
+                        "span_unit": "unicode_codepoint",
+                        "native_json_pointer": record["native_json_pointer"],
+                        "source_span": {
+                            "start": left - first,
+                            "end": right - first,
+                            "sha256": hashlib.sha256(piece.encode("utf-8")).hexdigest(),
+                            "unit": "unicode_codepoint",
+                        },
+                    }
+                )
             if source_segments:
-                products.append({**product, "conversation_index": coordinate,
-                                 "source_segments": source_segments})
+                products.append({**product, "conversation_index": coordinate, "source_segments": source_segments})
     return products
 
 
@@ -1003,10 +1233,19 @@ def extract_work_products(params: dict[str, Any]) -> dict[str, Any]:
     products = conversation_created_works(prepared["records"])
     products = [{**product, **_save_created_work(pin, product)} for product in products]
     method = "native_cross_turn_created_work_files_v1"
-    ref = _save(_path(pin, "work_products", [prepared_ref, method]), pin, "work_products", {
-        "prepared_ref": prepared_ref, "source": source, "method": method, "work_products": products,
-        "unmarked_content_policy": "retained in prepared source; not claimed as an extracted work product",
-        "counts": {**prepared["counts"], "work_products": len(products)}})
+    ref = _save(
+        _path(pin, "work_products", [prepared_ref, method]),
+        pin,
+        "work_products",
+        {
+            "prepared_ref": prepared_ref,
+            "source": source,
+            "method": method,
+            "work_products": products,
+            "unmarked_content_policy": "retained in prepared source; not claimed as an extracted work product",
+            "counts": {**prepared["counts"], "work_products": len(products)},
+        },
+    )
     return _receipt(ref, _read(ref, pin, "work_products"), method=method)
 
 
@@ -1017,10 +1256,19 @@ def candidate_identity(prepared_ref: str, work_products_ref: str, config: Any, m
     Outputs: derived identity. Effects: none; choose for chunk reuse rather than
     a mutable prompt-version label. Byline: Codex / GPT-6.1-Sol / 2026-10-07.
     """
-    return {"prepared_ref": prepared_ref, "work_products_ref": work_products_ref,
-            "base_url": config.base_url, "model_id": config.model_id, "max_tokens": config.max_tokens,
-            "prompt_digest": _key([PROMPT, OUTPUT_CORRECTION]), "policy": "exact-quote-checkpoint-v1", "maximum": maximum,
-            "temperature": 0, "response_format": {"type": "json_object"}, "requests_per_chunk": 2}
+    return {
+        "prepared_ref": prepared_ref,
+        "work_products_ref": work_products_ref,
+        "base_url": config.base_url,
+        "model_id": config.model_id,
+        "max_tokens": config.max_tokens,
+        "prompt_digest": _key([PROMPT, OUTPUT_CORRECTION]),
+        "policy": "exact-quote-checkpoint-v1",
+        "maximum": maximum,
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+        "requests_per_chunk": 2,
+    }
 
 
 def _candidate_prompt(chunk: dict[str, Any]) -> str:
@@ -1029,8 +1277,10 @@ def _candidate_prompt(chunk: dict[str, Any]) -> str:
     Inputs: prepared chunk. Outputs: prompt bytes as text. Effects: none; choose
     as the single prompt constructor for fresh inference and resumed grounding.
     """
-    return PROMPT + json.dumps([{"record_id": s["record_id"], "text": s["text"], "role": s.get("role")}
-                               for s in chunk["segments"]], ensure_ascii=False)
+    return PROMPT + json.dumps(
+        [{"record_id": s["record_id"], "text": s["text"], "role": s.get("role")} for s in chunk["segments"]],
+        ensure_ascii=False,
+    )
 
 
 def _chunk_intents(pin: dict[str, str], content_key: str) -> list[dict[str, Any]]:
@@ -1075,12 +1325,19 @@ def _legacy_provider_charge(pin: dict[str, str], source: dict[str, Any]) -> int:
         raise ContentInvalid("legacy provider attempt lacks durable intent; explicit accounting review required")
     review = _read(review_path.as_uri(), pin, "provider_accounting_review")
     charge = review.get("historical_charged_upper_bound")
-    if (review.get("source") != source or review.get("legacy_attempts") != attempts or
-        review.get("authorization") != "fresh_bounded_attempts_for_reviewed_legacy_chunks" or
-        isinstance(charge, bool) or not isinstance(charge, int) or not len(attempts) <= charge <= MAX_MODEL_CALLS or
-        not isinstance(review.get("reason"), str) or not review["reason"].strip() or
-        not isinstance(review.get("proof_refs"), list) or not review["proof_refs"] or
-        not all(isinstance(ref, str) and ref.strip() for ref in review["proof_refs"])):
+    if (
+        review.get("source") != source
+        or review.get("legacy_attempts") != attempts
+        or review.get("authorization") != "fresh_bounded_attempts_for_reviewed_legacy_chunks"
+        or isinstance(charge, bool)
+        or not isinstance(charge, int)
+        or not len(attempts) <= charge <= MAX_MODEL_CALLS
+        or not isinstance(review.get("reason"), str)
+        or not review["reason"].strip()
+        or not isinstance(review.get("proof_refs"), list)
+        or not review["proof_refs"]
+        or not all(isinstance(ref, str) and ref.strip() for ref in review["proof_refs"])
+    ):
         raise ContentInvalid("legacy provider accounting review differs from exact source evidence or authorization")
     return charge
 
@@ -1124,12 +1381,17 @@ def _provider_accounting(pin: dict[str, str], source: dict[str, Any]) -> dict[st
     """
     new = len(_provider_budget(pin, source))
     historical = _legacy_provider_charge(pin, source)
-    return {"new_provider_budget_consumed": new, "historical_provider_charge": historical,
-            "provider_budget_consumed": new + historical, "model_calls": new + historical}
+    return {
+        "new_provider_budget_consumed": new,
+        "historical_provider_charge": historical,
+        "provider_budget_consumed": new + historical,
+        "model_calls": new + historical,
+    }
 
 
-def _reserve_provider_call(pin: dict[str, str], source: dict[str, Any], identity: dict[str, Any],
-                           content_key: str, request: dict[str, Any]) -> tuple[str, str]:
+def _reserve_provider_call(
+    pin: dict[str, str], source: dict[str, Any], identity: dict[str, Any], content_key: str, request: dict[str, Any]
+) -> tuple[str, str]:
     """Exclusively claim chunk and source budget slots before issuing one provider request.
 
     Inputs: bound scope, exact extraction identity/content/request. Outputs:
@@ -1143,8 +1405,13 @@ def _reserve_provider_call(pin: dict[str, str], source: dict[str, Any], identity
     for slot in (1, 2):
         path = _path(pin, "candidate_intent", [content_key, slot])
         try:
-            intent_ref = _save(path, pin, "candidate_intent", {"source": source, "identity": identity,
-                "content_key": content_key, "slot": slot, "request": request}, require_new=True)
+            intent_ref = _save(
+                path,
+                pin,
+                "candidate_intent",
+                {"source": source, "identity": identity, "content_key": content_key, "slot": slot, "request": request},
+                require_new=True,
+            )
             break
         except FileExistsError:
             continue
@@ -1155,7 +1422,13 @@ def _reserve_provider_call(pin: dict[str, str], source: dict[str, Any], identity
     for slot in range(1, identity["maximum"] - accounting["historical_provider_charge"] + 1):
         path = _path(pin, "candidate_budget", slot)
         try:
-            ref = _save(path, pin, "candidate_budget", {"source": source, "intent_ref": intent_ref, "slot": slot}, require_new=True)
+            ref = _save(
+                path,
+                pin,
+                "candidate_budget",
+                {"source": source, "intent_ref": intent_ref, "slot": slot},
+                require_new=True,
+            )
             return intent_ref, ref
         except FileExistsError:
             continue
@@ -1171,14 +1444,19 @@ def _candidate_validation(chunk: dict[str, Any], raw: str | None, finish_reason:
     or relaxing exact declared-record quotation grounding.
     """
     from server.analysis.ai_content_provider import decode_reply
+
     try:
         decoded = decode_reply(raw, finish_reason)
         items = decoded.get("candidates")
         if not isinstance(items, list) or len(items) > 32:
             raise ContentInvalid("model must return at most 32 candidates per chunk")
     except (ValueError, TypeError) as error:
-        return {"candidates": [], "rejected_candidates": [{"index": None, "reason": str(error)}],
-                "enrichment_status": "failed_enrichment", "model_candidates": None}
+        return {
+            "candidates": [],
+            "rejected_candidates": [{"index": None, "reason": str(error)}],
+            "enrichment_status": "failed_enrichment",
+            "model_candidates": None,
+        }
     grounded, rejected = [], []
     for index, item in enumerate(items):
         try:
@@ -1187,14 +1465,28 @@ def _candidate_validation(chunk: dict[str, Any], raw: str | None, finish_reason:
             rejected.append({"index": index, "reason": str(error)})
     if len(_json(grounded)) > MAX_BUNDLE_BYTES:
         raise ContentInvalid("grounded candidate evidence exceeds the retained bundle bound")
-    status = ("partial_candidates_rejected" if grounded else "failed_enrichment") if rejected else (
-        "grounded_candidates" if grounded else "no_candidates_returned")
-    return {"candidates": grounded, "rejected_candidates": rejected,
-            "enrichment_status": status, "model_candidates": len(items)}
+    status = (
+        ("partial_candidates_rejected" if grounded else "failed_enrichment")
+        if rejected
+        else ("grounded_candidates" if grounded else "no_candidates_returned")
+    )
+    return {
+        "candidates": grounded,
+        "rejected_candidates": rejected,
+        "enrichment_status": status,
+        "model_candidates": len(items),
+    }
 
 
-def _candidate_checkpoint(pin: dict[str, str], source: dict[str, Any], identity: dict[str, Any],
-                          chunk: dict[str, Any], prompt: str, *, recovered: dict[str, Any] | None = None) -> tuple[Path, dict[str, Any] | None]:
+def _candidate_checkpoint(
+    pin: dict[str, str],
+    source: dict[str, Any],
+    identity: dict[str, Any],
+    chunk: dict[str, Any],
+    prompt: str,
+    *,
+    recovered: dict[str, Any] | None = None,
+) -> tuple[Path, dict[str, Any] | None]:
     """Verify a completed chunk by re-grounding its retained reply against the exact source.
 
     Inputs: bound scope, extraction identity, prepared chunk and initial prompt.
@@ -1205,8 +1497,15 @@ def _candidate_checkpoint(pin: dict[str, str], source: dict[str, Any], identity:
     if not path.exists() and recovered is None:
         return path, None
     checkpoint = recovered if recovered is not None else _read(path.as_uri(), pin, "candidate_chunk")
-    if any(checkpoint.get(key) != value for key, value in {
-        "source": source, "identity": identity, "content_key": chunk["content_key"], "prompt_digest": _key(prompt)}.items()):
+    if any(
+        checkpoint.get(key) != value
+        for key, value in {
+            "source": source,
+            "identity": identity,
+            "content_key": chunk["content_key"],
+            "prompt_digest": _key(prompt),
+        }.items()
+    ):
         raise ContentInvalid("candidate checkpoint identity or source differs")
     try:
         if identity.get("route_plan") and "validation" in checkpoint:
@@ -1216,6 +1515,7 @@ def _candidate_checkpoint(pin: dict[str, str], source: dict[str, Any], identity:
             grounded = validation["candidates"]
         elif identity.get("route_plan"):
             from server.analysis.ai_content_provider import decode_reply
+
             decoded = decode_reply(checkpoint["raw_reply"], checkpoint.get("finish_reason"))
             grounded = ground_candidates(chunk, decoded)
         else:
@@ -1226,50 +1526,74 @@ def _candidate_checkpoint(pin: dict[str, str], source: dict[str, Any], identity:
     if grounded != checkpoint.get("candidates"):
         raise ContentInvalid("candidate checkpoint grounding differs from exact source")
     reply = _read(checkpoint["reply_ref"], pin, "model_reply")
-    if reply.get("raw_reply") != checkpoint["raw_reply"] or reply.get("identity") != identity or reply.get("content_key") != chunk["content_key"]:
+    if (
+        reply.get("raw_reply") != checkpoint["raw_reply"]
+        or reply.get("identity") != identity
+        or reply.get("content_key") != chunk["content_key"]
+    ):
         raise ContentInvalid("candidate checkpoint reply binding differs")
     if reply.get("request") not in (prompt, prompt + OUTPUT_CORRECTION):
         raise ContentInvalid("candidate checkpoint prompt differs from exact source request")
     intents = _chunk_intents(pin, chunk["content_key"])
-    matching = {_path(pin, "candidate_intent", [chunk["content_key"], i["slot"]]).as_uri()
-                for i in intents if i.get("identity") == identity and i.get("source") == source}
+    matching = {
+        _path(pin, "candidate_intent", [chunk["content_key"], i["slot"]]).as_uri()
+        for i in intents
+        if i.get("identity") == identity and i.get("source") == source
+    }
     if not matching or not any(budget["intent_ref"] in matching for budget in _provider_budget(pin, source)):
         raise ContentInvalid("candidate checkpoint has no matching durable provider intent")
     if identity.get("route_plan"):
-        actual = checkpoint.get("actual_provider")
-        if (actual not in identity["route_plan"]["profiles"] or reply.get("actual_provider") != actual or
-            reply.get("finish_reason") != checkpoint.get("finish_reason")):
+        actual: Any = checkpoint.get("actual_provider")
+        if (
+            actual not in identity["route_plan"]["profiles"]
+            or reply.get("actual_provider") != actual
+            or reply.get("finish_reason") != checkpoint.get("finish_reason")
+        ):
             raise ContentInvalid("candidate checkpoint actual provider differs from its approved route")
         intent = _read(reply.get("intent_ref", ""), pin, "candidate_intent")
         budget = _read(reply.get("budget_ref", ""), pin, "candidate_budget")
         attempt = _read(reply.get("provider_attempt_ref", ""), pin, "provider_attempt")
-        if (intent.get("identity") != identity or intent.get("source") != source or intent.get("content_key") != chunk["content_key"] or
-            budget.get("source") != source or budget.get("intent_ref") != reply["intent_ref"] or
-            attempt.get("source") != source or attempt.get("intent_ref") != reply["intent_ref"] or
-            attempt.get("budget_ref") != reply["budget_ref"] or attempt.get("actual_provider") != actual or
-            intent.get("request") != {"completion": attempt.get("request"), "actual_provider": actual}):
+        if (
+            intent.get("identity") != identity
+            or intent.get("source") != source
+            or intent.get("content_key") != chunk["content_key"]
+            or budget.get("source") != source
+            or budget.get("intent_ref") != reply["intent_ref"]
+            or attempt.get("source") != source
+            or attempt.get("intent_ref") != reply["intent_ref"]
+            or attempt.get("budget_ref") != reply["budget_ref"]
+            or attempt.get("actual_provider") != actual
+            or intent.get("request") != {"completion": attempt.get("request"), "actual_provider": actual}
+        ):
             raise ContentInvalid("candidate checkpoint actual request/intent/receipt binding differs")
         choices = attempt.get("response", {}).get("choices", [])
         request = attempt.get("request", {})
-        if (request.get("model") != actual["model_id"] or len(choices) != 1 or
-            choices[0].get("message", {}).get("content") != checkpoint["raw_reply"] or
-            choices[0].get("finish_reason") != checkpoint.get("finish_reason") or
-            request.get("messages", []) != [{"role": "system", "content": identity["route_plan"]["system_prompt"]},
-                                           {"role": "user", "content": reply["request"]}] or
-            {key: value for key, value in request.items() if key not in {"model", "messages"}} != actual["options"]):
+        if (
+            request.get("model") != actual["model_id"]
+            or len(choices) != 1
+            or choices[0].get("message", {}).get("content") != checkpoint["raw_reply"]
+            or choices[0].get("finish_reason") != checkpoint.get("finish_reason")
+            or request.get("messages", [])
+            != [
+                {"role": "system", "content": identity["route_plan"]["system_prompt"]},
+                {"role": "user", "content": reply["request"]},
+            ]
+            or {key: value for key, value in request.items() if key not in {"model", "messages"}} != actual["options"]
+        ):
             raise ContentInvalid("candidate checkpoint actual completion differs from its retained response")
     return path, checkpoint
 
 
-def _retained_chunk_replies(pin: dict[str, str], source: dict[str, Any], identity: dict[str, Any],
-                            chunk: dict[str, Any], prompt: str) -> list[dict[str, Any]]:
+def _retained_chunk_replies(
+    pin: dict[str, str], source: dict[str, Any], identity: dict[str, Any], chunk: dict[str, Any], prompt: str
+) -> list[dict[str, Any]]:
     """Revalidate existing two-slot completions without dispatching or changing charges.
 
     Inputs: exact chunk/extraction identity and initial prompt. Outputs: complete
     provenance-validated checkpoint candidates in slot order. Effects: bounded
     retained reads only; choose to recover enrichment after a semantic failure.
     """
-    recovered = []
+    recovered: list[dict[str, Any]] = []
     for intent in _chunk_intents(pin, chunk["content_key"]):
         if intent.get("source") != source or intent.get("identity") != identity:
             continue
@@ -1281,18 +1605,35 @@ def _retained_chunk_replies(pin: dict[str, str], source: dict[str, Any], identit
         if reply.get("source") != source:
             raise ContentInvalid("retained chunk reply source differs")
         validation = _candidate_validation(chunk, reply.get("raw_reply"), reply.get("finish_reason"))
-        checkpoint = {"source": source, "identity": identity, "content_key": chunk["content_key"],
-                      "prompt_digest": _key(prompt), "raw_reply": reply.get("raw_reply"), "reply_ref": path.as_uri(),
-                      "actual_provider": reply.get("actual_provider"), "finish_reason": reply.get("finish_reason"),
-                      "candidates": validation["candidates"], "validation": validation}
+        checkpoint = {
+            "source": source,
+            "identity": identity,
+            "content_key": chunk["content_key"],
+            "prompt_digest": _key(prompt),
+            "raw_reply": reply.get("raw_reply"),
+            "reply_ref": path.as_uri(),
+            "actual_provider": reply.get("actual_provider"),
+            "finish_reason": reply.get("finish_reason"),
+            "candidates": validation["candidates"],
+            "validation": validation,
+        }
         _, verified = _candidate_checkpoint(pin, source, identity, chunk, prompt, recovered=checkpoint)
+        if verified is None:  # unreachable: a supplied `recovered` checkpoint is always verified or raises
+            raise ContentInvalid("retained chunk reply checkpoint did not verify")
         recovered.append(verified)
     return recovered
 
 
-def _extract_routed_candidates(pin: dict[str, str], source: dict[str, Any], prepared: dict[str, Any],
-                               prepared_ref: str, work_products_ref: str, maximum: int, router: Any,
-                               beat: Callable[[str], None]) -> dict[str, Any]:
+def _extract_routed_candidates(
+    pin: dict[str, str],
+    source: dict[str, Any],
+    prepared: dict[str, Any],
+    prepared_ref: str,
+    work_products_ref: str,
+    maximum: int,
+    router: Any,
+    beat: Callable[[str], None],
+) -> dict[str, Any]:
     """Extract AI chunks through an approved route with actual-model checkpoints.
 
     Inputs: verified source/preparation, exact refs, shared call bound and router.
@@ -1301,9 +1642,15 @@ def _extract_routed_candidates(pin: dict[str, str], source: dict[str, Any], prep
     the existing injected legacy-provider fixture seam and all historical bundles.
     Byline: Codex / GPT-6.1-Sol / 2026-10-07.
     """
-    identity = {"prepared_ref": prepared_ref, "work_products_ref": work_products_ref,
-                "route_plan": router.identity(), "prompt_digest": _key([PROMPT, OUTPUT_CORRECTION]),
-                "policy": "exact-quote-routed-checkpoint-v1", "maximum": maximum, "requests_per_chunk": 2}
+    identity = {
+        "prepared_ref": prepared_ref,
+        "work_products_ref": work_products_ref,
+        "route_plan": router.identity(),
+        "prompt_digest": _key([PROMPT, OUTPUT_CORRECTION]),
+        "policy": "exact-quote-routed-checkpoint-v1",
+        "maximum": maximum,
+        "requests_per_chunk": 2,
+    }
     accounting = _provider_accounting(pin, source)
     if accounting["provider_budget_consumed"] > maximum:
         raise ContentInvalid("retained provider consumption exceeds the requested bound")
@@ -1319,7 +1666,9 @@ def _extract_routed_candidates(pin: dict[str, str], source: dict[str, Any], prep
             raise ContentInvalid("completed routed candidates lack a validated chunk checkpoint")
         if checkpoint is not None:
             cached_chunks += 1
-        retained = [] if checkpoint is not None else _retained_chunk_replies(pin, source, identity, chunk, initial_prompt)
+        retained = (
+            [] if checkpoint is not None else _retained_chunk_replies(pin, source, identity, chunk, initial_prompt)
+        )
         if retained:
             best = max(reversed(retained), key=lambda item: len(item["candidates"]))
             if not best["validation"]["rejected_candidates"] or len(_chunk_intents(pin, chunk["content_key"])) >= 2:
@@ -1331,31 +1680,62 @@ def _extract_routed_candidates(pin: dict[str, str], source: dict[str, Any], prep
             prompt += OUTPUT_CORRECTION
         for repair in range(start, start if checkpoint is not None else 2):
             attempt_refs = []
+
             def reserve(request: dict[str, Any], actual: dict[str, Any]) -> tuple[str, str]:
                 """Claim the existing shared ledgers; inputs actual request/profile, outputs refs, effects immutable claims; choose before provider dispatch."""
-                return _reserve_provider_call(pin, source, identity, chunk["content_key"],
-                                              {"completion": request, "actual_provider": actual})
+                return _reserve_provider_call(
+                    pin, source, identity, chunk["content_key"], {"completion": request, "actual_provider": actual}
+                )
+
             def retain(attempt: dict[str, Any]) -> None:
                 """Retain an actual SDK receipt; inputs safe attempt data, outputs none, effects immutable file; choose over class-only failure evidence."""
                 nonlocal new_calls
-                ref = _save(_path(pin, "provider_attempt", [attempt["intent_ref"], attempt["response"]]), pin, "provider_attempt", attempt)
+                ref = _save(
+                    _path(pin, "provider_attempt", [attempt["intent_ref"], attempt["response"]]),
+                    pin,
+                    "provider_attempt",
+                    attempt,
+                )
                 attempt_refs.append(ref)
                 new_calls += 1
+
             result = router.complete(pin, source, ordinal + repair, prompt, reserve, retain, beat)
             raw, actual = result["raw_reply"], result["actual_provider"]
-            reply_ref = _save(_path(pin, "model_reply", [identity, chunk["content_key"], result["intent_ref"]]), pin, "model_reply", {
-                "source": source, "identity": identity, "content_key": chunk["content_key"], "request": prompt,
-                "raw_reply": raw, "actual_provider": actual, "finish_reason": result["finish_reason"],
-                "reported_model": result["reported_model"], "usage": result["usage"],
-                "intent_ref": result["intent_ref"], "budget_ref": result["budget_ref"], "provider_attempt_ref": attempt_refs[-1]})
+            reply_ref = _save(
+                _path(pin, "model_reply", [identity, chunk["content_key"], result["intent_ref"]]),
+                pin,
+                "model_reply",
+                {
+                    "source": source,
+                    "identity": identity,
+                    "content_key": chunk["content_key"],
+                    "request": prompt,
+                    "raw_reply": raw,
+                    "actual_provider": actual,
+                    "finish_reason": result["finish_reason"],
+                    "reported_model": result["reported_model"],
+                    "usage": result["usage"],
+                    "intent_ref": result["intent_ref"],
+                    "budget_ref": result["budget_ref"],
+                    "provider_attempt_ref": attempt_refs[-1],
+                },
+            )
             validation = _candidate_validation(chunk, raw, result["finish_reason"])
             if validation["rejected_candidates"] and not repair and len(_chunk_intents(pin, chunk["content_key"])) < 2:
                 prompt += OUTPUT_CORRECTION
                 continue
-            checkpoint = {"source": source, "identity": identity, "content_key": chunk["content_key"],
-                          "prompt_digest": _key(initial_prompt), "raw_reply": raw, "reply_ref": reply_ref,
-                          "actual_provider": actual, "finish_reason": result["finish_reason"],
-                          "candidates": validation["candidates"], "validation": validation}
+            checkpoint = {
+                "source": source,
+                "identity": identity,
+                "content_key": chunk["content_key"],
+                "prompt_digest": _key(initial_prompt),
+                "raw_reply": raw,
+                "reply_ref": reply_ref,
+                "actual_provider": actual,
+                "finish_reason": result["finish_reason"],
+                "candidates": validation["candidates"],
+                "validation": validation,
+            }
             if repair and validation["rejected_candidates"]:
                 retained = _retained_chunk_replies(pin, source, identity, chunk, initial_prompt)
                 checkpoint = max(reversed(retained), key=lambda item: len(item["candidates"]))
@@ -1368,37 +1748,93 @@ def _extract_routed_candidates(pin: dict[str, str], source: dict[str, Any], prep
         if candidate_bytes > MAX_BUNDLE_BYTES:
             raise ContentInvalid("grounded candidate evidence exceeds the retained bundle bound")
         candidates.extend(grounded)
-        validation = checkpoint.get("validation", {"enrichment_status": "grounded_candidates" if grounded else "no_candidates_returned",
-                                                   "rejected_candidates": [], "model_candidates": len(grounded)})
+        validation = checkpoint.get(
+            "validation",
+            {
+                "enrichment_status": "grounded_candidates" if grounded else "no_candidates_returned",
+                "rejected_candidates": [],
+                "model_candidates": len(grounded),
+            },
+        )
         chunk_replies = _retained_chunk_replies(pin, source, identity, chunk, initial_prompt)
-        replies.append({"content_key": chunk["content_key"], "reply": checkpoint["raw_reply"],
-                        "reply_ref": checkpoint["reply_ref"], "grounded_candidates": len(grounded),
-                        "actual_provider": checkpoint["actual_provider"], "enrichment_status": validation["enrichment_status"],
-                        "rejected_candidates": validation["rejected_candidates"], "checkpoint_ref": checkpoint_path.as_uri(),
-                        "reply_validations": [{"reply_ref": item["reply_ref"], "provider_attempt_ref":
-                            _read(item["reply_ref"], pin, "model_reply")["provider_attempt_ref"],
-                            "validation": item["validation"]} for item in chunk_replies]})
+        replies.append(
+            {
+                "content_key": chunk["content_key"],
+                "reply": checkpoint["raw_reply"],
+                "reply_ref": checkpoint["reply_ref"],
+                "grounded_candidates": len(grounded),
+                "actual_provider": checkpoint["actual_provider"],
+                "enrichment_status": validation["enrichment_status"],
+                "rejected_candidates": validation["rejected_candidates"],
+                "checkpoint_ref": checkpoint_path.as_uri(),
+                "reply_validations": [
+                    {
+                        "reply_ref": item["reply_ref"],
+                        "provider_attempt_ref": _read(item["reply_ref"], pin, "model_reply")["provider_attempt_ref"],
+                        "validation": item["validation"],
+                    }
+                    for item in chunk_replies
+                ],
+            }
+        )
     accounting = _provider_accounting(pin, source)
     model_ids = sorted({item["actual_provider"]["model_id"] for item in replies})
-    counts = {**prepared["counts"], "candidates": len(candidates), **accounting,
-              "new_model_calls": new_calls, "cached_chunks": cached_chunks,
-              "reserved_provider_attempts": 2 * len(replies),
-              "failed_enrichment_chunks": sum(item["enrichment_status"] == "failed_enrichment" for item in replies),
-              "partial_enrichment_chunks": sum(item["enrichment_status"] == "partial_candidates_rejected" for item in replies)}
+    counts = {
+        **prepared["counts"],
+        "candidates": len(candidates),
+        **accounting,
+        "new_model_calls": new_calls,
+        "cached_chunks": cached_chunks,
+        "reserved_provider_attempts": 2 * len(replies),
+        "failed_enrichment_chunks": sum(item["enrichment_status"] == "failed_enrichment" for item in replies),
+        "partial_enrichment_chunks": sum(
+            item["enrichment_status"] == "partial_candidates_rejected" for item in replies
+        ),
+    }
     if cached_final is not None:
-        if cached_final.get("source") != source or cached_final.get("identity") != identity or cached_final.get("candidates") != candidates or cached_final.get("replies") != replies:
+        if (
+            cached_final.get("source") != source
+            or cached_final.get("identity") != identity
+            or cached_final.get("candidates") != candidates
+            or cached_final.get("replies") != replies
+        ):
             raise ContentInvalid("completed routed candidates differ from exact validated checkpoints")
-        return _receipt(path.as_uri(), cached_final, model_ids=cached_final["model_ids"],
-                        **accounting, new_model_calls=new_calls, cached_chunks=cached_chunks)
-    ref = _save(path, pin, "candidates", {"source": source, "prepared_ref": prepared_ref, "work_products_ref": work_products_ref,
-                "identity": identity, "route_plan": identity["route_plan"], "model_ids": model_ids,
-                "model_id": model_ids[0] if len(model_ids) == 1 else None,
-                "candidates": candidates, "replies": replies, "counts": counts})
+        return _receipt(
+            path.as_uri(),
+            cached_final,
+            model_ids=cached_final["model_ids"],
+            **accounting,
+            new_model_calls=new_calls,
+            cached_chunks=cached_chunks,
+        )
+    ref = _save(
+        path,
+        pin,
+        "candidates",
+        {
+            "source": source,
+            "prepared_ref": prepared_ref,
+            "work_products_ref": work_products_ref,
+            "identity": identity,
+            "route_plan": identity["route_plan"],
+            "model_ids": model_ids,
+            "model_id": model_ids[0] if len(model_ids) == 1 else None,
+            "candidates": candidates,
+            "replies": replies,
+            "counts": counts,
+        },
+    )
     return _receipt(ref, _read(ref, pin, "candidates"), model_ids=model_ids)
 
 
-def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any = None,
-                       beat: Callable[[str], None] = lambda _: None, router: Any = None) -> dict[str, Any]:
+def extract_candidates(
+    params: dict[str, Any],
+    *,
+    model: Any = None,
+    config: Any = None,
+    beat: Callable[[str], None] = lambda _: None,
+    router: Any = None,
+) -> dict[str, Any]:
     """Extract grounded candidates using the approved AI-only remote provider route.
 
     Inputs: exact pins, prepared_ref and model-call bound. Outputs: candidates
@@ -1406,6 +1842,7 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
     calls and immutable files; no search or canonical writes. Pick after preparation.
     """
     from server.tools.extractors.entity_events import langextract_extractor as lx
+
     pin = pins(params)
     source = _bound_source(pin)
     prepared_ref = str(params.get("prepared_ref") or "")
@@ -1424,6 +1861,7 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
         raise ContentInvalid("extraction's two-attempt provider budget exceeds max_model_calls")
     if model is None:
         from server.analysis.ai_content_provider import ProviderRouter, default_profiles
+
         _provider_budget(pin, source)
         router = router or ProviderRouter(_root(), default_profiles())
         return _extract_routed_candidates(pin, source, prepared, prepared_ref, work_products_ref, maximum, router, beat)
@@ -1445,8 +1883,14 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
             verified.extend(checkpoint["candidates"])
         if verified != cached.get("candidates"):
             raise ContentInvalid("completed candidate bundle differs from ordered chunk checkpoints")
-        return _receipt(path.as_uri(), cached, model_id=cached["model_id"], new_model_calls=0,
-                        **accounting, cached_chunks=len(prepared["chunks"]))
+        return _receipt(
+            path.as_uri(),
+            cached,
+            model_id=cached["model_id"],
+            new_model_calls=0,
+            **accounting,
+            cached_chunks=len(prepared["chunks"]),
+        )
     model = model or lx.build_model(config)
     # This existing LangExtract provider owns one explicit reply retry. Disable
     # the SDK's additional transport retries so the reserved two-attempt bound holds.
@@ -1467,6 +1911,7 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
         except BaseException as error:
             boundary_error[0] = error
             raise
+
     counted = hasattr(model, "_client")
     if counted:
         client = model._client.with_options(max_retries=0)
@@ -1478,7 +1923,11 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
             reply. Effects: one remote call, with SDK retries disabled; choose
             for truthful model-call accounting within the approved ceiling.
             """
-            request = {k: v for k, v in kwargs.items() if k in {"model", "messages", "max_tokens", "temperature", "response_format", "extra_body"}}
+            request = {
+                k: v
+                for k, v in kwargs.items()
+                if k in {"model", "messages", "max_tokens", "temperature", "response_format", "extra_body"}
+            }
             try:
                 intent_ref, budget_ref = _reserve_provider_call(pin, source, identity, active_chunk[0], request)
             except ContentInvalid as error:
@@ -1490,14 +1939,38 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
                 response = client.chat.completions.create(**kwargs)
             except Exception as error:
                 response_data = {"error_type": type(error).__name__}
-                _save(_path(pin, "provider_attempt", [intent_ref, response_data]), pin, "provider_attempt", {
-                    "source": source, "request": request, "response": response_data, "model_id": config.model_id,
-                    "content_key": active_chunk[0], "provider_call": provider_calls[0], "intent_ref": intent_ref, "budget_ref": budget_ref})
+                _save(
+                    _path(pin, "provider_attempt", [intent_ref, response_data]),
+                    pin,
+                    "provider_attempt",
+                    {
+                        "source": source,
+                        "request": request,
+                        "response": response_data,
+                        "model_id": config.model_id,
+                        "content_key": active_chunk[0],
+                        "provider_call": provider_calls[0],
+                        "intent_ref": intent_ref,
+                        "budget_ref": budget_ref,
+                    },
+                )
                 raise
             response_data = response.model_dump(mode="json")
-            _save(_path(pin, "provider_attempt", [intent_ref, response_data]), pin, "provider_attempt", {
-                "source": source, "request": request, "response": response_data, "model_id": config.model_id,
-                "content_key": active_chunk[0], "provider_call": provider_calls[0], "intent_ref": intent_ref, "budget_ref": budget_ref})
+            _save(
+                _path(pin, "provider_attempt", [intent_ref, response_data]),
+                pin,
+                "provider_attempt",
+                {
+                    "source": source,
+                    "request": request,
+                    "response": response_data,
+                    "model_id": config.model_id,
+                    "content_key": active_chunk[0],
+                    "provider_call": provider_calls[0],
+                    "intent_ref": intent_ref,
+                    "budget_ref": budget_ref,
+                },
+            )
             return response
 
         model._client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=counted_create)))
@@ -1515,8 +1988,13 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
             cached_chunks += 1
         for repair in range(0 if checkpoint is not None else 2):
             intent_ref = budget_ref = ""
-            request = {"model": config.model_id, "prompt": prompt, "temperature": 0,
-                       "max_tokens": config.max_tokens, "response_format": {"type": "json_object"}}
+            request = {
+                "model": config.model_id,
+                "prompt": prompt,
+                "temperature": 0,
+                "max_tokens": config.max_tokens,
+                "response_format": {"type": "json_object"},
+            }
             try:
                 if not counted:
                     intent_ref, budget_ref = _reserve_provider_call(pin, source, identity, active_chunk[0], request)
@@ -1529,20 +2007,44 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
                 if boundary_error[0] is not None:
                     raise boundary_error[0]
                 if not counted and intent_ref:
-                    _save(_path(pin, "provider_attempt", [intent_ref, "failure"]), pin, "provider_attempt", {
-                        "source": source, "request": request, "response": {"error_type": type(error).__name__},
-                        "model_id": config.model_id, "content_key": active_chunk[0],
-                        "intent_ref": intent_ref, "budget_ref": budget_ref})
+                    _save(
+                        _path(pin, "provider_attempt", [intent_ref, "failure"]),
+                        pin,
+                        "provider_attempt",
+                        {
+                            "source": source,
+                            "request": request,
+                            "response": {"error_type": type(error).__name__},
+                            "model_id": config.model_id,
+                            "content_key": active_chunk[0],
+                            "intent_ref": intent_ref,
+                            "budget_ref": budget_ref,
+                        },
+                    )
                 if policy_error[0] is not None:
                     raise policy_error[0]
                 raise RuntimeError("configured remote AI extraction failed; no fallback was used") from None
             if len(outputs) != 1 or len(outputs[0]) != 1:
                 raise ContentInvalid("configured extractor returned an ambiguous reply count")
             raw = outputs[0][0].output
-            reply_ref = _save(_path(pin, "model_reply", [identity, chunk["content_key"], repair, raw]), pin, "model_reply", {
-                "source": source, "prepared_ref": prepared_ref, "work_products_ref": work_products_ref,
-                "model_id": config.model_id, "model_base_url": config.base_url, "prompt_version": identity["policy"], "identity": identity,
-                "content_key": chunk["content_key"], "request": prompt, "raw_reply": raw, "repair_attempt": repair})
+            reply_ref = _save(
+                _path(pin, "model_reply", [identity, chunk["content_key"], repair, raw]),
+                pin,
+                "model_reply",
+                {
+                    "source": source,
+                    "prepared_ref": prepared_ref,
+                    "work_products_ref": work_products_ref,
+                    "model_id": config.model_id,
+                    "model_base_url": config.base_url,
+                    "prompt_version": identity["policy"],
+                    "identity": identity,
+                    "content_key": chunk["content_key"],
+                    "request": prompt,
+                    "raw_reply": raw,
+                    "repair_attempt": repair,
+                },
+            )
             try:
                 if lx.reply_problem(raw, None):
                     raise ContentInvalid("configured extractor returned an unusable JSON object")
@@ -1553,21 +2055,58 @@ def extract_candidates(params: dict[str, Any], *, model: Any = None, config: Any
                     raise
                 prompt += OUTPUT_CORRECTION
         if checkpoint is None:
-            _save(checkpoint_path, pin, "candidate_chunk", {"source": source, "identity": identity,
-                "content_key": chunk["content_key"], "prompt_digest": _key(initial_prompt),
-                "raw_reply": raw, "reply_ref": reply_ref, "candidates": grounded})
+            _save(
+                checkpoint_path,
+                pin,
+                "candidate_chunk",
+                {
+                    "source": source,
+                    "identity": identity,
+                    "content_key": chunk["content_key"],
+                    "prompt_digest": _key(initial_prompt),
+                    "raw_reply": raw,
+                    "reply_ref": reply_ref,
+                    "candidates": grounded,
+                },
+            )
         candidate_bytes += len(_json(grounded))
         if candidate_bytes > MAX_BUNDLE_BYTES:
             raise ContentInvalid("grounded candidate evidence exceeds the retained bundle bound")
         candidates.extend(grounded)
-        replies.append({"content_key": chunk["content_key"], "reply": raw, "reply_ref": reply_ref, "grounded_candidates": len(grounded)})
+        replies.append(
+            {
+                "content_key": chunk["content_key"],
+                "reply": raw,
+                "reply_ref": reply_ref,
+                "grounded_candidates": len(grounded),
+            }
+        )
     accounting = _provider_accounting(pin, source)
-    counts = {**prepared["counts"], "candidates": len(candidates), **accounting,
-              "new_model_calls": provider_calls[0], "cached_chunks": cached_chunks,
-              "reserved_provider_attempts": len(replies) * 2}
-    ref = _save(path, pin, "candidates", {"prepared_ref": prepared_ref, "work_products_ref": work_products_ref, "source": source,
-        "model_id": config.model_id, "model_base_url": config.base_url, "prompt_version": identity["policy"], "identity": identity,
-        "candidates": candidates, "replies": replies, "counts": counts})
+    counts = {
+        **prepared["counts"],
+        "candidates": len(candidates),
+        **accounting,
+        "new_model_calls": provider_calls[0],
+        "cached_chunks": cached_chunks,
+        "reserved_provider_attempts": len(replies) * 2,
+    }
+    ref = _save(
+        path,
+        pin,
+        "candidates",
+        {
+            "prepared_ref": prepared_ref,
+            "work_products_ref": work_products_ref,
+            "source": source,
+            "model_id": config.model_id,
+            "model_base_url": config.base_url,
+            "prompt_version": identity["policy"],
+            "identity": identity,
+            "candidates": candidates,
+            "replies": replies,
+            "counts": counts,
+        },
+    )
     return _receipt(ref, _read(ref, pin, "candidates"), model_id=config.model_id)
 
 
@@ -1580,6 +2119,7 @@ def embed_content(params: dict[str, Any], *, embedder: Any = None, config: Any =
     """
     from server.context_chunks.config import load_config
     from server.context_chunks.embed import NimEmbedder
+
     pin = pins(params)
     source = _bound_source(pin)
     prepared_ref = str(params.get("prepared_ref") or "")
@@ -1593,26 +2133,60 @@ def embed_content(params: dict[str, Any], *, embedder: Any = None, config: Any =
         return _receipt(path.as_uri(), cached, model_id=cached["model_id"])
     embedder = embedder or NimEmbedder(config)
     vectors = embedder.embed([chunk["text"] for chunk in prepared["chunks"]])
-    if len(vectors) != len(prepared["chunks"]) or any(len(v) != 2048 or not all(math.isfinite(x) for x in v) for v in vectors):
+    if len(vectors) != len(prepared["chunks"]) or any(
+        len(v) != 2048 or not all(math.isfinite(x) for x in v) for v in vectors
+    ):
         raise ContentInvalid("remote embedder returned incomplete or invalid 2048-dimensional vectors")
     vectors = [[struct.unpack("!f", struct.pack("!f", value))[0] for value in vector] for vector in vectors]
-    ref = _save(path, pin, "embedded", {"prepared_ref": prepared_ref, "source": source,
-        "model_id": config.embed_model, "model_base_url": config.embed_base_url, "vectors": vectors,
-        "counts": {**prepared["counts"], "embed_requests": embedder.calls}})
+    ref = _save(
+        path,
+        pin,
+        "embedded",
+        {
+            "prepared_ref": prepared_ref,
+            "source": source,
+            "model_id": config.embed_model,
+            "model_base_url": config.embed_base_url,
+            "vectors": vectors,
+            "counts": {**prepared["counts"], "embed_requests": embedder.calls},
+        },
+    )
     return _receipt(ref, _read(ref, pin, "embedded"), model_id=config.embed_model)
 
 
 SEARCH_PROPERTIES = {
-    "body": "text", "search_text": "text", "conversation_id": "text", "conversation_title": "text",
-    "source_format": "text", "extractor": "text", "ingest_run_id": "text", "record_kind": "text",
-    "service": "text", "embed_model": "text", "provenance": "text[]", "topics": "text[]",
-    "chunk_index": "int", "chunk_count": "int",
-    "source_version_id": "text", "normalized_generation_id": "text", "verification_id": "text",
-    "matter_id": "text", "court_case_id": "text", "operating_mode": "text", "promotion_policy": "text",
+    "body": "text",
+    "search_text": "text",
+    "conversation_id": "text",
+    "conversation_title": "text",
+    "source_format": "text",
+    "extractor": "text",
+    "ingest_run_id": "text",
+    "record_kind": "text",
+    "service": "text",
+    "embed_model": "text",
+    "provenance": "text[]",
+    "topics": "text[]",
+    "chunk_index": "int",
+    "chunk_count": "int",
+    "source_version_id": "text",
+    "normalized_generation_id": "text",
+    "verification_id": "text",
+    "matter_id": "text",
+    "court_case_id": "text",
+    "operating_mode": "text",
+    "promotion_policy": "text",
 }
 
-SEARCH_SCOPE_FIELDS = ("source_version_id", "normalized_generation_id", "verification_id",
-                       "matter_id", "court_case_id", "operating_mode", "promotion_policy")
+SEARCH_SCOPE_FIELDS = (
+    "source_version_id",
+    "normalized_generation_id",
+    "verification_id",
+    "matter_id",
+    "court_case_id",
+    "operating_mode",
+    "promotion_policy",
+)
 SEARCH_SCOPE_VERSION = "exact_scope_v1"
 
 
@@ -1632,6 +2206,7 @@ class AIChatStore:
         Outputs: store. Effects: client allocation only; select for AI publication.
         """
         import httpx
+
         if not base_url.startswith(("http://", "https://")) or not collection.isalnum() or not vector_name:
             raise ContentInvalid("existing AI collection URL/name/vector must be configured")
         self.base, self.collection, self.vector_name = base_url.rstrip("/"), collection, vector_name
@@ -1649,11 +2224,15 @@ class AIChatStore:
         schema = response.json()
         properties = {p["name"]: p.get("dataType") for p in schema.get("properties", [])}
         vector = (schema.get("vectorConfig") or {}).get(self.vector_name, {})
-        if any(properties.get(name) != [kind] for name, kind in SEARCH_PROPERTIES.items()) or "none" not in vector.get("vectorizer", {}):
+        if any(properties.get(name) != [kind] for name, kind in SEARCH_PROPERTIES.items()) or "none" not in vector.get(
+            "vectorizer", {}
+        ):
             raise ContentInvalid("existing AI collection schema/vector differs from the pinned writer contract")
         definitions = {p["name"]: p for p in schema.get("properties", [])}
-        if any(definitions[name].get("indexFilterable") is not True or
-               definitions[name].get("tokenization") != "field" for name in SEARCH_SCOPE_FIELDS):
+        if any(
+            definitions[name].get("indexFilterable") is not True or definitions[name].get("tokenization") != "field"
+            for name in SEARCH_SCOPE_FIELDS
+        ):
             raise ContentInvalid("AI scope properties must be exact-field filterable indexes")
 
     def get(self, object_id: str) -> dict[str, Any] | None:
@@ -1691,9 +2270,11 @@ def _search_store() -> AIChatStore:
     Outputs: REST store. Effects: configuration read; no model or schema changes.
     Pick for both publication and fresh independent readback.
     """
-    return AIChatStore(os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
+    return AIChatStore(
+        os.environ.get("CONTEXT_SEARCH_WEAVIATE_URL") or os.environ.get("CONTEXT_CHUNKS_WEAVIATE_URL", ""),
         os.environ.get("CONTEXT_SEARCH_AI_CHAT_COLLECTION", "AiChatEvents20260918"),
-        os.environ.get("CONTEXT_SEARCH_VECTOR_NAME", "text_nim"))
+        os.environ.get("CONTEXT_SEARCH_VECTOR_NAME", "text_nim"),
+    )
 
 
 def compare_object(actual: dict[str, Any], expected: dict[str, Any], vector_name: str) -> None:
@@ -1702,13 +2283,21 @@ def compare_object(actual: dict[str, Any], expected: dict[str, Any], vector_name
     Inputs: independent REST readback, expected object and named vector. Outputs:
     none or permanent collision error. Effects: none; choose over count/ID-only proof.
     """
-    if actual.get("id") != expected["id"] or actual.get("class") != expected["class"] or actual.get("properties") != expected["properties"]:
+    if (
+        actual.get("id") != expected["id"]
+        or actual.get("class") != expected["class"]
+        or actual.get("properties") != expected["properties"]
+    ):
         raise ContentInvalid("existing AI search identity has different properties or provenance")
     vector = (actual.get("vectors") or {}).get(vector_name)
     wanted = expected["vectors"][vector_name]
-    if not isinstance(vector, list) or len(vector) != len(wanted) or any(
-        not isinstance(a, (int, float)) or not math.isfinite(a) or struct.pack("!f", a) != struct.pack("!f", b)
-        for a, b in zip(vector, wanted)
+    if (
+        not isinstance(vector, list)
+        or len(vector) != len(wanted)
+        or any(
+            not isinstance(a, (int, float)) or not math.isfinite(a) or struct.pack("!f", a) != struct.pack("!f", b)
+            for a, b in zip(vector, wanted)
+        )
     ):
         raise ContentInvalid("AI search readback named vector differs from its retained embedding")
 
@@ -1727,23 +2316,34 @@ def publication_inputs(params: dict[str, Any]) -> tuple[dict, dict, dict, dict]:
     candidates = _read(str(params.get("candidates_ref") or ""), pin, "candidates")
     embedded = _read(str(params.get("embeddings_ref") or ""), pin, "embedded")
     products = _read(str(params.get("work_products_ref") or ""), pin, "work_products")
-    if any(b["source"] != source for b in (prepared, candidates, embedded)) or any(
-        b.get("prepared_ref") != prepared_ref for b in (candidates, embedded)
-    ) or len(embedded["vectors"]) != len(prepared["chunks"]):
+    if (
+        any(b["source"] != source for b in (prepared, candidates, embedded))
+        or any(b.get("prepared_ref") != prepared_ref for b in (candidates, embedded))
+        or len(embedded["vectors"]) != len(prepared["chunks"])
+    ):
         raise ContentInvalid("AI prerequisite bundles do not bind the same source and prepared content")
-    if products["source"] != source or products["prepared_ref"] != prepared_ref or candidates.get("work_products_ref") != params.get("work_products_ref"):
+    if (
+        products["source"] != source
+        or products["prepared_ref"] != prepared_ref
+        or candidates.get("work_products_ref") != params.get("work_products_ref")
+    ):
         raise ContentInvalid("full work products do not bind the candidate/prepared source")
-    if prepared.get("method") != METHOD or len(prepared["chunks"]) > MAX_CHUNKS or any(
-        chunk.get("content_key") != _key({k: v for k, v in chunk.items() if k != "content_key"})
-        for chunk in prepared["chunks"]
+    if (
+        prepared.get("method") != METHOD
+        or len(prepared["chunks"]) > MAX_CHUNKS
+        or any(
+            chunk.get("content_key") != _key({k: v for k, v in chunk.items() if k != "content_key"})
+            for chunk in prepared["chunks"]
+        )
     ):
         raise ContentInvalid("prepared native topic-chunk identity differs")
     validate_prepared_chunks(prepared["records"], prepared["chunks"])
     return pin, prepared, candidates, embedded
 
 
-def search_objects(params: dict[str, Any], prepared: dict, candidates: dict, embedded: dict,
-                   collection: str, vector_name: str) -> list[dict[str, Any]]:
+def search_objects(
+    params: dict[str, Any], prepared: dict, candidates: dict, embedded: dict, collection: str, vector_name: str
+) -> list[dict[str, Any]]:
     """Build deterministic conversation-window objects with complete pinned citations.
 
     Inputs: validated retained bundles and existing search schema coordinates.
@@ -1752,35 +2352,59 @@ def search_objects(params: dict[str, Any], prepared: dict, candidates: dict, emb
     """
     pin = prepared["pins"]
     objects = []
-    routed_replies = {reply["content_key"]: reply for reply in candidates.get("replies", [])} if candidates.get("route_plan") else {}
+    routed_replies = (
+        {reply["content_key"]: reply for reply in candidates.get("replies", [])} if candidates.get("route_plan") else {}
+    )
     for chunk, vector in zip(prepared["chunks"], embedded["vectors"]):
-        citation = {"pins": pin, "source": prepared["source"], "method": prepared["method"],
-            "prepared_ref": params["prepared_ref"], "candidates_ref": params["candidates_ref"],
+        citation = {
+            "pins": pin,
+            "source": prepared["source"],
+            "method": prepared["method"],
+            "prepared_ref": params["prepared_ref"],
+            "candidates_ref": params["candidates_ref"],
             "work_products_ref": params["work_products_ref"],
-            "embeddings_ref": params["embeddings_ref"], "conversation_index": chunk["conversation_index"],
-            "conversation_id": chunk["conversation_id"], "chunk_index": chunk["chunk_index"],
-            "content_key": chunk["content_key"], "extraction_model": candidates["model_id"],
-            "embedding_model": embedded["model_id"], "vector_fingerprint": _key(vector),
-            "segments": [{k: v for k, v in s.items() if k != "text"} for s in chunk["segments"]]}
+            "embeddings_ref": params["embeddings_ref"],
+            "conversation_index": chunk["conversation_index"],
+            "conversation_id": chunk["conversation_id"],
+            "chunk_index": chunk["chunk_index"],
+            "content_key": chunk["content_key"],
+            "extraction_model": candidates["model_id"],
+            "embedding_model": embedded["model_id"],
+            "vector_fingerprint": _key(vector),
+            "segments": [{k: v for k, v in s.items() if k != "text"} for s in chunk["segments"]],
+        }
         if candidates.get("route_plan"):
             reply = routed_replies.get(chunk["content_key"])
             if reply is None or reply.get("actual_provider") not in candidates["route_plan"]["profiles"]:
                 raise ContentInvalid("published chunk lacks its actual approved extraction provider")
             actual = reply["actual_provider"]
-            citation.update({"extraction_model": actual["model_id"], "extraction_provider": actual["provider"],
-                             "extraction_profile": actual, "extraction_reply_ref": reply["reply_ref"],
-                             "extraction_route_plan_fingerprint": _key(candidates["route_plan"]),
-                             "enrichment_status": reply.get("enrichment_status", "grounded_candidates"),
-                             "enrichment_checkpoint_ref": reply.get("checkpoint_ref"),
-                             "rejected_model_candidates": reply.get("rejected_candidates", []),
-                             "enrichment_reply_validations": reply.get("reply_validations", [])})
-        properties = {"body": chunk["text"], "search_text": chunk["text"],
-            "source_format": prepared["source"]["format_id"], "extractor": VERSION,
-            "ingest_run_id": pin["request_id"], "record_kind": "ai_conversation_chunk",
+            citation.update(
+                {
+                    "extraction_model": actual["model_id"],
+                    "extraction_provider": actual["provider"],
+                    "extraction_profile": actual,
+                    "extraction_reply_ref": reply["reply_ref"],
+                    "extraction_route_plan_fingerprint": _key(candidates["route_plan"]),
+                    "enrichment_status": reply.get("enrichment_status", "grounded_candidates"),
+                    "enrichment_checkpoint_ref": reply.get("checkpoint_ref"),
+                    "rejected_model_candidates": reply.get("rejected_candidates", []),
+                    "enrichment_reply_validations": reply.get("reply_validations", []),
+                }
+            )
+        properties = {
+            "body": chunk["text"],
+            "search_text": chunk["text"],
+            "source_format": prepared["source"]["format_id"],
+            "extractor": VERSION,
+            "ingest_run_id": pin["request_id"],
+            "record_kind": "ai_conversation_chunk",
             "service": "claude" if "claude" in prepared["source"]["format_id"] else "chatgpt",
-            "embed_model": embedded["model_id"], "provenance": [_json(citation).decode("utf-8")],
-            "topics": [], "chunk_index": chunk["chunk_index"],
-            "chunk_count": sum(c["conversation_index"] == chunk["conversation_index"] for c in prepared["chunks"])}
+            "embed_model": embedded["model_id"],
+            "provenance": [_json(citation).decode("utf-8")],
+            "topics": [],
+            "chunk_index": chunk["chunk_index"],
+            "chunk_count": sum(c["conversation_index"] == chunk["conversation_index"] for c in prepared["chunks"]),
+        }
         if chunk["conversation_id"] is not None:
             properties["conversation_id"] = chunk["conversation_id"]
         title = chunk["segments"][0].get("conversation_title")
@@ -1791,13 +2415,20 @@ def search_objects(params: dict[str, Any], prepared: dict, candidates: dict, emb
         identity = _key([VERSION, pin, collection, vector_name, properties, vector])
         properties.update({name: pin[name] for name in SEARCH_SCOPE_FIELDS if name in pin})
         properties["promotion_policy"] = "forbidden"
-        objects.append({"id": str(uuid5(NAMESPACE_URL, "propria:ai-content:" + identity)), "class": collection,
-                        "properties": properties, "vectors": {vector_name: vector}})
+        objects.append(
+            {
+                "id": str(uuid5(NAMESPACE_URL, "propria:ai-content:" + identity)),
+                "class": collection,
+                "properties": properties,
+                "vectors": {vector_name: vector},
+            }
+        )
     return objects
 
 
-def publish_content(params: dict[str, Any], *, store: Any = None,
-                    beat: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+def publish_content(
+    params: dict[str, Any], *, store: Any = None, beat: Callable[[str], None] = lambda _: None
+) -> dict[str, Any]:
     """Publish retained conversation chunks additively after independent LIVE authority.
 
     Inputs: all prerequisite refs and exact LIVE pins. Outputs: published ref and
@@ -1806,6 +2437,7 @@ def publish_content(params: dict[str, Any], *, store: Any = None,
     after extraction and embedding, separately from independent verification.
     """
     from server.temporal.chunk_write_guard import require_live_chunk_write
+
     pin = pins(params)
     require_live_chunk_write(pin["operating_mode"], pin["matter_id"], pin["court_case_id"])
     pin, prepared, candidates, embedded = publication_inputs(params)
@@ -1820,18 +2452,35 @@ def publish_content(params: dict[str, Any], *, store: Any = None,
         else:
             compare_object(prior, obj, store.vector_name)
         compare_object(store.get(obj["id"]) or {}, obj, store.vector_name)
-    identity = [params["prepared_ref"], params["work_products_ref"], params["candidates_ref"], params["embeddings_ref"], store.base, store.collection, store.vector_name, SEARCH_SCOPE_VERSION]
-    data = {"source": prepared["source"], "prepared_ref": params["prepared_ref"],
-        "candidates_ref": params["candidates_ref"], "embeddings_ref": params["embeddings_ref"],
+    identity = [
+        params["prepared_ref"],
+        params["work_products_ref"],
+        params["candidates_ref"],
+        params["embeddings_ref"],
+        store.base,
+        store.collection,
+        store.vector_name,
+        SEARCH_SCOPE_VERSION,
+    ]
+    data = {
+        "source": prepared["source"],
+        "prepared_ref": params["prepared_ref"],
+        "candidates_ref": params["candidates_ref"],
+        "embeddings_ref": params["embeddings_ref"],
         "work_products_ref": params["work_products_ref"],
-        "search_url": store.base, "collection": store.collection, "vector_name": store.vector_name,
-        "objects": objects, "counts": {**prepared["counts"], "candidates": len(candidates["candidates"]), "objects_written": len(objects)}}
+        "search_url": store.base,
+        "collection": store.collection,
+        "vector_name": store.vector_name,
+        "objects": objects,
+        "counts": {**prepared["counts"], "candidates": len(candidates["candidates"]), "objects_written": len(objects)},
+    }
     ref = _save(_path(pin, "published", identity), pin, "published", data)
     return _receipt(ref, _read(ref, pin, "published"))
 
 
-def verify_publication(params: dict[str, Any], *, store: Any = None,
-                       beat: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+def verify_publication(
+    params: dict[str, Any], *, store: Any = None, beat: Callable[[str], None] = lambda _: None
+) -> dict[str, Any]:
     """Independently read back every published AI object and exact retained vector.
 
     Inputs: all prerequisite refs, publication_ref and exact pins. Outputs: retained
@@ -1842,9 +2491,14 @@ def verify_publication(params: dict[str, Any], *, store: Any = None,
     publication_ref = str(params.get("publication_ref") or "")
     published = _read(publication_ref, pin, "published")
     store = store or _search_store()
-    if any(published.get(k) != params.get(k) for k in ("prepared_ref", "work_products_ref", "candidates_ref", "embeddings_ref")) or (
-        published["search_url"], published["collection"], published["vector_name"]
-    ) != (store.base, store.collection, store.vector_name):
+    if any(
+        published.get(k) != params.get(k)
+        for k in ("prepared_ref", "work_products_ref", "candidates_ref", "embeddings_ref")
+    ) or (published["search_url"], published["collection"], published["vector_name"]) != (
+        store.base,
+        store.collection,
+        store.vector_name,
+    ):
         raise ContentInvalid("publication target or prerequisite bundle coordinates differ")
     store.schema()
     objects = search_objects(params, prepared, candidates, embedded, store.collection, store.vector_name)
@@ -1854,11 +2508,24 @@ def verify_publication(params: dict[str, Any], *, store: Any = None,
         beat("verifying AI conversation search readback")
         actual = store.get(obj["id"])
         compare_object(actual or {}, obj, store.vector_name)
-        readback.append({"id": obj["id"], "properties_fingerprint": _key(actual["properties"]),
-                         "vector_fingerprint": _key(actual["vectors"][store.vector_name])})
-    ref = _save(_path(pin, "verified", [publication_ref, SEARCH_SCOPE_VERSION]), pin, "verified", {
-        "source": prepared["source"], "publication_ref": publication_ref, "readback": readback,
-        "counts": {**published["counts"], "objects_verified": len(objects)}})
+        readback.append(
+            {
+                "id": obj["id"],
+                "properties_fingerprint": _key(actual["properties"]),
+                "vector_fingerprint": _key(actual["vectors"][store.vector_name]),
+            }
+        )
+    ref = _save(
+        _path(pin, "verified", [publication_ref, SEARCH_SCOPE_VERSION]),
+        pin,
+        "verified",
+        {
+            "source": prepared["source"],
+            "publication_ref": publication_ref,
+            "readback": readback,
+            "counts": {**published["counts"], "objects_verified": len(objects)},
+        },
+    )
     return _receipt(ref, _read(ref, pin, "verified"))
 
 
@@ -1874,7 +2541,12 @@ def verify_retained_publication(retained: list[dict], expected: list[dict]) -> N
         raise ContentInvalid("publication objects differ from independently reconstructed expectations")
     for prior, wanted in zip(retained, expected):
         properties = prior.get("properties") or {}
-        enriched = {**prior, "properties": {**properties,
-            **{name: wanted["properties"][name] for name in SEARCH_SCOPE_FIELDS if name not in properties}}}
+        enriched = {
+            **prior,
+            "properties": {
+                **properties,
+                **{name: wanted["properties"][name] for name in SEARCH_SCOPE_FIELDS if name not in properties},
+            },
+        }
         if enriched != wanted:
             raise ContentInvalid("publication objects differ from independently reconstructed expectations")

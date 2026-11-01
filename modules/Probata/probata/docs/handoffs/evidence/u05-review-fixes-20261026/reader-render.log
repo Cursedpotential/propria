@@ -1,0 +1,18 @@
+✔ shared content search preserves abort, selected indexes and supplied original record links (100.3782ms)
+✔ search reports pending, unavailable and successful empty states distinctly (168.5409ms)
+✔ unmapped search results retain declared source kinds without inventing conversation links (97.5899ms)
+✔ focused reading uses around only on the first page and canonical source for citations (28.6062ms)
+✔ Read heading uses only exact-thread API participants and reuses the canonical source query (34.8524ms)
+✔ Read title uses returned senders while thread participants are unavailable and never promotes the internal key (129.6298ms)
+✔ participant headings retain thread-list group and Facebook policies (48.4467ms)
+✔ empty original records keep their bodies and citation IDs with a compact explanation only when attachment-free (31.7589ms)
+✔ Read route switches preview aliases without remounting preview state on query changes (83.962ms)
+✔ extracted context retains run versions and links supplied entity/event record citations (14.543ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1233.1751

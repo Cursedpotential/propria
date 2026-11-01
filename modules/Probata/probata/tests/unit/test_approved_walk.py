@@ -3,30 +3,55 @@
 Inputs: synthetic in-memory account strings. Outputs: assertions. Effects: none;
 choose for focused walk contracts, never production data or a provider smoke test.
 """
-import asyncio
+
 import copy
 import importlib.util
 import io
 import unittest
 
-from server.analysis.approved_walk import Artifacts, MAX_PROMPT_BYTES, canonical, reason, validate_findings, validate_step
+from server.analysis.approved_walk import (
+    Artifacts,
+    MAX_PROMPT_BYTES,
+    canonical,
+    reason,
+    validate_findings,
+    validate_step,
+)
 
 
 def claim(identifier="early", known="2020-01-01T00:00:00Z"):
-    return {"id": identifier, "kind": "event_account", "text": "An attributed account, not established truth.",
-            "source_version_id": "version", "source_object_id": "object", "source_object_uri": "b2://fixture/source",
-            "source_sha256": "a" * 64, "record_id": identifier, "record_sha256": "b" * 64,
-            "candidate_sha256": "c" * 64, "source_available_from": known}
+    return {
+        "id": identifier,
+        "kind": "event_account",
+        "text": "An attributed account, not established truth.",
+        "source_version_id": "version",
+        "source_object_id": "object",
+        "source_object_uri": "b2://fixture/source",
+        "source_sha256": "a" * 64,
+        "record_id": identifier,
+        "record_sha256": "b" * 64,
+        "candidate_sha256": "c" * 64,
+        "source_available_from": known,
+    }
 
 
 def step(claims=None, perspective="as_lived", horizon="2020-01-02T00:00:00Z", index=0):
-    return {"schema": "approved-walk-step-v1", "perspective": perspective, "horizon": horizon,
-            "scope_digest": "d" * 64, "step_index": index, "claims": [claim()] if claims is None else claims}
+    return {
+        "schema": "approved-walk-step-v1",
+        "perspective": perspective,
+        "horizon": horizon,
+        "scope_digest": "d" * 64,
+        "step_index": index,
+        "claims": [claim()] if claims is None else claims,
+    }
 
 
 def finding(identifier="early"):
-    return {"kind": "uncertainty", "text": "The account alone does not establish event truth.",
-            "citations": [{"claim_id": identifier, "quote": "An attributed account"}]}
+    return {
+        "kind": "uncertainty",
+        "text": "The account alone does not establish event truth.",
+        "citations": [{"claim_id": identifier, "quote": "An attributed account"}],
+    }
 
 
 class Contracts(unittest.TestCase):
@@ -39,8 +64,12 @@ class Contracts(unittest.TestCase):
     def test_future_and_hindsight_memory_rejected(self):
         for perspective, horizon in (("hindsight", None), ("as_lived", "2020-02-01T00:00:00Z")):
             value = step()
-            value["previous"] = {"perspective": perspective, "horizon": horizon, "scope_digest": value["scope_digest"],
-                                 "findings": [finding()]}
+            value["previous"] = {
+                "perspective": perspective,
+                "horizon": horizon,
+                "scope_digest": value["scope_digest"],
+                "findings": [finding()],
+            }
             with self.assertRaises(ValueError):
                 validate_step(value)
 
@@ -53,8 +82,13 @@ class Contracts(unittest.TestCase):
     def test_complete_native_locator_survives_without_retained_object(self):
         native = claim()
         native.pop("source_object_id")
-        native.update(native_json_pointer="/mapping/native-node/message/content/parts/0", native_span_start=0,
-                      native_span_end=48, native_span_unit="unicode_codepoint", native_span_sha256="e" * 64)
+        native.update(
+            native_json_pointer="/mapping/native-node/message/content/parts/0",
+            native_span_start=0,
+            native_span_end=48,
+            native_span_unit="unicode_codepoint",
+            native_span_sha256="e" * 64,
+        )
         checked = validate_findings([finding()], validate_step(step([native])))
         self.assertEqual(checked[0]["citations"][0]["source_pin"], native)
         root = copy.deepcopy(native)
@@ -73,8 +107,12 @@ class Contracts(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_step(step([large]))
         value = step()
-        value["previous"] = {"perspective": "as_lived", "horizon": "2020-01-01T00:00:00Z",
-                             "scope_digest": value["scope_digest"], "findings": [finding("unknown-old-id")]}
+        value["previous"] = {
+            "perspective": "as_lived",
+            "horizon": "2020-01-01T00:00:00Z",
+            "scope_digest": value["scope_digest"],
+            "findings": [finding("unknown-old-id")],
+        }
         with self.assertRaises(ValueError):
             validate_step(value)
 
@@ -109,7 +147,9 @@ class Contracts(unittest.TestCase):
         bad = dict(first, uri=first["uri"].split("?")[0])
         with self.assertRaises(ValueError):
             artifacts.read(bad)
-        artifacts.client.values[(first["uri"].split("salem-data/", 1)[1].split("?")[0], first["version_id"])] = b"changed"
+        artifacts.client.values[(first["uri"].split("salem-data/", 1)[1].split("?")[0], first["version_id"])] = (
+            b"changed"
+        )
         with self.assertRaises(ValueError):
             artifacts.read(first)
 

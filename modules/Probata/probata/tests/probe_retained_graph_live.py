@@ -5,6 +5,7 @@ JSON receipt and assertions. Effects: only wb-graph-early-20261024, its explicit
 authorized uniqueness constraint and synthetic rows. Never creates databases,
 changes credentials/roles, deletes data or writes any other database. Run on VPS.
 """
+
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
@@ -22,8 +23,14 @@ SCOPE = "wb_graph_early_20261024"
 ROOT = Path(__file__).parent
 RAW = (ROOT / "fixtures/retained-graph-result-u12.json").read_bytes()
 SOURCE = json.loads((ROOT / "fixtures/retained-graph-source-u12.json").read_bytes())
-PIN = ResultPin(SCOPE, "synthetic-collection", "fixture://u12/retained-graph-result",
-                "8f7722de386bfe0ae8c936edb690850823472894", hashlib.sha256(RAW).hexdigest(), "live-fixture-final-v3")
+PIN = ResultPin(
+    SCOPE,
+    "synthetic-collection",
+    "fixture://u12/retained-graph-result",
+    "8f7722de386bfe0ae8c936edb690850823472894",
+    hashlib.sha256(RAW).hexdigest(),
+    "live-fixture-final-v3",
+)
 MAPPING = LaneMapping("evidence", DATABASE, "go-kimi-k3", "retained-window/v2", "synthetic-only-v1")
 
 
@@ -38,14 +45,18 @@ def main():
         with driver.session(database=DATABASE) as session:
             actual = session.run("CALL db.info() YIELD name RETURN name").single()["name"]
             assert actual == DATABASE, actual
-            session.run("CREATE CONSTRAINT u16_context_projection_id IF NOT EXISTS "
-                        "FOR (n:ContextProjection) REQUIRE n.id IS UNIQUE").consume()
+            session.run(
+                "CREATE CONSTRAINT u16_context_projection_id IF NOT EXISTS "
+                "FOR (n:ContextProjection) REQUIRE n.id IS UNIQUE"
+            ).consume()
         wrapper = wrap_driver(driver)
         adapter = RetainedGraph(wrapper, MAPPING)
         before = {}
         for database in ("evidence", "memory", "neo4j", "sat-temporal"):
             with driver.session(database=database) as session:
-                before[database] = session.run("MATCH (n:ContextProjection {scope:$scope}) RETURN count(n) AS count", scope=SCOPE).single()["count"]
+                before[database] = session.run(
+                    "MATCH (n:ContextProjection {scope:$scope}) RETURN count(n) AS count", scope=SCOPE
+                ).single()["count"]
         assert all(v == 0 for v in before.values()), before
         plan = prepare(PIN, RAW, MAPPING)
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -67,9 +78,11 @@ def main():
             candidate = row["candidate"]
             objects = []
             if row["family"] == "relationships":
-                objects = [(candidate["support_quote"], candidate["source_spans"]),
-                           (candidate["subject"]["text"], candidate["subject"]["source_spans"]),
-                           (candidate["object"]["text"], candidate["object"]["source_spans"])]
+                objects = [
+                    (candidate["support_quote"], candidate["source_spans"]),
+                    (candidate["subject"]["text"], candidate["subject"]["source_spans"]),
+                    (candidate["object"]["text"], candidate["object"]["source_spans"]),
+                ]
                 inspection = adapter.inspect(PIN, plan["id"], row["id"])
                 assert len(inspection["endpoints"]) == 2
             elif row["family"] == "statements":
@@ -78,7 +91,7 @@ def main():
                 objects = [(m["text"], m["source_spans"]) for m in candidate["mentions"]]
             for text, spans in objects:
                 for span in spans:
-                    assert source_bodies[span["unit_id"]][span["start"]:span["end"]] == text
+                    assert source_bodies[span["unit_id"]][span["start"] : span["end"]] == text
                     reopened += 1
         # Exact immutable revision mismatch cannot open a stale result.
         try:
@@ -93,17 +106,30 @@ def main():
             raise AssertionError("immutable conflict overwritten")
         except GraphConflict:
             pass
+
         # Lost acknowledgment after a real commit must reconcile, not write twice.
         class LostAcknowledgmentSession:
-            def __init__(self, session): self.session = session
-            def __enter__(self): self.session.__enter__(); return self
-            def __exit__(self, *args): return self.session.__exit__(*args)
-            def read_transaction(self, function): return self.session.read_transaction(function)
+            def __init__(self, session):
+                self.session = session
+
+            def __enter__(self):
+                self.session.__enter__()
+                return self
+
+            def __exit__(self, *args):
+                return self.session.__exit__(*args)
+
+            def read_transaction(self, function):
+                return self.session.read_transaction(function)
+
             def write_transaction(self, function):
                 self.session.write_transaction(function)
                 raise TimeoutError("synthetic lost acknowledgment after actual commit")
+
         class LostAcknowledgmentDriver:
-            def session(self, **kwargs): return LostAcknowledgmentSession(wrapper.session(**kwargs))
+            def session(self, **kwargs):
+                return LostAcknowledgmentSession(wrapper.session(**kwargs))
+
         successor_pin = replace(PIN, generation="live-fixture-final-v4", result_version="synthetic-successor")
         successor = prepare(successor_pin, RAW, MAPPING)
         recovered = RetainedGraph(LostAcknowledgmentDriver(), MAPPING).project(successor)
@@ -121,16 +147,29 @@ def main():
         after = {}
         for database in before:
             with driver.session(database=database) as session:
-                after[database] = session.run("MATCH (n:ContextProjection {scope:$scope}) RETURN count(n) AS count", scope=SCOPE).single()["count"]
+                after[database] = session.run(
+                    "MATCH (n:ContextProjection {scope:$scope}) RETURN count(n) AS count", scope=SCOPE
+                ).single()["count"]
         assert after == before
-        receipt = {"database": DATABASE, "logical_scope": SCOPE, "driver": "neo4j==5.26.0",
-                   "projected": 8, "concurrent_retries": 4, "unicode_spans_reopened": reopened,
-                   "lost_acknowledgment_reconciled": recovered, "original": receipts[0],
-                   "synthetic_lane_identity_isolation": True, "production_lane_mapping_verified": False,
-                   "other_databases_before": before, "other_databases_after": after,
-                   "stale_pin_rejected": True, "immutable_conflict_rejected": True,
-                   "prior_generation_retained": True, "unrelated_collection_excluded": True,
-                   "cleanup": "none; synthetic database and rows retained"}
+        receipt = {
+            "database": DATABASE,
+            "logical_scope": SCOPE,
+            "driver": "neo4j==5.26.0",
+            "projected": 8,
+            "concurrent_retries": 4,
+            "unicode_spans_reopened": reopened,
+            "lost_acknowledgment_reconciled": recovered,
+            "original": receipts[0],
+            "synthetic_lane_identity_isolation": True,
+            "production_lane_mapping_verified": False,
+            "other_databases_before": before,
+            "other_databases_after": after,
+            "stale_pin_rejected": True,
+            "immutable_conflict_rejected": True,
+            "prior_generation_retained": True,
+            "unrelated_collection_excluded": True,
+            "cleanup": "none; synthetic database and rows retained",
+        }
         print(json.dumps(receipt, indent=2))
 
 

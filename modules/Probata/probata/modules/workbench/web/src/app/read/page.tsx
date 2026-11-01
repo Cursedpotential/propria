@@ -1,3 +1,5 @@
+import { ContextMessageReader } from "@/components/context/context-message-reader";
+import { contextSelectionFromParams } from "@/lib/context-reader-client";
 // Byline: Codex · GPT-6 · 2026-10-06
 import type { ReactElement } from "react";
 import { DocumentReader } from "@/components/read/document-reader";
@@ -26,6 +28,8 @@ export default function ReadPage({ resolveAiPackage }: {
 } = {}): ReactElement {
   const params = useBrowserSearchParams();
   const mode = useOperatingMode();
+  const canonicalSelection = contextSelectionFromParams(params);
+  if (params.has("context_unit")) return canonicalSelection ? <ContextMessageReader selection={canonicalSelection} /> : <p role="alert" className="p-4">Select an exact Intake unit, occurrence and source version.</p>;
   const nativeResource = params.get("resource") ?? params.get("preview_handle") ?? "";
   const documentWorkflow = params.get("document_workflow");
   if (documentWorkflow) return <DocumentReader key={documentWorkflow} location={{ workflow: documentWorkflow, version: params.get("document_version") ?? undefined,
@@ -36,7 +40,8 @@ export default function ReadPage({ resolveAiPackage }: {
     const binding = resolveAiPackage?.(selectedPackage);
     return binding ? <AiContextPackageWorkspace handle={selectedPackage} binding={binding} />
       : <ContextPackageWorkspace key={selectedPackage} handle={selectedPackage}
-          original={isHumanPreviewHandle(selectedPackage) ? <HumanContextPreview key={selectedPackage} handle={selectedPackage} mode={mode} /> : undefined} />;
+          original={isHumanPreviewHandle(selectedPackage) ? <HumanContextPreview key={selectedPackage} handle={selectedPackage} mode={mode} /> : undefined}
+          headerActions={<AppLink className="inline-block text-sm underline" href={`/workspace?${new URLSearchParams({ package: selectedPackage, mode })}`}>Open chunks in Unit Workspace</AppLink>} />;
   }
   if (isHumanPreviewHandle(nativeResource)) return <div className="space-y-3 p-4">
     <AppLink className="inline-block text-sm underline" href={`/read?${new URLSearchParams({ package: nativeResource, mode })}`}>Open full extracted package</AppLink>

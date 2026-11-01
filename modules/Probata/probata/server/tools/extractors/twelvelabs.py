@@ -10,7 +10,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import urllib.parse
-from typing import Any
+from typing import Any, TypedDict
 
 from server.tools._twelvelabs_client import (
     TwelveLabsClient,
@@ -19,7 +19,17 @@ from server.tools._twelvelabs_client import (
 )
 from server.tools.registry import register
 
-_VERSIONS = dict(tool_version="1.0.0", contract_version="1", input_schema_version="1", output_schema_version="1")
+
+class _Versions(TypedDict):
+    """Version keyword arguments shared by every TwelveLabs tool registration."""
+
+    tool_version: str
+    contract_version: str
+    input_schema_version: str
+    output_schema_version: str
+
+
+_VERSIONS = _Versions(tool_version="1.0.0", contract_version="1", input_schema_version="1", output_schema_version="1")
 
 
 def _text(payload: dict[str, Any], key: str, maximum: int = 8192) -> str:

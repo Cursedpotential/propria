@@ -57,9 +57,9 @@ class PortableAIStore(ChunkStore):
         Inputs: configured transport/names. Output: adapter. Effects: client setup
         only. Choose an isolated class for synthetic integration, never a live alias.
         """
-        if not re.fullmatch(
-            r"[A-Z][A-Za-z0-9_]{0,127}", collection
-        ) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", vector_name):
+        if not re.fullmatch(r"[A-Z][A-Za-z0-9_]{0,127}", collection) or not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]*", vector_name
+        ):
             raise ValueError("invalid projection collection or vector name")
         super().__init__(
             base_url,
@@ -79,9 +79,7 @@ class PortableAIStore(ChunkStore):
         from uuid import UUID
 
         UUID(object_id)
-        response = self._http.get(
-            f"{self.base}/v1/objects/{self.collection}/{object_id}?include=vector"
-        )
+        response = self._http.get(f"{self.base}/v1/objects/{self.collection}/{object_id}?include=vector")
         if response.status_code == 404:
             return None
         if response.status_code != 200:
@@ -103,17 +101,13 @@ class PortableAIStore(ChunkStore):
         needed = []
         for chunk in plan["chunks"]:
             existing = self.read_object(chunk["id"]) or {}
-            if existing.get("properties", {}).get(
-                "embedding_recipe"
-            ) != embedding_recipe or not existing.get("vectors", {}).get(
-                self.vector_name
-            ):
+            if existing.get("properties", {}).get("embedding_recipe") != embedding_recipe or not existing.get(
+                "vectors", {}
+            ).get(self.vector_name):
                 needed.append(chunk["id"])
         return needed
 
-    def publish(
-        self, plan: dict, *, embedding_recipe: str, vectors: Mapping[str, list[float]]
-    ) -> dict:
+    def publish(self, plan: dict, *, embedding_recipe: str, vectors: Mapping[str, list[float]]) -> dict:
         """Upsert/reconcile exact chunks, reusing unchanged objects and available vectors.
 
         Inputs: prepared plan, explicit embedding recipe and precomputed vectors
@@ -134,32 +128,20 @@ class PortableAIStore(ChunkStore):
                 before = (existing or {}).get("properties", {})
                 same = all(before.get(k) == v for k, v in props.items())
                 vector = (existing or {}).get("vectors", {}).get(self.vector_name)
-                reusable_vector = (
-                    bool(vector) and before.get("embedding_recipe") == embedding_recipe
-                )
+                reusable_vector = bool(vector) and before.get("embedding_recipe") == embedding_recipe
                 if same and reusable_vector:
                     action = "reused"
                 else:
                     action = "metadata" if reusable_vector else "indexed"
                     if not reusable_vector:
                         vector = vectors.get(chunk["id"])
-                    if not vector or any(
-                        type(v) not in (int, float) or not math.isfinite(v)
-                        for v in vector
-                    ):
+                    if not vector or any(type(v) not in (int, float) or not math.isfinite(v) for v in vector):
                         raise ValueError("invalid projection vector")
-                    self.upsert(
-                        [{"id": chunk["id"], "properties": props, "vector": vector}]
-                    )
+                    self.upsert([{"id": chunk["id"], "properties": props, "vector": vector}])
                     stored = self.read_object(chunk["id"])
-                    if stored is None or any(
-                        stored.get("properties", {}).get(k) != v
-                        for k, v in props.items()
-                    ):
+                    if stored is None or any(stored.get("properties", {}).get(k) != v for k, v in props.items()):
                         raise StoreError("projection write did not read back exactly")
-                receipts.append(
-                    {"id": chunk["id"], "status": "verified", "action": action}
-                )
+                receipts.append({"id": chunk["id"], "status": "verified", "action": action})
             except (
                 StoreError,
                 httpx.HTTPError,
@@ -181,17 +163,14 @@ class PortableAIStore(ChunkStore):
             "collection": self.collection,
             "items": receipts,
             "verified": sum(r["status"] == "verified" for r in receipts),
-            "complete": bool(receipts)
-            and all(r["status"] == "verified" for r in receipts),
+            "complete": bool(receipts) and all(r["status"] == "verified" for r in receipts),
             "empty_projection": not receipts,
             "unindexed_blocks": plan.get("unindexed_blocks", []),
             "origin": "ai",
             "promotion_policy": "forbidden",
         }
 
-    def search(
-        self, plan: dict, query: str, *, limit: int = 20, branch_id: str | None = None
-    ) -> list[dict]:
+    def search(self, plan: dict, query: str, *, limit: int = 20, branch_id: str | None = None) -> list[dict]:
         """Search only explicit generation membership and verify returned projection bytes.
 
         Inputs: loaded generation plan, phrase, optional branch and bounded limit.
@@ -199,17 +178,10 @@ class PortableAIStore(ChunkStore):
         BM25 read; no embeddings or indexing. Membership/branch filters run before
         ranking, so stale generations cannot consume current top-k slots.
         """
-        if (
-            not query.strip()
-            or len(query) > 200
-            or type(limit) is not int
-            or not 1 <= limit <= 50
-        ):
+        if not query.strip() or len(query) > 200 or type(limit) is not int or not 1 <= limit <= 50:
             raise ValueError("bounded phrase/page required")
         selected = {
-            c["id"]: c
-            for c in plan["chunks"]
-            if branch_id is None or c["properties"]["branch_id"] == branch_id
+            c["id"]: c for c in plan["chunks"] if branch_id is None or c["properties"]["branch_id"] == branch_id
         }
         if not selected:
             return []
@@ -228,10 +200,7 @@ class PortableAIStore(ChunkStore):
                 },
                 {
                     "operator": "Or",
-                    "operands": [
-                        {"path": ["id"], "operator": "Equal", "valueText": key}
-                        for key in selected
-                    ],
+                    "operands": [{"path": ["id"], "operator": "Equal", "valueText": key} for key in selected],
                 },
             ],
         }
@@ -252,12 +221,8 @@ class PortableAIStore(ChunkStore):
         found = {}
         for row in rows:
             key = row["_additional"]["id"]
-            if key not in selected or any(
-                row.get(k) != v for k, v in selected[key]["properties"].items()
-            ):
-                raise StoreError(
-                    "search returned stale or out-of-scope projection data"
-                )
+            if key not in selected or any(row.get(k) != v for k, v in selected[key]["properties"].items()):
+                raise StoreError("search returned stale or out-of-scope projection data")
             found[key] = row
         mapped = matches(
             {**plan, "chunks": [selected[key] for key in found]},

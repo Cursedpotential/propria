@@ -4,6 +4,7 @@ Inputs: synthetic native exports and in-memory provider/search doubles.
 Outputs: bounded assertions. Effects: none outside test memory. Choose to prove
 that exact source locators and partial enrichment preserve publishable chunks.
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -23,12 +24,19 @@ def test_gemini_markdown_preserves_eight_native_turns_and_unicode_spans():
     choose to catch text stripping, byte/codepoint confusion and fence splitting.
     """
     context = _module()
-    bodies = ["\r\nFirst 😀 question\r\n", "\r\n# Keep this heading\r\n```md\r\n**You:**\r\nnot a turn\r\n```\r\n",
-              "\r\nSecond question\r\n", "\r\nSecond answer\r\n", "\r\nThird question\r\n",
-              "\r\nThird answer\r\n", "\r\nFourth question\r\n", "\r\nFourth answer\r\n"]
+    bodies = [
+        "\r\nFirst 😀 question\r\n",
+        "\r\n# Keep this heading\r\n```md\r\n**You:**\r\nnot a turn\r\n```\r\n",
+        "\r\nSecond question\r\n",
+        "\r\nSecond answer\r\n",
+        "\r\nThird question\r\n",
+        "\r\nThird answer\r\n",
+        "\r\nFourth question\r\n",
+        "\r\nFourth answer\r\n",
+    ]
     text = "\ufeff# Native title\r\nExported on: 4/14/2026, 7:08:32 PM\r\n---\r\n" + "".join(
-        ("**You:**\r\n" if index % 2 == 0 else "**Gemini:**\r\n") + body
-        for index, body in enumerate(bodies))
+        ("**You:**\r\n" if index % 2 == 0 else "**Gemini:**\r\n") + body for index, body in enumerate(bodies)
+    )
     params = {**_request(), "source_format": "gemini_markdown"}
     records = context.decode_markdown_records(text, params)
     assert len(records) == 8
@@ -36,7 +44,7 @@ def test_gemini_markdown_preserves_eight_native_turns_and_unicode_spans():
     assert [record["body"] for record in records] == bodies
     for record in records:
         span = record["source_span"]
-        assert text[span["start"]:span["end"]] == record["body"]
+        assert text[span["start"] : span["end"]] == record["body"]
         assert record["native_json_pointer"] == ""
         assert record["native_time"] is None and record["source_available_from"] is None
     assert "# Keep this heading" in records[1]["body"]
@@ -53,14 +61,23 @@ def test_markdown_grounding_uses_absolute_native_document_offsets():
     text = "# Topic\n**You:**\n😀 ask\n**Gemini:**\n\nA precise response.\n"
     records = context.decode_markdown_records(text, {**_request(), "source_format": "gemini_markdown"})
     record = records[1]
-    segment = {**{k: v for k, v in record.items() if k != "body"}, "body_start": 3,
-               "body_end": len(record["body"]), "text": record["body"][3:]}
-    candidate = {"record_id": record["record_id"], "quote": "precise response", "kind": "fact",
-                 "statement": "Reported statement", "predicate": "reported"}
+    segment = {
+        **{k: v for k, v in record.items() if k != "body"},
+        "body_start": 3,
+        "body_end": len(record["body"]),
+        "text": record["body"][3:],
+    }
+    candidate = {
+        "record_id": record["record_id"],
+        "quote": "precise response",
+        "kind": "fact",
+        "statement": "Reported statement",
+        "predicate": "reported",
+    }
     accepted, rejected = context._ground({"segments": [segment]}, {"candidates": [candidate]})
     assert rejected == 0 and len(accepted) == 1
     occurrence = accepted[0]["occurrences"][0]
-    assert text[occurrence["start"]:occurrence["end"]] == candidate["quote"]
+    assert text[occurrence["start"] : occurrence["end"]] == candidate["quote"]
     assert occurrence["native_json_pointer"] == ""
     assert occurrence["source_available_from"] is None
     assert accepted[0]["reported"]["statement"] == candidate["statement"]
@@ -77,6 +94,7 @@ def test_markdown_prepare_retains_exact_original_bytes(monkeypatch, tmp_path):
     context = _module()
     raw = "# Title\r\n**You:**\r\n 😀 question \r\n**Gemini:**\r\n answer \r\n".encode()
     import hashlib
+
     digest = hashlib.sha256(raw).hexdigest()
     params = {**_request(), "source_format": "gemini_markdown", "source_sha256": digest}
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path.resolve()))
@@ -119,6 +137,7 @@ def test_actual_original_hash_without_identity_mutation(monkeypatch, tmp_path):
     choose for callers that rely on exact provider version rather than SHA pins.
     """
     import hashlib
+
     context = _module()
     raw = b"**You:**\nsource\n"
     params = {**_request(), "source_format": "gemini_markdown"}
@@ -141,8 +160,9 @@ def test_json_native_record_time_carries_existing_source_availability():
     of model-invented occurrence times and import/approval timestamps.
     """
     context = _module()
-    record = context.decode_records({"chat_messages": [{"sender": "human", "text": "Statement",
-        "created_at": "2024-01-02T00:01:00Z"}]}, _request())[0]
+    record = context.decode_records(
+        {"chat_messages": [{"sender": "human", "text": "Statement", "created_at": "2024-01-02T00:01:00Z"}]}, _request()
+    )[0]
     assert record["source_available_from"] == "2024-01-02T00:01:00.000000Z"
 
 
@@ -169,6 +189,7 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
     """
     import sys
     from types import SimpleNamespace, ModuleType
+
     context = _module()
     provider = ModuleType("server.analysis.ai_content_provider")
     provider.PRIMARY_MODELS = ("moonshotai/kimi-k3", "nvidia/nemotron-3-super-120b-a12b")
@@ -215,9 +236,14 @@ def test_b2_mounted_credentials_preserve_exact_version(monkeypatch, tmp_path):
     test file only; choose to verify the managed worker's private mount contract.
     """
     import json
+
     context = _module()
-    credentials = {"endpoint_url": "https://synthetic.invalid", "region": "region-test",
-                   "access_key_id": "test-id", "secret_access_key": "test-secret"}
+    credentials = {
+        "endpoint_url": "https://synthetic.invalid",
+        "region": "region-test",
+        "access_key_id": "test-id",
+        "secret_access_key": "test-secret",
+    }
     path = tmp_path / "credentials.json"
     path.write_text(json.dumps(credentials))
     monkeypatch.setenv("AI_CONTEXT_B2_CREDENTIALS_FILE", str(path))
@@ -243,6 +269,7 @@ def test_b2_mounted_credentials_preserve_exact_version(monkeypatch, tmp_path):
             """
             calls.append(kwargs)
             return {"ContentLength": 2, "VersionId": "v7", "Body": io.BytesIO(b"{}")}
+
         return SimpleNamespace(get_object=get_object)
 
     monkeypatch.setitem(sys.modules, "boto3", SimpleNamespace(client=client))
@@ -270,8 +297,13 @@ def _request():
     Inputs: none. Outputs: ai-context-v1 request. Effects: none. Choose for
     source-version and no-gate contract assertions.
     """
-    return {"contract_version": "ai-context-v1", "source_ref": "b2://bucket/path/export.json",
-            "provider_version_id": "v7", "request_id": "synthetic-run", "source_format": "claude"}
+    return {
+        "contract_version": "ai-context-v1",
+        "source_ref": "b2://bucket/path/export.json",
+        "provider_version_id": "v7",
+        "request_id": "synthetic-run",
+        "source_format": "claude",
+    }
 
 
 def test_b2_exact_version_without_evidence_pins(monkeypatch):
@@ -307,8 +339,15 @@ def test_b2_exact_version_without_evidence_pins(monkeypatch):
     assert context._source_bytes(_request()) == b"{}"
     assert calls == [{"Bucket": "bucket", "Key": "path/export.json", "VersionId": "v7"}]
     assert "source_version_id" not in context.identity(_request())
-    monkeypatch.setitem(sys.modules, "boto3", SimpleNamespace(client=lambda *args, **kwargs:
-        SimpleNamespace(get_object=lambda **kwargs: {"ContentLength": 2, "VersionId": "v8", "Body": io.BytesIO(b"{}") })))
+    monkeypatch.setitem(
+        sys.modules,
+        "boto3",
+        SimpleNamespace(
+            client=lambda *args, **kwargs: SimpleNamespace(
+                get_object=lambda **kwargs: {"ContentLength": 2, "VersionId": "v8", "Body": io.BytesIO(b"{}")}
+            )
+        ),
+    )
     with pytest.raises(context.ContextInvalid, match="version differs"):
         context._source_bytes(_request())
 
@@ -321,26 +360,68 @@ def test_native_pointers_and_partial_candidates_remain_searchable(monkeypatch):
     Choose for context continuity after enrichment failure.
     """
     context = _module()
-    native = [{"uuid": "conversation-1", "name": "Topic", "chat_messages": [
-        {"uuid": "message-1", "sender": "human", "created_at": "2024-01-02T00:00:00Z", "text": "hello"},
-        {"uuid": "message-2", "sender": "assistant", "created_at": "2024-01-02T00:01:00Z", "text": "alice@example.com"}]}]
+    native = [
+        {
+            "uuid": "conversation-1",
+            "name": "Topic",
+            "chat_messages": [
+                {"uuid": "message-1", "sender": "human", "created_at": "2024-01-02T00:00:00Z", "text": "hello"},
+                {
+                    "uuid": "message-2",
+                    "sender": "assistant",
+                    "created_at": "2024-01-02T00:01:00Z",
+                    "text": "alice@example.com",
+                },
+            ],
+        }
+    ]
     records = context.decode_records(native, _request())
-    assert [record["native_json_pointer"] for record in records] == ["/0/chat_messages/0/text", "/0/chat_messages/1/text"]
+    assert [record["native_json_pointer"] for record in records] == [
+        "/0/chat_messages/0/text",
+        "/0/chat_messages/1/text",
+    ]
     assert records[1]["role"] == "assistant" and records[1]["native_time"] == "2024-01-02T00:01:00Z"
     assert records[1]["source_span"] == {"start": 0, "end": 17, "unit": "unicode_codepoint"}
-    chunk = {"conversation_index": 0, "conversation_id": "conversation-1", "chunk_index": 0,
-             "text": "hello\n\nalice@example.com", "segments": [{**{key: value for key, value in record.items() if key != "body"},
-                 "text": record["body"], "body_start": 0, "body_end": len(record["body"])} for record in records]}
-    accepted, rejected = context._ground(chunk, {"candidates": [
-        {"kind": "entity", "title": "account", "record_id": records[1]["record_id"], "quote": "alice@example.com"},
-        {"kind": "fact", "title": "invented", "record_id": records[1]["record_id"], "quote": "not in source"}]})
+    chunk = {
+        "conversation_index": 0,
+        "conversation_id": "conversation-1",
+        "chunk_index": 0,
+        "text": "hello\n\nalice@example.com",
+        "segments": [
+            {
+                **{key: value for key, value in record.items() if key != "body"},
+                "text": record["body"],
+                "body_start": 0,
+                "body_end": len(record["body"]),
+            }
+            for record in records
+        ],
+    }
+    accepted, rejected = context._ground(
+        chunk,
+        {
+            "candidates": [
+                {
+                    "kind": "entity",
+                    "title": "account",
+                    "record_id": records[1]["record_id"],
+                    "quote": "alice@example.com",
+                },
+                {"kind": "fact", "title": "invented", "record_id": records[1]["record_id"], "quote": "not in source"},
+            ]
+        },
+    )
     assert len(accepted) == rejected == 1
     assert accepted[0]["occurrences"][0]["start"] == 0
     prepared = {"original_ref": "file:///synthetic/original.json", "chunks": [chunk]}
     candidates = {"chunks": [{"status": "partial_enrichment"}]}
     embedded = {"vectors": None}
-    request = {**_request(), "prepared_ref": "file:///synthetic/prepared.json",
-               "candidates_ref": "file:///synthetic/candidates.json", "work_products_ref": "file:///synthetic/works.json"}
+    request = {
+        **_request(),
+        "prepared_ref": "file:///synthetic/prepared.json",
+        "candidates_ref": "file:///synthetic/candidates.json",
+        "work_products_ref": "file:///synthetic/works.json",
+    }
     obj = context.search_objects(request, prepared, candidates, embedded, "AiChatEvents20260918", "text_nim")[0]
     assert obj["properties"]["body"] == chunk["text"]
     assert obj["properties"]["promotion_policy"] == "forbidden"
@@ -355,9 +436,15 @@ def test_chatgpt_conversation_id_is_retained():
     Effects: none. Choose for ChatGPT export citation identity.
     """
     context = _module()
-    native = [{"conversation_id": "native-conversation-7", "current_node": "turn-1",
-               "mapping": {"turn-1": {"parent": None, "message": {"author": {"role": "user"},
-                           "content": {"parts": ["hello"]}}}}}]
+    native = [
+        {
+            "conversation_id": "native-conversation-7",
+            "current_node": "turn-1",
+            "mapping": {
+                "turn-1": {"parent": None, "message": {"author": {"role": "user"}, "content": {"parts": ["hello"]}}}
+            },
+        }
+    ]
     records = context.decode_records(native, {**_request(), "source_format": "chatgpt"})
     assert records[0]["conversation_id"] == "native-conversation-7"
     assert records[0]["native_json_pointer"] == "/0/mapping/turn-1/message/content/parts/0"
@@ -371,21 +458,53 @@ def test_failed_candidate_provider_still_publishes_chunks(monkeypatch):
     to protect the core context path from enrichment availability.
     """
     context = _module()
-    params = {**_request(), "prepared_ref": "file:///synthetic/prepared.json",
-              "work_products_ref": "file:///synthetic/work_products.json",
-              "candidates_ref": "file:///synthetic/candidates.json",
-              "embeddings_ref": "file:///synthetic/embedded.json"}
-    segment = {"record_id": "/0/chat_messages/0/text", "native_json_pointer": "/0/chat_messages/0/text",
-               "role": "assistant", "native_time": None, "text": "source text", "body_start": 0,
-               "body_end": 11, "conversation_title": "Synthetic"}
-    chunk = {"conversation_index": 0, "conversation_id": "conversation-1", "chunk_index": 0,
-             "text": "source text", "segments": [segment]}
-    prepared = {"contract_version": context.VERSION, "stage": "prepared", "source": context.identity(params),
-                "original_ref": "file:///synthetic/original.json", "chunks": [chunk], "counts": {"chunks": 1}}
-    works = {"contract_version": context.VERSION, "stage": "work_products", "source": context.identity(params),
-             "prepared_ref": params["prepared_ref"], "work_products": []}
-    embedded = {"contract_version": context.VERSION, "stage": "embedded", "source": context.identity(params),
-                "prepared_ref": params["prepared_ref"], "vectors": None, "status": "partial_enrichment"}
+    params = {
+        **_request(),
+        "prepared_ref": "file:///synthetic/prepared.json",
+        "work_products_ref": "file:///synthetic/work_products.json",
+        "candidates_ref": "file:///synthetic/candidates.json",
+        "embeddings_ref": "file:///synthetic/embedded.json",
+    }
+    segment = {
+        "record_id": "/0/chat_messages/0/text",
+        "native_json_pointer": "/0/chat_messages/0/text",
+        "role": "assistant",
+        "native_time": None,
+        "text": "source text",
+        "body_start": 0,
+        "body_end": 11,
+        "conversation_title": "Synthetic",
+    }
+    chunk = {
+        "conversation_index": 0,
+        "conversation_id": "conversation-1",
+        "chunk_index": 0,
+        "text": "source text",
+        "segments": [segment],
+    }
+    prepared = {
+        "contract_version": context.VERSION,
+        "stage": "prepared",
+        "source": context.identity(params),
+        "original_ref": "file:///synthetic/original.json",
+        "chunks": [chunk],
+        "counts": {"chunks": 1},
+    }
+    works = {
+        "contract_version": context.VERSION,
+        "stage": "work_products",
+        "source": context.identity(params),
+        "prepared_ref": params["prepared_ref"],
+        "work_products": [],
+    }
+    embedded = {
+        "contract_version": context.VERSION,
+        "stage": "embedded",
+        "source": context.identity(params),
+        "prepared_ref": params["prepared_ref"],
+        "vectors": None,
+        "status": "partial_enrichment",
+    }
     bundles = {"prepared": prepared, "work_products": works, "embedded": embedded}
 
     def read(ref, request, stage):
@@ -419,6 +538,7 @@ def test_failed_candidate_provider_still_publishes_chunks(monkeypatch):
         Inputs: context object. Outputs: readback. Effects: memory write.
         Choose to prove publication without a production search service.
         """
+
         collection = "AiChatEvents20260918"
         vector_name = "text_nim"
 
@@ -460,15 +580,16 @@ def test_rate_limit_defers_remaining_enrichment_calls(monkeypatch):
     prove provider cooldown does not discard context or hammer the endpoint.
     """
     context = _module()
-    params = {**_request(), "prepared_ref": "file:///synthetic/prepared.json",
-              "work_products_ref": "file:///synthetic/work_products.json"}
-    chunks = [{"conversation_index": 0, "chunk_index": index, "segments": []}
-              for index in range(3)]
+    params = {
+        **_request(),
+        "prepared_ref": "file:///synthetic/prepared.json",
+        "work_products_ref": "file:///synthetic/work_products.json",
+    }
+    chunks = [{"conversation_index": 0, "chunk_index": index, "segments": []} for index in range(3)]
     prepared = {"chunks": chunks, "counts": {"chunks": 3}}
     products = {"prepared_ref": params["prepared_ref"]}
     saved = {}
-    monkeypatch.setattr(context, "_read", lambda ref, request, stage:
-                        prepared if stage == "prepared" else products)
+    monkeypatch.setattr(context, "_read", lambda ref, request, stage: prepared if stage == "prepared" else products)
 
     def save(path, bundle):
         """Capture the candidate bundle without writing a file.
@@ -487,6 +608,7 @@ def test_rate_limit_defers_remaining_enrichment_calls(monkeypatch):
         Inputs: none. Outputs: exception. Effects: none. Choose to exercise
         cooldown detection without an SDK dependency.
         """
+
         status_code = 429
 
     calls = []

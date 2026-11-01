@@ -105,6 +105,22 @@ async def test_replay_does_not_duplicate_and_batches_append(store):
     assert len((await page(store, data))["items"]) == 5
 
 
+async def test_nested_null_properties_survive_lossless_storage_and_replay(store):
+    """Keep explicit unknown keys distinct from absent keys in every stored envelope."""
+    data = batch(count=1)
+    data.source.metadata["explicit_unknown"] = {"value": None}
+    data.generation.metadata["future"] = {"nullable": None}
+    data.records[0].native["nullable"] = {"explicit": None, "nested": [None, {"key": None}]}
+    await store.ingest_batch(data)
+    await store.ingest_batch(data)
+    assert (await page(store, data))["items"] == [data.records[0].model_dump(mode="json")]
+    assert await store.get_source("matter-a", "acquisition-a", "source-v1") == data.source
+    assert (
+        await store.get_generation("matter-a", "acquisition-a", "source-v1", "parse-v1")
+        == data.generation
+    )
+
+
 async def test_conflicting_batch_rolls_back_before_new_record(store):
     data = batch()
     await store.ingest_batch(data)

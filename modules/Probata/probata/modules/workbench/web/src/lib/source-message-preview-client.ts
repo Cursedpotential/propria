@@ -4,7 +4,8 @@
  */
 import type { ProfferSourcePreview } from "@/lib/shared/types";
 
-export type PreviewSelection = Pick<ProfferSourcePreview, "root_id" | "source_ref" | "key" | "byte_length" | "etag">;
+export type PreviewSelection = Pick<ProfferSourcePreview, "root_id" | "source_ref" | "key" | "byte_length" | "etag">
+  & Partial<Pick<ProfferSourcePreview, "provider_version_id">>;
 export interface RawPreviewMessage {
   id: string; kind: string; date_ms: number | null; direction: string;
   participants: string[]; body: string; body_truncated: boolean; metadata_truncated?: boolean;
@@ -46,15 +47,16 @@ async function responsePage(response: Response): Promise<RawPreviewPage | Pendin
   return data;
 }
 
-/** Fetch one page with a sixty-second deadline, abortable polling and source correlation.
- * Input: listing pins and opaque continuation. Output: at most fifty messages.
+/** Fetch one page from the selected original file version with abortable polling.
+ * Input: listing pins, optional provider version and opaque continuation. Output: at most fifty messages.
  * Effects: read-preview only; no Process, ELT, indexing or media download.
  */
 export async function getSourceMessagePreview(selection: PreviewSelection, cursor: string | null, signal: AbortSignal): Promise<RawPreviewPage> {
   const bounded = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
   let response = await fetch(BASE, { method: "POST", headers: { "Content-Type": "application/json" }, signal: bounded,
     body: JSON.stringify({ root_id: selection.root_id, key: selection.key, source_ref: selection.source_ref,
-      expected_byte_length: selection.byte_length, expected_etag: selection.etag, cursor, limit: 25 }) });
+      expected_byte_length: selection.byte_length, expected_etag: selection.etag,
+      expected_provider_version_id: selection.provider_version_id ?? undefined, cursor, limit: 25 }) });
   let page = await responsePage(response);
   for (let attempt = 0; page.status === "pending" && attempt < 60; attempt++) {
     await new Promise<void>((resolve, reject) => {
@@ -68,6 +70,9 @@ export async function getSourceMessagePreview(selection: PreviewSelection, curso
   }
   if (page.status !== "ready") throw new Error("Message preview is taking longer than expected. Try again.");
   if (page.source.source_ref !== selection.source_ref || page.source.etag.replace(/^"|"$/g, "") !== selection.etag.replace(/^"|"$/g, "")
-      || page.source.byte_length !== selection.byte_length) throw new Error("The source changed. Reopen the file.");
+      || page.source.byte_length !== selection.byte_length
+      || (selection.provider_version_id !== null && selection.provider_version_id !== undefined && page.source.version_id !== selection.provider_version_id)) {
+    throw new Error("The source changed. Reopen the file.");
+  }
   return page;
 }

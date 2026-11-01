@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-from surrealdb.cbor import CBORSimpleValue
+from surrealdb import Null
 
 EXPECTED_NAMESPACE = "consignatio"
 EXPECTED_DATABASE = "intake"
@@ -715,9 +715,12 @@ class SurrealGraphClient:
         self._ensure_open()
         try:
             async with asyncio.timeout(30):
-                return await self._connection.query(
+                results = await self._connection.query(
                     statement, _bound_nulls(variables) if variables is not None else None
                 )
+                if not isinstance(results, list) or len(results) != 1:
+                    raise SurrealGraphError("Expected exactly one Surreal statement result")
+                return _read_nulls(results[0])
         except Exception as exc:
             raise SurrealGraphError("Surreal graph query failed") from exc
 
@@ -757,17 +760,33 @@ def _same_document(existing: Mapping[str, Any], desired: Mapping[str, Any]) -> b
 
 
 def _bound_nulls(value: Any) -> Any:
-    """SDK 2 encodes Python None as NONE, which erases object fields.
+    """Bind explicit metadata unknowns as Surreal NULL instead of field-erasing NONE.
 
     Imported metadata nulls are explicit unknown values, not absent fields.
-    Encode them as CBOR null (simple value 22). Apply the same conversion to
+    Inputs: nested document values. Outputs: SDK 3 Null sentinels for Python None.
+    Side effects: none; caller documents are not mutated. Apply the same conversion to
     expected CAS documents so stored NULL is compared against NULL on replay.
     Optional schema fields remain omitted by their document builders.
     """
     if value is None:
-        return CBORSimpleValue(22)
+        return Null
     if isinstance(value, Mapping):
         return {key: _bound_nulls(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_bound_nulls(item) for item in value]
+    return value
+
+
+def _read_nulls(value: Any) -> Any:
+    """Preserve the graph adapter's Python None contract when SDK 3 returns Null.
+
+    Inputs: one decoded statement result. Outputs: recursively normalized values.
+    Side effects: none. Use at the SDK boundary, retaining typed IDs and timestamps.
+    """
+    if value is Null:
+        return None
+    if isinstance(value, Mapping):
+        return {key: _read_nulls(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_read_nulls(item) for item in value]
     return value

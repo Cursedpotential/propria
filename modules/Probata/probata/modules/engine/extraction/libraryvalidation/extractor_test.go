@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,12 +56,7 @@ func TestStagingChecksAncestorsBeforeCreatingDirectories(t *testing.T) {
 func TestExistingHTMLAndPDFExtractorBridgeBindsActualSnapshot(t *testing.T) {
 	python := os.Getenv("LIBRARY_VALIDATION_TEST_PYTHON")
 	if python == "" {
-		var err error
-		python, err = exec.LookPath("python")
-		if err != nil {
-			python, err = exec.LookPath("python3")
-		}
-		require.NoError(t, err, "set LIBRARY_VALIDATION_TEST_PYTHON to the existing parser environment")
+		t.Skip("server-side integration test: set LIBRARY_VALIDATION_TEST_PYTHON to the existing parser environment (regular interpreter with lxml and pypdf)")
 	}
 	absolute, err := filepath.Abs(python)
 	require.NoError(t, err)

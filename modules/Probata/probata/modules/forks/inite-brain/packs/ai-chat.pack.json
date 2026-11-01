@@ -1,0 +1,208 @@
+{
+  "id": "ai_chat",
+  "version": "0.1.0",
+  "description": "Retained AI conversation context, role attribution, topic chunks and created work lineage.",
+  "predicates": [
+    {
+      "localId": "asserts",
+      "displayLabel": "asserts",
+      "description": "Attributed context relation asserts. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "reports",
+      "displayLabel": "reports",
+      "description": "Attributed context relation reports. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "quotes",
+      "displayLabel": "quotes",
+      "description": "Attributed context relation quotes. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "attributes_to",
+      "displayLabel": "attributes to",
+      "description": "Attributed context relation attributes_to. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "supported_by",
+      "displayLabel": "supported by",
+      "description": "Attributed context relation supported_by. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "conflicted_by",
+      "displayLabel": "conflicted by",
+      "description": "Attributed context relation conflicted_by. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "qualified_by",
+      "displayLabel": "qualified by",
+      "description": "Attributed context relation qualified_by. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "contains",
+      "displayLabel": "contains",
+      "description": "Attributed context relation contains. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "derived_from",
+      "displayLabel": "derived from",
+      "description": "Attributed context relation derived_from. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "located_at",
+      "displayLabel": "located at",
+      "description": "Attributed context relation located_at. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "belongs_to_thread",
+      "displayLabel": "belongs to thread",
+      "description": "Attributed context relation belongs_to_thread. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "turn_in_episode",
+      "displayLabel": "turn in episode",
+      "description": "Attributed context relation turn_in_episode. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "addresses_topic",
+      "displayLabel": "addresses topic",
+      "description": "Attributed context relation addresses_topic. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "responds_to_turn",
+      "displayLabel": "responds to turn",
+      "description": "Attributed context relation responds_to_turn. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "continues_topic",
+      "displayLabel": "continues topic",
+      "description": "Attributed context relation continues_topic. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "changes_topic",
+      "displayLabel": "changes topic",
+      "description": "Attributed context relation changes_topic. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "transformed_by",
+      "displayLabel": "transformed by",
+      "description": "Attributed context relation transformed_by. Preserve original user/assistant/system/tool role, explicit source and object coordinates. User assertions are not verified facts; assistant/tool content is generated context. Complete conversation, topic and created-work projections retain native source lineage.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    }
+  ],
+  "extractionProfile": {
+    "guidance": "Consume existing ChatConversation, ChatMessage and ChatChunk parser outputs. Keep complete conversations with original turn order and roles; topic chunks are derived projections retaining message_indexes and locators. Never promote assistant/tool/system material to a human assertion; user assertions remain attributed and unverified. Created works require an actual retained artifact/source reference; a promise to create something is not a completed work. Preserve quoted and disputed accounts and source identity. Do not persist thinking as a fact or expose it through extraction. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently."
+  },
+  "sources": [
+    {
+      "id": "propria_ai_context",
+      "kind": "external",
+      "shape": "conversation",
+      "title": "Existing Propria AI-chat parser outputs"
+    }
+  ],
+  "memoryModel": {
+    "modalities": [
+      "text"
+    ]
+  },
+  "evalFixtures": [
+    {
+      "id": "user_attributed_assertion",
+      "description": "Explicit user assertion stays attributed context",
+      "text": "user: I report that the meeting was postponed.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "asserts",
+            "objectIncludes": "meeting"
+          }
+        ]
+      }
+    }
+  ]
+}

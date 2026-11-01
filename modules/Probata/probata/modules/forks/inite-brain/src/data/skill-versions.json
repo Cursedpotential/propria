@@ -1,0 +1,11 @@
+{
+  "bundleVersion": "0.4.1",
+  "skills": [
+    "brain-bitemporal",
+    "brain-conflict",
+    "brain-mcp-setup",
+    "brain-recall",
+    "brain-search",
+    "brain-write"
+  ]
+}

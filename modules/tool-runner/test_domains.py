@@ -49,7 +49,7 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         for domain in domains.DOMAINS:
             r=await self.rpc('/'+domain+'/mcp','tools/list')
             self.assertEqual(r.status_code,200)
-            self.assertEqual(len(r.json()['result']['tools']),7 if domain in {'court','docstore','search'} else 5)
+            self.assertEqual(len(r.json()['result']['tools']),7 if domains.DOMAINS[domain].get('tool_exposure')=='full-native' else 5)
         root=await self.rpc('/mcp','tools/list')
         self.assertEqual(len(root.json()['result']['tools']),6)
     async def test_discovery_is_bounded_and_schemas_are_on_demand(self):
@@ -227,8 +227,15 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
             response=await self.rpc('/court/mcp','resources/list')
         self.assertEqual(response.status_code,503)
 
+    @unittest.skipUnless(domains.FAMILY_PRIVATE_LIBRARY.is_dir(),
+        'server-side integration test: needs the private Family library mount (FAMILY_PRIVATE_LIBRARY), '
+        'which never leaves the server and is absent from GitHub CI (owner, 2026-10-30)')
     def test_family_package_preserves_source_units_hashes_and_legacy_aliases(self):
-        """Compare every exported source byte/hash and legacy alias with its manifest."""
+        """Compare every exported source byte/hash and legacy alias with its manifest.
+
+        Runs only where the private Family library is mounted (the tool-runner host), because the
+        157 private content files are deliberately kept out of the repository.
+        """
         import hashlib
         self.assertEqual(domains.FAMILY_MANIFEST['counts'],{'skill':36,'command':7,'agent':9,'resource':178})
         with zipfile.ZipFile(io.BytesIO(domains.package_bytes(['court']))) as bundle:

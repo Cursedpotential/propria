@@ -24,24 +24,49 @@ from server.core.retrieval_readers import ContextReaders, ReaderConfig
 MATTER = "11111111-1111-4111-8111-111111111111"
 FOREIGN_MATTER = "22222222-2222-4222-8222-222222222222"
 CONFIG = ReaderConfig(
-    intake_url="https://intake.invalid", intake_collection="SyntheticIntake", intake_vector="text_vector",
-    weaviate_url="https://weaviate.invalid", proffer_collection="SyntheticProffer", proffer_vector="text_nim",
-    proffer_matter_id=MATTER, embed_url="https://embed.invalid/v1", embed_model="synthetic-model", embed_dimensions="2",
+    intake_url="https://intake.invalid",
+    intake_collection="SyntheticIntake",
+    intake_vector="text_vector",
+    weaviate_url="https://weaviate.invalid",
+    proffer_collection="SyntheticProffer",
+    proffer_vector="text_nim",
+    proffer_matter_id=MATTER,
+    embed_url="https://embed.invalid/v1",
+    embed_model="synthetic-model",
+    embed_dimensions="2",
 )
 
 
 def intake_payload() -> dict:
     """Return a fabricated existing Intake response; preserve fixture IDs without genuine corpus data."""
-    return {"collection": "SyntheticIntake", "target_vector": "text_vector", "hits": [{
-        "object_id": "intake-object", "source_id": "intake-source", "document_id": "intake-doc", "chunk_id": "chunk",
-        "source_path": "synthetic/source", "vault_key": "synthetic/vault", "resolution": "catalog", "text": "same", "score": 2,
-    }]}
+    return {
+        "collection": "SyntheticIntake",
+        "target_vector": "text_vector",
+        "hits": [
+            {
+                "object_id": "intake-object",
+                "source_id": "intake-source",
+                "document_id": "intake-doc",
+                "chunk_id": "chunk",
+                "source_path": "synthetic/source",
+                "vault_key": "synthetic/vault",
+                "resolution": "catalog",
+                "text": "same",
+                "score": 2,
+            }
+        ],
+    }
 
 
 def proffer_row(*, matter: str = MATTER) -> dict:
     """Return a fabricated call-log projection with only actual version coordinates; perform no I/O."""
-    return {"matter_id": matter, "text": "same", "source_version_id": "proffer-version", "record_kind": "call_log_file",
-            "_additional": {"id": "proffer-object", "score": 2, "distance": 0.1}}
+    return {
+        "matter_id": matter,
+        "text": "same",
+        "source_version_id": "proffer-version",
+        "record_kind": "call_log_file",
+        "_additional": {"id": "proffer-object", "score": 2, "distance": 0.1},
+    }
 
 
 def readers_fixture(monkeypatch, *, config: ReaderConfig = CONFIG, foreign: bool = False):
@@ -167,15 +192,20 @@ def test_default_query_and_flow_reject_caller_authority(monkeypatch):
     assert response.status_code == 200 and response.json()["status"] == "success"
     assert [leg["name"] for leg in response.json()["legs"]] == ["intake", "proffer"]
     calls.clear()
-    for body in ({"query": "same", "matter_id": FOREIGN_MATTER},
-                 {"query": "same", "scope": {"matter_id": FOREIGN_MATTER}},
-                 {"query": "same", "legs": ["evidence"]},
-                 {"query": "same", "url": "https://untrusted.invalid"},
-                 {"query": "same", "credentials": "forbidden"}):
+    for body in (
+        {"query": "same", "matter_id": FOREIGN_MATTER},
+        {"query": "same", "scope": {"matter_id": FOREIGN_MATTER}},
+        {"query": "same", "legs": ["evidence"]},
+        {"query": "same", "url": "https://untrusted.invalid"},
+        {"query": "same", "credentials": "forbidden"},
+    ):
         assert client.post("/v1/context/retrieve", json=body, headers=headers).status_code == 422
     assert not calls
-    flow = {"flow": "read_retrieval", "request_id": "synthetic-flow",
-            "inputs": {"query": "same", "leg_names": "intake,proffer", "mode": "vector"}}
+    flow = {
+        "flow": "read_retrieval",
+        "request_id": "synthetic-flow",
+        "inputs": {"query": "same", "leg_names": "intake,proffer", "mode": "vector"},
+    }
     response = client.post("/v1/context/retrieve-flow", json=flow, headers=headers)
     assert response.status_code == 200
     assert response.json()["outputs"]["mode"] == "vector"

@@ -1,0 +1,6 @@
+{
+  "brain": {
+    "type": "http",
+    "url": "https://brain.inite.ai/mcp"
+  }
+}

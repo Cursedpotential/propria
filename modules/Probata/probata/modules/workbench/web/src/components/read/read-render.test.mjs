@@ -78,7 +78,7 @@ function conversation(head, threadResult = {}, params = "source=wrong&thread=ori
     "@tanstack/react-query": { useInfiniteQuery: (value) => {
       if (value.queryKey[0] === "m-threads") { threadOptions = value; return threadResult; }
       options = value;
-      return { data: { pages: [head] }, hasNextPage: true };
+      return { data: { pages: [head] }, hasPreviousPage: true, hasNextPage: true };
     } },
     "@/lib/imported-client": { importedApi: {
       messages: (...args) => { calls.push(args); return Promise.resolve(head); },
@@ -90,6 +90,7 @@ function conversation(head, threadResult = {}, params = "source=wrong&thread=ori
       bubbleRows.push(row);
       return React.createElement("p", { "data-highlighted": highlighted }, row.message.body);
     } },
+    "@/components/read/read-message-results": { ReadMessageResults: () => { throw new Error("Conversation fixture must not select Results"); } },
     "@/components/read/read-context": { ReadContext: () => React.createElement("aside", null, "Existing context") },
     "@/components/read/read-attribution": { ReadAttribution: () => React.createElement("details", null, "Inspect attribution") },
   });
@@ -147,8 +148,8 @@ test("focused reading uses around only on the first page and canonical source fo
   ], older_cursor: "older" };
   const { html, options, calls } = conversation(head);
   const signal = new AbortController().signal;
-  await options.queryFn({ pageParam: null, signal });
-  await options.queryFn({ pageParam: "older", signal });
+  await options.queryFn({ pageParam: options.initialPageParam, signal });
+  await options.queryFn({ pageParam: { cursor: "older", direction: "before" }, signal });
   assert.equal(calls[0][0], "original-thread");
   assert.equal(calls[0][1].around, "original-record");
   assert.equal(calls[1][1].around, null);
@@ -229,6 +230,10 @@ test("Read route switches preview aliases without remounting preview state on qu
   for (const query of ["resource=one", "preview_handle=two", "attempt=three", "view=review"]) {
     const { default: ReadPage } = load("../../app/read/page.tsx", {
       ...common,
+      "@/components/packages/context-package-workspace": { ContextPackageWorkspace: () => { throw new Error("Preview fixture must not select package reader"); } },
+      "@/components/sbv/human-context-preview": { HumanContextPreview: () => { throw new Error("Preview fixture must not select native human reader"); } },
+      "@/lib/human-context": load("../../lib/human-context.ts", {}),
+      "@/lib/fixed-case-context": { useFixedCase: () => ({ mode: "LIVE" }) },
       "@/lib/router-compat": { ...common["@/lib/router-compat"], useBrowserSearchParams: () => new URLSearchParams(`${query}&thread=kept`) },
       "@/components/read/read-workspace": { ReadWorkspace: () => React.createElement("div", null, "Imported reading") },
       "@/components/sbv/proffer-preview-client": { ProfferPreviewClient: () => React.createElement("div", null, "Existing previews") },

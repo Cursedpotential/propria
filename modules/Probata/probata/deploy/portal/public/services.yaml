@@ -5,9 +5,9 @@
 # Access rule (owner 2026-09-23): off the tailnet every human surface is behind the one Authentik
 # login, and this portal lists user surfaces only. Infrastructure and admin consoles (Coolify,
 # Temporal, n8n, ContextForge, Portkey, Infisical, the portal editor) are tailnet-only and have no
-# tile here. Every href below is a *.int.mitechconsult.com route that exists in Traefik's
-# propria-public-portal.yaml; a database UI without a public route (pgAdmin, DbGate, CloudBeaver,
-# Surrealist, Weaviate UI) and FileFlows are listed only on the tailnet portal.
+# tile here. Public service hrefs use Traefik's *.int.mitechconsult.com routes; the Devbox tile
+# explicitly requires Tailscale. A database UI without a public route (pgAdmin, DbGate, CloudBeaver,
+# Weaviate UI) and FileFlows are listed only on the tailnet portal.
 # Widget `url:`s and site monitors are fetched server-side by this container over the host's
 # tailnet address; they never pass Authentik and are not links.
 # Section order and contents mirror the tailnet portal (owner 2026-09-26 23:20 EDT).
@@ -202,6 +202,11 @@
         description: Browse connected storage
         icon: mdi-folder-network-outline
         siteMonitor: http://100.91.190.107:5244
+    - SurrealFS:
+        href: https://files.int.mitechconsult.com/SurrealFS
+        description: Browse hosted files through OpenList
+        icon: mdi-folder-network-outline
+        siteMonitor: http://100.91.190.107:5244
 
 - Storage and databases:
     - Neo4j Browser:
@@ -221,6 +226,11 @@
         siteMonitor: http://100.72.169.40:9074/api/health
 
 - Operations:
+    - LiteLLM:
+        href: https://litellm.tilapia-skilift.ts.net/ui/
+        description: Model gateway console · Tailscale access required
+        icon: mdi-boom-gate
+        siteMonitor: http://100.72.169.40:4110/health/liveliness
     - Project progress:
         href: https://progress.int.mitechconsult.com/
         description: Lanes in flight, done and upcoming, catalog and migration reports
@@ -233,13 +243,12 @@
         siteMonitor: http://100.72.169.40:3020/healthz
 
 - Development:
-    # Devbox: since 2026-10-02 the tile opens Kasm Workspaces behind Authentik (kasm.int), where the Devbox, its RDP
-    # view and the Sandbox are workspaces (P-1). Claude Code · Opus 5.5 · 2026-10-02.
+    # Codex · 2026-10-30: use the verified persistent desktop endpoint; Tailscale is required for this tile.
     - Devbox:
-        href: https://kasm.int.mitechconsult.com/
-        description: Kasm Workspaces — Devbox (Claude Code inside), Devbox (RDP), Sandbox
+        href: https://devbox.tilapia-skilift.ts.net/
+        description: Persistent KasmVNC desktop · Tailscale required · sign in as kasm_user
         icon: mdi-laptop
-        siteMonitor: https://kasm.tilapia-skilift.ts.net/
+        siteMonitor: https://devbox.tilapia-skilift.ts.net/
     - OpenCode:
         href: https://opencode.int.mitechconsult.com
         description: Checked Sep 12 · development sessions, sign-in required

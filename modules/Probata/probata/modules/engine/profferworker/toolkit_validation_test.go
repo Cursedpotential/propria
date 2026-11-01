@@ -167,6 +167,44 @@ func TestToolkitValidationRegistryPreservesCatalog(t *testing.T) {
 	}
 }
 
+// composeVolume decodes a Compose volume in either short ("src:dst[:ro]") or long (type/source/target/read_only map) syntax.
+// Inputs: one YAML node. Outputs: the short-form string via short(). Effects: none; test-only decoding helper.
+type composeVolume struct {
+	Source, Target string
+	ReadOnly       bool
+	Raw            string
+}
+
+// UnmarshalYAML accepts both Compose volume syntaxes so the deployment contract can read mixed lists.
+func (v *composeVolume) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		v.Raw = node.Value
+		return nil
+	}
+	var long struct {
+		Source   string `yaml:"source"`
+		Target   string `yaml:"target"`
+		ReadOnly bool   `yaml:"read_only"`
+	}
+	if err := node.Decode(&long); err != nil {
+		return err
+	}
+	v.Source, v.Target, v.ReadOnly = long.Source, long.Target, long.ReadOnly
+	return nil
+}
+
+// short renders the volume in short syntax ("src:dst" plus ":ro" when read-only) for uniform assertions.
+func (v composeVolume) short() string {
+	if v.Raw != "" {
+		return v.Raw
+	}
+	out := v.Source + ":" + v.Target
+	if v.ReadOnly {
+		out += ":ro"
+	}
+	return out
+}
+
 // TestToolkitValidationDeploymentContract parses owned Compose configuration and checks the existing worker's baked runtime recipe.
 // Inputs: exact deployment source files. Outputs: mount/env/parser-source assertions. Effects: file reads only.
 // Choose before the parent builds/deploys the actual image; this does not claim a Docker runtime smoke test.
@@ -178,7 +216,7 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 	var compose struct {
 		Services map[string]struct {
 			Environment map[string]string `yaml:"environment"`
-			Volumes     []string          `yaml:"volumes"`
+			Volumes     []composeVolume   `yaml:"volumes"`
 		} `yaml:"services"`
 	}
 	if err = yaml.Unmarshal(raw, &compose); err != nil {
@@ -199,7 +237,7 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 	}
 	mounts := map[string]bool{}
 	for _, m := range cfg.Volumes {
-		mounts[m] = true
+		mounts[m.short()] = true
 	}
 	for _, name := range []string{"case-mcp-token", "validation-signing-key", "currency-signing-key", "validator-user", "validator-password", "casebible-recovery-database-url", "currency-review-user", "currency-review-password", "currency-approval-key"} {
 		if !mounts["/data/probata/secrets/family-court/"+name+":/run/secrets/"+name+":ro"] {

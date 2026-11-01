@@ -463,12 +463,15 @@ def register_run_routes(
         placement_required conflict. Effects: none; choose Sources upload, exact unit
         placement and explicit Proffer processing with completed placement proof instead.
         """
-        raise HTTPException(409, detail={
-            "code": "placement_required",
-            "message": "Legacy multipart processing is retired. Upload in Sources, register the exact source unit, verify permanent placement, then explicitly Process the receipt-pinned members.",
-            "action": "open_sources_placement",
-            "sources_url": "/sources",
-        })
+        raise HTTPException(
+            409,
+            detail={
+                "code": "placement_required",
+                "message": "Legacy multipart processing is retired. Upload in Sources, register the exact source unit, verify permanent placement, then explicitly Process the receipt-pinned members.",
+                "action": "open_sources_placement",
+                "sources_url": "/sources",
+            },
+        )
 
     @app.get("/v1/runs")
     async def get_runs(
@@ -576,10 +579,13 @@ def register_run_routes(
         placement_required conflict preserving the run reference. Effects: none;
         choose explicit Proffer retry using the same verified source/home/receipt.
         """
-        raise HTTPException(409, detail={
-            "code": "placement_required",
-            "message": "Legacy run retry cannot prove exact completed source placement. Open Sources, load the original stable unit and completed receipt, then explicitly Process in place.",
-            "action": "open_sources_placement",
-            "sources_url": "/sources",
-            "run_id": run_id,
-        })
+        raise HTTPException(
+            409,
+            detail={
+                "code": "placement_required",
+                "message": "Legacy run retry cannot prove exact completed source placement. Open Sources, load the original stable unit and completed receipt, then explicitly Process in place.",
+                "action": "open_sources_placement",
+                "sources_url": "/sources",
+                "run_id": run_id,
+            },
+        )

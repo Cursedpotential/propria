@@ -4,6 +4,7 @@ Inputs: fixed synthetic fixture and unused receipt path. Outputs: write/cold-rea
 receipts. Effects: two new synthetic revision projections; no DDL, other databases,
 legacy mutation or production mapping. This does not establish registry authority.
 """
+
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -15,7 +16,13 @@ import uuid
 
 from neo4j import GraphDatabase
 from server.analysis.retained_graph import (
-    FAMILIES, VERSION, LaneMapping, ResultPin, RetainedGraph, prepare, wrap_driver,
+    FAMILIES,
+    VERSION,
+    LaneMapping,
+    ResultPin,
+    RetainedGraph,
+    prepare,
+    wrap_driver,
 )
 
 DATABASE = "wb-graph-early-20261024"
@@ -36,7 +43,9 @@ def legacy_snapshot(driver, adapter):
     snapshots = {}
     for version, identity in LEGACY_IDS.items():
         with driver.session(database=DATABASE) as session:
-            payload = session.run("MATCH (b:ContextProjection {id:$id}) RETURN b.payload AS payload", id=identity).single()["payload"]
+            payload = session.run(
+                "MATCH (b:ContextProjection {id:$id}) RETURN b.payload AS payload", id=identity
+            ).single()["payload"]
         plan = json.loads(payload)
         assert plan["pin"]["adapter"] == version
         assert "collection_revision" not in plan["pin"]
@@ -53,16 +62,22 @@ def legacy_snapshot(driver, adapter):
         refused = []
         for method in ("page", "inspect"):
             try:
-                if method == "page": adapter.page(injected, identity)
-                else: adapter.inspect(injected, identity, plan["rows"][0]["id"])
+                if method == "page":
+                    adapter.page(injected, identity)
+                else:
+                    adapter.inspect(injected, identity, plan["rows"][0]["id"])
             except ValueError as error:
                 assert str(error) == "projection does not match the authorized immutable selection"
                 refused.append(method)
             else:
                 raise AssertionError("legacy plan relabeled")
-        snapshots[version] = {"projection_id": identity, "payload_sha256": hashlib.sha256(payload.encode()).hexdigest(),
-                              "missing_revision_refused": True, "injected_revision_refused": refused,
-                              "exact_candidates_endpoints_verified": True}
+        snapshots[version] = {
+            "projection_id": identity,
+            "payload_sha256": hashlib.sha256(payload.encode()).hexdigest(),
+            "missing_revision_refused": True,
+            "injected_revision_refused": refused,
+            "exact_candidates_endpoints_verified": True,
+        }
     return snapshots
 
 
@@ -103,8 +118,10 @@ def cold(state_path):
             other = 1 - index
             for method in ("page", "inspect"):
                 try:
-                    if method == "page": adapter.page(pins[other], plan["id"])
-                    else: adapter.inspect(pins[other], plan["id"], plan["rows"][0]["id"])
+                    if method == "page":
+                        adapter.page(pins[other], plan["id"])
+                    else:
+                        adapter.inspect(pins[other], plan["id"], plan["rows"][0]["id"])
                 except ValueError as error:
                     assert str(error) == "projection does not match the authorized immutable selection"
                 else:
@@ -115,13 +132,30 @@ def cold(state_path):
                 assert str(error) == "exact candidate is absent or ambiguous"
             else:
                 raise AssertionError("cross-revision candidate opened")
-            checks.append({"receipt": adapter.verify(plan), "pages": pages, "inspected": len(seen),
-                           "literal_endpoints": endpoints, "exact_metadata": metadata,
-                           "cross_revision_page_inspect_candidate_refused": True})
+            checks.append(
+                {
+                    "receipt": adapter.verify(plan),
+                    "pages": pages,
+                    "inspected": len(seen),
+                    "literal_endpoints": endpoints,
+                    "exact_metadata": metadata,
+                    "cross_revision_page_inspect_candidate_refused": True,
+                }
+            )
         legacy = legacy_snapshot(driver, adapter)
         assert legacy == state["legacy_before"]
-    print(json.dumps({"reader_pid": os.getpid(), "writer_pid": state["writer_pid"],
-                      "cold_process": True, "checks": checks, "legacy_unchanged": legacy}, indent=2))
+    print(
+        json.dumps(
+            {
+                "reader_pid": os.getpid(),
+                "writer_pid": state["writer_pid"],
+                "cold_process": True,
+                "checks": checks,
+                "legacy_unchanged": legacy,
+            },
+            indent=2,
+        )
+    )
 
 
 def main(state_path):
@@ -137,9 +171,15 @@ def main(state_path):
     body["outcomes"][2].update(status="failed", code="provider_failed", shown_codepoints=0)
     raw = encode(body)
     token = str(uuid.uuid4())
-    pin = ResultPin("wb_graph_early_20261024", "synthetic-collection-v3-" + token,
-                    "fixture://u16/v3/" + token, "synthetic-v3-" + token,
-                    hashlib.sha256(raw).hexdigest(), "v3-cold-" + token, "9007199254740992")
+    pin = ResultPin(
+        "wb_graph_early_20261024",
+        "synthetic-collection-v3-" + token,
+        "fixture://u16/v3/" + token,
+        "synthetic-v3-" + token,
+        hashlib.sha256(raw).hexdigest(),
+        "v3-cold-" + token,
+        "9007199254740992",
+    )
     pins = [pin, replace(pin, collection_revision="9007199254740993")]
     plans = [prepare(p, raw, MAPPING) for p in pins]
     assert plans[0]["id"] != plans[1]["id"]
@@ -157,10 +197,20 @@ def main(state_path):
 
         class LostSession:
             """Lose one acknowledgment after committing an actual v3 test transaction."""
-            def __init__(self, session): self.session = session
-            def __enter__(self): self.session.__enter__(); return self
-            def __exit__(self, *args): return self.session.__exit__(*args)
-            def read_transaction(self, function): return self.session.read_transaction(function)
+
+            def __init__(self, session):
+                self.session = session
+
+            def __enter__(self):
+                self.session.__enter__()
+                return self
+
+            def __exit__(self, *args):
+                return self.session.__exit__(*args)
+
+            def read_transaction(self, function):
+                return self.session.read_transaction(function)
+
             def write_transaction(self, function):
                 calls["write_transactions"] += 1
                 self.session.write_transaction(function)
@@ -169,6 +219,7 @@ def main(state_path):
 
         class LostDriver:
             """Wrap only the fixed authorized test database session."""
+
             def session(self, **kwargs):
                 assert kwargs == {"database": DATABASE}
                 return LostSession(wrapper.session(**kwargs))
@@ -178,18 +229,44 @@ def main(state_path):
         assert recovered["status"] == "verified"
         assert lost.project(plans[1]) == recovered
         assert calls == {"write_transactions": 1, "lost_acknowledgments": 1}
-    state_path.write_text(json.dumps({"writer_pid": os.getpid(), "raw_hex": raw.hex(),
-                                    "pins": [asdict(p) for p in pins], "legacy_before": legacy}, indent=2))
-    child = subprocess.run([sys.executable, __file__, "--cold", str(state_path)],
-                           capture_output=True, text=True, check=True)
-    print(json.dumps({"database": DATABASE, "adapter_version": VERSION, "first_write": first,
-                      "exact_retry_verified": True, "lost_ack_recovered": recovered, "injection_counts": calls,
-                      "only_selection_difference": "collection_revision", "cold": json.loads(child.stdout),
-                      "other_databases_accessed": [], "schema_changes": False,
-                      "registry_authorization_verified": False, "production_mapping_verified": False,
-                      "cleanup": "none; old and new synthetic records retained"}, indent=2))
+    state_path.write_text(
+        json.dumps(
+            {
+                "writer_pid": os.getpid(),
+                "raw_hex": raw.hex(),
+                "pins": [asdict(p) for p in pins],
+                "legacy_before": legacy,
+            },
+            indent=2,
+        )
+    )
+    child = subprocess.run(
+        [sys.executable, __file__, "--cold", str(state_path)], capture_output=True, text=True, check=True
+    )
+    print(
+        json.dumps(
+            {
+                "database": DATABASE,
+                "adapter_version": VERSION,
+                "first_write": first,
+                "exact_retry_verified": True,
+                "lost_ack_recovered": recovered,
+                "injection_counts": calls,
+                "only_selection_difference": "collection_revision",
+                "cold": json.loads(child.stdout),
+                "other_databases_accessed": [],
+                "schema_changes": False,
+                "registry_authorization_verified": False,
+                "production_mapping_verified": False,
+                "cleanup": "none; old and new synthetic records retained",
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--cold": cold(Path(sys.argv[2]))
-    else: main(Path(sys.argv[1]))
+    if sys.argv[1] == "--cold":
+        cold(Path(sys.argv[2]))
+    else:
+        main(Path(sys.argv[1]))
