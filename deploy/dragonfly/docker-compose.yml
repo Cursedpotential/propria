@@ -1,15 +1,20 @@
 version: '3.8'
 
-# Dragonfly - Redis-compatible in-memory store (dedicated Coolify app)
-# Reachable across apps on this host via host port 6379
+# Dragonfly - Redis-compatible in-memory store (dedicated Coolify app) on ovh-files
+# Sits on the same shared `probata` Docker network as probata-db, so other apps
+# on that network reach it at `dragonfly:6379`.
 # Data: bind-mounted under /data/probata/volumes/dragonfly/*
 
 services:
   dragonfly:
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.30.0
     container_name: dragonfly
-    ports:
-      - "6379:6379"
     volumes:
       - /data/probata/volumes/dragonfly:/data
     restart: unless-stopped
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true
