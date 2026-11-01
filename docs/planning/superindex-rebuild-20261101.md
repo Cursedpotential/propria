@@ -54,6 +54,21 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 
 **Pilot first:** run extract and embed on a bounded slice with an SMS XML, a zip and mixed documents, writing Parquet only. It measures real chunks per MB, overlap between backups, zip contents and rates. Its vectors are kept, and the content hash memo avoids redoing them.
 
+**Thinning rules (owner, 2026-11-01; applied before any model decision):**
+
+1. Anything before February 2018 doesn't need indexing.
+2. Strictly work-related material doesn't need indexing.
+3. An alias or entities list, once available, narrows the subjects that need indexing.
+
+How these are read until the owner corrects them:
+
+- "Doesn't need indexing" means the catalog entry stays and no text or vectors are stored. Originals are untouched.
+- Rule 1 uses the date of the content, not the upload or listing date. Message exports are filtered per message, because a recent backup can hold older messages. Files with no usable date stay in.
+- Rule 2 leaves out only what is clearly work and nothing else. Mixed or unclear files stay in.
+- A decision model handles what the rules can't settle from metadata, using a small sample of each file, and every decision is recorded with its reason so it can be overruled. The receipts `superindex-cheap-decisions-*-20261015` are to be read first as possible earlier work.
+
+The size estimates above are from before these rules. Their effect is unmeasured.
+
 **Store options after the pilot:**
 
 | Option | What | Trade-off |
