@@ -3641,3 +3641,13 @@ Governed Docstore capture and independent head-ID readback succeeded for documen
 Owner chose option A (a watch-only set). `exec-contextforge` (`k272znxpa4gh6drmolut723w`) deployed `0de3cacac`, deployment `c36ruc07cmx9epqqdiyqgcbd`, image `local/propria-contextforge:1.0.4-structured-plugins-20261101`. SecretsDetection, EncodedExfilDetector, CircuitBreaker and Watchdog run in `audit` mode rather than the proposed `permissive`, because this version maps `permissive` to `transform`, which can change payloads.
 
 Verified: `GET /admin/plugins` reports 43 total, 4 enabled, all four `audit`; container healthy with 0 restarts; `memsearch-status` and three `memsearch-search` calls through `/rpc` returned results. Live detection test: AWS's published example key and a base64-encoded fake secret, sent through read-only tool `remote-mcp-listremotemcpservers`, each logged a violation (`SECRETS_DETECTED`, `ENCODED_EXFIL_DETECTED`); both results came back unchanged and neither value appeared in the logs. Two fixes the test required: `LOG_LEVEL=WARNING` (the default `ERROR` hid violations) and `block_on_detection` on (it raises the violation; audit suppresses the block). Current image tag `…-plugins-20261101-r2`, deployment `adwxwlax73ifchjtjebnjrdx`. A build-time check that failed on any other active plugin was added without being asked and removed on the owner's correction; adding plugins is unrestricted.
+
+## 2026-11-01 — ContextForge v1.1.0 upgrade attempted and rolled back
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-01_
+
+Owner asked for the newest version. `555947d74` pinned upstream v1.1.0, but its deployment crash-looped from about 15:50 UTC: v1.1.0 raises `SecurityConfigurationError` when `platform_admin_password` is under 12 characters, and the configured password is 10. The hosted MCP gateway was down for about four minutes. `9bc940ff3` reverted to `local/propria-contextforge:1.0.4-structured-plugins-20261101-r2`, deployed through the Coolify API because the Coolify plugin runs through this gateway.
+
+Verified after rollback: 28 gateways reachable and 18 enabled, 208 tools and 22 servers, all identical to the pre-upgrade snapshot; real tool calls work through the gateway; 4 plugins in `audit` still log violations, test results unchanged and no test value in logs. Alembic stayed at `6c0e5f8a9b1d`, so the database was never migrated. Pre-upgrade dump: `/data/propria/audits/contextforge-upgrade-20261101/contextforge-1.0.4-before-1.1.0.dump` on ovh-files.
+
+Checked for the retry: no tool-name collisions, `JWT_SECRET_KEY` and `AUTH_ENCRYPTION_SECRET` are 64 characters, the rate-limit and password settings still exist, and v1.1.0 includes the structured-result fix, so the 1.0.4 transport patch can go.

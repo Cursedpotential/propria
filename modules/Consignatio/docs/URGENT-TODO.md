@@ -563,3 +563,7 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 - [ ] **Verify the Probata Platform API agent's report.** It reports two unmerged commits with no newly failing tests: nothing built at import (Weaviate or a missing file can't stop startup); internal tokens and Dev mode removed; chunk writes no longer blocked on a call to the starter; size caps removed; Agno replaced by one LiteLLM client, with Chonkie no longer depending on Agno; DuckDB 2.0; evidence-search Weaviate code removed, so evidence search returns "not enabled"; Superindex-style search legs and the chunk index kept. Go, Intake, and Workbench API plus web agents were still running.
 - [ ] **Verify its two items left for the fold step.** Delete `POST /v1/ingest` (the broken evidence custody path) together with the Workbench API promote and runs callers that still use it, and drop the Workbench screen reads of removed data (Weaviate keys on the schema view and health).
 
+
+### From: 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
+
+- [ ] **Upgrade to v1.1.0 once the admin password is 12+ characters.** v1.1.0 won't start with the current 10-character `CF_ADMIN_PASSWORD`; no setting disables the check. Owner decides the new value. Reapply the changes in `555947d74`, take a fresh database dump, deploy, then compare against the snapshot method in the 2026-11-01 log entry. Other startup blockers may still appear after this one, since the first failure stopped startup.
