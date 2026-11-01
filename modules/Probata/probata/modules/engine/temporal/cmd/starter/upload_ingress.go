@@ -28,7 +28,7 @@ func newUploadIngress() (*acquisition.UploadIngress, error) {
 // Inputs: mounted receipt signing key and existing upload configuration; outputs: ingress. Effects: seal-root preparation only.
 func newUploadIngressWithSigningKey(key []byte) (*acquisition.UploadIngress, error) {
 	root := strings.TrimSpace(os.Getenv("SOURCE_OBJECT_DIR"))
-	maxBytes, err := positiveEnvInt64(uploadMaxBytesEnv)
+	maxBytes, err := optionalEnvInt64(uploadMaxBytesEnv)
 	if err != nil {
 		return nil, err
 	}
@@ -43,10 +43,12 @@ func newUploadIngressWithSigningKey(key []byte) (*acquisition.UploadIngress, err
 	return ingress, nil
 }
 
-func positiveEnvInt64(name string) (int64, error) {
+// optionalEnvInt64 reads an optional positive integer; unset means 0, which for the upload cap means no cap.
+// Inputs: the variable name. Outputs: the value or an error naming the variable. Effects: environment read only.
+func optionalEnvInt64(name string) (int64, error) {
 	raw := strings.TrimSpace(os.Getenv(name))
 	if raw == "" {
-		return 0, fmt.Errorf("%s is required", name)
+		return 0, nil
 	}
 	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || value <= 0 {

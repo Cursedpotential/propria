@@ -135,8 +135,10 @@ func TestUploadIngressResolverRejectsMissingObject(t *testing.T) {
 func TestUploadIngressConfigValidation(t *testing.T) {
 	_, err := NewUploadIngress(UploadIngressConfig{})
 	require.Error(t, err)
-	_, err = NewUploadIngress(UploadIngressConfig{Root: t.TempDir(), MaxBytes: 0})
+	_, err = NewUploadIngress(UploadIngressConfig{Root: t.TempDir(), MaxBytes: -1})
 	require.Error(t, err)
+	_, err = NewUploadIngress(UploadIngressConfig{Root: t.TempDir()})
+	require.NoError(t, err, "no byte cap is a valid configuration")
 	_, err = NewUploadIngress(UploadIngressConfig{Root: t.TempDir(), MaxBytes: 10})
 	require.NoError(t, err)
 }

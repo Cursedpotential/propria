@@ -92,8 +92,11 @@ func TestContextBoundsRejectExcessWithoutTruncation(t *testing.T) {
 	if (ContextResourceBounds{}).defaults().MaxModelCalls != 8 {
 		t.Fatal("default model budget must stay bounded")
 	}
-	if (ContextResourceBounds{MaxRecords: 1025}).Validate() == nil || (ContextResourceBounds{MaxModelCalls: -1}).Validate() == nil {
-		t.Fatal("invalid resource request accepted")
+	if (ContextResourceBounds{MaxRecords: 100000}).Validate() != nil {
+		t.Fatal("a large record bound was refused; there are no start ceilings")
+	}
+	if (ContextResourceBounds{MaxModelCalls: -1}).Validate() == nil {
+		t.Fatal("a negative resource request accepted")
 	}
 	receipt := aiContextReceipt{ContractVersion: "ai-context-v1", Stage: "prepared", BundleRef: "file:///private/prepared.json", Records: 9, Chunks: 1}
 	if receipt.validate("prepared", ContextResourceBounds{MaxRecords: 8, MaxChunks: 8}) == nil {

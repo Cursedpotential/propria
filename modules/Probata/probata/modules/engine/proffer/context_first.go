@@ -147,12 +147,10 @@ type ContextResourceBounds struct {
 // Inputs: requested Python-compatible ceilings. Output: error or nil. Effects: none.
 // Choose at HTTP and workflow boundaries before registration or provider calls.
 func (b ContextResourceBounds) Validate() error {
-	for _, bound := range []struct{ value, ceiling int }{
-		{b.MaxSourceBytes, 32 << 20}, {b.MaxRecords, 1024}, {b.MaxTextBytes, 2 << 20},
-		{b.MaxChunks, 256}, {b.MaxModelCalls, 512},
-	} {
-		if bound.value < 0 || bound.value > bound.ceiling {
-			return errors.New("context resource bound is outside the existing operation ceiling")
+	// There are no start ceilings (owner, 2026-10-31); only a negative bound is invalid.
+	for _, value := range []int{b.MaxSourceBytes, b.MaxRecords, b.MaxTextBytes, b.MaxChunks, b.MaxModelCalls} {
+		if value < 0 {
+			return errors.New("context resource bound must not be negative")
 		}
 	}
 	return nil

@@ -124,14 +124,18 @@ func TestStarterRoutesPreservesHealthAndProtectsUpload(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, suffix.Code)
 }
 
-func TestPositiveEnvInt64RejectsMissingInvalidAndNonPositive(t *testing.T) {
-	for _, raw := range []string{"", "nope", "0", "-1"} {
+func TestOptionalEnvInt64AllowsUnsetAndRejectsInvalid(t *testing.T) {
+	t.Setenv("TEST_UPLOAD_LIMIT", "")
+	value, err := optionalEnvInt64("TEST_UPLOAD_LIMIT")
+	require.NoError(t, err)
+	require.Zero(t, value, "unset means no cap")
+	for _, raw := range []string{"nope", "0", "-1"} {
 		t.Setenv("TEST_UPLOAD_LIMIT", raw)
-		_, err := positiveEnvInt64("TEST_UPLOAD_LIMIT")
+		_, err := optionalEnvInt64("TEST_UPLOAD_LIMIT")
 		require.Error(t, err)
 	}
 	t.Setenv("TEST_UPLOAD_LIMIT", "4096")
-	value, err := positiveEnvInt64("TEST_UPLOAD_LIMIT")
+	value, err = optionalEnvInt64("TEST_UPLOAD_LIMIT")
 	require.NoError(t, err)
 	require.Equal(t, int64(4096), value)
 }
