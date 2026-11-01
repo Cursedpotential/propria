@@ -109,3 +109,20 @@ Secrets by path only: `/data/probata/secrets/casebible-b2.json` (scoped B2 key, 
 | Drop the `proffer-v1` worker copy in f6kiic6d1upammgioqqz2q3h? | check what still starts work there first | worker consolidation |
 | Locked archives in a move | refuse with a visible error | move feature |
 | `case_management` evidence-item 503s: one error or keep? | return one clear error | fold cleanup |
+
+## Update 2026-11-01 06:25 UTC — merged, deployed, smoke-verified (owner live test pending)
+- **Merged** onto `claude/charming-keller-5cs88s` @ `4d8b65acbed0deb25266cc5c25e75c20153ea6ba`: Intake (c2641c21), Go engine (531778e8), Workbench API+web (4d8b65ac), Platform API (earlier). Agents all finished.
+- **Suites on merged tree:** Go build/vet/test 74 ok; Intake 7 failed (all pre-existing: publish_spill, temporal_worker, 5 windows_credentials); BFF 1113 passed/12 skipped; web lint 0 errors, build ok, smoke 303/303; Probata CI 59 failed / 2055 passed, every failure also fails on main (diffed by name).
+- **Migration applied** to probata-db `platform` as platform_migrator: `intake.package_process_receipt` (owner platform_migrator; platform_runtime has SELECT/INSERT/UPDATE; 0 rows). The worker logs in as platform_runtime.
+- **Deployed from 4d8b65ac** (git_branch switched main → claude/charming-keller-5cs88s; platform-api also pinned git_commit_sha from ceb77940 to 4d8b65ac). Rollback: set git_branch back to main (platform-api: re-pin ceb77940), redeploy.
+  - duckdb-elt 6xjiaoeqy5czdag6dkltdixr: healthy, 2.0.0, no caps.
+  - superindex f12skzwshwp85b1k4lbgm0pp: healthy; /messages/search, /search, /chunks/search, /images/search, /filesystem/search present.
+  - platform-api rz41wqhpjfh1rj796ixvjhfs: /health 200.
+  - workbench xjbuo6drbwjfby75lalk8bk7: healthy; via https://workbench.tilapia-skilift.ts.net: / 200, /api/intake/roots 200 (b2-vault, catalog), /api/intake/containers 200 (empty), /api/intake/tree?root=b2-vault 200 (10 folders, 1 file).
+  - proffer-worker d24bb9eoo47qtw9eq1xc6u64: started, 16 slots; one boot warning (surreal-case not configured → send-to-surreal disabled).
+  - proffer-starter r1084s1lsm80fsv4ol9ocij0: /healthz 200.
+- **One worker per queue — DONE (DescribeTaskQueue 06:17 UTC):** proffer-desktop-v1 → only the new proffer-worker (1@3a1fcdf7c0a6); proffer-v1 → only the f6kiic6d1upammgioqqz2q3h copy (9@a082db0ff338); superindex activities → one Python worker; universal-import-v1 → none.
+- **Superindex search data:** every message/intake Weaviate collection on :8082 has 0 objects (MsgEvents20260918, ProfferMsgEvents20261002, IntakeCorpus, …); Weaviate container up 2 weeks, no delete lines in 14 days of logs, data dir 91.6M. Empty since the 2026-10-15 replacement (old data quarantined per Coolify description). Not caused by this deploy. Owner handles Superindex later.
+- **LiteLLM:** no proxy exists and none is configured (LITELLM_BASE_URL unset; Portkey app already exited). Model features (chat, classification, sentiment) return an error naming LITELLM_BASE_URL. Standing one up = new container → owner decision.
+- **Behaviour changes the owner will see:** previously marked containers/packages must be re-marked (catalog re-keyed without actor); OpenList WebDAV credential now derives from PROPRIA_WORKSPACE_PASSWORD_FILE; verify mismatches finish `completed_with_issues` with a visible message; upload-receipt HMAC now uses the preview cursor key file (owner may want a separate secret).
+- **Not yet done:** owner live run (mark → process → read → purge); kill-the-worker crash test; fold; move; classification list.
