@@ -4,6 +4,9 @@
 
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
+- [ ] Superindex worker: `INTAKE_CATALOG_DSN` has no password, so its catalog attach fails (`no password supplied`, read 2026-11-01). Blocks discover and extract, including the rebuild pilot. See `docs/planning/superindex-rebuild-20261101.md`.
+- [ ] Route catalog searches through DuckDB instead of `psql` (owner 2026-11-01). The `duckdb-elt` service exposes set operations, and catalog access through it is untested; the published Parquet copy of the catalog is the other route.
+
 <!-- MAP:START -->
 ## Map: where everything is (owner 2026-10-02 19:30, option A)
 
