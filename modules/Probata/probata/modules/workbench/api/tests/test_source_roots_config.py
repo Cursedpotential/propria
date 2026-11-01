@@ -28,7 +28,9 @@ def test_roots_parse_any_provider_without_an_implicit_default() -> None:
     )
     key = "SourceCorpus/messaging/test-source.xml"
     assert vault.source_ref(key) == "b2://salem-data/consignatio/casevault/" + key
-    assert parse_source_roots("") == {"b2-vault": vault}
+    # Empty config falls back to the whole bucket (owner, 2026-11-01), not the Casevault.
+    default = parse_source_roots("")["b2-vault"]
+    assert (default.bucket, default.key_prefix, default.root_ref) == ("salem-data", "", "b2://salem-data/")
 
 
 @pytest.mark.parametrize(
@@ -60,7 +62,7 @@ def test_unset_environment_uses_only_b2_root_and_no_credential_fallback(monkeypa
     monkeypatch.delenv("SOURCE_ROOTS_JSON", raising=False)
     monkeypatch.delenv("OBJECT_STORES_JSON", raising=False)
     assert list(configured_source_roots()) == ["b2-vault"]
-    assert configured_source_roots()["b2-vault"].root_ref == "b2://salem-data/consignatio/casevault/"
+    assert configured_source_roots()["b2-vault"].root_ref == "b2://salem-data/"
     assert configured_object_stores() == {}
 
 

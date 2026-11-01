@@ -580,3 +580,12 @@ async def test_scoped_search_keeps_root_relative_paths_and_hides_the_bucket(api,
     assert page["root"] == "b2-vault"
     assert [e["path"] for e in page["entries"]] == ["Exports/FB/a.json"]
     assert all("bucket" not in e and "root_path" not in e for e in page["entries"])
+
+
+def test_default_root_is_the_whole_bucket(monkeypatch):
+    """Unset SOURCE_ROOTS_JSON browses salem-data from its root, not only the Casevault (owner, 2026-11-01)."""
+    from casebible_index.investigation.container_models import configured_roots
+
+    monkeypatch.delenv("SOURCE_ROOTS_JSON", raising=False)
+    root = configured_roots()["b2-vault"]
+    assert (root.bucket, root.prefix) == ("salem-data", "")

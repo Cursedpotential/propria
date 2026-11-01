@@ -197,7 +197,11 @@ def install_bucket(monkeypatch, tmp_path, bucket: FakeBucket, *, write: bool = F
     credentials = tmp_path / "b2.json"
     credentials.write_text(json.dumps(CREDENTIALS_DOC))
     monkeypatch.setenv("INTAKE_OBJECT_STORE_CREDENTIALS", str(credentials))
-    monkeypatch.delenv("SOURCE_ROOTS_JSON", raising=False)
+    # The fixtures live under PREFIX; pin that root (the production default is the bucket root).
+    monkeypatch.setenv(
+        "SOURCE_ROOTS_JSON",
+        json.dumps([{"id": "b2-vault", "label": "B2 / Casevault", "url": f"b2://salem-data/{PREFIX}"}]),
+    )
     if write:
         monkeypatch.setenv("INTAKE_MANIFEST_WRITE_CREDENTIALS", str(credentials))
     else:

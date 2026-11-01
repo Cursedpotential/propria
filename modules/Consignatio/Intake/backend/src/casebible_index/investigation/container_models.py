@@ -23,7 +23,7 @@ ROOTS_ENV = "SOURCE_ROOTS_JSON"
 # The same owner-declared default root the Workbench BFF uses (workbench app/types/source_roots.py),
 # so an unset SOURCE_ROOTS_JSON means the same root on both sides.
 DEFAULT_ROOTS = (
-    {"id": "b2-vault", "label": "B2 / Casevault", "url": "b2://salem-data/consignatio/casevault/"},
+    {"id": "b2-vault", "label": "B2 / salem-data", "url": "b2://salem-data/"},
 )
 # Archive formats the inventory step can read; others are still marked, with the gap recorded.
 INVENTORY_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")

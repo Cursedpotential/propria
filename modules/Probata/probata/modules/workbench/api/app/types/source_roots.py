@@ -24,7 +24,7 @@ _RESERVED_SCHEMES = {"upload", "file", "http", "https", "s3"}
 # Owner-declared current source root. This keeps the existing Workbench default-root
 # contract while eliminating the retired R2 roots and preserving generic explicit configs.
 _DEFAULT_ROOTS = (
-    {"id": "b2-vault", "label": "B2 / Casevault", "url": "b2://salem-data/consignatio/casevault/"},
+    {"id": "b2-vault", "label": "B2 / salem-data", "url": "b2://salem-data/"},
 )
 
 
