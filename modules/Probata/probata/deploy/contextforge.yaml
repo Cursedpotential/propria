@@ -63,6 +63,9 @@ services:
       PLATFORM_ADMIN_FULL_NAME: "Platform Admin"
       MCPGATEWAY_UI_ENABLED: "true"
       MCPGATEWAY_ADMIN_API_ENABLED: "true"
+      # Plugin framework on (owner option B, 2026-11-01; Claude Code · Opus 5.5). Every plugin in the image's
+      # plugins/config.yaml stays mode: disabled, so tool traffic is unchanged until a plugin is chosen.
+      PLUGINS_ENABLED: "true"
       # Rate limits (ContextForge v1.0.4 RateLimitMiddleware; behaviour checked against the v1.0.4 source).
       # The limiter keeps a sliding 60-second window per tier and counts it separately for the client
       # IP, the user and the team; a request gets 429 when ANY of the three is over the tier's limit.
