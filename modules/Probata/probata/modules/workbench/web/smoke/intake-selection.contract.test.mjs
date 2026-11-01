@@ -48,42 +48,33 @@ test("every call uses the contract path, method and query", async () => {
 test("marking and processing POST the contract bodies with the request key as the Idempotency-Key", async () => {
   const seen = [];
   const api = client(202, { container_id: "c", workflow_id: "w" }, seen);
-  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" }, "LIVE");
-  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" }, "LIVE");
-  await api.startPackageProcess("p/1", "rk-3", "LIVE");
+  await api.markContainer({ root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
+  await api.markPackage("c/1", { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
+  await api.startPackageProcess("p/1", "rk-3");
   assert.deepEqual(seen.map((s) => [s.url, s.init.method, s.init.headers["Idempotency-Key"]]), [
-    ["/api/intake/containers?mode=LIVE", "POST", "rk-1"],
-    ["/api/intake/containers/c%2F1/packages?mode=LIVE", "POST", "rk-2"],
-    ["/api/intake/packages/p%2F1/process?mode=LIVE", "POST", "rk-3"],
+    ["/api/intake/containers", "POST", "rk-1"],
+    ["/api/intake/containers/c%2F1/packages", "POST", "rk-2"],
+    ["/api/intake/packages/p%2F1/process", "POST", "rk-3"],
   ]);
-  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" }, "LIVE");
-  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" }, "LIVE");
+  assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { root: "b2:vault", path: "Facebook/", label: "FB export", request_key: "rk-1" });
+  assert.deepEqual(plain(JSON.parse(seen[1].init.body)), { name: "Messenger", members: [{ path: "Facebook/message_1.json" }], request_key: "rk-2" });
   assert.equal(api.newRequestKey(), "uuid-1");
 });
 
-test("Dev reaches every intake mutation as ?mode=DEV so the BFF can refuse it, and no mutation defaults to Live", async () => {
+test("no intake call carries a mode, and a server refusal keeps its real text", async () => {
   const seen = [];
-  const api = client(409, { blocker: "dev_mode_canonical_mutation", detail: "Dev has no isolated workspace" }, seen);
-  const blocked = (error) => error.name === "IntakeError" && error.status === 409 && error.body.blocker === "dev_mode_canonical_mutation";
-  await assert.rejects(api.markContainer({ root: "b2:vault", path: "Facebook/", request_key: "rk-1" }, "DEV"), blocked);
-  await assert.rejects(api.markPackage("c/1", { name: "Messenger", members: [], request_key: "rk-2" }, "DEV"), blocked);
-  await assert.rejects(api.startPackageProcess("p/1", "rk-3", "DEV"), blocked);
-  assert.deepEqual(seen.map((s) => s.url), [
-    "/api/intake/containers?mode=DEV",
-    "/api/intake/containers/c%2F1/packages?mode=DEV",
-    "/api/intake/packages/p%2F1/process?mode=DEV",
-  ]);
-  // The three callers take the mode from the workspace, never a literal.
+  const api = client(409, { detail: "Package p/1 is already processing" }, seen);
+  await assert.rejects(api.markContainer({ root: "b2:vault", path: "Facebook/", request_key: "rk-1" }), (e) => e.name === "IntakeError" && e.status === 409 && /already processing \(409\)/.test(e.message));
+  assert.ok(seen.every((s) => !s.url.includes("mode=")));
   for (const file of ["mark-dialogs.tsx", "container-page.tsx", "package-process-panel.tsx"]) {
     const source = text(`../src/components/intake/${file}`);
-    assert.match(source, /useOperatingMode\(\)/, file);
-    assert.doesNotMatch(source, /"LIVE"/, file);
+    assert.doesNotMatch(source, /useOperatingMode|"LIVE"|"DEV"/, file);
   }
 });
 
 test("the process request carries only request_key: there is no format or parser choice", async () => {
   const seen = [];
-  await client(202, { workflow_id: "w" }, seen).startPackageProcess("p", "rk", "LIVE");
+  await client(202, { workflow_id: "w" }, seen).startPackageProcess("p", "rk");
   assert.deepEqual(plain(JSON.parse(seen[0].init.body)), { request_key: "rk" }, "LIVE");
   const api = client();
   for (const removed of ["PROCESS_FORMATS", "UnresolvedFormatError", "processFormat"]) assert.equal(removed in api, false, removed);
@@ -104,12 +95,12 @@ test("runIsOpen keeps polling for unknown states and stops on closed ones", () =
   assert.equal(api.packageProcessParam("p-1"), "wf_p-1");
 });
 
-test("verified members link to the reader with exact package, member, version and generation pins", () => {
+test("members link to the reader as soon as the ids exist, with exact package, member, version and generation pins", () => {
   const api = client();
   const member = { path: "Facebook/message_1.json", b2_version: "v1", occurrence_id: "occ-1", version_id: "ver-1", detected_format: "facebook_messenger_json", route: "duckdb", step: "verified", record_count: 12, generation_id: "g1" };
   assert.deepEqual(plain(api.memberReaderParams("p", member)), { view: "reader", context_unit: "p", occurrence: "occ-1", version: "ver-1", generation: "g1" });
   assert.equal(api.memberReaderParams("p", { ...member, occurrence_id: undefined }), null, "no catalog pins, no link");
-  assert.equal(api.memberReaderParams("p", { ...member, step: "extracting" }), null);
+  assert.deepEqual(plain(api.memberReaderParams("p", { ...member, step: "extracting" })), plain(api.memberReaderParams("p", member)), "the link does not wait for verified");
   assert.equal(api.memberReaderParams("p", { ...member, generation_id: undefined }), null);
   // A partial SBV decode is verified with a note in `error`; it stays readable.
   assert.deepEqual(plain(api.memberReaderParams("p", { ...member, error: "partial decode: 3 rows skipped" })), plain(api.memberReaderParams("p", member)));

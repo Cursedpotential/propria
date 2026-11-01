@@ -80,7 +80,7 @@ function newBatchId() {
 }
 
 export function SourcesScreen() {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const searchParams = useBrowserSearchParams();
   const rootId = searchParams.get("root") ?? "";
   const linkedFile = searchParams.get("file") ?? "";
@@ -88,7 +88,8 @@ export function SourcesScreen() {
 }
 
 function SourcesScreenMode() {
-  const { matter, primaryCourtCase, mode } = useFixedCase();
+  const { matter, primaryCourtCase } = useFixedCase();
+  const mode = "LIVE";
   const searchParams = useBrowserSearchParams();
   const router = useRouter();
   const onPlacementContextChange = useCallback((search: string) => { void router.navigate({ href: `/sources?${search}`, replace: true }); }, [router]);
@@ -655,7 +656,6 @@ function SourcesScreenMode() {
    */
   async function uploadToLanding() {
     if (!localSource || processBusy.current || processing) return;
-    if (mode === "DEV") { setProcessError("DEV mode does not retain canonical uploads. Switch to LIVE to upload."); return; }
     processBusy.current = true; setProcessing(true); setProcessError(null);
     try {
       const sealed = localUploads.current.get(localSource.requestId) ?? await uploadProfferSource(localSource.file, mode, setUploadProgress);

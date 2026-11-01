@@ -25,7 +25,7 @@ function batchStatusLabel(status: ProfferBatchItemStatus) {
  * Side effects: none.
  * Use inside BatchActivityPanel; batch items without a valid handle remain informational.
  */
-function BatchItemRow({ item, mode }: { item: ProfferBatchItem; mode: MatterMode }) {
+function BatchItemRow({ item }: { item: ProfferBatchItem }) {
   const title = sourceFilename(item.source_ref || item.key);
   const canOpen = /^[A-Za-z0-9_-]{32,128}$/.test(item.preview_handle);
 
@@ -38,7 +38,7 @@ function BatchItemRow({ item, mode }: { item: ProfferBatchItem; mode: MatterMode
         </p>
       </div>
       {canOpen && (
-        <AppLink className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={attemptReviewHref(item.preview_handle, mode)}>
+        <AppLink className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={attemptReviewHref(item.preview_handle)}>
           {item.status === "failed" ? "Open for a new import" : item.status === "waiting_on_gate" ? "Review this import" : "Open attempt"}
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </AppLink>
@@ -105,7 +105,7 @@ export function BatchActivityPanel({ batchId, mode, onClose }: { batchId: string
             <p className="border-t px-4 py-2 text-xs text-muted-foreground">The batch response is truncated. The counts remain server-reported.</p>
           )}
           <ul aria-label="Files in this folder import">
-            {batch.data.items.map((item) => <BatchItemRow key={item.key} item={item} mode={mode} />)}
+            {batch.data.items.map((item) => <BatchItemRow key={item.key} item={item} />)}
             {batch.data.items.length === 0 && <li className="border-t px-4 py-5 text-sm text-muted-foreground">No file status rows are available yet.</li>}
           </ul>
           <details className="border-t px-4 py-3 text-xs text-muted-foreground">

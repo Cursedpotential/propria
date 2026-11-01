@@ -25,7 +25,6 @@ import {
 import { Button } from "@/components/ui/button";
 // Byline: Codex · GPT-6 · 2026-10-06 — source-to-result links retain exact attempt identity.
 import { AppLink } from "@/lib/router-compat";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import { getProfferSourceText } from "@/lib/api-client";
 import type { DecodedManifest } from "@/lib/decoded-source-client";
 import type {
@@ -343,7 +342,7 @@ function FileDetail({
 }) {
   const [expanded, setExpanded] = useState(false);
   const object = selection.object;
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const detected = inspection?.parser_preflight.declared_format ?? "";
   const unsupportedMedia = detected === "unknown_binary" && ["audio", "video"].includes(inspection?.preview_kind ?? "");
   const catalogRow = provenance?.items[0] ?? null;

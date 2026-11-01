@@ -1,10 +1,8 @@
 /** Typed client for the intake selection API: roots, tree, search, containers, packages and package processing.
  * Every call is a same-origin `/api/intake` request; the BFF supplies the actor and matter. Nothing here picks a
  * parser or format: the orchestrator does (ADR-0101 section 10), so no request carries a format.
- * Every mutation (Mark container, Mark package, Process) takes the selected Dev/Live operating mode, with no default, and sends it as the `mode` query the BFF reads to refuse Dev
- * before anything is persisted or dispatched. Reads send none, like the unit-catalog and reader clients (the BFF rejects any non-Live mode on reads).
+ * There is one operating mode (Live); no call carries a mode.
  */
-import type { MatterMode } from "@/lib/shared/types";
 
 /** Root kinds the tree can browse: a B2 bucket or the Superindex catalog. */
 export type IntakeRootKind = "b2" | "catalog";
@@ -129,20 +127,19 @@ export function searchIntake(args: { q: string; root?: string }, signal?: AbortS
 }
 
 /** Mark a folder or archive as a container.
- * Inputs: the marking body and the workspace's operating mode (`useOperatingMode()`); there is no default, so a caller cannot fall back to Live.
- * Output: the receipt. In Dev the BFF answers 409 `dev_mode_canonical_mutation` before anything is persisted or dispatched (raised as an `IntakeError`).
- * Effects: POST `?mode=` with `Idempotency-Key` = `request_key`; in Live writes a catalog mark and a manifest next to the files, and moves, copies and deletes nothing.
+ * Inputs: the marking body. Output: the receipt; a server refusal is raised as an `IntakeError` carrying its real text.
+ * Effects: POST with `Idempotency-Key` = `request_key`; writes a catalog mark and a manifest next to the files, and moves, copies and deletes nothing.
  */
-export function markContainer(body: MarkContainerBody, mode: MatterMode, signal?: AbortSignal): Promise<MarkContainerReceipt> {
-  return intakeCall(`/containers${query({ mode })}`, { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
+export function markContainer(body: MarkContainerBody, signal?: AbortSignal): Promise<MarkContainerReceipt> {
+  return intakeCall(`/containers`, { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
 }
 
 /** Mark a named subset of one container's members as a package.
- * Inputs: the container id, the marking body and the operating mode (no default). Output: the receipt, or the Dev blocker as an `IntakeError` (409).
- * Effects: POST `?mode=` with `Idempotency-Key` = `request_key`; in Live writes a package manifest, moves nothing.
+ * Inputs: the container id and the marking body. Output: the receipt, or the server's refusal as an `IntakeError`.
+ * Effects: POST with `Idempotency-Key` = `request_key`; writes a package manifest, moves nothing.
  */
-export function markPackage(containerId: string, body: MarkPackageBody, mode: MatterMode, signal?: AbortSignal): Promise<MarkPackageReceipt> {
-  return intakeCall(`/containers/${encodeURIComponent(containerId)}/packages${query({ mode })}`, { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
+export function markPackage(containerId: string, body: MarkPackageBody, signal?: AbortSignal): Promise<MarkPackageReceipt> {
+  return intakeCall(`/containers/${encodeURIComponent(containerId)}/packages`, { method: "POST", body, headers: { "Idempotency-Key": body.request_key }, signal });
 }
 
 /** List marked containers, newest first by the server's order. Read only. */
@@ -161,11 +158,11 @@ export function readContainerWorkflow(containerId: string, workflowId: string, s
 }
 
 /** Start processing one package.
- * Inputs: the package id, the request key and the operating mode (no default). Output: the workflow receipt, or the Dev blocker as an `IntakeError` (409).
- * Effects: POST `?mode=` with `Idempotency-Key` = `request_key`; in Live starts a Temporal workflow. The body carries no format: the orchestrator picks parsers.
+ * Inputs: the package id and the request key. Output: the workflow receipt, or the server's refusal as an `IntakeError`.
+ * Effects: POST with `Idempotency-Key` = `request_key`; starts a Temporal workflow. The body carries no format: the orchestrator picks parsers.
  */
-export function startPackageProcess(packageId: string, requestKey: string, mode: MatterMode, signal?: AbortSignal): Promise<ProcessReceipt> {
-  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process${query({ mode })}`, { method: "POST", body: { request_key: requestKey }, headers: { "Idempotency-Key": requestKey }, signal });
+export function startPackageProcess(packageId: string, requestKey: string, signal?: AbortSignal): Promise<ProcessReceipt> {
+  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, { method: "POST", body: { request_key: requestKey }, headers: { "Idempotency-Key": requestKey }, signal });
 }
 
 /** Read one package process run with per-member format, route, step, record count and error. Read only. */
@@ -208,14 +205,14 @@ export function packageProcessParam(packageId: string): string { return `wf_${pa
 /** Mint a request key for an idempotent write. */
 export function newRequestKey(): string { return crypto.randomUUID(); }
 
-/** Link a verified member into the workspace reader with the exact package/member/version/generation pins.
- * Inputs: the package id and one process member. Output: reader params, or null until the member is verified and has a generation.
- * A verified member may still carry a note in `error` (a partial SBV decode); it stays readable and the note is shown beside it.
+/** Link a member into the workspace reader with the exact package/member/version/generation pins.
+ * Inputs: the package id and one process member. Output: reader params, or null until the member has a generation, occurrence and version id.
+ * The link does not wait for "verified"; a member may carry a note in `error` (a partial decode) and stays readable with the note shown beside it.
  * The package id is the reader's `context_unit`; the catalog `occurrence_id` and `version_id` are its `occurrence` and `version`
  * (the reader resolves by these, so a member without them gets no link rather than a broken one).
  */
 export function memberReaderParams(packageId: string, member: PackageProcessMember): Record<string, string> | null {
-  if (member.step !== "verified" || !member.generation_id || !member.occurrence_id || !member.version_id) return null;
+  if (!member.generation_id || !member.occurrence_id || !member.version_id) return null;
   return { view: "reader", context_unit: packageId, occurrence: member.occurrence_id, version: member.version_id, generation: member.generation_id };
 }
 

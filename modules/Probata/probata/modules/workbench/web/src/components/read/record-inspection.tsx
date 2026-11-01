@@ -10,7 +10,6 @@ import { readHref } from "@/components/read/read-location";
 import { recordInspectionApi } from "@/lib/record-inspection-client";
 import { compareFields, pointerOptions } from "@/lib/record-field-comparison";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import type { UnitRecord } from "@/lib/unit-workspace-types";
 
 /** Render complete JSON values as inert text; expansion never mutates their source.
@@ -107,7 +106,7 @@ export function RecordInspection({ sourceId, record }: { sourceId: string; recor
  * Effects: GETs and explicit selection links; main filters and scroll are not changed.
  */
 function RecordContext({ sourceId, record }: { sourceId: string; record: UnitRecord }) {
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const params = useBrowserSearchParams();
   const [page, setPage] = useState<{ pivot?: string; revision?: string }>({});
   const query = useQuery({

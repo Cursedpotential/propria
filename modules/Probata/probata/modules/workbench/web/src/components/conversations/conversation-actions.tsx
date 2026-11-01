@@ -48,7 +48,7 @@ function ActionProgress({ workflowId, runId, threadIds, title, requested, retryi
   const progress = result?.progress;
   useOperationNotifications(notify ? workflowId : undefined, status.data?.run_id ?? runId, progress?.outcome, title, status.data?.steps.filter((step) => step.status === "failed").map((step) => step.detail).filter(Boolean).join("; "));
   const failedExtractors = status.data ? failedConversationExtractors(status.data, threadIds, requested) : [];
-  const prerequisiteFailed = status.data?.steps.some((step) => /operating.mode|canonical writes unavailable|isolated data workspace/i.test(`${step.detail ?? ""} ${step.last_failure ?? ""}`));
+  const prerequisiteFailed = status.data?.steps.some((step) => /canonical writes unavailable/i.test(`${step.detail ?? ""} ${step.last_failure ?? ""}`));
   const readError = status.isError ? <div className="space-y-2"><p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">{errorText(status.error)}</p><Button variant="outline" disabled={status.isFetching} onClick={() => void status.refetch()}>Retry status read</Button></div> : null;
   if (!progress) return readError ?? <Skeleton className="h-24 w-full" />;
   return (

@@ -28,7 +28,7 @@ export function canonicalWorkflowHref(pathname: string, search = "", hash = ""):
  * Inputs: opaque handle and operating policy. Output: encoded Read href. Effects: none.
  * Use for durable operation results; never substitute a run ID for a preview handle.
  */
-export function attemptReadHref(handle: string, mode: "LIVE" | "DEV"): string {
+export function attemptReadHref(handle: string, mode: "LIVE"): string {
   return `/read?${new URLSearchParams({ resource: handle, mode })}`;
 }
 
@@ -36,7 +36,7 @@ export function attemptReadHref(handle: string, mode: "LIVE" | "DEV"): string {
  * Inputs: current encoded query, exact handle and mode. Output: canonical Read href.
  * Effects: none. Use when a parser/repair creates a new attempt in the same reader.
  */
-export function previewSelectionHref(search: string, handle: string, mode: "LIVE" | "DEV"): string {
+export function previewSelectionHref(search: string, handle: string, mode: "LIVE"): string {
   const params = new URLSearchParams(search);
   params.delete("preview_handle");
   params.delete("attempt");

@@ -164,8 +164,8 @@ services:
       INTAKE_DISCOVERY_INDEX_URL: ${INTAKE_DISCOVERY_INDEX_URL:-}
       # Mobile Imported view (/m, Claude Code · Sonnet · 2026-10-02): reads context.* and working.* on the
       # platform database (ovh-files) through its own SELECT-only login, workbench_reader
-      # (sql/bootstrap/workbench_reader_20261002.sql), and searches the Weaviate projection of the imported
-      # messages. The password is runtime-read from the mount below.
+      # (sql/bootstrap/workbench_reader_20261002.sql).
+      # The password is runtime-read from the mount below.
       IMPORTED_PG_HOST: ${IMPORTED_PG_HOST:-100.91.190.107}
       IMPORTED_PG_PORT: ${IMPORTED_PG_PORT:-5432}
       IMPORTED_PG_DATABASE: platform

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { queryClient } from "@/lib/query-client";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { datasetsClient } from "@/lib/datasets-client";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -33,9 +32,8 @@ const CURATION_BACKEND_CONNECTED: boolean = false;
  * Effects: none while not connected; no request is sent to the removed `/api/datasets` routes.
  */
 export function DatasetPanels() {
-  const mode = useOperatingMode();
   if (!CURATION_BACKEND_CONNECTED) return <p role="status" className="p-4 text-sm">Not connected: pending rewiring to the canonical unit path (ADR-0101). The curation panels are retained, but no standalone dataset backend exists, so nothing is loaded or saved here.</p>;
-  return mode === "LIVE" ? <QueryClientProvider client={queryClient}><DatasetWorkspace /></QueryClientProvider> : <p role="alert" className="p-4 text-sm">Collection operations require the unavailable Dev isolation lifecycle. The selected mode and case identity were not changed.</p>;
+  return <QueryClientProvider client={queryClient}><DatasetWorkspace /></QueryClientProvider>;
 }
 
 /** Keep complete dataset/document/chunk identity in navigable URL state. */

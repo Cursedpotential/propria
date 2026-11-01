@@ -18,7 +18,6 @@ import { MessageBubble } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { importedApi } from "@/lib/imported-client";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AppLink } from "@/lib/router-compat";
 import type { UnitMessage } from "@/lib/unit-workspace-types";
 
@@ -38,7 +37,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
   sourceId: string; threadId: string | null; params: URLSearchParams;
 }) {
   const router = useRouter();
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const memberId = params.get("unit_member");
   const appliedQuery = params.get("unit_q") ?? "";
   const folder = params.get("unit_folder") ?? "";

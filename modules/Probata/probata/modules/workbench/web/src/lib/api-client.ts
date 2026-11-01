@@ -78,7 +78,6 @@ import type {
   StartAtomicToolActionRequest,
   UploadResponse,
   VerifyResponse,
-  WeaviateDetail,
   Workflow,
   ProfferOperationDetail,
   ProfferOperationLifecycle,
@@ -571,13 +570,6 @@ export async function getTableDetail(schema: PgSchemaName, table: string, limit 
   const qs = new URLSearchParams({ limit: String(limit) });
   return apiFetch<TableDetail>(
     `/api/schemas/postgresql/${encodeURIComponent(schema)}/${encodeURIComponent(table)}?${qs.toString()}`,
-  );
-}
-
-export async function getWeaviateDetail(collection: string, limit = 5) {
-  const qs = new URLSearchParams({ limit: String(limit) });
-  return apiFetch<WeaviateDetail>(
-    `/api/schemas/weaviate/${encodeURIComponent(collection)}?${qs.toString()}`,
   );
 }
 

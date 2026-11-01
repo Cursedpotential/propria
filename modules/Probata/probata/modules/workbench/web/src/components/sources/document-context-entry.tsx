@@ -94,8 +94,7 @@ export const DocumentContextEntry = forwardRef<DocumentContextEntryHandle, Entry
     <div className="max-h-[75vh] space-y-4 overflow-auto py-3">
       <p className="text-sm">{selection ? "Process this selected text/Markdown object as a complete document. Its exact source version is checked before submission." : "Paste your account or add a UTF-8 text/Markdown document. It remains a complete document with your selected attribution."}</p>
       {selection && <p className="break-all text-sm">{selection.object.name} · {selection.providerVersion ? "Pinned provider version: " + selection.providerVersion : "Current listed object"}</p>}
-      {mode === "DEV" && <p role="status">Document upload and processing are unavailable in Dev until isolated storage is implemented.</p>}
-      <fieldset disabled={frozen || mode === "DEV"} className="space-y-3">
+      <fieldset disabled={frozen} className="space-y-3">
         <legend className="sr-only">Document input</legend>
         {!selection && <><div className="flex flex-wrap gap-4"><label><input type="radio" name="document-input" checked={input === "paste"} onChange={() => setInput("paste")} /> Paste text</label><label><input type="radio" name="document-input" checked={input === "file"} onChange={() => setInput("file")} /> Upload text file</label></div>
         {input === "paste" ? <label className="block">Document text<textarea className={style + " mt-1 min-h-40"} value={text} onChange={e => setText(e.target.value)} /></label> : <label className="block">Text or Markdown file<input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" className={style + " mt-1"} onChange={e => { const selected = e.target.files?.[0] ?? null; setFile(selected); if (selected) setFormat(/\.(md|markdown)$/i.test(selected.name) ? "markdown" : "plain_text"); }} /></label>}</>}

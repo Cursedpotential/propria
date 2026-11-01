@@ -132,7 +132,6 @@ function SelectionPanel({ selection, mode, onOpenSource, api: suppliedApi }: Pro
       <p>{selection.members.length} saved sources from {selection.matched_count} matches. {selection.request.excluded_versions.length} excluded.</p>
       <p className="text-sm text-muted-foreground">Membership stays fixed across pages. Marks do not start processing or send data.</p>
     </header>
-    {mode === "DEV" && <p role="status">Saving needs an isolated Dev workspace. Source reading remains available.</p>}
     {loading && <p role="status">Reading saved review marks…</p>}
     {(error || query.error) && <div role="alert"><p>{error || query.error?.message}</p><Button variant="outline" onClick={() => { setError(null); void query.refetch(); }}>Reload marks</Button></div>}
     <label className="flex flex-wrap items-center gap-2">Show in saved selection

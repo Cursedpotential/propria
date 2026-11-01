@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createCourtCase, createMatter } from "@/lib/api-client";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import type { CourtCase, Matter } from "@/lib/shared/types";
 
 function errorMessage(error: unknown) {
@@ -29,7 +28,7 @@ interface CreateMatterDialogProps {
 }
 
 export function CreateMatterDialog({ onCreated }: CreateMatterDialogProps) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState("");
@@ -111,7 +110,7 @@ interface CreateCourtCaseDialogProps {
 }
 
 export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDialogProps) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [caption, setCaption] = useState("");

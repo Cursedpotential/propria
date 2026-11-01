@@ -80,14 +80,13 @@ test("cancellation appears only after the exact mode-scoped operator snapshot is
   assert.match(client, /\/previews\/\$\{encodeURIComponent\(previewHandle\)\}\/cancel/);
 });
 
-test("source labels and attempt links use filenames and canonical mode-scoped Read", () => {
+test("source labels and attempt links use filenames and canonical Read", () => {
   assert.equal(stateModule.sourceFilename("r2://vault/folder/Family%20messages.json"), "Family messages.json");
-  assert.equal(stateModule.attemptReviewHref("attempt_012345678901234567890123456789", "DEV"), "/read?resource=attempt_012345678901234567890123456789&mode=DEV");
+  assert.equal(stateModule.attemptReviewHref("attempt_012345678901234567890123456789"), "/read?resource=attempt_012345678901234567890123456789");
   assert.equal(stateModule.nextOperationAction("failed"), "Start a new import");
   assert.match(ledger, /Technical details/);
   assert.match(ledger, /OperationCancelControl previewHandle=\{detail\.preview_handle\} mode=\{mode\}/);
-  assert.match(activity, /Dev mode/);
-  assert.match(activity, /Live mode/);
+  assert.doesNotMatch(activity, /Dev mode|Live mode/);
   assert.doesNotMatch(activity, /Dev case|Live case/);
 });
 

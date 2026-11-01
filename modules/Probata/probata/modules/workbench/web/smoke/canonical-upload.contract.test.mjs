@@ -92,7 +92,7 @@ test("deprecated upload refuses locally before XHR, and actual form shows canoni
   await assert.rejects(client.uploadFile(file), (error) => error.status === 410 && /retired/.test(error.message));
   assert.equal(calls.length, 0);
   const form = read("../src/components/upload/upload-form.tsx");
-  assert.match(form, /useOperatingMode\(\)/);
+  assert.doesNotMatch(form, /useOperatingMode/);
   assert.match(form, /uploadProfferSource\(item.file, mode,/);
   assert.doesNotMatch(form, /uploadFile\(|UploadResult|r2_key/);
   for (const field of ["name", "mime", "byte_length", "sha256", "acquisition_ref", "matter_mode"]) assert.match(form, new RegExp(`r\\.${field}`));

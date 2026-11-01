@@ -10,7 +10,6 @@ import { readHref } from "@/components/read/read-location";
 import type { RetrievalHit, RetrievalLeg, RetrievalMode } from "@/lib/retrieval-types";
 import { nativeSearchTargets } from "@/lib/search-read-target";
 import { attemptReadHref } from "@/lib/workflow-links";
-import { useFixedCase } from "@/lib/fixed-case-context";
 
 const families: { id: RetrievalLeg; label: string }[] = [
   { id: "intake", label: "Case Bible / Intake" }, { id: "proffer", label: "Imported material" },
@@ -141,7 +140,7 @@ export function ContextSearch({
  * Effects: navigation only. Pick for all combined-search result rows.
  */
 function SearchHit({ hit, query }: { hit: RetrievalHit; query: string }) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const sources = hit.navigation?.sources ?? [];
   const locator = hit.citation.locator;
   const target = nativeSearchTargets({

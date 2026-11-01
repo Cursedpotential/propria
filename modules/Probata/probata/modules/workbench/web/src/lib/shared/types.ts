@@ -913,7 +913,8 @@ export type EvidenceReviewDecision =
 export type KnowledgeLane = "platform" | "legal" | "personal_history" | "context" | "evidence";
 export type RecordSourceKind = "first_party" | "third_party_acquired" | "unclassified";
 export type RecordProjectionKind = "authored_normalized" | "derived_third_party";
-export type MatterMode = "DEV" | "LIVE";
+/** The one operating mode. Dev was removed (owner, 2026-10-31); the engine still echoes "LIVE" on its answers. */
+export type MatterMode = "LIVE";
 
 export interface Matter {
   id: string;

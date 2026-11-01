@@ -7,14 +7,15 @@
  * upload->promote blind-box UX); each row's action is now "Start run ->",
  * which opens the New-run dialog prefilled with that staged file.
  */
-import { UnifiedIntake } from "@/components/intake/unified-intake";
 import { IntakeTable } from "@/components/intake/intake-table";
 import { ProfferOperationsTable } from "@/components/intake/proffer-operations-table";
 
 export default function IntakePage() {
   return (
     <div className="space-y-8 pb-10">
-      <UnifiedIntake />
+      <section className="px-5 pt-6 lg:px-8">
+        <p className="text-sm text-muted-foreground">Mark, process and read sources on the Sources screen.</p>
+      </section>
       <section className="space-y-4 px-5 lg:px-8" aria-labelledby="proffer-operations-heading">
         <div>
           <p className="platform-kicker mb-1">Process visibility</p>

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Dropzone } from "./dropzone";
 import { UploadProgress, type UploadItem } from "./upload-progress";
 import { uploadProfferSource, ApiError } from "@/lib/api-client";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { humanizeBytes } from "@/lib/utils";
 import { useRefresh } from "@/lib/refresh-context";
 import type { ProfferUploadResponse } from "@/lib/shared/types";
@@ -21,7 +20,7 @@ import type { ProfferUploadResponse } from "@/lib/shared/types";
  * Pick for standalone uploads; New Run additionally authors context and starts intake.
  */
 export function UploadForm() {
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const [items, setItems] = useState<UploadItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [results, setResults] = useState<(ProfferUploadResponse & { name: string; mime: string })[]>([]);

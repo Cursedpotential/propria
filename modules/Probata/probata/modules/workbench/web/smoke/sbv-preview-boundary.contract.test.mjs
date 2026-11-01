@@ -18,7 +18,6 @@ const viewer = [
   .join("\n");
 const page = readFileSync(new URL("../src/app/evidence/preview/page.tsx", import.meta.url), "utf8");
 const client = readFileSync(new URL("../src/lib/api-client.ts", import.meta.url), "utf8");
-const intake = readFileSync(new URL("../src/components/intake/unified-intake.tsx", import.meta.url), "utf8");
 
 test("SBV preview is native to the Workbench shell and platform contracts", () => {
   assert.match(page, /ProfferPreviewClient/);
@@ -47,20 +46,6 @@ test("Proffer preview never reuses workflow or run identifiers at legacy boundar
   assert.doesNotMatch(preview, /\/api\/runs|\/api\/records/);
 });
 
-test("decisions are centralized behind correlated generic-record provenance gates", () => {
-  assert.doesNotMatch(intake, /\bdecideProffer\b|Approve and continue|Reject preview/);
-  assert.match(intake, /Open Review and decide/);
-  assert.match(preview, /result\.preview_handle !== handle/);
-  assert.match(preview, /page\.preview_handle !== handle/);
-  assert.match(preview, /generationRef/);
-  assert.match(preview, /AbortController/);
-  assert.match(preview, /decisionEligible/);
-  assert.match(preview, /result\.preview_handle !== handle/);
-  assert.match(preview, /provenanceLoaded/);
-  assert.match(preview, /receiptsComplete/);
-  assert.match(preview, /record\.source_locator_ref/);
-  assert.match(preview, /contentError/);
-});
 
 test("the viewer renders modeled correlation, provenance, participant, attachment, and receipt fields", () => {
   const source = `${preview}\n${operatorPreview}\n${viewer}`;

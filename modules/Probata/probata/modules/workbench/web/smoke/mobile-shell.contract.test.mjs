@@ -55,8 +55,6 @@ test("phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic vi
   assert.match(shell, /min-h-\[100dvh\]/);
   assert.match(shell, /env\(safe-area-inset-bottom\)/);
   assert.match(shell, /min-h-16/);
-  const search = read("../src/components/mobile/search-view.tsx");
-  assert.match(search, /h-12 min-w-0 flex-1[^"]*text-base/);
   assert.match(read("../index.html"), /viewport-fit=cover/);
 });
 

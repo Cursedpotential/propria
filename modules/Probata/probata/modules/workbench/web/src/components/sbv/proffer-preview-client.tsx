@@ -29,8 +29,6 @@ import {
   listProfferPotentialPromotionFlags,
 } from "@/lib/api-client";
 import { PROFFER_CONTEXT_CHECKPOINTS, profferContextFlowComplete } from "@/lib/proffer-context-checkpoints";
-import { useFixedCase } from "@/lib/fixed-case-context";
-import { parseOperatingMode } from "@/lib/operating-mode";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { previewSelectionHref } from "@/lib/workflow-links";
 import type {
@@ -51,10 +49,10 @@ const APPROVAL_LOCK_REASON = "Approval remains locked until this exact attempt h
 
 type ContentCoordinates = { record?: string; chunk?: string };
 
-function initialHandle(mode: "DEV" | "LIVE") {
+/** Read the selected run handle from the URL; empty when none is selected. */
+function initialHandle() {
   if (typeof window === "undefined") return "";
   const query = new URLSearchParams(window.location.search);
-  if (parseOperatingMode(query.get("mode")) !== mode) return "";
   return (query.get("resource") ?? query.get("preview_handle") ?? query.get("attempt"))?.trim() ?? "";
 }
 
@@ -63,20 +61,20 @@ function initialHandle(mode: "DEV" | "LIVE") {
  * Effects: child read requests; choose at the shared reader entry so human bundles bypass legacy handler gates.
  */
 export function ProfferPreviewClient() {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const params = useBrowserSearchParams();
   const handle = (params.get("resource") ?? params.get("preview_handle") ?? params.get("attempt"))?.trim() ?? "";
   if (isHumanPreviewHandle(handle)) return <div className="space-y-3">
-    <AppLink className="inline-block text-sm underline underline-offset-4" href={`/read?${new URLSearchParams({ package: handle, mode })}`}>Open full package</AppLink>
+    <AppLink className="inline-block text-sm underline underline-offset-4" href={`/read?${new URLSearchParams({ package: handle })}`}>Open full package</AppLink>
     <HumanContextPreview key={`${mode}:${handle}`} handle={handle} mode={mode} />
   </div>;
   return <ModeScopedPreviewClient key={mode} mode={mode} />;
 }
 
-function ModeScopedPreviewClient({ mode }: { mode: "DEV" | "LIVE" }) {
+function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
   const router = useRouter();
   const routeParams = useBrowserSearchParams();
-  const [initialUrlHandle] = useState(() => initialHandle(mode));
+  const [initialUrlHandle] = useState(initialHandle);
   const [previewHandle, setPreviewHandle] = useState(initialUrlHandle);
   const [resources, setResources] = useState<ProfferProposalResource[]>([]);
   // Runs whose Test/Live mode the server could not prove: never listed, only counted.
@@ -156,7 +154,6 @@ function ModeScopedPreviewClient({ mode }: { mode: "DEV" | "LIVE" }) {
   // Byline: Codex · GPT-6 · 2026-10-06. External links update the attempt without
   // remounting pending repair answers when this component initiates navigation.
   useEffect(() => {
-    if (parseOperatingMode(routeParams.get("mode")) !== mode) return;
     const handle = (routeParams.get("resource") ?? routeParams.get("preview_handle") ?? routeParams.get("attempt"))?.trim() ?? "";
     if (!handle || handle === activeHandleRef.current) return;
     const timer = window.setTimeout(() => activateHandle(handle), 0);
@@ -561,7 +558,7 @@ function ModeScopedPreviewClient({ mode }: { mode: "DEV" | "LIVE" }) {
             <h2 id="review-resources-heading" className="text-sm font-semibold">Sources and proposals</h2>
           </div>
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm"><AppLink href={`/intake?mode=${mode}`}>Start intake</AppLink></Button>
+            <Button asChild variant="outline" size="sm"><AppLink href={`/intake`}>Start intake</AppLink></Button>
             <Button variant="ghost" size="sm" onClick={() => void loadResources()} disabled={resourcesLoading}>
               {resourcesLoading ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="size-4" />} Refresh list
             </Button>

@@ -41,10 +41,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
   function placementCall<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     return sharedPlacementCall<T>(path, method, body, mode);
   }
-  /** Stop browser write actions in DEV before upload, catalog mutation or placement submission. */
-  function assertWritesEnabled() {
-    if (mode === "DEV") throw new Error("Placement and upload writes are disabled in DEV mode. Switch to LIVE for an authorized write.");
-  }
   /** Invalidate admission and placement freshness after any local catalog edit. */
   function markResolutionChanged() {
     invalidatePlacementRequests(requestGeneration);
@@ -202,7 +198,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
    * Effects: landing upload only; preserve original and save CAS explicitly before a new plan.
    */
   async function associateCompanion(file: File) {
-    assertWritesEnabled();
     const generation = requestGeneration.current;
     if (!associationTarget) throw new Error("Choose an existing missing required slot or explicitly choose Add an extra companion before uploading.");
     if (unit && !statusFresh) throw new Error("Refresh this unit and operation before uploading a companion for it.");
@@ -240,7 +235,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
 
   /** Register a server-proven acquisition or CAS-edit an existing catalog unit; no movement occurs. */
   async function save() {
-    assertWritesEnabled();
     const generation = requestGeneration.current;
     if (!decision.trim()) throw new Error("Record the decision provenance/reason before saving catalog facts.");
     const members = editedMembers();
@@ -278,7 +272,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
 
   /** Journal a deterministic plan for this exact catalog revision; choose before any execute. */
   async function plan() {
-    assertWritesEnabled();
     if (!unit) throw new Error("Load or register a catalog unit first.");
     if (hasPendingCatalogEdits()) throw new Error("Save catalog and member edits with the current CAS revisions before creating a placement plan.");
     const generation = requestGeneration.current;
@@ -293,7 +286,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
 
   /** Execute or reconcile the recorded operation; inputs: action; output: fresh status and receipt; effects: placement. */
   async function execute(action: "execute" | "recover") {
-    assertWritesEnabled();
     if (!statusFresh) throw new Error("Recheck the current operation before execute or same-operation recovery.");
     if (!operationId) throw new Error("Create or load an operation first.");
     const generation = requestGeneration.current;
@@ -347,7 +339,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
           {unit?.members.filter((member) => member.required && !hasReceivedExactInputPin(member) && !(unit.final_members ?? []).some((placed) => placed.member_id === member.member_id && placed.verified) && !(operation?.members ?? []).some((placed) => placed.member_id === member.member_id && placed.verified) && !(receipt?.members ?? []).some((placed) => placed.member_id === member.member_id && placed.verified)).map((member) => <option key={member.member_id} value={member.member_id}>Fill existing slot: {member.native_path} ({member.member_id})</option>)}
           <option value="__extra__">Add an extra companion as a new member</option>
         </select>
-        <input type="file" className="ml-2" disabled={busy || mode === "DEV" || !associationTarget || (!!unit && !statusFresh)} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void act(() => associateCompanion(file)); }} />
+        <input type="file" className="ml-2" disabled={busy || !associationTarget || (!!unit && !statusFresh)} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void act(() => associateCompanion(file)); }} />
       </label>
       <details open={membersEditorOpen} onToggle={(e) => setMembersEditorOpen(e.currentTarget.open)}><summary className="cursor-pointer">Advanced JSON member editor</summary>
         <textarea aria-label="Exact native member pins JSON" rows={5} className="my-1 block w-full rounded border bg-background p-2 font-mono text-[11px]" value={membersText} onChange={(e) => { setMembersText(e.target.value); markResolutionChanged(); }} />
@@ -355,10 +347,10 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
     </section>
     <label className="block">Decision provenance / reason<input className="my-1 block w-full rounded border bg-background p-1" value={decision} onChange={(e) => setDecision(e.target.value)} /></label>
     <div className="my-2 flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={busy || mode === "DEV"} onClick={() => void act(save)}>{unit ? "Save catalog edits" : "Register retained upload"}</Button>
-      <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !unit || hasPendingCatalogEdits()} onClick={() => void act(plan, true)}>Review placement / verify existing home</Button>
-      <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !statusFresh || !operation} onClick={() => void act(() => execute("execute"), true)}>Execute reviewed plan</Button>
-      <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !statusFresh || !operationId} onClick={() => void act(() => execute("recover"), true)}>Resume same operation / reconcile</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(save)}>{unit ? "Save catalog edits" : "Register retained upload"}</Button>
+      <Button size="sm" variant="outline" disabled={busy || !unit || hasPendingCatalogEdits()} onClick={() => void act(plan, true)}>Review placement / verify existing home</Button>
+      <Button size="sm" variant="outline" disabled={busy || !statusFresh || !operation} onClick={() => void act(() => execute("execute"), true)}>Execute reviewed plan</Button>
+      <Button size="sm" variant="outline" disabled={busy || !statusFresh || !operationId} onClick={() => void act(() => execute("recover"), true)}>Resume same operation / reconcile</Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOperationId(""); setOperation(null); setReceipt(null); setStatusFresh(false); publishContext(unitId, ""); onSelection?.(null); }}>Prepare a new plan after catalog edits</Button>
     </div>
     {(blocker || operation?.blocker) && <div className="my-2 rounded border border-destructive p-2" role="alert">
@@ -368,7 +360,7 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
         <Button size="sm" variant="outline" disabled={busy || !unitId} onClick={() => setComparisonOpen((value) => !value)}>Compare identity and exact locations</Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { setMembersEditorOpen(true); document.getElementById("placement-members")?.scrollIntoView({ block: "center" }); }}>Open member editor / association</Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(loadAndPublishContext, true)}>Recheck backend status</Button>
-        <Button size="sm" variant="outline" disabled={busy || mode === "DEV" || !statusFresh || !operationId} onClick={() => void act(() => execute("recover"), true)}>Resume same operation / reconcile</Button>
+        <Button size="sm" variant="outline" disabled={busy || !statusFresh || !operationId} onClick={() => void act(() => execute("recover"), true)}>Resume same operation / reconcile</Button>
       </div>
       {comparisonOpen && <div className="break-all rounded bg-muted p-2"><p>Catalog identity: {unit?.identity_ref ?? "not loaded"}</p><p>Planned identity: {operation?.plan.unit.identity_ref ?? "no plan identity available"}</p><p>Unit current home: {unit?.final_home ? exactLocationKey(unit.final_home) : "not recorded by this unit"}</p><p>Planned home: {operation?.plan.home ? exactLocationKey(operation.plan.home) : "not available"}</p><p>Member source pins, planned destinations and final locations are compared below with provider, bucket, key and version kept separate.</p></div>}
     </div>}
@@ -390,7 +382,6 @@ export function SourcePlacementPanel({ landing, mode, onSelection, contextSearch
     </div>}
     {unit && receipt && statusFresh && receipt.unit_id === unit.unit_id && <UnitWorkspacePanel key={`${unit.unit_id}:${unit.revision}:${receipt.receipt_id}:${mode}`} unit={unit} receipt={receipt} mode={mode} />}
     {busy && <p role="status">Checking shared catalog / placement service…</p>}
-    {mode === "DEV" && <p role="status" className="my-2">DEV mode is read-only for upload and placement.</p>}
     {notice && <p role="status" className="my-2">{notice}</p>}
     {error && <p role="alert" className="my-2 text-destructive">{error} Keep this unit and operation selected; use recheck, catalog/member editing, or same-operation resume above.</p>}
     {receipt && !statusFresh && <p role="status" className="my-2">The displayed receipt is the last verified view. Recheck the package before preparing its workspace.</p>}

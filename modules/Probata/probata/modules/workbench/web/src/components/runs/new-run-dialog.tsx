@@ -1,6 +1,5 @@
 // New Run uses the same context-intake surface as /intake, never the legacy Python run port.
 import { useEffect, useState } from "react";
-import { UnifiedIntake } from "@/components/intake/unified-intake";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { listFiles } from "@/lib/api-client";
 import { useNewRunDialog } from "@/lib/new-run-dialog-context";
@@ -22,8 +21,8 @@ export function NewRunDialog() {
       setLoading(true);
       listFiles({ status: "staged" }).then((rows) => {
         if (!cancelled) setFiles(rows);
-      }).catch(() => {
-        if (!cancelled) setError("Staged sources could not be listed. Local and R2 intake remain available.");
+      }).catch((reason) => {
+        if (!cancelled) setError(`Staged sources could not be listed: ${String((reason as Error)?.message ?? reason)}`);
       }).finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -38,15 +37,9 @@ export function NewRunDialog() {
           <DialogTitle>New context import</DialogTitle>
           <DialogDescription>Use the engine intake flow. Context ingestion does not promote evidence or create custody.</DialogDescription>
         </DialogHeader>
-        <label className="grid gap-2 text-sm">
-          Source
-          <select aria-label="Staged source" className="rounded border bg-background p-2" value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-            <option value="">Choose a local file or browse R2</option>
-            {files.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
-          </select>
-        </label>
+        <p className="text-sm">Choose files on the <a className="underline" href="/sources">Sources screen</a>, mark them, then process the package. {staged ? `Staged file ${staged.name} is already in the workbench inventory.` : ""}</p>
         {error && <p role="alert">{error}</p>}
-        {selectedId && !staged ? <p role="status">{loading ? "Loading selected staged source…" : "The selected staged source is unavailable. Choose another source above."}</p> : open && <UnifiedIntake key={selectedId || "new"} stagedSource={staged ? { id: staged.id, name: staged.name, byte_length: staged.size } : undefined} />}
+        {loading && <p role="status">Loading staged sources…</p>}
       </DialogContent>
     </Dialog>
   );

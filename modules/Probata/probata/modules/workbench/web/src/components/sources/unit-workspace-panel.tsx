@@ -75,10 +75,9 @@ function WorkspaceSelection({ unit, receipt, mode }: {
     <p className="my-2 text-muted-foreground">Open the saved workspace or prepare its source references. Originals retain their recorded versions. Working material stays separate.</p>
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={busy || !exactRevision} onClick={() => void open(false)}>Open / reopen workspace</Button>
-      <Button size="sm" variant="outline" disabled={busy || !exactRevision || mode === "DEV"} onClick={() => void open(true)}>Prepare / retry workspace</Button>
+      <Button size="sm" variant="outline" disabled={busy || !exactRevision} onClick={() => void open(true)}>Prepare / retry workspace</Button>
     </div>
     {!exactRevision && <p role="alert">Catalog revision precision is unavailable; no workspace request was sent.</p>}
-    {mode === "DEV" && <p className="my-2">Preparation requires isolated development storage. Saved workspaces can still be read.</p>}
     {busy && <p role="status">Checking package authority and saved source references…</p>}
     {error && <p role="alert" className="my-2 text-destructive">{error}</p>}
     {workspace && <>

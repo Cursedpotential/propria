@@ -20,8 +20,6 @@ const state = source("../src/components/sources/source-state.ts");
 const page = source("../src/app/sources/page.tsx");
 const router = source("../src/router.tsx");
 const navigation = source("../src/surfaces/primary/navigation.ts");
-const selector = source("../src/components/intake/matter-mode-selector.tsx");
-const intake = source("../src/components/intake/unified-intake.tsx");
 const client = source("../src/lib/api-client.ts");
 const packageManifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -138,8 +136,3 @@ test("upload to landing is separate from processing and can be reopened by locat
   assert.match(screen, /available independently of context ingestion/i);
 });
 
-test("the Test / Live switch is shown once, in the top bar", () => {
-  assert.match(selector, /DEV: "Dev", LIVE: "Live"/);
-  assert.doesNotMatch(screen, /MatterModeSelector/);
-  assert.doesNotMatch(intake, /MatterModeSelector/);
-});

@@ -16,7 +16,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getEvidenceConversationContext, getEvidenceDetail, getEvidenceSourceContent, listEvidenceReviews } from "@/lib/api-client";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import type { EvidenceConversationContext, EvidenceDetail, EvidenceItem, EvidenceReviewRecord, EvidenceSourceContent, MatterMode } from "@/lib/shared/types";
 
 function readableDate(value?: string | null) {
@@ -41,7 +40,7 @@ function SourcePointer({ pointer }: { pointer?: Record<string, unknown> | null }
 }
 
 function OperationsViews({ detail }: { detail: EvidenceDetail }) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [view, setView] = useState<"source" | "normalized" | "context" | "review">("normalized");
   const [source, setSource] = useState<EvidenceSourceContent | null>(null);
   const [context, setContext] = useState<EvidenceConversationContext | null>(null);
@@ -282,7 +281,7 @@ export function EvidenceDetailContent({ detail }: { detail: EvidenceDetail }) {
 }
 
 export function EvidenceDetailDialog({ item }: { item: EvidenceItem }) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<EvidenceDetail | null>(null);

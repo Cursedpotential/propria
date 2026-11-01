@@ -64,9 +64,8 @@ export function validateUploadInspection(value: unknown, locator: UploadLocator)
       || url.hash || url.searchParams.get("sha256") !== locator.sha256
       || url.searchParams.get("expected_byte_length") !== String(locator.byte_length)
       || url.searchParams.get("name") !== locator.name
-      || [...url.searchParams.keys()].some(key => !["sha256", "expected_byte_length", "name", "mode"].includes(key))
-      || new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length
-      || (url.searchParams.has("mode") && !["LIVE", "DEV"].includes(url.searchParams.get("mode")!))) {
+      || [...url.searchParams.keys()].some(key => !["sha256", "expected_byte_length", "name"].includes(key))
+      || new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length) {
     throw new Error("The retained upload reader returned a different content locator.");
   }
   return data;

@@ -6,7 +6,6 @@ import { DocumentReader } from "@/components/read/document-reader";
 import { CategoryLanding } from "@/components/packages/category-landing";
 import { HumanContextPreview } from "@/components/sbv/human-context-preview";
 import { isHumanPreviewHandle } from "@/lib/human-context";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AICandidateReview } from "@/components/review/ai-candidate-review";
 import { AiContextPackageWorkspace, type AiPackageReadBinding } from "@/components/packages/ai-context-package-workspace";
 import { ContextPackageWorkspace } from "@/components/packages/context-package-workspace";
@@ -27,7 +26,7 @@ export default function ReadPage({ resolveAiPackage }: {
   resolveAiPackage?: (handle: string) => AiPackageReadBinding | undefined;
 } = {}): ReactElement {
   const params = useBrowserSearchParams();
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const canonicalSelection = contextSelectionFromParams(params);
   if (params.has("context_unit")) return canonicalSelection ? <ContextMessageReader selection={canonicalSelection} /> : <p role="alert" className="p-4">Select an exact Intake unit, occurrence and source version.</p>;
   const nativeResource = params.get("resource") ?? params.get("preview_handle") ?? "";
@@ -41,10 +40,10 @@ export default function ReadPage({ resolveAiPackage }: {
     return binding ? <AiContextPackageWorkspace handle={selectedPackage} binding={binding} />
       : <ContextPackageWorkspace key={selectedPackage} handle={selectedPackage}
           original={isHumanPreviewHandle(selectedPackage) ? <HumanContextPreview key={selectedPackage} handle={selectedPackage} mode={mode} /> : undefined}
-          headerActions={<AppLink className="inline-block text-sm underline" href={`/workspace?${new URLSearchParams({ package: selectedPackage, mode })}`}>Open chunks in Unit Workspace</AppLink>} />;
+          headerActions={<AppLink className="inline-block text-sm underline" href={`/workspace?${new URLSearchParams({ package: selectedPackage })}`}>Open chunks in Unit Workspace</AppLink>} />;
   }
   if (isHumanPreviewHandle(nativeResource)) return <div className="space-y-3 p-4">
-    <AppLink className="inline-block text-sm underline" href={`/read?${new URLSearchParams({ package: nativeResource, mode })}`}>Open full extracted package</AppLink>
+    <AppLink className="inline-block text-sm underline" href={`/read?${new URLSearchParams({ package: nativeResource })}`}>Open full extracted package</AppLink>
     <HumanContextPreview key={nativeResource} handle={nativeResource} mode={mode} />
   </div>;
   const rawSource = params.get("raw_message_source");
@@ -56,7 +55,7 @@ export default function ReadPage({ resolveAiPackage }: {
     return <div className="space-y-4 p-4">
       <header className="flex items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">Messages</h1>
         <p className="text-sm text-muted-foreground">{key.split("/").at(-1)}</p></div>
-        <AppLink href={`/sources?${new URLSearchParams({ root, file: key.split("/").at(-1) ?? "", mode: params.get("mode") ?? "LIVE" })}`} className="text-sm underline">Back to Sources</AppLink></header>
+        <AppLink href={`/sources?${new URLSearchParams({ root, file: key.split("/").at(-1) ?? "" })}`} className="text-sm underline">Back to Sources</AppLink></header>
       {root && key && etag && params.has("bytes") && Number.isSafeInteger(bytes) && bytes >= 0 ?
         <SourceMessagePreview key={`${rawSource}:${etag}`} selection={{ source_ref: rawSource, root_id: root, key, etag, byte_length: bytes }} /> :
         <p role="alert">Reopen this file from Sources to load its current details.</p>}
@@ -67,7 +66,7 @@ export default function ReadPage({ resolveAiPackage }: {
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-semibold">Messages</h1>
         <p className="mt-1 break-all text-sm text-muted-foreground">{decodedSource.split("/").at(-1)}</p></div>
-      <AppLink href={`/sources?${new URLSearchParams({ root: params.get("root") ?? "", file: decodedSource.split("/").at(-1) ?? "", mode: params.get("mode") ?? "LIVE" })}`} className="text-sm underline underline-offset-4">Back to Sources</AppLink>
+      <AppLink href={`/sources?${new URLSearchParams({ root: params.get("root") ?? "", file: decodedSource.split("/").at(-1) ?? "" })}`} className="text-sm underline underline-offset-4">Back to Sources</AppLink>
     </header>
     <DecodedSourceViewer key={decodedSource} sourceRef={decodedSource} />
   </div>;

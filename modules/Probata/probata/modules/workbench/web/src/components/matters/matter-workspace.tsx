@@ -8,7 +8,6 @@ import { AlertTriangle, BriefcaseBusiness, Loader2, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KnowledgeBrowser } from "@/components/knowledge/knowledge-browser";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import {
   ApiError,
   getCaseManagementCapabilities,
@@ -28,11 +27,11 @@ function errorText(error: unknown) {
 }
 
 export function MatterWorkspace() {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   return <ModeScopedMatterWorkspace key={mode} mode={mode} />;
 }
 
-function ModeScopedMatterWorkspace({ mode }: { mode: "DEV" | "LIVE" }) {
+function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
   const searchParams = useBrowserSearchParams();
   const matterId = searchParams.get("matter_id")?.trim() || null;
   const [matters, setMatters] = useState<Matter[]>([]);

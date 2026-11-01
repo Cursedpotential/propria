@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { AppLink } from "@/lib/router-compat";
 import { documentReadHref, resumeDocumentSource, documentStatusText, safeDocumentReturn, getDocumentProgress, getRetainedDocument, type DocumentLocation } from "@/lib/document-context";
 
@@ -11,7 +10,7 @@ import { documentReadHref, resumeDocumentSource, documentStatusText, safeDocumen
  * Effects: actor-bound reads and explicit terminal recovery; use for prose, never synthetic chat turns.
  */
 export function DocumentReader({ location }: { location: DocumentLocation }) {
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [resumed, setResumed] = useState<{ workflow_id: string; run_id: string } | null>(null);

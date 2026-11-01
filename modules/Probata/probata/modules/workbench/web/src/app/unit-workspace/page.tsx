@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity, Box, Braces, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
+import { Activity, Box, Braces, ChevronLeft, ChevronRight, FileText, FolderOpen, Home, Layers3, Search, Settings2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { queryClient } from "@/lib/query-client";
@@ -14,15 +14,11 @@ import { IntakeCompactCard } from "@/components/intake/intake-compact-card";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import "./workspace.css";
 
+/** Only wired sections are listed; metadata, provenance, timeline, claims and graph return when their data is wired (ADR: no placeholders). */
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
   { id: "package", title: "Source Package", icon: Box, empty: "Open a source to begin", detail: "The original package, its files and attachments stay together here." },
-  { id: "metadata", title: "Metadata", icon: FileText, empty: "No source selected", detail: "Source type, provider, version and retained file details will appear here." },
-  { id: "provenance", title: "Provenance", icon: Link2, empty: "Source history stays with the source", detail: "Exact original locators, versions and processing lineage will appear here." },
   { id: "viewer", title: "Conversation / Viewer", icon: Braces, empty: "Your source content belongs here", detail: "Read conversations, documents and media in the same selected-unit workspace." },
   { id: "chunks", title: "RAGFlow Chunks", icon: Layers3, empty: "No chunks loaded", detail: "Source-linked passages and created works will appear after processing." },
-  { id: "timeline", title: "Timeline", icon: Clock3, empty: "No timeline loaded", detail: "Events retain their source, time precision and unresolved alternatives." },
-  { id: "claims", title: "Claims & Knowledge", icon: Lightbulb, empty: "No assertions loaded", detail: "Review source-supported assertions, competing accounts and knowledge together." },
-  { id: "graph", title: "Graph Relationships", icon: GitBranch, empty: "No graph loaded", detail: "Explore source-linked people, events and relationships without losing your place." },
   { id: "workflow", title: "Activity / Workflow", icon: Activity, empty: "No activity loaded", detail: "Actual processing steps, results and recoverable failures will appear here." },
 ];
 
@@ -54,15 +50,15 @@ export function SelectedUnitWorkspace() {
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
         <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
         <AppLink href="/sources"><FileText size={20} /><span>Sources</span></AppLink>
-        {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
+        {(["chunks"] as const).map((id) => {
           const section = sections.find((entry) => entry.id === id)!;
           const Icon = section.icon;
-          return <button key={id} className={expanded === id ? "pw-nav-active" : ""} onClick={() => setExpanded(id)}><Icon size={20} /><span>{id === "chunks" ? "RAGFlow" : id === "claims" ? "Claims" : section.title.replace(" Relationships", "")}</span></button>;
+          return <button key={id} className={expanded === id ? "pw-nav-active" : ""} onClick={() => setExpanded(id)}><Icon size={20} /><span>{"RAGFlow"}</span></button>;
         })}
         <AppLink href="/read"><Search size={20} /><span>Search & Read</span></AppLink>
         <AppLink href="/activity"><Activity size={20} /><span>Activity</span></AppLink>
