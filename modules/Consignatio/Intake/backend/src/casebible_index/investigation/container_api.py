@@ -19,6 +19,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import ValidationError
 
+from ..catalog_source import catalog_dsn
 from ..identity import Identity, caller_with_matter
 from ..object_store import ObjectStore, ObjectStoreError, configured_credentials
 from . import container_catalog as catalog
@@ -88,7 +89,7 @@ async def roots(who: Caller) -> list[dict]:
         ]
     except ValueError:
         raise HTTPException(503, "Source roots are misconfigured") from None
-    if os.environ.get("INTAKE_CATALOG_DSN", "").strip():
+    if catalog_dsn():
         items.append({"id": "catalog", "label": "Superindex catalog", "kind": "catalog"})
     return items
 
@@ -143,7 +144,7 @@ async def tree(
         raise HTTPException(422, str(exc)) from None
     if root == "catalog":
         # The catalog pages by entry name; only B2 cursors carry encoded version markers.
-        dsn = os.environ.get("INTAKE_CATALOG_DSN", "").strip()
+        dsn = catalog_dsn()
         buckets = {r.bucket for r in configured_roots().values()}
         if not dsn or len(buckets) != 1:
             raise HTTPException(503, "The Superindex catalog is not configured for one bucket")
@@ -201,7 +202,7 @@ async def search(
     ingestion decision; use the live tree for versions.
     """
     scope = who
-    dsn = os.environ.get("INTAKE_CATALOG_DSN", "").strip()
+    dsn = catalog_dsn()
     if not dsn:
         raise HTTPException(503, "The Superindex catalog is not configured")
     available = configured_roots()

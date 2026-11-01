@@ -60,6 +60,7 @@ import httpx
 
 from . import discovery, ledger
 from .cas_store import COLLECTION, ChunkCollection
+from .catalog_source import catalog_dsn
 from .config import Settings
 from .embed_stage import DEFAULT_MAX_TEXTS, run_embed
 from .embedders import SlotEmbedder, load_slots
@@ -88,7 +89,7 @@ def load_settings() -> Settings:
 
 
 def _catalog_dsn() -> str:
-    dsn = get_secret("INTAKE_CATALOG_DSN")
+    dsn = catalog_dsn()
     if not dsn:
         raise ValueError("INTAKE_CATALOG_DSN is not configured")
     return dsn

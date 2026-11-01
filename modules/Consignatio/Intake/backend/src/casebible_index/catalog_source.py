@@ -18,11 +18,13 @@ basis; nothing here invents, merges or normalizes a date.
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import duckdb
 
@@ -46,6 +48,29 @@ def safe_relative_key(key: str) -> PurePosixPath | None:
     if not key or path.is_absolute() or ".." in path.parts:
         return None
     return path
+
+
+def catalog_dsn() -> str:
+    """Return the Case Bible catalog DSN, its password read from a mounted file when one is set.
+
+    Inputs: ``INTAKE_CATALOG_DSN`` (a postgres URL, password optional) and optional
+    ``INTAKE_CATALOG_PASSWORD_FILE``. Output: the DSN to attach, or "" when none is configured.
+    Side effects: reads the password file. The password never needs to sit in an environment value.
+    """
+    from .secrets import get_secret
+
+    dsn = (get_secret("INTAKE_CATALOG_DSN") or "").strip()
+    password_file = os.environ.get("INTAKE_CATALOG_PASSWORD_FILE", "").strip()
+    if not dsn or not password_file:
+        return dsn
+    password = Path(password_file).read_text(encoding="utf-8").strip()
+    parts = urlsplit(dsn)
+    user = (parts.username or "").strip()
+    host = parts.hostname or ""
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    netloc = f"{quote(user, safe='')}:{quote(password, safe='')}@{host}"
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
 
 
 def _attach(con: duckdb.DuckDBPyConnection, dsn: str) -> None:
