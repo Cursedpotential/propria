@@ -24,10 +24,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from agno.workflow.types import StepOutput
 
 from server.evidence import run_ledger
 
@@ -606,13 +604,6 @@ def test_list_runs_defaults_missing_c2_columns_gracefully(monkeypatch):
 
 
 # --- workflows.py: _wrap_step_for_run_control ---------------------------------
-
-
-def _make_success_step(name="parse", content="ok"):
-    async def original(step_input, **kwargs):
-        return StepOutput(content=content, success=True)
-
-    return SimpleNamespace(name=name, executor=original, active_executor=original)
 
 
 # --- runners: mode threads through to _wrap_step_for_run_control --------------
