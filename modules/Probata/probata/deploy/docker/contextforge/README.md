@@ -26,3 +26,9 @@ image alias were retained on ovh-app under
 `/data/propria/audits/contextforge-structured-20261021T130530Z` and
 `local/contextforge-rollback:1.0.4-20261021`. Private config files are mode 0600
 inside a mode 0700 directory. No credentials belong in this source folder.
+
+## Plugins
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-01_
+
+`PLUGINS_ENABLED=true` in `deploy/contextforge.yaml`. `apply_plugin_modes.py` sets four plugins to `audit` at build time: SecretsDetection, EncodedExfilDetector, CircuitBreaker, Watchdog. The other 39 stay disabled, and the build fails if any other plugin is active. `audit` cannot block a call or change a payload; `permissive` is an alias for `transform`, which can change payloads, so it isn't used. Exfil detection details are off to keep case text out of logs, and `hex_secret_32` is off because dedup and content keys are 32-hex.

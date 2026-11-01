@@ -3633,3 +3633,11 @@ Governed Docstore capture and independent head-ID readback succeeded for documen
 **Plugin:** `propria-plugins` `209509c` (search 1.3.2): new tool `superindex_messages_search`; `selected_store_recall` store `superindex` returns message hits first, then chunk hits. Synced to Claude Code and Codex.
 
 **Verified live (2026-10-26 ~10:10 UTC; message text deliberately not copied here):** a hybrid school-pickup query on `POST :8765/messages/search` returned 3 hits from both collections; the top hit (`ProfferMsgEvents20261002`, `sort_ts` 2025-08-29T11:39:11Z) carried 4 occurrences: three SMS backups under `consignatio/vault/v1/` plus the Proffer record. The installed 1.3.2 lane with `after=2024-01-01` returned 3 hits dated 2024-10-25 and 2025-08-25; `recall(stores=["superindex"])` returned 6 results, messages then chunks. `/chunks/search` and `/images/search` still answer after the move.
+
+## 2026-11-01 — ContextForge plugin framework on, four plugins in audit mode
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-01_
+
+Owner chose option A (a watch-only set). `exec-contextforge` (`k272znxpa4gh6drmolut723w`) deployed `0de3cacac`, deployment `c36ruc07cmx9epqqdiyqgcbd`, image `local/propria-contextforge:1.0.4-structured-plugins-20261101`. SecretsDetection, EncodedExfilDetector, CircuitBreaker and Watchdog run in `audit` mode rather than the proposed `permissive`, because this version maps `permissive` to `transform`, which can change payloads.
+
+Verified: `GET /admin/plugins` reports 43 total, 4 enabled, all four `audit`; container healthy with 0 restarts; `memsearch-status` and three `memsearch-search` calls through `/rpc` returned results. Not verified: no detection has been seen firing, because those calls produced no plugin log lines. Open item in [URGENT-TODO.md](URGENT-TODO.md).
