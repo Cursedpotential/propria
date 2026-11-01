@@ -20,7 +20,7 @@ async def test_catalog_stream_reaches_eof_and_closes_connection(monkeypatch, row
         def execute(self, query):
             return self
 
-        def fetch_record_batch(self, batch_rows):
+        def to_arrow_reader(self, batch_rows):
             assert batch_rows == 1
             return table.to_reader(max_chunksize=batch_rows)
 

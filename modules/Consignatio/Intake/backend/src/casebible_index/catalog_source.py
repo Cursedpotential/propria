@@ -73,7 +73,7 @@ async def iter_catalog_objects(
     con = duckdb.connect()
     try:
         await asyncio.to_thread(_attach, con, dsn)
-        reader = await asyncio.to_thread(lambda: con.execute(query).fetch_record_batch(batch_rows))
+        reader = await asyncio.to_thread(lambda: con.execute(query).to_arrow_reader(batch_rows))
         missing = [name for name in REQUIRED_COLUMNS if name not in reader.schema.names]
         if missing:
             raise ValueError(f"Catalog query is missing required columns: {missing}")

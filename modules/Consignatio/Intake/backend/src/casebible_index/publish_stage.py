@@ -200,7 +200,7 @@ async def publish_pending(
         con.execute("SET memory_limit='1GB'")
         con.execute("SET threads=1")
         con.execute("SET preserve_insertion_order=false")
-        reader = con.execute(sql).fetch_record_batch(FETCH_ROWS)
+        reader = con.execute(sql).to_arrow_reader(FETCH_ROWS)
         indexed_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         models = [s.model for s in slots]
         total_seen = 0

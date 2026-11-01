@@ -162,7 +162,7 @@ def classify_listing(
     pdf_rows = 0
     try:
         _attach(con, dsn)
-        reader = con.execute(LISTING_SQL).fetch_record_batch(batch_rows)
+        reader = con.execute(LISTING_SQL).to_arrow_reader(batch_rows)
         while True:
             try:
                 batch = reader.read_next_batch()
