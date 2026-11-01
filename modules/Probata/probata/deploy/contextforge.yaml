@@ -66,6 +66,8 @@ services:
       # Plugin framework on (owner option A, 2026-11-01; Claude Code · Opus 5.5). The image sets SecretsDetection,
       # EncodedExfilDetector, CircuitBreaker and Watchdog to audit mode (log only); every other plugin stays disabled.
       PLUGINS_ENABLED: "true"
+      # The default is ERROR, and audit-mode plugin violations log at WARNING.
+      LOG_LEVEL: "WARNING"
       # Rate limits (ContextForge v1.0.4 RateLimitMiddleware; behaviour checked against the v1.0.4 source).
       # The limiter keeps a sliding 60-second window per tier and counts it separately for the client
       # IP, the user and the team; a request gets 429 when ANY of the three is over the tier's limit.
