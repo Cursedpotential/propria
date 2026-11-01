@@ -17,4 +17,6 @@ type DuckDBContextReceipt struct {
 	RecordCount   int    `json:"record_count"`
 	SHA256        string `json:"sha256"`
 	DuckDBVersion string `json:"duckdb_version"`
+	// Message explains a "mismatch" status: the verify Activity returns it instead of raising.
+	Message string `json:"message,omitempty"`
 }

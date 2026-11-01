@@ -60,10 +60,10 @@ const (
 )
 
 // Liveness and retry settings. Extraction streams files of any size, so no Activity carries a size cap: the
-// heartbeat timeout detects a dead worker within two minutes, and StartToClose is a ceiling far above any real
+// heartbeat timeout detects a dead worker within ten minutes, and StartToClose is a ceiling far above any real
 // run (72 hours) that exists only because Temporal requires one timeout to be set.
 const (
-	livenessHeartbeat   = 2 * time.Minute
+	livenessHeartbeat   = 10 * time.Minute
 	extractionCeiling   = 72 * time.Hour
 	shortActivityBudget = 5 * time.Minute
 	// enrichCeiling bounds the catalog enrichment, which scans the generation's records for date bounds. That Activity

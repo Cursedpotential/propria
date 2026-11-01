@@ -54,7 +54,7 @@ func PrepareUnitWorkspaceWorkflow(ctx workflow.Context, request WorkspaceRequest
 		return result, temporal.NewNonRetryableApplicationError("invalid workspace Activity queue", "WorkspaceSelection", nil)
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue: queue, StartToCloseTimeout: 60 * time.Second,
+		TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 60 * time.Second,
 		ScheduleToCloseTimeout: 3 * time.Minute,
 		RetryPolicy:            &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 10 * time.Second, MaximumAttempts: 3},
 	})

@@ -51,6 +51,10 @@ const (
 	// TaskQueue is the Python worker's queue (casebible_index/temporal_worker.py).
 	TaskQueue = "superindex"
 
+	// PythonScheduleToStart is how long an Activity may wait for a Python worker before it fails. With no worker
+	// polling the queue the failure reads "no worker polling superindex" instead of hanging.
+	PythonScheduleToStart = 10 * time.Minute
+
 	DiscoverActivityName  = "superindex_discover_activity"
 	ExtractActivityName   = "superindex_extract_activity"
 	SummarizeActivityName = "superindex_summarize_activity"

@@ -179,7 +179,7 @@ func ContainerWorkflow(ctx workflow.Context, in ContainerCommand) (ContainerProg
 		queue = TaskQueue
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue: queue, StartToCloseTimeout: 6 * time.Hour, HeartbeatTimeout: 3 * time.Minute,
+		TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 6 * time.Hour, HeartbeatTimeout: 10 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3,
 			NonRetryableErrorTypes: []string{"ContainerSelection"}},
 	})

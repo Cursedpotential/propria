@@ -93,7 +93,7 @@ func IntakeUnitWorkflow(ctx workflow.Context, command IntakeUnitCommand) (Intake
 		queue = TaskQueue
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		TaskQueue: queue, StartToCloseTimeout: 3 * time.Minute,
+		TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 3 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 15 * time.Second, MaximumAttempts: 4},
 	})
 	if err := workflow.ExecuteActivity(ctx, "intake_register_unit_activity", command).Get(ctx, &result); err != nil {

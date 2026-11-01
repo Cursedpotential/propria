@@ -37,7 +37,7 @@ func SynapseContextWorkflow(ctx workflow.Context, in SynapseRequest) (SynapseRec
 	if in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
 		return empty, temporal.NewNonRetryableApplicationError("Exact LIVE source selection required", "SynapseSelection", nil)
 	}
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: TaskQueue,
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: TaskQueue, ScheduleToStartTimeout: PythonScheduleToStart,
 		StartToCloseTimeout: 2 * time.Minute, ScheduleToCloseTimeout: 5 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 10 * time.Second, MaximumAttempts: 3}})
 	var published, verified SynapseReceipt

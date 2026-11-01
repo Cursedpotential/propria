@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/superindex"
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -27,6 +28,10 @@ func failureMessage(err error) string {
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) && app.Message() != "" {
 		message = app.Message()
+	}
+	var timeout *temporal.TimeoutError
+	if errors.As(err, &timeout) && timeout.TimeoutType() == enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START {
+		message = "no worker polling " + superindex.TaskQueue + " within " + superindex.PythonScheduleToStart.String() + ": start the Python worker (casebible_index.temporal_worker) on that queue"
 	}
 	if len(message) > 500 {
 		message = message[:500]
@@ -77,7 +82,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 	if queue == "" {
 		queue = pythonTaskQueueDefault
 	}
-	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	var resolved ResolveResult
 	if err := workflow.ExecuteActivity(resolveCtx, ResolveMembersActivityName, ResolveRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID}).Get(ctx, &resolved); err != nil {
 		progress.State, progress.Error = StateFailed, failureMessage(err)
@@ -206,6 +211,7 @@ type sbvVerifyReceipt struct {
 	Status             string `json:"status"`
 	RecordCount        int64  `json:"record_count"`
 	SHA256             string `json:"sha256"`
+	Message            string `json:"message"`
 	AttachmentFailures int    `json:"attachment_failures"`
 	RejectedRecords    int    `json:"rejected_records"`
 }
@@ -257,7 +263,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		kind := SourceKindFor(detection)
 		detection = ApplySourceKind(detection, kind)
 		update.Route = detection.Route
-		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 		var registered RegisterSourceResult
 		registerRequest := RegisterSourceRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Path: in.Member.Path, B2Version: in.Member.B2Version, SourceRef: in.Member.SourceRef, ByteLength: in.Member.ByteLength, SourceKind: kind}
 		if err := workflow.ExecuteActivity(pythonShort, RegisterMemberSourceActivityName, registerRequest).Get(ctx, &registered); err != nil {
@@ -268,12 +274,14 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	}
 	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID}
 	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
-	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(5, 10*time.Second, 2*time.Minute)})
+	// The DuckDB server answers 429 "no free slot" when both extraction slots are busy. That must not fail a member, so the
+	// Python long Activities retry on a long backoff schedule (30 attempts, up to 2 minutes apart) instead of 5 tries.
+	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(30, 10*time.Second, 2*time.Minute)})
 	// publish makes the verified generation readable: it enriches the unit catalog entry for this exact member and
 	// generation. A failure here fails the member, so a member is never reported verified while the reader would
 	// refuse its generation.
 	publish := func() error {
-		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: enrichCeiling, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
+		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: enrichCeiling, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 		return workflow.ExecuteActivity(enrichCtx, EnrichUnitMetadataActivityName, selection).Get(ctx, nil)
 	}
 	switch detection.Route {
@@ -373,6 +381,8 @@ func verifyMismatchMessage(stored, extracted int64) string {
 // Inputs: both receipts. Outputs: an empty string when they agree, otherwise the visible message. Effects: none.
 func sbvVerifyMismatch(extracted superindex.SBVContextReceipt, verified sbvVerifyReceipt) string {
 	switch {
+	case verified.Status == "mismatch":
+		return mismatchText(verified.Message)
 	case verified.Status != "verified" && verified.Status != "partial":
 		return fmt.Sprintf("verify mismatch: readback status %q", verified.Status)
 	case verified.RecordCount != extracted.RecordCount:
@@ -381,6 +391,19 @@ func sbvVerifyMismatch(extracted superindex.SBVContextReceipt, verified sbvVerif
 		return "verify mismatch: stored and extracted SHA-256 differ (counts agree)"
 	}
 	return ""
+}
+
+// mismatchText returns the verify Activity's own mismatch message, or a generic one when it sent none.
+// Inputs: the Activity's message. Outputs: text starting "verify mismatch". Effects: none.
+func mismatchText(message string) string {
+	message = strings.TrimSpace(message)
+	if message == "" {
+		return "verify mismatch: the readback reported a mismatch without a message"
+	}
+	if !strings.HasPrefix(message, "verify mismatch") {
+		message = "verify mismatch: " + message
+	}
+	return message
 }
 
 // duckdbMajorTwo reports whether a DuckDB version string is any 2.x release.
@@ -394,6 +417,8 @@ func duckdbMajorTwo(version string) bool {
 // Inputs: the extract and verify receipts. Outputs: an empty string when they agree, otherwise the visible message. Effects: none.
 func duckdbVerifyMismatch(published, verified superindex.DuckDBContextReceipt) string {
 	switch {
+	case verified.Status == "mismatch":
+		return mismatchText(verified.Message)
 	case verified.Status != "verified":
 		return fmt.Sprintf("verify mismatch: readback status %q", verified.Status)
 	case !duckdbMajorTwo(verified.DuckDBVersion):

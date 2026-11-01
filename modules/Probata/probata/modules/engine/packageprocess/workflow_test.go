@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/superindex"
 	"github.com/stretchr/testify/mock"
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
@@ -46,7 +47,9 @@ type pipeline struct {
 	receiptErr error
 	// sbvVerifyCount and duckdbVersion override the readback values to model a mismatch or a newer DuckDB.
 	sbvVerifyCount int
-	duckdbVersion  string
+	// verifyMessage, when set, makes both verify Activities answer status "mismatch" with this message (the Intake contract).
+	verifyMessage string
+	duckdbVersion string
 }
 
 // containerMember is a member as the resolve Activity returns it for a package marked in a container: pins only,
@@ -115,6 +118,9 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		status := "verified"
 		if p.sbvStatus != "" {
 			status = p.sbvStatus
+		}
+		if p.verifyMessage != "" {
+			return map[string]any{"status": "mismatch", "message": p.verifyMessage, "record_count": 40, "sha256": "s"}, nil
 		}
 		count := 40
 		if p.sbvVerifyCount != 0 {
@@ -655,5 +661,38 @@ func TestReceiptRetryIsIdempotent(t *testing.T) {
 	}
 	if _, err := acts.RecordPackageProcessReceipt(t.Context(), ReceiptRequest{WorkflowID: "w1", RunID: "r1", PackageID: "pkg", State: StateRunning}); err == nil {
 		t.Fatal("an unfinished state was recorded")
+	}
+}
+
+// TestVerifyActivitiesReturningMismatchAreRecordedNeverAsSuccess proves the Intake contract: a status "mismatch"
+// answer with a message becomes a visible mismatch on the member, with that message, for both routes.
+func TestVerifyActivitiesReturningMismatchAreRecordedNeverAsSuccess(t *testing.T) {
+	p := mixedPipeline()
+	p.verifyMessage = "verify mismatch: stored 38 vs extracted 40 (generation g)"
+	out, err, _ := run(t, p, request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.State != StateCompletedWithIssues {
+		t.Fatalf("state = %q, a mismatch must not read as completed", out.State)
+	}
+	for _, m := range out.Members {
+		if m.Path == "export/sms" && (m.VerifyResult != VerifyMismatch || m.Error != p.verifyMessage) {
+			t.Fatalf("sms mismatch not recorded with the Activity's message: %+v", m)
+		}
+	}
+	if got := mismatchText(""); !strings.HasPrefix(got, "verify mismatch") {
+		t.Fatal(got)
+	}
+	if got := duckdbVerifyMismatch(superindex.DuckDBContextReceipt{}, superindex.DuckDBContextReceipt{Status: "mismatch", Message: "stored 1 vs extracted 2"}); got != "verify mismatch: stored 1 vs extracted 2" {
+		t.Fatal(got)
+	}
+}
+
+// TestScheduleToStartTimeoutReadsAsNoWorkerPolling proves a missing Python worker is a visible, named failure.
+func TestScheduleToStartTimeoutReadsAsNoWorkerPolling(t *testing.T) {
+	err := temporal.NewTimeoutError(enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START, nil)
+	if got := failureMessage(err); !strings.Contains(got, "no worker polling superindex") {
+		t.Fatalf("failureMessage = %q", got)
 	}
 }
