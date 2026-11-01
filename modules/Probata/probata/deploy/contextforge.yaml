@@ -32,7 +32,7 @@
 
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.0-plugins-20261101
+    image: local/propria-contextforge:1.1.0-plugins-20261101-r2
     build:
       context: ./deploy/docker/contextforge
       dockerfile: Dockerfile
@@ -102,7 +102,8 @@ services:
       # Unset, this falls back to `changeme`, which v1.1.0 refuses at startup. Random; used only for new users.
       DEFAULT_USER_PASSWORD: ${CF_DEFAULT_USER_PASSWORD:?set CF_DEFAULT_USER_PASSWORD}
       # v1.1.0's default adds 100.64.0.0/10, which is every tailnet address, and most of this gateway's
-      # upstreams are on the tailnet. This is the v1.0.4 list, so behaviour does not change with the upgrade.
+      # upstreams are on the tailnet. This is the v1.0.4 list. The image also removes v1.1.0's hard-coded
+      # block on that range (deploy/docker/contextforge/patch_allow_tailnet.py).
       SSRF_BLOCKED_NETWORKS: '["169.254.169.254/32","169.254.169.123/32","fd00::1/128","169.254.0.0/16","fe80::/10"]'
       GUNICORN_WORKERS: "1"
     volumes:
