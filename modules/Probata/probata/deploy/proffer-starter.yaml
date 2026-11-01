@@ -88,22 +88,22 @@ services:
       SOURCE_OBJECT_DIR: /data/proffer/source-objects
       # Native viewer reads completed external bundles; extraction runs in the Go worker.
       HUMAN_CONTEXT_ROOT: /data/proffer/derive-scratch/human-context
-      PROFFER_UPLOAD_MAX_BYTES: ${PROFFER_UPLOAD_MAX_BYTES:?set}
-      N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:?set}
-      N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:?set}
+      # Optional upload cap in bytes; empty means no cap (owner 2026-10-31).
+      PROFFER_UPLOAD_MAX_BYTES: ${PROFFER_UPLOAD_MAX_BYTES:-}
+      # n8n is optional: unset, its Activities return a clear error when called.
+      N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:-}
+      N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:-}
       N8N_PROFFER_AUTH_VALUE_FILE: /run/secrets/n8n-proffer-auth
       PROFFER_PREVIEW_CURSOR_KEY_FILE: /run/secrets/proffer-preview-cursor-key
-      PROFFER_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
       # Byline: Codex · GPT-5 · 2026-10-07. Shared service admission for reads AND writes.
       # Empty = tailnet only. Set the measured internal Docker/VPS network inventory in Coolify:
       # comma-separated canonical private IPv4 CIDRs, /16 or narrower. No RFC1918 blankets.
-      # Mounted-token routes still require the Proffer token; upload/object and legacy Temporal
-      # HTTP keep their existing network-only contract. Actor/idempotency, case binding and DEV
-      # write fences remain in force where applicable. Forwarded headers grant no admission.
+      # There is no service token (owner 2026-10-31): admission is the socket peer alone. Upload/object and legacy Temporal
+      # HTTP keep their network-only contract. Actor/idempotency and case binding
+      # remain in force where applicable. Forwarded headers grant no admission.
       # Invalid configuration denies all shared-service requests; network changes require redeploy.
       PROFFER_INTERNAL_SERVICE_CIDRS: ${PROFFER_INTERNAL_SERVICE_CIDRS:-}
       # Byline: Codex, GPT-6, 2026-10-04. Dedicated proposal validation dispatch from the probata Docker network.
-      TOOLKIT_VALIDATION_TOKEN_FILE: /run/secrets/toolkit-validation-token
       TOOLKIT_VALIDATION_SERVICE_CIDRS: ${TOOLKIT_VALIDATION_SERVICE_CIDRS:-172.25.0.0/16}
       # Byline: Codex, GPT-6, 2026-10-05. Read-only original reader and idempotent outbox dispatch on this starter.
       TOOLKIT_LIBRARY_SYNC_BACKEND_URL: ${TOOLKIT_LIBRARY_SYNC_BACKEND_URL:-}
@@ -158,8 +158,6 @@ services:
       - /data/probata/tsnet/proffer-starter:/data/tsnet
       - /data/probata/secrets/proffer-starter/ts-authkey:/run/secrets/tsnet-authkey:ro
       - /data/probata/secrets/proffer/preview-cursor-key:/run/secrets/proffer-preview-cursor-key:ro
-      - /data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro
-      - /data/probata/secrets/family-court/validation-token:/run/secrets/toolkit-validation-token:ro
       - /data/probata/secrets/n8n/proffer-auth:/run/secrets/n8n-proffer-auth:ro
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro

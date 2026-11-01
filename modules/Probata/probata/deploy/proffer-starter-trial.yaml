@@ -21,12 +21,11 @@ services:
       TSNET_LISTENER_ENABLED: 'false'
       SOURCE_OBJECT_DIR: /data/proffer/source-objects
       AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
-      PROFFER_UPLOAD_MAX_BYTES: ${PROFFER_UPLOAD_MAX_BYTES:?set}
-      N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:?set}
-      N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:?set}
+      PROFFER_UPLOAD_MAX_BYTES: ${PROFFER_UPLOAD_MAX_BYTES:-}
+      N8N_PROFFER_BASE_URL: ${N8N_PROFFER_BASE_URL:-}
+      N8N_PROFFER_AUTH_HEADER: ${N8N_PROFFER_AUTH_HEADER:-}
       N8N_PROFFER_AUTH_VALUE_FILE: /run/secrets/n8n-proffer-auth
       PROFFER_PREVIEW_CURSOR_KEY_FILE: /run/secrets/proffer-preview-cursor-key
-      PROFFER_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
       PROFFER_INTERNAL_SERVICE_CIDRS: ${PROFFER_INTERNAL_SERVICE_CIDRS:-}
       PROFFER_BATCH_MAX_IN_FLIGHT: ${PROFFER_BATCH_MAX_IN_FLIGHT:-1}
       GOMAXPROCS: '1'
@@ -54,12 +53,6 @@ services:
     - type: bind
       source: /data/probata/secrets/proffer/preview-cursor-key
       target: /run/secrets/proffer-preview-cursor-key
-      read_only: true
-      bind:
-        create_host_path: false
-    - type: bind
-      source: /data/probata/secrets/proffer/service-token
-      target: /run/secrets/proffer-service-token
       read_only: true
       bind:
         create_host_path: false
