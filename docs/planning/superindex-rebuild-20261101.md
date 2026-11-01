@@ -52,13 +52,22 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 - `/data` on ovh-files has 117 GB free, and the host has 22 GB of memory, so neither set fits as a normal in-memory vector index.
 - These are likely overestimates, because repeated message backups should overlap, but the overlap hasn't been measured.
 
-**Pilot first:** run extract and embed on a bounded slice with an SMS XML, a zip and mixed documents, writing Parquet only. It measures real chunks per MB, overlap between backups, zip contents and rates. Its vectors are kept, and the content hash memo avoids redoing them.
+**Pilot first:** run the relevance and entity passes on a bounded slice with an SMS XML, a zip and mixed documents, writing Parquet only and embedding nothing. It measures how much the rules remove, overlap between backups, zip contents, entity counts and rates.
 
 **Thinning rules (owner, 2026-11-01; applied before any model decision):**
 
 1. Anything before February 2018 doesn't need indexing.
 2. Strictly work-related material doesn't need indexing.
-3. An alias or entities list, once available, narrows the subjects that need indexing.
+3. Only material about the entities the owner selects gets indexed.
+
+**Pass order (owner, 2026-11-01):**
+
+1. Relevance by date and work: rules 1 and 2 remove what doesn't qualify.
+2. Entity pass (NER) over what's left: writes names, numbers and addresses with the files and messages they appear in. No vectors and no search index.
+3. Owner review: the owner picks the relevant entities and merges aliases.
+4. Index only what mentions a selected entity.
+
+Keeping the results of pass 2 means an entity added later needs no second read of B2. The extractor is not chosen; Probata's entity extraction code is the first place to look.
 
 How these are read until the owner corrects them:
 
