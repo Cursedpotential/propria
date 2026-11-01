@@ -52,7 +52,7 @@ All three hit the 5-hour rate limit 2026-10-31 (~14:15 UTC) and were resumed by 
 1. Collect the three agents' reports; review diffs; cherry-pick in merge order.
 2. Run suites: Go `go build/vet/test ./...`; Intake via `/home/user/propria/.claude/worktrees/agent-a72f233267b27b681/modules/Consignatio/Intake/backend/.venv/bin/python -m pytest`; BFF via `/tmp/bffvenv` (may be gone after restart — recreate from workbench/api requirements); web `npm run lint && npm run build && npm run smoke`; Probata via agent-ab924 venv (`.claude/worktrees/agent-ab924da85476a8244/modules/Probata/probata/.venv`).
 3. Push; wait for PR #49 CI.
-4. Deploy the five apps via Coolify, `git_commit_sha` pinned to HEAD: workbench, superindex (+its worker), starter, proffer-worker, duckdb-elt. Coolify MCP needs re-auth in this session (shown as requiring authentication on 11-01).
+4. Deploy the five apps via Coolify, `git_commit_sha` pinned to HEAD: workbench, superindex (+its worker), starter, proffer-worker, duckdb-elt. Coolify MCP is signed in (owner, 2026-11-01).
 5. Live run: mark → process → read → purge test data; check `/messages/search` returns real results.
 6. Fold into one Probata backend (catalog → PostgreSQL; delete `POST /v1/ingest` + BFF promote/runs callers; drop Workbench reads of removed Weaviate data — schema view, health).
 7. Move-to-vault + live classification list.
@@ -93,7 +93,12 @@ All three hit the 5-hour rate limit 2026-10-31 (~14:15 UTC) and were resumed by 
 |---|---|---|---|
 | proffer-worker app | d24bb9eoo47qtw9eq1xc6u64 | redeploy at HEAD; env `INTAKE_CONTEXT_BACKEND_URL=http://100.91.190.107:8765`; drop `TOKEN_FILE` use | redeploy previous deployment from Coolify history |
 | temporal-workers-consolidated service | f6kiic6d1upammgioqqz2q3h | none (queue `proffer-v1`); possible removal = owner decision | – |
-| workbench, superindex (+worker), starter, duckdb-elt | look up in Coolify before deploy (not recorded here) | redeploy at HEAD | previous deployment |
+| workbench | xjbuo6drbwjfby75lalk8bk7 (ovh-app, running:healthy) | redeploy pinned to branch HEAD | previous deployment |
+| superindex | f12skzwshwp85b1k4lbgm0pp (running:unknown) | redeploy pinned to HEAD | previous deployment |
+| proffer-starter | r1084s1lsm80fsv4ol9ocij0 (running:healthy) | redeploy pinned to HEAD | previous deployment |
+| duckdb-elt | 6xjiaoeqy5czdag6dkltdixr (running:healthy) | redeploy pinned to HEAD | previous deployment |
+| propria-platform-api | rz41wqhpjfh1rj796ixvjhfs (ovh-app :8000, running:unknown) | redeploy pinned to HEAD (Agno retired, simplify) | previous deployment |
+All apps track `git_branch: main`; deploying this branch before merge means setting `git_commit_sha` per app (checked 2026-11-01).
 Secrets by path only: `/data/probata/secrets/casebible-b2.json` (scoped B2 key, `INTAKE_MANIFEST_WRITE_CREDENTIALS` → `/run/secrets/casebible-b2.json`), `/run/secrets/proffer-service-token` (being removed), `~/.secrets/probata-db.env` (PostgreSQL logins).
 
 ## Open questions for owner
