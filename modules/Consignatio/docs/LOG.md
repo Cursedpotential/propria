@@ -3668,4 +3668,4 @@ Checked for the retry: no tool-name collisions, `JWT_SECRET_KEY` and `AUTH_ENCRY
 
 **Rollback:** needs the 1.0.4 image and the database dump together: `/data/propria/audits/contextforge-upgrade-20261101/contextforge-1.0.4-before-1.1.0-retry.dump` on ovh-files (sha256 starts `b7cbbf03d580b712`, 70 data tables).
 
-**Also found:** `MsgEvents20260918` and `ProfferMsgEvents20261002` report 0 rows, so `/messages/search` returns nothing. They returned hits on 2026-10-26. Open item in [URGENT-TODO.md](URGENT-TODO.md).
+**Also found:** the Superindex's Weaviate classes report 0 rows, so its chunk, message, document and image search returns nothing. They were emptied in the 2026-10-30 historical cleanup (21 classes; `docs/handoffs/HANDOFF-2026-10-30-UNIFIED-INTAKE-RAGFLOW.md`; class folders dated 10-30 14:29 on ovh-files). B2 originals and the catalog were kept. No Weaviate backup found. Open item in [URGENT-TODO.md](URGENT-TODO.md).
