@@ -2,7 +2,9 @@ version: '3.8'
 
 services:
   superset:
-    image: apache/superset:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: superset
     environment:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
