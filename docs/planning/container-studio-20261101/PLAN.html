@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Propria — Container Studio intake to analysis — plan v1 (2026-11-01)</title>
+<style>
+  :root { --bg:#151e25; --card:#1c2730; --line:#2c3a45; --text:#dce6ee; --muted:#93a4b3; --blue:#5aa2ff; --ok:#4cc38a; --warn:#e0a84a; --bad:#e46a6a; }
+  body { background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; margin:0; padding:24px 32px; max-width:1200px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:28px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:14px; margin:16px 0 6px; color:var(--blue); }
+  p, li { margin:4px 0; } .muted { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; margin:8px 0; font-size:13px; }
+  th, td { border:1px solid var(--line); padding:6px 8px; vertical-align:top; text-align:left; }
+  th { background:var(--card); }
+  code { background:#0e151a; padding:1px 4px; border-radius:3px; font-size:12px; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:10px 0; }
+  ol.flow li { margin:6px 0; }
+</style>
+</head>
+<body>
+<h1>Container Studio intake → analysis — plan v1</h1>
+<p class="muted">2026-11-01 · branch <code>claude/charming-keller-5cs88s</code> · plan only: nothing below is built unless marked done. Owner approves each phase before code.</p>
+
+<h2>1. Owner direction (2026-11-01)</h2>
+<ul>
+  <li><b>Container Studio replaces the marks.</b> The current marks are half-baked and error-prone. The owner picks a root and triggers a top-level scan, or selects a container/package himself. Container Studio (with Dremio-style browsing, "best of both") proposes; the owner confirms or selects.</li>
+  <li><b>Keep the current Sources window layout and overall look</b>; swap in the new logic underneath.</li>
+  <li><b>Container Studio uses the hosted SurrealDB</b> (not embedded) in its own new namespace, for isolation. Plain <code>ws://</code> is fine: secure network only.</li>
+  <li><b>Flow:</b> scan or select → confirm → export to the intake catalog → move into its home in the Case Vault → process → after processing, <b>catalog views of containers and packages only, never a file-system view</b>.</li>
+  <li><b>B2 browsing starts at the bucket root</b>; most material is under <code>vault/</code>, and the Case Vault is the end location.</li>
+  <li><b>Case Vault layout:</b> <code>SourceCorpus/</code> becomes <code>containers/</code>. <code>DerivedKnowledge/</code> goes away (now saved to SurrealDB). <code>Triage</code>, <code>Recovered</code>, <code>EvidenceVault</code>, the vault, <code>Code</code>, <code>CaseManagement</code> (legal side) and <code>KnowledgeBase</code> (reference) stay. Lowercase <code>recovery/</code> folds into <code>Recovered/</code>, and the code that wrote it gets fixed.</li>
+  <li><b>All nine unit-workspace cards stay on screen</b>, empty until their functions populate them.</li>
+  <li>Earlier and still in force: the midpoint workspace (2026-10-24): select a unit → preview chunking → inspect entities, events and extraction results → correct associations, dates, context and metadata → save corrections that later processing uses. Context → analysis → evidence only when the owner flags it; AI chats are never evidence. Fresh start: legacy output never appears as live data.</li>
+</ul>
+
+<h2>2. Target flow</h2>
+<ol class="flow">
+  <li><b>Discover.</b> The owner picks a root (B2 bucket root, a folder, or the Case Bible catalog) and presses Scan, or selects one item. The Container Studio engine runs inside the existing Python backend (no new container). It reads B2 with ranged ZIP reads, or the catalog without touching bytes. Proposals (<code>cs_container</code>, <code>cs_package</code>, <code>cs_occurrence</code>, <code>cs_finding</code>, <code>cs_edge</code>) go to SurrealDB <code>ws://100.91.190.107:8473</code>, namespace <code>container_studio</code>, database <code>workspace</code>.</li>
+  <li><b>Review in the Sources window</b> (current layout, Dremio-style tree, grid and filters): containers, packages, the people roster and findings. Keep / Exclude / Review / Priority, with group-chat overrides; nothing is auto-kept.</li>
+  <li><b>Accept.</b> Kept containers and packages are exported once (idempotent by Container Studio ID) to the PostgreSQL intake catalog: the records about the work.</li>
+  <li><b>Move home.</b> Copy every member to <code>casevault/containers/&lt;container_id&gt;/compressed|uncompressed/</code> and write <code>.propria/</code> manifests. Verify each copy, record a transfer receipt in PostgreSQL, then delete the old copy. A failed verify keeps the original and shows the error.</li>
+  <li><b>Process</b> through the existing Go/Temporal PackageProcessWorkflow, pinned to the new home's B2 versions. Data goes to SurrealDB <code>intake</code>; receipts go to PostgreSQL (table live since today).</li>
+  <li><b>Catalog views only:</b> the processed container and package appear as catalog entries, with no file tree.</li>
+  <li><b>Unit workspace</b> (nine cards): midpoint preview, inspect and correct; corrections are saved and reused.</li>
+  <li><b>Analysis:</b> claims, timeline, entities, events and graph (pivot first slice: conversation → claim → investigation → workspace).</li>
+</ol>
+
+<h2>3. Systems check — hazards found (think:systems, focused)</h2>
+<table>
+<tr><th>#</th><th>Hazard</th><th>Plan answer</th></tr>
+<tr><td>H1</td><td><b>Double ownership of "what is a container".</b> Container Studio namespace, the old Intake marks (SurrealDB <code>context_unit_catalog</code>, <code>context_container_*</code>) and the PostgreSQL catalog would all claim it.</td><td>Container Studio holds proposals and working state; PostgreSQL is the only accepted record; the old marks are retired (routes, tables and screen code removed after the cutover, data left in place).</td></tr>
+<tr><td>H2</td><td><b>Move vs process order.</b> Processing after a move leaves every SurrealDB record pointing at dead B2 keys.</td><td>Fixed order: accept → move → process. Processing refuses a container whose catalog home isn't <code>containers/</code> yet, with a clear error.</td></tr>
+<tr><td>H3</td><td><b>Container ID tied to path.</b> If Container Studio's ID is derived from the old path, the move changes it.</td><td>Pin the ID at accept time and carry it through the move; old and new occurrences are both recorded and linked (<code>EXTRACTED_FROM</code> / transfer receipt). Must be checked in Container Studio's ID code before building.</td></tr>
+<tr><td>H4</td><td><b>Rescan loop.</b> Superindex's 15-minute cycle and later Container Studio scans would re-discover moved containers as new.</td><td>Scans recognize <code>.propria/</code> sidecars and accepted catalog rows as "already a container" and show them as such, not as new proposals.</td></tr>
+<tr><td>H5</td><td><b>Catalog lag after a move.</b> The Case Bible inventory refresh runs on a schedule, so views would show the old location for a while.</td><td>The move writes its new locations to the PostgreSQL catalog in the same step as the receipt; the inventory refresh then agrees instead of leading.</td></tr>
+<tr><td>H6</td><td><b>recovery/ → Recovered/ breaks references.</b> The PostgreSQL toolkit catalogs hold <code>b2://…/recovery/…</code> addresses.</td><td>Repoint the Go constants first (no new writes to <code>recovery/</code>), then copy, verify, rewrite catalog rows, then delete. Probe files are deleted, not moved.</td></tr>
+<tr><td>H7</td><td><b>DerivedKnowledge recreated.</b> 9 code paths (analysis walk and query output) still write there.</td><td>Repoint those writers to SurrealDB first, confirm the existing content is in SurrealDB, then quarantine the folder in <code>to_be_deleted/</code>.</td></tr>
+<tr><td>H8</td><td><b>Fresh-start leak.</b> The Case page reads the legacy imported message tables (e.g. "9,857 events") beside "Probata: nothing ingested yet".</td><td>Inventory every screen that reads legacy imported tables. Each one switches to newly processed data plus the catalog, or labels the figure "legacy reference". The owner picks per screen.</td></tr>
+<tr><td>H9</td><td><b>Three Sources screens.</b> <code>/sources</code> (Sept), <code>/intake</code> (Jul–Aug) and the unit workspace container screen are each reachable from different links.</td><td>One Sources screen: the container screen the owner likes, rebuilt on Container Studio. Every link points to it; <code>/intake</code> and the old <code>SourcesScreen</code> are deleted.</td></tr>
+<tr><td>H10</td><td><b>Container Studio's hosted mode is unproven.</b> Its tests use a fake client.</td><td>The first slice proves a real write and readback in namespace <code>container_studio</code> on 8473, with test records purged afterwards.</td></tr>
+<tr><td>H11</td><td><b>Owner-reported Container Studio bugs.</b></td><td>Owner: switching to the hosted database should resolve them. Phase 2 verifies on real B2 samples (phone triple, Facebook 9/5, Snapchat index) before any UI work.</td></tr>
+<tr><td>H12</td><td><b>Which PostgreSQL tables are "the intake catalog"?</b> The handoff says to use existing source-placement contracts and not invent new tables.</td><td>Phase 3 starts with a read-only inventory of platform and Case Bible tables; the owner picks the target before any write.</td></tr>
+</table>
+
+<h2>4. Phases (each proven live before the next)</h2>
+<table>
+<tr><th>Phase</th><th>Work</th><th>Proof (live, test data purged)</th></tr>
+<tr><td><b>P0 — fixes in flight</b></td><td>Catalog 500 fix (Superindex on the <code>coolify</code> network, <code>casebible-pg:5432</code>, password from a mounted file); B2 root at the bucket root; nine cards restored.</td><td>Catalog tree and search return 200 through the Workbench URL; the B2 tree shows <code>vault/</code>; the unit workspace shows nine cards.</td></tr>
+<tr><td><b>P1 — one Sources screen</b></td><td>Route every Sources link (sidebar, unit workspace, expanded card, "Start intake", "Process") to the container screen. Delete <code>/intake</code> and the old <code>SourcesScreen</code> once nothing links to them.</td><td>Click every Sources entry point and land on the same screen.</td></tr>
+<tr><td><b>P2 — Container Studio engine in place</b></td><td>Vendor the kit into the repo (Consignatio), wired into the existing Python backend as a library. Hosted mode on 8473, namespace <code>container_studio</code>, own login (secret file on the server), <code>CS_DB_INSECURE_REMOTE_OK=true</code>. A Scan route plus a select-one route.</td><td>Scan the real phone triple, a Facebook export and a Snapchat folder in B2; proposals are read back from SurrealDB and match Container Studio's own acceptance cases.</td></tr>
+<tr><td><b>P3 — review in the current layout</b></td><td>The Sources window shows containers, packages, the roster and findings from Container Studio. Keep / Exclude / Review / Priority with bulk and override. The old marks are retired.</td><td>Owner selects; the state survives a reload; no use of the old marks routes.</td></tr>
+<tr><td><b>P4 — accept → PostgreSQL catalog</b></td><td>One idempotent export of kept items to the table the owner chooses (H12).</td><td>Accept twice and get one row; the row reads back.</td></tr>
+<tr><td><b>P5 — move home</b></td><td>B2 server-side copy → verify (size + SHA-1/SHA-256) → receipt in PostgreSQL → delete old. Whole container only; a failed verify stops the move with a visible error. <code>.propria/</code> sidecars are written.</td><td>Move one real container; old and new locations are both recorded; the bytes match; the old copy is gone only after verify.</td></tr>
+<tr><td><b>P6 — process + catalog views</b></td><td>Existing PackageProcessWorkflow on the moved container; receipt row written; the container appears in catalog views only.</td><td>Receipt row present; the reader opens records; no file tree is shown for it.</td></tr>
+<tr><td><b>P7 — midpoint workspace</b></td><td>Wire the cards in order: Source Package, Metadata, Provenance, Viewer, Activity, then Chunks (preview), Timeline, Claims &amp; Knowledge, Graph. Corrections are saved, scoped to the source and versioned, and used on reprocess.</td><td>Correct a date and a party on one record; reprocess; the correction holds.</td></tr>
+<tr><td><b>P8 — analysis</b></td><td>Pivot first slice: claims capture, Brain validation, Synapse retrieval, Taro loop over the same records. Evidence only when the owner flags it.</td><td>Pivot gates C01–C04, I01–I04 and G01 on the fixture.</td></tr>
+<tr><td><b>Housekeeping</b> (any time after P0)</td><td><code>recovery/</code> → <code>Recovered/</code> (H6); <code>DerivedKnowledge/</code> retirement (H7); legacy readers off live screens (H8); LiteLLM proxy (owner decision: needs a container).</td><td>Per item, with receipts.</td></tr>
+</table>
+
+<h2>5. Build-kit phases vs today</h2>
+<table>
+<tr><th>Kit item</th><th>Status today</th><th>Covered by</th></tr>
+<tr><td>B0 preflight / inventory</td><td class="warn">Partly done (this session's checks)</td><td>P0, H12</td></tr>
+<tr><td>B1 unit/context contract</td><td class="warn">Partly: Container Studio unit-bundle schema exists, not adopted</td><td>P2–P4</td></tr>
+<tr><td>B2 B2/OpenList change detection</td><td class="bad">Not started</td><td>After P6 (CocoIndex)</td></tr>
+<tr><td>B3 DuckDB classification + Dremio views</td><td class="warn">DuckDB 2.0 live; Dremio as a UI donor only</td><td>P2–P3 (Dremio-style browsing)</td></tr>
+<tr><td>B4 accepted PostgreSQL manifest</td><td class="bad">Not started (marks were in SurrealDB)</td><td>P4</td></tr>
+<tr><td>B5 SurrealDB unit projection + SurrealFS</td><td class="warn">Deterministic IDs live; SurrealFS partial</td><td>P6–P7</td></tr>
+<tr><td>B6 five-source Temporal workflows</td><td class="warn">Package process deployed; not proven live</td><td>P6</td></tr>
+<tr><td>B7 Synapse / Brain / Taro</td><td class="bad">Not started</td><td>P8</td></tr>
+<tr><td>B8 DuckDB 2.0 standalone</td><td class="ok">Live 2.0.0</td><td>—</td></tr>
+<tr><td>B9 release gate</td><td class="bad">Not started</td><td>after P8</td></tr>
+<tr><td>F0–F1 card contract</td><td class="ok">Nine cards restored (deploying)</td><td>P0</td></tr>
+<tr><td>F2 package / metadata / provenance navigation</td><td class="warn">Container screen exists; three duplicates</td><td>P1, P3</td></tr>
+<tr><td>F3 SBV / RAGFlow / Timesketch viewers</td><td class="warn">SBV reader live; others partial</td><td>P7</td></tr>
+<tr><td>F4 Brain / Synapse / Taro + Dremio / Surreal inspectors</td><td class="bad">Not started</td><td>P7–P8</td></tr>
+<tr><td>F5 responsive / live acceptance</td><td class="bad">Not started</td><td>each phase's proof</td></tr>
+<tr><td>Five-fixture acceptance F01–F05, N01–N11</td><td class="bad">Not run</td><td>P6 onward</td></tr>
+</table>
+
+<h2>6. Open questions for the owner</h2>
+<table>
+<tr><th>Question</th><th>Default if no answer</th><th>Blocks</th></tr>
+<tr><td>Which PostgreSQL table set is "the intake catalog" for accepted containers and packages?</td><td>Inventory first, then the owner picks</td><td>P4</td></tr>
+<tr><td>Inside <code>containers/</code>: flat by container ID, or by type first?</td><td>Flat by ID; type is a catalog field</td><td>P5</td></tr>
+<tr><td><code>SourceCorpus/</code>: drain container by container, or bulk-rename?</td><td>Drain as you work</td><td>P5</td></tr>
+<tr><td>Legacy figures on the Case page and other screens: hide, or label "legacy reference"?</td><td>Hide on live screens; keep the tables</td><td>Housekeeping H8</td></tr>
+<tr><td>LiteLLM proxy: run one (a new container)?</td><td>Not until the owner says</td><td>AI features</td></tr>
+<tr><td>The Container Studio bugs the owner mentioned: anything beyond the database mode?</td><td>Assume the hosted database fixes them; verify in P2</td><td>P2</td></tr>
+</table>
+</body>
+</html>
