@@ -27,7 +27,6 @@ type ContextSelection struct {
 	OccurrenceID string `json:"occurrence_id"`
 	VersionID    string `json:"version_id"`
 	GenerationID string `json:"generation_id"`
-	Mode         string `json:"mode"`
 }
 
 // ContextBackend sends bounded authenticated parser output to the existing backend.
@@ -35,7 +34,7 @@ type ContextSelection struct {
 // Effects: HTTP only; use from parsing Activities, never workflow code.
 type ContextBackend struct {
 	URL, Subject string
-	HTTP                *http.Client
+	HTTP         *http.Client
 }
 
 // NewContextBackend validates explicit existing-service configuration without making requests.

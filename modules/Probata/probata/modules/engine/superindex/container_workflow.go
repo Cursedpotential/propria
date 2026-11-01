@@ -55,7 +55,6 @@ const (
 // container (members are paged in the catalog, so there is no member-count or body-size cap) and no bytes.
 type ContainerCommand struct {
 	Kind              string          `json:"kind"`
-	Mode              string          `json:"mode"`
 	Subject           string          `json:"subject"`
 	MatterID          string          `json:"matter_id"`
 	RequestKey        string          `json:"request_key"`
@@ -106,9 +105,6 @@ func (p *ContainerProgress) snapshot() ContainerProgress {
 }
 
 func (c ContainerCommand) validate() error {
-	if c.Mode != "LIVE" {
-		return errors.New("LIVE mode required")
-	}
 	for _, v := range []string{c.Subject, c.MatterID, c.RequestKey, c.ContainerID, c.Root, c.Path, c.Base} {
 		if strings.TrimSpace(v) == "" {
 			return errors.New("subject, matter, request key, container, root and path required")

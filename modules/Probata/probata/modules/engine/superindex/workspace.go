@@ -21,7 +21,6 @@ type WorkspaceRequest struct {
 	UnitID            string `json:"unit_id"`
 	Revision          string `json:"revision"`
 	ReceiptID         string `json:"receipt_id"`
-	Mode              string `json:"mode"`
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
 }
 
@@ -44,7 +43,7 @@ func PrepareUnitWorkspaceWorkflow(ctx workflow.Context, request WorkspaceRequest
 	revision, err := strconv.ParseInt(request.Revision, 10, 64)
 	if err != nil || revision < 1 || strconv.FormatInt(revision, 10) != request.Revision ||
 		!id.MatchString(request.UnitID) || !id.MatchString(request.ReceiptID) ||
-		request.Subject == "" || len(request.Subject) > 512 || request.Mode != "LIVE" {
+		request.Subject == "" || len(request.Subject) > 512 {
 		return result, temporal.NewNonRetryableApplicationError("invalid exact workspace selection", "WorkspaceSelection", nil)
 	}
 	queue := request.ActivityTaskQueue

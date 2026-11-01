@@ -16,7 +16,6 @@ type SynapseRequest struct {
 	OccurrenceID string `json:"occurrence_id"`
 	VersionID    string `json:"version_id"`
 	GenerationID string `json:"generation_id"`
-	Mode         string `json:"mode"`
 }
 
 // SynapseReceipt identifies an independently reopened hosted derivative payload.
@@ -35,7 +34,7 @@ type SynapseReceipt struct {
 // Python worker Activities on superindex; choose for durable projection, not inference/admission.
 func SynapseContextWorkflow(ctx workflow.Context, in SynapseRequest) (SynapseReceipt, error) {
 	var empty SynapseReceipt
-	if in.Mode != "LIVE" || in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
+	if in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
 		return empty, temporal.NewNonRetryableApplicationError("Exact LIVE source selection required", "SynapseSelection", nil)
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: TaskQueue,

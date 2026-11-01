@@ -20,7 +20,7 @@ func workflowOptions(name string) workflow.RegisterOptions {
 }
 
 func request() ProcessRequest {
-	return ProcessRequest{Mode: "LIVE", Subject: "owner", MatterID: "matter", RequestKey: "k", PackageID: "pkg"}
+	return ProcessRequest{Subject: "owner", MatterID: "matter", RequestKey: "k", PackageID: "pkg"}
 }
 
 func member(name string) Member {
@@ -273,9 +273,9 @@ func TestPackageProcessEveryMemberFailingIsFailed(t *testing.T) {
 // TestPackageProcessRefusesBadInputAndEmptyPackages checks the two workflow-level failures.
 func TestPackageProcessRefusesBadInputAndEmptyPackages(t *testing.T) {
 	bad := request()
-	bad.Mode = "DEV"
+	bad.PackageID = ""
 	if _, err, _ := run(t, mixedPipeline(), bad); err == nil {
-		t.Fatal("DEV accepted")
+		t.Fatal("a command without a package accepted")
 	}
 	empty := mixedPipeline()
 	empty.members = nil

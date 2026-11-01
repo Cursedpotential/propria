@@ -54,7 +54,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 	}
 	if err := in.Validate(); err != nil {
 		progress.State, progress.Error = StateFailed, err.Error()
-		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact LIVE package processing command required: "+err.Error(), "PackageProcessSelection", nil)
+		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact package processing command required: "+err.Error(), "PackageProcessSelection", nil)
 	}
 	queue := in.ActivityTaskQueue
 	if queue == "" {
@@ -244,7 +244,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		in.Member.OccurrenceID, in.Member.VersionID, in.Member.SourceKind = registered.OccurrenceID, registered.VersionID, kind
 		update.OccurrenceID, update.VersionID = registered.OccurrenceID, registered.VersionID
 	}
-	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Mode: "LIVE"}
+	selection := superindex.SynapseRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID}
 	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(5, 10*time.Second, 2*time.Minute)})
 	// publish makes the verified generation readable: it enriches the unit catalog entry for this exact member and

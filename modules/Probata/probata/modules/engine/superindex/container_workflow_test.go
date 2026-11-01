@@ -13,7 +13,7 @@ import (
 )
 
 func containerCommand() ContainerCommand {
-	return ContainerCommand{Kind: ContainerKindContainer, Mode: "LIVE", Subject: "owner", MatterID: "m", RequestKey: "k",
+	return ContainerCommand{Kind: ContainerKindContainer, Subject: "owner", MatterID: "m", RequestKey: "k",
 		ContainerID: "c1", Root: "b2-vault", Path: "Exports/FB.zip", Base: "Exports/FB", PathKind: "archive", Label: "FB"}
 }
 
@@ -222,7 +222,6 @@ func TestPackageRunsResolveManifestMark(t *testing.T) {
 // TestInvalidCommandsFailBeforeAnyActivity covers the guards.
 func TestInvalidCommandsFailBeforeAnyActivity(t *testing.T) {
 	bad := map[string]func(*ContainerCommand){
-		"dev mode":        func(c *ContainerCommand) { c.Mode = "DEV" },
 		"blank subject":   func(c *ContainerCommand) { c.Subject = " " },
 		"blank container": func(c *ContainerCommand) { c.ContainerID = "" },
 		"bad kind":        func(c *ContainerCommand) { c.Kind = "dataset" },

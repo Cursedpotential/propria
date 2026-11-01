@@ -28,7 +28,7 @@ const sbvBatchBytes = 4 * 1024 * 1024
 // Effects: original GET, private scratch staging and hosted context publication; never custody or models.
 type SBVContextActivities struct {
 	backendURL, scratchRoot string
-	opener                         humancontext.SourceOpener
+	opener                  humancontext.SourceOpener
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
@@ -73,10 +73,10 @@ type sbvSourceVersion struct {
 }
 
 func sbvSelection(in SynapseRequest) (sbvadapter.ContextSelection, error) {
-	if in.Mode != "LIVE" || in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
-		return sbvadapter.ContextSelection{}, errors.New("exact LIVE SBV source selection required")
+	if in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
+		return sbvadapter.ContextSelection{}, errors.New("exact SBV source selection required")
 	}
-	return sbvadapter.ContextSelection{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, GenerationID: in.GenerationID, Mode: in.Mode}, nil
+	return sbvadapter.ContextSelection{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, GenerationID: in.GenerationID}, nil
 }
 func sbvOriginal(source sbvSourceVersion, in SynapseRequest) (humancontext.Source, error) {
 	if source.MatterID != in.MatterID || source.UnitID != in.UnitID || source.OccurrenceID != in.OccurrenceID || source.VersionID != in.VersionID || source.SourceKind != "human_messaging" || source.SourceRef == "" || source.ProviderVersionID == "" {

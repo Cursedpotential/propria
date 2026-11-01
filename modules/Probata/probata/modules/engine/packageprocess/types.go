@@ -79,7 +79,6 @@ const (
 // Outputs: the workflow payload. Effects: none. It carries no member list and no format or parser choice: the
 // workflow resolves members itself and the orchestrator picks every parser.
 type ProcessRequest struct {
-	Mode              string `json:"mode"`
 	Subject           string `json:"subject"`
 	MatterID          string `json:"matter_id"`
 	RequestKey        string `json:"request_key"`
@@ -87,12 +86,9 @@ type ProcessRequest struct {
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
 }
 
-// Validate rejects anything but an explicit LIVE command with every identity present.
+// Validate rejects a command without every identity present.
 // Inputs: none. Outputs: an error naming the problem. Effects: none.
 func (r ProcessRequest) Validate() error {
-	if r.Mode != "LIVE" {
-		return errors.New("LIVE mode required")
-	}
 	if strings.TrimSpace(r.Subject) == "" || strings.TrimSpace(r.MatterID) == "" || strings.TrimSpace(r.RequestKey) == "" || strings.TrimSpace(r.PackageID) == "" {
 		return errors.New("subject, matter, request key and package required")
 	}

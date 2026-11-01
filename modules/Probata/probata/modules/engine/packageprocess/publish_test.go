@@ -29,7 +29,7 @@ func TestVerifiedGenerationsArePublishedToTheUnitCatalogOnBothRoutes(t *testing.
 		t.Fatalf("only verified members are enriched, once each: %+v", p.enriched)
 	}
 	for _, e := range p.enriched {
-		if e.GenerationID != want[e.OccurrenceID] || e.Mode != "LIVE" || e.UnitID != "pkg" || e.Subject != "owner" || e.MatterID != "matter" || e.VersionID != "ver-"+strings.TrimPrefix(e.OccurrenceID, "occ-") {
+		if e.GenerationID != want[e.OccurrenceID] || e.UnitID != "pkg" || e.Subject != "owner" || e.MatterID != "matter" || e.VersionID != "ver-"+strings.TrimPrefix(e.OccurrenceID, "occ-") {
 			t.Fatalf("enrichment request does not carry the verified generation and exact selection: %+v (want generation %q)", e, want[e.OccurrenceID])
 		}
 	}

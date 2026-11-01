@@ -10,7 +10,7 @@ import (
 )
 
 func TestSBVSourceBindingRequiresExactOriginalProviderAndUnit(t *testing.T) {
-	in := SynapseRequest{Subject: "actor", MatterID: "matter", UnitID: "unit", OccurrenceID: "occ", VersionID: "version", GenerationID: "gen", Mode: "LIVE"}
+	in := SynapseRequest{Subject: "actor", MatterID: "matter", UnitID: "unit", OccurrenceID: "occ", VersionID: "version", GenerationID: "gen"}
 	source := sbvSourceVersion{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, SourceKind: "human_messaging", SourceRef: "b2://bucket/original.xml", ProviderVersionID: "native-provider-version"}
 	size := int64(9000000000)
 	source.Metadata.ByteLength = &size
@@ -31,9 +31,9 @@ func TestSBVSourceBindingRequiresExactOriginalProviderAndUnit(t *testing.T) {
 	if _, err := sbvOriginal(source, in); err == nil {
 		t.Fatal("latest provider version accepted")
 	}
-	in.Mode = "DEV"
+	in.GenerationID = ""
 	if _, err := sbvSelection(in); err == nil {
-		t.Fatal("DEV selection accepted")
+		t.Fatal("selection without a generation accepted")
 	}
 }
 func TestSBVWirePreservesEveryNativeFieldAcrossOuterBatchJSON(t *testing.T) {

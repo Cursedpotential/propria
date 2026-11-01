@@ -23,7 +23,6 @@ type IntakeUnitCommand struct {
 	MatterID          string          `json:"matter_id"`
 	RequestKey        string          `json:"request_key"`
 	ExpectedRevision  uint64          `json:"expected_revision"`
-	Mode              string          `json:"mode"`
 	Declaration       json.RawMessage `json:"declaration"`
 	ActivityTaskQueue string          `json:"activity_task_queue"`
 }
@@ -36,7 +35,6 @@ type IntakeUnitSource struct {
 	OccurrenceID string `json:"occurrence_id"`
 	VersionID    string `json:"version_id"`
 	Subject      string `json:"subject,omitempty"`
-	Mode         string `json:"mode,omitempty"`
 }
 
 // IntakeUnitReceipt carries canonical membership and missing slots without implying parsing.
@@ -65,7 +63,7 @@ func AssignedIntakeUnitID(subject, matterID, requestKey string) string {
 // gate or filesystem action. New IDs depend on actor/matter/request key, never source bytes or names.
 func IntakeUnitWorkflow(ctx workflow.Context, command IntakeUnitCommand) (IntakeUnitReceipt, error) {
 	var result IntakeUnitReceipt
-	if command.Mode != "LIVE" || strings.TrimSpace(command.Subject) == "" || strings.TrimSpace(command.MatterID) == "" || strings.TrimSpace(command.RequestKey) == "" {
+	if strings.TrimSpace(command.Subject) == "" || strings.TrimSpace(command.MatterID) == "" || strings.TrimSpace(command.RequestKey) == "" {
 		return result, temporal.NewNonRetryableApplicationError("LIVE actor/matter/request key and valid CAS required", "IntakeUnitSelection", nil)
 	}
 	encoded, err := json.Marshal(command)
@@ -108,7 +106,7 @@ func IntakeUnitWorkflow(ctx workflow.Context, command IntakeUnitCommand) (Intake
 		if source.UnitID != unitID || source.MatterID != command.MatterID {
 			return result, fmt.Errorf("received source differs from canonical unit or matter")
 		}
-		source.Subject, source.Mode = command.Subject, "LIVE"
+		source.Subject = command.Subject
 		if err := workflow.ExecuteActivity(ctx, "context_register_unit_activity", source).Get(ctx, nil); err != nil {
 			return result, err
 		}
