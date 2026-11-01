@@ -11,12 +11,14 @@ services:
       SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
     volumes:
-      - ./deploy/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ./deploy/superset:/app/config_source:ro
       - superset-home:/app/superset_home
     ports:
       - "8088:8088"
     command: >
       bash -c "
+        mkdir -p /app/pythonpath &&
+        cp /app/config_source/superset_config.py /app/pythonpath/superset_config.py &&
         superset db upgrade &&
         superset fab create-admin \
           --username admin \
