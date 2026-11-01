@@ -26,19 +26,41 @@
 
 Milvus is possible but shares the host and store with agent memory, and case search is kept separate from development material.
 
-## Step 2: extend coverage by level, each one approved separately
+## Step 2: index all of B2 (owner, 2026-11-01: "all of b2 except source files and real junk")
 
-Distinct files, excluding the hash ledger:
+Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects, 2.55 TB. The R2 buckets are out.
 
-| Level | Covers | Distinct files |
+**Left out, as read so far:** source code, compiled and build files, dependency folders (`node_modules`, `.git`, `.venv` and similar), `cleanup-archive/`, `db_backups/` and `consignatio/_system/`. Quarantine folders stay in, because their labels aren't trusted. Reading "source files" as source code is an assumption for the owner to confirm; it does not mean `casevault/SourceCorpus`.
+
+**What's left:** 390,346 unique objects, 2.38 TB.
+
+| Type | Unique files | Size | Handling |
+|---|---|---|---|
+| Text documents | About 113,000 | 114 GB, of which XML message exports 86 GB | Extract, chunk, embed |
+| Archives | About 29,000 | 1.73 TB (zip 1.7 TB) | Contents unknown; list members first |
+| Images | About 205,000 | 221 GB | OCR and embed |
+| Video and audio | About 18,600 | 153 GB | Not built: needs transcription |
+| Other and databases | About 23,000 | 195 GB | Sort after the pilot |
+
+**Rough size for text documents alone (upper bound, from measured chunks per MB):**
+
+| Set | Chunks | Raw vectors | Embedding at the measured 61,000 chunks an hour |
+|---|---|---|---|
+| With XML exports | About 76 million | About 620 GB | About 52 days |
+| Without XML exports | About 24 million | About 200 GB | About 16 days |
+
+- `/data` on ovh-files has 117 GB free, and the host has 22 GB of memory, so neither set fits as a normal in-memory vector index.
+- These are likely overestimates, because repeated message backups should overlap, but the overlap hasn't been measured.
+
+**Pilot first:** run extract and embed on a bounded slice with an SMS XML, a zip and mixed documents, writing Parquet only. It measures real chunks per MB, overlap between backups, zip contents and rates. Its vectors are kept, and the content hash memo avoids redoing them.
+
+**Store options after the pilot:**
+
+| Option | What | Trade-off |
 |---|---|---|
-| 0 | File names, through the catalog trigram index | All |
-| 1 | Text documents: txt, md, html, docx, pdf, csv | About 55,000 |
-| 2 | Containers and exports: json, gz, zip | About 220,000, including 3.2 TB of zip copies |
-| 3 | Images: OCR and embedding | About 197,000 |
-| 4 | Audio and video | About 18,000 |
-
-Code and build files (class, pyc, py, js and similar) are left out by default. Size and cost for levels 1 to 4 need a measured pilot on one folder first; none are estimated here.
+| **A (default)** | Keyword search on everything, with vectors on a chosen part | Fits current hardware; the rest has no meaning-based search |
+| B | Vectors on everything, with more disk and memory | Complete, but adds hardware cost and weeks of embedding |
+| C | Compressed or smaller vectors | Far less storage, but lower recall, and smaller vectors mean re-embedding |
 
 ## Step 3: messages
 
