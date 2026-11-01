@@ -78,8 +78,11 @@ export function validateMarkPackage(items: readonly SelectedItem[], containers: 
   if (items.length === 0) return { ok: false, reason: "Select files or folders inside a marked container" };
   const holders = new Map<string, IntakeContainerSummary>();
   for (const item of items) {
-    const holder = containerFor(item, containers);
-    if (!holder) return { ok: false, reason: "Selection is outside any container: mark the container first" };
+    // The entry's own container mark names its container even before the container list has loaded, so Mark package is
+    // never disabled just because that list is still loading; the server decides everything else and its text is shown.
+    const mark = item.entry.marks.find((m) => m.kind === "container");
+    const holder = containerFor(item, containers) ?? (mark ? { container_id: mark.id, label: mark.name, root: item.root, path: item.entry.path, member_count: 0, package_count: 0, manifest_status: "pending" as const } : undefined);
+    if (!holder) return { ok: false, reason: containers.length === 0 ? "No container found for this selection yet: mark the container first, or wait for the list to load" : "Selection is outside any container: mark the container first" };
     holders.set(holder.container_id, holder);
   }
   if (holders.size > 1) return { ok: false, reason: `Selection spans ${holders.size} containers: a package never spans containers` };
