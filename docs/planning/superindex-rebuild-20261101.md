@@ -67,7 +67,7 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 3. Owner review: the owner picks the relevant entities and merges aliases.
 4. Index only what mentions a selected entity.
 
-Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk's size and contents are not set.
+Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk is one good Facebook export, one good Google Takeout and one large SMS XML (owner, 2026-11-01), which should set most of the rules.
 
 Keeping the results of pass 2 means an entity added later needs no second read of B2. The extractor is not chosen; Probata's entity extraction code is the first place to look.
 
