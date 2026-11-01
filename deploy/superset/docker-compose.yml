@@ -5,15 +5,16 @@ services:
     image: apache/superset:latest
     container_name: superset
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
-      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD}
-      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
-      SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:${SUPERSET_DB_PASSWORD}@postgresql:5432/superset
-      # Superset auto-admin creation via env vars
-      SUPERSET_ADMIN_USERNAME: admin
-      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL}
-      SUPERSET_ADMIN_FIRSTNAME: Superset
-      SUPERSET_ADMIN_LASTNAME: Admin
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-hUZE7JORdIRMVjw3SEtP8V5OSUTl6Zt3KMkhA3-EX18}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:-lEIVxB7WtTcyvFaWGy2df6bQTex_NeK_upjw3i5uIWo}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-Qi6HfrTxbT26dFy_7V7qHJ6BXM_LvEJ_oIpth1OQEHk}
+      SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://superset:${SUPERSET_DB_PASSWORD:-lEIVxB7WtTcyvFaWGy2df6bQTex_NeK_upjw3i5uIWo}@postgresql:5432/superset
+      # Superset auto-admin creation via env vars (with defaults)
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-matt.salem85@gmail.com}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-Qi6HfrTxbT26dFy_7V7qHJ6BXM_LvEJ_oIpth1OQEHk}
+      SUPERSET_ADMIN_FIRSTNAME: ${SUPERSET_ADMIN_FIRSTNAME:-Superset}
+      SUPERSET_ADMIN_LASTNAME: ${SUPERSET_ADMIN_LASTNAME:-Admin}
     volumes:
       - superset-home:/app/superset_home
     ports:
