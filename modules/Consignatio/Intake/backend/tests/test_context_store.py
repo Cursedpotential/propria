@@ -31,6 +31,7 @@ async def store():
 def batch(
     *,
     occurrence="acquisition-a",
+    unit="unit-a",
     matter="matter-a",
     version="source-v1",
     generation="parse-v1",
@@ -41,7 +42,7 @@ def batch(
     return ContextBatch(
         source=SourceVersion(
             matter_id=matter,
-            unit_id="unit-a",
+            unit_id=unit,
             occurrence_id=occurrence,
             version_id=version,
             source_ref="b2://fixture/account-export.json",
@@ -135,7 +136,7 @@ async def test_conflicting_batch_rolls_back_before_new_record(store):
 
 
 async def test_equal_source_bytes_do_not_collapse_occurrences(store):
-    first, second = batch(), batch(occurrence="acquisition-b")
+    first, second = batch(), batch(occurrence="acquisition-b", unit="unit-b")
     one = await store.ingest_batch(first)
     two = await store.ingest_batch(second)
     assert one["source_key"] != two["source_key"]
@@ -214,3 +215,51 @@ async def test_duplicate_batch_keys_and_naive_times_reject_before_write(store):
     with pytest.raises(ValueError):
         await page(store, data, limit=True)
     assert (await page(store, data))["items"] == []
+
+
+async def count_records(store) -> int:
+    """Count every stored context record row, whatever its generation."""
+    rows = await store._query("SELECT count() AS n FROM context_record GROUP ALL;")
+    return rows[0][0]["n"] if rows[0] else 0
+
+
+async def test_record_ids_are_deterministic_from_position_and_retries_are_no_ops(store):
+    """Same unit, version, generation and ordinal give the same ID: a retry adds nothing."""
+    from casebible_index.context.store import record_id
+
+    data = batch()
+    await store.ingest_batch(data)
+    first = await count_records(store)
+    assert first == len(data.records)
+    await store.ingest_batch(data)
+    assert await count_records(store) == first, "an identical rewrite is a no-op"
+    rows = await store._query("SELECT id, unit_id, version_id, generation_id FROM context_record;")
+    stored = {str(row["id"]) for row in rows[0]}
+    expected = {
+        str(
+            record_id(
+                data.source.unit_id,
+                data.source.version_id,
+                data.generation.generation_id,
+                record.ordinal,
+            )
+        )
+        for record in data.records
+    }
+    assert stored == expected
+    assert all(
+        (row["unit_id"], row["version_id"], row["generation_id"])
+        == (data.source.unit_id, data.source.version_id, data.generation.generation_id)
+        for row in rows[0]
+    )
+    changed = data.model_copy(
+        update={
+            "records": [
+                data.records[0].model_copy(update={"content": "different"}),
+                *data.records[1:],
+            ]
+        }
+    )
+    with pytest.raises(ContextConflict):
+        await store.ingest_batch(changed)
+    assert await count_records(store) == first
