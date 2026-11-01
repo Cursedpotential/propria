@@ -39,7 +39,7 @@ func (f *approvedQueryRecorder) Status(context.Context, string) (approvedgraphqu
 func approvedQueryTestHandler(t *testing.T) (*ApprovedGraphQueryHTTPHandler, *approvedQueryRecorder) {
 	t.Helper()
 	recorder := &approvedQueryRecorder{}
-	handler, err := NewApprovedGraphQueryHTTPHandler(recorder, serviceTokenPath(t))
+	handler, err := NewApprovedGraphQueryHTTPHandler(recorder)
 	require.NoError(t, err)
 	return handler, recorder
 }

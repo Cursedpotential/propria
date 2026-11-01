@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -97,21 +96,18 @@ func (s *caseIdentityStoreStub) Lookup(_ context.Context, values []string) ([]ca
 func newCaseIdentityHandler(t *testing.T) (*caseIdentityStoreStub, http.Handler) {
 	t.Helper()
 	store := &caseIdentityStoreStub{}
-	handler, err := NewCaseIdentityHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewCaseIdentityHTTPHandler(store)
 	require.NoError(t, err)
 	return store, handler.Routes()
 }
 
 const caseTestPerson = "01a0f751-e07b-76b6-afcb-63acfbba373e"
 
-func TestCaseIdentityReadRequiresTailnetTokenAndMode(t *testing.T) {
+func TestCaseIdentityReadRequiresTailnetPeerAndMode(t *testing.T) {
 	store, routes := newCaseIdentityHandler(t)
 	outside := newPreviewRequest(http.MethodGet, "/case-identity?mode=REAL", nil)
 	outside.RemoteAddr = "203.0.113.9:4444"
 	require.Equal(t, http.StatusUnauthorized, servePreviewRequest(routes, outside).Code)
-	wrongToken := newPreviewRequest(http.MethodGet, "/case-identity?mode=REAL", nil)
-	wrongToken.Header.Set("Authorization", "Bearer "+strings.Repeat("x", 32))
-	require.Equal(t, http.StatusUnauthorized, servePreviewRequest(routes, wrongToken).Code)
 	require.Zero(t, store.readCalls)
 
 	require.Equal(t, http.StatusOK, servePreviewRequest(routes, newPreviewRequest(http.MethodGet, "/case-identity", nil)).Code)

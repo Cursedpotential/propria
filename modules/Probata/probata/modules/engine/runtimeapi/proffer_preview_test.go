@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -173,16 +171,9 @@ func previewTestHandler(t *testing.T) (*PreviewHTTPHandler, *MemoryPreviewStore,
 			{Checkpoint: "parser_selection", Status: proffer.CheckpointCompleted, ReceiptRef: "receipt-selection"},
 		},
 	}}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), sourceContextValidatorStub{})
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), sourceContextValidatorStub{})
 	require.NoError(t, err)
 	return handler, store, workflow
-}
-
-func serviceTokenPath(t *testing.T) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "proffer-service-token")
-	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("s", 32)), 0600))
-	return path
 }
 
 func servePreview(handler http.Handler, method, target string, body []byte) *httptest.ResponseRecorder {
@@ -573,7 +564,7 @@ func TestRepairDecisionIsPersistedByProfferBeforeTemporalSignal(t *testing.T) {
 		RepairAssessmentRef: "44444444-4444-4444-4444-444444444444",
 	}}
 	writer := &repairWriterStub{order: &order}
-	handler, err := NewPreviewHTTPHandler(workflow, store, writer, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t))
+	handler, err := NewPreviewHTTPHandler(workflow, store, writer, store, bytes.Repeat([]byte("k"), 32))
 	require.NoError(t, err)
 	handle := startPreview(t, handler)
 	req := httptest.NewRequest(http.MethodPost, "/reference-import/previews/"+handle+"/repair-decision", strings.NewReader(`{"approved":true,"apply_repair":false,"tool_payload":{}}`))
@@ -604,7 +595,7 @@ func TestHandlerSelectionIsCorrelatedPersistedBeforeReferenceOnlySignal(t *testi
 		},
 	}}
 	writer := &handlerDecisionWriterStub{order: &order}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, writer, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t))
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, writer, bytes.Repeat([]byte("k"), 32))
 	require.NoError(t, err)
 	handle := startPreview(t, handler)
 	visible := servePreview(handler.Routes(), http.MethodGet, "/reference-import/previews/"+handle, nil)
@@ -642,7 +633,7 @@ func TestStartRetryReconcilesSameWorkflowAfterBindingFailure(t *testing.T) {
 	base := NewMemoryPreviewStore(&countingEntropy{next: 1})
 	store := &failOncePreviewStore{MemoryPreviewStore: base}
 	workflow := &previewWorkflowStub{}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t))
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32))
 	require.NoError(t, err)
 	body := []byte(`{"request_id":"request-1","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1"}`)
 	require.Equal(t, http.StatusServiceUnavailable, servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body).Code)
@@ -667,7 +658,7 @@ func TestStartPassesOnlyTheDurableSourceContextReferenceIntoTemporal(t *testing.
 func TestStartRejectsSourceContextThatDoesNotOwnTheExactIntakeScope(t *testing.T) {
 	store := NewMemoryPreviewStore(&countingEntropy{next: 1})
 	workflow := &previewWorkflowStub{}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), sourceContextValidatorStub{err: errors.New("scope mismatch")})
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), sourceContextValidatorStub{err: errors.New("scope mismatch")})
 	require.NoError(t, err)
 	body := []byte(`{"request_id":"request-with-context","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c","source_ref":"upload://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","declared_format":"sms_xml","parser_options_ref":"options-1","source_context_ref":"33333333-3333-3333-3333-333333333333"}`)
 	recorder := servePreview(handler.Routes(), http.MethodPost, "/reference-import/start", body)
@@ -683,84 +674,6 @@ func TestIntegratedRejectedPreviewCanApproveWithoutLegacyRepairRefs(t *testing.T
 	response := servePreview(handler.Routes(), http.MethodPost, "/reference-import/previews/"+handle+"/decision", []byte(`{"approved":true}`))
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.Empty(t, workflow.decision.RepairedSelectionRef)
-}
-
-func TestServiceTokenRotationIsReloadedPerRequest(t *testing.T) {
-	store := NewMemoryPreviewStore(&countingEntropy{next: 1})
-	path := serviceTokenPath(t)
-	handler, err := NewPreviewHTTPHandler(&previewWorkflowStub{}, store, store, store, bytes.Repeat([]byte("k"), 32), path)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("r", 32)), 0600))
-	oldToken := servePreview(handler.Routes(), http.MethodGet, "/reference-import/previews/unknown", nil)
-	require.Equal(t, http.StatusUnauthorized, oldToken.Code)
-	req := httptest.NewRequest(http.MethodGet, "/reference-import/previews/unknown", nil)
-	req.RemoteAddr = "100.64.1.9:3456"
-	req.Header.Set("Authorization", "Bearer "+strings.Repeat("r", 32))
-	recorder := httptest.NewRecorder()
-	handler.Routes().ServeHTTP(recorder, req)
-	require.Equal(t, http.StatusNotFound, recorder.Code)
-}
-
-func TestLoadServiceTokenMatchesBFFFileAndTokenPolicy(t *testing.T) {
-	fullAlphabet := strings.Repeat("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/", 2) + "=="
-	tests := []struct {
-		name    string
-		content []byte
-		want    string
-	}{
-		{name: "minimum", content: []byte(strings.Repeat("a", 32)), want: strings.Repeat("a", 32)},
-		{name: "maximum", content: []byte(strings.Repeat("Z", 4096)), want: strings.Repeat("Z", 4096)},
-		{name: "maximum with CRLF", content: []byte(strings.Repeat("x", 4096) + "\r\n"), want: strings.Repeat("x", 4096)},
-		{name: "full alphabet and trailing padding", content: []byte(fullAlphabet), want: fullAlphabet},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "token")
-			require.NoError(t, os.WriteFile(path, test.content, 0600))
-			got, err := loadServiceToken(path)
-			require.NoError(t, err)
-			require.Equal(t, test.want, string(got))
-		})
-	}
-}
-
-func TestLoadServiceTokenRejectsInvalidFilesAndBytes(t *testing.T) {
-	invalid := []struct {
-		name    string
-		content []byte
-	}{
-		{name: "raw too short", content: []byte(strings.Repeat("a", 31))},
-		{name: "trimmed too short", content: []byte(strings.Repeat("a", 31) + "\r\n")},
-		{name: "raw too long", content: []byte(strings.Repeat("a", 4099))},
-		{name: "token too long", content: []byte(strings.Repeat("a", 4097))},
-		{name: "invalid UTF8", content: append([]byte(strings.Repeat("a", 31)), 0xff)},
-		{name: "NUL", content: append([]byte(strings.Repeat("a", 31)), 0)},
-		{name: "space", content: []byte(strings.Repeat("a", 31) + " ")},
-		{name: "padding in middle", content: []byte(strings.Repeat("a", 31) + "=a")},
-		{name: "only padding", content: []byte(strings.Repeat("=", 32))},
-		{name: "newline in middle", content: []byte(strings.Repeat("a", 31) + "\n" + "a")},
-	}
-	for _, test := range invalid {
-		t.Run(test.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "token")
-			require.NoError(t, os.WriteFile(path, test.content, 0600))
-			_, err := loadServiceToken(path)
-			require.Error(t, err)
-		})
-	}
-
-	_, err := loadServiceToken("relative-token")
-	require.Error(t, err)
-	_, err = loadServiceToken(t.TempDir())
-	require.Error(t, err)
-
-	target := filepath.Join(t.TempDir(), "target")
-	require.NoError(t, os.WriteFile(target, []byte(strings.Repeat("a", 32)), 0600))
-	link := filepath.Join(filepath.Dir(target), "link")
-	if err := os.Symlink(target, link); err == nil {
-		_, err = loadServiceToken(link)
-		require.Error(t, err)
-	}
 }
 
 // Byline: Claude Code · Opus 5.5 · 2026-09-28 (D05-C06 run cancel)
@@ -796,7 +709,7 @@ func TestOperationFilterReturnsPartialPageWithinScanBudget(t *testing.T) {
 	// repeats handles after ~32 bindings, so this store uses crypto/rand.
 	store := NewMemoryPreviewStore(cryptorand.Reader)
 	workflow := &previewWorkflowStub{}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), sourceContextValidatorStub{})
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), sourceContextValidatorStub{})
 	require.NoError(t, err)
 	base := time.Date(2026, 9, 12, 12, 0, 0, 0, time.UTC)
 	workflow.operations = map[string]proffer.OperationState{}

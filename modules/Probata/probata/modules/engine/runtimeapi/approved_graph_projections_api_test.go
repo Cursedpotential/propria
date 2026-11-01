@@ -31,7 +31,7 @@ func (f *projectionListerRecorder) ListApprovedProjections(_ context.Context, sc
 // Effects: recorder call only; choose when discovery endpoint shape changes.
 func TestApprovedProjectionGETBindsCaseAndReturnsEmptyItems(t *testing.T) {
 	recorder := &projectionListerRecorder{}
-	handler, err := NewApprovedGraphProjectionsHTTPHandler(recorder, serviceTokenPath(t))
+	handler, err := NewApprovedGraphProjectionsHTTPHandler(recorder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestApprovedProjectionGETBindsCaseAndReturnsEmptyItems(t *testing.T) {
 // Outputs: 400/422/401/503. Effects: recorder calls only; choose when admission changes.
 func TestApprovedProjectionGETRejectsBadParamsActorAndBackendFailure(t *testing.T) {
 	recorder := &projectionListerRecorder{}
-	handler, err := NewApprovedGraphProjectionsHTTPHandler(recorder, serviceTokenPath(t))
+	handler, err := NewApprovedGraphProjectionsHTTPHandler(recorder)
 	if err != nil {
 		t.Fatal(err)
 	}

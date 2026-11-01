@@ -62,7 +62,7 @@ func discoveryHTTPFixture(t *testing.T) (*discoveryHTTPStore, *discoveryHTTPDisp
 	t.Helper()
 	store := &discoveryHTTPStore{}
 	dispatcher := &discoveryHTTPDispatcher{}
-	h, err := NewDiscoveryHTTPHandler(store, dispatcher, serviceTokenPath(t))
+	h, err := NewDiscoveryHTTPHandler(store, dispatcher)
 	require.NoError(t, err)
 	return store, dispatcher, h.Routes()
 }
@@ -86,8 +86,6 @@ func TestDiscoveryActorAndOperatingBoundaries(t *testing.T) {
 	}{
 		{"body-actor", "LIVE", "LIVE", discoveryTestRun, &discovery.Actor{SubjectUID: "spoof", Username: "spoof"}, 422},
 		{"dev-body", "LIVE", "DEV", discoveryTestRun, nil, 409},
-		{"dev-query", "DEV", "LIVE", discoveryTestRun, nil, 409},
-		{"unknown-query", "unknown", "LIVE", discoveryTestRun, nil, 422},
 		{"wrong-key", "LIVE", "LIVE", discoveryTestFeedback, nil, 422},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

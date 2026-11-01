@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -60,7 +59,7 @@ func contextReviewPath(suffix string) string {
 
 func TestContextReviewReadDefaultsToAsLivedAndNeverCarriesTheFlag(t *testing.T) {
 	store := &contextReviewStoreStub{leakFlag: true}
-	handler, err := NewContextReviewHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewContextReviewHTTPHandler(store)
 	require.NoError(t, err)
 
 	recorder := servePreviewRequest(handler.Routes(), newPreviewRequest(http.MethodGet, contextReviewPath("/context-review"), nil))
@@ -81,22 +80,19 @@ func TestContextReviewReadDefaultsToAsLivedAndNeverCarriesTheFlag(t *testing.T) 
 	require.Equal(t, http.StatusUnprocessableEntity, recorder.Code)
 }
 
-func TestContextReviewRoutesRequireTailnetAndServiceToken(t *testing.T) {
+func TestContextReviewRoutesRequireTailnetPeer(t *testing.T) {
 	store := &contextReviewStoreStub{}
-	handler, err := NewContextReviewHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewContextReviewHTTPHandler(store)
 	require.NoError(t, err)
 	outside := newPreviewRequest(http.MethodGet, contextReviewPath("/context-review"), nil)
 	outside.RemoteAddr = "203.0.113.9:4444"
 	require.Equal(t, http.StatusUnauthorized, servePreviewRequest(handler.Routes(), outside).Code)
-	wrongToken := newPreviewRequest(http.MethodGet, contextReviewPath("/context-review"), nil)
-	wrongToken.Header.Set("Authorization", "Bearer "+strings.Repeat("x", 32))
-	require.Equal(t, http.StatusUnauthorized, servePreviewRequest(handler.Routes(), wrongToken).Code)
 	require.Zero(t, store.readCalls)
 }
 
 func TestContextReviewWriteIsActorBoundValidatedAndDigested(t *testing.T) {
 	store := &contextReviewStoreStub{}
-	handler, err := NewContextReviewHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewContextReviewHTTPHandler(store)
 	require.NoError(t, err)
 	body := []byte(`{"supersedes_ref":"","addressed_to":[{"label":"Recipient A","entity_id":null}],
 		"about":[{"label":"The child","entity_id":null}],"about_child":"yes","relevant":true,"change_reason":"read the thread"}`)
@@ -131,7 +127,7 @@ func TestContextReviewWriteIsActorBoundValidatedAndDigested(t *testing.T) {
 
 func TestForeshadowingWriteAndErrorMapping(t *testing.T) {
 	store := &contextReviewStoreStub{}
-	handler, err := NewContextReviewHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewContextReviewHTTPHandler(store)
 	require.NoError(t, err)
 	req := newPreviewRequest(http.MethodPost, contextReviewPath("/foreshadowing"), []byte(`{"foreshadowing":true,"note":"known later","change_reason":"hindsight"}`))
 	req.Header.Set("Idempotency-Key", "flag-1")
@@ -179,7 +175,7 @@ func (s *sourceMetadataStoreStub) PersistCorrection(_ context.Context, spec sour
 
 func TestSourceMetadataReadAndCorrection(t *testing.T) {
 	store := &sourceMetadataStoreStub{}
-	handler, err := NewSourceMetadataHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewSourceMetadataHTTPHandler(store)
 	require.NoError(t, err)
 	base := "/reference-import/previews/" + overlayTestHandle + "/metadata"
 

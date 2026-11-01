@@ -34,7 +34,7 @@ type rawPreviewEntry struct {
 }
 
 // SourceReadPreviewHandler serves ephemeral raw SMS pages through a single-purpose Temporal workflow.
-// Inputs: configured Temporal client/queue and existing service token. Outputs: bounded authenticated routes.
+// Inputs: configured Temporal client/queue. Outputs: bounded routes behind the private-peer check.
 // Effects: memory-only page/cursor cache; choose for source inspection before the persisted normalized Proffer preview.
 // Each entry reserves 512 KiB including state and struct overhead; the 8 MiB aggregate cap bounds ready and pending entries.
 type SourceReadPreviewHandler struct {
@@ -46,17 +46,14 @@ type SourceReadPreviewHandler struct {
 	cursors map[string]string
 }
 
-// NewSourceReadPreviewHandler constructs the bounded preview cache using existing tailnet/service-token authorization.
-// Inputs: Temporal client, task queue and mounted service-token path. Outputs: raw-preview handler.
-// Effects: validates the token file, allocates empty maps; choose independently of normalized preview persistence.
-func NewSourceReadPreviewHandler(c client.Client, queue, tokenFile string) (*SourceReadPreviewHandler, error) {
+// NewSourceReadPreviewHandler constructs the bounded preview cache behind the private-peer check.
+// Inputs: Temporal client and task queue. Outputs: raw-preview handler.
+// Effects: allocates empty maps; choose independently of normalized preview persistence.
+func NewSourceReadPreviewHandler(c client.Client, queue string) (*SourceReadPreviewHandler, error) {
 	if c == nil || strings.TrimSpace(queue) == "" {
 		return nil, sourcepreview.ErrInvalid
 	}
-	if _, err := loadServiceToken(tokenFile); err != nil {
-		return nil, err
-	}
-	guard := &PreviewHTTPHandler{serviceTokenPath: tokenFile}
+	guard := &PreviewHTTPHandler{}
 	return &SourceReadPreviewHandler{client: c, queue: queue, auth: guard.auth, entries: map[string]*rawPreviewEntry{}, cursors: map[string]string{}}, nil
 }
 

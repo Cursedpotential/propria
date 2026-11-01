@@ -29,7 +29,6 @@ type RangeOpener interface {
 // non-retryable error naming the missing configuration instead of silently skipping.
 type Activities struct {
 	BackendURL string
-	Token      string
 	Opener     RangeOpener
 }
 
@@ -80,7 +79,7 @@ type registeredSource struct {
 // detection afterwards (SourceKindFor) and registered by the next step.
 func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (Detection, error) {
 	var empty Detection
-	if a == nil || a.Opener == nil || strings.TrimSpace(a.BackendURL) == "" || strings.TrimSpace(a.Token) == "" {
+	if a == nil || a.Opener == nil || strings.TrimSpace(a.BackendURL) == "" {
 		return empty, temporal.NewNonRetryableApplicationError("member detection is not configured: set INTAKE_CONTEXT_BACKEND_URL and INTAKE_CONTEXT_BACKEND_TOKEN_FILE on the Go worker", "PackageProcessUnconfigured", nil)
 	}
 	if in.OccurrenceID == "" && in.VersionID == "" && in.SourceRef != "" && in.ProviderVersionID != "" {
@@ -89,7 +88,7 @@ func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (
 	if in.Subject == "" || in.MatterID == "" || in.PackageID == "" || in.OccurrenceID == "" || in.VersionID == "" {
 		return empty, temporal.NewNonRetryableApplicationError("exact member selection required", "PackageProcessSelection", nil)
 	}
-	backend, err := sbvadapter.NewContextBackend(a.BackendURL, a.Token, in.Subject)
+	backend, err := sbvadapter.NewContextBackend(a.BackendURL, in.Subject)
 	if err != nil {
 		return empty, temporal.NewNonRetryableApplicationError("member detection backend configuration is incomplete", "PackageProcessUnconfigured", nil)
 	}

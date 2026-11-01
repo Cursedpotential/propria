@@ -4,8 +4,6 @@ package runtimeapi
 import (
 	"context"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,13 +31,8 @@ func (f *toolkitSyncFixture) ReadOriginal(context.Context, string, string) (libr
 // Effects: isolated fixture calls only; choose before deploying private sync/original routes.
 func TestToolkitLibrarySyncPrivateBoundary(t *testing.T) {
 	t.Setenv("TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS", "")
-	token := "synthetic-dedicated-sync-credential-32bytes"
-	file := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(file, []byte(token), 0600); err != nil {
-		t.Fatal(err)
-	}
 	f := &toolkitSyncFixture{}
-	h, err := NewToolkitLibrarySyncHandler(f, f, file)
+	h, err := NewToolkitLibrarySyncHandler(f, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,19 +42,17 @@ func TestToolkitLibrarySyncPrivateBoundary(t *testing.T) {
 		name, method, route, peer, token, body string
 		status                                 int
 	}{
-		{"dispatch", "POST", "/toolkit/library/sync", "100.72.169.40:1234", token, `{"operation_id":"` + op + `"}`, 202},
-		{"body injection", "POST", "/toolkit/library/sync", "100.72.169.40:1234", token, `{"operation_id":"` + op + `","key":"elsewhere"}`, 400},
-		{"missing credential", "POST", "/toolkit/library/sync", "100.72.169.40:1234", "", `invalid`, 401},
-		{"untrusted peer", "POST", "/toolkit/library/sync", "172.18.0.2:1234", token, `invalid`, 401},
-		{"original", "GET", original, "100.72.169.40:1234", token, "", 200},
-		{"original unauthorized", "GET", original, "100.72.169.40:1234", "", "", 401},
-		{"ambiguous pin", "GET", original + "&version_id=other", "100.72.169.40:1234", token, "", 400},
+		{"dispatch", "POST", "/toolkit/library/sync", "100.72.169.40:1234", "", `{"operation_id":"` + op + `"}`, 202},
+		{"body injection", "POST", "/toolkit/library/sync", "100.72.169.40:1234", "", `{"operation_id":"` + op + `","key":"elsewhere"}`, 400},
+		{"no bearer needed", "POST", "/toolkit/library/sync", "100.72.169.40:1234", "", `{"operation_id":"` + op + `"}`, 202},
+		{"untrusted peer", "POST", "/toolkit/library/sync", "172.18.0.2:1234", "", `invalid`, 401},
+		{"original", "GET", original, "100.72.169.40:1234", "", "", 200},
+		{"ambiguous pin", "GET", original + "&version_id=other", "100.72.169.40:1234", "", "", 400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, tc.route, strings.NewReader(tc.body))
 			r.RemoteAddr = tc.peer
-			r.Header.Set("Authorization", "Bearer "+tc.token)
-			r.Header.Set("Tailscale-User-Login", "owner@example.invalid")
+						r.Header.Set("Tailscale-User-Login", "owner@example.invalid")
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			if w.Code != tc.status {
@@ -72,7 +63,7 @@ func TestToolkitLibrarySyncPrivateBoundary(t *testing.T) {
 			}
 		})
 	}
-	if f.starts != 1 || f.reads != 1 {
+	if f.starts != 2 || f.reads != 1 {
 		t.Fatalf("unexpected service calls starts=%d reads=%d", f.starts, f.reads)
 	}
 }

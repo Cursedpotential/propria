@@ -27,7 +27,7 @@ func (l unavailableApprovedProjectionLister) ListApprovedProjections(context.Con
 // Inputs: mounted token path and existing ANALYSIS_SURREAL_* plus graph policy/service settings.
 // Outputs: guarded listing handler. Effects: mounted credential reads only; no graph request until GET.
 // Pick beside the query handler so missing analytical configuration returns 503 on this route.
-func approvedGraphProjectionsHandler(serviceTokenFile string, databases ...platformpostgres.DB) (http.Handler, error) {
+func approvedGraphProjectionsHandler(databases ...platformpostgres.DB) (http.Handler, error) {
 	var lister runtimeapi.ApprovedProjectionLister
 	cfg, err := surrealsink.AnalysisConfigFromEnv()
 	if err == nil {
@@ -51,7 +51,7 @@ func approvedGraphProjectionsHandler(serviceTokenFile string, databases ...platf
 	if err != nil {
 		lister = unavailableApprovedProjectionLister{reason: fmt.Errorf("approved graph projections: %w", err)}
 	}
-	handler, err := runtimeapi.NewApprovedGraphProjectionsHTTPHandler(lister, serviceTokenFile)
+	handler, err := runtimeapi.NewApprovedGraphProjectionsHTTPHandler(lister)
 	if err != nil {
 		return nil, err
 	}

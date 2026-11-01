@@ -27,22 +27,22 @@ const sbvBatchBytes = 4 * 1024 * 1024
 // Inputs: authenticated selection and configured source opener. Outputs: bounded extraction receipts.
 // Effects: original GET, private scratch staging and hosted context publication; never custody or models.
 type SBVContextActivities struct {
-	backendURL, token, scratchRoot string
+	backendURL, scratchRoot string
 	opener                         humancontext.SourceOpener
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
-// Inputs: backend URL, service token, preprovisioned DeriveScratchDir and HumanObjectSource opener.
+// Inputs: backend URL, preprovisioned DeriveScratchDir and HumanObjectSource opener.
 // Output: Activity implementation. Effects: none; register Extract on the existing Go worker.
-func NewSBVContextActivities(backendURL, token, scratchRoot string, opener humancontext.SourceOpener) (*SBVContextActivities, error) {
+func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext.SourceOpener) (*SBVContextActivities, error) {
 	if opener == nil || strings.TrimSpace(scratchRoot) == "" {
 		return nil, errors.New("SBV source opener and scratch root required")
 	}
 	// Subject belongs to each request; validate static transport settings with a non-persisted sentinel.
-	if _, err := sbvadapter.NewContextBackend(backendURL, token, "configuration-check"); err != nil {
+	if _, err := sbvadapter.NewContextBackend(backendURL, "configuration-check"); err != nil {
 		return nil, err
 	}
-	return &SBVContextActivities{backendURL: backendURL, token: token, scratchRoot: scratchRoot, opener: opener}, nil
+	return &SBVContextActivities{backendURL: backendURL, scratchRoot: scratchRoot, opener: opener}, nil
 }
 
 // SBVContextReceipt records extraction only; independent verification is a separate Activity.
@@ -138,7 +138,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err != nil {
 		return empty, err
 	}
-	backend, err := sbvadapter.NewContextBackend(a.backendURL, a.token, in.Subject)
+	backend, err := sbvadapter.NewContextBackend(a.backendURL, in.Subject)
 	if err != nil {
 		return empty, err
 	}

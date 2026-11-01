@@ -37,8 +37,6 @@ func TestCaseScopeServiceAuthorizationIsPeerBound(t *testing.T) {
 	}{
 		{"worker", "172.25.0.27:4444", "GET", "/case-identity/scope?mode=LIVE", "valid", 200},
 		{"tailnet", "100.91.190.107:4444", "GET", "/case-identity/scope?mode=LIVE", "valid", 200},
-		{"missing-token", "172.25.0.27:4444", "GET", "/case-identity/scope?mode=LIVE", "missing", 401},
-		{"wrong-token", "172.25.0.27:4444", "GET", "/case-identity/scope?mode=LIVE", "wrong", 401},
 		{"other-private", "172.26.0.27:4444", "GET", "/case-identity/scope?mode=LIVE", "valid", 401},
 		{"public-forwarded-spoof", "203.0.113.9:4444", "GET", "/case-identity/scope?mode=LIVE", "valid", 401},
 		{"case-page-internal", "172.25.0.27:4444", "GET", "/case-identity?mode=LIVE", "valid", 200},
@@ -46,7 +44,7 @@ func TestCaseScopeServiceAuthorizationIsPeerBound(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &scopeServiceStore{}
-			h, err := NewCaseIdentityHTTPHandler(s, serviceTokenPath(t))
+			h, err := NewCaseIdentityHTTPHandler(s)
 			require.NoError(t, err)
 			r := newPreviewRequest(tc.method, tc.path, nil)
 			r.RemoteAddr = tc.peer
@@ -79,7 +77,7 @@ func TestCaseScopeServiceAuthorizationIsPeerBound(t *testing.T) {
 func TestCaseScopeNetworkConfigurationFailsClosed(t *testing.T) {
 	for _, value := range []string{"0.0.0.0/0", "172.0.0.0/8", "203.0.113.0/24", "bad"} {
 		t.Setenv(profferInternalServiceCIDRsEnv, value)
-		_, err := NewCaseIdentityHTTPHandler(&scopeServiceStore{}, serviceTokenPath(t))
+		_, err := NewCaseIdentityHTTPHandler(&scopeServiceStore{})
 		require.Error(t, err)
 	}
 }

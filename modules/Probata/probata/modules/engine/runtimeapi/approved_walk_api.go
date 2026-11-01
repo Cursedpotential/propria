@@ -23,21 +23,17 @@ type ApprovedWalkWorkflows interface {
 // ApprovedWalkHTTPHandler serves actor-bound, revision-pinned query starts and status.
 type ApprovedWalkHTTPHandler struct {
 	workflows        ApprovedWalkWorkflows
-	serviceTokenPath string
 	freshness        ApprovedProjectionFreshness
 }
 
 // NewApprovedWalkHTTPHandler checks the shared workflow seam and service credential.
 // Inputs: existing Temporal workflow starter and mounted token path. Output: guarded handler.
 // Effects: reads the token for validation; choose this for approved graph reads, not a new query store.
-func NewApprovedWalkHTTPHandler(workflows ApprovedWalkWorkflows, serviceTokenPath string, freshness ...ApprovedProjectionFreshness) (*ApprovedWalkHTTPHandler, error) {
+func NewApprovedWalkHTTPHandler(workflows ApprovedWalkWorkflows, freshness ...ApprovedProjectionFreshness) (*ApprovedWalkHTTPHandler, error) {
 	if workflows == nil {
 		return nil, errors.New("approved walk handler requires a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	handler := &ApprovedWalkHTTPHandler{workflows: workflows, serviceTokenPath: serviceTokenPath}
+	handler := &ApprovedWalkHTTPHandler{workflows: workflows}
 	if len(freshness) > 0 {
 		handler.freshness = freshness[0]
 	}
@@ -49,8 +45,8 @@ func NewApprovedWalkHTTPHandler(workflows ApprovedWalkWorkflows, serviceTokenPat
 // Effects: route registration; choose beside the existing Proffer starter routes.
 func (h *ApprovedWalkHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/analysis/walks", tailnetServiceAuth(h.serviceTokenPath, "approved walk tailnet authorization required", h.start))
-	mux.HandleFunc("GET /reference-import/analysis/walk-workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "approved walk tailnet authorization required", h.status))
+	mux.HandleFunc("POST /reference-import/analysis/walks", tailnetServiceAuth("approved walk tailnet authorization required", h.start))
+	mux.HandleFunc("GET /reference-import/analysis/walk-workflows/{workflow_id}", tailnetServiceAuth("approved walk tailnet authorization required", h.status))
 	return mux
 }
 

@@ -19,22 +19,18 @@ type LegalContextReader interface {
 }
 type LegalContextHTTPHandler struct {
 	store            LegalContextReader
-	serviceTokenPath string
 }
 
-func NewLegalContextHTTPHandler(store LegalContextReader, tokenPath string) (*LegalContextHTTPHandler, error) {
+func NewLegalContextHTTPHandler(store LegalContextReader) (*LegalContextHTTPHandler, error) {
 	if store == nil {
 		return nil, errors.New("legal context requires a reader")
 	}
-	if _, err := loadServiceToken(tokenPath); err != nil {
-		return nil, err
-	}
-	return &LegalContextHTTPHandler{store, tokenPath}, nil
+	return &LegalContextHTTPHandler{store}, nil
 }
 
 func (h *LegalContextHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc(LegalContextRoutePattern, overlayAuth(h.serviceTokenPath, "legal context", h.read))
+	mux.HandleFunc(LegalContextRoutePattern, overlayAuth("legal context", h.read))
 	return mux
 }
 

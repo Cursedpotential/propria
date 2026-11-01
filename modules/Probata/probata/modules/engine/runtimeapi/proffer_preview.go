@@ -3,7 +3,6 @@
 package runtimeapi
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -15,15 +14,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"go.temporal.io/api/serviceerror"
@@ -558,7 +554,6 @@ type PreviewHTTPHandler struct {
 	repairs          RepairDecisionWriter
 	handlerDecisions HandlerSelectionDecisionWriter
 	cursorKey        []byte
-	serviceTokenPath string
 	sourceContext    sourcecontext.Validator
 	// batch is nil until UseBatchWorkflow is called; the batch routes then
 	// answer 503 instead of 404. Byline: Claude Code · Opus 5 · 2026-09-21
@@ -603,15 +598,12 @@ type OperationListResponse struct {
 	NextCursor *string            `json:"next_cursor,omitempty"`
 }
 
-func NewPreviewHTTPHandler(workflow PreviewWorkflow, store PreviewStore, repairs RepairDecisionWriter, handlerDecisions HandlerSelectionDecisionWriter, cursorKey []byte, serviceTokenPath string, validators ...sourcecontext.Validator) (*PreviewHTTPHandler, error) {
+func NewPreviewHTTPHandler(workflow PreviewWorkflow, store PreviewStore, repairs RepairDecisionWriter, handlerDecisions HandlerSelectionDecisionWriter, cursorKey []byte, validators ...sourcecontext.Validator) (*PreviewHTTPHandler, error) {
 	if workflow == nil || store == nil || repairs == nil || handlerDecisions == nil {
 		return nil, errors.New("proffer preview handler requires workflow, preview store, repair decision writer, and handler decision writer")
 	}
 	if len(cursorKey) < 32 {
 		return nil, errors.New("proffer preview cursor key must be at least 32 bytes")
-	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
 	}
 	if len(validators) > 1 {
 		return nil, errors.New("proffer preview handler accepts at most one source context validator")
@@ -620,13 +612,13 @@ func NewPreviewHTTPHandler(workflow PreviewWorkflow, store PreviewStore, repairs
 	if len(validators) == 1 {
 		validator = validators[0]
 	}
-	return &PreviewHTTPHandler{workflow: workflow, store: store, repairs: repairs, handlerDecisions: handlerDecisions, cursorKey: append([]byte(nil), cursorKey...), serviceTokenPath: serviceTokenPath, sourceContext: validator}, nil
+	return &PreviewHTTPHandler{workflow: workflow, store: store, repairs: repairs, handlerDecisions: handlerDecisions, cursorKey: append([]byte(nil), cursorKey...), sourceContext: validator}, nil
 }
 
 func (h *PreviewHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	// Explicit repair retains service authentication and validates new authority in its Temporal Activity.
-	mux.HandleFunc("POST /reference-import/previews/{preview_handle}/admission-repair", profferServiceAuth(h.serviceTokenPath, "proffer preview service authorization required", h.repairAdmission))
+	mux.HandleFunc("POST /reference-import/previews/{preview_handle}/admission-repair", profferServiceAuth("proffer preview service authorization required", h.repairAdmission))
 	mux.HandleFunc("GET /reference-import/admission-repairs/{workflow_id}", h.auth(h.admissionRepairStatus))
 	mux.HandleFunc("POST /reference-import/start", h.auth(h.start))
 	mux.HandleFunc("POST /reference-import/start-batch", h.auth(h.startBatch))
@@ -656,7 +648,7 @@ func (h *PreviewHTTPHandler) Routes() http.Handler {
 // Inputs: protected route. Outputs: admitted handler or precise refusal. Effects: bounded reads only before next.
 // Choose for legacy operation routes; native AI processing has its existing context workflow.
 func (h *PreviewHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
-	return profferServiceAuth(h.serviceTokenPath, "proffer preview service authorization required", func(w http.ResponseWriter, r *http.Request) {
+	return profferServiceAuth("proffer preview service authorization required", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.PathValue("preview_handle") != "" {
 			binding, err := h.store.Binding(r.Context(), r.PathValue("preview_handle"))
 			if err != nil {
@@ -695,42 +687,7 @@ func (h *PreviewHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
 	})
 }
 
-var serviceTokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/\-]+={0,}$`)
 var previewHandlePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{32,128}$`)
-
-func loadServiceToken(path string) ([]byte, error) {
-	if path == "" || path != strings.TrimSpace(path) || !filepath.IsAbs(path) {
-		return nil, errors.New("proffer preview service token path must be absolute")
-	}
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, fmt.Errorf("read proffer preview service token: %w", err)
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() < 32 || info.Size() > 4098 {
-		return nil, errors.New("proffer preview service token must be a safe regular file of 32-4098 bytes")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	openedInfo, err := file.Stat()
-	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
-		return nil, errors.New("proffer preview service token changed or is not a regular file")
-	}
-	raw, err := io.ReadAll(io.LimitReader(file, 4099))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) < 32 || len(raw) > 4098 {
-		return nil, errors.New("proffer preview service token raw length is invalid")
-	}
-	raw = bytes.TrimRight(raw, "\r\n")
-	if len(raw) < 32 || len(raw) > 4096 || !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 || !serviceTokenPattern.Match(raw) {
-		return nil, errors.New("proffer preview service token is invalid")
-	}
-	return raw, nil
-}
 
 type previewStartRequest struct {
 	PlacementProof                                                                                  *placement.AdmissionRequest `json:"placement_proof"`

@@ -45,7 +45,7 @@ func TestApprovedWalkRoutesPreserveGraphQueries(t *testing.T) {
 	if _, err := mountApprovedWalkRoutes(existing, nil); err == nil {
 		t.Fatal("nil walk handler accepted")
 	}
-	if _, err := approvedWalkHandler(nil, "proffer-v1", "unused"); err == nil {
+	if _, err := approvedWalkHandler(nil, "proffer-v1"); err == nil {
 		t.Fatal("missing shared Temporal client accepted")
 	}
 }

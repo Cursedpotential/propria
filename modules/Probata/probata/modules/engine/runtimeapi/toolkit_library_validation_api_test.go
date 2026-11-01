@@ -4,8 +4,6 @@ package runtimeapi
 import (
 	"context"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -29,12 +27,8 @@ func (f *toolkitValidatorFixture) StartLibraryValidation(_ context.Context, prop
 // Effects: test fixture calls only; no production requests. Choose before deploying the starter route.
 func TestToolkitLibraryValidationBoundary(t *testing.T) {
 	t.Setenv("TOOLKIT_VALIDATION_SERVICE_CIDRS", "")
-	credential := filepath.Join(t.TempDir(), "fixture-token")
-	if err := os.WriteFile(credential, []byte("synthetic-test-credential-32bytes-or-more"), 0600); err != nil {
-		t.Fatal(err)
-	}
 	starter := &toolkitValidatorFixture{}
-	handler, err := NewToolkitLibraryValidationHandler(starter, credential)
+	handler, err := NewToolkitLibraryValidationHandler(starter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +39,7 @@ func TestToolkitLibraryValidationBoundary(t *testing.T) {
 	}{
 		{"valid", "100.72.169.40:1234", "synthetic-test-credential-32bytes-or-more", `{"proposal_id":"` + proposal + `"}`, 202},
 		{"untrusted peer", "172.18.0.2:1234", "synthetic-test-credential-32bytes-or-more", `{"proposal_id":"` + proposal + `"}`, 401},
-		{"wrong token", "100.72.169.40:1234", "wrong", `{"proposal_id":"` + proposal + `"}`, 401},
+		{"a bearer is ignored", "100.72.169.40:1234", "wrong", `{"proposal_id":"` + proposal + `"}`, 202},
 		{"body injection", "100.72.169.40:1234", "synthetic-test-credential-32bytes-or-more", `{"proposal_id":"` + proposal + `","status":"VERIFIED_PRIMARY"}`, 400},
 		{"invalid id", "100.72.169.40:1234", "synthetic-test-credential-32bytes-or-more", `{"proposal_id":"source:primary"}`, 422},
 	} {
@@ -60,7 +54,7 @@ func TestToolkitLibraryValidationBoundary(t *testing.T) {
 			}
 		})
 	}
-	if starter.calls != 1 || starter.proposal != proposal {
+	if starter.calls != 2 || starter.proposal != proposal {
 		t.Fatalf("unexpected dispatch count %d", starter.calls)
 	}
 }

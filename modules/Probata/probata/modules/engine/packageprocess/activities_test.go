@@ -41,7 +41,7 @@ func (m *memoryOpener) OpenRange(_ context.Context, s humancontext.Source, start
 func backend(t *testing.T, source map[string]any) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/context/source" || r.Header.Get("Authorization") != "Bearer token" || r.Header.Get("X-Propria-Subject") != "owner" {
+		if r.URL.Path != "/context/source" || r.Header.Get("Authorization") != "" || r.Header.Get("X-Propria-Subject") != "owner" {
 			http.Error(w, "unexpected", http.StatusForbidden)
 			return
 		}
@@ -71,7 +71,7 @@ func TestDetectMemberFormatReadsAPinnedRangeNotTheWholeMember(t *testing.T) {
 	size := int64(len(data))
 	server := backend(t, registered(&size, "human_messaging"))
 	opener := &memoryOpener{data: data, version: "b2-v1"}
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: opener}
+	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), detectRequest())
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestDetectMemberFormatReadsAPinnedRangeNotTheWholeMember(t *testing.T) {
 func TestDetectMemberFormatOpensAndCutsWhenTheLengthIsNotRegistered(t *testing.T) {
 	server := backend(t, registered(nil, "document"))
 	opener := &memoryOpener{data: []byte("plain notes\nsecond line\n"), version: "b2-v1"}
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: opener}
+	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), detectRequest())
 	if err != nil || got.DetectedFormat != "text" || got.Route != RouteDuckDB || got.Template != "plain_text_document" {
 		t.Fatalf("detection: %+v %v", got, err)
@@ -103,7 +103,7 @@ func TestDetectMemberFormatAppliesTheRegisteredSourceKind(t *testing.T) {
 	sms := []byte("<?xml version='1.0' encoding='UTF-8'?>\n<smses count=\"1\"><sms address=\"+1\" date=\"1\" type=\"1\" body=\"x\"/></smses>")
 	size := int64(len(sms))
 	server := backend(t, registered(&size, "document"))
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: &memoryOpener{data: sms, version: "b2-v1"}}
+	a := &Activities{BackendURL: server.URL, Opener: &memoryOpener{data: sms, version: "b2-v1"}}
 	got, err := a.DetectMemberFormat(t.Context(), detectRequest())
 	if err != nil || got.Route != RouteNeedsParser || got.Reason == "" {
 		t.Fatalf("detection: %+v %v", got, err)
@@ -128,7 +128,7 @@ func TestDetectMemberFormatReadsAnUnregisteredMemberThroughItsPins(t *testing.T)
 	}))
 	t.Cleanup(server.Close)
 	opener := &memoryOpener{data: data, version: "b2-v1"}
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: opener}
+	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), pinnedRequest(int64(len(data))))
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestDetectMemberFormatReadsAnUnregisteredMemberThroughItsPins(t *testing.T)
 func TestDetectMemberFormatOpensAnUnregisteredMemberOfUnknownLength(t *testing.T) {
 	server := backend(t, registered(nil, "document"))
 	opener := &memoryOpener{data: []byte("plain notes\nsecond line\n"), version: "b2-v1"}
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: opener}
+	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), pinnedRequest(0))
 	if err != nil || got.DetectedFormat != "text" || got.Route != RouteDuckDB || opener.opens != 1 {
 		t.Fatalf("detection: %+v %v opens=%d", got, err, opener.opens)
@@ -161,7 +161,7 @@ func TestDetectMemberFormatOpensAnUnregisteredMemberOfUnknownLength(t *testing.T
 // TestDetectMemberFormatRefusesAnUnregisteredMemberWithoutIdentityOrWithAChangedOriginal fails closed.
 func TestDetectMemberFormatRefusesAnUnregisteredMemberWithoutIdentityOrWithAChangedOriginal(t *testing.T) {
 	server := backend(t, registered(nil, "document"))
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v1"}}
+	a := &Activities{BackendURL: server.URL, Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v1"}}
 	for _, mutate := range []func(*DetectRequest){
 		func(r *DetectRequest) { r.Subject = "" },
 		func(r *DetectRequest) { r.MatterID = "" },
@@ -174,7 +174,7 @@ func TestDetectMemberFormatRefusesAnUnregisteredMemberWithoutIdentityOrWithAChan
 			t.Fatalf("an incomplete selection was accepted: %+v", request)
 		}
 	}
-	changed := &Activities{BackendURL: server.URL, Token: "token", Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v2"}}
+	changed := &Activities{BackendURL: server.URL, Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v2"}}
 	if _, err := changed.DetectMemberFormat(t.Context(), pinnedRequest(10)); err == nil {
 		t.Fatal("a changed original was followed")
 	}
@@ -194,13 +194,13 @@ func TestDetectMemberFormatFailsClosed(t *testing.T) {
 	if _, err := nilActivities.DetectMemberFormat(t.Context(), detectRequest()); err == nil {
 		t.Fatal("a nil Activities detected a member")
 	}
-	a := &Activities{BackendURL: server.URL, Token: "token", Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v1"}}
+	a := &Activities{BackendURL: server.URL, Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v1"}}
 	other := detectRequest()
 	other.PackageID = "another-package"
 	if _, err := a.DetectMemberFormat(t.Context(), other); err == nil {
 		t.Fatal("a member of a different package was detected")
 	}
-	changed := &Activities{BackendURL: server.URL, Token: "token", Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v2"}}
+	changed := &Activities{BackendURL: server.URL, Opener: &memoryOpener{data: []byte("0123456789"), version: "b2-v2"}}
 	if _, err := changed.DetectMemberFormat(t.Context(), detectRequest()); err == nil {
 		t.Fatal("a changed original was followed")
 	}

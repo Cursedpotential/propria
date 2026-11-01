@@ -29,7 +29,7 @@ func (s *nativePackageStoreStub) PersistPackageReview(_ context.Context, spec po
 // Effects: in-memory HTTP only; legacy source/chunk read routes remain independent.
 func TestNativeReviewRouteUsesExistingActorAndWriter(t *testing.T) {
 	store := &nativePackageStoreStub{}
-	handler, err := NewSourceMetadataHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewSourceMetadataHTTPHandler(store)
 	require.NoError(t, err)
 	path := "/reference-import/context/packages/11111111-1111-4111-8111-111111111111/review"
 	body := []byte(`{"operation":"edit","item_id":"native:3","revision":"","fields":{"label":"Corrected"},"source_refs":[{"source_ref":"b2://case/unit.xml","source_version_ref":"11111111-1111-4111-8111-111111111111","locator":{"ordinal":3}}],"reason":"Owner correction"}`)

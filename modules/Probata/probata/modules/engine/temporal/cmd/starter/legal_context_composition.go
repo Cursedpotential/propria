@@ -7,12 +7,12 @@ import (
 	"net/http"
 )
 
-func legalContextHandler(pool platformpostgres.DB, serviceTokenFile string) (http.Handler, error) {
+func legalContextHandler(pool platformpostgres.DB) (http.Handler, error) {
 	store, err := platformpostgres.NewLegalContextStore(pool)
 	if err != nil {
 		return nil, err
 	}
-	handler, err := runtimeapi.NewLegalContextHTTPHandler(store, serviceTokenFile)
+	handler, err := runtimeapi.NewLegalContextHTTPHandler(store)
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func legalContextHandler(pool platformpostgres.DB, serviceTokenFile string) (htt
 	if err != nil {
 		return nil, err
 	}
-	receiver, err := runtimeapi.NewInvestigationHTTPHandler(investigations, serviceTokenFile)
+	receiver, err := runtimeapi.NewInvestigationHTTPHandler(investigations)
 	if err != nil {
 		return nil, err
 	}

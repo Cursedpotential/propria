@@ -13,24 +13,11 @@ import (
 
 const (
 	previewCursorKeyFileEnv        = "PROFFER_PREVIEW_CURSOR_KEY_FILE"
-	previewServiceTokenFileEnv     = "PROFFER_SERVICE_TOKEN_FILE"
 	defaultPreviewCursorKeyFile    = "/run/secrets/proffer-preview-cursor-key"
-	defaultPreviewServiceTokenFile = "/run/secrets/proffer-service-token"
 )
 
 func previewCursorKey() ([]byte, error) {
 	return readRuntimeSecret(previewCursorKeyFileEnv, defaultPreviewCursorKeyFile)
-}
-
-func previewServiceTokenFile() (string, error) {
-	path := strings.TrimSpace(os.Getenv(previewServiceTokenFileEnv))
-	if path == "" {
-		path = defaultPreviewServiceTokenFile
-	}
-	if _, err := readRuntimeSecret(previewServiceTokenFileEnv, defaultPreviewServiceTokenFile); err != nil {
-		return "", err
-	}
-	return path, nil
 }
 
 func readRuntimeSecret(envName, defaultPath string) ([]byte, error) {

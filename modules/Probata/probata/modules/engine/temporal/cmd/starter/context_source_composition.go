@@ -26,12 +26,12 @@ func mountContextSourceRoutes(existing, contextRoutes http.Handler) (http.Handle
 // contextSourceHandler binds context-first Proffer starts to the shared client and token.
 // Inputs: existing Temporal client, task queue and service token path. Outputs: guarded routes.
 // Effects: validates seams; starts Go workflow only on a request, never a Python workflow.
-func contextSourceHandler(temporalClient client.Client, taskQueue, serviceTokenFile string) (http.Handler, error) {
+func contextSourceHandler(temporalClient client.Client, taskQueue string) (http.Handler, error) {
 	starter, err := platformtemporal.NewContextStarter(temporalClient, taskQueue)
 	if err != nil {
 		return nil, err
 	}
-	handler, err := runtimeapi.NewContextSourceHTTPHandler(starter, serviceTokenFile)
+	handler, err := runtimeapi.NewContextSourceHTTPHandler(starter)
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
@@ -36,7 +35,6 @@ func Workflow(ctx workflow.Context, pageID string) (Receipt, error) {
 type Activity struct {
 	Provider    *Provider
 	CallbackURL string
-	TokenFile   string
 	Client      *http.Client
 }
 
@@ -104,16 +102,7 @@ func (a *Activity) Read(ctx context.Context, pageID string) (Receipt, error) {
 }
 
 func (a *Activity) exchange(ctx context.Context, method, endpoint string, value, result any) error {
-	file, err := os.Open(a.TokenFile)
-	if err != nil {
-		return ErrUnavailable
-	}
-	token, err := io.ReadAll(io.LimitReader(file, 4097))
-	file.Close()
-	if err != nil || len(token) > 4096 || len(bytes.TrimSpace(token)) < 32 {
-		return ErrUnavailable
-	}
-	token = bytes.TrimSpace(token)
+	var err error
 	var body []byte
 	if value != nil {
 		body, err = json.Marshal(value)
@@ -125,7 +114,6 @@ func (a *Activity) exchange(ctx context.Context, method, endpoint string, value,
 	if err != nil {
 		return ErrUnavailable
 	}
-	req.Header.Set("Authorization", "Bearer "+string(token))
 	req.Header.Set("Content-Type", "application/json")
 	out, err := a.Client.Do(req)
 	if err != nil {

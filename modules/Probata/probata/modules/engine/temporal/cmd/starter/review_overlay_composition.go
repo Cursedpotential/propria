@@ -13,12 +13,12 @@ import (
 // handlers over the platform pool. Neither needs the overlay tables at
 // startup: until the overlay SQL is applied, their routes answer 503 with a
 // "not installed" reason and every other starter route keeps working.
-func reviewOverlayHandlers(pool platformpostgres.DB, serviceTokenFile string) (metadata, contextReview http.Handler, err error) {
+func reviewOverlayHandlers(pool platformpostgres.DB) (metadata, contextReview http.Handler, err error) {
 	metadataStore, err := platformpostgres.NewSourceMetadataStore(pool)
 	if err != nil {
 		return nil, nil, err
 	}
-	metadataHandler, err := runtimeapi.NewSourceMetadataHTTPHandler(metadataStore, serviceTokenFile)
+	metadataHandler, err := runtimeapi.NewSourceMetadataHTTPHandler(metadataStore)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -26,7 +26,7 @@ func reviewOverlayHandlers(pool platformpostgres.DB, serviceTokenFile string) (m
 	if err != nil {
 		return nil, nil, err
 	}
-	reviewHandler, err := runtimeapi.NewContextReviewHTTPHandler(reviewStore, serviceTokenFile)
+	reviewHandler, err := runtimeapi.NewContextReviewHTTPHandler(reviewStore)
 	if err != nil {
 		return nil, nil, err
 	}

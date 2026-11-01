@@ -27,20 +27,16 @@ type ContextSourceWorkflows interface {
 // Effects: starts/polls Go Proffer workflows; choose for new context-first intake.
 type ContextSourceHTTPHandler struct {
 	workflows        ContextSourceWorkflows
-	serviceTokenPath string
 }
 
 // NewContextSourceHTTPHandler validates the workflow seam and existing token file.
 // Inputs: shared starter and token path. Outputs: guarded handler or error.
 // Effects: reads token for validation; choose at starter composition, not as a new service.
-func NewContextSourceHTTPHandler(workflows ContextSourceWorkflows, serviceTokenPath string) (*ContextSourceHTTPHandler, error) {
+func NewContextSourceHTTPHandler(workflows ContextSourceWorkflows) (*ContextSourceHTTPHandler, error) {
 	if workflows == nil {
 		return nil, errors.New("context source handler requires a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &ContextSourceHTTPHandler{workflows, serviceTokenPath}, nil
+	return &ContextSourceHTTPHandler{workflows}, nil
 }
 
 // Routes mounts context-first starts and actor-bound status on the existing tailnet guard.
@@ -48,10 +44,10 @@ func NewContextSourceHTTPHandler(workflows ContextSourceWorkflows, serviceTokenP
 // Effects: route registration; choose beside the established Proffer endpoints.
 func (h *ContextSourceHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/context/sources", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.start))
-	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.status))
-	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}/document", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.document))
-	mux.HandleFunc("POST /reference-import/context/workflows/{workflow_id}/document/resume", tailnetServiceAuth(h.serviceTokenPath, "context source tailnet authorization required", h.resumeDocument))
+	mux.HandleFunc("POST /reference-import/context/sources", tailnetServiceAuth("context source tailnet authorization required", h.start))
+	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}", tailnetServiceAuth("context source tailnet authorization required", h.status))
+	mux.HandleFunc("GET /reference-import/context/workflows/{workflow_id}/document", tailnetServiceAuth("context source tailnet authorization required", h.document))
+	mux.HandleFunc("POST /reference-import/context/workflows/{workflow_id}/document/resume", tailnetServiceAuth("context source tailnet authorization required", h.resumeDocument))
 	return mux
 }
 

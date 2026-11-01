@@ -56,16 +56,13 @@ func (s toolkitValidationStarter) StartLibraryValidation(ctx context.Context, pr
 }
 
 // mountToolkitLibraryValidationRoutes adds retained-proposal dispatch without changing existing routes.
-// Inputs: existing mux, Temporal client, queue and mounted token. Outputs: composed handler.
+// Inputs: existing mux, Temporal client and queue. Outputs: composed handler.
 // Effects: none until a request arrives. Choose during starter composition; case contents remain in the shared database.
-func mountToolkitLibraryValidationRoutes(existing http.Handler, c client.Client, queue, tokenFile string) (http.Handler, error) {
+func mountToolkitLibraryValidationRoutes(existing http.Handler, c client.Client, queue string) (http.Handler, error) {
 	if existing == nil || c == nil || strings.TrimSpace(queue) == "" {
 		return nil, errors.New("toolkit validation routes require existing handler, client and queue")
 	}
-	if configured := strings.TrimSpace(os.Getenv("TOOLKIT_VALIDATION_TOKEN_FILE")); configured != "" {
-		tokenFile = configured
-	}
-	handler, err := runtimeapi.NewToolkitLibraryValidationHandler(toolkitValidationStarter{temporal: c, taskQueue: queue}, tokenFile)
+	handler, err := runtimeapi.NewToolkitLibraryValidationHandler(toolkitValidationStarter{temporal: c, taskQueue: queue})
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +72,7 @@ func mountToolkitLibraryValidationRoutes(existing http.Handler, c client.Client,
 		if err != nil {
 			return nil, err
 		}
-		syncHandler, err := runtimeapi.NewToolkitLibrarySyncHandler(toolkitValidationStarter{temporal: c, taskQueue: queue}, reader, os.Getenv(librarysync.EnvTokenFile))
+		syncHandler, err := runtimeapi.NewToolkitLibrarySyncHandler(toolkitValidationStarter{temporal: c, taskQueue: queue}, reader)
 		if err != nil {
 			return nil, err
 		}

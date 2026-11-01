@@ -21,7 +21,7 @@ func TestSBVAttemptOwnershipKeyCannotTraverseOrAlias(t *testing.T) {
 }
 func TestSBVBackendRejectsUntrustedTransportConfiguration(t *testing.T) {
 	for _, endpoint := range []string{"file:///tmp", "https://user:secret@example.com", "https://example.com/?token=secret", ""} {
-		if _, err := NewContextBackend(endpoint, "token", "actor"); err == nil {
+		if _, err := NewContextBackend(endpoint, "actor"); err == nil {
 			t.Fatalf("untrusted endpoint accepted: %s", endpoint)
 		}
 	}

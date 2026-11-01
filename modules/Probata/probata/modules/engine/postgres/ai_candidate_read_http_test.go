@@ -107,7 +107,7 @@ func TestNativeCandidateHTTPReadReturnsExternalQuoteAndSavedDecisionDigest(t *te
 	token := strings.Repeat("s", 32)
 	tokenPath := filepath.Join(root, "synthetic-service-token")
 	require.NoError(t, os.WriteFile(tokenPath, []byte(token), 0600))
-	handler, err := runtimeapi.NewEntityExtractionHTTPHandler(nativeReadHTTPStore{EntityExtractionStore: store, pin: candidate.AISourcePin}, nativeReadHTTPWorkflows{}, tokenPath)
+	handler, err := runtimeapi.NewEntityExtractionHTTPHandler(nativeReadHTTPStore{EntityExtractionStore: store, pin: candidate.AISourcePin}, nativeReadHTTPWorkflows{})
 	require.NoError(t, err)
 	query := url.Values{"matter_mode": {"LIVE"}, "source_version_id": {candidate.SourceVersionID}, "source_sha256": {candidate.SourceSHA256}, "source_ref": {candidate.SourceRef}, "prepared_ref": {candidate.PreparedRef}, "version_id": {*candidate.VersionID}}
 	invoke := func() *httptest.ResponseRecorder {

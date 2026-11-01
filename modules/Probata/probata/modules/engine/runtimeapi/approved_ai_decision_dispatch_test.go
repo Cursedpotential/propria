@@ -108,7 +108,7 @@ func (s *aiDispatchDecisionStore) DecideAICandidate(_ context.Context, _ service
 func TestAIDecisionHTTPReceiptSurvivesDispatchFailure(t *testing.T) {
 	s := &aiDispatchDecisionStore{decisionErr: errors.New("store write failed")}
 	d := &aiProjectionDispatchRecorder{err: errors.New("Temporal unavailable")}
-	h, err := NewEntityExtractionHTTPHandler(s, d, serviceTokenPath(t))
+	h, err := NewEntityExtractionHTTPHandler(s, d)
 	require.NoError(t, err)
 	body := aiDecisionRequest{
 		runRequest:  runRequest{PreviewHandle: extractionHandle, MatterMode: "LIVE"},

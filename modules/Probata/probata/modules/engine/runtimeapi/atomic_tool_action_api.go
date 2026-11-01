@@ -21,26 +21,22 @@ type AtomicToolWorkflows interface {
 // It uses the same tailnet service token as the other Proffer starter routes.
 type AtomicToolHTTPHandler struct {
 	workflows        AtomicToolWorkflows
-	serviceTokenPath string
 }
 
 // NewAtomicToolHTTPHandler validates the existing workflow client and token.
-func NewAtomicToolHTTPHandler(workflows AtomicToolWorkflows, serviceTokenPath string) (*AtomicToolHTTPHandler, error) {
+func NewAtomicToolHTTPHandler(workflows AtomicToolWorkflows) (*AtomicToolHTTPHandler, error) {
 	if workflows == nil {
 		return nil, errors.New("atomic tool handler requires a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &AtomicToolHTTPHandler{workflows, serviceTokenPath}, nil
+	return &AtomicToolHTTPHandler{workflows}, nil
 }
 
 // Routes mounts one action start and one actor-bound status read, without a
 // direct tool-execution route or a second scheduler.
 func (h *AtomicToolHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/atomic-tools/actions", tailnetServiceAuth(h.serviceTokenPath, "atomic tool tailnet authorization required", h.start))
-	mux.HandleFunc("GET /reference-import/atomic-tools/workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "atomic tool tailnet authorization required", h.status))
+	mux.HandleFunc("POST /reference-import/atomic-tools/actions", tailnetServiceAuth("atomic tool tailnet authorization required", h.start))
+	mux.HandleFunc("GET /reference-import/atomic-tools/workflows/{workflow_id}", tailnetServiceAuth("atomic tool tailnet authorization required", h.status))
 	return mux
 }
 

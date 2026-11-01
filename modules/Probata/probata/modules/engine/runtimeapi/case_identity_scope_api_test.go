@@ -35,7 +35,7 @@ func newScopeHandler(t *testing.T) (*caseScopeStoreStub, http.Handler) {
 		Matter:    caseidentity.ScopeMatter{ID: caseidentity.AuthoritativeMatterID},
 		CourtCase: caseidentity.ScopeCourtCase{ID: caseidentity.AuthoritativeCourtCaseID, MatterID: caseidentity.AuthoritativeMatterID},
 	}}
-	h, err := NewCaseIdentityHTTPHandler(s, serviceTokenPath(t))
+	h, err := NewCaseIdentityHTTPHandler(s)
 	require.NoError(t, err)
 	return s, h.Routes()
 }
@@ -54,17 +54,13 @@ func TestCaseScopeReadFreshModesReturnOnlyBoundedIdentity(t *testing.T) {
 	require.Zero(t, s.readCalls)
 }
 
-func TestCaseScopeReadPreservesExactTailnetAndServiceTokenBoundary(t *testing.T) {
+func TestCaseScopeReadPreservesExactTailnetBoundary(t *testing.T) {
 	s, routes := newScopeHandler(t)
-	for _, failure := range []string{"outside", "missing-token", "wrong-token"} {
+	for _, failure := range []string{"outside"} {
 		r := newPreviewRequest(http.MethodGet, "/case-identity/scope", nil)
 		switch failure {
 		case "outside":
 			r.RemoteAddr = "203.0.113.9:4444"
-		case "missing-token":
-			r.Header.Del("Authorization")
-		case "wrong-token":
-			r.Header.Set("Authorization", "Bearer "+strings.Repeat("x", 32))
 		}
 		require.Equal(t, http.StatusUnauthorized, servePreviewRequest(routes, r).Code, failure)
 	}

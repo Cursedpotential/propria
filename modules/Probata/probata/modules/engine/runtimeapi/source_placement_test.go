@@ -37,7 +37,7 @@ func TestPlacementAuthenticatesEachAddedMember(t *testing.T) {
 
 // TestPlacementUnavailableIsExplicitWithoutCaseScope keeps unconfigured dependencies visible without dispatch or invented scope.
 func TestPlacementUnavailableIsExplicitWithoutCaseScope(t *testing.T) {
-	h, err := NewSourcePlacementHTTPHandler(nil, serviceTokenPath(t), bytes.Repeat([]byte("k"), 32), nil)
+	h, err := NewSourcePlacementHTTPHandler(nil, bytes.Repeat([]byte("k"), 32), nil)
 	require.NoError(t, err)
 	w := servePreview(h.Routes(), http.MethodGet, "/reference-import/placement/operations/selected-operation", nil)
 	require.Equal(t, 503, w.Code, w.Body.String())

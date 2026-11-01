@@ -3,9 +3,6 @@ package runtimeapi
 
 import (
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -33,7 +30,7 @@ func TestProfferServiceNetworks(t *testing.T) {
 }
 
 // TestProfferSharedGateVariants enforces identical admission across every former duplicate gate.
-// Inputs: direct peer, network configuration, token and method combinations. Outputs: status/effect counts.
+// Inputs: direct peer, network configuration, bearer header and method combinations (the header is ignored). Outputs: status/effect counts.
 // Effects: test counter only. Choose to cover reads and writes without real stores or workflow dispatch.
 func TestProfferSharedGateVariants(t *testing.T) {
 	for _, variant := range []string{"overlay", "extraction", "preview", "source-context"} {
@@ -48,9 +45,8 @@ func TestProfferSharedGateVariants(t *testing.T) {
 				{"second-internal", "172.25.0.0/16,10.8.0.0/24", "10.8.0.7:4444", "valid", 204},
 				{"outside-private", "172.25.0.0/16", "172.26.0.27:4444", "valid", 401},
 				{"public-spoof", "172.25.0.0/16", "203.0.113.9:4444", "valid", 401},
-				{"missing-token", "172.25.0.0/16", "172.25.0.27:4444", "missing", 401},
-				{"bad-token", "172.25.0.0/16", "172.25.0.27:4444", "bad", 401},
-				{"bad-scheme", "172.25.0.0/16", "172.25.0.27:4444", "scheme", 401},
+				{"no-bearer-needed", "172.25.0.0/16", "172.25.0.27:4444", "missing", 204},
+				{"a-bearer-is-ignored", "172.25.0.0/16", "172.25.0.27:4444", "bad", 204},
 				{"malformed-peer", "172.25.0.0/16", "172.25.0.27", "valid", 401},
 				{"ipv6-peer", "172.25.0.0/16", "[fd00::1]:4444", "valid", 401},
 				{"invalid-config-tailnet", "172.25.0.0/16,bad", "100.91.190.107:4444", "valid", 401},
@@ -58,20 +54,19 @@ func TestProfferSharedGateVariants(t *testing.T) {
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					t.Setenv(profferInternalServiceCIDRsEnv, tc.networks)
-					path := serviceTokenPath(t)
 					calls := 0
 					for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 						next := func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(http.StatusNoContent) }
 						var gate http.HandlerFunc
 						switch variant {
 						case "overlay":
-							gate = overlayAuth(path, "test", next)
+							gate = overlayAuth("test", next)
 						case "extraction":
-							gate = tailnetServiceAuth(path, "denied", next)
+							gate = tailnetServiceAuth("denied", next)
 						case "preview":
-							gate = (&PreviewHTTPHandler{serviceTokenPath: path}).auth(next)
+							gate = (&PreviewHTTPHandler{}).auth(next)
 						case "source-context":
-							gate = (&SourceContextHTTPHandler{serviceTokenPath: path}).auth(next)
+							gate = (&SourceContextHTTPHandler{}).auth(next)
 						}
 						r := newPreviewRequest(method, "/test?mode=LIVE", nil)
 						r.RemoteAddr = tc.peer
@@ -83,8 +78,6 @@ func TestProfferSharedGateVariants(t *testing.T) {
 							r.Header.Del("Authorization")
 						case "bad":
 							r.Header.Set("Authorization", "Bearer invalid")
-						case "scheme":
-							r.Header.Set("Authorization", "Basic "+strings.Repeat("s", 32))
 						}
 						w := servePreviewRequest(gate, r)
 						require.Equal(t, tc.want, w.Code, method+": "+w.Body.String())
@@ -136,37 +129,8 @@ func TestProfferInternalCaseWritesRetainSafetyGates(t *testing.T) {
 	}
 }
 
-// TestProfferServiceCredentialReload keeps mounted-token rotation live without handler recreation.
-// Inputs: one handler and successive valid/malformed credential files. Outputs: admission statuses.
-// Effects: writes synthetic test credentials only. Choose to protect credential reload and fail-closed behavior.
-func TestProfferServiceCredentialReload(t *testing.T) {
-	t.Setenv(profferInternalServiceCIDRsEnv, "172.25.0.0/16")
-	path := serviceTokenPath(t)
-	calls := 0
-	gate := overlayAuth(path, "reload", func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(204) })
-	request := func(token string) int {
-		r := newPreviewRequest("GET", "/test", nil)
-		r.RemoteAddr = "172.25.0.27:4444"
-		r.Header.Set("Authorization", "Bearer "+token)
-		return servePreviewRequest(gate, r).Code
-	}
-	require.Equal(t, 204, request(strings.Repeat("s", 32)))
-	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("r", 32)), 0600))
-	require.Equal(t, 401, request(strings.Repeat("s", 32)))
-	require.Equal(t, 204, request(strings.Repeat("r", 32)))
-	require.NoError(t, os.WriteFile(path, []byte("invalid"), 0600))
-	require.Equal(t, 401, request("invalid"))
-	require.Equal(t, 2, calls)
-	missing := profferServiceAuth(path+"-missing", "denied", func(http.ResponseWriter, *http.Request) { t.Fatal("missing token admitted") })
-	w := httptest.NewRecorder()
-	r := newPreviewRequest("GET", "/test", nil)
-	r.RemoteAddr = "172.25.0.27:4444"
-	missing(w, r)
-	require.Equal(t, 401, w.Code)
-}
-
 // TestInternalStartProbeRejectsBeforeEffects validates the side-effect-free deployment admission probe.
-// Inputs: internal peer, valid mounted token and incomplete JSON object on the real start route.
+// Inputs: internal peer and incomplete JSON object on the real start route.
 // Outputs: 400 without workflow start or preview binding. Effects: synthetic fixtures only.
 // Choose before live admission verification; never submit valid synthetic case work to production.
 func TestInternalStartProbeRejectsBeforeEffects(t *testing.T) {

@@ -7,8 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -48,16 +46,11 @@ func (c syntheticObjectClient) GetObject(context.Context, *s3.GetObjectInput, ..
 func TestActivityUsesPrivateCallbackAndReturnsNoMessagePayload(t *testing.T) {
 	id := strings.Repeat("a", 43)
 	fixture := "<smses><sms body='private synthetic text'/></smses>"
-	token := strings.Repeat("s", 32)
-	tokenFile := filepath.Join(t.TempDir(), "token")
-	if err := os.WriteFile(tokenFile, []byte(token), 0600); err != nil {
-		t.Fatal(err)
-	}
 	var completed Completion
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+token {
-			t.Error("missing callback auth")
+		if r.Header.Get("Authorization") != "" {
+			t.Error("the callback must send no Authorization header")
 		}
 		if strings.HasSuffix(r.URL.Path, "/task") {
 			json.NewEncoder(w).Encode(Task{Request: Request{SourceRef: "b2://synthetic/messages.xml", ExpectedETag: "etag", VersionID: "v1", Limit: 25}})
@@ -75,7 +68,7 @@ func TestActivityUsesPrivateCallbackAndReturnsNoMessagePayload(t *testing.T) {
 	}))
 	defer server.Close()
 	roots, _ := objectstores.ParseRoots(`[{"id":"synthetic","label":"Synthetic","url":"b2://synthetic/"}]`)
-	a := &Activity{Provider: &Provider{Roots: roots, Clients: map[string]ObjectClient{"b2": syntheticObjectClient{fixture}}}, CallbackURL: server.URL, TokenFile: tokenFile, Client: server.Client()}
+	a := &Activity{Provider: &Provider{Roots: roots, Clients: map[string]ObjectClient{"b2": syntheticObjectClient{fixture}}}, CallbackURL: server.URL, Client: server.Client()}
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestActivityEnvironment()
 	env.RegisterActivity(a.Read)

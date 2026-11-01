@@ -30,7 +30,7 @@ func (s *investigationStub) Read(_ context.Context, id string, scope investigati
 func TestInvestigationHTTPAdmissionAndErrors(t *testing.T) {
 	id := "11111111-1111-4111-8111-111111111111"
 	store := &investigationStub{}
-	handler, e := NewInvestigationHTTPHandler(store, serviceTokenPath(t))
+	handler, e := NewInvestigationHTTPHandler(store)
 	require.NoError(t, e)
 	routes := handler.Routes()
 	body, _ := json.Marshal(investigation.Request{Scope: investigation.Scope{Mode: caseidentity.ModeLive, MatterID: caseidentity.AuthoritativeMatterID, CourtCaseID: caseidentity.AuthoritativeCourtCaseID}, LegalMatterID: id, ClaimID: id, FollowupID: id, Question: "Find missing context", Sources: []investigation.Source{}})

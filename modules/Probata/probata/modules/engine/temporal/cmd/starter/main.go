@@ -96,7 +96,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	acquisitionKey, err := readRuntimeSecret(previewServiceTokenFileEnv, defaultPreviewServiceTokenFile)
+	// The upload receipt signing key is the preview cursor key: the internal service token that used to serve
+	// as the key is gone, and the receipt HMAC is domain-separated from the cursor HMAC.
+	acquisitionKey, err := previewCursorKey()
 	if err != nil {
 		return err
 	}
@@ -128,11 +130,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	serviceTokenFile, err := previewServiceTokenFile()
-	if err != nil {
-		return err
-	}
-	rawPreviewHandler, err := runtimeapi.NewSourceReadPreviewHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	rawPreviewHandler, err := runtimeapi.NewSourceReadPreviewHandler(c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
@@ -146,7 +144,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	previewHandler, err := runtimeapi.NewPreviewHTTPHandler(starter, previewStore, repairStore, handlerSelectionStore, cursorKey, serviceTokenFile, sourceContextStore)
+	previewHandler, err := runtimeapi.NewPreviewHTTPHandler(starter, previewStore, repairStore, handlerSelectionStore, cursorKey, sourceContextStore)
 	if err != nil {
 		return err
 	}
@@ -184,14 +182,14 @@ func run() error {
 	// Review overlays: the metadata screen with owner corrections, and context
 	// review with the hindsight-only foreshadowing flag.
 	// Byline: Claude Code · Opus 5.5 · 2026-09-26
-	metadataRoutes, contextReviewRoutes, err := reviewOverlayHandlers(pool, serviceTokenFile)
+	metadataRoutes, contextReviewRoutes, err := reviewOverlayHandlers(pool)
 	if err != nil {
 		return err
 	}
 	if routes, err = mountReviewOverlayRoutes(routes, metadataRoutes, contextReviewRoutes); err != nil {
 		return err
 	}
-	sourceContextHandler, err := runtimeapi.NewSourceContextHTTPHandler(sourceContextStore, serviceTokenFile)
+	sourceContextHandler, err := runtimeapi.NewSourceContextHTTPHandler(sourceContextStore)
 	if err != nil {
 		return err
 	}
@@ -201,7 +199,7 @@ func run() error {
 	}
 	// Entity/event extraction: propose -> correct -> commit.
 	// Byline: Claude Code · Opus 5.5 · 2026-09-25
-	extractionRoutes, err := entityExtractionHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	extractionRoutes, err := entityExtractionHandler(pool, c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
@@ -210,7 +208,7 @@ func run() error {
 	}
 	// Conversation extraction and the Surreal send (Workbench: Extract and Send to Surreal).
 	// Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-	conversationRoutes, err := conversationExtractionHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	conversationRoutes, err := conversationExtractionHandler(pool, c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
@@ -220,7 +218,7 @@ func run() error {
 	// Source-pinned atomic tool actions share this Temporal client and queue.
 	// Inputs: existing service token and actor-bound action routes. Output: mounted API.
 	// Effects: route registration only; choose for operator-started tool actions.
-	atomicToolRoutes, err := atomicToolHandler(c, cfg.TemporalTaskQueue, serviceTokenFile)
+	atomicToolRoutes, err := atomicToolHandler(c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
@@ -230,7 +228,7 @@ func run() error {
 	// Approved context reads share the starter client, queue and service token.
 	// Inputs: actor-bound query and status routes. Output: mounted API.
 	// Effects: route registration only; choose for revision-pinned graph queries.
-	approvedQueryRoutes, err := approvedGraphQueryHandler(c, cfg.TemporalTaskQueue, serviceTokenFile, pool)
+	approvedQueryRoutes, err := approvedGraphQueryHandler(c, cfg.TemporalTaskQueue, pool)
 	if err != nil {
 		return err
 	}
@@ -240,7 +238,7 @@ func run() error {
 	// Walks reuse this client, queue and service token; Go owns chronological sequencing.
 	// Inputs: approved scope/cutoffs and actor-bound status. Outputs: mounted exact walk routes.
 	// Effects: route registration only; choose beside existing graph reads.
-	walkRoutes, err := approvedWalkHandler(c, cfg.TemporalTaskQueue, serviceTokenFile, pool)
+	walkRoutes, err := approvedWalkHandler(c, cfg.TemporalTaskQueue, pool)
 	if err != nil {
 		return err
 	}
@@ -250,7 +248,7 @@ func run() error {
 	// Projection choices share the existing analytical identity and service token.
 	// Inputs: guarded listing handler; output: mounted exact GET route.
 	// Effects: configuration reads/route registration; choose before query selection.
-	projectionRoutes, err := approvedGraphProjectionsHandler(serviceTokenFile, pool)
+	projectionRoutes, err := approvedGraphProjectionsHandler(pool)
 	if err != nil {
 		return err
 	}
@@ -260,23 +258,23 @@ func run() error {
 	// Native viewer routes precede context starts and status, mounted together once.
 	// Inputs: shared clients, bundle root and token. Outputs: guarded human/document routes.
 	// Effects: route configuration only; choose beside graph tools and collection metadata.
-	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	routes, err = nativeHumanContextRoutes(routes, pool, c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
-	if routes, err = mountContextCollectionRegistry(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
+	if routes, err = mountContextCollectionRegistry(routes, pool, c, cfg.TemporalTaskQueue); err != nil {
 		return err
 	}
 	// Case identity: the Workbench Case page reads and edits registry, the one
 	// identity store. Byline: Claude Code · Opus 5.5 · 2026-10-01
-	caseIdentityRoutes, err := caseIdentityHandler(pool, serviceTokenFile)
+	caseIdentityRoutes, err := caseIdentityHandler(pool)
 	if err != nil {
 		return err
 	}
 	if routes, err = mountCaseIdentityRoutes(routes, caseIdentityRoutes); err != nil {
 		return err
 	}
-	legalContextRoutes, err := legalContextHandler(pool, serviceTokenFile)
+	legalContextRoutes, err := legalContextHandler(pool)
 	if err != nil {
 		return err
 	}
@@ -284,18 +282,18 @@ func run() error {
 		return err
 	}
 
-	routes, err = mountToolkitLibraryValidationRoutes(routes, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	routes, err = mountToolkitLibraryValidationRoutes(routes, c, cfg.TemporalTaskQueue)
 	if err != nil {
 		return err
 	}
 	// Byline: Codex · GPT-6 · 2026-10-11. Optional downstream discovery remains independently configured.
-	discoveryRoutes, recoverDiscovery := optionalDiscoveryHandler(pool, c, cfg.TemporalTaskQueue, serviceTokenFile)
+	discoveryRoutes, recoverDiscovery := optionalDiscoveryHandler(pool, c, cfg.TemporalTaskQueue)
 	if routes, err = mountDiscoveryRoutes(routes, discoveryRoutes); err != nil {
 		return err
 	}
 	// Mount the existing placement API after successful discovery composition.
 	// Effects: route registration only; workspace reads retain the authenticated catalog authority.
-	if routes, err = mountSourcePlacementRoutes(routes, placementService, serviceTokenFile, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
+	if routes, err = mountSourcePlacementRoutes(routes, placementService, acquisitionKey, c, cfg.TemporalTaskQueue); err != nil {
 		return err
 	}
 	// Tailnet-only listener (owner directive 2026-09-07; D-134). With the

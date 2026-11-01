@@ -15,9 +15,9 @@ import (
 )
 
 // mountSourcePlacementRoutes adds shared placement to the existing authenticated starter and worker queue.
-// Inputs: existing routes, optional service, mounted token/key and Temporal client/queue; outputs: composed routes.
+// Inputs: existing routes, optional service, receipt signing key and Temporal client/queue; outputs: composed routes.
 // Effects: route construction only; explicit execute/recover starts one reference-only workflow, never Proffer.
-func mountSourcePlacementRoutes(existing http.Handler, s *placement.Service, token string, key []byte, c client.Client, queue string) (http.Handler, error) {
+func mountSourcePlacementRoutes(existing http.Handler, s *placement.Service, key []byte, c client.Client, queue string) (http.Handler, error) {
 	if existing == nil || c == nil || queue == "" {
 		return nil, errors.New("source placement routes require existing routes and worker client")
 	}
@@ -33,7 +33,7 @@ func mountSourcePlacementRoutes(existing http.Handler, s *placement.Service, tok
 		}
 		return nil
 	}
-	handler, err := runtimeapi.NewSourcePlacementHTTPHandler(s, token, key, execute)
+	handler, err := runtimeapi.NewSourcePlacementHTTPHandler(s, key, execute)
 	if err != nil {
 		return nil, err
 	}

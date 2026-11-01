@@ -175,7 +175,7 @@ func extractionTestHandler(t *testing.T) (*EntityExtractionHTTPHandler, *apiStor
 	store := &apiStore{entities: []entities.Proposal{person}, events: []events.Proposal{event},
 		message: entities.MessageView{RecordID: "r-1", OccurredAt: &at, SourceAvailableFrom: &available, Body: "Court on Thursday"}}
 	recorder := &workflowRecorder{}
-	handler, err := NewEntityExtractionHTTPHandler(store, recorder, serviceTokenPath(t))
+	handler, err := NewEntityExtractionHTTPHandler(store, recorder)
 	require.NoError(t, err)
 	return handler, store, recorder
 }
@@ -189,10 +189,10 @@ func extractionRequest(method, target string, body any, key string) *http.Reques
 	return req
 }
 
-func TestExtractionRoutesRequireTheServiceToken(t *testing.T) {
+func TestExtractionRoutesRequireAPrivatePeer(t *testing.T) {
 	handler, _, _ := extractionTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/reference-import/entities/proposals?preview_handle="+extractionHandle, nil)
-	req.RemoteAddr = "100.64.1.9:3456"
+	req.RemoteAddr = "203.0.113.9:3456"
 	recorder := httptest.NewRecorder()
 	handler.Routes().ServeHTTP(recorder, req)
 	require.Equal(t, http.StatusUnauthorized, recorder.Code)

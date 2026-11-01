@@ -14,33 +14,18 @@ import (
 	"go.temporal.io/sdk/temporal"
 )
 
-const (
-	intakeBackendURLEnv       = "INTAKE_CONTEXT_BACKEND_URL"
-	intakeBackendTokenFileEnv = "INTAKE_CONTEXT_BACKEND_TOKEN_FILE"
-)
+const intakeBackendURLEnv = "INTAKE_CONTEXT_BACKEND_URL"
 
 // buildPackageProcess composes the Go Activities of STEP 2: member detection and SBV streaming extraction.
-// Inputs: the configured object stores, the worker config (scratch root), INTAKE_CONTEXT_BACKEND_URL and the mounted
-// INTAKE_CONTEXT_BACKEND_TOKEN_FILE (the same service credential the Intake context routes check).
-// Outputs: both Activity groups, or two nil values when neither variable is set (the worker then registers
-// fail-closed handlers that name the missing configuration). Effects: reads the token file, builds S3 clients and
-// creates the private SBV scratch directory; no network call. Setting only one variable is a startup error.
+// Inputs: the configured object stores, the worker config (scratch root) and INTAKE_CONTEXT_BACKEND_URL.
+// Outputs: both Activity groups, or two nil values when the URL is unset (the worker then registers fail-closed
+// handlers that name the missing configuration). Effects: builds lazy S3 clients and creates the private SBV
+// scratch directory; no network call and no Authorization header is ever sent to the backend.
 // Choose it at worker startup; the detection and SBV Activities share one opener and one backend.
 func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageprocess.Activities, *superindex.SBVContextActivities, error) {
 	backendURL := strings.TrimSpace(os.Getenv(intakeBackendURLEnv))
-	tokenFile := strings.TrimSpace(os.Getenv(intakeBackendTokenFileEnv))
-	if backendURL == "" && tokenFile == "" {
+	if backendURL == "" {
 		return nil, nil, nil
-	}
-	if backendURL == "" || tokenFile == "" {
-		return nil, nil, errors.New("package processing needs both " + intakeBackendURLEnv + " and " + intakeBackendTokenFileEnv)
-	}
-	if !absoluteRuntimePath(tokenFile) {
-		return nil, nil, errors.New(intakeBackendTokenFileEnv + " must be an absolute path")
-	}
-	token, err := os.ReadFile(tokenFile)
-	if err != nil || strings.TrimSpace(string(token)) == "" {
-		return nil, nil, errors.New(intakeBackendTokenFileEnv + " is unavailable or empty")
 	}
 	clients, err := humanObjectClients(stores)
 	if err != nil {
@@ -51,11 +36,11 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
 		return nil, nil, errors.New("SBV scratch directory unavailable")
 	}
-	sbv, err := superindex.NewSBVContextActivities(backendURL, strings.TrimSpace(string(token)), scratch, opener)
+	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, opener)
 	if err != nil {
 		return nil, nil, err
 	}
-	return &packageprocess.Activities{BackendURL: backendURL, Token: strings.TrimSpace(string(token)), Opener: opener}, sbv, nil
+	return &packageprocess.Activities{BackendURL: backendURL, Opener: opener}, sbv, nil
 }
 
 // sbvExtractContext is sbv_extract_context_activity as registered on the worker.
@@ -67,7 +52,7 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 func (r Registrations) sbvExtractContext(ctx context.Context, in superindex.SynapseRequest) (superindex.SBVContextReceipt, error) {
 	if r.SBVContext == nil {
 		return superindex.SBVContextReceipt{}, temporal.NewNonRetryableApplicationError(
-			"SBV streaming extraction is not configured: set "+intakeBackendURLEnv+" and "+intakeBackendTokenFileEnv+" on the Go worker",
+			"SBV streaming extraction is not configured: set "+intakeBackendURLEnv+" on the Go worker",
 			"SBVUnconfigured", nil)
 	}
 	return r.SBVContext.Extract(ctx, in)
