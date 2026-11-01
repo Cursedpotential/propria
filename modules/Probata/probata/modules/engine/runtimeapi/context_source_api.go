@@ -26,7 +26,7 @@ type ContextSourceWorkflows interface {
 // Inputs: shared workflow client and service token. Outputs: guarded HTTP routes.
 // Effects: starts/polls Go Proffer workflows; choose for new context-first intake.
 type ContextSourceHTTPHandler struct {
-	workflows        ContextSourceWorkflows
+	workflows ContextSourceWorkflows
 }
 
 // NewContextSourceHTTPHandler validates the workflow seam and existing token file.

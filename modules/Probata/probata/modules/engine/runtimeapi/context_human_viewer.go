@@ -21,8 +21,8 @@ type HumanSourceViewStore interface {
 // Inputs: existing tailnet service token path, native metadata repository and read-only shared bundle root.
 // Outputs: reference-only snapshot plus bounded native content pages; effects: read-only metadata/files.
 type HumanContextViewerHandler struct {
-	Metadata         HumanSourceViewStore
-	Bundles          *humancontext.Bundles
+	Metadata HumanSourceViewStore
+	Bundles  *humancontext.Bundles
 }
 
 // NewHumanContextViewerHandler validates the native metadata/bundle seam and existing service token.

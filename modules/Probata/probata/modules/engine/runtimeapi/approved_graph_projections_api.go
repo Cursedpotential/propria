@@ -19,7 +19,7 @@ type ApprovedProjectionLister interface {
 
 // ApprovedGraphProjectionsHTTPHandler serves source-pinned revision descriptors for the fixed service policy.
 type ApprovedGraphProjectionsHTTPHandler struct {
-	lister           ApprovedProjectionLister
+	lister ApprovedProjectionLister
 }
 
 // NewApprovedGraphProjectionsHTTPHandler validates the existing service credential and listing seam.

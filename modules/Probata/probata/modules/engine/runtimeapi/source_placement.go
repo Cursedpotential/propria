@@ -21,9 +21,9 @@ type PlacementExecutor func(context.Context, string) error
 // Inputs: admitted service, authenticated acquisition key and existing worker executor; outputs: JSON routes.
 // Effects: catalog edits or explicitly requested placement only; construction never starts processing or copies sources.
 type SourcePlacementHTTPHandler struct {
-	service   *placement.Service
-	key       []byte
-	execute   PlacementExecutor
+	service *placement.Service
+	key     []byte
+	execute PlacementExecutor
 }
 
 // NewSourcePlacementHTTPHandler configures the authenticated shared placement surface, including explicit unavailable responses.

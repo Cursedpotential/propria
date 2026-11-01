@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	previewCursorKeyFileEnv        = "PROFFER_PREVIEW_CURSOR_KEY_FILE"
-	defaultPreviewCursorKeyFile    = "/run/secrets/proffer-preview-cursor-key"
+	previewCursorKeyFileEnv     = "PROFFER_PREVIEW_CURSOR_KEY_FILE"
+	defaultPreviewCursorKeyFile = "/run/secrets/proffer-preview-cursor-key"
 )
 
 func previewCursorKey() ([]byte, error) {

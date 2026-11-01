@@ -20,7 +20,7 @@ import (
 const maxSourceContextRequestBytes int64 = 64 << 10
 
 type SourceContextHTTPHandler struct {
-	writer           sourcecontext.Writer
+	writer sourcecontext.Writer
 }
 
 func NewSourceContextHTTPHandler(writer sourcecontext.Writer) (*SourceContextHTTPHandler, error) {

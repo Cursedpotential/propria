@@ -52,7 +52,7 @@ func TestToolkitLibrarySyncPrivateBoundary(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, tc.route, strings.NewReader(tc.body))
 			r.RemoteAddr = tc.peer
-						r.Header.Set("Tailscale-User-Login", "owner@example.invalid")
+			r.Header.Set("Tailscale-User-Login", "owner@example.invalid")
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			if w.Code != tc.status {

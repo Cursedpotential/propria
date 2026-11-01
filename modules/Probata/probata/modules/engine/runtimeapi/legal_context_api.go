@@ -18,7 +18,7 @@ type LegalContextReader interface {
 	ReadLegalContext(context.Context, platformpostgres.LegalContextQuery) (platformpostgres.LegalContextResult, error)
 }
 type LegalContextHTTPHandler struct {
-	store            LegalContextReader
+	store LegalContextReader
 }
 
 func NewLegalContextHTTPHandler(store LegalContextReader) (*LegalContextHTTPHandler, error) {

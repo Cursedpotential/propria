@@ -45,9 +45,9 @@ type ExtractionWorkflows interface {
 
 // EntityExtractionHTTPHandler serves the extraction routes.
 type EntityExtractionHTTPHandler struct {
-	store            service.Store
-	workflows        ExtractionWorkflows
-	clock            func() time.Time
+	store     service.Store
+	workflows ExtractionWorkflows
+	clock     func() time.Time
 }
 
 // NewEntityExtractionHTTPHandler validates its seams and the service token.

@@ -23,7 +23,7 @@ import (
 
 // SourceMetadataHTTPHandler serves the metadata screen routes.
 type SourceMetadataHTTPHandler struct {
-	store            sourcemeta.Store
+	store sourcemeta.Store
 }
 
 // NewSourceMetadataHTTPHandler validates its store and the service token.

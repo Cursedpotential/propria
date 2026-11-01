@@ -31,7 +31,7 @@ import (
 
 // CaseIdentityHTTPHandler serves the case identity routes.
 type CaseIdentityHTTPHandler struct {
-	store            caseidentity.Store
+	store caseidentity.Store
 }
 
 // NewCaseIdentityHTTPHandler validates the case store, service token and shared peer allowlist.

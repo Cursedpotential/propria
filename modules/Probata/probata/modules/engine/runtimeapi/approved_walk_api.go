@@ -22,8 +22,8 @@ type ApprovedWalkWorkflows interface {
 
 // ApprovedWalkHTTPHandler serves actor-bound, revision-pinned query starts and status.
 type ApprovedWalkHTTPHandler struct {
-	workflows        ApprovedWalkWorkflows
-	freshness        ApprovedProjectionFreshness
+	workflows ApprovedWalkWorkflows
+	freshness ApprovedProjectionFreshness
 }
 
 // NewApprovedWalkHTTPHandler checks the shared workflow seam and service credential.

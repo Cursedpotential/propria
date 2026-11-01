@@ -20,7 +20,7 @@ type AtomicToolWorkflows interface {
 // AtomicToolHTTPHandler serves actor-scoped source-pinned actions and status.
 // It uses the same tailnet service token as the other Proffer starter routes.
 type AtomicToolHTTPHandler struct {
-	workflows        AtomicToolWorkflows
+	workflows AtomicToolWorkflows
 }
 
 // NewAtomicToolHTTPHandler validates the existing workflow client and token.

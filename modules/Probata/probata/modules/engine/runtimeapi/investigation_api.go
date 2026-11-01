@@ -12,7 +12,7 @@ const InvestigationCreateRoutePattern = "POST /legal-context/investigations"
 const InvestigationReadRoutePattern = "GET /legal-context/investigations/{request_id}"
 
 type InvestigationHTTPHandler struct {
-	store            investigation.Store
+	store investigation.Store
 }
 
 func NewInvestigationHTTPHandler(store investigation.Store) (*InvestigationHTTPHandler, error) {

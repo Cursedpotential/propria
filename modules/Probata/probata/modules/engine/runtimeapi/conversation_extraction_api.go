@@ -39,9 +39,9 @@ type ConversationPreflightStore interface {
 
 // ConversationExtractionHTTPHandler serves the conversation extraction and send routes.
 type ConversationExtractionHTTPHandler struct {
-	workflows        ConversationWorkflows
-	clock            func() time.Time
-	preflightStore   ConversationPreflightStore
+	workflows      ConversationWorkflows
+	clock          func() time.Time
+	preflightStore ConversationPreflightStore
 }
 
 // SetPreflightStore connects the existing canonical store before serving routes.

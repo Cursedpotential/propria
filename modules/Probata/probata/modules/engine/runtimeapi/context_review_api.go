@@ -31,7 +31,7 @@ const maxOverlayRequestBytes int64 = 96 << 10
 
 // ContextReviewHTTPHandler serves the context review overlay routes.
 type ContextReviewHTTPHandler struct {
-	store            contextreview.Store
+	store contextreview.Store
 }
 
 // NewContextReviewHTTPHandler validates its store and the service token.

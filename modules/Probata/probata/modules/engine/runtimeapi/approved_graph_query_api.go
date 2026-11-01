@@ -20,8 +20,8 @@ type ApprovedGraphQueryWorkflows interface {
 
 // ApprovedGraphQueryHTTPHandler serves actor-bound, revision-pinned query starts and status.
 type ApprovedGraphQueryHTTPHandler struct {
-	workflows        ApprovedGraphQueryWorkflows
-	freshness        ApprovedProjectionFreshness
+	workflows ApprovedGraphQueryWorkflows
+	freshness ApprovedProjectionFreshness
 }
 
 // NewApprovedGraphQueryHTTPHandler checks the shared workflow seam and service credential.
