@@ -1,9 +1,6 @@
-"""Check workspace authentication, retry/readback and kernel lock ownership boundaries."""
+"""Check workspace secrets, open without a receipt, prepare needing one, and retry/readback."""
 
 import asyncio
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,8 +8,6 @@ from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 
 from casebible_index import surrealfs_api
-from casebible_index.projections.surrealfs_runtime import SurrealWorkspaceBinding
-from casebible_index.projections.surrealfs_service import workspace_write_lock
 
 
 @pytest.mark.parametrize(
@@ -56,17 +51,16 @@ def test_secret_read_fails_closed_without_exposing_file_content(monkeypatch, tmp
     with pytest.raises(HTTPException) as error:
         surrealfs_api.workspace_secret("FIXTURE_SECRET")
     assert error.value.status_code == 503
-    assert error.value.detail == "Workspace credentials are unavailable"
+    assert error.value.detail.startswith(
+        "Workspace credentials are unavailable: set FIXTURE_SECRET"
+    )
 
 
-def test_route_auth_and_dev_fail_before_catalog_or_filesystem(monkeypatch, tmp_path):
-    """Spoofed subjects and DEV writes cannot dispatch catalog reads or workspace writes."""
-    token = tmp_path / "service-token"
-    token.write_text("t" * 40)
+def test_open_needs_no_receipt_and_prepare_does(monkeypatch, tmp_path):
+    """GET opens persisted pointers without a receipt; POST refuses to prepare without one."""
     password = tmp_path / "db-password"
     password.write_text("p" * 40)
     for key, value in {
-        "SERVICE_TOKEN_FILE": str(token),
         "PASSWORD_FILE": str(password),
         "ENDPOINT": "ws://127.0.0.1:1/rpc",
         "NAMESPACE": "intake",
@@ -74,86 +68,39 @@ def test_route_auth_and_dev_fail_before_catalog_or_filesystem(monkeypatch, tmp_p
         "USERNAME": "writer",
     }.items():
         monkeypatch.setenv("PROPRIA_WORKSPACE_" + key, value)
-    calls = []
+    opened, dispatched = [], []
 
-    async def forbidden(*args, **kwargs):
-        calls.append(kwargs)
-        raise AssertionError("unauthorized dispatch")
+    async def fake_open(binding, unit_id, revision):
+        opened.append((binding.actor, unit_id, revision))
+        return {"status": "opened"}
 
-    monkeypatch.setattr(surrealfs_api, "access_workspace", forbidden)
+    async def fake_dispatch(*args):
+        dispatched.append(args)
+
+    monkeypatch.setattr(surrealfs_api, "open_persisted_workspace", fake_open)
+    monkeypatch.setattr(surrealfs_api, "dispatch_workspace", fake_dispatch)
     app = FastAPI()
     app.include_router(surrealfs_api.router)
 
     async def check():
         async with AsyncClient(transport=ASGITransport(app), base_url="http://fixture") as client:
-            path = "/workspaces/units/unit-fixture/revisions/8?receipt_id=receipt-fixture"
-            assert (
-                await client.get(path, headers={"X-Propria-Subject": "victim"})
-            ).status_code == 401
-            headers = {
-                "Authorization": "Bearer " + "t" * 40,
-                "X-Propria-Subject": "tailscale:owner@example.test",
-            }
-            assert (await client.post(path + "&mode=DEV", headers=headers)).status_code == 409
-            assert (
-                await client.get(path.replace("/8?", "/9007199254740992.0?"), headers=headers)
-            ).status_code == 409
+            path = "/workspaces/units/unit-fixture/revisions/8"
+            headers = {"X-Propria-Subject": "tailscale:owner@example.test"}
+            assert (await client.get(path)).status_code == 403
+            assert (await client.get(path, headers=headers)).json() == {"status": "opened"}
+            assert (await client.post(path, headers=headers)).status_code == 422
+            assert not dispatched
+            posted = await client.post(
+                path + "?receipt_id=receipt-fixture&mode=DEV", headers=headers
+            )
+            assert posted.status_code == 200 and len(dispatched) == 1
+            bad = path.replace("/8", "/9007199254740992.0")
+            assert (await client.get(bad, headers=headers)).status_code == 409
 
     asyncio.run(check())
-    assert not calls
-    first = surrealfs_api.actor_binding("Bearer " + "t" * 40, "actor-a")
-    second = surrealfs_api.actor_binding("Bearer " + "t" * 40, "actor-b")
+    first = surrealfs_api.subject_binding("actor-a")
+    second = surrealfs_api.subject_binding("actor-b")
     assert first.actor != second.actor and first.base_path.startswith("/home/subject_")
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="production Linux kernel flock")
-def test_shared_lock_blocks_another_process_then_releases(tmp_path):
-    """Separate workers cannot publish into the same database until the owning FD closes."""
-    binding = SurrealWorkspaceBinding(
-        "ws://localhost:8000/rpc",
-        "intake",
-        "fixture",
-        "alice",
-        "writer",
-        "password",
-    )
-    script = """
-import asyncio,sys
-from pathlib import Path
-from casebible_index.projections.surrealfs_service import workspace_write_lock
-from casebible_index.projections.surrealfs_runtime import SurrealWorkspaceBinding
-async def run():
-    binding=SurrealWorkspaceBinding('ws://localhost:8000/rpc','intake','fixture','bob','writer','password')
-    try:
-        async with workspace_write_lock(Path(sys.argv[1]),binding,timeout=0.15): print('acquired')
-    except TimeoutError: print('blocked')
-asyncio.run(run())
-"""
-
-    async def run():
-        async with workspace_write_lock(tmp_path, binding):
-            result = await asyncio.to_thread(
-                subprocess.run,
-                [sys.executable, "-c", script, str(tmp_path)],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env=os.environ.copy(),
-            )
-            assert result.returncode == 0, result.stderr
-            assert result.stdout.strip() == "blocked"
-        result = await asyncio.to_thread(
-            subprocess.run,
-            [sys.executable, "-c", script, str(tmp_path)],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            env=os.environ.copy(),
-        )
-        assert result.returncode == 0, result.stderr
-        assert result.stdout.strip() == "acquired"
-
-    asyncio.run(run())
 
 
 def test_dispatch_joins_same_selection_without_credential_or_source_payload(monkeypatch):

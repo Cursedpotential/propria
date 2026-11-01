@@ -217,7 +217,7 @@ def install_bucket(monkeypatch, tmp_path, bucket: FakeBucket, *, write: bool = F
 
 
 def binding_for(actor: str = "subject_test") -> SimpleNamespace:
-    """A workspace binding with the fields the write lock reads."""
+    """A workspace binding with the fields graph_session reads."""
     return SimpleNamespace(
         actor=actor, endpoint="mem://", namespace="intake", database="workspaces"
     )
@@ -232,7 +232,13 @@ async def embedded_store():
 
     async with AsyncSurreal("mem://") as db:
         await db.use("intake", "workspaces")
-        yield ContextStore(db)
+        store = ContextStore(db)
+        # The once-per-process schema DDL that graph_session runs on first use.
+        from casebible_index.investigation.container_catalog import ensure_schema
+
+        await ensure_schema(store)
+        await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
+        yield store
 
 
 def patch_sessions(monkeypatch, store, actor: str = "subject_test") -> None:

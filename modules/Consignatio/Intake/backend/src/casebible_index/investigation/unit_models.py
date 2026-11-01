@@ -109,7 +109,7 @@ class UnitDeclaration(ContextModel):
     content_version: str = Field(min_length=1, max_length=512)
     member_revision: StrictInt = Field(ge=1, le=2**64 - 1)
     revision: StrictInt = Field(default=1, ge=1, le=2**64 - 1)
-    # Direct (legacy) declarations still carry every member inline and stay bounded; a package
+    # Direct (legacy) declarations carry every member inline, with no member-count cap; a package
     # marked inside a container (ADR-0101) lists no inline members. Its members are references
     # to container members, paged in the catalog, so the count is not capped here.
     members: list[UnitMember] = Field(default_factory=list)
@@ -128,8 +128,8 @@ class UnitDeclaration(ContextModel):
             return self
         if self.member_count is not None:
             raise ValueError("member_count is only valid on a container package")
-        if not 1 <= len(self.members) <= 2000:
-            raise ValueError("A direct declaration lists between 1 and 2000 members")
+        if not self.members:
+            raise ValueError("A direct declaration lists at least one member")
         if len({m.member_id for m in self.members}) != len(self.members):
             raise ValueError("Member IDs must be unique within the declared unit")
         if self.revision < 1 or not self.source_root.strip():
@@ -150,5 +150,5 @@ class RegisterUnitCommand(ContextModel):
 
     request_key: str = Field(min_length=1, max_length=256)
     expected_revision: StrictInt = Field(default=0, ge=0, le=2**64 - 1)
-    mode: Literal["LIVE", "DEV"] = "LIVE"
+    mode: str = "LIVE"  # legacy field: accepted and ignored, there is only one mode
     declaration: UnitDeclaration

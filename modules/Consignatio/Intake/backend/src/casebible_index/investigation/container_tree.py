@@ -152,25 +152,30 @@ def catalog_search(
     key_prefix: str,
     query: str,
     *,
+    after: str = "",
     limit: int = 100,
-) -> list[dict[str, Any]]:
-    """Search catalog object keys for a literal, case-insensitive substring.
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Search catalog object keys for a literal, case-insensitive substring, one page at a time.
 
-    Inputs: connection, buckets to include, key prefix to stay inside, query text, limit. Output:
-    file entries keyed by bucket key, each also naming the ``bucket`` it was found in (the caller
+    Inputs: connection, buckets to include, key prefix to stay inside, query text, the cursor of
+    the previous page ("" for the first) and the page size. Output: (file entries keyed by bucket
+    key, next cursor or None). Each entry also names the ``bucket`` it was found in (the caller
     uses it to map the key back to a configured root, then drops it). Effects: one read-only
     query; no wildcard in the user text is interpreted. A hit is a pointer, not an ingestion
-    decision.
+    decision. A next cursor means more hits exist: the caller pages on until it is None, so no hit
+    is silently dropped.
     """
     marks = ",".join("?" for _ in buckets)
+    last_bucket, last_key = _decode_hit_cursor(after)
     rows = con.execute(
         f"""SELECT key, size, CAST(modtime AS VARCHAR), bucket FROM {CATALOG_VIEW}
             WHERE bucket IN ({marks}) AND starts_with(key, ?)
               AND lower(key) LIKE ? ESCAPE '\\'
-            ORDER BY key LIMIT ?""",
-        [*buckets, key_prefix, "%" + _like(query.lower()) + "%", limit],
+              AND (bucket, key) > (?, ?)
+            ORDER BY bucket, key LIMIT ?""",
+        [*buckets, key_prefix, "%" + _like(query.lower()) + "%", last_bucket, last_key, limit + 1],
     ).fetchall()
-    return [
+    entries = [
         {
             "name": PurePosixPath(key).name,
             "path": key,
@@ -180,8 +185,28 @@ def catalog_search(
             "marks": [],
             "bucket": bucket,
         }
-        for key, size, modified, bucket in rows
+        for key, size, modified, bucket in rows[:limit]
     ]
+    more = len(rows) > limit and entries
+    return entries, (
+        _encode_hit_cursor(entries[-1]["bucket"], entries[-1]["path"]) if more else None
+    )
+
+
+def _encode_hit_cursor(bucket: str, key: str) -> str:
+    """Pack the last hit's (bucket, key) into an opaque search cursor."""
+    return base64.urlsafe_b64encode(json.dumps([bucket, key]).encode()).decode().rstrip("=")
+
+
+def _decode_hit_cursor(cursor: str) -> tuple[str, str]:
+    """Unpack a search cursor; the empty cursor sorts before every hit. Raises ValueError if bad."""
+    if not cursor:
+        return "", ""
+    try:
+        bucket, key = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+        return str(bucket), str(key)
+    except (ValueError, TypeError):
+        raise ValueError("search cursor is not valid") from None
 
 
 def locate_hit(

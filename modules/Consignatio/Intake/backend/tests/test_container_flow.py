@@ -38,9 +38,6 @@ async def world(monkeypatch, tmp_path):
     bucket.put(PREFIX + "Exports/FB/message_1.json", entries["message_1.json"])
     bucket.put(PREFIX + "Exports/FB/photos/a.jpg", b"y" * 51)  # size differs from the entry
     bucket.put(PREFIX + "Exports/FB/extra.txt", b"extra")  # no archive entry
-    lock = tmp_path / "locks"
-    lock.mkdir()
-    monkeypatch.setenv("PROPRIA_WORKSPACE_LOCK_DIR", str(lock))
     monkeypatch.setenv("INTAKE_SPOOL_DIR", str(tmp_path))
     install_bucket(monkeypatch, tmp_path, bucket)
     async with embedded_store() as store:
@@ -63,7 +60,7 @@ async def test_marking_pins_versions_maps_the_archive_and_names_every_mismatch(w
     }
     assert inv["object_lock"]["bucket"]["enabled"] == "true"
     assert inv["object_lock"]["applied_by_propria"] == "none"
-    rows, _ = await catalog.page_members(store, ACTOR, MATTER, "c-fb")
+    rows, _ = await catalog.page_members(store, MATTER, "c-fb")
     by_path = {r["path"]: r for r in rows}
     assert by_path["Exports/FB/message_1.json"]["archive_entry"] == "message_1.json"
     assert by_path["Exports/FB/photos/a.jpg"]["mismatch"] == "size_mismatch"
@@ -79,7 +76,7 @@ async def test_missing_write_credential_fails_loudly_and_still_records_the_mark(
     assert manifest["status"] == "credential_missing"
     assert manifest["detail"].startswith("manifest write credential not configured")
     assert "writeFiles" in manifest["needed"] and "deleteFiles" in manifest["needed"]
-    row = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    row = await catalog.get_container(store, MATTER, "c-fb")
     assert row["manifest_status"] == "credential_missing" and row["revision"] == 1
     assert (
         row["manifest"]["path"] == "Exports/FB.propria.json"
@@ -153,9 +150,9 @@ async def test_archive_only_records_pending_extraction_and_does_not_fake_it(worl
     assert result["pinned"]["member_count"] == 1
     assert result["inventory"]["entries"] == 2 and result["inventory"]["matched"] == 0
     assert result["inventory"]["mismatches"] == 0
-    rows, _ = await catalog.page_members(store, ACTOR, MATTER, "c-solo")
+    rows, _ = await catalog.page_members(store, MATTER, "c-solo")
     assert [(r["path"], r["role"]) for r in rows] == [("Exports/Solo.zip", "archive")]
-    row = await catalog.get_container(store, ACTOR, MATTER, "c-solo")
+    row = await catalog.get_container(store, MATTER, "c-solo")
     assert row["archive_state"] == "archive_only: extraction pending"
 
 
@@ -164,7 +161,7 @@ async def test_a_damaged_archive_is_a_recorded_mismatch_not_a_crash(world):
     bucket.put(PREFIX + "Exports/Bad.zip", b"this is not a zip file at all" * 10)
     result = await mark({**command("Exports/Bad.zip", "archive"), "container_id": "c-bad"})
     assert result["inventory"]["mismatch_kinds"] == {"archive_unreadable": 1}
-    row = await catalog.get_container(store, ACTOR, MATTER, "c-bad")
+    row = await catalog.get_container(store, MATTER, "c-bad")
     assert row["mismatches"][0]["kind"] == "archive_unreadable"
 
 
@@ -176,7 +173,7 @@ async def test_refresh_flags_changed_and_missing_members_and_never_drops_a_mark(
     bucket.put(PREFIX + "Exports/FB/new.txt", b"late arrival")
     result = await mark(command())
     assert result["pinned"]["target_revision"] == 2
-    rows, _ = await catalog.page_members(store, ACTOR, MATTER, "c-fb")
+    rows, _ = await catalog.page_members(store, MATTER, "c-fb")
     by_path = {r["path"]: r for r in rows}
     assert len(rows) == 4, "no member row is dropped"
     assert by_path["Exports/FB/extra.txt"]["status"] == "changed"
@@ -190,7 +187,7 @@ async def test_refresh_flags_changed_and_missing_members_and_never_drops_a_mark(
         by_path["Exports/FB/new.txt"]["status"] == "ok"
         and by_path["Exports/FB/new.txt"]["added_revision"] == 2
     )
-    row = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    row = await catalog.get_container(store, MATTER, "c-fb")
     assert row["revision"] == 2 and row["flagged_member_count"] == 2
 
 
@@ -207,11 +204,11 @@ async def test_a_retried_container_commit_returns_the_stored_result_not_a_confli
         "marked_at": "2026-10-31T10:00:00Z",
         "workflow_id": "wf",
     }
-    before = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    before = await catalog.get_container(store, MATTER, "c-fb")
     again = await act.mark_container_activity(request)
     assert again == first["done"], "the retry reports exactly what the first commit reported"
     assert again["revision"] == 1
-    assert await catalog.get_container(store, ACTOR, MATTER, "c-fb") == before, "nothing rewritten"
+    assert await catalog.get_container(store, MATTER, "c-fb") == before, "nothing rewritten"
     # A different workflow ID is still recognised by the same request key (and the reverse).
     assert await act.mark_container_activity({**request, "workflow_id": "wf-other"}) == again
     other_key = {**cmd, "request_key": "other-key"}
@@ -232,7 +229,7 @@ async def test_a_competing_container_write_at_the_same_revision_still_conflicts(
     with pytest.raises(ApplicationError) as caught:
         await act.mark_container_activity(competing)
     assert caught.value.type == "ContainerConflict" and not caught.value.non_retryable
-    row = await catalog.get_container(store, ACTOR, MATTER, "c-fb")
+    row = await catalog.get_container(store, MATTER, "c-fb")
     assert row["last_workflow_id"] == "wf" and row["revision"] == 1, "the competing write lost"
     # A genuine refresh (next revision) is not mistaken for a retry.
     refreshed = await mark(command())
@@ -295,13 +292,12 @@ async def test_packages_reference_container_members_and_are_marked_as_units(
         }
     )
     assert done["revision"] == again["revision"] == 1, "a retried Activity is idempotent"
-    packages = await catalog.packages_of(store, ACTOR, MATTER, "c-fb")
+    packages = await catalog.packages_of(store, MATTER, "c-fb")
     assert packages == [
         {"package_id": "pkg-1", "name": "Messenger chats", "member_count": 2, "fingerprint": "fp"}
     ]
     marks = await catalog.marks_for(
         store,
-        ACTOR,
         MATTER,
         "b2-vault",
         ["Exports/FB/message_1.json", "Exports/FB/extra.txt", "Exports/FB"],
@@ -338,9 +334,7 @@ async def test_a_large_container_pages_through_the_catalog_without_a_cap(world):
     assert pinned["member_count"] == 1300
     seen, after, pages = [], "", 0
     while after is not None:
-        rows, after = await catalog.page_members(
-            store, ACTOR, MATTER, "c-big", after=after, limit=200
-        )
+        rows, after = await catalog.page_members(store, MATTER, "c-big", after=after, limit=200)
         seen += [r["path"] for r in rows]
         pages += 1
     assert len(seen) == 1300 and len(set(seen)) == 1300 and pages == 7

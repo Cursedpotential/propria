@@ -51,23 +51,16 @@ x-superindex-env: &superindex-env
   PROPRIA_WORKSPACE_DATABASE: workspaces
   PROPRIA_WORKSPACE_USERNAME: propria_workspace
   PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
-  PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE: /run/secrets/propria-workspace-token
-  PROPRIA_WORKSPACE_LOCK_DIR: /var/lib/superindex/state/workspace-locks
   PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
   TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
   TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
   PROFFER_PLACEMENT_URL: http://100.91.190.107:8091
-  PROFFER_PLACEMENT_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
 
   # Source: the catalog, never a re-walk (owner 2026-09-16). The query reads raw_duck.superindex_source_current,
   # a view over bucket_objects_current (casebible/tools/superindex_source_current_20261003.sql).
   INTAKE_SOURCE_MODE: ${INTAKE_SOURCE_MODE:-catalog}
   INTAKE_CATALOG_DSN: ${INTAKE_CATALOG_DSN}
   INTAKE_VAULT_BUCKET: ${INTAKE_VAULT_BUCKET:-salem-data}
-  # provider:bucket entries the index reads. B2 salem-data first; add r2:<bucket> entries once the R2 credential
-  # document is mounted and listed in OBJECT_STORES_JSON.
-  INTAKE_SOURCE_BUCKETS: ${INTAKE_SOURCE_BUCKETS:-b2:salem-data}
-  INTAKE_CATALOG_PATH_PREFIX: ${INTAKE_CATALOG_PATH_PREFIX:-}
   INTAKE_CATALOG_LIMIT: ${INTAKE_CATALOG_LIMIT:-0}
 
   # Object store, Probata's convention (source_roots.py). Add "r2":"/run/secrets/casebible-r2.json" when R2 is on.
@@ -163,8 +156,6 @@ x-superindex-volumes: &superindex-volumes
   # Read-only credential documents, Probata's convention.
   - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
   - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
-  - /data/probata/secrets/workspace/service-token:/run/secrets/propria-workspace-token:ro
-  - /data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro
 
 services:
   superindex:
@@ -197,7 +188,7 @@ services:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: superindex
-      SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-4}
+      SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-16}
       INTAKE_EXTRACT_RSS_LIMIT_MB: ${INTAKE_EXTRACT_RSS_LIMIT_MB:-3000}
       INTAKE_EXTRACT_TIME_BUDGET_S: ${INTAKE_EXTRACT_TIME_BUDGET_S:-0}
       INTAKE_GRAPH_MIN_INTERVAL_HOURS: ${INTAKE_GRAPH_MIN_INTERVAL_HOURS:-24}

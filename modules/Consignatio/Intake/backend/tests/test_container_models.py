@@ -123,12 +123,12 @@ def test_a_container_package_references_members_and_is_not_capped_at_2000():
             UnitDeclaration.model_validate(base_declaration(**bad))
 
 
-def test_a_direct_declaration_keeps_its_inline_bound():
+def test_a_direct_declaration_has_no_member_count_cap_but_needs_one_member():
     members = [{"member_id": str(i), "native_path": f"f{i}", "source": None} for i in range(2001)]
     root = {"source_root": "b2://bk/pre/a/"}
+    assert UnitDeclaration.model_validate(base_declaration(**root, members=members))
     with pytest.raises(ValidationError):
-        UnitDeclaration.model_validate(base_declaration(**root, members=members))
-    assert UnitDeclaration.model_validate(base_declaration(**root, members=members[:2000]))
+        UnitDeclaration.model_validate(base_declaration(**root, members=[]))
 
 
 def tar_bytes(files: dict[str, bytes], fmt=tarfile.PAX_FORMAT) -> bytes:

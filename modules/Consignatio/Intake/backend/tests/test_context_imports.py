@@ -24,7 +24,6 @@ from casebible_index.context.imports import NativeImport, decode_import
 from casebible_index.context.sources import PinnedSourceReader, SourceReadError
 from casebible_index.object_store import StoreCredentials
 
-TOKEN = "native-context-test-token-0123456789012345"
 SOURCE = {
     "matter_id": "matter-a",
     "unit_id": "unit-a",
@@ -115,15 +114,12 @@ def object_server():
 async def journey(object_server, tmp_path, monkeypatch):
     """Bind normal routes to actual DB and the actual source reader against fixture HTTP."""
     state, origin = object_server
-    token = tmp_path / "token"
-    token.write_text(TOKEN)
-    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(token))
     async with AsyncSurreal("mem://") as db, httpx.AsyncClient(timeout=5) as source_client:
         store = ContextStore(db)
         await store.initialize_schema()
         credentials = StoreCredentials("fixture-key", "fixture-secret", origin, "fixture-region")
         reader = PinnedSourceReader(
-            source_client, buckets=("b2:fixture",), credentials=lambda _: credentials
+            source_client, roots=(("b2:fixture", ""),), credentials=lambda _: credentials
         )
         app = FastAPI()
         app.include_router(router)
@@ -132,7 +128,6 @@ async def journey(object_server, tmp_path, monkeypatch):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
-            headers={"Authorization": f"Bearer {TOKEN}"},
         ) as client:
             yield client, state, reader
 
@@ -197,7 +192,7 @@ async def test_mutated_payload_cannot_overwrite_generation(journey):
 
 
 @pytest.mark.asyncio
-async def test_etag_pin_scope_auth_and_dev(journey):
+async def test_etag_pin_and_scope(journey):
     client, state, _ = journey
     etag_request = {
         **REQUEST,
@@ -208,12 +203,6 @@ async def test_etag_pin_scope_auth_and_dev(journey):
     state["etag"] = '"changed"'
     assert (await client.post("/context/imports", json=etag_request)).status_code == 409
     before = len(state["requests"])
-    assert (await client.post("/context/imports?mode=DEV", json=REQUEST)).status_code == 409
-    assert (
-        await client.post(
-            "/context/imports", json=REQUEST, headers={"Authorization": "Bearer wrong"}
-        )
-    ).status_code == 401
     wrong_kind = {**REQUEST, "source": {**SOURCE, "source_kind": "document"}}
     assert (await client.post("/context/imports", json=wrong_kind)).status_code == 422
     outside = {
@@ -233,6 +222,8 @@ async def test_oversize_is_explicit_not_truncated(journey):
     with pytest.raises(SourceReadError) as error:
         await reader.read(NativeImport.model_validate(REQUEST).source, maximum_bytes=1)
     assert error.value.status == 413
+    # With no bound given there is no size cap: the whole original is read.
+    assert await reader.read(NativeImport.model_validate(REQUEST).source) == RAW
 
 
 @pytest.mark.asyncio

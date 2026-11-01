@@ -193,8 +193,8 @@ def test_reuses_existing_intake_http_relay_without_new_client_or_writer(monkeypa
     unit, receipt = accepted_pair()
     called = []
 
-    async def fake_relay(method, path, body=None, *, mode="LIVE"):
-        called.append((method, path, body, mode))
+    async def fake_relay(method, path, body=None):
+        called.append((method, path, body))
         if path == "/units/" + UNIT:
             return copy.deepcopy(unit)
         if path == "/receipts/placement-receipt-1":
@@ -202,14 +202,12 @@ def test_reuses_existing_intake_http_relay_without_new_client_or_writer(monkeypa
         raise AssertionError("new/unknown placement endpoint invoked")
 
     monkeypatch.setattr(existing, "shared_placement_request", fake_relay)
-    reader = PlacementAcceptedReader(
-        ExistingIntakePlacementReader(mode="DEV"), receipt["receipt_id"]
-    )
+    reader = PlacementAcceptedReader(ExistingIntakePlacementReader(), receipt["receipt_id"])
     saved = asyncio.run(reader.read_accepted_unit(UNIT, "8"))
     assert saved is not None and saved["pg_manifest_ref"] == "placement-receipt-1"
     assert called == [
-        ("GET", "/units/unit-synthetic-001", None, "DEV"),
-        ("GET", "/receipts/placement-receipt-1", None, "DEV"),
+        ("GET", "/units/unit-synthetic-001", None),
+        ("GET", "/receipts/placement-receipt-1", None),
     ]
 
 
@@ -217,7 +215,7 @@ def test_relay_rejects_invalid_receipt_path_without_network_calls():
     """Reject path injection before the existing token-protected relay is invoked."""
     import asyncio
 
-    relay = ExistingIntakePlacementReader(mode="LIVE")
+    relay = ExistingIntakePlacementReader()
     with pytest.raises(UnitProjectionError):
         asyncio.run(relay.read_receipt("../bad"))
     with pytest.raises(UnitProjectionError):

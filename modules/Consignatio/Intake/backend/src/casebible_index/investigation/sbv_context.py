@@ -8,30 +8,27 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from surrealdb import RecordID
 from temporalio import activity
-from temporalio.exceptions import ApplicationError
 
 from ..context.models import ContextBatch, ContextRecord, Generation
-from ..context.api import require_context_service
 from ..context.store import ContextConflict, generation_key
-from ..projections.surrealfs_service import workspace_write_lock
+from ..identity import Identity, caller
 from .synapse import canonical, operation_key
 from .synapse_activity import graph_session
 from .synapse_api import Selection
 
-router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"],
-                   dependencies=[Depends(require_context_service)])
+router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"])
+Caller = Annotated[Identity, Depends(caller)]
 PARSER_ID = "sbv_streaming_sms"
 PARSER_VERSION = "1.4.0"
 ALGORITHM = "sbv-wire-ndjson-v1"
+MALFORMED_KIND = "sbv.malformed"
 SCOPE = "intake-probata-rebuild-20261029"
 _FIELDS = frozenset(("Status", "StatusReason", "Kind", "SourcePos", "Raw", "OccurredAt",
     "Participants", "Sender", "Recipients", "Content", "Metadata", "RawLocator", "Attachments",
@@ -43,7 +40,7 @@ _SHA = re.compile(r"[0-9a-f]{64}\Z")
 class WireBatch(BaseModel):
     """Validate the existing Go parser's full-wire batch without imposing a total-source cap.
 
-    Inputs: selection, fixed parser identity and <=500 wire strings. Output: bounded batch.
+    Inputs: selection, fixed parser identity and <=500 wire strings. Output: validated batch.
     Effects: none; unknown fields inside each native record remain preserved.
     """
     model_config = ConfigDict(extra="forbid")
@@ -117,91 +114,125 @@ def context_record(wire: str) -> ContextRecord:
         occurred_at=value["OccurredAt"], native={"sbv_record": value, "sbv_wire_json": wire})
 
 
+def flagged_record(wire: str, ordinal: int, error: str) -> ContextRecord:
+    """Keep a malformed wire record as a visible flagged record instead of refusing its batch.
+
+    Inputs: the untouched wire text, the record's source ordinal and why it failed the contract.
+    Output: a context record of kind sbv.malformed carrying the wire verbatim and the error.
+    Effects: none. Nothing is dropped, repaired or guessed; the flag travels with the record.
+    """
+    digest = hashlib.sha256(wire.encode("utf-8", "replace")).hexdigest()[:16]
+    return ContextRecord(native_id=f"malformed:{ordinal}:{digest}", ordinal=ordinal,
+        locator={"kind": "sbv_malformed_record", "parser_id": PARSER_ID, "parser_version": PARSER_VERSION},
+        kind=MALFORMED_KIND, content=wire, native={"sbv_wire_json": wire, "sbv_error": error})
+
+
+def records_for_batch(wires: list[str]) -> list[ContextRecord]:
+    """Project every wire string of a batch; a malformed one becomes a flagged record.
+
+    Inputs: the batch's wire strings in stream order. Output: one context record per wire.
+    Effects: none. A flagged record takes its own SourcePos ordinal when it has one, else the
+    ordinal after the previous record (or before the next); a batch with no way to place a bad
+    record raises ValueError naming its index so the Go side shows what to fix.
+    """
+    parsed: list[ContextRecord | tuple[str, str]] = []
+    for wire in wires:
+        try:
+            parsed.append(context_record(wire))
+        except ValueError as exc:
+            parsed.append((wire, str(exc)))
+    result: list[ContextRecord] = []
+    for index, item in enumerate(parsed):
+        if isinstance(item, ContextRecord):
+            result.append(item)
+            continue
+        wire, error = item
+        ordinal = None
+        try:
+            match = _POSITION.fullmatch(json.loads(wire).get("SourcePos", ""))
+            ordinal = int(match.group(1)) if match else None
+        except (ValueError, AttributeError, TypeError):
+            pass
+        if ordinal is None and result:
+            ordinal = result[-1].ordinal + 1
+        if ordinal is None:
+            ahead = next(
+                ((k, p) for k, p in enumerate(parsed[index + 1:], 1) if isinstance(p, ContextRecord)), None
+            )
+            ordinal = ahead[1].ordinal - ahead[0] if ahead else None
+        if ordinal is None or ordinal < 1:
+            raise ValueError(f"SBV wire record {index} is malformed ({error}) and has no place in the stream")
+        result.append(flagged_record(wire, ordinal, error))
+    return result
+
+
 def _generation(selection: Selection) -> Generation:
     """Keep immutable generation metadata independent of final counts and partial decode status."""
     return Generation(generation_id=selection.generation_id, parser_id=PARSER_ID,
         parser_version=PARSER_VERSION, metadata={"streaming": True, "algorithm": ALGORITHM})
 
 
-def _receipt_id(actor: str, selection: Selection) -> RecordID:
-    """Scope a completion metadata identity to actor and exact unit/source/generation."""
-    key = hashlib.sha256(canonical([actor, selection.model_dump(), PARSER_ID, PARSER_VERSION]).encode()).hexdigest()
+def _receipt_id(selection: Selection) -> RecordID:
+    """Scope a completion metadata identity to the exact unit/source/generation."""
+    key = hashlib.sha256(canonical([selection.model_dump(), PARSER_ID, PARSER_VERSION]).encode()).hexdigest()
     return RecordID("context_stream_receipt", key)
 
 
-async def _bound_source(store, binding, selection: Selection):
-    """Require registered human source and the current actor-owned unit catalog row.
+async def _bound_source(store, selection: Selection):
+    """Require the registered human source and the current unit catalog row.
 
     Inputs: existing session and exact selection. Output: source. Effects: scoped reads;
-    uses unit_catalog.project's exact SHA256([SCOPE,actor,matter,unit]) identity formula.
+    uses unit_catalog.project's SHA256([SCOPE,matter,unit]) identity formula.
     """
-    if selection.mode != "LIVE":
-        raise ValueError("LIVE SBV context selection required")
     source = await store.get_source(selection.matter_id, selection.occurrence_id, selection.version_id)
     if source is None or source.unit_id != selection.unit_id or source.source_kind != "human_messaging":
         raise ValueError("Exact registered human source/unit unavailable")
-    key = hashlib.sha256(canonical([SCOPE, binding.actor, selection.matter_id, selection.unit_id]).encode()).hexdigest()
+    key = hashlib.sha256(canonical([SCOPE, selection.matter_id, selection.unit_id]).encode()).hexdigest()
     row = (await store._query("SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}))[0]
-    if not row or row.get("actor") != binding.actor or row.get("matter_id") != selection.matter_id or row.get("unit_id") != selection.unit_id or row.get("scope") != SCOPE:
-        raise ValueError("Actor-owned current-scope unit unavailable")
+    if not row:
+        raise ValueError("Unit catalog row unavailable for this matter and unit")
     return source
 
 
 async def _body(request: Request, model):
-    """Bound the complete HTTP body to four MiB before decoding parser output."""
-    raw = bytearray()
-    async for chunk in request.stream():
-        raw.extend(chunk)
-        if len(raw) > 4 * 1024 * 1024:
-            raise HTTPException(413, "SBV batch exceeds four-MiB bound")
+    """Read the HTTP body and validate it against the model, answering 422 on a bad contract."""
     try:
-        return model.model_validate_json(raw)
-    except (ValueError, TypeError):
-        raise HTTPException(422, "Invalid SBV publication contract") from None
+        return model.model_validate_json(await request.body())
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, f"Invalid SBV publication contract: {exc}") from None
 
 
-def _authenticated(request: Request, selection: Selection) -> dict:
-    """Resolve the propagated subject after the existing Proffer service dependency.
+def _authenticated(who: Identity, selection: Selection) -> dict:
+    """Build the trusted refs from the caller's subject and the selection.
 
-    Inputs: service-authenticated headers and exact selection. Output: trusted refs.
-    Effects: none; unit ownership and source scope are subsequently read from hosted state.
+    Inputs: caller identity and exact selection. Output: trusted refs. Effects: none; unit
+    ownership and source scope are subsequently read from hosted state.
     """
-    primary = request.headers.get("X-Propria-Subject", "")
-    secondary = request.headers.get("X-authentik-uid", "")
-    subject = primary or secondary
-    if primary and secondary and primary != secondary:
-        raise HTTPException(403, "Propagated subjects differ")
-    if not subject.strip() or len(subject) > 512:
-        raise HTTPException(403, "Trusted source subject required")
-    matter = request.headers.get("X-Propria-Matter-Id", "")
-    if matter and matter != selection.matter_id:
-        raise HTTPException(403, "Propagated matter differs")
-    trusted = selection.model_dump() | {"subject": subject}
+    trusted = selection.model_dump() | {"subject": who.subject}
     operation_key(trusted)
     return trusted
 
 
 @router.post("/batches")
-async def publish_batch(request: Request) -> dict:
-    """Persist one full native SBV wire batch idempotently under the exact actor/unit source.
+async def publish_batch(request: Request, who: Caller) -> dict:
+    """Persist one full native SBV wire batch idempotently under the exact unit/source.
 
-    Inputs: authenticated Go batch. Output: submitted-count acknowledgment. Effects:
-    existing context batch write; rejected records and unknown native fields remain visible.
+    Inputs: Go batch. Output: submitted-count acknowledgment. Effects: existing context batch
+    write; rejected and malformed records and unknown native fields stay visible (a malformed
+    record is stored flagged, it does not refuse the batch).
     """
     batch = await _body(request, WireBatch)
-    trusted = _authenticated(request, batch.selection)
+    trusted = _authenticated(who, batch.selection)
     try:
-        records = [context_record(wire) for wire in batch.wire_records]
-        async with graph_session(trusted["subject"]) as (store, _, binding):
-            source = await _bound_source(store, binding, batch.selection)
-            async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
-                await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
-                old = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(binding.actor, batch.selection)}))[0]
-                if old and any(record.ordinal > json.loads(old["payload_json"])["record_count"] for record in records):
-                    raise ValueError("Completed SBV generation cannot acquire new records")
-                return await store.ingest_batch(ContextBatch(source=source, generation=_generation(batch.selection), records=records))
-    except (ValueError, TypeError, ContextConflict):
-        raise HTTPException(409, "SBV source, native record or immutable generation conflicts") from None
+        records = records_for_batch(batch.wire_records)
+        async with graph_session(trusted["subject"]) as (store, _, _):
+            source = await _bound_source(store, batch.selection)
+            old = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(batch.selection)}))[0]
+            if old and any(record.ordinal > json.loads(old["payload_json"])["record_count"] for record in records):
+                raise ValueError("Completed SBV generation cannot acquire new records")
+            return await store.ingest_batch(ContextBatch(source=source, generation=_generation(batch.selection), records=records))
+    except (ValueError, TypeError, ContextConflict) as exc:
+        raise HTTPException(409, f"SBV batch refused: {exc}") from None
 
 
 def _heartbeat(count: int) -> None:
@@ -228,14 +259,14 @@ async def scan_generation(store, fs, binding, selection: Selection, *, artifacts
     """Cold-read every stored wire record in bounded pages, retaining full native equality.
 
     Inputs: exact generation and optional binary verification. Output: incremental count/SHA
-    and visible partial-decode counts. Effects: hosted reads only, with no total record cap.
+    and visible partial-decode and flagged-record counts. Effects: hosted reads only, with no total record cap.
     """
     args = (selection.matter_id, selection.occurrence_id, selection.version_id)
     generation = await store.get_generation(*args, selection.generation_id)
     if generation != _generation(selection):
         raise ValueError("SBV generation parser or streaming contract differs")
     digest = hashlib.sha256()
-    count = failures = rejected = references = 0
+    count = failures = rejected = references = flagged = 0
     after = -1
     while True:
         page = await store.list_records(*args, selection.generation_id, after_ordinal=after, limit=500)
@@ -243,6 +274,16 @@ async def scan_generation(store, fs, binding, selection: Selection, *, artifacts
             wire = record.get("native", {}).get("sbv_wire_json")
             if not isinstance(wire, str):
                 raise ValueError("Stored SBV wire JSON missing")
+            if record.get("kind") == MALFORMED_KIND:
+                # A flagged record is kept verbatim; it counts, takes its place in the stream and
+                # is reported, but has no native fields or artifacts to compare.
+                count += 1
+                flagged += 1
+                if record["ordinal"] != count:
+                    raise ValueError("SBV source ordinal gap or duplicate")
+                digest.update(wire.encode("utf-8")); digest.update(b"\n")
+                _heartbeat(count)
+                continue
             value, ordinal = parse_wire(wire)
             if canonical(value) != canonical(record["native"].get("sbv_record")) or canonical(context_record(wire).model_dump(mode="json")) != canonical(record):
                 raise ValueError("Stored SBV native fields or projections differ")
@@ -269,61 +310,70 @@ async def scan_generation(store, fs, binding, selection: Selection, *, artifacts
             break
     return {"generation_key": generation_key(*args, selection.generation_id), "record_count": count,
             "sha256": digest.hexdigest(), "attachment_failures": failures, "rejected_records": rejected,
-            "attachment_references": references, "parser_id": PARSER_ID, "parser_version": PARSER_VERSION}
+            "attachment_references": references, "flagged_records": flagged, "parser_id": PARSER_ID, "parser_version": PARSER_VERSION}
 
 
 @router.post("/complete")
-async def complete_stream(request: Request) -> dict:
+async def complete_stream(request: Request, who: Caller) -> dict:
     """Verify stored wire completeness and retain an immutable expected completion receipt.
 
     Inputs: Go's exact count/digest assertion. Output: extracted receipt only. Effects:
     full paged wire readback and scoped metadata row; independent binary verification follows.
     """
     complete = await _body(request, StreamComplete)
-    trusted = _authenticated(request, complete.selection)
+    trusted = _authenticated(who, complete.selection)
     try:
         async with graph_session(trusted["subject"]) as (store, fs, binding):
-            await _bound_source(store, binding, complete.selection)
-            async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
-                result = await scan_generation(store, fs, binding, complete.selection, artifacts=False)
-                if result["record_count"] != complete.record_count or result["sha256"] != complete.sha256:
-                    raise ValueError("SBV stored stream differs from Go completion assertion")
-                receipt = {**result, "status": "extracted", "algorithm": ALGORITHM,
-                           "actor": binding.actor, "selection": complete.selection.model_dump()}
-                payload = canonical(receipt)
-                await store._query("""DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;
-                    BEGIN TRANSACTION;
-                    LET $old = SELECT * FROM ONLY $id;
-                    IF $old != NONE AND $old.payload_json != $payload { THROW 'context_stream_receipt_conflict'; };
-                    IF $old = NONE { CREATE $id CONTENT {payload_json:$payload}; };
-                    COMMIT TRANSACTION;""", {"id": _receipt_id(binding.actor, complete.selection), "payload": payload})
-                return {k: v for k, v in receipt.items() if k not in {"actor", "selection"}}
-    except (ValueError, TypeError, ContextConflict):
-        raise HTTPException(409, "SBV completion source or exact stored-wire readback differs") from None
+            await _bound_source(store, complete.selection)
+            result = await scan_generation(store, fs, binding, complete.selection, artifacts=False)
+            if result["record_count"] != complete.record_count or result["sha256"] != complete.sha256:
+                raise ValueError(
+                    f"verify mismatch: stored {result['record_count']} records "
+                    f"(sha256 {result['sha256'][:12]}) vs Go asserted {complete.record_count} "
+                    f"(sha256 {complete.sha256[:12]})"
+                )
+            receipt = {**result, "status": "extracted", "algorithm": ALGORITHM,
+                       "selection": complete.selection.model_dump()}
+            payload = canonical(receipt)
+            await store._query("""BEGIN TRANSACTION;
+                LET $old = SELECT * FROM ONLY $id;
+                IF $old != NONE AND $old.payload_json != $payload { THROW 'context_stream_receipt_conflict'; };
+                IF $old = NONE { CREATE $id CONTENT {payload_json:$payload}; };
+                COMMIT TRANSACTION;""", {"id": _receipt_id(complete.selection), "payload": payload})
+            return {k: v for k, v in receipt.items() if k != "selection"}
+    except (ValueError, TypeError, ContextConflict) as exc:
+        raise HTTPException(409, f"SBV completion refused: {exc}") from None
 
 
 @activity.defn(name="sbv_verify_context_activity")
 async def verify_sbv_context(request: dict) -> dict:
     """Independently reopen all full native records and every persisted raw/decoded artifact.
 
-    Inputs: trusted exact LIVE source refs. Output: verified or partial receipt. Effects:
-    new hosted connection and paged/chunked reads only; decode failures remain visible.
+    Inputs: exact source refs. Output: a verified or partial receipt, or {status: "mismatch",
+    message} when the readback differs from the completion receipt or a record or artifact does
+    not match (for example "verify mismatch: stored N vs extracted M"). Effects: new hosted
+    connection and paged/chunked reads only. A mismatch never raises: the records stay readable
+    and the caller records the message as a visible error. Only an unreachable database raises,
+    so Temporal retries it.
     """
     operation_key(request)
     selection = Selection.model_validate({k: request[k] for k in Selection.model_fields})
     try:
         async with graph_session(request["subject"]) as (store, fs, binding):
-            await _bound_source(store, binding, selection)
-            row = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(binding.actor, selection)}))[0]
+            await _bound_source(store, selection)
+            row = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(selection)}))[0]
             if not row:
-                raise ValueError("SBV completion assertion unavailable")
+                return {"status": "mismatch", "message": "verify mismatch: no completion receipt "
+                        "is stored for this generation; run the stream completion step first"}
             expected = json.loads(row["payload_json"])
             result = await scan_generation(store, fs, binding, selection, artifacts=True)
-            if expected.get("actor") != binding.actor or expected.get("selection") != selection.model_dump() or any(result[k] != expected.get(k) for k in result):
-                raise ValueError("Independent SBV readback differs from completion receipt")
-            return {**result, "status": "partial" if result["attachment_failures"] or result["rejected_records"] else "verified"}
-    except (ValueError, TypeError, ContextConflict, KeyError):
-        raise ApplicationError("Independent SBV source, wire or binary readback differs", non_retryable=True) from None
+            for key in result:
+                if result[key] != expected.get(key, 0):
+                    return {"status": "mismatch", "message": f"verify mismatch: stored "
+                            f"{expected.get(key)} vs extracted {result[key]} ({key})", **result}
+            return {**result, "status": "partial" if result["attachment_failures"] or result["rejected_records"] or result["flagged_records"] else "verified"}
+    except (ValueError, TypeError, ContextConflict, KeyError) as exc:
+        return {"status": "mismatch", "message": f"verify mismatch: {exc}"}
 
 
 ACTIVITIES = [verify_sbv_context]

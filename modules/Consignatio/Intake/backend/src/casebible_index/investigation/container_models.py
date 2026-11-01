@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .synapse import MAX_PAYLOAD_BYTES
 from .unit_catalog import SCOPE
 
 ROOTS_ENV = "SOURCE_ROOTS_JSON"
@@ -28,7 +29,7 @@ DEFAULT_ROOTS = (
 INVENTORY_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")
 ARCHIVE_SUFFIXES = (*INVENTORY_SUFFIXES, ".7z", ".rar", ".gz", ".bz2", ".xz")
 MANIFEST_SUFFIX = ".propria.json"
-MAX_PACKAGE_BODY_BYTES = 1536 * 1024
+MAX_PACKAGE_BODY_BYTES = MAX_PAYLOAD_BYTES  # the Temporal payload limit, the one real bound
 _SCHEME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 
 

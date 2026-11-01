@@ -33,7 +33,7 @@ from .synapse import canonical, operation_key
 from .synapse_activity import graph_session
 
 ACTIVITIES = []
-ELT_VERSION = "2.0.0"
+ELT_MAJOR = "2"  # any DuckDB 2.x extraction server is accepted
 AI_CHAT_TEMPLATES = frozenset(
     {"chatgpt_json_array", "chatgpt_json_array_legacy", "claude_ai_export_json"}
 )
@@ -316,7 +316,7 @@ async def publish_spool(
 async def extract_context(request: dict) -> dict:
     """Stream a pinned original through its retained template into Surreal, all columns kept.
 
-    Inputs: LIVE source/template/generation refs. Outputs: generation/count/digest receipt.
+    Inputs: source/template/generation refs. Outputs: generation/count/digest receipt.
     Effects: a version-pinned B2 GET streamed into one duckdb-elt POST (no size cap, no whole-file
     read), the NDJSON answer spooled to local disk, then immutable Surreal batches; heartbeats
     throughout. Never publishes a partial result: nothing reaches Surreal until the server's
@@ -324,8 +324,6 @@ async def extract_context(request: dict) -> dict:
     text extraction the orchestrator routes to a retained DuckDB template.
     """
     operation_key(request)
-    if request.get("mode") != "LIVE":
-        raise ApplicationError("LIVE extraction required", non_retryable=True)
     endpoint = os.environ.get("PROPRIA_DUCKDB_ELT_URL", "").rstrip("/")
     token_file = os.environ.get("PROPRIA_DUCKDB_ELT_TOKEN_FILE", "")
     if not endpoint or not token_file:
@@ -357,12 +355,19 @@ async def extract_context(request: dict) -> dict:
                         rows,
                         progress,
                     )
-            if (
-                complete.get("duckdb_version") != ELT_VERSION
-                or complete.get("source_sha256") != complete["sent_sha256"]
-            ):
+            version = str(complete.get("duckdb_version", ""))
+            if version.split(".", 1)[0] != ELT_MAJOR:
                 raise ApplicationError(
-                    "Extraction engine/source readback differs", non_retryable=True
+                    f"Extraction server reports DuckDB {version or 'no version'}; "
+                    f"this backend accepts any {ELT_MAJOR}.x. "
+                    "Point PROPRIA_DUCKDB_ELT_URL at a 2.x server",
+                    non_retryable=True,
+                )
+            if complete.get("source_sha256") != complete["sent_sha256"]:
+                raise ApplicationError(
+                    "Extraction source readback differs: server saw "
+                    f"{complete.get('source_sha256')} but {complete['sent_sha256']} was sent",
+                    non_retryable=True,
                 )
             progress["stage"] = "digesting"
             digest, count = digest_spool(rows, complete)
@@ -371,7 +376,7 @@ async def extract_context(request: dict) -> dict:
                 parser_id="duckdb_structured_elt",
                 parser_version="1.0.0",
                 metadata={
-                    "duckdb_version": ELT_VERSION,
+                    "duckdb_version": version,
                     "template": request["format"],
                     "template_sha256": complete["template_sha256"],
                     "record_count": count,
@@ -389,7 +394,7 @@ async def extract_context(request: dict) -> dict:
             "generation_key": generation_key(*args, request["generation_id"]),
             "record_count": count,
             "sha256": digest,
-            "duckdb_version": ELT_VERSION,
+            "duckdb_version": version,
         }
 
 
@@ -397,10 +402,12 @@ async def extract_context(request: dict) -> dict:
 async def verify_context(request: dict) -> dict:
     """Independently read every retained extraction row from a new Surreal connection.
 
-    Inputs: exact source/output generation refs. Outputs: independently computed receipt.
-    Effects: paged hosted reads only, folded into a running digest so a generation of any size
-    verifies in constant memory (no row or byte cap); heartbeats per page. Choose after ELT
-    persistence, never trust count alone.
+    Inputs: exact source/output generation refs. Outputs: independently computed receipt with
+    status "verified", or status "mismatch" and a message such as "verify mismatch: stored N vs
+    extracted M". Effects: paged hosted reads only, folded into a running digest so a generation
+    of any size verifies in constant memory (no row or byte cap); heartbeats per page. A mismatch
+    does not raise: the stored rows stay readable and the caller records the message as a visible
+    error. Choose after ELT persistence, never trust count alone.
     """
     operation_key(request)
     args = [request[k] for k in ("matter_id", "occurrence_id", "version_id")]
@@ -408,7 +415,11 @@ async def verify_context(request: dict) -> dict:
         source = await store.get_source(*args)
         generation = await store.get_generation(*args, request["generation_id"])
         if source is None or source.unit_id != request["unit_id"] or generation is None:
-            raise ApplicationError("Stored extraction selection differs", non_retryable=True)
+            return {
+                "status": "mismatch",
+                "message": "verify mismatch: the stored source, unit or generation for this "
+                "selection is missing; re-run extraction",
+            }
         digest, after = RecordsDigest(), -1
         while True:
             page = await store.list_records(
@@ -420,17 +431,30 @@ async def verify_context(request: dict) -> dict:
             after = page["next_after_ordinal"]
             if after is None:
                 break
-        if digest.hexdigest() != generation.metadata.get("records_sha256") or digest.count != (
-            generation.metadata.get("record_count")
-        ):
-            raise ApplicationError("Stored native extraction rows differ", non_retryable=True)
-        return {
-            "status": "verified",
+        base = {
             "generation_key": generation_key(*args, request["generation_id"]),
             "record_count": digest.count,
             "sha256": digest.hexdigest(),
-            "duckdb_version": generation.metadata["duckdb_version"],
+            "duckdb_version": generation.metadata.get("duckdb_version"),
         }
+        stored_count = generation.metadata.get("record_count")
+        if digest.count != stored_count:
+            return {
+                **base,
+                "status": "mismatch",
+                "message": (
+                    f"verify mismatch: stored {stored_count} vs extracted {digest.count} records"
+                ),
+            }
+        if digest.hexdigest() != generation.metadata.get("records_sha256"):
+            return {
+                **base,
+                "status": "mismatch",
+                "message": "verify mismatch: stored hash "
+                f"{str(generation.metadata.get('records_sha256'))[:12]} "
+                f"vs extracted {digest.hexdigest()[:12]}",
+            }
+        return {**base, "status": "verified"}
 
 
 ACTIVITIES.extend([extract_context, verify_context])

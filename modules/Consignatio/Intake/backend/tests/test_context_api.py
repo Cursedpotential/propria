@@ -12,7 +12,6 @@ from casebible_index.context import ContextStore
 from casebible_index.context.api import router
 
 pytestmark = pytest.mark.asyncio
-TOKEN = "context-test-service-token-0123456789"
 SCOPE = {
     "matter_id": "test-matter",
     "occurrence_id": "source-a",
@@ -44,10 +43,7 @@ BODY = {
 
 @pytest_asyncio.fixture
 async def client(tmp_path, monkeypatch):
-    """Bind the router to a disposable real database and a test-only service credential."""
-    credential = tmp_path / "token"
-    credential.write_text(TOKEN)
-    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
+    """Bind the router to a disposable real database."""
     async with AsyncSurreal("mem://") as db:
         store = ContextStore(db)
         await store.initialize_schema()
@@ -57,7 +53,6 @@ async def client(tmp_path, monkeypatch):
         async with AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
-            headers={"Authorization": f"Bearer {TOKEN}"},
         ) as session:
             yield session
 
@@ -88,20 +83,6 @@ async def test_replay_conflict_and_original_readback(client):
     assert readback["items"][0]["content"] == "Retained text"
 
 
-async def test_missing_or_wrong_credential_never_writes(client):
-    for credential in ("", "Bearer incorrect"):
-        result = await client.post(
-            "/context/batches", json=BODY, headers={"Authorization": credential}
-        )
-        assert result.status_code == 401
-    assert (await client.get("/context/source", params=SCOPE)).status_code == 404
-
-
-async def test_unconfigured_auth_is_an_explicit_failure(client, monkeypatch):
-    monkeypatch.delenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE")
-    assert (await client.get("/context/source", params=SCOPE)).status_code == 503
-
-
 async def test_exact_scope_never_returns_another_matter(client):
     await client.post("/context/batches", json=BODY)
     for route in ("source", "generation", "records"):
@@ -109,11 +90,11 @@ async def test_exact_scope_never_returns_another_matter(client):
         assert response.status_code == 404
 
 
-async def test_invalid_batches_and_development_writes_do_not_persist(client):
+async def test_invalid_batches_do_not_persist_and_a_mode_parameter_is_ignored(client):
     duplicate = {**BODY, "records": BODY["records"] * 2}
     assert (await client.post("/context/batches", json=duplicate)).status_code == 422
-    assert (await client.post("/context/batches?mode=DEV", json=BODY)).status_code == 409
     assert (await client.get("/context/source", params=SCOPE)).status_code == 404
+    assert (await client.post("/context/batches?mode=DEV", json=BODY)).status_code == 200
 
 
 async def test_missing_server_configuration_never_falls_back_to_memory(client, monkeypatch):

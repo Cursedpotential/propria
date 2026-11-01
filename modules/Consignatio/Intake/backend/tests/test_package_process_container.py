@@ -38,7 +38,6 @@ SESSION_MODULES = (
     "container_api",
     "package_process",
     "unit_catalog",
-    "unit_process",
 )
 
 
@@ -49,9 +48,6 @@ async def world(monkeypatch, tmp_path):
     bucket.put(PREFIX + "Exports/FB/sms.xml", SMS)
     bucket.put(PREFIX + "Exports/FB/photos/a.jpg", b"\xff\xd8\xff" + b"x" * 40)
     bucket.put(PREFIX + "Exports/FB/other.txt", b"not selected")
-    lock = tmp_path / "locks"
-    lock.mkdir()
-    monkeypatch.setenv("PROPRIA_WORKSPACE_LOCK_DIR", str(lock))
     install_bucket(monkeypatch, tmp_path, bucket)
     async with embedded_store() as store:
 
@@ -198,7 +194,7 @@ async def test_registering_a_member_makes_it_readable_and_is_idempotent(world):
     }
     # The reader selects by the unit catalog's version entries: the source must be visible there.
     selection = Selection("pkg-1", first["occurrence_id"], first["version_id"], None)
-    projection, matches = await _authorize(store, binding_for(ACTOR), MATTER, selection)
+    projection, matches = await _authorize(store, MATTER, selection)
     assert matches and matches[0]["source"]["source_kind"] == "human_messaging"
     assert projection["projection"]["declaration"]["container_id"] == "c-fb"
 
@@ -208,7 +204,7 @@ async def test_registering_a_member_keeps_the_package_linked_to_its_container(wo
     from casebible_index.investigation import container_catalog as catalog
 
     _, store, _ = world
-    before = await catalog.packages_of(store, ACTOR, MATTER, "c-fb")
+    before = await catalog.packages_of(store, MATTER, "c-fb")
     assert [p["package_id"] for p in before] == ["pkg-1"]
     for member in (await package_process.resolve_members(REQUEST))["members"]:
         await package_process.register_member_source(
@@ -224,7 +220,7 @@ async def test_registering_a_member_keeps_the_package_linked_to_its_container(wo
     # The unit row now carries registered versions, and still its top-level container_id.
     row = (await store._query("SELECT * FROM ONLY $id;", {"id": _unit_rid()}))[0]
     assert row["container_id"] == "c-fb" and len(json.loads(row["payload_json"])["versions"]) == 2
-    after = await catalog.packages_of(store, ACTOR, MATTER, "c-fb")
+    after = await catalog.packages_of(store, MATTER, "c-fb")
     assert after == before, "the container still lists the package and its count is unchanged"
     # The route refuses a second package with the same name by reading exactly this list.
     assert any(p["name"] == "Messenger chats" and p["package_id"] != "pkg-2" for p in after)
@@ -270,7 +266,7 @@ async def test_the_reader_opens_a_verified_generation_only_after_catalog_enrichm
     )
     pinned = Selection("pkg-1", registered["occurrence_id"], registered["version_id"], "gen-1")
     with pytest.raises(HTTPException) as refused:
-        await _authorize(store, binding_for(ACTOR), MATTER, pinned)
+        await _authorize(store, MATTER, pinned)
     assert refused.value.status_code == 404, "registration alone does not list the generation"
 
     receipt = await unit_catalog.enrich_unit(
@@ -285,26 +281,23 @@ async def test_the_reader_opens_a_verified_generation_only_after_catalog_enrichm
         }
     )
     assert receipt["metadata_state"] == "enriched_from_retained_generation"
-    projection, matches = await _authorize(store, binding_for(ACTOR), MATTER, pinned)
+    projection, matches = await _authorize(store, MATTER, pinned)
     assert [m["selection"]["generation_id"] for m in matches] == ["gen-1"]
     assert matches[0]["temporal_bounds"]["start"] == "2026-01-02T03:04:05+00:00"
     # The unversioned selection still resolves, and enrichment kept the package under its container.
     await _authorize(
         store,
-        binding_for(ACTOR),
         MATTER,
         Selection("pkg-1", registered["occurrence_id"], registered["version_id"], None),
     )
-    assert [p["package_id"] for p in await catalog.packages_of(store, ACTOR, MATTER, "c-fb")] == [
-        "pkg-1"
-    ]
+    assert [p["package_id"] for p in await catalog.packages_of(store, MATTER, "c-fb")] == ["pkg-1"]
 
 
 def _unit_rid():
     """Return the unit-catalog record ID of the fixture package."""
     from surrealdb import RecordID
 
-    return RecordID("context_unit_catalog", identity([SCOPE, ACTOR, MATTER, "pkg-1"]))
+    return RecordID("context_unit_catalog", identity([SCOPE, MATTER, "pkg-1"]))
 
 
 async def test_a_different_kind_for_the_same_member_never_overwrites_the_source(world):
@@ -369,7 +362,7 @@ async def test_marking_the_package_again_keeps_its_registered_sources(world):
         }
     )
     selection = Selection("pkg-1", registered["occurrence_id"], registered["version_id"], None)
-    _, matches = await _authorize(store, binding_for(ACTOR), MATTER, selection)
+    _, matches = await _authorize(store, MATTER, selection)
     assert matches
 
 

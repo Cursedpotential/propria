@@ -1,4 +1,4 @@
-"""Container routes: auth, tree with marks, creation rules, Dev blocker, packages, guard, progress.
+"""Container routes: identity, tree with marks, creation, packages, guard, progress.
 
 The catalog is real embedded SurrealDB and the bucket an S3-compatible fake. Only Temporal is stood
 in
@@ -28,9 +28,7 @@ from casebible_index.investigation import container_activities, container_api, c
 from casebible_index.investigation.container_api import queue_pollers
 
 pytestmark = pytest.mark.asyncio
-TOKEN = "t" * 40
 HEADERS = {
-    "Authorization": f"Bearer {TOKEN}",
     "X-Propria-Subject": "owner",
     "X-Propria-Matter-Id": "matter-1",
 }
@@ -46,12 +44,6 @@ async def api(monkeypatch, tmp_path):
     for name, data in entries.items():
         bucket.put(PREFIX + "Exports/FB/" + name, data)
     bucket.put(PREFIX + "Exports/Other/readme.txt", b"hi")
-    credential = tmp_path / "token"
-    credential.write_text(TOKEN)
-    lock = tmp_path / "locks"
-    lock.mkdir()
-    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
-    monkeypatch.setenv("PROPRIA_WORKSPACE_LOCK_DIR", str(lock))
     monkeypatch.setenv("INTAKE_SPOOL_DIR", str(tmp_path))
     install_bucket(monkeypatch, tmp_path, bucket)
     started: list[dict] = []
@@ -71,12 +63,18 @@ async def api(monkeypatch, tmp_path):
             yield client, bucket, started
 
 
-async def test_every_route_needs_the_service_credential_and_actor_headers(api):
+async def test_every_route_needs_the_subject_and_matter_headers(api):
     client, _, _ = api
-    assert (await client.get("/context/containers/roots")).status_code == 401
-    assert (
-        await client.get("/context/containers/roots", headers={"Authorization": f"Bearer {TOKEN}"})
-    ).status_code == 403
+    missing = await client.get("/context/containers/roots")
+    assert missing.status_code == 403 and "X-Propria-Subject" in missing.json()["detail"]
+    no_matter = await client.get(
+        "/context/containers/roots", headers={"X-Propria-Subject": "owner"}
+    )
+    assert no_matter.status_code == 403 and "X-Propria-Matter-Id" in no_matter.json()["detail"]
+    clash = await client.get(
+        "/context/containers/roots", headers={**HEADERS, "X-authentik-uid": "someone-else"}
+    )
+    assert clash.status_code == 403
 
 
 async def test_roots_lists_the_b2_root_and_the_catalog_only_when_configured(api, monkeypatch):
@@ -191,45 +189,45 @@ async def test_creation_rejects_bad_requests_before_dispatch(api):
     client, _, started = api
     ok = {"root": "b2-vault", "path": "Exports/FB", "request_key": "k"}
     assert (
-        await client.post(
-            "/context/containers", json={**ok, "path": "Exports/Missing"}, headers=HEADERS
-        )
-    ).status_code == 422
-    assert (
         await client.post("/context/containers", json={**ok, "path": "../x"}, headers=HEADERS)
     ).status_code == 422
     assert (
         await client.post("/context/containers", json={**ok, "root": "r2"}, headers=HEADERS)
     ).status_code == 422
-    mismatch = await client.post(
-        "/context/containers", json=ok, headers={**HEADERS, "Idempotency-Key": "other"}
-    )
-    assert mismatch.status_code == 422
-    await mark(command())
-    nested = await client.post(
-        "/context/containers", json={**ok, "path": "Exports/FB/photos"}, headers=HEADERS
-    )
-    assert nested.status_code == 409 and "split" in nested.json()["detail"]
     assert started == []
+
+
+async def test_creation_leaves_existence_and_nesting_checks_to_the_activity(api):
+    """The route does no bucket or catalog pre-flight: a missing or nested path still starts."""
+    client, bucket, started = api
+    await mark(command())
+    before = len(bucket.requests)
+    ok = {"root": "b2-vault", "request_key": "k"}
+    for path in ("Exports/Missing", "Exports/FB/photos"):
+        created = await client.post(
+            "/context/containers", json={**ok, "path": path}, headers=HEADERS
+        )
+        assert created.status_code == 202
+    assert len(started) == 2 and len(bucket.requests) == before
 
 
 async def test_a_folder_whose_first_key_is_deleted_still_counts_as_existing(api, monkeypatch):
     """Delete markers are filtered, so the first page can be empty while a later one is not."""
-    client, bucket, started = api
+    _, bucket, _ = api
     for name in ("a-gone.txt", "b-gone.txt"):
         bucket.put(PREFIX + "Exports/Mixed/" + name, b"old")
         bucket.remove(PREFIX + "Exports/Mixed/" + name)
     bucket.put(PREFIX + "Exports/Mixed/c-live.txt", b"live")
     # One key per page, so the first two pages hold nothing but delete markers.
     monkeypatch.setattr(container_activities, "EXISTENCE_PAGE", 1)
-    body = {"root": "b2-vault", "path": "Exports/Mixed", "request_key": "mixed"}
-    created = await client.post("/context/containers", json=body, headers=HEADERS)
-    assert created.status_code == 202, created.text
-    assert started[-1]["payload"]["base"] == "Exports/Mixed"
-    # A folder whose every key is deleted is still reported as empty.
+    cmd = command("Exports/Mixed", container_id="c-mixed")
+    pinned = await container_activities.container_members_activity({"command": cmd})
+    assert pinned["member_count"] == 1
+    # A folder whose every key is deleted is refused by the Activity.
     bucket.remove(PREFIX + "Exports/Mixed/c-live.txt")
-    gone = await client.post("/context/containers", json=body, headers=HEADERS)
-    assert gone.status_code == 422 and "Nothing exists" in gone.json()["detail"]
+    other = command("Exports/Mixed", container_id="c-mixed-2")
+    with pytest.raises(Exception, match="Nothing exists"):
+        await container_activities.container_members_activity({"command": other})
 
 
 async def test_any_under_follows_the_cursor_past_many_filtered_pages(api):
@@ -246,9 +244,8 @@ async def test_any_under_follows_the_cursor_past_many_filtered_pages(api):
         assert await container_activities.any_under(store, root, "Exports/Nothing/") is False
 
 
-async def test_dev_mode_fails_before_any_persistence_or_dispatch(api):
-    client, bucket, started = api
-    before = len(bucket.requests)
+async def test_a_mode_parameter_from_an_older_client_is_ignored(api):
+    client, _, started = api
     for mode in ("DEV", "TEST", "dev"):
         r = await client.post(
             "/context/containers",
@@ -256,19 +253,11 @@ async def test_dev_mode_fails_before_any_persistence_or_dispatch(api):
             json={"root": "b2-vault", "path": "Exports/FB", "request_key": "k"},
             headers=HEADERS,
         )
-        assert r.status_code == 409
-        assert r.json()["blocker"] == "dev_mode_canonical_mutation" and r.json()["detail"]
-        p = await client.post(
-            "/context/containers/c-fb/packages",
-            params={"mode": mode},
-            json={"name": "n", "members": [{"path": "Exports/FB/"}], "request_key": "k"},
-            headers=HEADERS,
-        )
-        assert p.status_code == 409 and p.json()["blocker"] == "dev_mode_canonical_mutation"
-    assert started == [] and len(bucket.requests) == before
+        assert r.status_code == 202
+    assert len(started) == 3
     assert (
         await client.get("/context/containers", params={"mode": "DEV"}, headers=HEADERS)
-    ).status_code == 409
+    ).status_code == 200
 
 
 async def test_list_and_read_page_members_and_report_the_manifest(api):
@@ -306,7 +295,9 @@ async def test_list_and_read_page_members_and_report_the_manifest(api):
     assert (await client.get("/context/containers/nope", headers=HEADERS)).status_code == 404
 
 
-async def test_package_members_must_lie_inside_the_container(api):
+async def test_package_creation_needs_a_marked_container_and_leaves_member_checks_to_the_activity(
+    api,
+):
     client, _, started = api
     await mark(command())
     body = {
@@ -314,21 +305,19 @@ async def test_package_members_must_lie_inside_the_container(api):
         "request_key": "p1",
         "members": [{"path": "Exports/Other/readme.txt"}, {"path": "Exports/FB/nothing/"}],
     }
-    r = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
-    assert r.status_code == 422
-    assert r.json()["detail"]["outside"] == ["Exports/Other/readme.txt", "Exports/FB/nothing/"]
     assert (
         await client.post("/context/containers/missing/packages", json=body, headers=HEADERS)
     ).status_code == 404
-    assert started == []
+    assert (
+        await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
+    ).status_code == 202
+    started.clear()
     ok = {
         "name": "Chats",
         "request_key": "p1",
         "members": [{"path": "Exports/FB/"}, {"path": "Exports/FB/message_1.json"}],
     }
-    good = await client.post(
-        "/context/containers/c-fb/packages", json=ok, headers={**HEADERS, "Idempotency-Key": "p1"}
-    )
+    good = await client.post("/context/containers/c-fb/packages", json=ok, headers=HEADERS)
     assert good.status_code == 202 and good.json()["workflow_id"] == "package-workflow-1"
     sent = started[0]["payload"]
     assert sent["package_id"] == good.json()["package_id"] and sent["kind"] == "package"
@@ -358,7 +347,6 @@ async def test_package_name_and_request_key_conflicts(api):
     store = await _store()
     await catalog.write_package_row(
         store,
-        "subject_test",
         "matter-1",
         "pkg-existing",
         "c-fb",
@@ -466,11 +454,21 @@ async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_vie
         "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, ?, ?, '2026-01-01')",
         rows,
     )
-    hits = container_tree.catalog_search(con, ["salem-data"], PREFIX, "A_B")
+    hits, nxt = container_tree.catalog_search(con, ["salem-data"], PREFIX, "A_B")
+    assert nxt is None
     assert [h["path"] for h in hits] == ["consignatio/casevault/Exports/FB/a_b.json"], (
         "_ is not a wildcard"
     )
-    assert container_tree.catalog_search(con, ["salem-data"], PREFIX, "zip")[0]["kind"] == "archive"
+    assert (
+        container_tree.catalog_search(con, ["salem-data"], PREFIX, "zip")[0][0]["kind"] == "archive"
+    )
+    first, cursor = container_tree.catalog_search(con, ["salem-data"], PREFIX, "FB", limit=1)
+    second, last = container_tree.catalog_search(
+        con, ["salem-data"], PREFIX, "FB", after=cursor, limit=5
+    )
+    assert len(first) == 1 and cursor and len(second) == 2 and last is None, (
+        "search pages on, nothing is dropped"
+    )
     entries, nxt = container_tree.catalog_tree(con, "salem-data", PREFIX + "Exports/")
     assert [(e["name"], e["kind"]) for e in entries] == [
         ("FB", "folder"),

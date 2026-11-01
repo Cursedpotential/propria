@@ -47,6 +47,8 @@ def elt(tmp_path_factory):
     (work / "root").mkdir()
     os.environ["DUCKDB_ELT_TOKEN_FILE"] = str(work / "token")
     os.environ["DUCKDB_ELT_ROOT"] = str(work / "root")
+    # DuckDB 2.0 needs more than the server's 1GB default to read the 20 MiB test file.
+    os.environ["DUCKDB_ELT_MEMORY_LIMIT"] = "4GB"
     spec = importlib.util.spec_from_file_location("duckdb_elt_server", SERVER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -130,8 +132,6 @@ async def rig(elt, tmp_path, monkeypatch):
 
     monkeypatch.setattr(duckdb_context, "graph_session", session)
     monkeypatch.setattr(duckdb_context, "PinnedSourceReader", Reader)
-    # The stand-in server reports DuckDB 1.x locally; the production image pins 2.0.0.
-    monkeypatch.setattr(duckdb_context, "ELT_VERSION", elt.module.duckdb.__version__)
     return state
 
 
@@ -168,6 +168,7 @@ async def test_a_source_over_the_old_16_mib_cap_streams_extracts_and_verifies(ri
         stored > 32 * 1024 * 1024
     )  # the old output bound; the old verify bound was 64 MiB of rows
     verified = await duckdb_context.verify_context(dict(SELECTION))
+    assert verified["status"] == "verified"
     assert {k: verified[k] for k in ("record_count", "sha256")} == {
         k: receipt[k] for k in ("record_count", "sha256")
     }
@@ -203,9 +204,12 @@ async def test_verify_detects_a_changed_stored_row(rig):
     rig.original = Original(ndjson(10, 20))
     await duckdb_context.extract_context(dict(SELECTION))
     rig.store.records[3]["content"] = "tampered"
-    with pytest.raises(ApplicationError) as caught:
-        await duckdb_context.verify_context(dict(SELECTION))
-    assert caught.value.non_retryable
+    result = await duckdb_context.verify_context(dict(SELECTION))
+    assert result["status"] == "mismatch" and result["message"].startswith("verify mismatch")
+    assert result["record_count"] == 10, "the records stay readable and counted"
+    rig.store.generation.metadata["record_count"] = 9
+    counted = await duckdb_context.verify_context(dict(SELECTION))
+    assert counted["message"] == "verify mismatch: stored 9 vs extracted 10 records"
 
 
 @pytest.mark.asyncio

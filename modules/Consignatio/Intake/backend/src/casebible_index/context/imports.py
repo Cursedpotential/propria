@@ -243,13 +243,12 @@ async def import_source(
     """Read one pinned source, decode with retained parsers and atomically persist context.
 
     Inputs are references only. Outputs identify the stored generation and actual
-    component count, not search/index/evidence completion. No bytes are copied to disk.
+    component count, not search/index/evidence completion. There is no size cap: the original is
+    read in chunks without a Content-Length limit.
     """
     reader.validate(request.source)
     await store.register_source(request.source)
-    from server.analysis.portable_master.reopen import MAX_FILE_BYTES
-
-    raw = await reader.read(request.source, maximum_bytes=MAX_FILE_BYTES)
+    raw = await reader.read(request.source)
     batch = await asyncio.to_thread(decode_import, request, raw)
     receipt = await store.ingest_batch(batch)
     return {

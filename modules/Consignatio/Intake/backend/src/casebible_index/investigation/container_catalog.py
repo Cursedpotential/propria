@@ -1,6 +1,6 @@
 """Persist the container catalog (ADR-0101) in SurrealDB ``intake`` beside ``context_unit_catalog``.
 
-Inputs: a connected ContextStore plus the trusted actor and matter. Outputs: paged container,
+Inputs: a connected ContextStore plus the trusted matter. Outputs: paged container,
 member, entry and package-member rows. Effects: SurrealDB reads and writes only; nothing here
 touches a bucket. A refresh never drops a mark: rows are upserted or flagged, never deleted.
 """
@@ -27,53 +27,65 @@ MISMATCH_HEAD = 200
 async def ensure_schema(store) -> None:
     """Create the container tables and their lookup indexes if they do not exist.
 
-    Inputs: connected store. Output: none. Effects: additive DDL only (IF NOT EXISTS), the same
-    pattern as the logical-unit catalog; choose it at the start of every write Activity. It also
-    ensures the unit catalog table, because a package is a unit and reads must not fail before the
-    first unit was ever registered.
+    Inputs: connected store. Output: none. Effects: additive DDL (IF NOT EXISTS), plus removal of
+    the earlier indexes that carried the sign-in subject. It runs once per database per process
+    from synapse_activity.graph_session, never per request. It also defines the unit catalog
+    tables, because a package is a unit and reads must not fail before the first registration.
+    Rows written before the subject was dropped from the keys keep their old record IDs and are
+    not found by key; re-mark those containers and packages.
     """
     from .unit_catalog import schema as unit_schema
 
     await unit_schema(store)
+    await store._query(
+        "\n".join(
+            f"REMOVE INDEX IF EXISTS {name} ON {table};"
+            for table, names in (
+                (CONTAINERS, ("scope", "root")),
+                (MEMBERS, ("path", "root_path")),
+                (ENTRIES, ("path",)),
+                (PACKAGE_MEMBERS, ("path", "root_path", "container")),
+            )
+            for name in (f"{table}_{n}" for n in names)
+        )
+    )
     await store._query(f"""
         DEFINE TABLE IF NOT EXISTS {CONTAINERS} SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS {CONTAINERS}_scope ON {CONTAINERS}
-            FIELDS scope, actor, matter_id, container_id UNIQUE;
-        DEFINE INDEX IF NOT EXISTS {CONTAINERS}_root ON {CONTAINERS}
-            FIELDS scope, actor, matter_id, root;
+        DEFINE INDEX IF NOT EXISTS {CONTAINERS}_by_id ON {CONTAINERS}
+            FIELDS scope, matter_id, container_id UNIQUE;
+        DEFINE INDEX IF NOT EXISTS {CONTAINERS}_by_root ON {CONTAINERS}
+            FIELDS scope, matter_id, root;
         DEFINE TABLE IF NOT EXISTS {MEMBERS} SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS {MEMBERS}_path ON {MEMBERS}
-            FIELDS scope, actor, matter_id, container_id, path UNIQUE;
-        DEFINE INDEX IF NOT EXISTS {MEMBERS}_root_path ON {MEMBERS}
-            FIELDS scope, actor, matter_id, root, path;
+        DEFINE INDEX IF NOT EXISTS {MEMBERS}_by_path ON {MEMBERS}
+            FIELDS scope, matter_id, container_id, path UNIQUE;
+        DEFINE INDEX IF NOT EXISTS {MEMBERS}_by_root_path ON {MEMBERS}
+            FIELDS scope, matter_id, root, path;
         DEFINE TABLE IF NOT EXISTS {ENTRIES} SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS {ENTRIES}_path ON {ENTRIES}
-            FIELDS scope, actor, matter_id, container_id, path UNIQUE;
+        DEFINE INDEX IF NOT EXISTS {ENTRIES}_by_path ON {ENTRIES}
+            FIELDS scope, matter_id, container_id, path UNIQUE;
         DEFINE TABLE IF NOT EXISTS {PACKAGE_MEMBERS} SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_path ON {PACKAGE_MEMBERS}
-            FIELDS scope, actor, matter_id, package_id, path UNIQUE;
-        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_root_path ON {PACKAGE_MEMBERS}
-            FIELDS scope, actor, matter_id, root, path;
-        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_container ON {PACKAGE_MEMBERS}
-            FIELDS scope, actor, matter_id, container_id, package_id;
+        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_by_path ON {PACKAGE_MEMBERS}
+            FIELDS scope, matter_id, package_id, path UNIQUE;
+        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_by_root_path ON {PACKAGE_MEMBERS}
+            FIELDS scope, matter_id, root, path;
+        DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_by_container ON {PACKAGE_MEMBERS}
+            FIELDS scope, matter_id, container_id, package_id;
         """)
 
 
-def _scope(actor: str, matter: str) -> dict[str, str]:
-    """Return the three fields every row carries so no query crosses actor or matter."""
-    return {"scope": SCOPE, "actor": actor, "matter_id": matter}
+def _scope(matter: str) -> dict[str, str]:
+    """Return the two fields every row carries so no query crosses scope or matter."""
+    return {"scope": SCOPE, "matter_id": matter}
 
 
-def _where(actor: str, matter: str, extra: str = "") -> str:
+def _where(matter: str, extra: str = "") -> str:
     """Return the shared WHERE prefix; the values are always bound variables."""
-    return "scope = $scope AND actor = $actor AND matter_id = $matter" + (
-        " AND " + extra if extra else ""
-    )
+    return "scope = $scope AND matter_id = $matter" + (" AND " + extra if extra else "")
 
 
-def _vars(actor: str, matter: str, **more: Any) -> dict[str, Any]:
+def _vars(matter: str, **more: Any) -> dict[str, Any]:
     """Bind the scope variables used by _where."""
-    return {"scope": SCOPE, "actor": actor, "matter": matter, **more}
+    return {"scope": SCOPE, "matter": matter, **more}
 
 
 def _clean(row: dict | None) -> dict | None:
@@ -83,43 +95,39 @@ def _clean(row: dict | None) -> dict | None:
     return {k: v for k, v in row.items() if k != "id"}
 
 
-def container_rid(actor: str, matter: str, container_id: str) -> RecordID:
+def container_rid(matter: str, container_id: str) -> RecordID:
     """Return the record ID of one container row."""
-    return RecordID(CONTAINERS, identity([SCOPE, "container", actor, matter, container_id]))
+    return RecordID(CONTAINERS, identity([SCOPE, "container", matter, container_id]))
 
 
-def member_rid(actor: str, matter: str, container_id: str, path: str) -> RecordID:
+def member_rid(matter: str, container_id: str, path: str) -> RecordID:
     """Return the record ID of one container member row."""
-    return RecordID(MEMBERS, identity([SCOPE, "member", actor, matter, container_id, path]))
+    return RecordID(MEMBERS, identity([SCOPE, "member", matter, container_id, path]))
 
 
-def entry_rid(actor: str, matter: str, container_id: str, path: str) -> RecordID:
+def entry_rid(matter: str, container_id: str, path: str) -> RecordID:
     """Return the record ID of one archive entry row."""
-    return RecordID(ENTRIES, identity([SCOPE, "entry", actor, matter, container_id, path]))
+    return RecordID(ENTRIES, identity([SCOPE, "entry", matter, container_id, path]))
 
 
-def package_member_rid(actor: str, matter: str, package_id: str, path: str) -> RecordID:
+def package_member_rid(matter: str, package_id: str, path: str) -> RecordID:
     """Return the record ID of one package-to-member reference row."""
-    return RecordID(
-        PACKAGE_MEMBERS, identity([SCOPE, "package-member", actor, matter, package_id, path])
-    )
+    return RecordID(PACKAGE_MEMBERS, identity([SCOPE, "package-member", matter, package_id, path]))
 
 
-async def get_container(store, actor: str, matter: str, container_id: str) -> dict | None:
-    """Read one container row for the actor and matter, or None.
+async def get_container(store, matter: str, container_id: str) -> dict | None:
+    """Read one container row for the matter, or None.
 
     Inputs: store, trusted scope, container ID. Output: the stored fields. Effects: one keyed read.
     """
     row = (
-        await store._query(
-            "SELECT * FROM ONLY $id;", {"id": container_rid(actor, matter, container_id)}
-        )
+        await store._query("SELECT * FROM ONLY $id;", {"id": container_rid(matter, container_id)})
     )[0]
     return _clean(row)
 
 
 async def write_container(
-    store, actor: str, matter: str, container_id: str, document: dict, expected_revision: int
+    store, matter: str, container_id: str, document: dict, expected_revision: int
 ) -> None:
     """Replace a container row only if its stored revision is the one the caller read.
 
@@ -127,7 +135,7 @@ async def write_container(
     new container). Output: none. Effects: one transaction; raises ContextConflict when another
     run advanced the revision, so two refreshes never interleave silently.
     """
-    body = {**_scope(actor, matter), **document, "container_id": container_id}
+    body = {**_scope(matter), **document, "container_id": container_id}
     await store._query(
         """BEGIN TRANSACTION;
         LET $old = (SELECT * FROM ONLY $id);
@@ -135,7 +143,7 @@ async def write_container(
         UPSERT $id CONTENT $document;
         COMMIT TRANSACTION;""",
         {
-            "id": container_rid(actor, matter, container_id),
+            "id": container_rid(matter, container_id),
             "expected": expected_revision,
             "document": body,
         },
@@ -143,7 +151,7 @@ async def write_container(
 
 
 async def list_containers(
-    store, actor: str, matter: str, *, after: str = "", limit: int = 40
+    store, matter: str, *, after: str = "", limit: int = 40
 ) -> tuple[list[dict], str | None]:
     """Page containers by ID with the keyset cursor ``after``.
 
@@ -152,21 +160,21 @@ async def list_containers(
     """
     rows = (
         await store._query(
-            f"SELECT * FROM {CONTAINERS} WHERE {_where(actor, matter, 'container_id > $after')} "
+            f"SELECT * FROM {CONTAINERS} WHERE {_where(matter, 'container_id > $after')} "
             "ORDER BY container_id LIMIT $limit;",
-            _vars(actor, matter, after=after, limit=limit + 1),
+            _vars(matter, after=after, limit=limit + 1),
         )
     )[0]
     page = [_clean(r) for r in rows[:limit]]
     return page, (page[-1]["container_id"] if len(rows) > limit and page else None)
 
 
-async def containers_in_root(store, actor: str, matter: str, root: str) -> list[dict]:
+async def containers_in_root(store, matter: str, root: str) -> list[dict]:
     """Return every container of one root (a short list: one row per marked export)."""
     rows = (
         await store._query(
-            f"SELECT * FROM {CONTAINERS} WHERE {_where(actor, matter, 'root = $root')};",
-            _vars(actor, matter, root=root),
+            f"SELECT * FROM {CONTAINERS} WHERE {_where(matter, 'root = $root')};",
+            _vars(matter, root=root),
         )
     )[0]
     return [_clean(r) for r in rows]
@@ -191,7 +199,7 @@ def overlapping(containers: list[dict], base: str, container_id: str) -> list[di
 
 
 async def existing_members(
-    store, actor: str, matter: str, container_id: str, paths: list[str]
+    store, matter: str, container_id: str, paths: list[str]
 ) -> dict[str, dict]:
     """Read the member rows that already exist for the given paths (a refresh merges onto them)."""
     found: dict[str, dict] = {}
@@ -199,8 +207,8 @@ async def existing_members(
         rows = (
             await store._query(
                 f"SELECT * FROM {MEMBERS} WHERE "
-                f"{_where(actor, matter, 'container_id = $cid AND path IN $paths')};",
-                _vars(actor, matter, cid=container_id, paths=paths[start : start + BATCH]),
+                f"{_where(matter, 'container_id = $cid AND path IN $paths')};",
+                _vars(matter, cid=container_id, paths=paths[start : start + BATCH]),
             )
         )[0]
         found.update({r["path"]: _clean(r) for r in rows})
@@ -250,20 +258,20 @@ def merge_member(old: dict | None, listed: dict, revision: int, root: str, cid: 
     }
 
 
-async def _upsert_batch(store, rows: list[tuple[RecordID, dict]], actor: str, matter: str) -> None:
+async def _upsert_batch(store, rows: list[tuple[RecordID, dict]], matter: str) -> None:
     """Write up to BATCH rows in one transaction."""
     sql = ["BEGIN TRANSACTION;"]
     variables: dict[str, Any] = {}
     for index, (rid, document) in enumerate(rows):
         variables[f"id{index}"] = rid
-        variables[f"d{index}"] = {**_scope(actor, matter), **document}
+        variables[f"d{index}"] = {**_scope(matter), **document}
         sql.append(f"UPSERT $id{index} CONTENT $d{index};")
     sql.append("COMMIT TRANSACTION;")
     await store._query("\n".join(sql), variables)
 
 
 async def write_members(
-    store, actor: str, matter: str, container_id: str, root: str, revision: int, listed: list[dict]
+    store, matter: str, container_id: str, root: str, revision: int, listed: list[dict]
 ) -> dict[str, int]:
     """Merge one page of listed objects into the member rows.
 
@@ -272,19 +280,17 @@ async def write_members(
     retried Activity writes the same rows again.
     """
     paths = [item["path"] for item in listed]
-    old = await existing_members(store, actor, matter, container_id, paths)
+    old = await existing_members(store, matter, container_id, paths)
     rows, counts = [], {"new": 0, "ok": 0, "changed": 0}
     for item in listed:
         document = merge_member(old.get(item["path"]), item, revision, root, container_id)
         counts["new" if item["path"] not in old else document["status"]] += 1
-        rows.append((member_rid(actor, matter, container_id, item["path"]), document))
-    await _upsert_batch(store, rows, actor, matter)
+        rows.append((member_rid(matter, container_id, item["path"]), document))
+    await _upsert_batch(store, rows, matter)
     return counts
 
 
-async def flag_unseen_missing(
-    store, actor: str, matter: str, container_id: str, revision: int
-) -> int:
+async def flag_unseen_missing(store, matter: str, container_id: str, revision: int) -> int:
     """Flag every member this refresh did not see as ``missing`` (it is never deleted).
 
     Inputs: store, scope, container ID, target revision. Output: how many rows were flagged.
@@ -293,16 +299,16 @@ async def flag_unseen_missing(
     rows = (
         await store._query(
             f"UPDATE {MEMBERS} SET status = 'missing' WHERE "
-            f"{_where(actor, matter, 'container_id = $cid AND seen_revision < $rev AND status != $missing')} "  # noqa: E501
+            f"{_where(matter, 'container_id = $cid AND seen_revision < $rev AND status != $missing')} "  # noqa: E501
             "RETURN AFTER;",
-            _vars(actor, matter, cid=container_id, rev=revision, missing="missing"),
+            _vars(matter, cid=container_id, rev=revision, missing="missing"),
         )
     )[0]
     return len(rows)
 
 
 async def page_members(
-    store, actor: str, matter: str, container_id: str, *, after: str = "", limit: int = 200
+    store, matter: str, container_id: str, *, after: str = "", limit: int = 200
 ) -> tuple[list[dict], str | None]:
     """Page member rows ordered by path with the keyset cursor ``after``.
 
@@ -312,58 +318,56 @@ async def page_members(
     rows = (
         await store._query(
             f"SELECT * FROM {MEMBERS} WHERE "
-            f"{_where(actor, matter, 'container_id = $cid AND path > $after')} "
+            f"{_where(matter, 'container_id = $cid AND path > $after')} "
             "ORDER BY path LIMIT $limit;",
-            _vars(actor, matter, cid=container_id, after=after, limit=limit + 1),
+            _vars(matter, cid=container_id, after=after, limit=limit + 1),
         )
     )[0]
     page = [_clean(r) for r in rows[:limit]]
     return page, (page[-1]["path"] if len(rows) > limit and page else None)
 
 
-async def count_rows(store, table: str, actor: str, matter: str, extra: str, **bind: Any) -> int:
-    """Count rows of a table under the actor/matter scope and an extra bound condition."""
+async def count_rows(store, table: str, matter: str, extra: str, **bind: Any) -> int:
+    """Count rows of a table under the matter scope and an extra bound condition."""
     rows = (
         await store._query(
-            f"SELECT count() AS n FROM {table} WHERE {_where(actor, matter, extra)} GROUP ALL;",
-            _vars(actor, matter, **bind),
+            f"SELECT count() AS n FROM {table} WHERE {_where(matter, extra)} GROUP ALL;",
+            _vars(matter, **bind),
         )
     )[0]
     return int(rows[0]["n"]) if rows else 0
 
 
 async def write_entries(
-    store, actor: str, matter: str, container_id: str, revision: int, entries: list[dict]
+    store, matter: str, container_id: str, revision: int, entries: list[dict]
 ) -> None:
     """Store one page of archive entries (path, size, CRC32, mapping result)."""
     rows = [
         (
-            entry_rid(actor, matter, container_id, e["path"]),
+            entry_rid(matter, container_id, e["path"]),
             {"container_id": container_id, "revision": revision, **e},
         )
         for e in entries
     ]
-    await _upsert_batch(store, rows, actor, matter)
+    await _upsert_batch(store, rows, matter)
 
 
 async def page_entries(
-    store, actor: str, matter: str, container_id: str, *, after: str = "", limit: int = 500
+    store, matter: str, container_id: str, *, after: str = "", limit: int = 500
 ) -> list[dict]:
     """Page archive entries ordered by path."""
     rows = (
         await store._query(
             f"SELECT * FROM {ENTRIES} WHERE "
-            f"{_where(actor, matter, 'container_id = $cid AND path > $after')} "
+            f"{_where(matter, 'container_id = $cid AND path > $after')} "
             "ORDER BY path LIMIT $limit;",
-            _vars(actor, matter, cid=container_id, after=after, limit=limit),
+            _vars(matter, cid=container_id, after=after, limit=limit),
         )
     )[0]
     return [_clean(r) for r in rows]
 
 
-async def flag_members(
-    store, actor: str, matter: str, container_id: str, flags: list[dict]
-) -> None:
+async def flag_members(store, matter: str, container_id: str, flags: list[dict]) -> None:
     """Record archive-entry mappings and mismatches on member rows.
 
     Inputs: store, scope, container ID, [{path, archive_entry, mismatch, mismatch_detail}].
@@ -372,25 +376,23 @@ async def flag_members(
     for start in range(0, len(flags), BATCH):
         sql, variables = ["BEGIN TRANSACTION;"], {}
         for index, flag in enumerate(flags[start : start + BATCH]):
-            variables[f"id{index}"] = member_rid(actor, matter, container_id, flag["path"])
+            variables[f"id{index}"] = member_rid(matter, container_id, flag["path"])
             variables[f"f{index}"] = {k: v for k, v in flag.items() if k != "path"}
             sql.append(f"UPDATE $id{index} MERGE $f{index};")
         sql.append("COMMIT TRANSACTION;")
         await store._query("\n".join(sql), variables)
 
 
-async def mismatch_rows(
-    store, actor: str, matter: str, container_id: str, *, limit: int
-) -> list[dict]:
+async def mismatch_rows(store, matter: str, container_id: str, *, limit: int) -> list[dict]:
     """Return up to ``limit`` mismatches: member rows and entry rows that carry a mismatch kind."""
     found: list[dict] = []
     for table in (MEMBERS, ENTRIES):
         rows = (
             await store._query(
                 f"SELECT path, mismatch, mismatch_detail FROM {table} WHERE "
-                f"{_where(actor, matter, 'container_id = $cid AND mismatch != NONE')} "
+                f"{_where(matter, 'container_id = $cid AND mismatch != NONE')} "
                 "ORDER BY path LIMIT $limit;",
-                _vars(actor, matter, cid=container_id, limit=limit),
+                _vars(matter, cid=container_id, limit=limit),
             )
         )[0]
         found += [
@@ -400,13 +402,11 @@ async def mismatch_rows(
     return found[:limit]
 
 
-async def write_package_members(
-    store, actor: str, matter: str, package: dict, rows: list[dict]
-) -> None:
+async def write_package_members(store, matter: str, package: dict, rows: list[dict]) -> None:
     """Store one page of package-to-member references (path and the version the package pins)."""
     docs = [
         (
-            package_member_rid(actor, matter, package["package_id"], r["path"]),
+            package_member_rid(matter, package["package_id"], r["path"]),
             {
                 "package_id": package["package_id"],
                 "package_name": package["name"],
@@ -420,19 +420,19 @@ async def write_package_members(
         )
         for r in rows
     ]
-    await _upsert_batch(store, docs, actor, matter)
+    await _upsert_batch(store, docs, matter)
 
 
 async def page_package_members(
-    store, actor: str, matter: str, package_id: str, *, after_ordinal: int = -1, limit: int = 500
+    store, matter: str, package_id: str, *, after_ordinal: int = -1, limit: int = 500
 ) -> list[dict]:
     """Page a package's member references in the order they were selected."""
     rows = (
         await store._query(
             f"SELECT * FROM {PACKAGE_MEMBERS} WHERE "
-            f"{_where(actor, matter, 'package_id = $pid AND ordinal > $after')} "
+            f"{_where(matter, 'package_id = $pid AND ordinal > $after')} "
             "ORDER BY ordinal LIMIT $limit;",
-            _vars(actor, matter, pid=package_id, after=after_ordinal, limit=limit),
+            _vars(matter, pid=package_id, after=after_ordinal, limit=limit),
         )
     )[0]
     return [_clean(r) for r in rows]
@@ -440,7 +440,6 @@ async def page_package_members(
 
 async def members_under(
     store,
-    actor: str,
     matter: str,
     container_id: str,
     prefix: str,
@@ -453,21 +452,21 @@ async def members_under(
     rows = (
         await store._query(
             f"SELECT * FROM {MEMBERS} WHERE "
-            f"{_where(actor, matter, 'container_id = $cid AND path > $after AND string::starts_with(path, $prefix)')} "  # noqa: E501
+            f"{_where(matter, 'container_id = $cid AND path > $after AND string::starts_with(path, $prefix)')} "  # noqa: E501
             "ORDER BY path LIMIT $limit;",
-            _vars(actor, matter, cid=container_id, after=after, prefix=prefix, limit=limit),
+            _vars(matter, cid=container_id, after=after, prefix=prefix, limit=limit),
         )
     )[0]
     return [_clean(r) for r in rows]
 
 
-async def packages_of(store, actor: str, matter: str, container_id: str) -> list[dict]:
+async def packages_of(store, matter: str, container_id: str) -> list[dict]:
     """List the packages (unit rows) marked inside a container: ID, name and member count."""
     rows = (
         await store._query(
             "SELECT unit_id, payload_json FROM context_unit_catalog WHERE "
-            f"{_where(actor, matter, 'container_id = $cid')} ORDER BY unit_id;",
-            _vars(actor, matter, cid=container_id),
+            f"{_where(matter, 'container_id = $cid')} ORDER BY unit_id;",
+            _vars(matter, cid=container_id),
         )
     )[0]
     packages = []
@@ -517,7 +516,7 @@ def blocked_paths(containers: list[dict], paths: list[str], operation: str) -> d
 
 
 async def marks_for(
-    store, actor: str, matter: str, root: str, paths: list[str], covering: list[str]
+    store, matter: str, root: str, paths: list[str], covering: list[str]
 ) -> dict[str, list[dict]]:
     """Join catalog marks onto a listing page.
 
@@ -530,8 +529,8 @@ async def marks_for(
     containers = (
         await store._query(
             f"SELECT container_id, label, base, mark_paths FROM {CONTAINERS} WHERE "
-            f"{_where(actor, matter, 'root = $root AND mark_paths CONTAINSANY $covering')};",
-            _vars(actor, matter, root=root, covering=covering),
+            f"{_where(matter, 'root = $root AND mark_paths CONTAINSANY $covering')};",
+            _vars(matter, root=root, covering=covering),
         )
     )[0]
     for row in containers:
@@ -544,8 +543,8 @@ async def marks_for(
         rows = (
             await store._query(
                 f"SELECT path, package_id, package_name FROM {PACKAGE_MEMBERS} WHERE "
-                f"{_where(actor, matter, 'root = $root AND path IN $paths')};",
-                _vars(actor, matter, root=root, paths=paths[start : start + BATCH]),
+                f"{_where(matter, 'root = $root AND path IN $paths')};",
+                _vars(matter, root=root, paths=paths[start : start + BATCH]),
             )
         )[0]
         for row in rows:
@@ -556,7 +555,7 @@ async def marks_for(
 
 
 async def write_package_row(
-    store, actor: str, matter: str, package_id: str, container_id: str, declaration: dict, name: str
+    store, matter: str, package_id: str, container_id: str, declaration: dict, name: str
 ) -> int:
     """Write the package into ``context_unit_catalog`` as a unit that references its container.
 
@@ -565,10 +564,9 @@ async def write_package_row(
     declaration lists no inline members, they are the package-member rows. A re-mark keeps the
     ``versions`` already registered for the package's member sources (STEP 2).
     """
-    from .unit_catalog import FIELDS, schema
+    from .unit_catalog import FIELDS
 
-    await schema(store)
-    key = identity([SCOPE, actor, matter, package_id])
+    key = identity([SCOPE, matter, package_id])
     record = RecordID("context_unit_catalog", key)
     old = (await store._query("SELECT * FROM ONLY $id;", {"id": record}))[0]
     # A re-mark must keep the source versions STEP 2 registered; dropping them would hide those
@@ -589,7 +587,6 @@ async def write_package_row(
     revision = (old["revision"] if old else 0) + 1
     document = {
         "scope": SCOPE,
-        "actor": actor,
         "matter_id": matter,
         "unit_id": package_id,
         "container_id": container_id,

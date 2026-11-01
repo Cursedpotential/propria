@@ -1,6 +1,6 @@
 """Start and observe STEP 2 (process a package) through the Go PackageProcessWorkflow.
 
-Inputs: service-authenticated actor/matter headers, a package ID (the unit ID in the Surreal unit
+Inputs: caller identity headers, a package ID (the unit ID in the Surreal unit
 catalog) and a request key. Outputs: Go workflow refs and live per-member progress. Effects:
 Temporal start/describe/query only. HTTP never reads original bytes, never accepts a format, parser
 or template (the Go orchestrator picks every one), and never gates on admission or evidence.
@@ -12,37 +12,26 @@ import os
 from contextlib import suppress
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from ..context.api import require_context_service
 from ..context.models import SourceVersion
+from ..identity import Identity, caller_with_matter
 from . import container_catalog as catalog
 from .container_models import configured_roots
 from .synapse_activity import graph_session
-from .unit_catalog import caller, identity
+from .unit_catalog import identity, read_unit_payload, temporal_client
 from .unit_catalog import project as project_unit_source
-from .unit_process import read_unit_payload, temporal_client
 
 WORKFLOW_PREFIX = "package-process-"
 WORKFLOW_NAME = "PackageProcessWorkflow"
-DEV_BLOCKER = {
-    "blocker": "dev_mode_canonical_mutation",
-    "detail": (
-        "Dev data isolation is not implemented, so Dev cannot write canonical context. "
-        "Nothing was persisted or dispatched; switch to Live to process this package."
-    ),
-}
 MEMBER_PAGE = 500
 SOURCE_KINDS = frozenset({"ai_conversation", "human_messaging", "document", "image", "geodata"})
-router = APIRouter(
-    prefix="/context/packages",
-    tags=["package-processing"],
-    dependencies=[Depends(require_context_service)],
-)
+router = APIRouter(prefix="/context/packages", tags=["package-processing"])
+Caller = Annotated[Identity, Depends(caller_with_matter)]
 
 
 class ProcessPackageCommand(BaseModel):
@@ -124,12 +113,11 @@ async def container_members(subject: str, matter: str, package_id: str) -> list[
     """
     members: list[dict] = []
     roots = configured_roots()
-    async with graph_session(subject) as (store, _, binding):
-        await catalog.ensure_schema(store)
+    async with graph_session(subject) as (store, _, _):
         after = -1
         while True:
             page = await catalog.page_package_members(
-                store, binding.actor, matter, package_id, after_ordinal=after, limit=MEMBER_PAGE
+                store, matter, package_id, after_ordinal=after, limit=MEMBER_PAGE
             )
             for row in page:
                 root = roots.get(row["root"])
@@ -157,7 +145,7 @@ async def container_members(subject: str, matter: str, package_id: str) -> list[
 
 @activity.defn(name="package_resolve_members_activity")
 async def resolve_members(request: dict) -> dict:
-    """Resolve a package's members from the actor-bound unit catalog.
+    """Resolve a package's members from the unit catalog.
 
     Inputs: subject, matter_id and package_id. Output: {package_id, members[]} with each
     member's exact B2 pins. A direct unit lists its registered sources (with occurrence and
@@ -228,15 +216,11 @@ async def register_member_source(request: dict) -> dict:
     if request["source_kind"] not in SOURCE_KINDS:
         raise ApplicationError("Unknown source kind for a member source", non_retryable=True)
     subject, matter, package_id = request["subject"], request["matter_id"], request["package_id"]
-    async with graph_session(subject) as (store, _, binding):
+    async with graph_session(subject) as (store, _, _):
         row = (
             await store._query(
                 "SELECT * FROM ONLY $id;",
-                {
-                    "id": catalog.package_member_rid(
-                        binding.actor, matter, package_id, request["path"]
-                    )
-                },
+                {"id": catalog.package_member_rid(matter, package_id, request["path"])},
             )
         )[0]
         if row is None or row.get("b2_version") != request["b2_version"]:
@@ -262,7 +246,6 @@ async def register_member_source(request: dict) -> dict:
         await store.register_source(source)
     await project_unit_source(
         {
-            "mode": "LIVE",
             "subject": subject,
             "matter_id": matter,
             "unit_id": package_id,
@@ -306,36 +289,28 @@ async def count_pollers(client) -> int | None:
 
 @router.post("/{package_id}/process", status_code=202)
 async def start_processing(
-    request: Request,
+    who: Caller,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     command: ProcessPackageCommand,
-    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-    mode: str = "LIVE",
 ):
     """Start or join STEP 2 for a package: detect, route, extract and verify every member.
 
-    Inputs: package ID, body {request_key} and the optional Idempotency-Key header (must equal
-    request_key). No format, parser or member input is accepted (422). In Dev mode the call
-    fails before any read, persistence or dispatch with 409 {blocker: dev_mode_canonical_mutation,
-    detail}. Output: {workflow_id}. Effects: one durable Temporal start (USE_EXISTING); no model
-    extraction, admission or evidence step. Choose it for a registered package; poll
-    GET .../process/{workflow_id} for progress.
+    Inputs: package ID and body {request_key}. No format, parser or member input is accepted
+    (422); a ``mode`` query from an older client is ignored. Output: {workflow_id}. Effects: one
+    durable Temporal start (USE_EXISTING); no model extraction, admission or evidence step.
+    Choose it for a registered package; poll GET .../process/{workflow_id} for progress.
     """
     from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
-    if mode != "LIVE":
-        return JSONResponse(DEV_BLOCKER, status_code=409)
-    if idempotency_key is not None and idempotency_key != command.request_key:
-        raise HTTPException(422, "Idempotency-Key must equal request_key")
-    subject, matter = caller(request)
+    subject, matter = who
     unit = await read_unit_payload(subject, matter, package_id)
     if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
         raise HTTPException(422, "Package has no received members to process")
     client = await temporal_client()
     wf_id = workflow_id(package_id, command.request_key)
     payload = {
-        "mode": "LIVE",
+        "mode": "LIVE",  # the Go workflow still expects the field
         "subject": subject,
         "matter_id": matter,
         "request_key": command.request_key,
@@ -357,7 +332,7 @@ async def start_processing(
 
 @router.get("/{package_id}/process/{workflow_id}")
 async def read_processing(
-    request: Request,
+    who: Caller,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     workflow_id: Annotated[str, Path(min_length=1, max_length=256)],
 ) -> dict:
@@ -374,7 +349,7 @@ async def read_processing(
     from temporalio.client import WorkflowExecutionStatus
     from temporalio.service import RPCError, RPCStatusCode
 
-    subject, matter = caller(request)
+    subject, matter = who
     if not workflow_id.startswith(WORKFLOW_PREFIX):
         raise HTTPException(404, "Processing workflow is unavailable")
     await read_unit_payload(subject, matter, package_id)

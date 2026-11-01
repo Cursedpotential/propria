@@ -23,7 +23,6 @@ from temporalio.exceptions import ApplicationError
 
 from ..context.store import ContextConflict
 from ..object_store import ObjectStore, configured_credentials
-from ..projections.surrealfs_service import workspace_write_lock
 from . import container_catalog as catalog
 from .container_inventory import (
     TarFormatError,
@@ -75,14 +74,12 @@ def resolve(command: dict) -> tuple[ContainerRoot, str, str, str]:
     """Validate the trusted fields of a workflow command and resolve its root.
 
     Output: (root, subject, matter, container_id). Raises a non-retryable error for an unknown
-    root, a non-LIVE mode or a missing identity.
+    root or a missing identity. A ``mode`` field from an older client is ignored.
     """
-    if command.get("mode") != "LIVE":
-        raise refuse("LIVE mode required")
     subject, matter = command.get("subject", ""), command.get("matter_id", "")
     container_id = command.get("container_id", "")
     if not (subject.strip() and matter.strip() and container_id.strip()):
-        raise refuse("Exact actor, matter and container required")
+        raise refuse("Exact subject, matter and container required")
     root = configured_roots().get(command.get("root", ""))
     if root is None:
         raise refuse("Unknown or unavailable source root")
@@ -180,8 +177,9 @@ def merge_archive(found: dict | None, previous: dict | None) -> dict | None:
 async def container_members_activity(request: dict) -> dict:
     """Pin every member of a container to its exact B2 version and record it in the catalog.
 
-    Inputs: {command} from ContainerWorkflow (root, selected path, base, container ID, actor,
-    matter). Output: summary {target_revision, archive, archive_state, member_count, new, changed,
+    Inputs: {command} from ContainerWorkflow (root, selected path, base, container ID,
+    subject, matter). Output: summary {target_revision, archive, archive_state, member_count, new,
+    changed,
     missing}. Effects: B2 ListObjectVersions reads and paged SurrealDB member writes; originals are
     never touched. A refresh keeps earlier pins and flags changed or missing members instead of
     dropping them. Choose it as the first step of marking a folder or archive; refuses
@@ -195,14 +193,12 @@ async def container_members_activity(request: dict) -> dict:
         store = ObjectStore(configured_credentials(root.scheme), root.bucket, client)
         found = await find_archive(store, root, path, base)
         extracted = await any_under(store, root, base + "/")
-        async with graph_session(subject) as (cs, _, binding):
-            actor = binding.actor
-            await catalog.ensure_schema(cs)
-            existing = await catalog.get_container(cs, actor, matter, container_id)
+        async with graph_session(subject) as (cs, _, _):
+            existing = await catalog.get_container(cs, matter, container_id)
             if found is None and not extracted and not existing:
                 raise refuse("Nothing exists at the selected path")
             clashes = catalog.overlapping(
-                await catalog.containers_in_root(cs, actor, matter, root.root_id),
+                await catalog.containers_in_root(cs, matter, root.root_id),
                 base,
                 container_id,
             )
@@ -218,7 +214,6 @@ async def container_members_activity(request: dict) -> dict:
                 async for page in list_objects(store, root, base + "/"):
                     counts = await catalog.write_members(
                         cs,
-                        actor,
                         matter,
                         container_id,
                         root.root_id,
@@ -231,7 +226,6 @@ async def container_members_activity(request: dict) -> dict:
                 state = "archive_only: extraction pending"
                 counts = await catalog.write_members(
                     cs,
-                    actor,
                     matter,
                     container_id,
                     root.root_id,
@@ -241,9 +235,9 @@ async def container_members_activity(request: dict) -> dict:
                 totals = {k: totals[k] + counts[k] for k in totals}
             else:
                 state = "archive_only: extraction pending"
-            missing = await catalog.flag_unseen_missing(cs, actor, matter, container_id, revision)
+            missing = await catalog.flag_unseen_missing(cs, matter, container_id, revision)
             members = await catalog.count_rows(
-                cs, catalog.MEMBERS, actor, matter, "container_id = $cid", cid=container_id
+                cs, catalog.MEMBERS, matter, "container_id = $cid", cid=container_id
             )
     return {
         "target_revision": revision,
@@ -320,13 +314,12 @@ async def archive_inventory_activity(request: dict) -> dict:
         lock = await lock_state(store, root.key(archive["key"]), archive.get("b2_version") or None)
         kinds: dict[str, int] = {}
         matched = 0
-        async with graph_session(subject) as (cs, _, binding):
-            actor = binding.actor
+        async with graph_session(subject) as (cs, _, _):
             files: dict[str, int] = {}
             after = ""
             while pinned["extracted"]:
                 page, after = await catalog.page_members(
-                    cs, actor, matter, container_id, after=after, limit=500
+                    cs, matter, container_id, after=after, limit=500
                 )
                 files.update(
                     {
@@ -342,7 +335,6 @@ async def archive_inventory_activity(request: dict) -> dict:
                 results, flags = map_entries(entries, files)
                 await catalog.flag_members(
                     cs,
-                    actor,
                     matter,
                     container_id,
                     [{"path": prefix + rel, **flag} for rel, flag in flags.items()],
@@ -355,7 +347,6 @@ async def archive_inventory_activity(request: dict) -> dict:
             for start in range(0, len(results), catalog.BATCH):
                 await catalog.write_entries(
                     cs,
-                    actor,
                     matter,
                     container_id,
                     revision,
@@ -392,23 +383,21 @@ async def archive_inventory_activity(request: dict) -> dict:
     }
 
 
-async def member_pages(cs, actor: str, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
+async def member_pages(cs, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
     """Yield member views for the manifest, one catalog page at a time."""
     after: str | None = ""
     while after is not None:
-        rows, after = await catalog.page_members(
-            cs, actor, matter, container_id, after=after, limit=500
-        )
+        rows, after = await catalog.page_members(cs, matter, container_id, after=after, limit=500)
         beat(after or "")
         if rows:
             yield [member_view(r) for r in rows]
 
 
-async def entry_pages(cs, actor: str, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
+async def entry_pages(cs, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
     """Yield archive entry views for the manifest, one catalog page at a time."""
     after = ""
     while True:
-        rows = await catalog.page_entries(cs, actor, matter, container_id, after=after, limit=500)
+        rows = await catalog.page_entries(cs, matter, container_id, after=after, limit=500)
         if not rows:
             return
         after = rows[-1]["path"]
@@ -416,9 +405,7 @@ async def entry_pages(cs, actor: str, matter: str, container_id: str) -> AsyncIt
         yield [entry_view(r) for r in rows]
 
 
-async def mismatch_pages(
-    cs, actor: str, matter: str, container_id: str
-) -> AsyncIterator[list[dict]]:
+async def mismatch_pages(cs, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
     """Yield every recorded mismatch (member rows, then entry rows) page by page."""
     for table in (catalog.MEMBERS, catalog.ENTRIES):
         after = ""
@@ -426,9 +413,9 @@ async def mismatch_pages(
             rows = (
                 await cs._query(
                     f"SELECT path, mismatch, mismatch_detail FROM {table} WHERE "
-                    f"{catalog._where(actor, matter, 'container_id = $cid AND mismatch != NONE AND path > $after')} "  # noqa: E501
+                    f"{catalog._where(matter, 'container_id = $cid AND mismatch != NONE AND path > $after')} "  # noqa: E501
                     "ORDER BY path LIMIT 500;",
-                    catalog._vars(actor, matter, cid=container_id, after=after),
+                    catalog._vars(matter, cid=container_id, after=after),
                 )
             )[0]
             if not rows:
@@ -505,9 +492,8 @@ async def write_manifest_activity(request: dict) -> dict:
     base = command["base"]
     keys = manifest_keys(base)
     inventory = request.get("inventory") or {}
-    async with graph_session(subject) as (cs, _, binding):
-        actor = binding.actor
-        container = await catalog.get_container(cs, actor, matter, container_id)
+    async with graph_session(subject) as (cs, _, _):
+        container = await catalog.get_container(cs, matter, container_id)
         previous = (container or {}).get("manifest") or {}
         if command["kind"] == "package":
             package_id = command["package_id"]
@@ -532,7 +518,7 @@ async def write_manifest_activity(request: dict) -> dict:
                 after = -1
                 while True:
                     page = await catalog.page_package_members(
-                        cs, actor, matter, package_id, after_ordinal=after
+                        cs, matter, package_id, after_ordinal=after
                     )
                     if not page:
                         return
@@ -583,9 +569,9 @@ async def write_manifest_activity(request: dict) -> dict:
             "kind": "container-manifest",
         }
         sections = [
-            ("entries", entry_pages(cs, actor, matter, container_id)),
-            ("members", member_pages(cs, actor, matter, container_id)),
-            ("mismatches", mismatch_pages(cs, actor, matter, container_id)),
+            ("entries", entry_pages(cs, matter, container_id)),
+            ("members", member_pages(cs, matter, container_id)),
+            ("mismatches", mismatch_pages(cs, matter, container_id)),
         ]
         return await publish(root, keys.container, header, sections, footer)
 
@@ -646,96 +632,86 @@ async def mark_container_activity(request: dict) -> dict:
     inventory, manifest = request.get("inventory") or {}, request["manifest"]
     root, subject, matter, container_id = resolve(command)
     base, archive = command["base"], pinned.get("archive")
-    async with graph_session(subject) as (cs, _, binding):
-        actor = binding.actor
-        async with workspace_write_lock(
-            Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding
-        ):
-            await catalog.ensure_schema(cs)
-            existing = await catalog.get_container(cs, actor, matter, container_id)
-            revision = pinned["target_revision"]
-            if committed_by_this_request(existing, revision, request):
-                return mark_result(existing, container_id, revision)
-            count = await catalog.count_rows(
-                cs, catalog.MEMBERS, actor, matter, "container_id = $cid", cid=container_id
-            )
-            flagged = await catalog.count_rows(
-                cs,
-                catalog.MEMBERS,
-                actor,
-                matter,
-                "container_id = $cid AND status != $ok",
-                cid=container_id,
-                ok="ok",
-            )
-            mismatches = await catalog.mismatch_rows(
-                cs, actor, matter, container_id, limit=catalog.MISMATCH_HEAD
-            )
-            mismatches += [
-                {"kind": k, "path": (archive or {}).get("key", ""), "detail": "archive level"}
-                for k in (inventory.get("mismatch_kinds") or {})
-                if k
-                in {
-                    "archive_changed",
-                    "archive_missing",
-                    "archive_unreadable",
-                    "archive_format_unsupported",
-                }
-            ]
-            written = manifest["status"] == "written"
-            previous = (existing or {}).get("manifest") or {}
-            document = {
-                "revision": revision,
-                "root": root.root_id,
-                "path": command["path"],
-                "base": base,
-                "label": command["label"],
-                "kind": command["path_kind"],
-                "mark_paths": sorted({base, *([archive["key"]] if archive else [])}),
-                "archive": archive,
-                "archive_state": pinned["archive_state"],
-                "inventory": {
-                    k: inventory.get(k)
-                    for k in (
-                        "state",
-                        "entries",
-                        "matched",
-                        "mismatches",
-                        "mismatch_kinds",
-                        "error",
-                    )
-                },
-                "object_lock": inventory.get("object_lock"),
-                "member_count": count,
-                "flagged_member_count": flagged,
-                "manifest": {
-                    "status": manifest["status"],
-                    "path": manifest.get("path"),
-                    "revision": revision if written else previous.get("revision"),
-                    "b2_version": manifest.get("b2_version")
-                    if written
-                    else previous.get("b2_version"),
-                    "detail": manifest.get("detail", ""),
-                    "needed": manifest.get("needed", ""),
-                },
-                "manifest_status": manifest["status"],
-                "mismatch_count": inventory.get("mismatches", 0) + flagged,
-                "mismatches": mismatches[: catalog.MISMATCH_HEAD],
-                "marked_by": subject,
-                "marked_at": request["marked_at"],
-                "first_marked_by": (existing or {}).get("first_marked_by", subject),
-                "first_marked_at": (existing or {}).get("first_marked_at", request["marked_at"]),
-                "last_workflow_id": request["workflow_id"],
-                "last_request_key": command.get("request_key", ""),
+    async with graph_session(subject) as (cs, _, _):
+        existing = await catalog.get_container(cs, matter, container_id)
+        revision = pinned["target_revision"]
+        if committed_by_this_request(existing, revision, request):
+            return mark_result(existing, container_id, revision)
+        count = await catalog.count_rows(
+            cs, catalog.MEMBERS, matter, "container_id = $cid", cid=container_id
+        )
+        flagged = await catalog.count_rows(
+            cs,
+            catalog.MEMBERS,
+            matter,
+            "container_id = $cid AND status != $ok",
+            cid=container_id,
+            ok="ok",
+        )
+        mismatches = await catalog.mismatch_rows(
+            cs, matter, container_id, limit=catalog.MISMATCH_HEAD
+        )
+        mismatches += [
+            {"kind": k, "path": (archive or {}).get("key", ""), "detail": "archive level"}
+            for k in (inventory.get("mismatch_kinds") or {})
+            if k
+            in {
+                "archive_changed",
+                "archive_missing",
+                "archive_unreadable",
+                "archive_format_unsupported",
             }
-            try:
-                await catalog.write_container(
-                    cs, actor, matter, container_id, document, revision - 1
+        ]
+        written = manifest["status"] == "written"
+        previous = (existing or {}).get("manifest") or {}
+        document = {
+            "revision": revision,
+            "root": root.root_id,
+            "path": command["path"],
+            "base": base,
+            "label": command["label"],
+            "kind": command["path_kind"],
+            "mark_paths": sorted({base, *([archive["key"]] if archive else [])}),
+            "archive": archive,
+            "archive_state": pinned["archive_state"],
+            "inventory": {
+                k: inventory.get(k)
+                for k in (
+                    "state",
+                    "entries",
+                    "matched",
+                    "mismatches",
+                    "mismatch_kinds",
+                    "error",
                 )
-            except ContextConflict:
-                raise ApplicationError(
-                    "Container changed while marking; retrying", type="ContainerConflict"
-                ) from None
+            },
+            "object_lock": inventory.get("object_lock"),
+            "member_count": count,
+            "flagged_member_count": flagged,
+            "manifest": {
+                "status": manifest["status"],
+                "path": manifest.get("path"),
+                "revision": revision if written else previous.get("revision"),
+                "b2_version": manifest.get("b2_version") if written else previous.get("b2_version"),
+                "detail": manifest.get("detail", ""),
+                "needed": manifest.get("needed", ""),
+            },
+            "manifest_status": manifest["status"],
+            "mismatch_count": inventory.get("mismatches", 0) + flagged,
+            "mismatches": mismatches[: catalog.MISMATCH_HEAD],
+            "marked_by": subject,
+            "marked_at": request["marked_at"],
+            "first_marked_by": (existing or {}).get("first_marked_by", subject),
+            "first_marked_at": (existing or {}).get("first_marked_at", request["marked_at"]),
+            "last_workflow_id": request["workflow_id"],
+            "last_request_key": command.get("request_key", ""),
+        }
+        try:
+            await catalog.write_container(cs, matter, container_id, document, revision - 1)
+        except ContextConflict:
+            raise ApplicationError(
+                "Container changed while marking; retrying", type="ContainerConflict"
+            ) from None
     return mark_result(document, container_id, revision)
 
 
@@ -758,10 +734,8 @@ async def package_members_activity(request: dict) -> dict:
         "root": root.root_id,
     }
     ordinal = 0
-    async with graph_session(subject) as (cs, _, binding):
-        actor = binding.actor
-        await catalog.ensure_schema(cs)
-        if await catalog.get_container(cs, actor, matter, container_id) is None:
+    async with graph_session(subject) as (cs, _, _):
+        if await catalog.get_container(cs, matter, container_id) is None:
             raise refuse("Container is not marked")
         selected: set[str] = set()
         for selector in command["members"]:
@@ -769,9 +743,7 @@ async def package_members_activity(request: dict) -> dict:
             if path.endswith("/"):
                 after, found = "", 0
                 while True:
-                    page = await catalog.members_under(
-                        cs, actor, matter, container_id, path, after=after
-                    )
+                    page = await catalog.members_under(cs, matter, container_id, path, after=after)
                     if not page:
                         break
                     after = page[-1]["path"]
@@ -780,7 +752,6 @@ async def package_members_activity(request: dict) -> dict:
                     found += len(page)
                     await catalog.write_package_members(
                         cs,
-                        actor,
                         matter,
                         package,
                         [
@@ -798,16 +769,13 @@ async def package_members_activity(request: dict) -> dict:
                 if not found:
                     raise refuse(f"No container member lies under {path}")
             else:
-                row = (await catalog.existing_members(cs, actor, matter, container_id, [path])).get(
-                    path
-                )
+                row = (await catalog.existing_members(cs, matter, container_id, [path])).get(path)
                 if row is None:
                     raise refuse(f"{path} is not a member of the container")
                 if path not in selected:
                     selected.add(path)
                     await catalog.write_package_members(
                         cs,
-                        actor,
                         matter,
                         package,
                         [
@@ -859,13 +827,9 @@ async def mark_package_activity(request: dict) -> dict:
             },
         }
     ).model_dump(mode="json")
-    async with (
-        graph_session(subject) as (cs, _, binding),
-        workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding),
-    ):
+    async with graph_session(subject) as (cs, _, _):
         revision = await catalog.write_package_row(
             cs,
-            binding.actor,
             matter,
             command["package_id"],
             container_id,

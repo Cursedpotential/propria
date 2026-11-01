@@ -1,6 +1,6 @@
 """Expose actual hosted native-row readback of dedicated DuckDB ELT generations.
 
-Inputs: existing authenticated BFF identity and exact source/template/generation.
+Inputs: the caller identity and exact source/template/generation.
 Outputs: Surreal records. Effects: database reads only. Extraction itself is internal
 (owner, ADR-0101 section 10): the Go PackageProcessWorkflow picks the template and starts it,
 so there is deliberately no HTTP route that starts an extraction or accepts a format.
@@ -8,8 +8,9 @@ so there is deliberately no HTTP route that starts an extraction or accepts a fo
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from ..identity import Identity, caller
 from .synapse_activity import graph_session
 from .synapse_api import Selection, authenticated
 
@@ -41,18 +42,17 @@ class ELTSelection(Selection):
 @router.post("/read")
 async def read_extraction(
     selection: ELTSelection,
-    authorization: Annotated[str, Header()] = "",
-    subject: Annotated[str, Header(alias="X-Propria-Subject")] = "",
+    who: Annotated[Identity, Depends(caller)],
     after_ordinal: int = -1,
 ) -> dict:
     """Page actual stored native extraction rows without rerunning the parser.
 
-    Inputs: exact authenticated selection/cursor. Outputs: native rows with metadata.
+    Inputs: exact selection/cursor. Outputs: native rows with metadata.
     Effects: hosted reads only; choose for retry/reconnect and Surreal delivery proof.
     """
-    authenticated(selection, authorization, subject)
+    authenticated(selection, who.subject)
     args = [selection.matter_id, selection.occurrence_id, selection.version_id]
-    async with graph_session(subject) as (store, _, _):
+    async with graph_session(who.subject) as (store, _, _):
         source = await store.get_source(*args)
         generation = await store.get_generation(*args, selection.generation_id)
         if source is None or source.unit_id != selection.unit_id or generation is None:

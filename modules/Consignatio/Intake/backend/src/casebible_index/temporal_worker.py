@@ -265,6 +265,7 @@ from .investigation.container_activities import ACTIVITIES as CONTAINER_ACTIVITI
 from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
 from .investigation.sbv_context import ACTIVITIES as SBV_ACTIVITIES
 from .investigation.package_process import ACTIVITIES as PACKAGE_PROCESS_ACTIVITIES
+from .investigation.synapse_activity import prepare_schemas
 from .investigation.unit_catalog import ACTIVITIES as UNIT_CATALOG_ACTIVITIES
 
 ACTIVITIES = [*DUCKDB_ACTIVITIES,
@@ -305,6 +306,11 @@ async def main() -> None:
     queue = os.environ.get("TEMPORAL_TASK_QUEUE", TASK_QUEUE_DEFAULT)
     log.info("connecting to Temporal at %s (namespace=%s)", address, namespace)
     client = await Client.connect(address, namespace=namespace)
+    try:
+        await prepare_schemas()
+    except Exception as exc:  # the database may come up later; sessions retry the DDL
+        log.error("Schema DDL did not run at worker startup (%s: %s); the next session retries it",
+                  type(exc).__name__, exc)
     # One Activity of each kind at a time per stage that touches the lake: the stages write
     # immutable Parquet and
     # the extract pass is a heavy child process. Embed slots may run in parallel (different slot
@@ -313,7 +319,7 @@ async def main() -> None:
         client,
         task_queue=queue,
         activities=ACTIVITIES,
-        max_concurrent_activities=int(os.environ.get("SUPERINDEX_MAX_CONCURRENT_ACTIVITIES", "4")),
+        max_concurrent_activities=int(os.environ.get("SUPERINDEX_MAX_CONCURRENT_ACTIVITIES", "16")),
     )
     log.info("worker running on queue %r: %s", queue, ", ".join(ACTIVITY_NAMES))
     await worker.run()

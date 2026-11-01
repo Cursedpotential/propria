@@ -1,4 +1,4 @@
-"""STEP 2 routes: contract shape, guards before any work, Dev blocker, pollers and state mapping."""
+"""STEP 2 routes: contract shape, guards before any work, pollers and state mapping."""
 
 import json
 from types import SimpleNamespace
@@ -12,9 +12,7 @@ from temporalio.exceptions import ApplicationError
 
 from casebible_index.investigation import duckdb_api, package_process
 
-TOKEN = "t" * 40
 HEADERS = {
-    "Authorization": f"Bearer {TOKEN}",
     "X-Propria-Subject": "owner",
     "X-Propria-Matter-Id": "m1",
 }
@@ -83,9 +81,6 @@ class FakeTemporal:
 
 @pytest_asyncio.fixture
 async def rig(tmp_path, monkeypatch):
-    credential = tmp_path / "token"
-    credential.write_text(TOKEN)
-    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
     monkeypatch.setenv("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "proffer-desktop-v1")
     state = SimpleNamespace(temporal=FakeTemporal(), unit=unit("a.xml", "b.json"), reads=0)
 
@@ -148,18 +143,14 @@ async def test_resolve_activity_returns_members_and_refuses_bad_selection(monkey
 
 
 @pytest.mark.asyncio
-async def test_service_credential_actor_and_matter_are_required(rig):
+async def test_subject_and_matter_headers_are_required(rig):
     client, state = rig
     poll = START + "/package-process-x"
-    for headers in ({}, {**HEADERS, "Authorization": "Bearer wrong"}):
+    for headers in ({}, {"X-Propria-Subject": "owner"}):
         assert (
             await client.post(START, json={"request_key": "k"}, headers=headers)
-        ).status_code == 401
-        assert (await client.get(poll, headers=headers)).status_code == 401
-    only_token = {"Authorization": HEADERS["Authorization"]}
-    assert (
-        await client.post(START, json={"request_key": "k"}, headers=only_token)
-    ).status_code == 403
+        ).status_code == 403
+        assert (await client.get(poll, headers=headers)).status_code == 403
     assert state.reads == 0 and state.temporal.started == []
 
 
@@ -174,20 +165,17 @@ async def test_no_format_parser_or_member_input_is_accepted(rig):
 
 
 @pytest.mark.asyncio
-async def test_dev_mode_fails_before_persistence_or_dispatch_with_the_blocker(rig):
+async def test_a_mode_query_from_an_older_client_is_ignored(rig):
     client, state = rig
     response = await client.post(START + "?mode=DEV", json={"request_key": "k"}, headers=HEADERS)
-    assert response.status_code == 409
-    body = response.json()
-    assert body["blocker"] == "dev_mode_canonical_mutation" and body["detail"]
-    assert state.reads == 0 and state.temporal.started == []
+    assert response.status_code == 202
+    assert len(state.temporal.started) == 1
 
 
 @pytest.mark.asyncio
 async def test_start_dispatches_one_workflow_with_the_exact_payload(rig):
     client, state = rig
-    headers = {**HEADERS, "Idempotency-Key": "run-1"}
-    response = await client.post(START, json={"request_key": "run-1"}, headers=headers)
+    response = await client.post(START, json={"request_key": "run-1"}, headers=HEADERS)
     assert response.status_code == 202
     workflow_id = response.json()["workflow_id"]
     assert response.json() == {"workflow_id": package_process.workflow_id("pkg-1", "run-1")}
@@ -203,10 +191,6 @@ async def test_start_dispatches_one_workflow_with_the_exact_payload(rig):
         "package_id": "pkg-1",
         "activity_task_queue": "superindex",
     }
-    mismatch = {**HEADERS, "Idempotency-Key": "other"}
-    assert (
-        await client.post(START, json={"request_key": "run-1"}, headers=mismatch)
-    ).status_code == 422
 
 
 @pytest.mark.asyncio

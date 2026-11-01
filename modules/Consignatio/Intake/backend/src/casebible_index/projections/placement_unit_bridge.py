@@ -217,13 +217,6 @@ class ExistingIntakePlacementReader:
     No new HTTP client, token reader, table permission or service is created.
     """
 
-    mode: str = "LIVE"
-
-    def __post_init__(self) -> None:
-        """Require an explicit supported operating-mode read context."""
-        if self.mode not in {"LIVE", "DEV"}:
-            raise UnitProjectionError("invalid source placement operating mode")
-
     async def read_unit(self, unit_id: str) -> Mapping[str, Any] | None:
         """Read an exact current unit through the reused shared placement service."""
         # The relay already validates and authenticates this path; check locally first.
@@ -231,7 +224,7 @@ class ExistingIntakePlacementReader:
             raise UnitProjectionError("unit ID is not valid for the existing relay")
         from ..shared_placement import shared_placement_request
 
-        return await shared_placement_request("GET", f"/units/{unit_id}", mode=self.mode)
+        return await shared_placement_request("GET", f"/units/{unit_id}")
 
     async def read_receipt(self, receipt_id: str) -> Mapping[str, Any] | None:
         """Read one finalized receipt through the same restricted source authority."""
@@ -240,4 +233,4 @@ class ExistingIntakePlacementReader:
             raise UnitProjectionError("receipt ID is not valid for the existing relay")
         from ..shared_placement import shared_placement_request
 
-        return await shared_placement_request("GET", f"/receipts/{receipt_id}", mode=self.mode)
+        return await shared_placement_request("GET", f"/receipts/{receipt_id}")
