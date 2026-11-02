@@ -80,7 +80,7 @@ Images get indexed too (owner, 2026-11-01), including attachments embedded in SM
 
 The three XMLs, chosen by the owner 2026-11-01: `sms-20221104024709.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
 
-**Stores (owner, 2026-11-02):** the Superindex is separate and sits before the platform, so its tables live in PostgreSQL in `casebible` on `casebible-pg`. The case index moves to SurrealDB, and small tables like aliases are projected there.
+**Stores (owner, 2026-11-02):** the catalog in `raw_duck` in `casebible` on `casebible-pg` is the Superindex. It is separate and sits before the platform, so its tables live there. The case index moves to SurrealDB, and small tables like aliases are projected there.
 
 **Naming (owner, 2026-11-01):** anything that's part of the Superindex gets the `si_` prefix so it isn't deleted by accident. The prefix drops when a table reaches SurrealDB. These tables get copied, merged or joined into the Intake catalog when ready.
 
