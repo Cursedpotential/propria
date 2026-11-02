@@ -117,7 +117,8 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
 - Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`).
 - Never commit to the old per-product GitHub remotes (archives). Never recreate retired child `.git` directories.
-- Never commit evidence corpora or personal data (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
+- Never commit evidence corpora (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
+- Never redact, mask or replace names or identifying details in chats, docs, skills, indexes, tools or commits until Matt says in writing that something is being prepared for court (owner, 2026-11-01, hard rule). Use full names: people share first names, and stripped names lose who it was.
 - Never `source` files under `C:\Users\matts\.secrets`. Parse with a regex.
 - Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
 - Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
