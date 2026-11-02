@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     privileged: true
     pid: host
+    # cgroup v2: share the host cgroup namespace so cAdvisor sees every container, not only its own.
+    cgroup: host
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
