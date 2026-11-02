@@ -78,7 +78,7 @@ Images get indexed too (owner, 2026-11-01), including attachments embedded in SM
 
 **Faces (wanted, not built):** the options are a face step that stores vectors only on the thinned images (default), or running Immich or PhotoPrism. Immich and PhotoPrism have old volumes on ovh-files (1.9 GB and 13 GB) but no containers.
 
-The three XMLs, chosen by the owner 2026-11-01: `sms-11-10-2022 11-30-31.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
+The three XMLs, chosen by the owner 2026-11-01: `sms-20221104024709.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
 
 **Blocker found 2026-11-01:** the Superindex worker's `INTAKE_CATALOG_DSN` has no password, so its DuckDB attach to the catalog fails with `no password supplied`. The discover and extract stages use that attach, so the pilot can't run through them until this is fixed.
 
