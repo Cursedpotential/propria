@@ -49,8 +49,8 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 | Text documents other than XML exports | About 24 million | About 200 GB | About 16 days |
 
 - `/data` on ovh-files has 117 GB free, and the host has 22 GB of memory, so this doesn't fit as a normal in-memory vector index.
-- SMS XML size says little about text, because attachments are embedded in the file. A 2.83 GB export holds 3,291 messages. File headers read 2026-11-01 give at most about 135,000 messages across all SMS exports of 500 KB or more, before removing overlap, so the 86 GB of XML is a small part of the text and doesn't scale by size.
-- A filename date is the backup date, not the message date. Message dates come from sampling each file (8 windows of 256 KB), so a file may hold more dates than the sample showed.
+- SMS XML size says little about text, because attachments are embedded in the file. A 2.83 GB export holds 3,291 messages. `raw_duck.msg_events_20260918` holds about 105,500 distinct messages from 37 SMS exports, so the 86 GB of XML is a small part of the text and doesn't scale by size.
+- A filename date is the backup date, not the message date. Message dates come from `raw_duck.msg_events_20260918` where the file is covered, because sampling 8 windows of a file understated its range.
 - Carved XML files stay out of the first chunk. They stay in the catalog unless a readable byte-identical copy exists; the ones checked match a named export's header but differ in size, so they aren't byte-identical.
 
 **Pilot first:** run the relevance and entity passes on a bounded slice with an SMS XML, a zip and mixed documents, writing Parquet only and embedding nothing. It measures how much the rules remove, overlap between backups, zip contents, entity counts and rates.
