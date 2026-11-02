@@ -68,7 +68,7 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 3. Owner review: the owner picks the relevant entities and merges aliases.
 4. Index only what mentions a selected entity.
 
-Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk is one good Facebook export, one good Google Takeout, three SMS XMLs (one from 2022, one from 2024, and a small one from late 2024 or early 2025 off the other party's phone) and the contact lists (owner, 2026-11-01), which should set most of the rules. Results are labelled by whose device they came from.
+Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk is one good Facebook export, one good Google Takeout, three SMS XMLs (one from 2022, one from 2024, and a small one from late 2024 or early 2025 off Katrina's phone) and the contact lists (owner, 2026-11-01), which should set most of the rules. Results are labelled by whose device they came from.
 
 Images get indexed too (owner, 2026-11-01), including attachments embedded in SMS XML. The existing image stage is off by default, doesn't handle HEIC, and publishes to Weaviate, which is retiring.
 
