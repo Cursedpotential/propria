@@ -40,6 +40,7 @@ This matches the owner decision in `case-bible-architect/specs/consolidation_ret
 | `si_relevance` | Decision on a copy or unit | Case, personal, junk, unclear; who decided and why |
 | `si_derived` | Piece of existing processed work | What was extracted from which copy, by whom, when, and where it is |
 | `si_alias` | Alias and person | Already built |
+| `si_hash_link` | MD5 known to be the same bytes as a SHA-1 | Bridges B2, which has SHA-1, to everywhere else, which has MD5 |
 
 Rows carry the table and date they came from, so nothing loses its origin. Duplicates follow Matt's rule: same device, platform and app only.
 

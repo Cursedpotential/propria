@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS si.si_integrity;
 DROP TABLE IF EXISTS si.si_date;
 DROP TABLE IF EXISTS si.si_content;
 DROP TABLE IF EXISTS si.si_copy;
+DROP TABLE IF EXISTS si.si_hash_link;
 DROP TABLE IF EXISTS si.si_unit;
 DROP TABLE IF EXISTS si.si_location;
 DROP TABLE IF EXISTS si.si_derived;
