@@ -5,6 +5,7 @@
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
 - [ ] The Superindex app deploys from branch `claude/charming-keller-5cs88s`, not main. Its catalog connection (password file, `coolify` network), the bucket mount and the `si_` folder names exist only on that branch, so a deploy from main today would break it. Merge it to main.
+- [ ] Scan-and-replace system (Matt, 2026-11-02, for later): scan text and replace names with stand-ins specific enough that nobody gets confused about who's meant, such as initials. People share names, so each person needs their own code.
 - [ ] Premade search tools for the catalog, PostgreSQL, SurrealDB and the Superindex (Matt, 2026-11-01, for later): an agent fills in a query and variables and gets its answer quickly, instead of writing custom code each time, which burns context and money.
 - [ ] Route catalog searches through DuckDB instead of `psql` (owner 2026-11-01). The `duckdb-elt` service exposes set operations, and catalog access through it is untested; the published Parquet copy of the catalog is the other route.
 
