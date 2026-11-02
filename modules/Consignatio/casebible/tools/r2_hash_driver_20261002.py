@@ -3,7 +3,7 @@
 
 Byline: Claude Code · Opus 5.5 · 2026-10-02.
 Owner 2026-10-02 19:09/19:16 EDT: compare SHA-1 to SHA-1 against B2, on Cloudflare's compute, only for the files
-without a proper SHA. Input: raw_duck.r2_b2_proof_20261002 rows with status needs_hash (step 1,
+without a proper SHA. Input: si.si_r2_b2_proof_20261002 rows with status needs_hash (step 1,
 r2_b2_proof_20261002.sql). Reads only; nothing is written to R2 or B2.
 
   worker mode: objects < 1 GiB go to the casebible-r2-hasher Worker (POST /hash), batched by bucket and bytes.
@@ -53,7 +53,7 @@ def todo(work, big):
             if len(p) >= 6 and not p[5]:
                 done.add((p[0], p[1]))
     cond = f"size >= {GIB}" if big else f"size < {GIB}"
-    rows = psql(f"copy (select bucket, key, size from raw_duck.r2_b2_proof_20261002 where status = 'needs_hash' "
+    rows = psql(f"copy (select bucket, key, size from si.si_r2_b2_proof_20261002 where status = 'needs_hash' "
                 f"and bucket <> 'casebible-hash-ledger' and {cond} order by bucket, size) to stdout with (format csv)")
     out = []
     for b, k, s in csv.reader(io.StringIO(rows)):
@@ -139,13 +139,13 @@ def load(work):
     tsv = "".join("\t".join(x.replace("\\", "\\\\") for x in p[:6]) + "\n" for p in latest.values())
     sql = ("begin;\ncreate temp table h (bucket text, key text, size bigint, sha1 text, sha256 text, err text);\n"
            "copy h from stdin;\n" + tsv + "\\.\n"
-           "update raw_duck.r2_b2_proof_20261002 p set r2_sha1 = nullif(h.sha1, ''), r2_sha256 = nullif(h.sha256, ''),\n"
+           "update si.si_r2_b2_proof_20261002 p set r2_sha1 = nullif(h.sha1, ''), r2_sha256 = nullif(h.sha256, ''),\n"
            "  proof_detail = nullif(h.err, ''),\n"
            "  status = case when h.sha1 = '' then 'needs_hash'\n"
-           "    when exists (select 1 from raw_duck.bucket_objects_current o where o.provider = 'b2' and o.bucket = 'salem-data'\n"
+           "    when exists (select 1 from si.si_bucket_objects_current o where o.provider = 'b2' and o.bucket = 'salem-data'\n"
            "                 and o.sha1 = h.sha1 and o.size = p.size) then 'safe_sha1' else 'missing_on_b2' end\n"
            "from h where p.bucket = h.bucket and p.key = h.key;\ncommit;\n"
-           "select bucket, status, count(*), pg_size_pretty(sum(size)) from raw_duck.r2_b2_proof_20261002 group by 1, 2 order by 1, 2;\n")
+           "select bucket, status, count(*), pg_size_pretty(sum(size)) from si.si_r2_b2_proof_20261002 group by 1, 2 order by 1, 2;\n")
     print(psql(None, stdin=sql))
 
 

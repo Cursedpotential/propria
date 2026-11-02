@@ -7,7 +7,7 @@
 --          backup_set_shared_with_sms  call log whose backup_set equals an SMS backup's with a known number
 -- The newest load of a dst_key wins (catalog context, not an audit trail).
 begin;
-create table if not exists raw_duck.casevault_device_basis (
+create table if not exists si.si_casevault_device_basis (
   dst_key text primary key,
   src_key text not null,
   device_number text not null check (device_number ~ '^[0-9]{10}$'),
@@ -16,9 +16,9 @@ create table if not exists raw_duck.casevault_device_basis (
 );
 create temp table basis_in (src_key text, dst_key text, device_number text, basis text);
 \copy basis_in from '/tmp/device_basis.tsv' with (format csv, delimiter E'\t', quote E'\x01', escape E'\x01')
-insert into raw_duck.casevault_device_basis (dst_key, src_key, device_number, basis)
+insert into si.si_casevault_device_basis (dst_key, src_key, device_number, basis)
 select dst_key, src_key, device_number, basis from basis_in
 on conflict (dst_key) do update set src_key = excluded.src_key, device_number = excluded.device_number,
   basis = excluded.basis, recorded_at = now();
 commit;
-select device_number, basis, count(*) from raw_duck.casevault_device_basis group by 1, 2 order by 1, 2;
+select device_number, basis, count(*) from si.si_casevault_device_basis group by 1, 2 order by 1, 2;

@@ -8,16 +8,16 @@
 -- One row per distinct content (dup_group): identical bytes are the same file and are extracted once; every other
 -- path holding those bytes is listed in also_at, so each extracted record cites its file and the file's copies.
 -- custodian: 'Matt' only where the owner has said so (the Messages with Katrina folder). Elsewhere NULL: the
--- catalog resolves it after extraction from owner_line (the "Me" number) against raw_duck.msg_identity_20260924,
+-- catalog resolves it after extraction from owner_line (the "Me" number) against si.si_msg_identity_20260924,
 -- because a Takeout can come from any account.
 -- source_device: NULL here (no device confirmed), so the runner uses 'unconfirmed:<sha1>' and merges nothing.
 -- Output: TSV with a header, the runner's worklist format.
 \pset footer off
 copy (
-  with her as (select array_agg(distinct identifier) as nums from raw_duck.msg_identity_20260924
+  with her as (select array_agg(distinct identifier) as nums from si.si_msg_identity_20260924
                where person = 'Katrina' and kind = 'phone'),
   f as (
-    select m.* from raw_duck.msg_export_files_20260924 m, her
+    select m.* from si.si_msg_export_files_20260924 m, her
     where (m.vault_key ~* '/Messages with Katrina/' or m.numbers && her.nums)
       and m.kind not in ('sms_backup_xml', 'calls_backup_xml')
   ),

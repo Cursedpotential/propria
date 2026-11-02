@@ -1,11 +1,11 @@
 -- Byline: Codex · GPT-6.1 · 2026-10-11; frozen G01-G07, Case Vault v1.1.1.
 -- Contract ZIP SHA-256: 0600edd27011cdf8b878b198ddba2fa376c9e88754f430f315a7905684c8f518.
--- Extend the existing Case Bible raw_duck catalog with ordinary-source identity and placement history.
+-- Extend the existing Case Bible si catalog with ordinary-source identity and placement history.
 -- Inputs: DBA-reviewed installation in casebible or a confirmed disposable fixture database and an existing dedicated writer role.
 -- Outputs: execute-only API functions and additive catalog relations; effects: DDL, never legacy loader execution or source relocation.
 -- Choose for ordinary-source preparation/placement only; native ai-context-catalog/v1 stays unchanged.
 BEGIN;
-CREATE SCHEMA IF NOT EXISTS raw_duck;
+CREATE SCHEMA IF NOT EXISTS si;
 CREATE SCHEMA IF NOT EXISTS source_placement_api;
 REVOKE ALL ON SCHEMA source_placement_api FROM PUBLIC;
 DO $$ BEGIN
@@ -26,7 +26,7 @@ END $$;
 -- Legacy mapping rows are privileged reviewed provenance, never caller-asserted identity_verified flags.
 -- Inputs: independently validated original occurrence tuple/generation, stable retained identity and proof reference.
 -- Outputs: a reusable mapping. Effects: none in this migration; choose DBA-reviewed bounded mapping admission, never byte equality.
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_identity_mappings (
+CREATE TABLE IF NOT EXISTS si.si_source_placement_identity_mappings (
   identity_ref text PRIMARY KEY, unit_id text NOT NULL UNIQUE,
   source text NOT NULL, scope text NOT NULL, path text NOT NULL, source_id text NOT NULL,
   original_unit_id text NOT NULL, generation text NOT NULL, validation_ref text NOT NULL,
@@ -35,65 +35,65 @@ CREATE TABLE IF NOT EXISTS raw_duck.source_placement_identity_mappings (
   CHECK (identity_ref<>'' AND unit_id<>'' AND generation<>'' AND original_unit_id<>'' AND validation_ref<>''),
   UNIQUE(source,scope,path,source_id,generation,original_unit_id)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_units (
+CREATE TABLE IF NOT EXISTS si.si_source_placement_units (
   unit_id text PRIMARY KEY, identity_ref text NOT NULL UNIQUE,
   registration jsonb NOT NULL, current_unit jsonb NOT NULL,
   revision bigint NOT NULL CHECK(revision>0), member_revision bigint NOT NULL CHECK(member_revision>0),
   content_version text NOT NULL, registered_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_membership_revisions (
-  unit_id text NOT NULL REFERENCES raw_duck.source_placement_units(unit_id),
+CREATE TABLE IF NOT EXISTS si.si_source_placement_membership_revisions (
+  unit_id text NOT NULL REFERENCES si.si_source_placement_units(unit_id),
   member_revision bigint NOT NULL, content_version text NOT NULL, members jsonb NOT NULL,
   decision_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(unit_id,member_revision)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_boundary_revisions (
-  unit_id text NOT NULL REFERENCES raw_duck.source_placement_units(unit_id), unit_revision bigint NOT NULL,
+CREATE TABLE IF NOT EXISTS si.si_source_placement_boundary_revisions (
+  unit_id text NOT NULL REFERENCES si.si_source_placement_units(unit_id), unit_revision bigint NOT NULL,
   boundary text NOT NULL, package_format text, decision_ref text NOT NULL,
   recorded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(unit_id,unit_revision)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_category_revisions (
-  unit_id text NOT NULL REFERENCES raw_duck.source_placement_units(unit_id), unit_revision bigint NOT NULL,
+CREATE TABLE IF NOT EXISTS si.si_source_placement_category_revisions (
+  unit_id text NOT NULL REFERENCES si.si_source_placement_units(unit_id), unit_revision bigint NOT NULL,
   category text NOT NULL, decision_ref text NOT NULL,
   recorded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(unit_id,unit_revision)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_operations (
-  operation_id text PRIMARY KEY, unit_id text NOT NULL REFERENCES raw_duck.source_placement_units(unit_id),
+CREATE TABLE IF NOT EXISTS si.si_source_placement_operations (
+  operation_id text PRIMARY KEY, unit_id text NOT NULL REFERENCES si.si_source_placement_units(unit_id),
   plan jsonb NOT NULL, fingerprint text NOT NULL, current_operation jsonb NOT NULL,
   revision bigint NOT NULL CHECK(revision>0), created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_operation_revisions (
-  operation_id text NOT NULL REFERENCES raw_duck.source_placement_operations(operation_id),
+CREATE TABLE IF NOT EXISTS si.si_source_placement_operation_revisions (
+  operation_id text NOT NULL REFERENCES si.si_source_placement_operations(operation_id),
   revision bigint NOT NULL, operation jsonb NOT NULL, attempts bigint NOT NULL,
   recorded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(operation_id,revision)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_member_results (
+CREATE TABLE IF NOT EXISTS si.si_source_placement_member_results (
   operation_id text NOT NULL, operation_revision bigint NOT NULL, member_id text NOT NULL,
   result jsonb NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(operation_id,operation_revision,member_id),
-  FOREIGN KEY(operation_id,operation_revision) REFERENCES raw_duck.source_placement_operation_revisions(operation_id,revision)
+  FOREIGN KEY(operation_id,operation_revision) REFERENCES si.si_source_placement_operation_revisions(operation_id,revision)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_reservations (
+CREATE TABLE IF NOT EXISTS si.si_source_placement_reservations (
   provider text NOT NULL,bucket text NOT NULL,key text NOT NULL,
   unit_id text NOT NULL, content_version text NOT NULL, member_revision bigint NOT NULL, member_id text NOT NULL,
-  operation_id text NOT NULL REFERENCES raw_duck.source_placement_operations(operation_id),
+  operation_id text NOT NULL REFERENCES si.si_source_placement_operations(operation_id),
   PRIMARY KEY(provider,bucket,key)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_write_intents (
+CREATE TABLE IF NOT EXISTS si.si_source_placement_write_intents (
   token text PRIMARY KEY CHECK(length(token) BETWEEN 1 AND 512),
   provider text NOT NULL,bucket text NOT NULL,key text NOT NULL,
   sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),
   byte_length bigint NOT NULL CHECK(byte_length BETWEEN 0 AND 5000000000),
   recorded_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(provider,bucket,key),
-  FOREIGN KEY(provider,bucket,key) REFERENCES raw_duck.source_placement_reservations(provider,bucket,key)
+  FOREIGN KEY(provider,bucket,key) REFERENCES si.si_source_placement_reservations(provider,bucket,key)
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_receipts (
-  receipt_id text PRIMARY KEY, operation_id text NOT NULL UNIQUE REFERENCES raw_duck.source_placement_operations(operation_id),
+CREATE TABLE IF NOT EXISTS si.si_source_placement_receipts (
+  receipt_id text PRIMARY KEY, operation_id text NOT NULL UNIQUE REFERENCES si.si_source_placement_operations(operation_id),
   receipt jsonb NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS raw_duck.source_placement_location_history (
-  unit_id text NOT NULL REFERENCES raw_duck.source_placement_units(unit_id), content_version text NOT NULL,
+CREATE TABLE IF NOT EXISTS si.si_source_placement_location_history (
+  unit_id text NOT NULL REFERENCES si.si_source_placement_units(unit_id), content_version text NOT NULL,
   member_revision bigint NOT NULL, member_id text NOT NULL, location jsonb NOT NULL,
   location_kind text NOT NULL CHECK(location_kind IN ('received','placed')),
   operation_id text NOT NULL DEFAULT '', recorded_at timestamptz NOT NULL DEFAULT now(),
@@ -136,8 +136,8 @@ END $$;
 -- Effects: bounded catalog reads only; choose instead of trusting a caller's retained-version location or identity flag.
 CREATE OR REPLACE FUNCTION source_placement_api.verified_legacy_member(m jsonb) RETURNS boolean
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
- SELECT EXISTS(SELECT 1 FROM raw_duck.source_placement_identity_mappings v
-   JOIN raw_duck.source_occurrences s ON s.source=v.source AND s.scope=v.scope AND s.path=v.path AND s.source_id=v.source_id
+ SELECT EXISTS(SELECT 1 FROM si.si_source_placement_identity_mappings v
+   JOIN si.si_source_occurrences s ON s.source=v.source AND s.scope=v.scope AND s.path=v.path AND s.source_id=v.source_id
    WHERE m->'acquisition_provenance'->>'kind'='legacy-occurrence'
      AND v.source=m->'acquisition_provenance'->>'source' AND v.scope=m->'acquisition_provenance'->>'scope'
      AND v.path=m->'acquisition_provenance'->>'path' AND v.source_id=coalesce(m->'acquisition_provenance'->>'source_id','')
@@ -153,7 +153,7 @@ $$;
 CREATE OR REPLACE FUNCTION source_placement_api.read_unit(id text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE u jsonb; BEGIN
-  SELECT current_unit INTO u FROM raw_duck.source_placement_units WHERE unit_id=id;
+  SELECT current_unit INTO u FROM si.si_source_placement_units WHERE unit_id=id;
   IF NOT FOUND THEN RAISE EXCEPTION 'unit absent' USING ERRCODE='P0002'; END IF; RETURN u;
 END $$;
 
@@ -162,7 +162,7 @@ END $$;
 -- Effects: additive identity, membership, declaration and original-location rows; choose without editing legacy inventory/loaders.
 CREATE OR REPLACE FUNCTION source_placement_api.register_unit(u jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE old raw_duck.source_placement_units%ROWTYPE; p jsonb; m jsonb; mapping raw_duck.source_placement_identity_mappings%ROWTYPE;
+DECLARE old si.si_source_placement_units%ROWTYPE; p jsonb; m jsonb; mapping si.si_source_placement_identity_mappings%ROWTYPE;
 BEGIN
   -- identity_verified is output of trusted registration, never the caller's proof.
   u:=jsonb_set(u,'{identity_verified}','true'::jsonb);
@@ -170,7 +170,7 @@ BEGIN
   IF u->>'revision'<>'1' OR u->>'member_revision'<>'1' OR u ? 'final_home' OR u ? 'final_members' THEN
     RAISE EXCEPTION 'registration cannot assert placement or revision history' USING ERRCODE='22023'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('source-placement/unit/'||(u->>'unit_id'),0));
-  SELECT * INTO old FROM raw_duck.source_placement_units WHERE unit_id=u->>'unit_id';
+  SELECT * INTO old FROM si.si_source_placement_units WHERE unit_id=u->>'unit_id';
   IF FOUND THEN
     IF old.registration IS DISTINCT FROM u THEN RAISE EXCEPTION 'unit registration replay differs' USING ERRCODE='23505'; END IF;
     RETURN old.current_unit;
@@ -186,7 +186,7 @@ BEGIN
             AND x->'source'->>'provider' IS DISTINCT FROM 'upload') THEN
       RAISE EXCEPTION 'new upload acquisition provenance differs' USING ERRCODE='22023'; END IF;
   ELSIF p->>'kind'='legacy-occurrence' THEN
-    SELECT * INTO mapping FROM raw_duck.source_placement_identity_mappings WHERE identity_ref=u->>'identity_ref';
+    SELECT * INTO mapping FROM si.si_source_placement_identity_mappings WHERE identity_ref=u->>'identity_ref';
     IF NOT FOUND OR mapping.unit_id IS DISTINCT FROM u->>'unit_id'
        OR mapping.source IS DISTINCT FROM p->>'source' OR mapping.scope IS DISTINCT FROM p->>'scope'
        OR mapping.path IS DISTINCT FROM p->>'path' OR mapping.source_id IS DISTINCT FROM coalesce(p->>'source_id','')
@@ -196,22 +196,22 @@ BEGIN
        OR mapping.member_snapshot IS DISTINCT FROM u->'members' THEN
       RAISE EXCEPTION 'legacy identity mapping unverified or conflicting' USING ERRCODE='23505'; END IF;
     -- The native tuple, including a legitimately blank provider ID, must still exist with its validated original metadata.
-    IF NOT EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source=mapping.source AND s.scope=mapping.scope
+    IF NOT EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source=mapping.source AND s.scope=mapping.scope
        AND s.path=mapping.path AND s.source_id=mapping.source_id
        AND (to_jsonb(s)-'b2_key'-'recorded_at')=(mapping.occurrence_snapshot-'b2_key'-'recorded_at')) THEN
       RAISE EXCEPTION 'legacy occurrence validation no longer agrees' USING ERRCODE='23505'; END IF;
   ELSE RAISE EXCEPTION 'unsupported identity provenance' USING ERRCODE='22023'; END IF;
-  INSERT INTO raw_duck.source_placement_units VALUES(u->>'unit_id',u->>'identity_ref',u,u,1,1,u->>'content_version',now());
-  INSERT INTO raw_duck.source_placement_membership_revisions(unit_id,member_revision,content_version,members,decision_ref)
+  INSERT INTO si.si_source_placement_units VALUES(u->>'unit_id',u->>'identity_ref',u,u,1,1,u->>'content_version',now());
+  INSERT INTO si.si_source_placement_membership_revisions(unit_id,member_revision,content_version,members,decision_ref)
     VALUES(u->>'unit_id',1,u->>'content_version',u->'members',u->>'decision_ref');
-  INSERT INTO raw_duck.source_placement_boundary_revisions(unit_id,unit_revision,boundary,package_format,decision_ref)
+  INSERT INTO si.si_source_placement_boundary_revisions(unit_id,unit_revision,boundary,package_format,decision_ref)
     VALUES(u->>'unit_id',1,u->>'boundary',u->>'package_format',u->>'decision_ref');
-  INSERT INTO raw_duck.source_placement_category_revisions(unit_id,unit_revision,category,decision_ref)
+  INSERT INTO si.si_source_placement_category_revisions(unit_id,unit_revision,category,decision_ref)
     VALUES(u->>'unit_id',1,u->>'category',u->>'decision_ref');
   FOR m IN SELECT value FROM jsonb_array_elements(u->'members') LOOP
     IF coalesce(m->>'sha256','')<>'' AND coalesce(m->'source'->>'provider','')<>''
        AND coalesce(m->'source'->>'key','')<>'' AND coalesce(m->'source'->>'version_id','') NOT IN ('','null') THEN
-      INSERT INTO raw_duck.source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind)
+      INSERT INTO si.si_source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind)
         VALUES(u->>'unit_id',u->>'content_version',1,m->>'member_id',m->'source','received'); END IF;
   END LOOP;
   RETURN u;
@@ -222,9 +222,9 @@ END $$;
 -- Effects: metadata/history only; choose for corrections without changing physical locations or deleting prior proofs.
 CREATE OR REPLACE FUNCTION source_placement_api.edit_unit(e jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE row raw_duck.source_placement_units%ROWTYPE; u jsonb; rev bigint; mr bigint; m jsonb; cv text;
+DECLARE row si.si_source_placement_units%ROWTYPE; u jsonb; rev bigint; mr bigint; m jsonb; cv text;
 BEGIN
-  SELECT * INTO row FROM raw_duck.source_placement_units WHERE unit_id=e->>'unit_id' FOR UPDATE;
+  SELECT * INTO row FROM si.si_source_placement_units WHERE unit_id=e->>'unit_id' FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'unit absent' USING ERRCODE='P0002'; END IF;
   IF row.revision IS DISTINCT FROM (e->>'expected_revision')::bigint OR coalesce(e->>'decision_ref','')='' THEN
     RAISE EXCEPTION 'unit revision changed or decision provenance missing' USING ERRCODE='40001'; END IF;
@@ -257,20 +257,20 @@ BEGIN
   END IF;
   u:=u||jsonb_build_object('revision',rev,'decision_ref',e->>'decision_ref');
   PERFORM source_placement_api.assert_unit(u);
-  UPDATE raw_duck.source_placement_units SET current_unit=u,revision=rev,member_revision=mr,content_version=u->>'content_version' WHERE unit_id=row.unit_id;
+  UPDATE si.si_source_placement_units SET current_unit=u,revision=rev,member_revision=mr,content_version=u->>'content_version' WHERE unit_id=row.unit_id;
   IF e ? 'boundary' OR e ? 'package_format' THEN
-    INSERT INTO raw_duck.source_placement_boundary_revisions(unit_id,unit_revision,boundary,package_format,decision_ref)
+    INSERT INTO si.si_source_placement_boundary_revisions(unit_id,unit_revision,boundary,package_format,decision_ref)
       VALUES(row.unit_id,rev,u->>'boundary',u->>'package_format',e->>'decision_ref'); END IF;
   IF e ? 'category' THEN
-    INSERT INTO raw_duck.source_placement_category_revisions(unit_id,unit_revision,category,decision_ref)
+    INSERT INTO si.si_source_placement_category_revisions(unit_id,unit_revision,category,decision_ref)
       VALUES(row.unit_id,rev,u->>'category',e->>'decision_ref'); END IF;
   IF e ? 'members' THEN
-    INSERT INTO raw_duck.source_placement_membership_revisions(unit_id,member_revision,content_version,members,decision_ref)
+    INSERT INTO si.si_source_placement_membership_revisions(unit_id,member_revision,content_version,members,decision_ref)
       VALUES(row.unit_id,mr,u->>'content_version',u->'members',e->>'decision_ref');
     FOR m IN SELECT value FROM jsonb_array_elements(u->'members') LOOP
       IF coalesce(m->>'sha256','')<>'' AND coalesce(m->'source'->>'provider','')<>''
          AND coalesce(m->'source'->>'key','')<>'' AND coalesce(m->'source'->>'version_id','') NOT IN ('','null') THEN
-        INSERT INTO raw_duck.source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind)
+        INSERT INTO si.si_source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind)
           VALUES(row.unit_id,u->>'content_version',mr,m->>'member_id',m->'source','received'); END IF; END LOOP;
   END IF;
   RETURN u;
@@ -281,8 +281,8 @@ END $$;
 -- Choose identical operation/fingerprint recovery; changed replay and foreign equal-byte ownership conflict.
 CREATE OR REPLACE FUNCTION source_placement_api.create_operation(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE prior raw_duck.source_placement_operations%ROWTYPE; u jsonb; o jsonb; pm jsonb; m jsonb; d jsonb;
-        r raw_duck.source_placement_reservations%ROWTYPE; ids text[]:='{}';
+DECLARE prior si.si_source_placement_operations%ROWTYPE; u jsonb; o jsonb; pm jsonb; m jsonb; d jsonb;
+        r si.si_source_placement_reservations%ROWTYPE; ids text[]:='{}';
 BEGIN
   IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR octet_length(p::text)>4194304
      OR coalesce(p->>'operation_id','')='' OR length(p->>'operation_id')>256
@@ -290,12 +290,12 @@ BEGIN
      OR jsonb_typeof(p->'members') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'invalid immutable plan' USING ERRCODE='22023'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('source-placement/operation/'||(p->>'operation_id'),0));
-  SELECT * INTO prior FROM raw_duck.source_placement_operations WHERE operation_id=p->>'operation_id';
+  SELECT * INTO prior FROM si.si_source_placement_operations WHERE operation_id=p->>'operation_id';
   IF FOUND THEN
     IF prior.plan IS DISTINCT FROM p THEN RAISE EXCEPTION 'operation replay differs' USING ERRCODE='23505'; END IF;
     RETURN prior.current_operation;
   END IF;
-  SELECT current_unit INTO u FROM raw_duck.source_placement_units WHERE unit_id=p->'unit'->>'unit_id' FOR SHARE;
+  SELECT current_unit INTO u FROM si.si_source_placement_units WHERE unit_id=p->'unit'->>'unit_id' FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'unit absent' USING ERRCODE='P0002'; END IF;
   IF u IS DISTINCT FROM p->'unit' OR p->'request'->>'unit_id' IS DISTINCT FROM u->>'unit_id'
      OR p->'request'->>'operation_id' IS DISTINCT FROM p->>'operation_id'
@@ -314,7 +314,7 @@ BEGIN
      OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(u->'members') x WHERE x->>'required'='true') THEN
     RAISE EXCEPTION 'plan no longer agrees with unit' USING ERRCODE='40001'; END IF;
   o:=jsonb_build_object('plan',p,'revision',1,'state','planned','attempts',0,'members','[]'::jsonb);
-  INSERT INTO raw_duck.source_placement_operations(operation_id,unit_id,plan,fingerprint,current_operation,revision)
+  INSERT INTO si.si_source_placement_operations(operation_id,unit_id,plan,fingerprint,current_operation,revision)
     VALUES(p->>'operation_id',u->>'unit_id',p,p->>'fingerprint',o,1);
   FOR pm IN SELECT value FROM jsonb_array_elements(p->'members') LOOP
     m:=pm->'member';d:=pm->'destination';
@@ -333,15 +333,15 @@ BEGIN
              AND f->>'sha256'=m->>'sha256' AND f->>'bytes'=m->>'bytes'))) THEN
       RAISE EXCEPTION 'plan member/destination differs' USING ERRCODE='22023'; END IF;
     ids:=array_append(ids,m->>'member_id');
-    INSERT INTO raw_duck.source_placement_reservations(provider,bucket,key,unit_id,content_version,member_revision,member_id,operation_id)
+    INSERT INTO si.si_source_placement_reservations(provider,bucket,key,unit_id,content_version,member_revision,member_id,operation_id)
       VALUES(d->>'provider',d->>'bucket',d->>'key',u->>'unit_id',u->>'content_version',(u->>'member_revision')::bigint,m->>'member_id',p->>'operation_id')
       ON CONFLICT(provider,bucket,key) DO NOTHING;
-    SELECT * INTO r FROM raw_duck.source_placement_reservations WHERE provider=d->>'provider' AND bucket=d->>'bucket' AND key=d->>'key' FOR UPDATE;
+    SELECT * INTO r FROM si.si_source_placement_reservations WHERE provider=d->>'provider' AND bucket=d->>'bucket' AND key=d->>'key' FOR UPDATE;
     IF r.unit_id IS DISTINCT FROM u->>'unit_id' OR r.content_version IS DISTINCT FROM u->>'content_version'
        OR r.member_revision IS DISTINCT FROM (u->>'member_revision')::bigint OR r.member_id IS DISTINCT FROM m->>'member_id' THEN
       RAISE EXCEPTION 'destination owned by another source/content/member identity' USING ERRCODE='23505'; END IF;
   END LOOP;
-  INSERT INTO raw_duck.source_placement_operation_revisions(operation_id,revision,operation,attempts) VALUES(p->>'operation_id',1,o,0);
+  INSERT INTO si.si_source_placement_operation_revisions(operation_id,revision,operation,attempts) VALUES(p->>'operation_id',1,o,0);
   RETURN o;
 END $$;
 
@@ -350,7 +350,7 @@ END $$;
 CREATE OR REPLACE FUNCTION source_placement_api.read_operation(id text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE o jsonb; BEGIN
- SELECT current_operation INTO o FROM raw_duck.source_placement_operations WHERE operation_id=id;
+ SELECT current_operation INTO o FROM si.si_source_placement_operations WHERE operation_id=id;
  IF NOT FOUND THEN RAISE EXCEPTION 'operation absent' USING ERRCODE='P0002'; END IF; RETURN o;
 END $$;
 
@@ -360,7 +360,7 @@ END $$;
 -- A different token for the same destination conflicts too: destination locking cannot fence an earlier request still running at the provider.
 CREATE OR REPLACE FUNCTION source_placement_api.claim_write_attempt(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE existing raw_duck.source_placement_write_intents%ROWTYPE; d jsonb; claimed boolean;
+DECLARE existing si.si_source_placement_write_intents%ROWTYPE; d jsonb; claimed boolean;
 BEGIN
   d:=p->'destination';
   IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR octet_length(p::text)>16384
@@ -370,8 +370,8 @@ BEGIN
      OR coalesce(p->>'sha256','') !~ '^[0-9a-f]{64}$'
      OR coalesce(p->>'bytes','') !~ '^[0-9]{1,10}$' OR (p->>'bytes')::bigint>5000000000 THEN
     RAISE EXCEPTION 'invalid exact write-intent claim' USING ERRCODE='22023'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM raw_duck.source_placement_reservations r
-     JOIN raw_duck.source_placement_operations o ON o.operation_id=r.operation_id
+  IF NOT EXISTS(SELECT 1 FROM si.si_source_placement_reservations r
+     JOIN si.si_source_placement_operations o ON o.operation_id=r.operation_id
      WHERE r.provider=d->>'provider' AND r.bucket=d->>'bucket' AND r.key=d->>'key'
        AND EXISTS(SELECT 1 FROM jsonb_array_elements(o.plan->'members') pm
          WHERE pm->'member'->>'member_id'=r.member_id AND pm->'destination'->>'provider'=r.provider
@@ -379,11 +379,11 @@ BEGIN
            AND pm->'member'->>'sha256'=p->>'sha256' AND pm->'member'->>'bytes'=p->>'bytes')) THEN
     RAISE EXCEPTION 'write destination or content has no exact catalog reservation' USING ERRCODE='23505'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('source-placement/write-token/'||(p->>'token'),0));
-  INSERT INTO raw_duck.source_placement_write_intents(token,provider,bucket,key,sha256,byte_length)
+  INSERT INTO si.si_source_placement_write_intents(token,provider,bucket,key,sha256,byte_length)
     VALUES(p->>'token',d->>'provider',d->>'bucket',d->>'key',p->>'sha256',(p->>'bytes')::bigint)
     ON CONFLICT(token) DO NOTHING;
   claimed:=FOUND;
-  SELECT * INTO existing FROM raw_duck.source_placement_write_intents WHERE token=p->>'token';
+  SELECT * INTO existing FROM si.si_source_placement_write_intents WHERE token=p->>'token';
   IF NOT FOUND OR existing.provider IS DISTINCT FROM d->>'provider' OR existing.bucket IS DISTINCT FROM d->>'bucket'
      OR existing.key IS DISTINCT FROM d->>'key' OR existing.sha256 IS DISTINCT FROM p->>'sha256'
      OR existing.byte_length IS DISTINCT FROM (p->>'bytes')::bigint THEN
@@ -396,9 +396,9 @@ END $$;
 -- Choose after provider verification; callers cannot assert completed state or replace immutable source pins.
 CREATE OR REPLACE FUNCTION source_placement_api.update_operation(o jsonb, expected bigint) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE old raw_duck.source_placement_operations%ROWTYPE; rev bigint; result jsonb; pm jsonb; ids text[]:='{}'; prior jsonb;
+DECLARE old si.si_source_placement_operations%ROWTYPE; rev bigint; result jsonb; pm jsonb; ids text[]:='{}'; prior jsonb;
 BEGIN
- SELECT * INTO old FROM raw_duck.source_placement_operations WHERE operation_id=o->'plan'->>'operation_id' FOR UPDATE;
+ SELECT * INTO old FROM si.si_source_placement_operations WHERE operation_id=o->'plan'->>'operation_id' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'operation absent' USING ERRCODE='P0002'; END IF;
  IF octet_length(o::text)>4194304 OR old.revision IS DISTINCT FROM expected OR old.plan IS DISTINCT FROM o->'plan'
     OR (o->>'revision')::bigint IS DISTINCT FROM expected OR old.current_operation->>'state'='completed'
@@ -425,11 +425,11 @@ BEGIN
  END LOOP;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(old.current_operation->'members') x WHERE NOT (x->>'member_id')=ANY(ids)) THEN
    RAISE EXCEPTION 'prior member results cannot disappear' USING ERRCODE='23505'; END IF;
- UPDATE raw_duck.source_placement_operations SET current_operation=o,revision=rev WHERE operation_id=old.operation_id;
- INSERT INTO raw_duck.source_placement_operation_revisions(operation_id,revision,operation,attempts)
+ UPDATE si.si_source_placement_operations SET current_operation=o,revision=rev WHERE operation_id=old.operation_id;
+ INSERT INTO si.si_source_placement_operation_revisions(operation_id,revision,operation,attempts)
    VALUES(old.operation_id,rev,o,(o->>'attempts')::bigint);
  FOR result IN SELECT value FROM jsonb_array_elements(o->'members') LOOP
-   INSERT INTO raw_duck.source_placement_member_results(operation_id,operation_revision,member_id,result) VALUES(old.operation_id,rev,result->>'member_id',result);
+   INSERT INTO si.si_source_placement_member_results(operation_id,operation_revision,member_id,result) VALUES(old.operation_id,rev,result->>'member_id',result);
  END LOOP;
  RETURN o;
 END $$;
@@ -439,15 +439,15 @@ END $$;
 -- Choose after independent provider readback; separate subsequent reads establish catalog readback agreement.
 CREATE OR REPLACE FUNCTION source_placement_api.finalize(id text, expected bigint) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE row raw_duck.source_placement_operations%ROWTYPE; ur raw_duck.source_placement_units%ROWTYPE;
+DECLARE row si.si_source_placement_operations%ROWTYPE; ur si.si_source_placement_units%ROWTYPE;
   receipt jsonb; o jsonb; p jsonb; u jsonb; result jsonb; rev bigint;
 BEGIN
- SELECT * INTO row FROM raw_duck.source_placement_operations WHERE operation_id=id FOR UPDATE;
+ SELECT * INTO row FROM si.si_source_placement_operations WHERE operation_id=id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'operation absent' USING ERRCODE='P0002'; END IF;
- SELECT r.receipt INTO receipt FROM raw_duck.source_placement_receipts r WHERE r.operation_id=id;
+ SELECT r.receipt INTO receipt FROM si.si_source_placement_receipts r WHERE r.operation_id=id;
  IF FOUND THEN RETURN receipt; END IF;
  p:=row.plan;o:=row.current_operation;
- SELECT * INTO ur FROM raw_duck.source_placement_units WHERE unit_id=row.unit_id FOR UPDATE;
+ SELECT * INTO ur FROM si.si_source_placement_units WHERE unit_id=row.unit_id FOR UPDATE;
  IF row.revision IS DISTINCT FROM expected OR ur.content_version IS DISTINCT FROM p->'unit'->>'content_version'
     OR ur.member_revision IS DISTINCT FROM (p->'unit'->>'member_revision')::bigint
     OR ur.current_unit->'members' IS DISTINCT FROM p->'unit'->'members'
@@ -464,19 +464,19 @@ BEGIN
    RAISE EXCEPTION 'required exact membership or catalog revision incomplete' USING ERRCODE='40001'; END IF;
  receipt:=jsonb_build_object('receipt_id','receipt:'||id,'operation_id',id,'fingerprint',p->>'fingerprint',
    'unit_id',ur.unit_id,'content_version',ur.content_version,'member_revision',ur.member_revision,'home',p->'home','members',o->'members');
- INSERT INTO raw_duck.source_placement_receipts(receipt_id,operation_id,receipt) VALUES('receipt:'||id,id,receipt);
+ INSERT INTO si.si_source_placement_receipts(receipt_id,operation_id,receipt) VALUES('receipt:'||id,id,receipt);
  u:=ur.current_unit||jsonb_build_object('final_home',p->'home','final_members',o->'members');
  -- Placement doesn't change declaration CAS revision: category/boundary edits can proceed without relocation.
- UPDATE raw_duck.source_placement_units SET current_unit=u WHERE unit_id=ur.unit_id;
+ UPDATE si.si_source_placement_units SET current_unit=u WHERE unit_id=ur.unit_id;
  FOR result IN SELECT value FROM jsonb_array_elements(o->'members') LOOP
    IF result->>'verified'='true' THEN
-     INSERT INTO raw_duck.source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind,operation_id)
+     INSERT INTO si.si_source_placement_location_history(unit_id,content_version,member_revision,member_id,location,location_kind,operation_id)
        VALUES(ur.unit_id,ur.content_version,ur.member_revision,result->>'member_id',result->'location','placed',id);
    END IF;
  END LOOP;
  rev:=row.revision+1;o:=(o-'blocker')||jsonb_build_object('state','completed','receipt_id','receipt:'||id,'revision',rev);
- UPDATE raw_duck.source_placement_operations SET current_operation=o,revision=rev WHERE operation_id=id;
- INSERT INTO raw_duck.source_placement_operation_revisions(operation_id,revision,operation,attempts) VALUES(id,rev,o,(o->>'attempts')::bigint);
+ UPDATE si.si_source_placement_operations SET current_operation=o,revision=rev WHERE operation_id=id;
+ INSERT INTO si.si_source_placement_operation_revisions(operation_id,revision,operation,attempts) VALUES(id,rev,o,(o->>'attempts')::bigint);
  RETURN receipt;
 END $$;
 
@@ -485,17 +485,17 @@ END $$;
 CREATE OR REPLACE FUNCTION source_placement_api.read_receipt(id text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE r jsonb; BEGIN
- SELECT receipt INTO r FROM raw_duck.source_placement_receipts WHERE receipt_id=id;
+ SELECT receipt INTO r FROM si.si_source_placement_receipts WHERE receipt_id=id;
  IF NOT FOUND THEN RAISE EXCEPTION 'receipt absent' USING ERRCODE='P0002'; END IF; RETURN r;
 END $$;
 
 -- Public/app principals cannot mutate tables, mappings or helper functions directly.
-REVOKE ALL ON TABLE raw_duck.source_placement_identity_mappings,raw_duck.source_placement_units,
- raw_duck.source_placement_membership_revisions,raw_duck.source_placement_boundary_revisions,
- raw_duck.source_placement_category_revisions,raw_duck.source_placement_operations,
- raw_duck.source_placement_operation_revisions,raw_duck.source_placement_member_results,
- raw_duck.source_placement_reservations,raw_duck.source_placement_write_intents,raw_duck.source_placement_receipts,
- raw_duck.source_placement_location_history FROM PUBLIC,source_placement_writer;
+REVOKE ALL ON TABLE si.si_source_placement_identity_mappings,si.si_source_placement_units,
+ si.si_source_placement_membership_revisions,si.si_source_placement_boundary_revisions,
+ si.si_source_placement_category_revisions,si.si_source_placement_operations,
+ si.si_source_placement_operation_revisions,si.si_source_placement_member_results,
+ si.si_source_placement_reservations,si.si_source_placement_write_intents,si.si_source_placement_receipts,
+ si.si_source_placement_location_history FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON ALL TABLES IN SCHEMA source_placement_api FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON FUNCTION source_placement_api.assert_unit(jsonb) FROM PUBLIC,source_placement_writer;
 REVOKE ALL ON FUNCTION source_placement_api.verified_legacy_member(jsonb) FROM PUBLIC,source_placement_writer;

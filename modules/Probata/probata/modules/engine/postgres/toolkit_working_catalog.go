@@ -27,7 +27,7 @@ const toolkitWorkingAdmissionSQL = `SELECT current_database()='casebible'
  AND pg_has_role(current_user,'casebible_toolkit_working_writer','USAGE')
  AND NOT pg_has_role(current_user,'casebible_toolkit_working_owner','MEMBER')
  AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
- AND NOT has_table_privilege(current_user,'raw_duck.source_occurrences','INSERT,UPDATE,DELETE,TRUNCATE')
+ AND NOT has_table_privilege(current_user,'si.si_source_occurrences','INSERT,UPDATE,DELETE,TRUNCATE')
  AND NOT has_table_privilege(current_user,'library_catalog.toolkit_working_operation','INSERT,UPDATE,DELETE,TRUNCATE')
  AND NOT has_table_privilege(current_user,'library_catalog.toolkit_working_object','INSERT,UPDATE,DELETE,TRUNCATE')
  AND has_function_privilege(current_user,'library_catalog.register_toolkit_working(text,text)','EXECUTE')

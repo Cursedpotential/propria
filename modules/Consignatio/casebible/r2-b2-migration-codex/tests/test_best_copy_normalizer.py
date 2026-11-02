@@ -52,8 +52,8 @@ class BestCopyNormalizerTests(unittest.TestCase):
                 "local_files": [["D-current", common_path, "a.jpg", 100, "pg", "2026-09-13T00:00:00Z"]],
                 "legacy_hashes": [["legacy", common_path, 100, md5, "pg", "2026-09-13T00:00:00Z"]],
                 "recovery_links": [["recovery", "missing", md5, 100, common_path, "[]", "archive1", "pg", "2026-09-13T00:00:00Z"]],
-                "media_metadata": [["media.enrichment", "file-1", common_path, json.dumps({"bytes": 100, "title": "Photo A", "read_error": None}), "2026-09-13T00:00:00Z"]],
-                "derived_dates": [["raw_duck.resolved", common_path, "a.jpg", 100, "2020-05-01", "filename", "pg", "2026-09-13T00:00:00Z"]],
+                "media_metadata": [["si.si_media_enrichment", "file-1", common_path, json.dumps({"bytes": 100, "title": "Photo A", "read_error": None}), "2026-09-13T00:00:00Z"]],
+                "derived_dates": [["si.si_resolved", common_path, "a.jpg", 100, "2020-05-01", "filename", "pg", "2026-09-13T00:00:00Z"]],
             }
             for name, header in HEADERS.items():
                 write_gzip_csv(pg / f"{name}.csv.gz", header, source_rows[name])

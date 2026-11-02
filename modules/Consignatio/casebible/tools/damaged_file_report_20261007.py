@@ -179,9 +179,9 @@ Here are our actual pieces:
 |---|---|---|
 | Original/raw files | B2 `salem-data/consignatio/vault/v1/`, R2 source buckets, local drives | Holds document, photo, message, recording and archive bytes |
 | Organized Case Vault | B2 `salem-data/consignatio/casevault/` | Holds organized corpus units and this wiki |
-| Working catalog | PostgreSQL `casebible.raw_duck` on ovh-files | Stores inventory, provenance and integrity/recovery observations |
-| Current bucket listing | `raw_duck.bucket_objects_current` with inventory coverage receipts | Selects the current recorded generation per bucket; a listing is not a byte/format check |
-| Catalog registry | `raw_duck.catalog_registry` | Describes tables, producers, scope and replacements |
+| Working catalog | PostgreSQL `casebible.si` on ovh-files | Stores inventory, provenance and integrity/recovery observations |
+| Current bucket listing | `si.si_bucket_objects_current` with inventory coverage receipts | Selects the current recorded generation per bucket; a listing is not a byte/format check |
+| Catalog registry | `si.si_catalog_registry` | Describes tables, producers, scope and replacements |
 | Published lake tables | B2 `salem-data/consignatio/_system/lake/<generation>/` | Parquet snapshots of catalog tables, with publication metadata |
 | Search projection | Weaviate, populated through the appropriate indexing pipelines | Finds indexed content; it is not the inventory authority |
 | Query engine | DuckDB | Reads, joins, filters and presents table data; it need not create another saved catalog |

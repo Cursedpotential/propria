@@ -35,7 +35,7 @@ def main():
     raw_schema, api_schema, role = [s + suffix for s in ("ai_fixture_", "ai_api_", "ai_role_")]
     table = raw_schema + ".source_occurrences"
     source = pathlib.Path(args.migration).read_text(encoding="utf-8")
-    variant = source.replace("raw_duck.source_occurrences", table).replace("source_occurrence_api", api_schema).replace("casebible_toolkit_recovery_service", role)
+    variant = source.replace("si.si_source_occurrences", table).replace("source_occurrence_api", api_schema).replace("casebible_toolkit_recovery_service", role)
     (proof / "fixture-migration.sql").write_text(variant, encoding="utf-8")
     diff = "".join(difflib.unified_diff(source.splitlines(True), variant.splitlines(True), fromfile="production-reviewed.sql", tofile="fixture-schema-role-only.sql"))
     (proof / "fixture-substitutions.diff").write_text(diff, encoding="utf-8")
@@ -56,7 +56,7 @@ def main():
             raise RuntimeError(result.stderr[:4000])
         return result.stdout.strip()
 
-    sql(f"CREATE SCHEMA {raw_schema}; CREATE ROLE {role} NOLOGIN; CREATE TABLE {table} (LIKE raw_duck.source_occurrences INCLUDING ALL);")
+    sql(f"CREATE SCHEMA {raw_schema}; CREATE ROLE {role} NOLOGIN; CREATE TABLE {table} (LIKE si.si_source_occurrences INCLUDING ALL);")
     sql(variant)
 
     def batch(op, names):

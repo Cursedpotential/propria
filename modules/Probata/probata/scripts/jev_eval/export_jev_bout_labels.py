@@ -1,4 +1,4 @@
-"""Export Jev per-bout answers (bouts_jev.py, raw/jev_bouts/) as CSV rows for raw_duck.msg_bout_labels_20260924.
+"""Export Jev per-bout answers (bouts_jev.py, raw/jev_bouts/) as CSV rows for si.si_msg_bout_labels_20260924.
 
 Byline: Claude Code · Opus 5.5 · 2026-09-24. Owner ~13:15: send the Jev run; results into the catalog.
 Same columns as export_bout_labels.py, so Consignatio casebible/tools/msg_bout_labels_upsert_20260924.sql loads it:

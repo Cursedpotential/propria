@@ -113,22 +113,22 @@ DO $$ BEGIN
  OR src_sha1<>dst_sha1 OR sha256 !~ '^[0-9a-f]{64}$')
  THEN RAISE EXCEPTION 'repair admission failed'; END IF;
 END $$;
-INSERT INTO raw_duck.casevault_placement
+INSERT INTO si.si_casevault_placement
 (plan_id,src_key,dst_key,src_size,dst_size,src_sha1,dst_sha1,status,method,placed_at,verified_at,proof_level)
 SELECT plan_id,src_key,dst_key,src_size,dst_size,src_sha1,dst_sha1,status,method,placed_at,verified_at,proof_level
 FROM repair_in ON CONFLICT(plan_id,dst_key) DO NOTHING;
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM repair_in r JOIN raw_duck.casevault_placement p USING(plan_id,dst_key)
+ IF EXISTS(SELECT 1 FROM repair_in r JOIN si.si_casevault_placement p USING(plan_id,dst_key)
  WHERE (p.src_key,p.src_size,p.dst_size,p.src_sha1,p.dst_sha1,p.status,p.proof_level)
  IS DISTINCT FROM (r.src_key,r.src_size,r.dst_size,r.src_sha1,r.dst_sha1,r.status,r.proof_level))
  THEN RAISE EXCEPTION 'existing repair placement conflicts'; END IF;
 END $$;
-INSERT INTO raw_duck.integrity_hold
+INSERT INTO si.si_integrity_hold
 (catalog,bucket,path,size,hash_kind,original_hash,status,reason,detector)
-SELECT 'raw_duck.casevault_placement','b2:salem-data',dst_key,dst_size,'sha256',sha256,
+SELECT 'si.si_casevault_placement','b2:salem-data',dst_key,dst_size,'sha256',sha256,
 'replacement_verified','all_zero_original_retained;whole_source_hash_and_format_validation;native_source_sha256_and_path_context;package_unassessed',detector
-FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM raw_duck.integrity_hold h
- WHERE h.catalog='raw_duck.casevault_placement' AND h.path=r.dst_key AND h.detector=r.detector);
+FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM si.si_integrity_hold h
+ WHERE h.catalog='si.si_casevault_placement' AND h.path=r.dst_key AND h.detector=r.detector);
 COMMIT;
 """
     names = subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True).splitlines()
@@ -155,12 +155,12 @@ def readback(work):
     if work.name.startswith('binary-repair-'):
         return readback_binary(work)
     rows = prior.read_json(work/'catalog_expected.json')
-    got = prior.pg_rows('SELECT * FROM raw_duck.casevault_placement WHERE plan_id='+literal(work.name)+' ORDER BY dst_key')
+    got = prior.pg_rows('SELECT * FROM si.si_casevault_placement WHERE plan_id='+literal(work.name)+' ORDER BY dst_key')
     by_key = {r['dst_key']:r for r in got}
     if len(got) != len(rows):
         raise ValueError('placement_readback_count_mismatch')
     detectors = ','.join(literal(r['detector']) for r in rows)
-    holds = prior.pg_rows("SELECT path,size,original_hash,detector FROM raw_duck.integrity_hold WHERE catalog='raw_duck.casevault_placement' AND status='replacement_verified' AND detector IN ("+detectors+")") if rows else []
+    holds = prior.pg_rows("SELECT path,size,original_hash,detector FROM si.si_integrity_hold WHERE catalog='si.si_casevault_placement' AND status='replacement_verified' AND detector IN ("+detectors+")") if rows else []
     by_hold = {r['path']:r for r in holds}
     if len(holds) != len(rows):
         raise ValueError('integrity_readback_count_mismatch')
@@ -246,21 +246,21 @@ DO $$ BEGIN
  OR b2_key NOT LIKE 'consignatio/casevault/Recovered/_Incoming/r2-preservation-20261006/%')
  THEN RAISE EXCEPTION 'binary repair admission failed'; END IF;
 END $$;
-INSERT INTO raw_duck.source_occurrences
+INSERT INTO si.si_source_occurrences
 (source,scope,path,source_id,size,native_hash_kind,native_hash,b2_key,disposition,matched_origin,metadata,integrity_status,integrity_reason)
 SELECT source,scope,path,source_id,size,native_hash_kind,native_hash,b2_key,disposition,matched_origin,metadata,integrity_status,integrity_reason
 FROM repair_in ON CONFLICT(source,scope,path,source_id) DO NOTHING;
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM repair_in r JOIN raw_duck.source_occurrences o USING(source,scope,path,source_id)
+ IF EXISTS(SELECT 1 FROM repair_in r JOIN si.si_source_occurrences o USING(source,scope,path,source_id)
  WHERE (o.size,o.native_hash,o.b2_key,o.metadata,o.integrity_status)
  IS DISTINCT FROM (r.size,r.native_hash,r.b2_key,r.metadata,r.integrity_status))
  THEN RAISE EXCEPTION 'existing binary reconstruction conflicts'; END IF;
 END $$;
-INSERT INTO raw_duck.integrity_hold
+INSERT INTO si.si_integrity_hold
 (catalog,bucket,path,size,hash_kind,original_hash,status,reason,detector)
-SELECT 'raw_duck.source_occurrences',source,path,size,'sha256',native_hash,'replacement_verified',integrity_reason,metadata::text
-FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM raw_duck.integrity_hold h
- WHERE h.catalog='raw_duck.source_occurrences' AND h.bucket=r.source AND h.path=r.path AND h.original_hash=r.native_hash AND h.detector=r.metadata::text);
+SELECT 'si.si_source_occurrences',source,path,size,'sha256',native_hash,'replacement_verified',integrity_reason,metadata::text
+FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM si.si_integrity_hold h
+ WHERE h.catalog='si.si_source_occurrences' AND h.bucket=r.source AND h.path=r.path AND h.original_hash=r.native_hash AND h.detector=r.metadata::text);
 COMMIT;
 """
     names=subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True).splitlines()
@@ -286,7 +286,7 @@ def readback_binary(work):
     """
     rows=prior.read_json(work/'catalog_expected.json')
     source_id=rows[0]['source_id']
-    got=prior.pg_rows("SELECT * FROM raw_duck.source_occurrences WHERE source='vendor/pypi/flet-desktop' AND scope='0.80.2/windows-amd64' AND source_id="+literal(source_id))
+    got=prior.pg_rows("SELECT * FROM si.si_source_occurrences WHERE source='vendor/pypi/flet-desktop' AND scope='0.80.2/windows-amd64' AND source_id="+literal(source_id))
     by_path={r['path']:r for r in got}
     if len(got)!=3:
         raise ValueError('binary_source_readback_count')
@@ -294,7 +294,7 @@ def readback_binary(work):
         actual=by_path[expected_row['path']]
         if any(actual[k]!=v for k,v in expected_row.items()):
             raise ValueError('binary_source_readback_identity')
-    holds=prior.pg_rows("SELECT path,size,original_hash,detector FROM raw_duck.integrity_hold WHERE catalog='raw_duck.source_occurrences' AND bucket='vendor/pypi/flet-desktop' AND status='replacement_verified'")
+    holds=prior.pg_rows("SELECT path,size,original_hash,detector FROM si.si_integrity_hold WHERE catalog='si.si_source_occurrences' AND bucket='vendor/pypi/flet-desktop' AND status='replacement_verified'")
     for hold in holds:
         hold['metadata']=json.loads(hold.pop('detector'))
     matched=[h for h in holds if h['metadata'].get('receipt_path')==str(work/'readback.json')]

@@ -1,5 +1,5 @@
 # =============================================================================
-# CASE BIBLE CATALOG — PostgreSQL 18 + DuckDB (raw_duck schema, the catalog of record).
+# CASE BIBLE CATALOG — PostgreSQL 18 + DuckDB (si schema, the catalog of record).
 #
 # Replaces the Coolify one-click standalone database `casebible-pg18`
 # (uuid fgz1n7useplhk0t91uk7k1aw, created 2026-08-03). That resource kept its port only in

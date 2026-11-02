@@ -25,7 +25,7 @@ from .streaming import WINDOW_BYTES
 OBJECT_STORE = coco.ContextKey[ObjectStore]("intake_vault_object_store")
 # One read-only store per (provider, bucket), e.g. ("b2", "salem-data") and ("r2", "casebible-raw").
 # Claude Code · Sonnet 5.5 · 2026-10-02: the catalog now lists several buckets
-# (raw_duck.bucket_objects_current).
+# (si.si_bucket_objects_current).
 OBJECT_STORES = coco.ContextKey[dict]("intake_vault_object_stores")
 
 

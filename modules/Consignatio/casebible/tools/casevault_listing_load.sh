@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Opus 5.5 · 2026-10-02
-# Load one B2 listing of b2:salem-data/consignatio/casevault/ into the catalog (raw_duck.casevault_objects).
+# Load one B2 listing of b2:salem-data/consignatio/casevault/ into the catalog (si.si_casevault_objects).
 # Runs ON ovh-files. The listing is produced by (read-only, Class C list calls only):
 #   rclone --config /opt/casebible/rclone.conf lsf -R --files-only --fast-list --format psh --hash SHA-1 \
 #     --separator $'\t' b2:salem-data/consignatio/casevault/ > listing.tsv
 # with EnvironmentFile=/data/consignatio/secrets/rclone-b2-intake.env (systemd-run). Append-only: each load
-# adds one listed_at generation; raw_duck.casevault_objects_current is the newest generation per key.
+# adds one listed_at generation; si.si_casevault_objects_current is the newest generation per key.
 # Usage: casevault_listing_load.sh <listing.tsv rel_key<TAB>size<TAB>sha1>
 set -euo pipefail
 LISTING="${1:?listing tsv}"

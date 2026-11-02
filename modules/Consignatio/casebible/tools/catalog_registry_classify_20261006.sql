@@ -1,6 +1,6 @@
 -- Case Bible catalog-registry classification repair.
 -- Byline: Codex · GPT-6 · 2026-10-06; owner-authorized bounded repair.
--- Read-only evidence source: live casebible.raw_duck.catalog_registry on ovh-files, 2026-10-06.
+-- Read-only evidence source: live casebible.si.si_catalog_registry on ovh-files, 2026-10-06.
 -- This proposed SQL is for the parent-owned Temporal Activity; it has not been applied.
 -- It snapshots complete prior rows and applies only the 19 exact reviewed row digests from the first 20.
 -- analysis.human_label_gold is held unresolved; the other 13 rows are investigated in --manifest only.
@@ -43,7 +43,7 @@ INSERT INTO registry_classification_20261006 VALUES
     ('llm_eval', 'tracked_model', 'c5f8b726f02984ff0e7caf0b0322e284', 'other', 'historical', 'Tracked-model rows in the 2026-08-27 Case Bible database snapshot; live row count 0.', 'AgentOS Case Bible snapshot migration, 2026-08-27; live llm-probe writes to probata-db.casebible', 'ops.migration_log records this relation copied from agentos-db.casebible on 2026-08-27. Live Coolify llm-probe points to probata-db.casebible at host 100.91.190.107:5432; Docker maps that endpoint to probata-db, not this separate casebible-pg container. This target''s row count is 0; current target refresh is unverified.', ''),
     ('working', 'context_record', '6e8f494bbcfd5dba2738700b86a76557', 'working', 'historical', '1,741 legacy context rows retained in the 2026-08-27 Case Bible migration snapshot; this does not assert a row-for-row replacement.', 'AI/AgentOS Case Bible snapshot migration, 2026-08-25 and 2026-08-27', 'ops.migration_log records count/hash-verified copies on 2026-08-25 and 2026-08-27. Later Probata decisions/ADR-0053 and 2026-08-23 ingestion readiness move new chat ingestion to the chat schema. Live probata-db.platform has context_record=0, chat_conversation=0, chat_message=0, and context_record_event=0. Older drain code still references this relation, so it is not proven safe to retire and no row-level replacement is asserted. These 1,741 rows are the verified older migration snapshot, not proof of current ingest.', '');
 
-CREATE TABLE IF NOT EXISTS raw_duck.catalog_registry_classification_audit_20261006 (
+CREATE TABLE IF NOT EXISTS si.si_catalog_registry_classification_audit_20261006 (
     batch_id text NOT NULL,
     object_schema text NOT NULL,
     object_name text NOT NULL,
@@ -54,20 +54,20 @@ CREATE TABLE IF NOT EXISTS raw_duck.catalog_registry_classification_audit_202610
     PRIMARY KEY (batch_id, object_schema, object_name)
 );
 
-INSERT INTO raw_duck.catalog_registry (
+INSERT INTO si.si_catalog_registry (
     object_schema, object_name, object_type, kind, covers, as_of, status,
     superseded_by, made_by, evidence, est_rows, size, moved_from
 )
 SELECT
-    'raw_duck', 'catalog_registry_classification_audit_20261006', 'table', 'audit',
+    'si', 'catalog_registry_classification_audit_20261006', 'table', 'audit',
     'Before/after JSON snapshots and source evidence for the 2026-10-06 registry-classification repair.',
     '2026-10-06', 'current', '',
     'modules/Consignatio/casebible/tools/catalog_registry_classify_20261006.sql',
     'Created by the guarded registry-classification repair; no rows are written outside its reviewed batch.',
     0, NULL, ''
 WHERE NOT EXISTS (
-    SELECT 1 FROM raw_duck.catalog_registry
-    WHERE object_schema='raw_duck' AND object_name='catalog_registry_classification_audit_20261006'
+    SELECT 1 FROM si.si_catalog_registry
+    WHERE object_schema='si' AND object_name='catalog_registry_classification_audit_20261006'
 );
 
 DO $$
@@ -76,14 +76,14 @@ DECLARE
 BEGIN
     SELECT count(*) INTO bad_rows
     FROM registry_classification_20261006 d
-    LEFT JOIN raw_duck.catalog_registry g
+    LEFT JOIN si.si_catalog_registry g
       ON g.object_schema=d.object_schema AND g.object_name=d.object_name
     WHERE g.object_name IS NULL
        OR NOT (
             (g.status='unknown' AND md5(to_jsonb(g)::text)=d.expected_md5)
             OR EXISTS (
                 SELECT 1
-                FROM raw_duck.catalog_registry_classification_audit_20261006 a
+                FROM si.si_catalog_registry_classification_audit_20261006 a
                 WHERE a.batch_id='catalog-registry-classify-20261006-v2'
                   AND a.object_schema=d.object_schema
                   AND a.object_name=d.object_name
@@ -98,14 +98,14 @@ $$;
 
 WITH locked_rows AS MATERIALIZED (
     SELECT g.ctid AS row_tid, to_jsonb(g) AS prior_payload, d.*
-    FROM raw_duck.catalog_registry g
+    FROM si.si_catalog_registry g
     JOIN registry_classification_20261006 d
       ON d.object_schema=g.object_schema AND d.object_name=g.object_name
     WHERE g.status='unknown'
       AND md5(to_jsonb(g)::text)=d.expected_md5
     FOR UPDATE OF g
 ), saved AS (
-    INSERT INTO raw_duck.catalog_registry_classification_audit_20261006 (
+    INSERT INTO si.si_catalog_registry_classification_audit_20261006 (
         batch_id, object_schema, object_name, prior_payload, proposed_payload, source_evidence
     )
     SELECT
@@ -119,7 +119,7 @@ WITH locked_rows AS MATERIALIZED (
     ON CONFLICT (batch_id, object_schema, object_name) DO NOTHING
     RETURNING object_schema, object_name, prior_payload
 )
-UPDATE raw_duck.catalog_registry g
+UPDATE si.si_catalog_registry g
 SET kind=d.kind,
     status=d.target_status,
     covers=d.covers,
@@ -138,11 +138,11 @@ DECLARE
 BEGIN
     SELECT count(*) INTO missing_audit
     FROM registry_classification_20261006 d
-    LEFT JOIN raw_duck.catalog_registry_classification_audit_20261006 a
+    LEFT JOIN si.si_catalog_registry_classification_audit_20261006 a
       ON a.batch_id='catalog-registry-classify-20261006-v2'
      AND a.object_schema=d.object_schema
      AND a.object_name=d.object_name
-    LEFT JOIN raw_duck.catalog_registry g
+    LEFT JOIN si.si_catalog_registry g
       ON g.object_schema=d.object_schema
      AND g.object_name=d.object_name
     WHERE a.object_name IS NULL
@@ -155,7 +155,7 @@ END
 $$;
 
 SELECT status, count(*) AS registry_rows
-FROM raw_duck.catalog_registry
+FROM si.si_catalog_registry
 GROUP BY status
 ORDER BY status;
 

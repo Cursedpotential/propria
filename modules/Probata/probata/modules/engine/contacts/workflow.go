@@ -7,7 +7,7 @@
 // read-only steps (manifest, fetch, parse) run for real either way, and the three steps that write the
 // registry (people, placeholders, re-link) run inside a transaction that is rolled back.
 //
-//  1. contacts_manifest_activity      query raw_duck.bucket_objects_current for loose contact files (and the
+//  1. contacts_manifest_activity      query si.si_bucket_objects_current for loose contact files (and the
 //     ZIPs that may hold some), one entry per content, with fallback locations
 //  2. contacts_zip_members_activity   list the contact files INSIDE those ZIPs (Google Takeout, phone exports)
 //     with ranged reads of each archive's directory; nothing is downloaded whole

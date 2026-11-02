@@ -30,16 +30,16 @@ SELECT s.vault_key,
        coalesce(v.sha1, b.sha1, ''),
        coalesce(v.md5, ''),
        coalesce((SELECT so.source || '/' || so.scope || '/' || so.path
-                   FROM raw_duck.source_occurrences so
+                   FROM si.si_source_occurrences so
                   WHERE v.md5 IS NOT NULL AND so.md5 = v.md5 AND so.scope <> ''
                   ORDER BY so.recorded_at LIMIT 1),
                 (SELECT so.source || '/' || so.path
-                   FROM raw_duck.source_occurrences so
+                   FROM si.si_source_occurrences so
                   WHERE v.md5 IS NOT NULL AND so.md5 = v.md5
                   ORDER BY so.recorded_at LIMIT 1), '')
   FROM stripped s
-  LEFT JOIN raw_duck.vault_objects v ON v.key = s.key
-  LEFT JOIN (SELECT * FROM raw_duck.bucket_objects_current WHERE provider='b2' AND bucket='salem-data') b ON b.key = s.vault_key;
+  LEFT JOIN si.si_vault_objects v ON v.key = s.key
+  LEFT JOIN (SELECT * FROM si.si_bucket_objects_current WHERE provider='b2' AND bucket='salem-data') b ON b.key = s.vault_key;
 """
 
 

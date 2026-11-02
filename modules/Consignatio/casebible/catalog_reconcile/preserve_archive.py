@@ -50,10 +50,10 @@ with receipt_path.open('x', encoding='utf-8') as f:
     json.dump(receipt, f, indent=2, ensure_ascii=False)
 receipt_object = upload(receipt_path)
 payload = json.dumps(receipt, ensure_ascii=False).replace("'", "''")
-sql = "BEGIN; CREATE TABLE IF NOT EXISTS raw_duck.analysis_preservation_20260920 (archive_id text PRIMARY KEY, payload jsonb NOT NULL); INSERT INTO raw_duck.analysis_preservation_20260920 VALUES ('platform-preservation-20260920-01', '" + payload + "'::jsonb); COMMIT;"
+sql = "BEGIN; CREATE TABLE IF NOT EXISTS si.si_analysis_preservation_20260920 (archive_id text PRIMARY KEY, payload jsonb NOT NULL); INSERT INTO si.si_analysis_preservation_20260920 VALUES ('platform-preservation-20260920-01', '" + payload + "'::jsonb); COMMIT;"
 p = subprocess.run(Postgres().command(writable=True), input=sql.encode(), capture_output=True)
 assert p.returncode == 0, 'Archive database registration failed'
-rows = list(Postgres().rows("SELECT payload FROM raw_duck.analysis_preservation_20260920 WHERE archive_id='platform-preservation-20260920-01'"))
+rows = list(Postgres().rows("SELECT payload FROM si.si_analysis_preservation_20260920 WHERE archive_id='platform-preservation-20260920-01'"))
 assert rows == [{'payload': receipt}], 'Database readback mismatch'
 completion = {'byline': 'Codex | 2026-09-20', 'receipt_object': receipt_object, 'postgres_readback_equal': True}
 with (OUT / 'publication-verified.json').open('x', encoding='utf-8') as f:

@@ -14,8 +14,8 @@ from (
          sum((st->>'to_i')::int - (st->>'from_i')::int + 1) over (partition by l.bout_id) as bout_hostile,
          row_number() over (partition by l.bout_id
                             order by (st->>'to_i')::int - (st->>'from_i')::int desc, (st->>'from_i')::int) as rn
-  from raw_duck.msg_bout_labels_20260924 l
-  join raw_duck.msg_bouts_20260924 b using (bout_id)
+  from si.si_msg_bout_labels_20260924 l
+  join si.si_msg_bouts_20260924 b using (bout_id)
   cross join lateral jsonb_array_elements(l.output -> 'stretches') st
   where l.pass = 'bout-tone-v1' and l.ok and st->>'tone' = 'hostile' and l.bout_id like 'c2024-%'
 ) x

@@ -75,7 +75,7 @@ export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsT
         <SheetHeader>
           <SheetTitle>{target?.label}</SheetTitle>
           <SheetDescription>
-            Case Bible catalog, <code>raw_duck.comm_events_20260918</code>, matched on{" "}
+            Case Bible catalog, <code>si.si_comm_events_20260918</code>, matched on{" "}
             {target?.matchOn === "counterparty_phone" ? "the other party's number" : "the sender"} ={" "}
             <code>{target?.identifier}</code>. Newest first; select a cell to read it whole.
           </SheetDescription>

@@ -26,36 +26,36 @@ from pathlib import Path
 COURT = Path('/data/consignatio/court-ready-20261001')
 CONTEXT = Path('/data/consignatio/receipts/context-files-20261004-v5')
 QUERIES = {
-    'generations': "SELECT provider,bucket,listed_at,count(*) AS objects FROM raw_duck.bucket_objects_current GROUP BY 1,2,3 ORDER BY 1,2",
+    'generations': "SELECT provider,bucket,listed_at,count(*) AS objects FROM si.si_bucket_objects_current GROUP BY 1,2,3 ORDER BY 1,2",
     'restore': """WITH g AS (SELECT from_where AS file_id,count(*) AS occurrence_count,
       jsonb_agg(jsonb_build_object('item',item,'size',size,'reason',reason) ORDER BY item) AS occurrences
-      FROM raw_duck.grab_plan_20260930 WHERE kind='restore_b2_version' GROUP BY from_where)
+      FROM si.si_grab_plan_20260930 WHERE kind='restore_b2_version' GROUP BY from_where)
       SELECT g.*,v.object_key AS source_key,v.size,v.sha1,v.source_metadata,v.generation_id
-      FROM g LEFT JOIN catalog_reconcile.object_versions v USING(file_id) ORDER BY g.file_id""",
-    'historical_grab': "SELECT * FROM raw_duck.grab_plan_20260930 ORDER BY kind,status,item",
-    'integrity_counts': "SELECT integrity_status,count(*) AS rows FROM raw_duck.source_occurrences GROUP BY 1",
-    'hash_proof_counts': "SELECT status,count(*) AS rows,sum(size_read) AS bytes_read FROM raw_duck.hash_pass_20261001 GROUP BY 1",
-    'recovery_counts': "SELECT status,detected_type,count(*) AS rows FROM raw_duck.recovery_integrity_20260916 GROUP BY 1,2",
-    'affected_counts': "SELECT count(*) AS deleted_placements,count(DISTINCT (canonical_key,size)) AS affected_canonical_groups,sum(size) AS historical_deleted_bytes FROM raw_duck.vault_delete_v7",
-    'residual_cleanup_counts': "SELECT count(*) AS extra_copies,count(DISTINCT (sha1,size)) AS byte_groups FROM raw_duck.vault_onecopy_extra_20260916",
+      FROM g LEFT JOIN si.si_catalog_reconcile_object_versions v USING(file_id) ORDER BY g.file_id""",
+    'historical_grab': "SELECT * FROM si.si_grab_plan_20260930 ORDER BY kind,status,item",
+    'integrity_counts': "SELECT integrity_status,count(*) AS rows FROM si.si_source_occurrences GROUP BY 1",
+    'hash_proof_counts': "SELECT status,count(*) AS rows,sum(size_read) AS bytes_read FROM si.si_hash_pass_20261001 GROUP BY 1",
+    'recovery_counts': "SELECT status,detected_type,count(*) AS rows FROM si.si_recovery_integrity_20260916 GROUP BY 1,2",
+    'affected_counts': "SELECT count(*) AS deleted_placements,count(DISTINCT (canonical_key,size)) AS affected_canonical_groups,sum(size) AS historical_deleted_bytes FROM si.si_vault_delete_v7",
+    'residual_cleanup_counts': "SELECT count(*) AS extra_copies,count(DISTINCT (sha1,size)) AS byte_groups FROM si.si_vault_onecopy_extra_20260916",
     'affected_groups': """WITH affected AS (SELECT canonical_key,size,count(*) AS deleted_placements,
-      min(dest_key) AS historical_deleted_key FROM raw_duck.vault_delete_v7 GROUP BY canonical_key,size),
+      min(dest_key) AS historical_deleted_key FROM si.si_vault_delete_v7 GROUP BY canonical_key,size),
       current_b2 AS (SELECT sha1,size,count(*) AS recorded_copies,min(key) AS recorded_key
-      FROM raw_duck.bucket_objects_current WHERE provider='b2' AND bucket='salem-data' GROUP BY sha1,size)
+      FROM si.si_bucket_objects_current WHERE provider='b2' AND bucket='salem-data' GROUP BY sha1,size)
       SELECT a.*,k.dest_key AS historic_kept_key,h.sha1,
       coalesce(c.recorded_copies,0) AS recorded_copies,c.recorded_key,
       CASE WHEN h.sha1 IS NULL THEN 'identity_unknown' WHEN c.sha1 IS NULL THEN 'no_hash_match_in_recorded_b2'
       ELSE 'bytes_recorded_reassess_source_metadata_and_unit' END AS assessment
-      FROM affected a LEFT JOIN raw_duck.vault_keep_v7 k USING(canonical_key,size)
-      LEFT JOIN raw_duck.vault_objects_20260916_r4 h ON h.key=k.dest_key AND h.size=a.size
+      FROM affected a LEFT JOIN si.si_vault_keep_v7 k USING(canonical_key,size)
+      LEFT JOIN si.si_vault_objects_20260916_r4 h ON h.key=k.dest_key AND h.size=a.size
       LEFT JOIN current_b2 c ON c.sha1=h.sha1 AND c.size=a.size
       ORDER BY a.canonical_key,a.size""",
-    'candidate_sample': """WITH ids AS (SELECT canonical_key,size FROM raw_duck.vault_delete_v7
+    'candidate_sample': """WITH ids AS (SELECT canonical_key,size FROM si.si_vault_delete_v7
       GROUP BY canonical_key,size HAVING count(*)>1 ORDER BY count(*) DESC,canonical_key,size LIMIT 12)
       SELECT s.source,s.scope,s.path,s.size,s.source_id,s.native_hash_kind,s.native_hash,s.md5,s.b2_key,s.metadata,
-      s.integrity_status,s.integrity_reason FROM raw_duck.source_occurrences s JOIN ids i
+      s.integrity_status,s.integrity_reason FROM si.si_source_occurrences s JOIN ids i
       ON s.b2_key=i.canonical_key AND s.size=i.size ORDER BY s.b2_key,s.source,s.path""",
-    'source_counts': "SELECT source,scope,count(*) AS rows,count(*) FILTER(WHERE metadata IS NOT NULL AND metadata<>'{}'::jsonb) AS with_metadata FROM raw_duck.source_occurrences GROUP BY 1,2 ORDER BY 1,2",
+    'source_counts': "SELECT source,scope,count(*) AS rows,count(*) FILTER(WHERE metadata IS NOT NULL AND metadata<>'{}'::jsonb) AS with_metadata FROM si.si_source_occurrences GROUP BY 1,2 ORDER BY 1,2",
 }
 
 

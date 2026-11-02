@@ -25,16 +25,16 @@ TRUNCATE si.si_opinion, si.si_b2_status;
 
 \echo == earlier sort decisions, rolled up per copy
 INSERT INTO si.si_opinion (copy_id, location_hint, path, opinion, detail, times, origin)
-SELECT c.id, min(l.loc), s.path, s.decision, nullif(string_agg(DISTINCT nullif(s.junk_class,''), ','),''), count(*), 'raw_duck.sort_decisions:'||s.source_table
-FROM raw_duck.sort_decisions s
+SELECT c.id, min(l.loc), s.path, s.decision, nullif(string_agg(DISTINCT nullif(s.junk_class,''), ','),''), count(*), 'si.si_sort_decisions:'||s.source_table
+FROM si.si_sort_decisions s
 CROSS JOIN LATERAL (SELECT CASE WHEN nullif(s.bucket,'') IS NOT NULL THEN 'r2:'||s.bucket ELSE 'b2:salem-data' END loc) l
 LEFT JOIN si.si_copy c ON c.location_id = l.loc AND c.path = s.path
 GROUP BY c.id, s.path, s.decision, s.source_table;
 
 \echo == Codex's open work items
 INSERT INTO si.si_opinion (location_hint, path, opinion, detail, origin)
-SELECT 'codex', payload->>'item_id', payload->>'kind', concat_ws(' | ', payload->>'status', payload->>'priority', payload->>'reason', left(payload->>'next_step',200)), 'raw_duck.reconcile_work_items_20260920'
-FROM raw_duck.reconcile_work_items_20260920;
+SELECT 'codex', payload->>'item_id', payload->>'kind', concat_ws(' | ', payload->>'status', payload->>'priority', payload->>'reason', left(payload->>'next_step',200)), 'si.si_reconcile_work_items_20260920'
+FROM si.si_reconcile_work_items_20260920;
 CREATE INDEX IF NOT EXISTS si_opinion_copy ON si.si_opinion (copy_id) WHERE copy_id IS NOT NULL;
 ANALYZE si.si_opinion;
 

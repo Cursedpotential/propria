@@ -1,8 +1,8 @@
 -- recovery_integrity_01_scope.sql
 -- Byline: Claude Code (Sonnet 5, general-purpose agent) · Fable 5.1 · 2026-09-16
 --
--- Builds raw_duck.recovery_dump_files_20260916 from the newest vault listing
--- (raw_duck.vault_objects_20260916_r4 as of this writing -- re-check for a
+-- Builds si.si_recovery_dump_files_20260916 from the newest vault listing
+-- (si.si_vault_objects_20260916_r4 as of this writing -- re-check for a
 -- newer vault_objects_2026% table before re-running: this script hardcodes
 -- the r4 source and must be edited, not silently pointed elsewhere, if a
 -- newer listing exists).
@@ -25,15 +25,15 @@
 -- This script is READ-ONLY against B2. It only creates/replaces a derived
 -- Postgres catalog table from the existing vault_objects listing.
 
-DROP TABLE IF EXISTS raw_duck.recovery_dump_files_20260916;
+DROP TABLE IF EXISTS si.si_recovery_dump_files_20260916;
 
-CREATE TABLE raw_duck.recovery_dump_files_20260916 AS
+CREATE TABLE si.si_recovery_dump_files_20260916 AS
 WITH src AS (
     SELECT
         key,
         size,
         sha1
-    FROM raw_duck.vault_objects_20260916_r4
+    FROM si.si_vault_objects_20260916_r4
     WHERE key ~ '(^|/)recup_dir\.[0-9]+(/|$)'
 ),
 parsed AS (
@@ -101,10 +101,10 @@ SELECT
     END AS dest_type
 FROM parsed;
 
-ALTER TABLE raw_duck.recovery_dump_files_20260916 ADD PRIMARY KEY (key);
-CREATE INDEX ON raw_duck.recovery_dump_files_20260916 (sha1);
-CREATE INDEX ON raw_duck.recovery_dump_files_20260916 (dest_type);
-CREATE INDEX ON raw_duck.recovery_dump_files_20260916 (recup_root);
+ALTER TABLE si.si_recovery_dump_files_20260916 ADD PRIMARY KEY (key);
+CREATE INDEX ON si.si_recovery_dump_files_20260916 (sha1);
+CREATE INDEX ON si.si_recovery_dump_files_20260916 (dest_type);
+CREATE INDEX ON si.si_recovery_dump_files_20260916 (recup_root);
 
 -- ---------------------------------------------------------------------
 -- Report queries (run these separately to produce the deliverable numbers)
@@ -113,24 +113,24 @@ CREATE INDEX ON raw_duck.recovery_dump_files_20260916 (recup_root);
 -- 1. Totals
 -- SELECT count(*) AS files, sum(size) AS bytes,
 --        count(DISTINCT recup_root) AS distinct_recup_roots
--- FROM raw_duck.recovery_dump_files_20260916;
+-- FROM si.si_recovery_dump_files_20260916;
 
 -- 2. Count by depth of root
 -- SELECT depth, count(DISTINCT recup_root) AS roots, count(*) AS files, sum(size) AS bytes
--- FROM raw_duck.recovery_dump_files_20260916
+-- FROM si.si_recovery_dump_files_20260916
 -- GROUP BY depth ORDER BY depth;
 
 -- 3. Top 25 extensions by count, with MB
 -- SELECT coalesce(ext, '(none)') AS ext, count(*) AS files,
 --        round(sum(size)/1024.0/1024.0, 2) AS mb
--- FROM raw_duck.recovery_dump_files_20260916
+-- FROM si.si_recovery_dump_files_20260916
 -- GROUP BY ext ORDER BY files DESC LIMIT 25;
 
 -- 4. Exact-hash duplicates of non-recup vault objects
 -- SELECT count(*) AS recup_files_with_hash_elsewhere
--- FROM raw_duck.recovery_dump_files_20260916 r
+-- FROM si.si_recovery_dump_files_20260916 r
 -- WHERE r.sha1 IS NOT NULL AND EXISTS (
---     SELECT 1 FROM raw_duck.vault_objects_20260916_r4 v
+--     SELECT 1 FROM si.si_vault_objects_20260916_r4 v
 --     WHERE v.sha1 = r.sha1
 --       AND v.key !~ '(^|/)recup_dir\.[0-9]+(/|$)'
 -- );

@@ -4,7 +4,7 @@
 //
 // Owner 2026-10-02 20:50 EDT approved bulk reads on Cloudflare's side. First target: the AI-chat ZIPs in B2 `salem-data`.
 // A Go Temporal Activity posts batches of archives taken from the catalog and writes the answers to
-// raw_duck.cf_zip_archives_20261002 / cf_zip_members_20261002; nothing is stored here.
+// si.si_cf_zip_archives_20261002 / cf_zip_members_20261002; nothing is stored here.
 //
 // Reads only. Request:  POST /list  Authorization: Bearer <ZIPLISTER_TOKEN>
 //   {provider:"b2"|"r2", bucket, keys:[string | {key, size?}] (1..50), max_members?: 1..500000}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Fable 5.1 · 2026-09-14
-# Build raw_duck.b2_content from a fresh B2 listing + the graded carriers TSV. Runs ON the VPS.
+# Build si.si_b2_content from a fresh B2 listing + the graded carriers TSV. Runs ON the VPS.
 # Usage: b2_content_catalog.sh <listing.tsv key\tsize\tsha1> [carriers.tsv]
 # The listing comes from: rclone lsf -R --files-only --fast-list --format psh --hash SHA-1 --separator $'\t' b2:.../source-buckets/
 # (sha1 column added 2026-09-14; a 2-column listing still loads, sha1 stays null)

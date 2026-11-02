@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS casebible_recovery.toolkit_occurrence (
 );
 COMMENT ON TABLE casebible_recovery.toolkit_registration IS 'Immutable scoped metadata operations; independent of dated catalog current_generation. No format/legal/selection claim.';
 COMMENT ON TABLE casebible_recovery.toolkit_occurrence IS 'Every original occurrence remains distinct even for identical archive SHA; JSON retains exact archive and receipt refs/VersionIds.';
-CREATE OR REPLACE VIEW catalog_reconcile.toolkit_recovered_originals AS
+CREATE OR REPLACE VIEW si.si_catalog_reconcile_toolkit_recovered_originals AS
  SELECT r.operation_id,r.metadata_sha256,r.registered_at,
  r.payload->'request'->>'result_ref' AS preservation_result_ref,
  r.payload->'request'->>'result_sha256' AS preservation_result_sha256,
@@ -57,9 +57,9 @@ CREATE OR REPLACE VIEW catalog_reconcile.toolkit_recovered_originals AS
  'not_assessed'::text AS format_completeness_status,'not_assessed'::text AS final_material_status,
  'not_refreshed'::text AS projection_status,o.payload AS metadata_receipt
  FROM casebible_recovery.toolkit_registration r JOIN casebible_recovery.toolkit_occurrence o USING(operation_id);
-COMMENT ON VIEW catalog_reconcile.toolkit_recovered_originals IS 'Scoped recovery metadata and exact retained-version references; does not replace current_generation or establish corpus/final-material validation.';
+COMMENT ON VIEW si.si_catalog_reconcile_toolkit_recovered_originals IS 'Scoped recovery metadata and exact retained-version references; does not replace current_generation or establish corpus/final-material validation.';
 GRANT USAGE ON SCHEMA casebible_recovery,catalog_reconcile TO casebible_toolkit_recovery_reader,casebible_toolkit_recovery_writer;
-GRANT SELECT ON casebible_recovery.toolkit_registration,casebible_recovery.toolkit_occurrence,catalog_reconcile.toolkit_recovered_originals TO casebible_toolkit_recovery_reader,casebible_toolkit_recovery_writer;
+GRANT SELECT ON casebible_recovery.toolkit_registration,casebible_recovery.toolkit_occurrence,si.si_catalog_reconcile_toolkit_recovered_originals TO casebible_toolkit_recovery_reader,casebible_toolkit_recovery_writer;
 GRANT INSERT ON casebible_recovery.toolkit_registration,casebible_recovery.toolkit_occurrence TO casebible_toolkit_recovery_writer;
 -- Parent DBA provisions a separate LOGIN and grants only the writer role; credentials never belong in this migration.
 -- Writer runtime admits no superuser/BYPASSRLS principal. No UPDATE/DELETE/TRUNCATE/DDL privilege is granted.

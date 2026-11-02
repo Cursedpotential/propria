@@ -15,22 +15,22 @@ from core import VersionIndex, digest, integer, occurrence, source_sha1, stable_
 from io_utils import B2, Postgres, records, sha256_file, write_records
 
 SOURCES = {
-    "occurrences": "SELECT * FROM raw_duck.intake_catalog_fs_20260917",
+    "occurrences": "SELECT * FROM si.si_intake_catalog_fs_20260917",
     # 2026-10-02 (Claude Code · Opus 5.5): the dated legacy inputs were renamed/moved so their names say what they
     # hold (owner 19:04); same rows, so a rerun of this generation reads exactly what it read on 09-20.
     "b2_legacy": "SELECT * FROM raw_duck_superseded.b2_intake_objects_20260914",
-    "hash_bridge": "SELECT c.md5,c.size,c.b2_key,b.sha1 FROM raw_duck.b2_content c LEFT JOIN raw_duck_superseded.b2_intake_objects_20260914 b ON b.key=c.b2_key AND b.size=c.size",
+    "hash_bridge": "SELECT c.md5,c.size,c.b2_key,b.sha1 FROM si.si_b2_content c LEFT JOIN raw_duck_superseded.b2_intake_objects_20260914 b ON b.key=c.b2_key AND b.size=c.size",
     "legacy_version_ids": "SELECT key,size,b2_id,md5 FROM raw_duck_superseded.vault_objects_20260916_0810_prededupe WHERE sha1 IS NULL OR sha1 !~ '^[0-9A-Fa-f]{40}$'",
-    "r2_occurrences": "SELECT * FROM raw_duck.r2_files",
-    "alternative_route": "SELECT v.md5,v.size,v.canonical_key,k.dest_key FROM raw_duck_superseded.vault_content_v0 v JOIN raw_duck.vault_keep_v7 k ON k.canonical_key=v.canonical_key AND k.size=v.size",
-    "recovery_manifest": "SELECT * FROM raw_duck.recovery_manifest_20260917",
-    "recovery_quality": "SELECT * FROM raw_duck.recovery_integrity_20260916",
-    "atomic_units": "SELECT * FROM raw_duck.atomic_units",
-    "atomic_members": "SELECT * FROM raw_duck.atomic_unit_members",
-    "export_units": "SELECT * FROM raw_duck.export_units_v1",
-    "export_members": "SELECT * FROM raw_duck.export_unit_members_v1",
-    "vault_units": "SELECT * FROM raw_duck.vault_units_v2",
-    "integrity_holds": "SELECT * FROM raw_duck.integrity_hold",
+    "r2_occurrences": "SELECT * FROM si.si_r2_files",
+    "alternative_route": "SELECT v.md5,v.size,v.canonical_key,k.dest_key FROM raw_duck_superseded.vault_content_v0 v JOIN si.si_vault_keep_v7 k ON k.canonical_key=v.canonical_key AND k.size=v.size",
+    "recovery_manifest": "SELECT * FROM si.si_recovery_manifest_20260917",
+    "recovery_quality": "SELECT * FROM si.si_recovery_integrity_20260916",
+    "atomic_units": "SELECT * FROM si.si_atomic_units",
+    "atomic_members": "SELECT * FROM si.si_atomic_unit_members",
+    "export_units": "SELECT * FROM si.si_export_units_v1",
+    "export_members": "SELECT * FROM si.si_export_unit_members_v1",
+    "vault_units": "SELECT * FROM si.si_vault_units_v2",
+    "integrity_holds": "SELECT * FROM si.si_integrity_hold",
 }
 
 

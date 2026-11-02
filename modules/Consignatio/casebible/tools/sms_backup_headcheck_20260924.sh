@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Opus 5.5 · 2026-09-24
-# Head/tail check of every SMS backup in raw_duck.sms_backup_coverage_20260924, read from its B2 copy (owner 07:30:
+# Head/tail check of every SMS backup in si.si_sms_backup_coverage_20260924, read from its B2 copy (owner 07:30:
 # "you could do a head and tail read ... query the first and last dates"; 07:31: everything was moved to B2 and the
 # catalog is the must). Read-only on B2: rclone cat --head / --tail only.
 # The first bytes of an SMS Backup & Restore file declare its own record count and backup date
@@ -16,12 +16,12 @@ REMOTE='b2native-full:salem-data'
 # `docker exec -i` would swallow the rest of it.
 psql_() { docker exec -i "$PG" psql -U postgres -d casebible -v ON_ERROR_STOP=1 "$@" < "${PSQL_IN:-/dev/null}"; }
 
-psql_ -q -c "create table if not exists raw_duck.sms_backup_headcheck_20260924 (
+psql_ -q -c "create table if not exists si.si_sms_backup_headcheck_20260924 (
   file text primary key, vault_key text, declared_count int, backup_date timestamptz, last_record_ts timestamptz,
   catalog_rows int, head_ok boolean, checked_at timestamptz default now());"
 
-list=$(psql_ -At -F $'\t' -c "select c.file, min(p.vault_key), count(*) from raw_duck.sms_backup_coverage_20260924 c
-  join raw_duck.comm_event_provenance_20260918 p on coalesce(p.catalog_rel, p.vault_key) = c.file group by c.file")
+list=$(psql_ -At -F $'\t' -c "select c.file, min(p.vault_key), count(*) from si.si_sms_backup_coverage_20260924 c
+  join si.si_comm_event_provenance_20260918 p on coalesce(p.catalog_rel, p.vault_key) = c.file group by c.file")
 
 out=$(mktemp)
 while IFS=$'\t' read -r file vk rows <&3; do
@@ -33,15 +33,15 @@ while IFS=$'\t' read -r file vk rows <&3; do
     "$([ -n "$head" ] && echo t || echo f)" >> "$out"
 done 3<<< "$list"
 
-psql_ -q -c "create table if not exists raw_duck.sms_backup_headcheck_stage_20260924 (file text, vault_key text,
+psql_ -q -c "create table if not exists si.si_sms_backup_headcheck_stage_20260924 (file text, vault_key text,
   declared_count text, bdate text, last text, catalog_rows int, head_ok boolean);
-  truncate raw_duck.sms_backup_headcheck_stage_20260924;"
-PSQL_IN="$out" psql_ -q -c "\copy raw_duck.sms_backup_headcheck_stage_20260924 from stdin"
-psql_ -q -c "insert into raw_duck.sms_backup_headcheck_20260924 (file, vault_key, declared_count, backup_date,
+  truncate si.si_sms_backup_headcheck_stage_20260924;"
+PSQL_IN="$out" psql_ -q -c "\copy si.si_sms_backup_headcheck_stage_20260924 from stdin"
+psql_ -q -c "insert into si.si_sms_backup_headcheck_20260924 (file, vault_key, declared_count, backup_date,
     last_record_ts, catalog_rows, head_ok)
   select file, vault_key, nullif(declared_count,'')::int, to_timestamp(nullif(bdate,'')::bigint / 1000.0),
          to_timestamp(nullif(last,'')::bigint / 1000.0), catalog_rows, head_ok
-  from raw_duck.sms_backup_headcheck_stage_20260924
+  from si.si_sms_backup_headcheck_stage_20260924
   on conflict (file) do update set vault_key = excluded.vault_key, declared_count = excluded.declared_count,
     backup_date = excluded.backup_date, last_record_ts = excluded.last_record_ts, catalog_rows = excluded.catalog_rows,
     head_ok = excluded.head_ok, checked_at = now();"
@@ -49,5 +49,5 @@ unlink "$out"   # the script's own temp list
 
 psql_ -c "select c.verdict, h.declared_count, h.catalog_rows, h.declared_count - h.catalog_rows as missing_in_catalog,
   h.backup_date::date as backup_date, h.last_record_ts::date as last_record, c.last_ts::date as catalog_last, c.file
-  from raw_duck.sms_backup_coverage_20260924 c left join raw_duck.sms_backup_headcheck_20260924 h using (file)
+  from si.si_sms_backup_coverage_20260924 c left join si.si_sms_backup_headcheck_20260924 h using (file)
   order by c.verdict, c.last_ts desc;"

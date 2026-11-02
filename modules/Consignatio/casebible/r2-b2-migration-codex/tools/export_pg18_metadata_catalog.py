@@ -33,7 +33,7 @@ EXPORTS = (
         """SELECT bucket, path, name, size, lower(md5) AS md5,
                   modtime::text AS modtime, mimetype, tier,
                   _src_file, _loaded_at::text AS loaded_at
-           FROM raw_duck.r2_files
+           FROM si.si_r2_files
            ORDER BY bucket, path, size, lower(md5), _loaded_at""",
     ),
     ExportSpec(
@@ -43,14 +43,14 @@ EXPORTS = (
                   lower(sha256) AS sha256, quickxor, mtime_text,
                   source_variant_key, source_row_count,
                   source_refs::text AS source_refs, indexed_at::text AS indexed_at
-           FROM inventory.atomic_path_index
+           FROM si.si_inventory_atomic_path_index
            ORDER BY store, account_key, container, path, source_variant_key""",
     ),
     ExportSpec(
         "onedrive_manifest",
         """SELECT tree, path, size, modtime, quickxor, scan_file,
                   scanned_at::text AS scanned_at
-           FROM catalog.od_manifest
+           FROM si.si_catalog_od_manifest
            ORDER BY tree, path, size, quickxor, scan_file""",
     ),
     ExportSpec(
@@ -59,26 +59,26 @@ EXPORTS = (
                   drive_id, lower(sha256) AS sha256, lower(md5) AS md5,
                   lower(sha1) AS sha1, account, _src_file,
                   _loaded_at::text AS loaded_at
-           FROM gdrive.gd_net_rw
+           FROM si.si_gdrive_gd_net_rw
            ORDER BY account, drive_id, path, size""",
     ),
     ExportSpec(
         "local_files",
         """SELECT source, path, name, size, _src_file,
                   _loaded_at::text AS loaded_at
-           FROM raw_duck.local_files
+           FROM si.si_local_files
            ORDER BY source, path, size, _loaded_at""",
     ),
     ExportSpec(
         "legacy_hashes",
-        """SELECT 'legacy_hashes.raw_sizehash' AS source_table,
+        """SELECT 'si.si_legacy_hashes_raw_sizehash' AS source_table,
                   relpath AS path, size, lower(md5) AS md5,
                   _src_file, _loaded_at::text AS loaded_at
-           FROM legacy_hashes.raw_sizehash
+           FROM si.si_legacy_hashes_raw_sizehash
            UNION ALL
-           SELECT 'legacy_hashes.raw_hashes', relpath, NULL::bigint,
+           SELECT 'si.si_legacy_hashes_raw_hashes', relpath, NULL::bigint,
                   lower(md5), _src_file, _loaded_at::text
-           FROM legacy_hashes.raw_hashes
+           FROM si.si_legacy_hashes_raw_hashes
            ORDER BY source_table, path, size, md5""",
     ),
     ExportSpec(
@@ -87,28 +87,28 @@ EXPORTS = (
                   CASE WHEN size ~ '^[0-9]+$' THEN size::bigint END AS size,
                   onedrive_path, source_copies, tree, src_file, loaded_at
            FROM (
-             SELECT 'recovery.images' AS source_table, missing_path, missing_md5,
+             SELECT 'si.si_recovery_images' AS source_table, missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree,
                     _src_file AS src_file, _loaded_at::text AS loaded_at
-             FROM recovery.images
-             UNION ALL SELECT 'recovery.documents', missing_path, missing_md5,
+             FROM si.si_recovery_images
+             UNION ALL SELECT 'si.si_recovery_documents', missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree, _src_file,
-                    _loaded_at::text FROM recovery.documents
-             UNION ALL SELECT 'recovery.photo_recovery', missing_path, missing_md5,
+                    _loaded_at::text FROM si.si_recovery_documents
+             UNION ALL SELECT 'si.si_recovery_photo_recovery', missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree, _src_file,
-                    _loaded_at::text FROM recovery.photo_recovery
-             UNION ALL SELECT 'recovery.photorec_carves', missing_path, missing_md5,
+                    _loaded_at::text FROM si.si_recovery_photo_recovery
+             UNION ALL SELECT 'si.si_recovery_photorec_carves', missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree, _src_file,
-                    _loaded_at::text FROM recovery.photorec_carves
-             UNION ALL SELECT 'recovery.google_takeout', missing_path, missing_md5,
+                    _loaded_at::text FROM si.si_recovery_photorec_carves
+             UNION ALL SELECT 'si.si_recovery_google_takeout', missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree, _src_file,
-                    _loaded_at::text FROM recovery.google_takeout
-             UNION ALL SELECT 'recovery.other_trees', missing_path, missing_md5,
+                    _loaded_at::text FROM si.si_recovery_google_takeout
+             UNION ALL SELECT 'si.si_recovery_other_trees', missing_path, missing_md5,
                     size, onedrive_path, source_copies, tree, _src_file,
-                    _loaded_at::text FROM recovery.other_trees
-             UNION ALL SELECT 'rootcsv.onedrive_recovery_map', missing_path,
+                    _loaded_at::text FROM si.si_recovery_other_trees
+             UNION ALL SELECT 'si.si_rootcsv_onedrive_recovery_map', missing_path,
                     missing_md5, size, onedrive_path, NULL, NULL, _src_file,
-                    _loaded_at::text FROM rootcsv.onedrive_recovery_map
+                    _loaded_at::text FROM si.si_rootcsv_onedrive_recovery_map
            ) links
            ORDER BY source_table, missing_path, onedrive_path, missing_md5""",
     ),
@@ -117,7 +117,7 @@ EXPORTS = (
         """SELECT source_table, file_id, source_path, metadata_json,
                   observed_at
            FROM (
-             SELECT 'media.photos' AS source_table, file_id, source_path,
+             SELECT 'si.si_media_photos' AS source_table, file_id, source_path,
                     jsonb_build_object(
                       'ocr_chars', ocr_chars, 'fname_date', fname_date,
                       'fname_time', fname_time, 'file_mtime', file_mtime,
@@ -126,9 +126,9 @@ EXPORTS = (
                       'path_platform', path_platform
                     )::text AS metadata_json,
                     to_timestamp(ts)::text AS observed_at
-             FROM media.photos
+             FROM si.si_media_photos
              UNION ALL
-             SELECT 'media.screenshots', file_id, source_path,
+             SELECT 'si.si_media_screenshots', file_id, source_path,
                     jsonb_build_object(
                       'kind', kind, 'platform', platform, 'participants', participants,
                       'date_start', date_start, 'date_end', date_end,
@@ -139,9 +139,9 @@ EXPORTS = (
                       'ocr_chars', ocr_chars, 'confidence', confidence,
                       'needs_review', needs_review
                     )::text, to_timestamp(ts)::text
-             FROM media.screenshots
+             FROM si.si_media_screenshots
              UNION ALL
-             SELECT 'media.enrichment', file_id, source_path,
+             SELECT 'si.si_media_enrichment', file_id, source_path,
                     jsonb_build_object(
                       'ext', ext, 'bytes', bytes, 'mtime', mtime,
                       'model', model, 'read_error', read_error, 'title', title,
@@ -153,33 +153,33 @@ EXPORTS = (
                       'disposition', disposition, 'confidence', confidence,
                       'needs_review', needs_review
                     )::text, to_timestamp(ts)::text
-             FROM media.enrichment
+             FROM si.si_media_enrichment
              UNION ALL
-             SELECT 'media.faces_scanned', file_id, source_path,
+             SELECT 'si.si_media_faces_scanned', file_id, source_path,
                     jsonb_build_object('n_faces', n_faces, 'error', err)::text,
                     to_timestamp(ts)::text
-             FROM media.faces_scanned
+             FROM si.si_media_faces_scanned
            ) metadata
            ORDER BY source_table, file_id, source_path""",
     ),
     ExportSpec(
         "derived_dates",
-        """SELECT 'raw_duck.resolved' AS source_table, path_y AS source_path,
+        """SELECT 'si.si_resolved' AS source_table, path_y AS source_path,
                   eff_name AS filename, size, capture_date::text AS asserted_date,
                   date_source, _src_file, _loaded_at::text AS loaded_at
-           FROM raw_duck.resolved
+           FROM si.si_resolved
            UNION ALL
-           SELECT 'raw_misc.merge_plan', coalesce(src, relative_path),
+           SELECT 'si.si_raw_misc_merge_plan', coalesce(src, relative_path),
                   regexp_replace(coalesce(relative_path, src), '^.*/', ''),
                   size_src, mtime_src::text, 'mtime_src', _src_file,
                   _loaded_at::text
-           FROM raw_misc.merge_plan
+           FROM si.si_raw_misc_merge_plan
            UNION ALL
-           SELECT 'raw_misc.merge_plan', coalesce(dst, relative_path),
+           SELECT 'si.si_raw_misc_merge_plan', coalesce(dst, relative_path),
                   regexp_replace(coalesce(relative_path, dst), '^.*/', ''),
                   size_dst, mtime_dst::text, 'mtime_dst', _src_file,
                   _loaded_at::text
-           FROM raw_misc.merge_plan
+           FROM si.si_raw_misc_merge_plan
            ORDER BY source_table, source_path, asserted_date""",
     ),
 )

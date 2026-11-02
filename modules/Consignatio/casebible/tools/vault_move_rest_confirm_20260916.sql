@@ -8,32 +8,32 @@
 \timing on
 set max_parallel_workers_per_gather = 0;
 begin;
-drop table if exists raw_duck.vault_objects_20260916_post_move;
-create table raw_duck.vault_objects_20260916_post_move (key text primary key, size bigint, sha1 text);
-\copy raw_duck.vault_objects_20260916_post_move from '/tmp/vault_post_move.csv' with (format csv, header)
-create index on raw_duck.vault_objects_20260916_post_move (sha1, size);
+drop table if exists si.si_vault_objects_20260916_post_move;
+create table si.si_vault_objects_20260916_post_move (key text primary key, size bigint, sha1 text);
+\copy si.si_vault_objects_20260916_post_move from '/tmp/vault_post_move.csv' with (format csv, header)
+create index on si.si_vault_objects_20260916_post_move (sha1, size);
 
-drop table if exists raw_duck.intake_moved_delete_20260916;
-create table raw_duck.intake_moved_delete_20260916 as
+drop table if exists si.si_intake_moved_delete_20260916;
+create table si.si_intake_moved_delete_20260916 as
 select m.canonical_key as key, m.size, m.sha1, m.action, m.dest_key
-from raw_duck.vault_move_rest_20260916 m
+from si.si_vault_move_rest_20260916 m
 where (m.action = 'copy' and exists (
-         select 1 from raw_duck.vault_objects_20260916_post_move v
+         select 1 from si.si_vault_objects_20260916_post_move v
          where v.key = m.dest_key and v.size = m.size and (m.sha1 = '' or coalesce(v.sha1, '') = '' or v.sha1 = m.sha1)))
    or (m.action = 'already_in_vault' and (
-         (m.sha1 <> '' and exists (select 1 from raw_duck.vault_objects_20260916_post_move v where v.sha1 = m.sha1 and v.size = m.size))
-      or (m.sha1 = '' and exists (select 1 from raw_duck.vault_objects_20260916_post_move v where v.key = m.plain_dest and v.size = m.size))));
+         (m.sha1 <> '' and exists (select 1 from si.si_vault_objects_20260916_post_move v where v.sha1 = m.sha1 and v.size = m.size))
+      or (m.sha1 = '' and exists (select 1 from si.si_vault_objects_20260916_post_move v where v.key = m.plain_dest and v.size = m.size))));
 commit;
 
 \echo === vault after the move
-select count(*) objects, round(sum(size)/1e9, 1) gb from raw_duck.vault_objects_20260916_post_move;
+select count(*) objects, round(sum(size)/1e9, 1) gb from si.si_vault_objects_20260916_post_move;
 
 \echo === checks
-select 'planned rows' k, count(*) from raw_duck.vault_move_rest_20260916
-union all select 'proven in vault (to delete from intake)', count(*) from raw_duck.intake_moved_delete_20260916
-union all select 'copy rows NOT proven (MUST be 0)', count(*) from raw_duck.vault_move_rest_20260916 m
-  where m.action = 'copy' and not exists (select 1 from raw_duck.intake_moved_delete_20260916 d where d.key = m.canonical_key)
-union all select 'objects lost from the post-prune vault (MUST be 0)', count(*) from raw_duck.vault_objects_20260916_post_prune p
-  where not exists (select 1 from raw_duck.vault_objects_20260916_post_move v where v.key = p.key);
+select 'planned rows' k, count(*) from si.si_vault_move_rest_20260916
+union all select 'proven in vault (to delete from intake)', count(*) from si.si_intake_moved_delete_20260916
+union all select 'copy rows NOT proven (MUST be 0)', count(*) from si.si_vault_move_rest_20260916 m
+  where m.action = 'copy' and not exists (select 1 from si.si_intake_moved_delete_20260916 d where d.key = m.canonical_key)
+union all select 'objects lost from the post-prune vault (MUST be 0)', count(*) from si.si_vault_objects_20260916_post_prune p
+  where not exists (select 1 from si.si_vault_objects_20260916_post_move v where v.key = p.key);
 
-copy (select key from raw_duck.intake_moved_delete_20260916 order by key) to '/tmp/intake_moved_delete.list' with (format text);
+copy (select key from si.si_intake_moved_delete_20260916 order by key) to '/tmp/intake_moved_delete.list' with (format text);

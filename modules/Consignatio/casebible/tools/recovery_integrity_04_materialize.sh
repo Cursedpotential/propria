@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Byline: Claude Code · Opus 5 · 2026-09-17 08:25 EDT
-# Materialize the recovery-dump sorting manifest raw_duck.recovery_manifest_20260917 on B2 (run ON ovh-files).
+# Materialize the recovery-dump sorting manifest si.si_recovery_manifest_20260917 on B2 (run ON ovh-files).
 # Owner 2026-09-16 22:43 "extract into master directories based on file type ... check file integrity";
 # 2026-09-17 08:06 "yes" (Software Fragments folder); 08:17 "sure" (go on the copy).
 # Server-side copies b2:salem-data/<src_key> -> b2:salem-data/<dest_key> through vault_copy_driver.py
@@ -52,14 +52,14 @@ need_export() {
 case "$MODE" in
   export)
     docker exec -i "$PG" psql -U postgres -d casebible -v ON_ERROR_STOP=1 -c \
-      "\\copy (SELECT src_key AS canonical_key, dest_key, size FROM raw_duck.recovery_manifest_20260917 WHERE action = 'COPY' ORDER BY dest_key) TO STDOUT WITH (FORMAT csv, HEADER true)" \
+      "\\copy (SELECT src_key AS canonical_key, dest_key, size FROM si.si_recovery_manifest_20260917 WHERE action = 'COPY' ORDER BY dest_key) TO STDOUT WITH (FORMAT csv, HEADER true)" \
       > "$MANIFEST"
     # destination folders = first path segment under vault/v1/ for type dirs and Software Fragments/, and the
     # review-and-control root; rclone filter lines anchored at the listing root
-    psql_out "SELECT DISTINCT split_part(substr(dest_key, length('$PREFIX')+1), '/', 1) FROM raw_duck.recovery_manifest_20260917 ORDER BY 1" \
+    psql_out "SELECT DISTINCT split_part(substr(dest_key, length('$PREFIX')+1), '/', 1) FROM si.si_recovery_manifest_20260917 ORDER BY 1" \
       | awk 'BEGIN{print "# destination folders of recovery_manifest_20260917"} {gsub(/[\[\]\{\}\*\?]/, "\\\\&"); print "+ /" $0 "/**"} END{print "- **"}' > "$FILTER"
     # objects already present in those folders (from the current catalog listing): not ours, never touched
-    psql_out "SELECT v.key FROM raw_duck.vault_objects_20260916_r4 v WHERE split_part(substr(v.key, length('$PREFIX')+1), '/', 1) IN (SELECT DISTINCT split_part(substr(dest_key, length('$PREFIX')+1), '/', 1) FROM raw_duck.recovery_manifest_20260917) ORDER BY 1" \
+    psql_out "SELECT v.key FROM si.si_vault_objects_20260916_r4 v WHERE split_part(substr(v.key, length('$PREFIX')+1), '/', 1) IN (SELECT DISTINCT split_part(substr(dest_key, length('$PREFIX')+1), '/', 1) FROM si.si_recovery_manifest_20260917) ORDER BY 1" \
       > "$BASELINE"
     echo "manifest rows: $(($(wc -l < "$MANIFEST") - 1))  bytes: $(tail -n +2 "$MANIFEST" | awk -F, '{s+=$NF} END{print s}')"
     echo "destination folders: $(grep -c '^+ ' "$FILTER")  preexisting objects in them: $(wc -l < "$BASELINE")"

@@ -3,7 +3,7 @@
 -- so the first bytes can be read in place to confirm the shape.
 with f as (
   select vault_key, size, catalog_rel, regexp_replace(catalog_rel, '^.*/', '') as name
-  from raw_duck.ai_chat_probe_20260918
+  from si.si_ai_chat_probe_20260918
   where catalog_rel is not null
 ),
 pat(label, rx) as (values

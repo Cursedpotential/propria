@@ -3,7 +3,7 @@
 -- backup covers everything that a different backup [has] ... we can get rid of the older ones as long as the newest
 -- one that we're using is still an original"). READ-ONLY analysis: it writes a report table and moves nothing.
 -- Coverage is measured over EVERY message the catalog parsed from each file (all threads on the phone, not just
--- Katrina's): file A is covered by file B when every A message (raw_duck.comm_events_20260918.dedup_key, via
+-- Katrina's): file A is covered by file B when every A message (si.si_comm_events_20260918.dedup_key, via
 -- comm_event_provenance_20260918) is also in B, and B's newest message is at least as new as A's.
 -- A file whose exact bytes exist elsewhere (same sha1 at another path) is a copy, reported as such.
 -- "Original" (owner) = the file as the backup app wrote it. The report carries each file's sha1s and the catalog's
@@ -11,7 +11,7 @@
 -- Caveat: this trusts the catalog's parse of each file. Before any removal, spot-check the parse count against the
 -- file's own record count for the keeper and a sample of the covered files.
 
-create table if not exists raw_duck.sms_backup_coverage_20260924 (
+create table if not exists si.si_sms_backup_coverage_20260924 (
   file              text primary key,
   n_messages        int not null,
   first_ts          timestamptz,
@@ -24,11 +24,11 @@ create table if not exists raw_duck.sms_backup_coverage_20260924 (
 );
 
 begin;
-truncate raw_duck.sms_backup_coverage_20260924;
+truncate si.si_sms_backup_coverage_20260924;
 with fk as (
   select distinct coalesce(p.catalog_rel, p.vault_key) as f, p.dedup_key, p.sha1, e.event_ts_utc
-  from raw_duck.comm_event_provenance_20260918 p
-  join raw_duck.comm_events_20260918 e using (dedup_key)
+  from si.si_comm_event_provenance_20260918 p
+  join si.si_comm_events_20260918 e using (dedup_key)
   where e.source_format = 'sms_backup_xml'
 ),
 fs as (
@@ -52,7 +52,7 @@ cover as (
 best as (
   select distinct on (fa) fa, fb, fb_n from cover order by fa, fb_last desc, fb_n desc, fb
 )
-insert into raw_duck.sms_backup_coverage_20260924 (file, n_messages, first_ts, last_ts, sha1s, covered_by, covered_by_n,
+insert into si.si_sms_backup_coverage_20260924 (file, n_messages, first_ts, last_ts, sha1s, covered_by, covered_by_n,
                                                    covering_files, verdict)
 select fs.f, fs.n, fs.first_ts, fs.last_ts, fs.sha1s, b.fb, b.fb_n,
        (select count(*) from cover c where c.fa = fs.f),
@@ -60,10 +60,10 @@ select fs.f, fs.n, fs.first_ts, fs.last_ts, fs.sha1s, b.fb, b.fb_n,
 from fs left join best b on b.fa = fs.f;
 
 -- A file that is not covered but covers others is a keeper.
-update raw_duck.sms_backup_coverage_20260924 s set verdict = 'keeper'
-where verdict = 'not_covered' and exists (select 1 from raw_duck.sms_backup_coverage_20260924 o where o.covered_by = s.file);
+update si.si_sms_backup_coverage_20260924 s set verdict = 'keeper'
+where verdict = 'not_covered' and exists (select 1 from si.si_sms_backup_coverage_20260924 o where o.covered_by = s.file);
 
-select verdict, count(*) as files, sum(n_messages) as message_rows from raw_duck.sms_backup_coverage_20260924 group by 1 order by 1;
+select verdict, count(*) as files, sum(n_messages) as message_rows from si.si_sms_backup_coverage_20260924 group by 1 order by 1;
 select verdict, n_messages, first_ts::date, last_ts::date, file, coalesce(covered_by, '') as covered_by
-from raw_duck.sms_backup_coverage_20260924 order by verdict, last_ts desc, file;
+from si.si_sms_backup_coverage_20260924 order by verdict, last_ts desc, file;
 commit;

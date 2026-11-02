@@ -68,7 +68,7 @@ func (a *Activities) Plan(ctx context.Context, in PlanInput) (Plan, error) {
 // SniffFormats sends one batch of object keys to the format sniffer Worker and records what it detected.
 //
 // Input: a batch of up to 200 objects, the scope, the ruleset and head size. Output: counts only; every object's row (format,
-// signature kind, confidence, or its error) is upserted into raw_duck.cf_format_sniff_20261002. Side effects: ranged reads of
+// signature kind, confidence, or its error) is upserted into si.si_cf_format_sniff_20261002. Side effects: ranged reads of
 // the first bytes of each object on Cloudflare's side, one catalog upsert. Safe to retry. Pick it to learn what format an
 // object is without downloading it; use ListZipMembers for archives.
 func (a *Activities) SniffFormats(ctx context.Context, batch SniffBatch) (Counts, error) {
@@ -137,7 +137,7 @@ func (a *Activities) SniffFormats(ctx context.Context, batch SniffBatch) (Counts
 // ListZipMembers sends one batch of archive keys to the ZIP lister Worker and records every member it lists.
 //
 // Input: a batch of up to 50 archives, the scope and an optional per-archive member cap. Output: counts only; archive
-// summaries go to raw_duck.cf_zip_archives_20261002 and member rows to cf_zip_members_20261002 as they stream in (upserts by
+// summaries go to si.si_cf_zip_archives_20261002 and member rows to cf_zip_members_20261002 as they stream in (upserts by
 // archive and member index, stale tail rows dropped), so a retry repeats nothing it already wrote. Side effects: ranged reads
 // of each archive's end and central directory on Cloudflare's side; no archive is downloaded. Pick it to see inside a ZIP
 // without extracting it.
@@ -233,7 +233,7 @@ func (a *Activities) ListZipMembers(ctx context.Context, batch ZipBatch) (Counts
 // HashB2Objects sends one batch of B2 object keys to the B2 hasher Worker and records their SHA-1 and SHA-256.
 //
 // Input: a batch of up to 4 objects and the scope (B2 only). Output: counts only; each digest pair, or the object's error, is
-// upserted into raw_duck.cf_b2_hashes_20261002 as soon as the Worker reports it. Side effects: each object is streamed once
+// upserted into si.si_cf_b2_hashes_20261002 as soon as the Worker reports it. Side effects: each object is streamed once
 // through the hashes on Cloudflare's side, which takes minutes for a multi-gigabyte object; the Activity heartbeats on every
 // progress line. Safe to retry. Pick it for objects whose listing row has no SHA-1; it is the B2 twin of the R2 hasher.
 func (a *Activities) HashB2Objects(ctx context.Context, batch HashBatch) (Counts, error) {

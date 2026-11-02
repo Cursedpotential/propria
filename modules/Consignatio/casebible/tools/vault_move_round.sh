@@ -3,10 +3,10 @@
 # One repeatable round of steps 3–4 of the owner's 07:12 order ("move it. Then clean the intake again") for whatever is
 # still in intake — needed because B2 keys can hold older stored versions that only become visible after a delete.
 # Run ON ovh-files, detached:  vault_move_round.sh <round number>   (round 1 = the first move, already done)
-#   1. fresh intake + vault listings (B2-stored sha1) → catalog tables raw_duck.{intake,vault}_objects_20260916_r<N>
+#   1. fresh intake + vault listings (B2-stored sha1) → catalog tables si.si_{intake,vault}_objects_20260916_r<N>
 #   2. plan in SQL (vault_move_rest_20260916.sql with round table names): sha1+size already in vault → delete only;
 #      otherwise copy to vault/v1/<path inside source root> (name clash → " [<source>]")
-#   3. copy (Immutable), fresh vault listing → raw_duck.vault_objects_20260916_post_move_r<N>, prove every row
+#   3. copy (Immutable), fresh vault listing → si.si_vault_objects_20260916_post_move_r<N>, prove every row
 #   4. delete proven rows from intake with the checked phase runner (catalog = the proven rows' own size + sha1)
 set -euo pipefail
 N="${1:?round number}"
@@ -35,10 +35,10 @@ PY
 load_table() {  # $1 csv, $2 table
   docker cp "$1" "$PG:/tmp/$(basename "$1")"
   docker exec -i "$PG" psql -U postgres -d casebible -v ON_ERROR_STOP=1 -q <<SQL
-drop table if exists raw_duck.$2;
-create table raw_duck.$2 (key text primary key, size bigint, sha1 text);
-\copy raw_duck.$2 from '/tmp/$(basename "$1")' with (format csv, header)
-create index on raw_duck.$2 (sha1, size);
+drop table if exists si.si_$2;
+create table si.si_$2 (key text primary key, size bigint, sha1 text);
+\copy si.si_$2 from '/tmp/$(basename "$1")' with (format csv, header)
+create index on si.si_$2 (sha1, size);
 SQL
 }
 
@@ -79,7 +79,7 @@ docker cp vault_after.csv "$PG:/tmp/vault_after.csv"
 docker exec -i "$PG" psql -U postgres -d casebible -v ON_ERROR_STOP=1 < confirm.sql
 docker cp "$PG:/tmp/intake_moved_delete_r$N.list" delete.list
 docker exec "$PG" psql -U postgres -d casebible -v ON_ERROR_STOP=1 -q -c \
-  "copy (select key, size, coalesce(sha1,'') sha1 from raw_duck.intake_moved_delete_20260916_r$N order by key) to '/tmp/moved_catalog_r$N.csv' with (format csv, header)"
+  "copy (select key, size, coalesce(sha1,'') sha1 from si.si_intake_moved_delete_20260916_r$N order by key) to '/tmp/moved_catalog_r$N.csv' with (format csv, header)"
 docker cp "$PG:/tmp/moved_catalog_r$N.csv" catalog.csv
 
 echo "== round $N: delete $(wc -l < delete.list) proven objects from intake"

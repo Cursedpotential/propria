@@ -16,19 +16,19 @@ from pathlib import Path
 QUERY = """
 SELECT coalesce(jsonb_agg(to_jsonb(selected)), '[]'::jsonb)
 FROM (
- SELECT r.* FROM raw_duck.r2_files r
+ SELECT r.* FROM si.si_r2_files r
  WHERE r.bucket = 'casebible-raw'
  AND EXISTS (
-   SELECT 1 FROM inventory.atomic_path_index i
+   SELECT 1 FROM si.si_inventory_atomic_path_index i
    WHERE i.store='r2' AND i.account_key='' AND i.container=r.bucket
      AND i.path=replace(r.path, chr(92), '/')
  )
  AND NOT EXISTS (
-   SELECT 1 FROM rootcsv.isolated_credentials c
+   SELECT 1 FROM si.si_rootcsv_isolated_credentials c
    WHERE c.bucket=r.bucket AND c.path=r.path
  )
  AND NOT EXISTS (
-   SELECT 1 FROM rootcsv.excluded e WHERE e.bucket=r.bucket AND e.path=r.path
+   SELECT 1 FROM si.si_rootcsv_excluded e WHERE e.bucket=r.bucket AND e.path=r.path
  )
  ORDER BY r.path COLLATE "C", r.size, r.md5
  LIMIT 25
@@ -65,7 +65,7 @@ def export(destination: Path) -> dict:
     document = {
         "schema": "intake-legacy-catalog-projection-v1",
         "imported_at": datetime.now(UTC).isoformat(),
-        "catalog_locator": "postgresql://ovh-files/casebible/raw_duck.r2_files",
+        "catalog_locator": "postgresql://ovh-files/casebible/si.si_r2_files",
         "source_query": QUERY,
         "selection_scope": "Bounded historical atomic-hint metadata proof; not live completeness",
         "source_roots": {

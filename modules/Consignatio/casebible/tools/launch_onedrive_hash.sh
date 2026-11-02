@@ -3,7 +3,7 @@
 # Server-side content hash (md5) of the OneDrive size-collision set. Runs ON the VPS (ovh-files).
 #
 # Why: OneDrive exposes only quickxor; the catalog match key is (md5,size). 319k of 323k OneDrive
-# files collide by size with raw_duck.r2_files (the R2 quarantine/onedrive tree is an earlier copy),
+# files collide by size with si.si_r2_files (the R2 quarantine/onedrive tree is an earlier copy),
 # so bytes must be hashed before anything is copied — owner rule "hash before transfer". This is a
 # READ: rclone streams each file from the Graph API into the hasher (no spool, no local OneDrive
 # client involved, nothing hydrates on the laptop). Output feeds the copy plan; nothing is copied here.

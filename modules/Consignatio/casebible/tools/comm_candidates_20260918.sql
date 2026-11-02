@@ -1,8 +1,8 @@
 -- Byline: Claude Code · Opus 5 · 2026-09-18
 -- Chat discovery from the catalog (owner 2026-09-18 12:32 EDT: timeline + history context, chats first).
--- Source of truth: raw_duck.vault_objects_20260916_r4 minus raw_duck.vault_onecopy_pilot_delete_20260916
+-- Source of truth: si.si_vault_objects_20260916_r4 minus si.si_vault_onecopy_pilot_delete_20260916
 -- (current B2 vault). Nothing is re-scanned. Original catalog paths come from
--- raw_duck.intake_catalog_fs_20260917 (one representative rel + occurrence count per vault key).
+-- si.si_intake_catalog_fs_20260917 (one representative rel + occurrence count per vault key).
 -- Scope: B2 only (owner 12:37 "everything should be in B2 now").
 --
 -- format_guess is a path/name heuristic, not a content check; the extractor re-checks content.
@@ -16,12 +16,12 @@ set max_parallel_workers_per_gather = 0;
 set work_mem = '256MB';
 
 begin;
-drop table if exists raw_duck.comm_candidates_20260918;
-create table raw_duck.comm_candidates_20260918 as
+drop table if exists si.si_comm_candidates_20260918;
+create table si.si_comm_candidates_20260918 as
 with v as (
   select v.key, v.size, v.sha1
-  from raw_duck.vault_objects_20260916_r4 v
-  where not exists (select 1 from raw_duck.vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
+  from si.si_vault_objects_20260916_r4 v
+  where not exists (select 1 from si.si_vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
 ),
 g as (
   select key, size, sha1,
@@ -60,13 +60,13 @@ select g.format_guess, g.key as vault_key, g.size, g.sha1,
 from g
 left join lateral (
   select min(f.rel) as rel, count(*) as n_occurrences
-  from raw_duck.intake_catalog_fs_20260917 f where f.vault_key = g.key
+  from si.si_intake_catalog_fs_20260917 f where f.vault_key = g.key
 ) c on true
 where g.format_guess is not null;
 
-create index on raw_duck.comm_candidates_20260918 (format_guess);
-create index on raw_duck.comm_candidates_20260918 (sha1);
+create index on si.si_comm_candidates_20260918 (format_guess);
+create index on si.si_comm_candidates_20260918 (sha1);
 commit;
 
 select format_guess, count(*) as files, pg_size_pretty(sum(size)) as bytes, count(distinct sha1) as distinct_sha1
-from raw_duck.comm_candidates_20260918 group by 1 order by 2 desc;
+from si.si_comm_candidates_20260918 group by 1 order by 2 desc;

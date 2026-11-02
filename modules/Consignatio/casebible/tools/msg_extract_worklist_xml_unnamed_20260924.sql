@@ -11,9 +11,9 @@
 copy (
   select 'sms_backup_xml' as format_guess, v.key as vault_key, coalesce(nullif(v.sha1, ''), 'size:' || v.size || ':' || lower(regexp_replace(v.key, '^.*/', ''))) as sha1,
          v.size, '' as catalog_rel_example, '' as custodian, '' as source_device, '' as also_at
-  from raw_duck.vault_objects_20260916_r4 v
+  from si.si_vault_objects_20260916_r4 v
   where v.key ~* '\.xml$' and v.size > 300000
-    and not exists (select 1 from raw_duck.msg_export_files_20260924 f where f.vault_key = v.key)
+    and not exists (select 1 from si.si_msg_export_files_20260924 f where f.vault_key = v.key)
     and v.key !~* '(\.obsidian|/word/|/xl/|docProps|\[Content_Types\]|/ppt/|workspace|\.idea|manifest|pom\.xml|/res/|PowerShell/Modules|/lib/)'
   order by v.size
 ) to stdout with (format csv, delimiter E'\t', header true);

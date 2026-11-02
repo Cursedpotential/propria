@@ -14,8 +14,8 @@ SET LOCAL max_parallel_workers_per_gather=0;
 SET LOCAL work_mem='128MB';
 
 CREATE TEMP TABLE generations AS
-SELECT (SELECT max(listed_at) FROM raw_duck.drive_objects_current WHERE drive='D:') d_generation,
-       (SELECT max(listed_at) FROM raw_duck.bucket_objects_current WHERE provider='b2' AND bucket='salem-data') b2_generation;
+SELECT (SELECT max(listed_at) FROM si.si_drive_objects_current WHERE drive='D:') d_generation,
+       (SELECT max(listed_at) FROM si.si_bucket_objects_current WHERE provider='b2' AND bucket='salem-data') b2_generation;
 
 CREATE TEMP TABLE d AS SELECT o.*,
  CASE WHEN starts_with(rel_path,'Backup/') THEN 'D-Backup'
@@ -24,7 +24,7 @@ CREATE TEMP TABLE d AS SELECT o.*,
       WHEN position('/' in rel_path)=0 THEN 'local/D-root' END source,
  CASE WHEN starts_with(rel_path,'Backup/_quarantine_zero_filled/') THEN substr(rel_path,length('Backup/_quarantine_zero_filled/')+1)
       WHEN starts_with(rel_path,'Backup/') THEN substr(rel_path,length('Backup/')+1) ELSE rel_path END origin_path
-FROM raw_duck.drive_objects_current o WHERE drive='D:';
+FROM si.si_drive_objects_current o WHERE drive='D:';
 ANALYZE d;
 
 CREATE TEMP TABLE occ AS
@@ -36,18 +36,18 @@ SELECT source,path,size,
  bool_or(integrity_status='moved_to_quarantine' AND integrity_reason='all_zero_payload') quarantined,
  CASE WHEN count(DISTINCT metadata->>'quarantined_to')=1 THEN min(metadata->>'quarantined_to') END quarantined_to,
  count(*) source_occurrence_count
-FROM raw_duck.source_occurrences WHERE source IN('local/D-Backup','local/D-root')
+FROM si.si_source_occurrences WHERE source IN('local/D-Backup','local/D-root')
 GROUP BY source,path,size;
 ANALYZE occ;
 
 CREATE TEMP TABLE b2 AS
 WITH observed AS (
- SELECT lower(sha1) sha1,size,key FROM raw_duck.bucket_objects_current
+ SELECT lower(sha1) sha1,size,key FROM si.si_bucket_objects_current
  WHERE provider='b2' AND bucket='salem-data' AND sha1 ~* '^[0-9a-f]{40}$'
  UNION ALL
  SELECT lower(p.payload->'verified'->>'sha1'),b.size,b.key
- FROM raw_duck.r2_candidate_preservation_20260920 p
- JOIN raw_duck.bucket_objects_current b ON b.provider='b2' AND b.bucket='salem-data'
+ FROM si.si_r2_candidate_preservation_20260920 p
+ JOIN si.si_bucket_objects_current b ON b.provider='b2' AND b.bucket='salem-data'
    AND b.key=p.payload->>'dest_key' AND b.size=(p.payload->'verified'->>'size')::bigint
    AND b.object_version_id=p.payload->>'b2_object_version_id'
  WHERE p.preservation_action='preserved_immutable_verified'
@@ -55,8 +55,8 @@ WITH observed AS (
    AND p.payload->'verified'->>'sha1' ~* '^[0-9a-f]{40}$'
  UNION ALL
  SELECT lower(h.sha1),b.size,b.key
- FROM raw_duck.hash_pass_20261001 h
- JOIN raw_duck.bucket_objects_current b ON b.provider='b2' AND b.bucket='salem-data'
+ FROM si.si_hash_pass_20261001 h
+ JOIN si.si_bucket_objects_current b ON b.provider='b2' AND b.bucket='salem-data'
    AND b.key=h.object_key AND b.size=h.size_read
    AND b.object_version_id=h.object_version_id
  WHERE h.status='ok' AND h.size_read=h.size_expected AND coalesce(h.err,'')=''
@@ -69,9 +69,9 @@ ANALYZE b2;
 
 CREATE TEMP TABLE md5_bridge AS
 WITH pairs AS (
- SELECT lower(md5) md5,size,lower(sha1) sha1,'raw_duck.md5_sha1_bridge_20261002' evidence FROM raw_duck.md5_sha1_bridge_20261002
+ SELECT lower(md5) md5,size,lower(sha1) sha1,'si.si_md5_sha1_bridge_20261002' evidence FROM si.si_md5_sha1_bridge_20261002
  UNION ALL
- SELECT lower(md5),size_read,lower(sha1),'raw_duck.hash_pass_20261001' FROM raw_duck.hash_pass_20261001
+ SELECT lower(md5),size_read,lower(sha1),'si.si_hash_pass_20261001' FROM si.si_hash_pass_20261001
  WHERE status='ok' AND size_read=size_expected AND coalesce(err,'')='' AND md5 ~* '^[0-9a-f]{32}$' AND sha1 ~* '^[0-9a-f]{40}$'
 )
 SELECT md5,size,min(sha1) sha1,string_agg(DISTINCT evidence,',') evidence FROM pairs
@@ -80,15 +80,15 @@ ANALYZE md5_bridge;
 
 CREATE TEMP TABLE sha256_bridge AS
 WITH pairs AS (
- SELECT lower(sha256) sha256,size_read size,lower(sha1) sha1,'raw_duck.hash_pass_20261001' evidence FROM raw_duck.hash_pass_20261001
+ SELECT lower(sha256) sha256,size_read size,lower(sha1) sha1,'si.si_hash_pass_20261001' evidence FROM si.si_hash_pass_20261001
  WHERE status='ok' AND size_read=size_expected AND coalesce(err,'')='' AND sha256 ~* '^[0-9a-f]{64}$' AND sha1 ~* '^[0-9a-f]{40}$'
  UNION ALL
- SELECT lower(r2_sha256),size,lower(r2_sha1),'raw_duck.r2_b2_proof_20261002 full-stream hashes' FROM raw_duck.r2_b2_proof_20261002
+ SELECT lower(r2_sha256),size,lower(r2_sha1),'si.si_r2_b2_proof_20261002 full-stream hashes' FROM si.si_r2_b2_proof_20261002
  WHERE r2_sha256 ~* '^[0-9a-f]{64}$' AND r2_sha1 ~* '^[0-9a-f]{40}$'
  UNION ALL
  SELECT payload->'verified'->>'sha256',(payload->'verified'->>'size')::bigint,payload->'verified'->>'sha1',
-        'raw_duck.r2_candidate_preservation_20260920:'||occurrence_id
- FROM raw_duck.r2_candidate_preservation_20260920
+        'si.si_r2_candidate_preservation_20260920:'||occurrence_id
+ FROM si.si_r2_candidate_preservation_20260920
  WHERE preservation_action='preserved_immutable_verified' AND occurrence_id LIKE 'r2-preservation-20261006:%'
 )
 SELECT sha256,size,min(sha1) sha1,string_agg(DISTINCT evidence,',') evidence FROM pairs

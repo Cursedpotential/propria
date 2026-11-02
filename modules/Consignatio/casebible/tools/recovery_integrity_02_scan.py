@@ -5,11 +5,11 @@ Byline: Claude Code (Sonnet 5, general-purpose agent) dispatched by
 Claude Code · Fable 5.1 -- 2026-09-16.
 
 Integrity scan for the PhotoRec recovery-dump scope built by
-recovery_integrity_01_scope.sql (raw_duck.recovery_dump_files_20260916).
+recovery_integrity_01_scope.sql (si.si_recovery_dump_files_20260916).
 
 For every row: fetch bytes from B2 (READ ONLY -- `rclone cat` to a scratch
 file, deleted immediately after check), run a content-appropriate integrity
-check, and write ONE result row into raw_duck.recovery_integrity_20260916.
+check, and write ONE result row into si.si_recovery_integrity_20260916.
 
 This script never writes, moves, or deletes anything on B2. It only writes
 to a scratch directory on this host and to the Postgres catalog.
@@ -171,7 +171,7 @@ def sql_quote(value) -> str:
 def ensure_results_table():
     psql_run(
         """
-        CREATE TABLE IF NOT EXISTS raw_duck.recovery_integrity_20260916 (
+        CREATE TABLE IF NOT EXISTS si.si_recovery_integrity_20260916 (
             key TEXT PRIMARY KEY,
             size BIGINT,
             sha1 TEXT,
@@ -192,7 +192,7 @@ def ensure_results_table():
 
 
 def ensure_detected_type_column():
-    psql_run("ALTER TABLE raw_duck.recovery_integrity_20260916 ADD COLUMN IF NOT EXISTS detected_type TEXT;")
+    psql_run("ALTER TABLE si.si_recovery_integrity_20260916 ADD COLUMN IF NOT EXISTS detected_type TEXT;")
 
 
 def load_done_keys() -> set:
@@ -200,17 +200,17 @@ def load_done_keys() -> set:
         # keys that are done AND trustworthy: everything except fails and text-type rows
         types = ", ".join(sql_quote(t) for t in sorted(TEXT_TYPES))
         out = psql_run(
-            "SELECT key FROM raw_duck.recovery_integrity_20260916 "
+            "SELECT key FROM si.si_recovery_integrity_20260916 "
             f"WHERE status <> 'fail' AND dest_type NOT IN ({types});"
         )
     else:
-        out = psql_run("SELECT key FROM raw_duck.recovery_integrity_20260916;")
+        out = psql_run("SELECT key FROM si.si_recovery_integrity_20260916;")
     return {line for line in out.splitlines() if line}
 
 
 def load_scope() -> list:
     out = psql_run(
-        "SELECT key, size, sha1, dest_type FROM raw_duck.recovery_dump_files_20260916 ORDER BY key;",
+        "SELECT key, size, sha1, dest_type FROM si.si_recovery_dump_files_20260916 ORDER BY key;",
         timeout=300,
     )
     rows = []
@@ -248,7 +248,7 @@ def flush_batch(batch: list):
     # trailing ")" and append ", now())" for the checked_at column.
     rows_sql = ",\n".join(v[:-1] + ", now())" for v in values)
     sql = (
-        "INSERT INTO raw_duck.recovery_integrity_20260916 "
+        "INSERT INTO si.si_recovery_integrity_20260916 "
         "(key, size, sha1, dest_type, status, reason, width, height, has_exif, "
         "pages, duration_s, tool, tool_version, detected_type, checked_at) VALUES\n"
         + rows_sql

@@ -19,10 +19,10 @@ def main():
     if REPO.drive.upper()!='E:':raise ValueError('E drive required')
     OUT.mkdir(exist_ok=False);snapshot=OUT/'snapshot';snapshot.mkdir();pg=Postgres();exports={}
     for table in TABLES:
-        n=write_records(snapshot/(table+'.parquet'),pg.rows('SELECT * FROM raw_duck.'+table));exports[table]=n
+        n=write_records(snapshot/(table+'.parquet'),pg.rows('SELECT * FROM si.si_'+table));exports[table]=n
     names=','.join("'"+s+"'" for s in TABLES)
-    write_records(snapshot/'columns.parquet',pg.rows("SELECT * FROM information_schema.columns WHERE table_schema='raw_duck' AND table_name IN ("+names+") ORDER BY table_name,ordinal_position"))
-    write_records(snapshot/'constraints.parquet',pg.rows("SELECT c.relname AS table_name,con.conname,pg_get_constraintdef(con.oid,true) AS definition FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='raw_duck' AND c.relname IN ("+names+") ORDER BY c.relname,con.conname"))
+    write_records(snapshot/'columns.parquet',pg.rows("SELECT * FROM information_schema.columns WHERE table_schema='si' AND table_name IN ("+names+") ORDER BY table_name,ordinal_position"))
+    write_records(snapshot/'constraints.parquet',pg.rows("SELECT c.relname AS table_name,con.conname,pg_get_constraintdef(con.oid,true) AS definition FROM pg_constraint con JOIN pg_class c ON c.oid=con.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='si' AND c.relname IN ("+names+") ORDER BY c.relname,con.conname"))
     write_records(snapshot/'views.parquet',pg.rows("SELECT schemaname,viewname,definition FROM pg_views WHERE schemaname='catalog_reconcile' ORDER BY viewname"))
     write_records(snapshot/'extensions.parquet',pg.rows("SELECT extname,extversion FROM pg_extension WHERE extname IN ('pg_duckdb','plpgsql')"))
     shutil.copyfile(REPO/'docs/URGENT-TODO.md',snapshot/'URGENT-TODO-snapshot.md')

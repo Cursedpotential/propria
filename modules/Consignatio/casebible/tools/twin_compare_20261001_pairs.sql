@@ -6,9 +6,9 @@ create temp table src as
   select regexp_replace(coalesce(payload -> 'source_record' ->> 'path', ''), '^.*/', '') as name,
          nullif(payload -> 'source_record' ->> 'size', '')::bigint as size,
          nullif(payload -> 'source_record' ->> 'sha1', '') as sha1
-  from raw_duck.reconcile_occurrences_20260920;
+  from si.si_reconcile_occurrences_20260920;
 create temp table zero_content as
-  select distinct size, hash as sha1 from raw_duck.corrupt_recovery where store = 'b2' and length(hash) = 40;
+  select distinct size, hash as sha1 from si.si_corrupt_recovery where store = 'b2' and length(hash) = 40;
 create temp table groups as
   select name, size, array_agg(distinct sha1) as sha1s
   from src
@@ -19,7 +19,7 @@ create temp table groups as
   group by name, size having count(distinct sha1) > 1;
 create temp table members as
   select g.name, g.size, s.sha1,
-         (select v.object_key from catalog_reconcile.object_versions v
+         (select v.object_key from si.si_catalog_reconcile_object_versions v
            where v.visible and v.action = 'upload' and v.sha1 = s.sha1 and v.size = g.size
              and v.object_key not like 'consignatio/intake/_quarantine/%'
            order by v.object_key limit 1) as object_key

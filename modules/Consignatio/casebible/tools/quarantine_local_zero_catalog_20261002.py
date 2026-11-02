@@ -6,19 +6,19 @@ Byline: Claude Code · Sonnet · 2026-10-02
 Owner (Matt) 2026-10-02 20:19 EDT: 'a "moved to quarantine" status in the catalog for the
 D: and F: zero-filled files - yes'.
 
-What it writes (PG db casebible on ovh-files, schema raw_duck), following the 2026-09-13
+What it writes (PG db casebible on ovh-files, schema si), following the 2026-09-13
 pattern in docs/receipts/corruption-hunt/quarantine/pg_catalog_quarantine.COMMIT.sql
-(audit table raw_duck.integrity_hold + integrity_status/integrity_reason columns on the
+(audit table si.si_integrity_hold + integrity_status/integrity_reason columns on the
 working table; rows are kept, never deleted):
 
-  raw_duck.source_occurrences   ADD COLUMN IF NOT EXISTS integrity_status, integrity_reason;
+  si.si_source_occurrences   ADD COLUMN IF NOT EXISTS integrity_status, integrity_reason;
                                 matched rows get integrity_status='moved_to_quarantine',
                                 integrity_reason='all_zero_payload', and metadata gains
                                 {"quarantined_to", "quarantined_at", "ledger"}.
                                 The row identity (source, scope, path, source_id) and the
                                 disposition / md5 / b2_key are NOT changed.
-  raw_duck.integrity_hold       one append-only audit row per matched occurrence
-                                (catalog 'raw_duck.source_occurrences', bucket = source).
+  si.si_integrity_hold       one append-only audit row per matched occurrence
+                                (catalog 'si.si_source_occurrences', bucket = source).
 
 Ledgers read (all under docs/receipts/corruption-hunt/):
   D:  dbackup-quarantine-20261002.tsv            (source, dest, size, verified_zero, result)
@@ -84,38 +84,38 @@ SQL_BODY = """
 select 'ledger rows', source, count(*) from led group by 2 order by 2;
 create temp table m as
   select o.source, o.scope, o.path, o.source_id, o.size, o.md5, o.disposition, l.quarantined_to, l.quarantined_at, l.ledger, l.size as led_size
-  from led l join raw_duck.source_occurrences o on o.source = l.source and o.scope = '' and o.path = l.path;
+  from led l join si.si_source_occurrences o on o.source = l.source and o.scope = '' and o.path = l.path;
 select 'matched occurrences (exact)', source, count(*), count(distinct path) as distinct_paths, count(*) filter (where size <> led_size) as size_mismatch from m group by 2 order by 2;
 select 'matched by disposition', source, disposition, count(*), count(*) filter (where md5 is not null) as md5_set from m group by 2,3 order by 2,3;
 select 'ledger rows UNMATCHED (exact)', l.source, count(*) from led l where not exists (select 1 from m where m.source = l.source and m.path = l.path) group by 2 order by 2;
 select 'unmatched but case-insensitive hit', l.source, count(*) from led l
   where not exists (select 1 from m where m.source = l.source and m.path = l.path)
-    and exists (select 1 from raw_duck.source_occurrences o where o.source = l.source and o.scope = '' and lower(o.path) = lower(l.path)) group by 2 order by 2;
+    and exists (select 1 from si.si_source_occurrences o where o.source = l.source and o.scope = '' and lower(o.path) = lower(l.path)) group by 2 order by 2;
 select 'unmatched, same filename+size elsewhere in same source', l.source, count(*) from led l
   where not exists (select 1 from m where m.source = l.source and m.path = l.path)
-    and exists (select 1 from raw_duck.source_occurrences o where o.source = l.source and o.size = l.size
+    and exists (select 1 from si.si_source_occurrences o where o.source = l.source and o.size = l.size
                 and o.path like '%/' || regexp_replace(l.path, '^.*/', '')) group by 2 order by 2;
 
-alter table raw_duck.source_occurrences add column if not exists integrity_status text, add column if not exists integrity_reason text;
+alter table si.si_source_occurrences add column if not exists integrity_status text, add column if not exists integrity_reason text;
 
-insert into raw_duck.integrity_hold (catalog, bucket, path, size, hash_kind, original_hash, status, reason, detector)
-select 'raw_duck.source_occurrences', m.source, m.path, m.size, 'md5', m.md5, 'moved_to_quarantine', 'all_zero_payload',
+insert into si.si_integrity_hold (catalog, bucket, path, size, hash_kind, original_hash, status, reason, detector)
+select 'si.si_source_occurrences', m.source, m.path, m.size, 'md5', m.md5, 'moved_to_quarantine', 'all_zero_payload',
        'local-quarantine-move ' || m.quarantined_at || ' (catalog record 2026-10-02)'
 from m
-where not exists (select 1 from raw_duck.integrity_hold h where h.catalog = 'raw_duck.source_occurrences'
+where not exists (select 1 from si.si_integrity_hold h where h.catalog = 'si.si_source_occurrences'
                   and h.bucket = m.source and h.path = m.path and h.status = 'moved_to_quarantine');
 
-update raw_duck.source_occurrences o
+update si.si_source_occurrences o
 set integrity_status = 'moved_to_quarantine', integrity_reason = 'all_zero_payload',
     metadata = coalesce(o.metadata, '{}'::jsonb) || jsonb_build_object(
         'quarantined_to', m.quarantined_to, 'quarantined_at', m.quarantined_at, 'ledger', m.ledger)
 from m where o.source = m.source and o.scope = m.scope and o.path = m.path and o.source_id = m.source_id;
 
-select 'AFTER flagged', source, count(*) from raw_duck.source_occurrences where integrity_status = 'moved_to_quarantine' group by 2 order by 2;
-select 'AFTER flagged with metadata.quarantined_to', count(*) from raw_duck.source_occurrences where integrity_status = 'moved_to_quarantine' and metadata ? 'quarantined_to';
-select 'AFTER audit rows', bucket, count(*) from raw_duck.integrity_hold where catalog = 'raw_duck.source_occurrences' and status = 'moved_to_quarantine' group by 2 order by 2;
-select 'AFTER rows total unchanged', count(*) from raw_duck.source_occurrences;
-select 'AFTER flagged outside ledger sources (must be 0)', count(*) from raw_duck.source_occurrences where integrity_status is not null and source not in ('local/D-Backup','local/F-case','local/F-Disk-Drill');
+select 'AFTER flagged', source, count(*) from si.si_source_occurrences where integrity_status = 'moved_to_quarantine' group by 2 order by 2;
+select 'AFTER flagged with metadata.quarantined_to', count(*) from si.si_source_occurrences where integrity_status = 'moved_to_quarantine' and metadata ? 'quarantined_to';
+select 'AFTER audit rows', bucket, count(*) from si.si_integrity_hold where catalog = 'si.si_source_occurrences' and status = 'moved_to_quarantine' group by 2 order by 2;
+select 'AFTER rows total unchanged', count(*) from si.si_source_occurrences;
+select 'AFTER flagged outside ledger sources (must be 0)', count(*) from si.si_source_occurrences where integrity_status is not null and source not in ('local/D-Backup','local/F-case','local/F-Disk-Drill');
 """
 
 

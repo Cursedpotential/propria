@@ -3,7 +3,7 @@
 # Verify a graded R2->B2 tranche from a FRESH B2 listing, never from rclone's exit status. Runs ON the VPS.
 # Usage: tranche_verify.sh <bucket>          e.g. casebible-raw
 # PASS = every path in graded-<bucket>.list exists under source-buckets/<bucket>/ on B2 with the size
-# recorded in raw_duck.r2_files. Writes <bucket>.verify-<stamp>.{present,missing,size-mismatch}.list + summary.
+# recorded in si.si_r2_files. Writes <bucket>.verify-<stamp>.{present,missing,size-mismatch}.list + summary.
 set -euo pipefail
 BUCKET="${1:?usage: tranche_verify.sh <bucket>}"
 RUN=/data/consignatio/migrations/r2-to-b2/graded-copy-20260913
@@ -26,7 +26,7 @@ create temp table tv_b2 (path text, size bigint);
 create temp table tv as
   select l.path, b.size as b2_size, r.size as r2_size
   from tv_list l left join tv_b2 b on b.path = l.path
-  left join raw_duck.r2_files r on r.bucket = '$BUCKET' and r.path = l.path;
+  left join si.si_r2_files r on r.bucket = '$BUCKET' and r.path = l.path;
 \\copy (select path from tv where b2_size is not null and (r2_size is null or r2_size = b2_size)) to '/tmp/tv_present.list' with (format csv, delimiter E'\\t', quote E'\\x01', escape E'\\x01')
 \\copy (select path from tv where b2_size is null) to '/tmp/tv_missing.list' with (format csv, delimiter E'\\t', quote E'\\x01', escape E'\\x01')
 \\copy (select path || E'\\t' || b2_size || E'\\t' || r2_size from tv where b2_size is not null and r2_size is not null and r2_size <> b2_size) to '/tmp/tv_mismatch.list' with (format csv, delimiter E'\\t', quote E'\\x01', escape E'\\x01')

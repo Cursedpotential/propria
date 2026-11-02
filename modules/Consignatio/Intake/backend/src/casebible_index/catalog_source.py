@@ -4,7 +4,7 @@
 > 2026-09-18-codex-route-from-tonight-to-architecture.md; owner go 22:44 EDT)
 
 The object list comes straight from the Case Bible catalog (PostgreSQL ``casebible``,
-schema ``raw_duck`` on ovh-files) instead of a directory walk, and not through any
+schema ``si`` on ovh-files) instead of a directory walk, and not through any
 viewer or explorer: owner decision 2026-09-16
 (``Consignatio/docs/decisions/2026-09-16-catalog-source-of-truth.md``).
 

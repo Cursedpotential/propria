@@ -100,7 +100,7 @@ function CatalogChips({
             key={matchOn}
             type="button"
             className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-left text-xs hover:bg-accent"
-            title={`Case Bible catalog (raw_duck.comm_events_20260918), ${MATCH_LABEL[matchOn]}. Sources: ${[...new Set(rows.flatMap((row) => row.sources))].join(", ")}`}
+            title={`Case Bible catalog (si.si_comm_events_20260918), ${MATCH_LABEL[matchOn]}. Sources: ${[...new Set(rows.flatMap((row) => row.sources))].join(", ")}`}
             onClick={() =>
               onOpen({
                 identifier: identifier.normalized,

@@ -14,13 +14,13 @@ def verify(root):
     if published['generation_id']!=expected['generation_id']:raise ValueError('Publication identity differs')
     def query(sql):return list(pg.rows(sql))
     result={'byline':'Codex | 2026-09-20','generation_id':expected['generation_id'],
-      'current_generation':query('SELECT generation_id FROM catalog_reconcile.current_generation')[0]['generation_id'],
-      'availability':query('SELECT * FROM catalog_reconcile.availability_summary ORDER BY source,availability'),
-      'duplicates':query('SELECT count(*) AS identity_groups,sum(repeated_bytes) AS repeated_bytes FROM catalog_reconcile.visible_duplicate_identities')[0],
-      'native_exports':query("SELECT count(*) AS native_items,count(*) FILTER (WHERE representations->'office'->>'state' IN ('visible_exact_path','visible_exact_elsewhere') AND representations->'pdf'->>'state' IN ('visible_exact_path','visible_exact_elsewhere')) AS both_visible FROM catalog_reconcile.native_exports")[0],
-      'bas':query("SELECT count(*) AS candidates,count(*) FILTER (WHERE status<>'provisional_metadata_only' OR retirement_status<>'not_cleared') AS unexpected FROM catalog_reconcile.bas_candidates")[0],
-      'retirement':query("SELECT count(*) FILTER (WHERE retirement_status<>'not_cleared') AS unexpected FROM catalog_reconcile.r2_occurrences")[0],
-      'historical_links':query("SELECT count(*) AS missing FROM (SELECT DISTINCT jsonb_array_elements_text(version_ids) AS file_id FROM catalog_reconcile.occurrences WHERE availability='historical_exact') x LEFT JOIN catalog_reconcile.object_versions b ON b.file_id=x.file_id WHERE b.file_id IS NULL")[0]}
+      'current_generation':query('SELECT generation_id FROM si.si_catalog_reconcile_current_generation')[0]['generation_id'],
+      'availability':query('SELECT * FROM si.si_catalog_reconcile_availability_summary ORDER BY source,availability'),
+      'duplicates':query('SELECT count(*) AS identity_groups,sum(repeated_bytes) AS repeated_bytes FROM si.si_catalog_reconcile_visible_duplicate_identities')[0],
+      'native_exports':query("SELECT count(*) AS native_items,count(*) FILTER (WHERE representations->'office'->>'state' IN ('visible_exact_path','visible_exact_elsewhere') AND representations->'pdf'->>'state' IN ('visible_exact_path','visible_exact_elsewhere')) AS both_visible FROM si.si_catalog_reconcile_native_exports")[0],
+      'bas':query("SELECT count(*) AS candidates,count(*) FILTER (WHERE status<>'provisional_metadata_only' OR retirement_status<>'not_cleared') AS unexpected FROM si.si_catalog_reconcile_bas_candidates")[0],
+      'retirement':query("SELECT count(*) FILTER (WHERE retirement_status<>'not_cleared') AS unexpected FROM si.si_catalog_reconcile_r2_occurrences")[0],
+      'historical_links':query("SELECT count(*) AS missing FROM (SELECT DISTINCT jsonb_array_elements_text(version_ids) AS file_id FROM si.si_catalog_reconcile_occurrences WHERE availability='historical_exact') x LEFT JOIN si.si_catalog_reconcile_object_versions b ON b.file_id=x.file_id WHERE b.file_id IS NULL")[0]}
     local=json.loads((root/'triage-summary.json').read_text(encoding='utf-8'))
     result['checks']={'current_generation_identity':result['current_generation']==expected['generation_id'],
        'live_occurrence_conservation':sum(r['occurrence_rows'] for r in result['availability'])==expected['occurrence_rows'],

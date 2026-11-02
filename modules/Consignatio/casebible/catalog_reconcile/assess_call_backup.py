@@ -26,7 +26,7 @@ def main():
     if ROOT.resolve().drive.upper()!='E:':raise ValueError('E drive required')
     ROOT.mkdir(parents=True,exist_ok=False)
     pg=Postgres()
-    rows=[r['payload'] for r in pg.rows("SELECT payload FROM raw_duck.reconcile_occurrences_20260920 WHERE generation_id='2c2ae40f-bc6a-43c6-83a7-f3d60319e4d3' AND payload->'source_record'->>'sha1'='"+SHA1+"' LIMIT 20")]
+    rows=[r['payload'] for r in pg.rows("SELECT payload FROM si.si_reconcile_occurrences_20260920 WHERE generation_id='2c2ae40f-bc6a-43c6-83a7-f3d60319e4d3' AND payload->'source_record'->>'sha1'='"+SHA1+"' LIMIT 20")]
     if len(rows)!=3:raise ValueError('Expected exactly three recorded occurrences')
     save_json(ROOT/'catalog-occurrences.json',{'records':rows,'captured_at':now()})
     cfg=configparser.ConfigParser(interpolation=None);cfg.read(CONFIG)
@@ -50,7 +50,7 @@ def main():
         save_json(ROOT/(fid+'-metadata-after.json'),{'metadata':after,'observed_at':now()})
         results.append({'occurrence_id':row['occurrence_id'],'source_id':fid,'source':'gdrive/salemnet','metadata':meta,'binary':binary})
     b2=B2(CONFIG);vid=rows[0]['version_ids'][0]
-    version=list(pg.rows("SELECT payload FROM raw_duck.reconcile_objects_20260920 WHERE generation_id='2c2ae40f-bc6a-43c6-83a7-f3d60319e4d3' AND id='"+vid+"'"))[0]['payload']
+    version=list(pg.rows("SELECT payload FROM si.si_reconcile_objects_20260920 WHERE generation_id='2c2ae40f-bc6a-43c6-83a7-f3d60319e4d3' AND id='"+vid+"'"))[0]['payload']
     binary=download(urllib.request.Request(b2.auth['downloadUrl']+'/b2api/v4/b2_download_file_by_id?'+urllib.parse.urlencode({'fileId':vid}),headers={'Authorization':b2.auth['authorizationToken'],'Accept-Encoding':'identity'}),ROOT/'b2-retained.xml')
     if binary['response_metadata'].get('X-Bz-File-Id',binary['response_metadata'].get('x-bz-file-id'))!=vid:raise ValueError('B2 version differs')
     tree=ElementTree.parse(ROOT/'b2-retained.xml');root=tree.getroot();children=list(root)

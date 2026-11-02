@@ -28,9 +28,9 @@ from legal_workspace.config import get_settings
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 
 DEFAULT_BINDINGS: dict[str, Any] = {
-    "generation": {"relation": "catalog_reconcile.current_generation"},
+    "generation": {"relation": "si.si_catalog_reconcile_current_generation"},
     "objects": {
-        "relation": "catalog_reconcile.object_versions",
+        "relation": "si.si_catalog_reconcile_object_versions",
         "id": "file_id",
         "bucket": "bucket",
         "key": "object_key",
@@ -43,7 +43,7 @@ DEFAULT_BINDINGS: dict[str, Any] = {
         "key_prefix": "consignatio/vault/",
     },
     "occurrences": {
-        "relation": "catalog_reconcile.occurrences",
+        "relation": "si.si_catalog_reconcile_occurrences",
         "version_ids": "version_ids",
         "columns": [
             "occurrence_id",

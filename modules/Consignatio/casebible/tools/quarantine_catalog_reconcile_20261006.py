@@ -88,34 +88,34 @@ def sql_for(rows, stage):
     csv.writer(buf, lineterminator="\n").writerows(rows)
     sql = "BEGIN; SET LOCAL lock_timeout='15s'; SET LOCAL statement_timeout='180s'; SET LOCAL enable_nestloop=off;\n"
     if stage == "apply":
-        sql += "LOCK TABLE raw_duck.source_occurrences IN SHARE ROW EXCLUSIVE MODE;\n"
+        sql += "LOCK TABLE si.si_source_occurrences IN SHARE ROW EXCLUSIVE MODE;\n"
     sql += "CREATE TEMP TABLE led(source text,path text,size bigint,dest text,at text,ledger text,sha256 text,line integer);\nCOPY led FROM STDIN WITH (FORMAT csv);\n" + buf.getvalue() + "\\.\n"
     sql += "ANALYZE led;\n"
     sql += """
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM led l JOIN raw_duck.source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path WHERE o.size<>l.size OR (o.integrity_status IS NOT NULL AND o.integrity_status NOT IN ('moved_to_quarantine','zero_filled')) OR (o.metadata ? 'quarantined_to' AND o.metadata->>'quarantined_to'<>l.dest)) THEN RAISE EXCEPTION 'conflicting catalog occurrence'; END IF;
- IF EXISTS(SELECT 1 FROM led l JOIN raw_duck.source_occurrences o ON o.source=l.source AND o.scope='' AND lower(o.path)=lower(l.path) WHERE o.path<>l.path) THEN RAISE EXCEPTION 'case ambiguous path'; END IF;
- IF EXISTS(SELECT 1 FROM led l LEFT JOIN raw_duck.source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path WHERE l.source='local/D-Backup' AND (o.path IS NULL OR o.integrity_status IS DISTINCT FROM 'moved_to_quarantine' OR o.metadata->>'quarantined_to' IS DISTINCT FROM l.dest)) THEN RAISE EXCEPTION 'D pre-existing move records differ'; END IF;
+ IF EXISTS(SELECT 1 FROM led l JOIN si.si_source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path WHERE o.size<>l.size OR (o.integrity_status IS NOT NULL AND o.integrity_status NOT IN ('moved_to_quarantine','zero_filled')) OR (o.metadata ? 'quarantined_to' AND o.metadata->>'quarantined_to'<>l.dest)) THEN RAISE EXCEPTION 'conflicting catalog occurrence'; END IF;
+ IF EXISTS(SELECT 1 FROM led l JOIN si.si_source_occurrences o ON o.source=l.source AND o.scope='' AND lower(o.path)=lower(l.path) WHERE o.path<>l.path) THEN RAISE EXCEPTION 'case ambiguous path'; END IF;
+ IF EXISTS(SELECT 1 FROM led l LEFT JOIN si.si_source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path WHERE l.source='local/D-Backup' AND (o.path IS NULL OR o.integrity_status IS DISTINCT FROM 'moved_to_quarantine' OR o.metadata->>'quarantined_to' IS DISTINCT FROM l.dest)) THEN RAISE EXCEPTION 'D pre-existing move records differ'; END IF;
 END $$;
-SELECT l.source,count(*) AS receipts,count(o.path) AS catalog_rows,count(o.path) FILTER(WHERE o.integrity_status='moved_to_quarantine' AND o.metadata->>'quarantined_to'=l.dest) AS recorded_moves FROM led l LEFT JOIN raw_duck.source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path GROUP BY l.source ORDER BY l.source;
+SELECT l.source,count(*) AS receipts,count(o.path) AS catalog_rows,count(o.path) FILTER(WHERE o.integrity_status='moved_to_quarantine' AND o.metadata->>'quarantined_to'=l.dest) AS recorded_moves FROM led l LEFT JOIN si.si_source_occurrences o ON o.source=l.source AND o.scope='' AND o.path=l.path GROUP BY l.source ORDER BY l.source;
 """
     if stage == "apply":
         sql += """
-CREATE TEMP TABLE preserved AS SELECT o.* FROM raw_duck.source_occurrences o JOIN led l ON o.source=l.source AND o.scope='' AND o.path=l.path;
-INSERT INTO raw_duck.source_occurrences(source,scope,path,size,source_id,disposition,integrity_status,integrity_reason,metadata)
-SELECT l.source,'',l.path,l.size,'','quarantined','moved_to_quarantine','all_zero_payload',jsonb_build_object('quarantined_to',l.dest,'quarantined_at',l.at,'ledger',l.ledger,'ledger_sha256',l.sha256,'ledger_line',l.line,'observation_basis','verified historical move receipt; current filesystem availability not rescanned') FROM led l WHERE l.source<>'local/D-Backup' AND NOT EXISTS(SELECT 1 FROM raw_duck.source_occurrences o WHERE o.source=l.source AND o.scope='' AND o.path=l.path);
-UPDATE raw_duck.source_occurrences o SET integrity_status='moved_to_quarantine',integrity_reason='all_zero_payload',metadata=coalesce(o.metadata,'{}'::jsonb)||jsonb_build_object('quarantined_to',l.dest,'quarantined_at',l.at,'ledger',l.ledger,'ledger_sha256',l.sha256,'ledger_line',l.line,'observation_basis','verified historical move receipt; current filesystem availability not rescanned') FROM led l WHERE l.source<>'local/D-Backup' AND o.source=l.source AND o.scope='' AND o.path=l.path AND (o.integrity_status IS DISTINCT FROM 'moved_to_quarantine' OR o.metadata->>'ledger_sha256' IS DISTINCT FROM l.sha256);
-INSERT INTO raw_duck.integrity_hold(catalog,bucket,path,size,status,reason,detector)
-SELECT 'raw_duck.source_occurrences',l.source,l.path,l.size,'moved_to_quarantine','all_zero_payload','quarantine-catalog-reconcile-20261006 ledger sha256='||l.sha256||' line='||l.line FROM led l WHERE NOT EXISTS(SELECT 1 FROM raw_duck.integrity_hold h WHERE h.catalog='raw_duck.source_occurrences' AND h.bucket=l.source AND h.path=l.path AND h.status='moved_to_quarantine');
-DO $$ BEGIN IF EXISTS(SELECT 1 FROM preserved p JOIN raw_duck.source_occurrences o USING(source,scope,path,source_id) WHERE (to_jsonb(p)-ARRAY['metadata','integrity_status','integrity_reason']) IS DISTINCT FROM (to_jsonb(o)-ARRAY['metadata','integrity_status','integrity_reason'])) THEN RAISE EXCEPTION 'original occurrence fields changed'; END IF; END $$;
+CREATE TEMP TABLE preserved AS SELECT o.* FROM si.si_source_occurrences o JOIN led l ON o.source=l.source AND o.scope='' AND o.path=l.path;
+INSERT INTO si.si_source_occurrences(source,scope,path,size,source_id,disposition,integrity_status,integrity_reason,metadata)
+SELECT l.source,'',l.path,l.size,'','quarantined','moved_to_quarantine','all_zero_payload',jsonb_build_object('quarantined_to',l.dest,'quarantined_at',l.at,'ledger',l.ledger,'ledger_sha256',l.sha256,'ledger_line',l.line,'observation_basis','verified historical move receipt; current filesystem availability not rescanned') FROM led l WHERE l.source<>'local/D-Backup' AND NOT EXISTS(SELECT 1 FROM si.si_source_occurrences o WHERE o.source=l.source AND o.scope='' AND o.path=l.path);
+UPDATE si.si_source_occurrences o SET integrity_status='moved_to_quarantine',integrity_reason='all_zero_payload',metadata=coalesce(o.metadata,'{}'::jsonb)||jsonb_build_object('quarantined_to',l.dest,'quarantined_at',l.at,'ledger',l.ledger,'ledger_sha256',l.sha256,'ledger_line',l.line,'observation_basis','verified historical move receipt; current filesystem availability not rescanned') FROM led l WHERE l.source<>'local/D-Backup' AND o.source=l.source AND o.scope='' AND o.path=l.path AND (o.integrity_status IS DISTINCT FROM 'moved_to_quarantine' OR o.metadata->>'ledger_sha256' IS DISTINCT FROM l.sha256);
+INSERT INTO si.si_integrity_hold(catalog,bucket,path,size,status,reason,detector)
+SELECT 'si.si_source_occurrences',l.source,l.path,l.size,'moved_to_quarantine','all_zero_payload','quarantine-catalog-reconcile-20261006 ledger sha256='||l.sha256||' line='||l.line FROM led l WHERE NOT EXISTS(SELECT 1 FROM si.si_integrity_hold h WHERE h.catalog='si.si_source_occurrences' AND h.bucket=l.source AND h.path=l.path AND h.status='moved_to_quarantine');
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM preserved p JOIN si.si_source_occurrences o USING(source,scope,path,source_id) WHERE (to_jsonb(p)-ARRAY['metadata','integrity_status','integrity_reason']) IS DISTINCT FROM (to_jsonb(o)-ARRAY['metadata','integrity_status','integrity_reason'])) THEN RAISE EXCEPTION 'original occurrence fields changed'; END IF; END $$;
 """
     if stage in ("apply", "verify"):
         sql += """
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM led l WHERE NOT EXISTS(SELECT 1 FROM raw_duck.source_occurrences o WHERE o.source=l.source AND o.scope='' AND o.path=l.path AND o.size=l.size AND o.integrity_status='moved_to_quarantine' AND o.integrity_reason='all_zero_payload' AND o.metadata->>'quarantined_to'=l.dest)) THEN RAISE EXCEPTION 'missing quarantine occurrence'; END IF;
- IF EXISTS(SELECT 1 FROM led l WHERE NOT EXISTS(SELECT 1 FROM raw_duck.integrity_hold h WHERE h.catalog='raw_duck.source_occurrences' AND h.bucket=l.source AND h.path=l.path AND h.status='moved_to_quarantine' AND h.size=l.size)) THEN RAISE EXCEPTION 'missing quarantine audit'; END IF;
+ IF EXISTS(SELECT 1 FROM led l WHERE NOT EXISTS(SELECT 1 FROM si.si_source_occurrences o WHERE o.source=l.source AND o.scope='' AND o.path=l.path AND o.size=l.size AND o.integrity_status='moved_to_quarantine' AND o.integrity_reason='all_zero_payload' AND o.metadata->>'quarantined_to'=l.dest)) THEN RAISE EXCEPTION 'missing quarantine occurrence'; END IF;
+ IF EXISTS(SELECT 1 FROM led l WHERE NOT EXISTS(SELECT 1 FROM si.si_integrity_hold h WHERE h.catalog='si.si_source_occurrences' AND h.bucket=l.source AND h.path=l.path AND h.status='moved_to_quarantine' AND h.size=l.size)) THEN RAISE EXCEPTION 'missing quarantine audit'; END IF;
 END $$;
-SELECT source,count(*) AS moved FROM raw_duck.source_occurrences WHERE integrity_status='moved_to_quarantine' AND source IN('local/D-Backup','local/F-case','local/F-Disk-Drill') GROUP BY source ORDER BY source;
+SELECT source,count(*) AS moved FROM si.si_source_occurrences WHERE integrity_status='moved_to_quarantine' AND source IN('local/D-Backup','local/F-case','local/F-Disk-Drill') GROUP BY source ORDER BY source;
 """
     return sql + ("COMMIT;\n" if stage == "apply" else "ROLLBACK;\n")
 

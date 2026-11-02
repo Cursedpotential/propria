@@ -2,7 +2,7 @@
 
 Byline: Claude Code · Opus 5 · 2026-09-22.
 
-The catalog tables (`raw_duck.atomic_units`) are read-only to the Workbench, so
+The catalog tables (`si.si_atomic_units`) are read-only to the Workbench, so
 a hand-marked unit is kept in the Workbench's own data volume as one JSON
 document — the same shape the copilot presets file uses. Writes are atomic
 (temporary file + replace) so a crash mid-write cannot truncate the store.

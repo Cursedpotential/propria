@@ -2,7 +2,7 @@
 -- Index of every message-export file in the vault (owner 09:20-09:22: "All those files need to be identified,
 -- extracted, deduped, classified ... entities preserved, aliases preserved. Only certain ones are going to end up
 -- being canonical, but at least index them all so I know where they're all at").
--- Built from the catalog's vault listing (raw_duck.vault_objects_20260916_r4), so no bucket is re-scanned.
+-- Built from the catalog's vault listing (si.si_vault_objects_20260916_r4), so no bucket is re-scanned.
 -- One row per file copy. Classified by path and name only; content integrity (ok / scrambled / zero-filled) is a
 -- second pass (integrity column, filled later). Duplicate copies share dup_group (same sha1; size+name when no sha1).
 -- Canonical choice is the owner's, recorded later in `canonical`.
@@ -15,7 +15,7 @@
 --   number_named        any other file named for a phone number (often "<number> - <Name>.<ext>")
 --   messages_folder     files under a "Messages with …" folder not caught above
 
-create table if not exists raw_duck.msg_export_files_20260924 (
+create table if not exists si.si_msg_export_files_20260924 (
   vault_key      text primary key,
   kind           text not null,
   ext            text,
@@ -33,10 +33,10 @@ create table if not exists raw_duck.msg_export_files_20260924 (
 );
 
 begin;
-truncate raw_duck.msg_export_files_20260924;
+truncate si.si_msg_export_files_20260924;
 with v as (
   select key, size, sha1, regexp_replace(key, '^.*/', '') as fname, lower(substring(key from '\.([A-Za-z0-9]+)$')) as ext
-  from raw_duck.vault_objects_20260916_r4
+  from si.si_vault_objects_20260916_r4
 ),
 c as (
   select v.*,
@@ -53,7 +53,7 @@ c as (
     end as kind
   from v
 )
-insert into raw_duck.msg_export_files_20260924 (vault_key, kind, ext, size_bytes, sha1, file_name, numbers, name_in_file, year_hint, dup_group, copies)
+insert into si.si_msg_export_files_20260924 (vault_key, kind, ext, size_bytes, sha1, file_name, numbers, name_in_file, year_hint, dup_group, copies)
 select key, kind, ext, size, sha1, fname,
   (select array_agg(distinct m[1] || m[2] || m[3])
      from regexp_matches(key, '(?<![0-9])\+?1?[ (]*([2-9][0-9]{2})[ ).-]*([0-9]{3})[ .-]*([0-9]{4})(?![0-9])', 'g') as m),
@@ -64,5 +64,5 @@ select key, kind, ext, size, sha1, fname,
 from c where kind is not null;
 
 select kind, count(*) as files, count(distinct dup_group) as distinct_contents, pg_size_pretty(sum(size_bytes)) as size
-from raw_duck.msg_export_files_20260924 group by 1 order by 2 desc;
+from si.si_msg_export_files_20260924 group by 1 order by 2 desc;
 commit;

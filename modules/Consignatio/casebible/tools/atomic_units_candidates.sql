@@ -1,5 +1,5 @@
 -- Byline: Claude Code · Fable 5.1 · 2026-09-14
--- Atomic-unit CANDIDATE inventory over what is on B2 (raw_duck.b2_objects). Analysis only: writes two derived
+-- Atomic-unit CANDIDATE inventory over what is on B2 (si.si_b2_objects). Analysis only: writes two derived
 -- catalog tables, moves nothing, decides nothing. Rebuilt on every run.
 --
 -- Granularity (owner 2026-09-14 07:35): an export root (a Takeout tree, a Facebook/Meta download, a Snapchat
@@ -9,14 +9,14 @@
 -- Member manifest = sha256 over sorted "relpath<TAB>size<TAB>sha1" lines → byte-identical units share it;
 -- content_manifest = same over sorted "size<TAB>sha1" (structure ignored) → content-equal units with different layout.
 begin;
-drop table if exists raw_duck.atomic_unit_members;
-drop table if exists raw_duck.atomic_units;
+drop table if exists si.si_atomic_unit_members;
+drop table if exists si.si_atomic_units;
 
 create temp table k as
 select key,
        substr(key, length('consignatio/intake/raw-dedupe/v1/source-buckets/') + 1) as rel,
        size, sha1
-from raw_duck.b2_objects;
+from si.si_b2_objects;
 
 -- export root per key, first matching signature wins (deepest-specific first)
 create temp table roots as
@@ -57,7 +57,7 @@ select *,
 from roots where unit_type is not null;
 
 -- the placed unit = export_root + service; files directly in the service root count as members of that service
-create table raw_duck.atomic_units as
+create table si.si_atomic_units as
 select row_number() over (order by unit_type, export_root, service) as unit_id,
        unit_type, source, export_root, service,
        case when service in ('(bundle)','(whole)','(root files)') then export_root else export_root || '/' || service end as unit_root,
@@ -66,29 +66,29 @@ select row_number() over (order by unit_type, export_root, service) as unit_id,
        encode(sha256(convert_to(string_agg(size || E'\t' || coalesce(sha1, ''), E'\n' order by size, sha1), 'UTF8')), 'hex') as content_manifest,
        count(*) filter (where sha1 is null) as members_without_sha1
 from svc group by unit_type, source, export_root, service;
-create index on raw_duck.atomic_units (member_manifest);
-create index on raw_duck.atomic_units (content_manifest);
+create index on si.si_atomic_units (member_manifest);
+create index on si.si_atomic_units (content_manifest);
 
-create table raw_duck.atomic_unit_members as
-select u.unit_id, s.key from svc s join raw_duck.atomic_units u
+create table si.si_atomic_unit_members as
+select u.unit_id, s.key from svc s join si.si_atomic_units u
   on u.unit_type = s.unit_type and u.source = s.source and u.export_root = s.export_root and u.service = s.service;
-create index on raw_duck.atomic_unit_members (unit_id);
+create index on si.si_atomic_unit_members (unit_id);
 
 -- parent export unit and nesting (a repo inside a Takeout, a Takeout inside a Facebook folder …) by root prefix
-alter table raw_duck.atomic_units add column parent_unit_id bigint;
-update raw_duck.atomic_units u set parent_unit_id = p.unit_id
-from (select unit_id, unit_root, source from raw_duck.atomic_units) p
+alter table si.si_atomic_units add column parent_unit_id bigint;
+update si.si_atomic_units u set parent_unit_id = p.unit_id
+from (select unit_id, unit_root, source from si.si_atomic_units) p
 where p.source = u.source and p.unit_id <> u.unit_id and u.unit_root like p.unit_root || '/%'
-  and p.unit_root = (select max(q.unit_root) from raw_duck.atomic_units q where q.source = u.source and q.unit_id <> u.unit_id and u.unit_root like q.unit_root || '/%');
+  and p.unit_root = (select max(q.unit_root) from si.si_atomic_units q where q.source = u.source and q.unit_id <> u.unit_id and u.unit_root like q.unit_root || '/%');
 
 commit;
 
 -- report
 select unit_type, count(*) as units, count(distinct member_manifest) as distinct_by_manifest, count(distinct content_manifest) as distinct_by_content,
        sum(member_count) as files, round(sum(total_bytes)/1e9, 1) as gb
-from raw_duck.atomic_units group by 1 order by files desc;
+from si.si_atomic_units group by 1 order by files desc;
 select unit_type, service, count(*) as units, sum(member_count) as files, round(sum(total_bytes)/1e9,1) as gb
-from raw_duck.atomic_units where unit_type in ('takeout','facebook','snapchat') group by 1,2 order by 1, files desc limit 40;
-select 'files_in_units=' || (select count(*) from raw_duck.atomic_unit_members) || ' of ' || (select count(*) from raw_duck.b2_objects)
-    || ' | units_with_byte_identical_twin=' || (select count(*) from raw_duck.atomic_units a where exists (select 1 from raw_duck.atomic_units b where b.member_manifest = a.member_manifest and b.unit_id <> a.unit_id))
-    || ' | nested_units=' || (select count(*) from raw_duck.atomic_units where parent_unit_id is not null);
+from si.si_atomic_units where unit_type in ('takeout','facebook','snapchat') group by 1,2 order by 1, files desc limit 40;
+select 'files_in_units=' || (select count(*) from si.si_atomic_unit_members) || ' of ' || (select count(*) from si.si_b2_objects)
+    || ' | units_with_byte_identical_twin=' || (select count(*) from si.si_atomic_units a where exists (select 1 from si.si_atomic_units b where b.member_manifest = a.member_manifest and b.unit_id <> a.unit_id))
+    || ' | nested_units=' || (select count(*) from si.si_atomic_units where parent_unit_id is not null);

@@ -27,8 +27,8 @@ def safe_name(key):
 def plan(root):
     root=Path(root).resolve();root.mkdir(parents=True,exist_ok=False)
     pg=Postgres()
-    links=[r['record'] for r in pg.rows(f'SELECT payload AS record FROM raw_duck.reconcile_occurrences_20260920 WHERE {FILTER}')]
-    versions={r['record']['file_id']:r['record'] for r in pg.rows(f"SELECT b.payload AS record FROM raw_duck.reconcile_objects_20260920 b JOIN (SELECT DISTINCT jsonb_array_elements_text(payload->'version_ids') AS id FROM raw_duck.reconcile_occurrences_20260920 WHERE {FILTER}) x ON b.id=x.id WHERE b.generation_id='{GENERATION}'")}
+    links=[r['record'] for r in pg.rows(f'SELECT payload AS record FROM si.si_reconcile_occurrences_20260920 WHERE {FILTER}')]
+    versions={r['record']['file_id']:r['record'] for r in pg.rows(f"SELECT b.payload AS record FROM si.si_reconcile_objects_20260920 b JOIN (SELECT DISTINCT jsonb_array_elements_text(payload->'version_ids') AS id FROM si.si_reconcile_occurrences_20260920 WHERE {FILTER}) x ON b.id=x.id WHERE b.generation_id='{GENERATION}'")}
     groups={}
     for row in links:
         source=row['source_record'];identity=(source['sha1'],int(source['size']))

@@ -22,7 +22,7 @@ def report(root,output):
       'The first additive reconciliation layer is live in PostgreSQL and queryable from local Parquet. '
       'This verifies metadata linkage and conservation, not universal source quality or deletion safety.','',
       '## Live result','',
-      '- PostgreSQL: `ovh-files-ts`, database `casebible`, new dated `raw_duck.reconcile_*_20260920` facts and `catalog_reconcile` views.',
+      '- PostgreSQL: `ovh-files-ts`, database `casebible`, new dated `si.si_reconcile_*_20260920` facts and `catalog_reconcile` views.',
       '- Local SQL: `generation-02/catalog.duckdb`, reading immutable metadata Parquet.',
       f"- New PostgreSQL metadata relations occupy {storage['new_relation_bytes']:,} bytes including indexes. The host had approximately 20 GiB available after publication; future full generations need a storage budget.",
       '- Existing catalog tables and all source content were retained. No source downloads, uploads, deletions, moves, lifecycle changes or content indexing occurred.',

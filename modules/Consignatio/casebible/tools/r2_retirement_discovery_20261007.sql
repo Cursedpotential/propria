@@ -6,7 +6,7 @@
 -- Pick this read-only discovery over migration SQL when determining remaining preservation work.
 COPY (
 WITH b2 AS MATERIALIZED (
- SELECT key,size,lower(sha1) sha1,object_version_id FROM raw_duck.bucket_objects_current
+ SELECT key,size,lower(sha1) sha1,object_version_id FROM si.si_bucket_objects_current
  WHERE provider='b2' AND bucket='salem-data'
 ), hashes AS MATERIALIZED (
  SELECT DISTINCT ON (sha1,size) sha1,size,key,object_version_id FROM b2
@@ -16,7 +16,7 @@ WITH b2 AS MATERIALIZED (
  min(coalesce(payload->>'source_sha1',payload#>>'{source_hashes,sha1}')) sha1,
  min(payload->>'dest_key') dest_key,
  count(DISTINCT coalesce(payload->>'source_sha1',payload#>>'{source_hashes,sha1}')) hash_count
- FROM raw_duck.r2_candidate_preservation_20260920
+ FROM si.si_r2_candidate_preservation_20260920
  WHERE source_bucket IN ('casebible-hash-ledger','casebible-lakehouse','casebible-quarantine','casebible-raw','casebible-sorted','nexus','photos','milvus-memsearch','r2-explorer-bucket')
  GROUP BY source_bucket,source_path
 ), sources AS MATERIALIZED (
@@ -26,9 +26,9 @@ WITH b2 AS MATERIALIZED (
  CASE WHEN p.size=r.size AND p.md5 IS NOT DISTINCT FROM r.md5 THEN lower(coalesce(p.r2_sha1,p.bridged_sha1)) END proof_sha1,
  lower(l.sha1) ledger_sha1,l.hash_count,l.dest_key ledger_dest_key,
  lower(br.sha1) bridge_sha1
- FROM raw_duck.bucket_objects_current r
- LEFT JOIN raw_duck.r2_b2_proof_20261002 p ON p.bucket=r.bucket AND p.key=r.key
- LEFT JOIN raw_duck.md5_sha1_bridge_20261002 br ON br.md5=r.md5 AND br.size=r.size
+ FROM si.si_bucket_objects_current r
+ LEFT JOIN si.si_r2_b2_proof_20261002 p ON p.bucket=r.bucket AND p.key=r.key
+ LEFT JOIN si.si_md5_sha1_bridge_20261002 br ON br.md5=r.md5 AND br.size=r.size
  LEFT JOIN ledger l ON l.source_bucket=r.bucket AND l.source_path=r.key
  WHERE r.provider='r2'
 ), linked AS (

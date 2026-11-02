@@ -59,7 +59,7 @@ x-superindex-env: &superindex-env
   PROFFER_PLACEMENT_URL: http://100.91.190.107:8091
   PROFFER_PLACEMENT_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
 
-  # Source: the catalog, never a re-walk (owner 2026-09-16). The query reads raw_duck.superindex_source_current,
+  # Source: the catalog, never a re-walk (owner 2026-09-16). The query reads si.si_superindex_source_current,
   # a view over bucket_objects_current (casebible/tools/superindex_source_current_20261003.sql).
   INTAKE_SOURCE_MODE: ${INTAKE_SOURCE_MODE:-catalog}
   INTAKE_CATALOG_DSN: ${INTAKE_CATALOG_DSN}

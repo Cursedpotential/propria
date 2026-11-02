@@ -3,8 +3,8 @@ one job.
 
 > Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
-Catalog first (owner 2026-09-16): listings land in ``raw_duck.bucket_objects`` and the index reads
-``raw_duck.bucket_objects_current``; no bucket is ever listed here. Two cheap reads:
+Catalog first (owner 2026-09-16): listings land in ``si.si_bucket_objects`` and the index reads
+``si.si_bucket_objects_current``; no bucket is ever listed here. Two cheap reads:
 
 1. the WATERMARK, one row per (provider, bucket): the listing time, object count and bytes of the
 newest snapshot. If it
@@ -47,13 +47,13 @@ from .routing import (
 
 WATERMARK_SQL = """
 SELECT provider, bucket, max(listed_at) AS listed_at, count(*) AS objects, sum(size) AS bytes
-FROM catalog.raw_duck.bucket_objects_current
+FROM catalog.si.si_bucket_objects_current
 GROUP BY provider, bucket
 ORDER BY provider, bucket
 """
 LISTING_SQL = (
     "SELECT provider, bucket, key, size, sha1, listed_at "
-    "FROM catalog.raw_duck.bucket_objects_current"
+    "FROM catalog.si.si_bucket_objects_current"
 )
 BATCH_ROWS = 50_000
 

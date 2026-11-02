@@ -187,31 +187,31 @@ FOLLOWUP_CLASSIFICATIONS = (
         "media", "enrichment", "657ebc0be7b8357836d76328eeacb223",
         "other", "historical", "15,252 model-derived media metadata rows retained in the 2026-08-27 Case Bible snapshot; latest row ts 2026-06-25 UTC.",
         "PG16-origin/AgentOS Case Bible migration; later copied to Probata platform",
-        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-25 15:24:58 UTC. Probata's 2026-09-06 live-change register includes media.enrichment in platform, and D-152 records count preservation through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. Historical snapshot status does not establish validity or freshness; ts may not be maintained by all writers.",
+        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-25 15:24:58 UTC. Probata's 2026-09-06 live-change register includes si.si_media_enrichment in platform, and D-152 records count preservation through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. Historical snapshot status does not establish validity or freshness; ts may not be maintained by all writers.",
     ),
     Classification(
         "media", "faces", "9782722ba314eaa3aa121f8885cf15dc",
         "other", "historical", "6,911 derived face rows retained in the 2026-08-27 Case Bible snapshot; latest row ts 2026-06-19 UTC.",
         "PG16-origin/AgentOS Case Bible migration; later copied to Probata platform",
-        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 15:26:16 UTC. Probata's 2026-09-06 live-change register includes media.faces in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. Whole-monorepo source search found no current direct reader of this relation. Current refresh and derived-row accuracy are unverified; ts may not be maintained by all writers.",
+        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 15:26:16 UTC. Probata's 2026-09-06 live-change register includes si.si_media_faces in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. Whole-monorepo source search found no current direct reader of this relation. Current refresh and derived-row accuracy are unverified; ts may not be maintained by all writers.",
     ),
     Classification(
         "media", "faces_scanned", "3d2b86fffe4b2360ff5c76b8ad864803",
         "other", "historical", "7,121 face-scan tracking rows retained in the 2026-08-27 Case Bible snapshot; latest row ts 2026-06-19 UTC.",
         "PG16-origin/AgentOS Case Bible migration; later copied to Probata platform",
-        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 15:26:17 UTC. Probata's 2026-09-06 live-change register includes media.faces_scanned in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found; scan completeness is unverified and ts may not be maintained by all writers.",
+        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 15:26:17 UTC. Probata's 2026-09-06 live-change register includes si.si_media_faces_scanned in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found; scan completeness is unverified and ts may not be maintained by all writers.",
     ),
     Classification(
         "media", "photos", "93882993aae89d0c17a009ae7f5a45f4",
         "other", "historical", "7,121 photo metadata rows retained in the 2026-08-27 Case Bible snapshot; latest row ts 2026-06-19 UTC.",
         "PG16-origin/AgentOS Case Bible migration; later copied to Probata platform",
-        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 10:55:32 UTC. Probata's 2026-09-06 live-change register includes media.photos in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. This does not establish whole-library coverage or source-object availability; ts may not be maintained by all writers.",
+        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-19 10:55:32 UTC. Probata's 2026-09-06 live-change register includes si.si_media_photos in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. This does not establish whole-library coverage or source-object availability; ts may not be maintained by all writers.",
     ),
     Classification(
         "media", "screenshots", "d597e5acbaceceeeb4982c3736efe7fc",
         "other", "historical", "3,113 screenshot metadata rows retained in the 2026-08-27 Case Bible snapshot; latest row ts 2026-06-20 UTC.",
         "PG16-origin/AgentOS Case Bible migration; later copied to Probata platform",
-        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-20 07:12:11 UTC. Probata's 2026-09-06 live-change register includes media.screenshots in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. This does not establish whole-library coverage or source-object availability; ts may not be maintained by all writers.",
+        "ops.migration_log records the 2026-08-27 source copy; max(ts) is 2026-06-20 07:12:11 UTC. Probata's 2026-09-06 live-change register includes si.si_media_screenshots in platform, and D-152 records the media keep-set through the 2026-09-07 rebuild. The Case Bible exporter queries this table, but no deployed/current refresh writer was found. This does not establish whole-library coverage or source-object availability; ts may not be maintained by all writers.",
     ),
 )
 
@@ -235,21 +235,21 @@ FINAL_CLASSIFICATIONS = (
         "r2", "nexus", "4f86ac747b867037ea0f7df6cb5d391e",
         "storage", "current",
         "Whole-bucket inventory metadata: complete R2 listing recorded 2026-10-06 local time with 14 listed objects; no object content or ownership claim.",
-        "raw_duck.bucket_inventory_current_receipts generation d399ba745da56c7b45a3f0637b8f64d2b2a2e4c317979ab8b0f7f752535a8b97",
+        "si.si_bucket_inventory_current_receipts generation d399ba745da56c7b45a3f0637b8f64d2b2a2e4c317979ab8b0f7f752535a8b97",
         "The live whole_bucket receipt is complete, generation d399ba745da56c7b45a3f0637b8f64d2b2a2e4c317979ab8b0f7f752535a8b97, listed 2026-10-07 00:23:36 UTC (2026-10-06 20:23 EDT), with 14 objects. This classifies current inventory metadata only, not bytes, contents, access, or ownership.",
     ),
     Classification(
         "r2", "photos", "868ba49803ed07152ce2c8d4915552a8",
         "storage", "current",
         "Whole-bucket inventory metadata: complete R2 listing recorded 2026-10-06 local time with 49 listed objects; no object content or ownership claim.",
-        "raw_duck.bucket_inventory_current_receipts generation f136ac8a84b6b22dd174c19b2f254c4923445904cf91df35f978757070ca76b0",
+        "si.si_bucket_inventory_current_receipts generation f136ac8a84b6b22dd174c19b2f254c4923445904cf91df35f978757070ca76b0",
         "The live whole_bucket receipt is complete, generation f136ac8a84b6b22dd174c19b2f254c4923445904cf91df35f978757070ca76b0, listed 2026-10-07 00:23:36 UTC (2026-10-06 20:23 EDT), with 49 objects. This classifies current inventory metadata only, not bytes, contents, access, or ownership.",
     ),
     Classification(
         "r2", "r2-explorer-bucket", "abab22f136cb5c806148d4ed802fe927",
         "storage", "current",
         "Whole-bucket inventory metadata: complete empty R2 listing recorded 2026-10-06 local time; zero listed objects in this generation, no content or ownership claim.",
-        "raw_duck.bucket_inventory_current_receipts generation 0e31363be115e96987623cb195554947b557bddd81f9f25d054f069bd89fb622",
+        "si.si_bucket_inventory_current_receipts generation 0e31363be115e96987623cb195554947b557bddd81f9f25d054f069bd89fb622",
         "The live whole_bucket receipt is empty, generation 0e31363be115e96987623cb195554947b557bddd81f9f25d054f069bd89fb622, listed 2026-10-07 00:23:37 UTC (2026-10-06 20:23 EDT), with zero objects. This classifies the current empty inventory observation only, not bucket ownership or contents outside the completed listing scope.",
     ),
 )
@@ -273,7 +273,7 @@ def render_manifest() -> dict[str, object]:
         "unclassified_count": len(UNCLASSIFIABLE),
         "unclassified": UNCLASSIFIABLE,
         "source_checkout": "origin/main at f1fc2f5986f0835d (worktree codex/registry-classify-20261006); correction supersedes 0ab9aa96",
-        "live_database": "casebible.raw_duck.catalog_registry on casebible-pg at ovh-files, read-only inspection 2026-10-06",
+        "live_database": "casebible.si.si_catalog_registry on casebible-pg at ovh-files, read-only inspection 2026-10-06",
         "followup_classifications": [asdict(item) for item in FOLLOWUP_CLASSIFICATIONS],
         "remaining_unknown_after_first_batch": 14,
         "remaining_unknown_after_all_batches": 0,
@@ -329,7 +329,7 @@ def render_sql(
     title = "Case Bible catalog-registry classification repair." if batch_id == BATCH_ID else f"Case Bible catalog-registry classification repair ({batch_label})."
     return f"""-- {title}
 -- Byline: Codex · GPT-6 · 2026-10-06; owner-authorized bounded repair.
--- Read-only evidence source: live casebible.raw_duck.catalog_registry on ovh-files, 2026-10-06.
+-- Read-only evidence source: live casebible.si.si_catalog_registry on ovh-files, 2026-10-06.
 -- This proposed SQL is for the parent-owned Temporal Activity; it has not been applied.
 {scope_comments}
 
@@ -351,7 +351,7 @@ CREATE TEMP TABLE registry_classification_20261006 (
 INSERT INTO registry_classification_20261006 VALUES
 {manifest_values};
 
-CREATE TABLE IF NOT EXISTS raw_duck.catalog_registry_classification_audit_20261006 (
+CREATE TABLE IF NOT EXISTS si.si_catalog_registry_classification_audit_20261006 (
     batch_id text NOT NULL,
     object_schema text NOT NULL,
     object_name text NOT NULL,
@@ -362,20 +362,20 @@ CREATE TABLE IF NOT EXISTS raw_duck.catalog_registry_classification_audit_202610
     PRIMARY KEY (batch_id, object_schema, object_name)
 );
 
-INSERT INTO raw_duck.catalog_registry (
+INSERT INTO si.si_catalog_registry (
     object_schema, object_name, object_type, kind, covers, as_of, status,
     superseded_by, made_by, evidence, est_rows, size, moved_from
 )
 SELECT
-    'raw_duck', 'catalog_registry_classification_audit_20261006', 'table', 'audit',
+    'si', 'catalog_registry_classification_audit_20261006', 'table', 'audit',
     'Before/after JSON snapshots and source evidence for the 2026-10-06 registry-classification repair.',
     '{AS_OF}', 'current', '',
     'modules/Consignatio/casebible/tools/{source_file}',
     'Created by the guarded registry-classification repair; no rows are written outside its reviewed batch.',
     0, NULL, ''
 WHERE NOT EXISTS (
-    SELECT 1 FROM raw_duck.catalog_registry
-    WHERE object_schema='raw_duck' AND object_name='catalog_registry_classification_audit_20261006'
+    SELECT 1 FROM si.si_catalog_registry
+    WHERE object_schema='si' AND object_name='catalog_registry_classification_audit_20261006'
 );
 
 DO $$
@@ -384,14 +384,14 @@ DECLARE
 BEGIN
     SELECT count(*) INTO bad_rows
     FROM registry_classification_20261006 d
-    LEFT JOIN raw_duck.catalog_registry g
+    LEFT JOIN si.si_catalog_registry g
       ON g.object_schema=d.object_schema AND g.object_name=d.object_name
     WHERE g.object_name IS NULL
        OR NOT (
             (g.status='unknown' AND md5(to_jsonb(g)::text)=d.expected_md5)
             OR EXISTS (
                 SELECT 1
-                FROM raw_duck.catalog_registry_classification_audit_20261006 a
+                FROM si.si_catalog_registry_classification_audit_20261006 a
                 WHERE a.batch_id='{batch_id}'
                   AND a.object_schema=d.object_schema
                   AND a.object_name=d.object_name
@@ -406,14 +406,14 @@ $$;
 
 WITH locked_rows AS MATERIALIZED (
     SELECT g.ctid AS row_tid, to_jsonb(g) AS prior_payload, d.*
-    FROM raw_duck.catalog_registry g
+    FROM si.si_catalog_registry g
     JOIN registry_classification_20261006 d
       ON d.object_schema=g.object_schema AND d.object_name=g.object_name
     WHERE g.status='unknown'
       AND md5(to_jsonb(g)::text)=d.expected_md5
     FOR UPDATE OF g
 ), saved AS (
-    INSERT INTO raw_duck.catalog_registry_classification_audit_20261006 (
+    INSERT INTO si.si_catalog_registry_classification_audit_20261006 (
         batch_id, object_schema, object_name, prior_payload, proposed_payload, source_evidence
     )
     SELECT
@@ -427,7 +427,7 @@ WITH locked_rows AS MATERIALIZED (
     ON CONFLICT (batch_id, object_schema, object_name) DO NOTHING
     RETURNING object_schema, object_name, prior_payload
 )
-UPDATE raw_duck.catalog_registry g
+UPDATE si.si_catalog_registry g
 SET kind=d.kind,
     status=d.target_status,
     covers=d.covers,
@@ -446,11 +446,11 @@ DECLARE
 BEGIN
     SELECT count(*) INTO missing_audit
     FROM registry_classification_20261006 d
-    LEFT JOIN raw_duck.catalog_registry_classification_audit_20261006 a
+    LEFT JOIN si.si_catalog_registry_classification_audit_20261006 a
       ON a.batch_id='{batch_id}'
      AND a.object_schema=d.object_schema
      AND a.object_name=d.object_name
-    LEFT JOIN raw_duck.catalog_registry g
+    LEFT JOIN si.si_catalog_registry g
       ON g.object_schema=d.object_schema
      AND g.object_name=d.object_name
     WHERE a.object_name IS NULL
@@ -463,7 +463,7 @@ END
 $$;
 
 SELECT status, count(*) AS registry_rows
-FROM raw_duck.catalog_registry
+FROM si.si_catalog_registry
 GROUP BY status
 ORDER BY status;
 

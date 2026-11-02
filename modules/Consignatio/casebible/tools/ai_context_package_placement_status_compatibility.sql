@@ -33,7 +33,7 @@ SET LOCAL statement_timeout='60s';
 SET LOCAL search_path=pg_catalog;
 SELECT set_config('propria.native_placement_mode', :'migration_mode', true),
        set_config('propria.native_placement_operation', :'operation', true);
-LOCK TABLE raw_duck.casevault_placement IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE si.si_casevault_placement IN ACCESS EXCLUSIVE MODE;
 
 -- Change one guarded constraint atomically; preserve its original comment for exact rollback.
 -- Inputs: captured baseline and selected mode/operation. Outputs: notices. Effects: scoped DDL/DML only.
@@ -53,9 +53,9 @@ BEGIN
   END IF;
   SELECT oid,pg_get_constraintdef(oid),convalidated,obj_description(oid,'pg_constraint')
     INTO STRICT status_oid,current_status,current_valid,original_comment FROM pg_constraint
-    WHERE conrelid='raw_duck.casevault_placement'::regclass AND conname='casevault_placement_status_check' AND contype='c';
+    WHERE conrelid='si.si_casevault_placement'::regclass AND conname='casevault_placement_status_check' AND contype='c';
   SELECT oid,pg_get_constraintdef(oid),convalidated INTO STRICT hash_oid,current_hash,hash_valid FROM pg_constraint
-    WHERE conrelid='raw_duck.casevault_placement'::regclass AND conname='casevault_placement_ok_needs_hash' AND contype='c';
+    WHERE conrelid='si.si_casevault_placement'::regclass AND conname='casevault_placement_ok_needs_hash' AND contype='c';
   IF current_hash IS DISTINCT FROM baseline_hash OR hash_valid IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'original SHA1 constraint or NOT VALID flag drifted; no changes permitted';
   END IF;
@@ -67,16 +67,16 @@ BEGIN
     END IF;
     -- All legacy statuses pass their original predicate. NULL method/proof/size can never
     -- satisfy the new branch: explicit non-null checks prevent PostgreSQL CHECK NULL escape.
-    ALTER TABLE raw_duck.casevault_placement DROP CONSTRAINT casevault_placement_status_check;
-    ALTER TABLE raw_duck.casevault_placement ADD CONSTRAINT casevault_placement_status_check CHECK (
+    ALTER TABLE si.si_casevault_placement DROP CONSTRAINT casevault_placement_status_check;
+    ALTER TABLE si.si_casevault_placement ADD CONSTRAINT casevault_placement_status_check CHECK (
       status IN ('ok','mismatch','missing','unverified') OR
       (status='verified' AND method IS NOT NULL AND method='go_context_package'
        AND proof_level IS NOT NULL AND proof_level='sha256_exact_version_readback'
        AND src_size IS NOT NULL AND dst_size IS NOT NULL AND src_size=dst_size));
     SELECT pg_get_constraintdef(oid) INTO STRICT expanded_definition FROM pg_constraint
-      WHERE conrelid='raw_duck.casevault_placement'::regclass AND conname='casevault_placement_status_check';
+      WHERE conrelid='si.si_casevault_placement'::regclass AND conname='casevault_placement_status_check';
     -- Metadata is attached only to this replaced CHECK, avoiding a parallel migration table.
-    EXECUTE format('COMMENT ON CONSTRAINT casevault_placement_status_check ON raw_duck.casevault_placement IS %L',
+    EXECUTE format('COMMENT ON CONSTRAINT casevault_placement_status_check ON si.si_casevault_placement IS %L',
       jsonb_build_object('migration',tag,'original_definition',baseline_status,'original_validated',true,
         'original_comment',original_comment,'expanded_definition',expanded_definition)::text);
     RAISE NOTICE 'Native verified profile admitted; original SHA1 CHECK retained unchanged';
@@ -94,29 +94,29 @@ BEGIN
     ELSE
       IF op<>'' AND op !~ '^context-[0-9a-f]{64}$' THEN RAISE EXCEPTION 'exact existing native operation required'; END IF;
       IF op<>'' THEN
-        IF EXISTS (SELECT 1 FROM raw_duck.casevault_placement WHERE plan_id='ai-context/'||op AND status='verified'
+        IF EXISTS (SELECT 1 FROM si.si_casevault_placement WHERE plan_id='ai-context/'||op AND status='verified'
           AND (method IS DISTINCT FROM 'go_context_package' OR proof_level IS DISTINCT FROM 'sha256_exact_version_readback')) THEN
           RAISE EXCEPTION 'operation contains placements outside this native derived profile';
         END IF;
         SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY dst_key),'[]'::jsonb) INTO before_rows
-          FROM raw_duck.casevault_placement p WHERE plan_id='ai-context/'||op AND status='verified';
+          FROM si.si_casevault_placement p WHERE plan_id='ai-context/'||op AND status='verified';
         IF jsonb_array_length(before_rows)>65 THEN RAISE EXCEPTION 'operation exceeds native package member ceiling'; END IF;
-        UPDATE raw_duck.casevault_placement SET status='unverified'
+        UPDATE si.si_casevault_placement SET status='unverified'
           WHERE plan_id='ai-context/'||op AND status='verified'
             AND method='go_context_package' AND proof_level='sha256_exact_version_readback';
         GET DIAGNOSTICS changed=ROW_COUNT;
         SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY dst_key),'[]'::jsonb) INTO after_rows
-          FROM raw_duck.casevault_placement p WHERE plan_id='ai-context/'||op
+          FROM si.si_casevault_placement p WHERE plan_id='ai-context/'||op
             AND dst_key IN (SELECT value->>'dst_key' FROM jsonb_array_elements(before_rows));
         RAISE NOTICE 'retired_operation=%, rows=%, before_sha256=%, after_sha256=%',op,changed,
           encode(sha256(convert_to(before_rows::text,'UTF8')),'hex'),encode(sha256(convert_to(after_rows::text,'UTF8')),'hex');
       END IF;
-      IF EXISTS (SELECT 1 FROM raw_duck.casevault_placement WHERE status NOT IN ('ok','mismatch','missing','unverified')) THEN
+      IF EXISTS (SELECT 1 FROM si.si_casevault_placement WHERE status NOT IN ('ok','mismatch','missing','unverified')) THEN
         RAISE EXCEPTION 'incompatible added rows remain; entire rollback aborted, including scoped retirement';
       END IF;
-      ALTER TABLE raw_duck.casevault_placement DROP CONSTRAINT casevault_placement_status_check;
-      EXECUTE 'ALTER TABLE raw_duck.casevault_placement ADD CONSTRAINT casevault_placement_status_check '||baseline_status;
-      EXECUTE format('COMMENT ON CONSTRAINT casevault_placement_status_check ON raw_duck.casevault_placement IS %L',
+      ALTER TABLE si.si_casevault_placement DROP CONSTRAINT casevault_placement_status_check;
+      EXECUTE 'ALTER TABLE si.si_casevault_placement ADD CONSTRAINT casevault_placement_status_check '||baseline_status;
+      EXECUTE format('COMMENT ON CONSTRAINT casevault_placement_status_check ON si.si_casevault_placement IS %L',
         marker->>'original_comment');
       RAISE NOTICE 'Original validated status CHECK restored; package receipts/members/sources and all proof fields preserved';
     END IF;
@@ -130,8 +130,8 @@ COMMIT;
 
 -- Read back committed schema state; inputs none, outputs exact definitions/flags, effects read-only.
 SELECT conname,pg_get_constraintdef(oid) AS definition,convalidated
-  FROM pg_constraint WHERE conrelid='raw_duck.casevault_placement'::regclass
+  FROM pg_constraint WHERE conrelid='si.si_casevault_placement'::regclass
     AND conname IN ('casevault_placement_status_check','casevault_placement_ok_needs_hash') ORDER BY conname;
 SELECT plan_id,status,method,proof_level,count(*) AS committed_rows
-  FROM raw_duck.casevault_placement WHERE plan_id='ai-context/'||:'operation'
+  FROM si.si_casevault_placement WHERE plan_id='ai-context/'||:'operation'
   GROUP BY plan_id,status,method,proof_level ORDER BY status;

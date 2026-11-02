@@ -1,7 +1,7 @@
 // Byline: Claude Code · Opus 5.5 · 2026-09-25
 //
 // Read-only access to the Case Bible catalog (PostgreSQL `casebible`, schema
-// raw_duck, on ovh-files) for repair.find_other_version. The catalog is the
+// si, on ovh-files) for repair.find_other_version. The catalog is the
 // source of truth for what exists where (owner rule 2026-09-16); this reads
 // it and never re-scans a bucket. The connection is the Workbench's own
 // convention (INTAKE_DISCOVERY_PG_*, role metabase_ro), opened with
@@ -10,13 +10,13 @@
 // Snapshots read (dated tables; update the names when newer snapshots land,
 // the step summary reports which were read):
 //
-//	raw_duck.vault_index_source_20260918  vault/v1 objects: key, size, sha1, name
-//	raw_duck.vault_moves_20260924         keys moved since that index (old_key -> new_key)
-//	raw_duck.bucket_objects               every object of B2 salem-data, newest whole-bucket
+//	si.si_vault_index_source_20260918  vault/v1 objects: key, size, sha1, name
+//	si.si_vault_moves_20260924         keys moved since that index (old_key -> new_key)
+//	si.si_bucket_objects               every object of B2 salem-data, newest whole-bucket
 //	                                      listing (provider 'b2'): key, size, sha1
 //
 // 2026-10-02 (Claude Code · Opus 5.5, owner "go" 20:18 EDT): the B2 part used to read
-// raw_duck.b2_objects, the 2026-09-14 listing of consignatio/intake/ only (emptied
+// si.si_b2_objects, the 2026-09-14 listing of consignatio/intake/ only (emptied
 // 2026-09-16), so keys outside intake/ read as missing. It now reads the newest
 // whole-bucket listing loaded by Consignatio casebible/tools/bucket_objects_load.py.
 //
@@ -59,22 +59,22 @@ func NewCatalogVersionStore(db CatalogDB) (*CatalogVersionStore, error) {
 }
 
 const (
-	catalogVaultSnapshot = "raw_duck.vault_index_source_20260918"
-	catalogB2Snapshot    = "raw_duck.bucket_objects"
+	catalogVaultSnapshot = "si.si_vault_index_source_20260918"
+	catalogB2Snapshot    = "si.si_bucket_objects"
 )
 
 const catalogVersionsByName = `
 	SELECT key, size, sha1, snapshot FROM (
 	    SELECT COALESCE(moved.new_key, vault.key) AS key, vault.size, COALESCE(vault.sha1, '') AS sha1,
 	           '` + catalogVaultSnapshot + `' AS snapshot
-	    FROM raw_duck.vault_index_source_20260918 vault
-	    LEFT JOIN raw_duck.vault_moves_20260924 moved ON moved.old_key = vault.key
+	    FROM si.si_vault_index_source_20260918 vault
+	    LEFT JOIN si.si_vault_moves_20260924 moved ON moved.old_key = vault.key
 	    WHERE vault.name = $1
 	    UNION ALL
 	    SELECT objects.key, objects.size, COALESCE(objects.sha1, ''), '` + catalogB2Snapshot + `'
-	    FROM raw_duck.bucket_objects objects
+	    FROM si.si_bucket_objects objects
 	    WHERE objects.provider = 'b2' AND objects.bucket = 'salem-data'
-	      AND objects.listed_at = (SELECT max(listed_at) FROM raw_duck.bucket_objects
+	      AND objects.listed_at = (SELECT max(listed_at) FROM si.si_bucket_objects
 	                               WHERE provider = 'b2' AND bucket = 'salem-data')
 	      AND (objects.key = $1 OR objects.key LIKE $2 ESCAPE '\')
 	) found
@@ -84,17 +84,17 @@ const catalogVersionsByName = `
 const catalogVersionByKey = `
 	SELECT key, size, sha1, snapshot FROM (
 	    SELECT vault.key, vault.size, COALESCE(vault.sha1, '') AS sha1, '` + catalogVaultSnapshot + `' AS snapshot
-	    FROM raw_duck.vault_index_source_20260918 vault WHERE vault.key = $1
+	    FROM si.si_vault_index_source_20260918 vault WHERE vault.key = $1
 	    UNION ALL
 	    SELECT moved.new_key, vault.size, COALESCE(vault.sha1, ''), '` + catalogVaultSnapshot + `'
-	    FROM raw_duck.vault_moves_20260924 moved
-	    JOIN raw_duck.vault_index_source_20260918 vault ON vault.key = moved.old_key
+	    FROM si.si_vault_moves_20260924 moved
+	    JOIN si.si_vault_index_source_20260918 vault ON vault.key = moved.old_key
 	    WHERE moved.new_key = $1
 	    UNION ALL
 	    SELECT objects.key, objects.size, COALESCE(objects.sha1, ''), '` + catalogB2Snapshot + `'
-	    FROM raw_duck.bucket_objects objects
+	    FROM si.si_bucket_objects objects
 	    WHERE objects.provider = 'b2' AND objects.bucket = 'salem-data'
-	      AND objects.listed_at = (SELECT max(listed_at) FROM raw_duck.bucket_objects
+	      AND objects.listed_at = (SELECT max(listed_at) FROM si.si_bucket_objects
 	                               WHERE provider = 'b2' AND bucket = 'salem-data')
 	      AND objects.key = $1
 	) found

@@ -18,7 +18,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/contacts"
 )
 
-// ContactsCatalog reads the contact exports out of raw_duck.b2_objects.
+// ContactsCatalog reads the contact exports out of si.si_b2_objects.
 type ContactsCatalog struct{ db DB }
 
 // NewContactsCatalog requires a database (the Case Bible catalog, not the platform database).
@@ -30,7 +30,7 @@ func NewContactsCatalog(db DB) (*ContactsCatalog, error) {
 }
 
 // catalogSQL builds the one query both file kinds use, over the catalog's current listing of every provider
-// and bucket (raw_duck.bucket_objects_current: provider, bucket, key, size, sha1, md5, modtime, listed_at).
+// and bucket (si.si_bucket_objects_current: provider, bucket, key, size, sha1, md5, modtime, listed_at).
 // predicate selects the objects. Objects are grouped into one entry per distinct content:
 //   - the content id is the SHA-1 when the row has one (Backblaze rows do; Cloudflare R2 rows carry none), else
 //     the SHA-1 of a row with the same name and size, else the name and size themselves, so the same export
@@ -46,7 +46,7 @@ func catalogSQL(predicate string) string {
 WITH c AS (
   SELECT provider, bucket, key, size, nullif(lower(sha1), '') AS sha1, coalesce(modtime, listed_at) AS stamp,
          lower(regexp_replace(key, '^.*/', '')) AS base
-  FROM raw_duck.bucket_objects_current
+  FROM si.si_bucket_objects_current
   WHERE (` + predicate + `)
     AND key NOT ILIKE '%/_quarantine/%' AND key NOT ILIKE '%zero-filled%'
 ), h AS (

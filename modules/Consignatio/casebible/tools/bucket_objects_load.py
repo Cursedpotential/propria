@@ -25,17 +25,17 @@ SET statement_timeout='20min';
 SET lock_timeout='30s';
 BEGIN;
 SELECT pg_advisory_xact_lock(81020261006);
-CREATE TABLE IF NOT EXISTS raw_duck.bucket_objects (
+CREATE TABLE IF NOT EXISTS si.si_bucket_objects (
  provider text NOT NULL, bucket text NOT NULL, key text NOT NULL, size bigint NOT NULL,
  sha1 text, md5 text, modtime timestamptz, listed_at timestamptz NOT NULL,object_version_id text,
  PRIMARY KEY(provider,bucket,listed_at,key));
 DO $version$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('raw_duck.bucket_objects')
+ IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('si.si_bucket_objects')
                AND attname='object_version_id' AND NOT attisdropped) THEN
-  ALTER TABLE raw_duck.bucket_objects ADD COLUMN object_version_id text;
+  ALTER TABLE si.si_bucket_objects ADD COLUMN object_version_id text;
  END IF;
 END $version$;
-CREATE TABLE IF NOT EXISTS raw_duck.bucket_listing_receipts (
+CREATE TABLE IF NOT EXISTS si.si_bucket_listing_receipts (
  provider text NOT NULL, bucket text NOT NULL, listed_at timestamptz NOT NULL,
  generation_id text NOT NULL UNIQUE, status text NOT NULL
  CHECK(status IN ('complete','empty','partial','failed','legacy_unverified')),
@@ -43,33 +43,33 @@ CREATE TABLE IF NOT EXISTS raw_duck.bucket_listing_receipts (
  raw_sha256 text, raw_bytes bigint, receipt jsonb NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(provider,bucket,listed_at));
 -- Restored snapshots retain values; establish the published default needed for new receipts.
-ALTER TABLE raw_duck.bucket_listing_receipts ALTER COLUMN recorded_at SET DEFAULT now();
-COMMENT ON TABLE raw_duck.bucket_listing_receipts IS
+ALTER TABLE si.si_bucket_listing_receipts ALTER COLUMN recorded_at SET DEFAULT now();
+COMMENT ON TABLE si.si_bucket_listing_receipts IS
  'Listing command and validation receipts; complete/empty whole_bucket generations alone supersede verified inventory. Historical rows remain legacy_unverified. Byline Codex 2026-10-06.';
-INSERT INTO raw_duck.bucket_listing_receipts
+INSERT INTO si.si_bucket_listing_receipts
  (provider,bucket,listed_at,generation_id,status,scope,object_count,object_bytes,receipt)
  SELECT provider,bucket,listed_at,'legacy:'||provider||':'||bucket||':'||listed_at::text,
  'legacy_unverified','whole_bucket',count(*),coalesce(sum(size),0),
  jsonb_build_object('status','legacy_unverified','reason','No verified completion receipt; timestamp is not completeness evidence','byline','Codex GPT-6 2026-10-06')
- FROM raw_duck.bucket_objects o WHERE NOT EXISTS
- (SELECT 1 FROM raw_duck.bucket_listing_receipts r WHERE r.provider=o.provider AND r.bucket=o.bucket AND r.listed_at=o.listed_at)
+ FROM si.si_bucket_objects o WHERE NOT EXISTS
+ (SELECT 1 FROM si.si_bucket_listing_receipts r WHERE r.provider=o.provider AND r.bucket=o.bucket AND r.listed_at=o.listed_at)
  GROUP BY provider,bucket,listed_at ON CONFLICT DO NOTHING;
 DO $bootstrap$ BEGIN
-IF to_regclass('raw_duck.bucket_inventory_current_receipts') IS NULL THEN
-EXECUTE $view$ CREATE OR REPLACE VIEW raw_duck.bucket_inventory_current_receipts AS
- SELECT DISTINCT ON(provider,bucket) * FROM raw_duck.bucket_listing_receipts
+IF to_regclass('si.si_bucket_inventory_current_receipts') IS NULL THEN
+EXECUTE $view$ CREATE OR REPLACE VIEW si.si_bucket_inventory_current_receipts AS
+ SELECT DISTINCT ON(provider,bucket) * FROM si.si_bucket_listing_receipts
  WHERE scope='whole_bucket' AND status IN ('complete','empty','legacy_unverified')
  ORDER BY provider,bucket,(status IN ('complete','empty')) DESC,listed_at DESC $view$;
-EXECUTE $view$ CREATE OR REPLACE VIEW raw_duck.bucket_objects_current AS
- SELECT o.* FROM raw_duck.bucket_objects o JOIN raw_duck.bucket_inventory_current_receipts r
+EXECUTE $view$ CREATE OR REPLACE VIEW si.si_bucket_objects_current AS
+ SELECT o.* FROM si.si_bucket_objects o JOIN si.si_bucket_inventory_current_receipts r
  USING(provider,bucket,listed_at) $view$;
-COMMENT ON VIEW raw_duck.bucket_objects_current IS
+COMMENT ON VIEW si.si_bucket_objects_current IS
  'Newest complete or verified-empty whole-bucket receipt; legacy_unverified fallback only until a verified generation exists. Failed/partial never supersede. See bucket_inventory_current_receipts for empty scopes and provenance.';
 END IF;
-IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('raw_duck.bucket_objects_current')
+IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('si.si_bucket_objects_current')
               AND attname='object_version_id' AND NOT attisdropped) THEN
-EXECUTE $view$ CREATE OR REPLACE VIEW raw_duck.bucket_objects_current AS
- SELECT o.* FROM raw_duck.bucket_objects o JOIN raw_duck.bucket_inventory_current_receipts r
+EXECUTE $view$ CREATE OR REPLACE VIEW si.si_bucket_objects_current AS
+ SELECT o.* FROM si.si_bucket_objects o JOIN si.si_bucket_inventory_current_receipts r
  USING(provider,bucket,listed_at) $view$;
 END IF;
 END $bootstrap$;
@@ -279,17 +279,17 @@ def load_sql(receipt: dict, tsv: Path) -> str:
     if not r['parser_error']:
         # Feed COPY through stdin; no container temporary file and no cleanup/deletion route.
         sql += '\\copy bo_in FROM STDIN WITH (FORMAT text)\n' + tsv.read_text(encoding='utf-8') + '\\.\n'
-        sql += "DO $$ BEGIN IF EXISTS(SELECT 1 FROM raw_duck.bucket_listing_receipts WHERE "+where+' AND (generation_id IS DISTINCT FROM '+literal(r['generation_id'])+' OR raw_sha256 IS DISTINCT FROM '+literal(r['raw_sha256'])+' OR raw_bytes IS DISTINCT FROM '+str(r['raw_bytes'])+")) THEN RAISE EXCEPTION 'Retained raw identity mismatch'; END IF; END $$;\n"
-        sql += 'INSERT INTO raw_duck.bucket_objects(provider,bucket,key,size,sha1,md5,modtime,listed_at,object_version_id) SELECT ' + literal(r['provider']) + ',' + literal(r['bucket']) + ',key,size,nullif(sha1,\'\'),nullif(md5,\'\'),nullif(modtime,\'\')::timestamptz,' + literal(r['listed_at']) + ',nullif(object_version_id,\'\') FROM bo_in ON CONFLICT DO NOTHING;\n'
-        sql += "DO $$ BEGIN IF EXISTS(SELECT key,size,sha1,md5,modtime FROM raw_duck.bucket_objects WHERE " + where + " EXCEPT SELECT key,size,nullif(sha1,''),nullif(md5,''),nullif(modtime,'')::timestamptz FROM bo_in) OR (SELECT count(*) FROM raw_duck.bucket_objects WHERE " + where + ') <> ' + str(r['object_count']) + " THEN RAISE EXCEPTION 'Generation collision or row mismatch'; END IF; END $$;\n"
-        sql += "DO $$ BEGIN IF EXISTS(SELECT 1 FROM raw_duck.bucket_objects o JOIN bo_in i USING(key) WHERE "+where+" AND o.object_version_id IS NOT NULL AND o.object_version_id IS DISTINCT FROM nullif(i.object_version_id,'')) THEN RAISE EXCEPTION 'Provider object version mismatch'; END IF; END $$;\n"
-        sql += "UPDATE raw_duck.bucket_objects o SET object_version_id=nullif(i.object_version_id,'') FROM bo_in i WHERE o.key=i.key AND "+where+" AND o.object_version_id IS NULL AND nullif(i.object_version_id,'') IS NOT NULL AND EXISTS(SELECT 1 FROM raw_duck.bucket_listing_receipts r WHERE r.provider=o.provider AND r.bucket=o.bucket AND r.listed_at=o.listed_at AND r.scope='whole_bucket' AND r.status IN ('complete','empty') AND r.generation_id="+literal(r['generation_id'])+' AND r.raw_sha256='+literal(r['raw_sha256'])+' AND r.raw_bytes='+str(r['raw_bytes'])+");\n"
-        sql += "DO $$ BEGIN IF EXISTS(SELECT key,object_version_id FROM raw_duck.bucket_objects WHERE "+where+" EXCEPT SELECT key,nullif(object_version_id,'') FROM bo_in) THEN RAISE EXCEPTION 'Provider version backfill validation failed'; END IF; END $$;\n"
+        sql += "DO $$ BEGIN IF EXISTS(SELECT 1 FROM si.si_bucket_listing_receipts WHERE "+where+' AND (generation_id IS DISTINCT FROM '+literal(r['generation_id'])+' OR raw_sha256 IS DISTINCT FROM '+literal(r['raw_sha256'])+' OR raw_bytes IS DISTINCT FROM '+str(r['raw_bytes'])+")) THEN RAISE EXCEPTION 'Retained raw identity mismatch'; END IF; END $$;\n"
+        sql += 'INSERT INTO si.si_bucket_objects(provider,bucket,key,size,sha1,md5,modtime,listed_at,object_version_id) SELECT ' + literal(r['provider']) + ',' + literal(r['bucket']) + ',key,size,nullif(sha1,\'\'),nullif(md5,\'\'),nullif(modtime,\'\')::timestamptz,' + literal(r['listed_at']) + ',nullif(object_version_id,\'\') FROM bo_in ON CONFLICT DO NOTHING;\n'
+        sql += "DO $$ BEGIN IF EXISTS(SELECT key,size,sha1,md5,modtime FROM si.si_bucket_objects WHERE " + where + " EXCEPT SELECT key,size,nullif(sha1,''),nullif(md5,''),nullif(modtime,'')::timestamptz FROM bo_in) OR (SELECT count(*) FROM si.si_bucket_objects WHERE " + where + ') <> ' + str(r['object_count']) + " THEN RAISE EXCEPTION 'Generation collision or row mismatch'; END IF; END $$;\n"
+        sql += "DO $$ BEGIN IF EXISTS(SELECT 1 FROM si.si_bucket_objects o JOIN bo_in i USING(key) WHERE "+where+" AND o.object_version_id IS NOT NULL AND o.object_version_id IS DISTINCT FROM nullif(i.object_version_id,'')) THEN RAISE EXCEPTION 'Provider object version mismatch'; END IF; END $$;\n"
+        sql += "UPDATE si.si_bucket_objects o SET object_version_id=nullif(i.object_version_id,'') FROM bo_in i WHERE o.key=i.key AND "+where+" AND o.object_version_id IS NULL AND nullif(i.object_version_id,'') IS NOT NULL AND EXISTS(SELECT 1 FROM si.si_bucket_listing_receipts r WHERE r.provider=o.provider AND r.bucket=o.bucket AND r.listed_at=o.listed_at AND r.scope='whole_bucket' AND r.status IN ('complete','empty') AND r.generation_id="+literal(r['generation_id'])+' AND r.raw_sha256='+literal(r['raw_sha256'])+' AND r.raw_bytes='+str(r['raw_bytes'])+");\n"
+        sql += "DO $$ BEGIN IF EXISTS(SELECT key,object_version_id FROM si.si_bucket_objects WHERE "+where+" EXCEPT SELECT key,nullif(object_version_id,'') FROM bo_in) THEN RAISE EXCEPTION 'Provider version backfill validation failed'; END IF; END $$;\n"
     values = [literal(r[k]) for k in ['provider', 'bucket', 'listed_at', 'generation_id', 'status', 'scope']]
     values += [str(r['object_count']), str(r['object_bytes']), literal(r['raw_sha256']), str(r['raw_bytes']), literal(json.dumps(r)) + '::jsonb']
-    sql += 'INSERT INTO raw_duck.bucket_listing_receipts(provider,bucket,listed_at,generation_id,status,scope,object_count,object_bytes,raw_sha256,raw_bytes,receipt) VALUES (' + ','.join(values) + ') ON CONFLICT DO NOTHING;\n'
-    sql += "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM raw_duck.bucket_listing_receipts WHERE " + where + ' AND generation_id=' + literal(r['generation_id']) + ' AND status=' + literal(r['status']) + ") THEN RAISE EXCEPTION 'Receipt collision'; END IF; END $$;\nCOMMIT;\n"
-    sql += "SELECT json_build_object('provider',provider,'bucket',bucket,'listed_at',listed_at,'status',status,'objects',object_count,'bytes',object_bytes,'generation_id',generation_id) FROM raw_duck.bucket_listing_receipts WHERE " + where + ';\n'
+    sql += 'INSERT INTO si.si_bucket_listing_receipts(provider,bucket,listed_at,generation_id,status,scope,object_count,object_bytes,raw_sha256,raw_bytes,receipt) VALUES (' + ','.join(values) + ') ON CONFLICT DO NOTHING;\n'
+    sql += "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM si.si_bucket_listing_receipts WHERE " + where + ' AND generation_id=' + literal(r['generation_id']) + ' AND status=' + literal(r['status']) + ") THEN RAISE EXCEPTION 'Receipt collision'; END IF; END $$;\nCOMMIT;\n"
+    sql += "SELECT json_build_object('provider',provider,'bucket',bucket,'listed_at',listed_at,'status',status,'objects',object_count,'bytes',object_bytes,'generation_id',generation_id) FROM si.si_bucket_listing_receipts WHERE " + where + ';\n'
     return sql
 
 

@@ -259,8 +259,8 @@ func TestSourcePlacementDisposable(t *testing.T) {
 	}
 	// A minimal original catalog fixture is created only after the explicit disposable guard.
 	// This is not the legacy loader DDL, whose historical status constraint must never be rewritten here.
-	if _, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS raw_duck;
-	 CREATE TABLE IF NOT EXISTS raw_duck.source_occurrences(source text NOT NULL,scope text NOT NULL,path text NOT NULL,source_id text NOT NULL DEFAULT '',size bigint NOT NULL,metadata jsonb,b2_key text,recorded_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source,scope,path,source_id))`); err != nil {
+	if _, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS si;
+	 CREATE TABLE IF NOT EXISTS si.si_source_occurrences(source text NOT NULL,scope text NOT NULL,path text NOT NULL,source_id text NOT NULL DEFAULT '',size bigint NOT NULL,metadata jsonb,b2_key text,recorded_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(source,scope,path,source_id))`); err != nil {
 		t.Fatalf("guarded original-catalog fixture: %v", err)
 	}
 	ddl, err := os.ReadFile("../../../../../Consignatio/casebible/tools/source_placement_catalog.sql")
@@ -294,7 +294,7 @@ func TestSourcePlacementDisposable(t *testing.T) {
 	if _, err = catalog.ReadUnit(ctx, "unknown"); !errors.Is(err, placement.ErrNotFound) {
 		t.Fatalf("absence classification: %v", err)
 	}
-	if _, err = writer.Exec(ctx, `SELECT * FROM raw_duck.source_placement_units LIMIT 1`); err == nil {
+	if _, err = writer.Exec(ctx, `SELECT * FROM si.si_source_placement_units LIMIT 1`); err == nil {
 		t.Fatal("writer obtained direct table access")
 	}
 	stamp := fmt.Sprintf("%d", time.Now().UnixNano())
@@ -408,12 +408,12 @@ func TestSourcePlacementDisposable(t *testing.T) {
 		proof := legacy.IdentityProvenance
 		legacy.Members[i].AcquisitionProvenance = &proof
 	}
-	if _, err = admin.Exec(ctx, `INSERT INTO raw_duck.source_occurrences(source,scope,path,source_id,size,metadata,b2_key) VALUES('synthetic','original',$1,'',6,'{"provenance":"original"}'::jsonb,$2)`, legacy.IdentityProvenance.Path, "old/"+stamp); err != nil {
+	if _, err = admin.Exec(ctx, `INSERT INTO si.si_source_occurrences(source,scope,path,source_id,size,metadata,b2_key) VALUES('synthetic','original',$1,'',6,'{"provenance":"original"}'::jsonb,$2)`, legacy.IdentityProvenance.Path, "old/"+stamp); err != nil {
 		t.Fatal(err)
 	}
 	memberSnapshot, _ := json.Marshal(legacy.Members)
-	if _, err = admin.Exec(ctx, `INSERT INTO raw_duck.source_placement_identity_mappings(identity_ref,unit_id,source,scope,path,source_id,original_unit_id,generation,validation_ref,content_version,unit_slug,member_snapshot,occurrence_snapshot,validated_at)
-	 SELECT $1,$2,s.source,s.scope,s.path,s.source_id,$3,$4,$5,$6,$7,$8::jsonb,to_jsonb(s),now() FROM raw_duck.source_occurrences s WHERE s.source='synthetic' AND s.scope='original' AND s.path=$9`, legacy.IdentityRef, legacy.UnitID, legacy.IdentityProvenance.OriginalUnitID, legacy.IdentityProvenance.Generation, legacy.IdentityProvenance.ValidationRef, legacy.ContentVersion, legacy.UnitSlug, string(memberSnapshot), legacy.IdentityProvenance.Path); err != nil {
+	if _, err = admin.Exec(ctx, `INSERT INTO si.si_source_placement_identity_mappings(identity_ref,unit_id,source,scope,path,source_id,original_unit_id,generation,validation_ref,content_version,unit_slug,member_snapshot,occurrence_snapshot,validated_at)
+	 SELECT $1,$2,s.source,s.scope,s.path,s.source_id,$3,$4,$5,$6,$7,$8::jsonb,to_jsonb(s),now() FROM si.si_source_occurrences s WHERE s.source='synthetic' AND s.scope='original' AND s.path=$9`, legacy.IdentityRef, legacy.UnitID, legacy.IdentityProvenance.OriginalUnitID, legacy.IdentityProvenance.Generation, legacy.IdentityProvenance.ValidationRef, legacy.ContentVersion, legacy.UnitSlug, string(memberSnapshot), legacy.IdentityProvenance.Path); err != nil {
 		t.Fatal(err)
 	}
 	legacyUnit, err := catalog.RegisterUnit(ctx, legacy)
@@ -524,10 +524,10 @@ func TestSourcePlacementDisposable(t *testing.T) {
 		t.Fatal("independent catalog/home/receipt/source pins disagree")
 	}
 	var received, placed, membership, boundaryHistory, categoryHistory int
-	if err = admin.QueryRow(ctx, `SELECT count(*) FILTER(WHERE location_kind='received'),count(*) FILTER(WHERE location_kind='placed') FROM raw_duck.source_placement_location_history WHERE unit_id=$1`, registered.UnitID).Scan(&received, &placed); err != nil || received != 2 || placed != 2 {
+	if err = admin.QueryRow(ctx, `SELECT count(*) FILTER(WHERE location_kind='received'),count(*) FILTER(WHERE location_kind='placed') FROM si.si_source_placement_location_history WHERE unit_id=$1`, registered.UnitID).Scan(&received, &placed); err != nil || received != 2 || placed != 2 {
 		t.Fatalf("original/new location lineage: %d/%d %v", received, placed, err)
 	}
-	if err = admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM raw_duck.source_placement_membership_revisions WHERE unit_id=$1),(SELECT count(*) FROM raw_duck.source_placement_boundary_revisions WHERE unit_id=$1),(SELECT count(*) FROM raw_duck.source_placement_category_revisions WHERE unit_id=$1)`, registered.UnitID).Scan(&membership, &boundaryHistory, &categoryHistory); err != nil || membership != 1 || boundaryHistory != 1 || categoryHistory != 2 {
+	if err = admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM si.si_source_placement_membership_revisions WHERE unit_id=$1),(SELECT count(*) FROM si.si_source_placement_boundary_revisions WHERE unit_id=$1),(SELECT count(*) FROM si.si_source_placement_category_revisions WHERE unit_id=$1)`, registered.UnitID).Scan(&membership, &boundaryHistory, &categoryHistory); err != nil || membership != 1 || boundaryHistory != 1 || categoryHistory != 2 {
 		t.Fatalf("separate declaration histories: %d/%d/%d %v", membership, boundaryHistory, categoryHistory, err)
 	}
 	// Association preserves prior required IDs/native paths, retains the final physical home, and invalidates older operation snapshots.
@@ -548,7 +548,7 @@ func TestSourcePlacementDisposable(t *testing.T) {
 		t.Fatalf("required member waiver admitted: %v", err)
 	}
 	var count int
-	if err = admin.QueryRow(ctx, `SELECT count(*) FROM raw_duck.source_placement_receipts WHERE operation_id=$1`, plan.OperationID).Scan(&count); err != nil || count != 1 {
+	if err = admin.QueryRow(ctx, `SELECT count(*) FROM si.si_source_placement_receipts WHERE operation_id=$1`, plan.OperationID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("receipt count: %d %v", count, err)
 	}
 	encoded, _ := json.Marshal(readReceipt)

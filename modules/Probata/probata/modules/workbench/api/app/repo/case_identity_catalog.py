@@ -7,7 +7,7 @@ Read-only, over the same `metabase_ro` connection Sources uses
 timeout). Identities are never read or written here: they live in Probata
 registry and reach this module as parameters. The counts table is built by
 `Consignatio/casebible/tools/identity_event_counts_20261001.sql`; the event
-lookups use its two expression indexes on `raw_duck.comm_events_20260918`.
+lookups use its two expression indexes on `si.si_comm_events_20260918`.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from typing import Any
 
 from app.repo import intake_discovery
 
-COUNTS = "raw_duck.identity_event_counts_20261001"
-EVENTS = "raw_duck.comm_events_20260918"
+COUNTS = "si.si_identity_event_counts_20261001"
+EVENTS = "si.si_comm_events_20260918"
 STORE = {"store": "casebible", "table": COUNTS, "events": EVENTS, "snapshot": "2026-09-18"}
 MATCH_ON = {"counterparty_phone", "sender"}
 
@@ -79,7 +79,7 @@ def events(identifier: str, match_on: str, *, before: str | None = None, limit: 
     select = f"""SELECT dedup_key, event_ts_utc, event_kind, source_format, direction, sender, recipients,
                contact_name, counterparty_phone, conversation_title, left(body, 600) AS body, n_sources
         FROM {EVENTS}
-        WHERE raw_duck.norm_phone({column}) = %s"""
+        WHERE si.si_norm_phone({column}) = %s"""
     if before is None:
         rows = intake_discovery._query(
             select + " AND event_ts_utc IS NOT NULL ORDER BY event_ts_utc DESC LIMIT %s",
@@ -114,10 +114,10 @@ def overlap(identifier: str) -> dict[str, Any]:
     truncation. Effects: SELECT only; use to explain non-additive catalog counts.
     """
     rows = intake_discovery._query(f"""SELECT dedup_key,
-        raw_duck.norm_phone(sender)=%s AS sender_match,
-        raw_duck.norm_phone(counterparty_phone)=%s AS counterparty_match
-        FROM {EVENTS} WHERE raw_duck.norm_phone(sender)=%s
-        OR raw_duck.norm_phone(counterparty_phone)=%s LIMIT 10001""", (identifier,)*4)
+        si.si_norm_phone(sender)=%s AS sender_match,
+        si.si_norm_phone(counterparty_phone)=%s AS counterparty_match
+        FROM {EVENTS} WHERE si.si_norm_phone(sender)=%s
+        OR si.si_norm_phone(counterparty_phone)=%s LIMIT 10001""", (identifier,)*4)
     if len(rows) > 10000:
         return {"available": False, "truncated": True, "limit": 10000, "reason": "More than 10,000 matching rows; unique overlap is not established"}
     if any(not row.get("dedup_key") for row in rows):

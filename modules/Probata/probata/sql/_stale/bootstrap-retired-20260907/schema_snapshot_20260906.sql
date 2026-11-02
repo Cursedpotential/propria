@@ -9192,7 +9192,7 @@ CREATE TABLE knowledge.relationship_timeline_contents (
 -- Name: enrichment; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.enrichment (
+CREATE TABLE si.si_media_enrichment (
     file_id text NOT NULL,
     source_path text,
     ext text,
@@ -9232,7 +9232,7 @@ CREATE TABLE media.enrichment (
 -- Name: faces; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.faces (
+CREATE TABLE si.si_media_faces (
     face_uid text NOT NULL,
     file_id text,
     source_path text,
@@ -9250,7 +9250,7 @@ CREATE TABLE media.faces (
 -- Name: faces_scanned; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.faces_scanned (
+CREATE TABLE si.si_media_faces_scanned (
     file_id text NOT NULL,
     source_path text,
     n_faces integer,
@@ -9263,7 +9263,7 @@ CREATE TABLE media.faces_scanned (
 -- Name: photos; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.photos (
+CREATE TABLE si.si_media_photos (
     file_id text NOT NULL,
     source_path text,
     ocr_chars integer,
@@ -9283,7 +9283,7 @@ CREATE TABLE media.photos (
 -- Name: screenshots; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.screenshots (
+CREATE TABLE si.si_media_screenshots (
     file_id text NOT NULL,
     source_path text,
     kind text,
@@ -15407,7 +15407,7 @@ ALTER TABLE ONLY knowledge.relationship_timeline_contents
 -- Name: enrichment enrichment_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.enrichment
+ALTER TABLE ONLY si.si_media_enrichment
     ADD CONSTRAINT enrichment_pkey PRIMARY KEY (file_id, model);
 
 
@@ -15415,7 +15415,7 @@ ALTER TABLE ONLY media.enrichment
 -- Name: faces faces_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.faces
+ALTER TABLE ONLY si.si_media_faces
     ADD CONSTRAINT faces_pkey PRIMARY KEY (face_uid);
 
 
@@ -15423,7 +15423,7 @@ ALTER TABLE ONLY media.faces
 -- Name: faces_scanned faces_scanned_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.faces_scanned
+ALTER TABLE ONLY si.si_media_faces_scanned
     ADD CONSTRAINT faces_scanned_pkey PRIMARY KEY (file_id);
 
 
@@ -15431,7 +15431,7 @@ ALTER TABLE ONLY media.faces_scanned
 -- Name: photos photos_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.photos
+ALTER TABLE ONLY si.si_media_photos
     ADD CONSTRAINT photos_pkey PRIMARY KEY (file_id);
 
 
@@ -15439,7 +15439,7 @@ ALTER TABLE ONLY media.photos
 -- Name: screenshots screenshots_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.screenshots
+ALTER TABLE ONLY si.si_media_screenshots
     ADD CONSTRAINT screenshots_pkey PRIMARY KEY (file_id);
 
 
@@ -18253,14 +18253,14 @@ CREATE INDEX idx_source_supersedes ON evidence.source USING btree (supersedes_so
 -- Name: faces_cluster_idx; Type: INDEX; Schema: media; Owner: -
 --
 
-CREATE INDEX faces_cluster_idx ON media.faces USING btree (cluster_id);
+CREATE INDEX faces_cluster_idx ON si.si_media_faces USING btree (cluster_id);
 
 
 --
 -- Name: faces_person_idx; Type: INDEX; Schema: media; Owner: -
 --
 
-CREATE INDEX faces_person_idx ON media.faces USING btree (person);
+CREATE INDEX faces_person_idx ON si.si_media_faces USING btree (person);
 
 
 --

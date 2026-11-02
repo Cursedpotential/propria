@@ -1,5 +1,5 @@
 -- Byline: Claude Code · Opus 5.5 · 2026-09-24
--- Score Jev (pass bout-q-v1) against the Opus reference labels (pass bout-tone-v1) in raw_duck.msg_bout_labels_20260924.
+-- Score Jev (pass bout-q-v1) against the Opus reference labels (pass bout-tone-v1) in si.si_msg_bout_labels_20260924.
 -- READ-ONLY. Owner ~13:15 "send it" (Jev run, 645 bouts / 660 windows, $0.08).
 -- Opus main tone = the tone of the stretch covering the most messages; Opus "has X" = any stretch has tone X.
 -- Jev main tone = output.main_tone (the piece covering the most messages); Jev yes/no = any piece's noul >= 0.5.
@@ -8,11 +8,11 @@ select bout_id,
   (select s->>'tone' from jsonb_array_elements(output->'stretches') s
     order by (s->>'to_i')::int - (s->>'from_i')::int desc, (s->>'from_i')::int limit 1) as main,
   (select array_agg(distinct s->>'tone') from jsonb_array_elements(output->'stretches') s) as tones
-from raw_duck.msg_bout_labels_20260924 where pass = 'bout-tone-v1' and ok;
+from si.si_msg_bout_labels_20260924 where pass = 'bout-tone-v1' and ok;
 
 create temp view jev as
 select bout_id, output->>'main_tone' as main, output
-from raw_duck.msg_bout_labels_20260924 where pass = 'bout-q-v1' and ok;
+from si.si_msg_bout_labels_20260924 where pass = 'bout-q-v1' and ok;
 
 create temp view yesno as
 select o.bout_id, q,

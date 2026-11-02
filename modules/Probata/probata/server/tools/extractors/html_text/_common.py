@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 HTML_SUFFIXES = (".html", ".htm", ".xhtml")
 
-# HTML file families held in the Case Bible catalog (raw_duck, 2026-10-02) and scored per family in
+# HTML file families held in the Case Bible catalog (si, 2026-10-02) and scored per family in
 # docs/receipts/2026-10-02-html-tool-bench/. The Go engine detects facebook_messenger_html and generic_html_document today
 # (context.handler_detected_format); the others are declared so the registry can already route each
 # family to its own best tool once the engine detects it. Ids are sorted, as the registry requires.

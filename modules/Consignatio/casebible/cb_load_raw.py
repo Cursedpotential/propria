@@ -40,7 +40,7 @@ def log(m):
         pass
 
 DB_SOURCES = [
-    ("raw_duck",   "duckdb", CB + "/casebible.duckdb",        "44 tables, canonical"),
+    ("si",   "duckdb", CB + "/casebible.duckdb",        "44 tables, canonical"),
     ("raw_duck_d", "duckdb", "D:/casebible/casebible.duckdb", "fossil - preserved"),
     ("raw_misc",   "duckdb", CB + "/merge-plan.duckdb",       "merge_plan"),
     ("raw_misc",   "duckdb", CB + "/iterations_index.duckdb", "iteration_index, table_defs"),
@@ -103,7 +103,7 @@ STATS = {"loaded": 0, "skipped": 0, "failed": 0, "rows": 0}
 # LOCATION does not consolidate AUTHORITY. This is the rule that does.
 # ---------------------------------------------------------------------------
 SCHEMA_COMMENTS = {
- "raw_duck":   "WRITE-ONCE raw import from E:/AI_Workspace/casebible/casebible.duckdb. "
+ "si":   "WRITE-ONCE raw import from E:/AI_Workspace/casebible/casebible.duckdb. "
                "SUPERSEDED BY inventory.*. DO NOT READ for analysis. Read only by "
                "cb_collapse.py. Drop after inventory.* is reconciled and approved.",
  "raw_duck_d": "WRITE-ONCE raw import from D:/casebible/casebible.duckdb (KNOWN FOSSIL, "
@@ -369,7 +369,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--go", action="store_true")
-    ap.add_argument("--only", help="raw_duck|raw_duck_d|raw_misc|raw_sqlite|recovery|exports|backups|rootcsv|legacy_hashes|gdrive|analysis")
+    ap.add_argument("--only", help="si|raw_duck_d|raw_misc|raw_sqlite|recovery|exports|backups|rootcsv|legacy_hashes|gdrive|analysis")
     a = ap.parse_args()
     if not (a.dry_run or a.go):
         ap.print_help(); sys.exit(1)
@@ -386,7 +386,7 @@ if __name__ == "__main__":
 
     before = con.sql("select count(*) from tgt.information_schema.tables "
                      "where table_schema='catalog'").fetchone()[0]
-    before_rows = con.sql("select count(*) from tgt.catalog.od_manifest").fetchone()[0]
+    before_rows = con.sql("select count(*) from tgt.si.si_catalog_od_manifest").fetchone()[0]
     log("catalog: %d tables, od_manifest=%s rows" % (before, format(before_rows, ",")))
     log("")
 
@@ -400,7 +400,7 @@ if __name__ == "__main__":
 
     after = con.sql("select count(*) from tgt.information_schema.tables "
                     "where table_schema='catalog'").fetchone()[0]
-    after_rows = con.sql("select count(*) from tgt.catalog.od_manifest").fetchone()[0]
+    after_rows = con.sql("select count(*) from tgt.si.si_catalog_od_manifest").fetchone()[0]
     log("")
     if after == before and after_rows == before_rows:
         log("catalog VERIFY: %d tables, od_manifest=%s rows  UNCHANGED"

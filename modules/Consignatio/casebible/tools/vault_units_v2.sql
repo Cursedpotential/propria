@@ -1,18 +1,18 @@
 -- Byline: Claude Code · Opus 5 · 2026-09-15 07:40 EDT (session propria-79)
 -- Vault consolidation — UNITS v2 (read-only analysis, NO B2 writes, NO folding).
--- Input: raw_duck.vault_occ_v1 as built by the deleted session propria-6e (casebible/…/vault_units_v1.sql on the VPS run
+-- Input: si.si_vault_occ_v1 as built by the deleted session propria-6e (casebible/…/vault_units_v1.sql on the VPS run
 -- dir): b2_key-first join, OneDrive Case Bible 317,161 occurrences. Its unit_root/unit_class columns are RECOMPUTED here.
 -- Why v2: v1's recognizer descends while the next folder says "takeout", so salem85 Takeout/Takeout became unit
 -- "Takeout/Takeout" — owner 07:26: "Google Takeout saved directly to Google. And it needed to stop at takeout."
 -- Owner rules (verbatim in Consignatio/docs/LOG.md): Takeouts are atomic; stop at Takeout, one more folder only
 -- for a username, a service folder is too far; ".obsidian" is a boundary (whole folder); Facebook/Meta export roots are
 -- units (2026-09-14 07:35); no folding attempts ("I would rather you not even try", 07:30) — every unit stays separate.
--- raw_duck.vault_unit_pairs_v1 (v1) and raw_duck.export_unit_folds_v1 are folding analyses and must not be used.
+-- si.si_vault_unit_pairs_v1 (v1) and si.si_export_unit_folds_v1 are folding analyses and must not be used.
 \pset pager off
 set work_mem = '1GB';
 \timing on
 
-create or replace function raw_duck.vault_unit_root_v2(p text) returns text[] language plpgsql immutable as $fn$
+create or replace function si.si_vault_unit_root_v2(p text) returns text[] language plpgsql immutable as $fn$
 declare
   s text[] := string_to_array(p, '/');
   n int := cardinality(s) - 1;            -- folders only; the last segment is the file name
@@ -47,44 +47,44 @@ begin
 end $fn$;
 
 begin;
-update raw_duck.vault_occ_v1 set unit_root = null, unit_class = null where unit_root is not null;
-update raw_duck.vault_occ_v1 v set unit_root = r[1], unit_class = r[2]
-from (select ctid as id, raw_duck.vault_unit_root_v2(rel) as r from raw_duck.vault_occ_v1) x
+update si.si_vault_occ_v1 set unit_root = null, unit_class = null where unit_root is not null;
+update si.si_vault_occ_v1 v set unit_root = r[1], unit_class = r[2]
+from (select ctid as id, si.si_vault_unit_root_v2(rel) as r from si.si_vault_occ_v1) x
 where v.ctid = x.id and x.r is not null;
 
-drop table if exists raw_duck.vault_units_v2;
-create table raw_duck.vault_units_v2 as
+drop table if exists si.si_vault_units_v2;
+create table si.si_vault_units_v2 as
 select row_number() over (order by src, unit_root) as unit_id, src, unit_root, unit_class,
        count(*) as members, sum(size) as bytes
-from raw_duck.vault_occ_v1 where unit_root is not null
+from si.si_vault_occ_v1 where unit_root is not null
 group by src, unit_root, unit_class;
-create index on raw_duck.vault_units_v2 (src, unit_root);
+create index on si.si_vault_units_v2 (src, unit_root);
 commit;
 
 \echo === owner's examples: where each unit now stops
-select src, left(rel, 80) rel, unit_root, unit_class from raw_duck.vault_occ_v1
+select src, left(rel, 80) rel, unit_root, unit_class from si.si_vault_occ_v1
 where (src = 'gdrive/salem85' and rel like 'Takeout/Takeout/Voice/Spam/+16262493531%')
    or (src = 'local/D-Backup' and rel = 'google/Takeout/Google Photos/Fuck man/IMG_3199.PNG')
    or (src = 'r2/casebible-sorted' and rel = 'Code/to-review/.obsidian/plugins/folder-navigator/manifest.json')
    or (src = 'gdrive/salemnet' and rel like 'Takeout/Takeout 3/Google Photos/%' and rel like '%.jpg' and md5 < '01');
 
 \echo === guards (all MUST be 0)
-select 'unit root ends on a service folder' k, count(*) from raw_duck.vault_units_v2
+select 'unit root ends on a service folder' k, count(*) from si.si_vault_units_v2
  where unit_class = 'takeout' and regexp_replace(unit_root, '^.*/', '') ~* '^(google photos|voice|mail|drive|my activity|maps|keep|chrome|google chat|contacts|calendar)$'
-union all select 'takeout root with an inner Takeout wrapper kept', count(*) from raw_duck.vault_units_v2
+union all select 'takeout root with an inner Takeout wrapper kept', count(*) from si.si_vault_units_v2
  where unit_class = 'takeout' and unit_root ~* '(^|/)takeout/takeout$'
-union all select 'obsidian root not ending in .obsidian', count(*) from raw_duck.vault_units_v2
+union all select 'obsidian root not ending in .obsidian', count(*) from si.si_vault_units_v2
  where unit_class = 'obsidian' and unit_root !~ '(^|/)\.obsidian$';
 
 \echo === units per class and source
 select unit_class, src, count(*) units, sum(members) members, round(sum(bytes) / 1e9, 1) gb
-from raw_duck.vault_units_v2 group by 1, 2 order by 1, 4 desc;
+from si.si_vault_units_v2 group by 1, 2 order by 1, 4 desc;
 
 \echo === takeout units with a username folder
-select src, left(unit_root, 90) unit_root, members from raw_duck.vault_units_v2
+select src, left(unit_root, 90) unit_root, members from si.si_vault_units_v2
 where unit_class = 'takeout' and regexp_replace(unit_root, '^.*/', '') ~* '(@|salem|katrina|kinzel|potentiallycursed85)'
 order by members desc limit 40;
 
 \echo === all takeout units (largest 80)
 select src, left(unit_root, 90) unit_root, members, round(bytes / 1e9, 2) gb
-from raw_duck.vault_units_v2 where unit_class = 'takeout' order by members desc limit 80;
+from si.si_vault_units_v2 where unit_class = 'takeout' order by members desc limit 80;

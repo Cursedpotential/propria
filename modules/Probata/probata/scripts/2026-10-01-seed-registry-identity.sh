@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed Probata registry identifiers from the Case Bible catalog's raw_duck.msg_identity_20260924.
+# Seed Probata registry identifiers from the Case Bible catalog's si.si_msg_identity_20260924.
 #
 # Byline: Claude Code · Opus 5.5 · 2026-10-01; editable identifiers 2026-10-02 (every add logged)
 # Owner order 2026-10-01 07:57: registry is the ONE identity store. This moves the owner-confirmed
@@ -24,8 +24,8 @@ END="ROLLBACK"
 
 # The source: the catalog table, or its retired copy once the catalog reads registry (a re-run then inserts nothing).
 SOURCE_TABLE="${SOURCE_TABLE:-$(docker exec "$CATALOG_CONTAINER" psql -U postgres -d casebible -Atc \
-  "SELECT CASE WHEN to_regclass('raw_duck.msg_identity_20260924_retired_20261001') IS NOT NULL
-               THEN 'raw_duck.msg_identity_20260924_retired_20261001' ELSE 'raw_duck.msg_identity_20260924' END")}"
+  "SELECT CASE WHEN to_regclass('si.si_msg_identity_20260924_retired_20261001') IS NOT NULL
+               THEN 'si.si_msg_identity_20260924_retired_20261001' ELSE 'si.si_msg_identity_20260924' END")}"
 echo "source: ${SOURCE_TABLE}"
 
 {
@@ -49,7 +49,7 @@ BEGIN
   END IF;
 END \$\$;
 
--- The catalog label each person is filtered by (raw_duck.msg_identity_20260924.person), logged in identity_change.
+-- The catalog label each person is filtered by (si.si_msg_identity_20260924.person), logged in identity_change.
 WITH labels(id, short_name) AS (VALUES ('${MATT_ID}'::uuid, 'Matt'), ('${KATRINA_ID}'::uuid, 'Katrina')),
 before AS (
   SELECT p.id, l.short_name, to_jsonb(p) AS state FROM registry.person p JOIN labels l ON l.id = p.id
@@ -59,7 +59,7 @@ before AS (
 )
 INSERT INTO registry.identity_change (id, subject_table, subject_id, before_state, after_state, change_reason, recorded_by, recorded_by_uid, idempotency_key)
 SELECT uuidv7(), 'registry.person', u.id, jsonb_build_object('short_name', b.state->'short_name'), jsonb_build_object('short_name', u.state->'short_name'),
-       'seed: the label raw_duck.msg_identity_20260924 used for this person', 'seed:2026-10-01-case-identity', 'seed', 'seed:short_name:' || u.id
+       'seed: the label si.si_msg_identity_20260924 used for this person', 'seed:2026-10-01-case-identity', 'seed', 'seed:short_name:' || u.id
 FROM updated u JOIN before b ON b.id = u.id
 ON CONFLICT (idempotency_key) DO NOTHING;
 
@@ -71,9 +71,9 @@ WITH inserted AS (
          s.raw_value,
          CASE WHEN s.kind IN ('name', 'phone', 'email', 'account', 'other') THEN s.kind ELSE 'other' END,
          s.status, NULLIF(s.period, ''), s.basis,
-         'seed:raw_duck.msg_identity_20260924',
+         'seed:si.si_msg_identity_20260924',
          s.added_at,
-         ARRAY[ROW('postgres', s.person || '|' || s.identifier || '|' || s.raw_value, 'casebible.raw_duck.msg_identity_20260924')::ai.source_ref]
+         ARRAY[ROW('postgres', s.person || '|' || s.identifier || '|' || s.raw_value, 'casebible.si.si_msg_identity_20260924')::ai.source_ref]
   FROM seed_identity s
   WHERE NOT EXISTS (SELECT 1 FROM registry.entity_alias a
                     WHERE a.entity_id = CASE s.person WHEN 'Matt' THEN '${MATT_ID}'::uuid ELSE '${KATRINA_ID}'::uuid END
@@ -84,7 +84,7 @@ INSERT INTO registry.identity_change (id, subject_table, subject_id, before_stat
 SELECT uuidv7(), 'registry.entity_alias', i.id, '{}'::jsonb,
        jsonb_build_object('entity_id', i.entity_id, 'raw_value', i.alias_text, 'kind', i.alias_kind, 'normalized', i.normalized,
                           'status', i.status, 'period', i.period, 'basis', i.basis, 'recorded_by', i.recorded_by),
-       'seeded from raw_duck.msg_identity_20260924 (Case Bible catalog), owner-confirmed 2026-09-23/24',
+       'seeded from si.si_msg_identity_20260924 (Case Bible catalog), owner-confirmed 2026-09-23/24',
        'seed:2026-10-01-case-identity', 'seed',
        'seed:msg_identity_20260924:' || md5(i.entity_id::text || chr(31) || lower(i.alias_text::text))
 FROM inserted i;

@@ -26,14 +26,14 @@ def publish(root, apply=False):
     manifest['capture']=json.loads((root/'capture.json').read_text(encoding='utf-8'))
     manifest['byline']='Codex | 2026-09-20'
     if not apply:
-        emit("publication_plan",generation_id=manifest["generation_id"],objects="new dated raw_duck reconciliation tables and catalog_reconcile views")
+        emit("publication_plan",generation_id=manifest["generation_id"],objects="new dated si reconciliation tables and catalog_reconcile views")
         return
     if (root/"published.json").exists(): raise FileExistsError("Generation already published locally")
     pg=Postgres()
     present=list(pg.rows("SELECT count(*) AS n FROM information_schema.schemata WHERE schema_name='catalog_reconcile'"))[0]["n"]
     if present:
         check=list(pg.rows("SELECT obj_description(oid,'pg_namespace') AS contract FROM pg_namespace WHERE nspname='catalog_reconcile'"))[0]
-        if check["contract"]!='Case Bible metadata reconciliation contract v1; raw_duck dated facts are authoritative':
+        if check["contract"]!='Case Bible metadata reconciliation contract v1; si dated facts are authoritative':
             raise ValueError("Schema owner/contract mismatch")
     # stdout/stderr go to dated local receipts, avoiding pipe deadlocks and credential logging.
     with (root/"publish.stdout").open("x",encoding="utf-8") as stdout, (root/"publish.stderr").open("x",encoding="utf-8") as stderr:
@@ -46,7 +46,7 @@ def publish(root, apply=False):
             stream.write(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
             generation=manifest["generation_id"]
             def send(table, rows):
-                stream.write("\nCOPY raw_duck."+table+" FROM STDIN WITH (FORMAT CSV);\n")
+                stream.write("\nCOPY si.si_"+table+" FROM STDIN WITH (FORMAT CSV);\n")
                 writer=csv.writer(stream,lineterminator="\n")
                 count=0
                 for identity,payload in rows:
@@ -54,7 +54,7 @@ def publish(root, apply=False):
                 stream.write("\\.\n");stream.flush();emit("published_table_streamed",table=table,rows=count)
                 return count
             # Generation and data commit atomically; readers cannot see a partially loaded generation.
-            stream.write("\nCOPY raw_duck.reconcile_generations_20260920 (generation_id,status,manifest) FROM STDIN WITH (FORMAT CSV);\n")
+            stream.write("\nCOPY si.si_reconcile_generations_20260920 (generation_id,status,manifest) FROM STDIN WITH (FORMAT CSV);\n")
             csv.writer(stream,lineterminator="\n").writerow([generation,manifest["status"],json.dumps(manifest)])
             stream.write("\\.\n")
             expected={}
@@ -71,14 +71,14 @@ def publish(root, apply=False):
                         yield stable_id(dataset,number),{"dataset":dataset,"record":r}
             expected["reconcile_packages_20260920"]=send("reconcile_packages_20260920",packages())
             for table,count in expected.items():
-                stream.write(f"DO $$ BEGIN IF (SELECT count(*) FROM raw_duck.{table} WHERE generation_id='{generation}') <> {count} THEN RAISE EXCEPTION 'row conservation failed'; END IF; END $$;\n")
+                stream.write(f"DO $$ BEGIN IF (SELECT count(*) FROM si.si_{table} WHERE generation_id='{generation}') <> {count} THEN RAISE EXCEPTION 'row conservation failed'; END IF; END $$;\n")
             stream.write("COMMIT;\n");stream.close();proc.stdin.close()
             if proc.wait(timeout=600):raise RuntimeError("Publication failed; inspect dated stderr receipt")
         finally:
             if proc.poll() is None:proc.terminate()
     actual={}
     for table,count in expected.items():
-        actual[table]=list(pg.rows(f"SELECT count(*) AS n FROM raw_duck.{table} WHERE generation_id='{generation}'"))[0]["n"]
+        actual[table]=list(pg.rows(f"SELECT count(*) AS n FROM si.si_{table} WHERE generation_id='{generation}'"))[0]["n"]
         if actual[table]!=count:raise RuntimeError("Post-commit count differs")
     save_json(root/"published.json",{"generation_id":generation,"tables":actual,"status":"live_readback_verified"})
     emit("publication_verified",generation_id=generation,tables=actual)

@@ -130,8 +130,8 @@ def scope(work):
         raise ValueError('no_unrepaired_targets')
     pairs = ','.join('(' + literal(r['src_key'].rsplit('/', 1)[-1]) + ',' + str(r['size']) + ')' for r in damaged)
     base = 'WITH names(name,size) AS (VALUES ' + pairs + ') '
-    objects = prior.pg_rows(base + "SELECT DISTINCT o.* FROM raw_duck.bucket_objects_current o JOIN names n ON regexp_replace(o.key,'^.*/','')=n.name AND o.size=n.size WHERE provider='b2' AND bucket='salem-data'")
-    occurrences = prior.pg_rows(base + "SELECT DISTINCT o.* FROM raw_duck.source_occurrences o JOIN names n ON regexp_replace(o.path,'^.*/','')=n.name AND o.size=n.size")
+    objects = prior.pg_rows(base + "SELECT DISTINCT o.* FROM si.si_bucket_objects_current o JOIN names n ON regexp_replace(o.key,'^.*/','')=n.name AND o.size=n.size WHERE provider='b2' AND bucket='salem-data'")
+    occurrences = prior.pg_rows(base + "SELECT DISTINCT o.* FROM si.si_source_occurrences o JOIN names n ON regexp_replace(o.path,'^.*/','')=n.name AND o.size=n.size")
     identities = []
     md5s = set()
     historical_keys = set()
@@ -144,7 +144,7 @@ def scope(work):
     if md5s:
         values = ','.join('('+literal(md5)+','+str(size)+')' for md5,size in sorted(md5s))
         identities += prior.pg_rows('WITH candidates(md5,size) AS (VALUES '+values+
-            ') SELECT DISTINCT b.sha1,b.size FROM raw_duck.md5_sha1_bridge_20261002 b JOIN candidates c USING(md5,size)')
+            ') SELECT DISTINCT b.sha1,b.size FROM si.si_md5_sha1_bridge_20261002 b JOIN candidates c USING(md5,size)')
     if historical_keys:
         values = ','.join('('+literal(key)+','+str(size)+')' for key,size in sorted(historical_keys))
         identities += prior.pg_rows('WITH candidates(key,size) AS (VALUES '+values+
@@ -153,7 +153,7 @@ def scope(work):
     if unique:
         values = ','.join('('+literal(sha1)+','+str(size)+')' for sha1,size in sorted(unique))
         objects += prior.pg_rows('WITH candidates(sha1,size) AS (VALUES '+values+
-            ") SELECT DISTINCT o.* FROM raw_duck.bucket_objects_current o JOIN candidates c USING(sha1,size) WHERE provider='b2' AND bucket='salem-data'")
+            ") SELECT DISTINCT o.* FROM si.si_bucket_objects_current o JOIN candidates c USING(sha1,size) WHERE provider='b2' AND bucket='salem-data'")
     objects = list({(o['provider'],o['bucket'],o['key']):o for o in objects}.values())
     if len(objects)>2000:
         raise ValueError('bounded_candidate_scope_exceeded')
