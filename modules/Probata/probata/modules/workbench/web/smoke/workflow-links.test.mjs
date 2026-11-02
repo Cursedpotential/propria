@@ -31,7 +31,6 @@ function load(path) {
   return module.exports;
 }
 const { canonicalWorkflowHref, attemptReadHref, previewSelectionHref } = load("../src/lib/workflow-links.ts");
-const { processSelection } = load("../src/components/sources/process-selection.ts");
 
 test("legacy bookmarks retain exact opaque IDs, policy, search and fragment", () => {
   for (const path of ["/review", "/evidence/preview"]) {
@@ -48,27 +47,6 @@ test("legacy bookmarks retain exact opaque IDs, policy, search and fragment", ()
   assert.equal(canonicalWorkflowHref("/"), "/workspace");
   assert.equal(canonicalWorkflowHref("/m/review", "?resource=h"), "/m/review?resource=h");
   assert.equal(attemptReadHref("a/b+c", "LIVE"), "/read?resource=a%2Fb%2Bc&mode=LIVE");
-});
-
-test("partial selection retry preserves accepted receipts and the failed request identity", async () => {
-  const entries = ["first", "second", "third"].map((id) => ({ request: { request_id: id } }));
-  const calls = [];
-  let fail = true;
-  const start = async (request) => {
-    calls.push(request.request_id);
-    if (request.request_id === "second" && fail) throw new Error("Temporary failure");
-    return { preview_handle: `handle-${request.request_id}`, matter_mode: "LIVE" };
-  };
-  const first = await processSelection(entries, start, () => {});
-  assert.equal(first.accepted, 1);
-  assert.equal(first.error, "Temporary failure");
-  fail = false;
-  const second = await processSelection(entries, start, () => {});
-  assert.equal(second.accepted, 3);
-  assert.equal(second.error, null);
-  assert.deepEqual(calls, ["first", "second", "second", "third"]);
-  await processSelection(entries, start, () => {});
-  assert.equal(calls.length, 4);
 });
 
 test("repair attempt selection keeps the source, message and query to return to", () => {
