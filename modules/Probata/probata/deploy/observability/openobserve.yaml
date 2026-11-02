@@ -41,6 +41,8 @@ services:
       - /data/probata/secrets/openobserve/root-password:/run/secrets/openobserve-password:ro
       - /data/probata/volumes/alloy:/var/lib/alloy
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Docker 29 keeps container state in containerd; cAdvisor needs its socket to name containers.
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
       - /:/host/root:ro,rslave
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
