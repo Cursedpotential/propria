@@ -80,7 +80,7 @@ Images get indexed too (owner, 2026-11-01), including attachments embedded in SM
 
 The three XMLs, chosen by the owner 2026-11-01: `sms-20221104024709.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
 
-**Blocker found 2026-11-01:** the Superindex worker's `INTAKE_CATALOG_DSN` has no password, so its DuckDB attach to the catalog fails with `no password supplied`. The discover and extract stages use that attach, so the pilot can't run through them until this is fixed.
+**Naming (owner, 2026-11-01):** anything that's part of the Superindex gets the `si_` prefix so it isn't deleted by accident. These tables get copied, merged or joined into the Intake catalog when ready.
 
 Keeping the results of pass 2 means an entity added later needs no second read of B2. The extractor is not chosen; Probata's entity extraction code is the first place to look.
 
