@@ -14,6 +14,7 @@ services:
       # so a fixed suffix supplies one. The collectors' password file is copied from the running container.
       ZO_ROOT_USER_PASSWORD: "${SERVICE_PASSWORD_OPENOBSERVE}_Zz9!"
       ZO_TELEMETRY: "false"
+      ZO_COMPACT_DATA_RETENTION_DAYS: "30"
     volumes:
       - /data/probata/volumes/openobserve:/data
     ports:
@@ -34,6 +35,7 @@ services:
       O2_ENDPOINT: http://openobserve:5080/api/default
       O2_USER: admin@propria.local
       HOST_LABEL: ovh-files
+      LOG_STREAM: logs_ovh_files
     volumes:
       - /data/probata/config/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /data/probata/secrets/openobserve/root-password:/run/secrets/openobserve-password:ro
@@ -43,6 +45,9 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
     ports:
       - "100.91.190.107:4317:4317"
       - "100.91.190.107:4318:4318"

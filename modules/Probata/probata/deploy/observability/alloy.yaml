@@ -15,6 +15,7 @@ services:
       O2_ENDPOINT: http://100.91.190.107:5080/api/default
       O2_USER: admin@propria.local
       HOST_LABEL: ovh-app
+      LOG_STREAM: logs_ovh_app
     volumes:
       - /data/probata/config/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /data/probata/secrets/openobserve/root-password:/run/secrets/openobserve-password:ro
@@ -24,6 +25,9 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
     ports:
       - "100.72.169.40:4317:4317"
       - "100.72.169.40:4318:4318"

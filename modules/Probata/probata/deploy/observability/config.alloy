@@ -22,10 +22,19 @@ otelcol.exporter.otlphttp "o2" {
   }
 }
 
+// Logs go to one stream per host (LOG_STREAM, e.g. logs_ovh_files); metrics and traces use OpenObserve defaults.
+otelcol.exporter.otlphttp "o2_logs" {
+  client {
+    endpoint = sys.env("O2_ENDPOINT")
+    auth     = otelcol.auth.basic.o2.handler
+    headers  = { "stream-name" = sys.env("LOG_STREAM") }
+  }
+}
+
 otelcol.processor.batch "out" {
   output {
     metrics = [otelcol.exporter.otlphttp.o2.input]
-    logs    = [otelcol.exporter.otlphttp.o2.input]
+    logs    = [otelcol.exporter.otlphttp.o2_logs.input]
     traces  = [otelcol.exporter.otlphttp.o2.input]
   }
 }
@@ -48,9 +57,12 @@ prometheus.exporter.unix "host" {
   sysfs_path  = "/host/sys"
 }
 
+// Only the labels that name a container's stack and part are kept on its metrics.
 prometheus.exporter.cadvisor "containers" {
-  docker_host      = "unix:///var/run/docker.sock"
-  storage_duration = "5m"
+  docker_host                  = "unix:///var/run/docker.sock"
+  storage_duration             = "5m"
+  store_container_labels       = false
+  allowlisted_container_labels = ["coolify.resourceName", "com.docker.compose.service"]
 }
 
 prometheus.scrape "local" {
@@ -59,10 +71,34 @@ prometheus.scrape "local" {
   forward_to      = [prometheus.relabel.host.receiver]
 }
 
+// stack = the Coolify app or service a container belongs to; part = its compose service.
+// Containers outside a Coolify stack (Coolify itself, its proxy) use their own name for both.
 prometheus.relabel "host" {
   rule {
     target_label = "host"
     replacement  = sys.env("HOST_LABEL")
+  }
+  rule {
+    source_labels = ["name"]
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["name"]
+    target_label  = "part"
+  }
+  rule {
+    source_labels = ["container_label_coolify_resourceName"]
+    regex         = "(.+)"
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "part"
+  }
+  rule {
+    regex  = "container_label_.*"
+    action = "labeldrop"
   }
   forward_to = [otelcol.receiver.prometheus.in.receiver]
 }
@@ -87,6 +123,30 @@ discovery.relabel "containers" {
     target_label = "host"
     replacement  = sys.env("HOST_LABEL")
   }
+  rule {
+    target_label = "source"
+    replacement  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "part"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_coolify_resourceName"]
+    regex         = "(.+)"
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "part"
+  }
 }
 
 loki.source.docker "containers" {
@@ -98,4 +158,30 @@ loki.source.docker "containers" {
 
 otelcol.receiver.loki "in" {
   output { logs = [otelcol.processor.batch.out.input] }
+}
+
+// The host's own system log (sshd, Docker daemon, kernel, systemd units) from the journal.
+// Starts from the last hour on first run so the multi-GB history is not replayed.
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "ident"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+loki.source.journal "host" {
+  path          = "/var/log/journal"
+  max_age       = "1h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { host = sys.env("HOST_LABEL"), source = "journal", stack = "host", part = "system" }
+  forward_to    = [otelcol.receiver.loki.in.receiver]
 }
