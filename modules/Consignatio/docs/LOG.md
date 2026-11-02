@@ -3669,3 +3669,14 @@ Checked for the retry: no tool-name collisions, `JWT_SECRET_KEY` and `AUTH_ENCRY
 **Rollback:** needs the 1.0.4 image and the database dump together: `/data/propria/audits/contextforge-upgrade-20261101/contextforge-1.0.4-before-1.1.0-retry.dump` on ovh-files (sha256 starts `b7cbbf03d580b712`, 70 data tables).
 
 **Also found:** the Superindex's Weaviate classes report 0 rows, so its chunk, message, document and image search returns nothing. They were emptied in the 2026-10-30 historical cleanup (21 classes; `docs/handoffs/HANDOFF-2026-10-30-UNIFIED-INTAKE-RAGFLOW.md`; class folders dated 10-30 14:29 on ovh-files). B2 originals and the catalog were kept. No Weaviate backup found. Open item in [URGENT-TODO.md](URGENT-TODO.md).
+
+## 2026-11-01 — Superindex rebuild: Facebook person-to-person extract, first run (owner)
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-01._
+
+- Source: the one zip of the 2025-08-18 Facebook export that holds the message JSON (the other 8 readable zips hold no message files; the 10th, 0.23 GB, doesn't open as a zip). 232 MB read from B2 by ranged reads.
+- Output on ovh-files, not in Git: `/data/consignatio/volumes/superindex/output/pilot-20261101/facebook/` (`messages.parquet` 34 MB with native JSON, `participants.parquet`, `participants.csv`). No store or search index was written.
+- Read back: 687 message files, 0 unreadable; 441,706 messages written and read back; 652 thread folders; 777 participants; dates 2018-01-01 to 2025-08-16; 440,315 from 2018-02 on.
+- By thread: one-to-one 588 threads, 117,510 messages; group 22 threads, 313,049; no other party listed 42 threads, 11,147. Nothing was dropped; `thread_kind` and `in_date_window` are flags. One-to-one still includes pages and bots.
+- SMS XML sizes: dates and counts from file headers and samples are in `docs/planning/superindex-rebuild-20261101.md`.
+- Open: the worker's catalog DSN has no password (`URGENT-TODO.md`), so this run read a known key directly rather than through discovery. The script is not yet a Temporal Activity.

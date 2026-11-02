@@ -78,6 +78,10 @@ Images get indexed too (owner, 2026-11-01), including attachments embedded in SM
 - Not indexed: photos and screenshots before the cutoff, memes, irrelevant screenshots and work-related images.
 - The decision model makes most of the other calls, including what counts as a meme or an irrelevant screenshot.
 
+- Every image from the cutoff on gets classified, screenshot or not: which platform it's from, whose device it's likely from, and further items the owner will list.
+
+Platform and likely device are recorded as inferences with their basis and confidence. They don't change the device holder of a source, which comes from its device folder.
+
 Read until corrected: the owner said "2018" here and "February 2018" earlier, so the cutoff stays February 2018 for both. A dateless image from a messaging source stays in. The entity step doesn't filter images.
 
 The three XMLs, chosen by the owner 2026-11-01: `sms-11-10-2022 11-30-31.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
