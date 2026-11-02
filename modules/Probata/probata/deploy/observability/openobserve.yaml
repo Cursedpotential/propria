@@ -1,0 +1,46 @@
+# OpenObserve (metrics, logs, traces) plus this host's Alloy collector, on ovh-files.
+# Owner, 2026-11-02: one observability backend; Grafana dashboards can sit on top later. Replaces the
+# three glances "portal-stats" services. Tailnet only.
+# The root password is a Coolify-generated magic variable (never typed or shown). After the first deploy it is
+# copied server-side into /data/probata/secrets/openobserve/root-password for the collectors.
+services:
+  openobserve:
+    image: openobserve/openobserve:v1.1.2
+    restart: unless-stopped
+    environment:
+      ZO_DATA_DIR: /data
+      ZO_ROOT_USER_EMAIL: admin@propria.local
+      ZO_ROOT_USER_PASSWORD: ${SERVICE_PASSWORD_OPENOBSERVE}
+      ZO_TELEMETRY: "false"
+    volumes:
+      - /data/probata/volumes/openobserve:/data
+    ports:
+      - "100.91.190.107:5080:5080"
+      - "100.91.190.107:5081:5081"
+
+  alloy:
+    image: grafana/alloy:v1.21.3
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy
+      - /etc/alloy/config.alloy
+    environment:
+      O2_ENDPOINT: http://openobserve:5080/api/default
+      O2_USER: admin@propria.local
+      HOST_LABEL: ovh-files
+    volumes:
+      - /data/probata/config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /data/probata/secrets/openobserve/root-password:/run/secrets/openobserve-password:ro
+      - /data/probata/volumes/alloy:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /:/host/root:ro,rslave
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    ports:
+      - "100.91.190.107:4317:4317"
+      - "100.91.190.107:4318:4318"

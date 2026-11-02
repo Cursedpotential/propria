@@ -1,0 +1,101 @@
+// Grafana Alloy collector for one Propria host (owner, 2026-11-02: OpenObserve for metrics, logs and traces).
+// Deployed by deploy/observability/openobserve.yaml (ovh-files) and alloy.yaml (ovh-app).
+// Coolify keeps no checkout beside the rendered compose, so this file is copied to
+// /data/probata/config/alloy/config.alloy on each host and mounted from there.
+// Inputs: host /proc, /sys, root fs, the Docker socket, and OTLP from apps on :4317 (gRPC) / :4318 (HTTP).
+// Output: everything to OpenObserve over OTLP/HTTP with basic auth (password read from a mounted file).
+
+local.file "o2_password" {
+  filename  = "/run/secrets/openobserve-password"
+  is_secret = true
+}
+
+otelcol.auth.basic "o2" {
+  username = sys.env("O2_USER")
+  password = local.file.o2_password.content
+}
+
+otelcol.exporter.otlphttp "o2" {
+  client {
+    endpoint = sys.env("O2_ENDPOINT")
+    auth     = otelcol.auth.basic.o2.handler
+  }
+}
+
+otelcol.processor.batch "out" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.o2.input]
+    logs    = [otelcol.exporter.otlphttp.o2.input]
+    traces  = [otelcol.exporter.otlphttp.o2.input]
+  }
+}
+
+// Traces, metrics and logs that applications send over OpenTelemetry.
+otelcol.receiver.otlp "apps" {
+  grpc { endpoint = "0.0.0.0:4317" }
+  http { endpoint = "0.0.0.0:4318" }
+  output {
+    metrics = [otelcol.processor.batch.out.input]
+    logs    = [otelcol.processor.batch.out.input]
+    traces  = [otelcol.processor.batch.out.input]
+  }
+}
+
+// Host and per-container metrics, labelled with the host name.
+prometheus.exporter.unix "host" {
+  rootfs_path = "/host/root"
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+}
+
+prometheus.exporter.cadvisor "containers" {
+  docker_host      = "unix:///var/run/docker.sock"
+  storage_duration = "5m"
+}
+
+prometheus.scrape "local" {
+  targets         = array.concat(prometheus.exporter.unix.host.targets, prometheus.exporter.cadvisor.containers.targets)
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.host.receiver]
+}
+
+prometheus.relabel "host" {
+  rule {
+    target_label = "host"
+    replacement  = sys.env("HOST_LABEL")
+  }
+  forward_to = [otelcol.receiver.prometheus.in.receiver]
+}
+
+otelcol.receiver.prometheus "in" {
+  output { metrics = [otelcol.processor.batch.out.input] }
+}
+
+// Every container's logs, labelled with container and host.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    target_label = "host"
+    replacement  = sys.env("HOST_LABEL")
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [otelcol.receiver.loki.in.receiver]
+}
+
+otelcol.receiver.loki "in" {
+  output { logs = [otelcol.processor.batch.out.input] }
+}
