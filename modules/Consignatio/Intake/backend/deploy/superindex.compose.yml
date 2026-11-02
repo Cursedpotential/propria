@@ -154,6 +154,8 @@ x-superindex-env: &superindex-env
 x-superindex-volumes: &superindex-volumes
   - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
   - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
+  # Owner, 2026-11-01: the bucket through OpenList's WebDAV mount on the host, read-only; b2/salem-data is under it. Reads add no disk use.
+  - /srv/openlist:/mnt/si_openlist:ro,rslave
   - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
   - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool
   - /data/consignatio/volumes/superindex/home:/home/superindex
