@@ -70,7 +70,15 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 
 Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk is one good Facebook export, one good Google Takeout, three SMS XMLs (one from 2022, one from 2024, and a small one from late 2024 or early 2025 off the other party's phone) and the contact lists (owner, 2026-11-01), which should set most of the rules. Results are labelled by whose device they came from.
 
-Images get indexed too (owner, 2026-11-01), including attachments embedded in SMS XML. How the date and entity passes apply to photos with no text is not decided. The existing image stage is off by default, doesn't handle HEIC, and publishes to Weaviate, which is retiring.
+Images get indexed too (owner, 2026-11-01), including attachments embedded in SMS XML. The existing image stage is off by default, doesn't handle HEIC, and publishes to Weaviate, which is retiring.
+
+**Image rules (owner, 2026-11-01):**
+
+- Always indexed from the date cutoff on, skipping the decision model: anything from her phone or from a messaging platform.
+- Not indexed: photos and screenshots before the cutoff, memes, irrelevant screenshots and work-related images.
+- The decision model makes most of the other calls, including what counts as a meme or an irrelevant screenshot.
+
+Read until corrected: the owner said "2018" here and "February 2018" earlier, so the cutoff stays February 2018 for both. A dateless image from a messaging source stays in. The entity step doesn't filter images.
 
 The three XMLs, chosen by the owner 2026-11-01: `sms-11-10-2022 11-30-31.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
 
