@@ -28,3 +28,17 @@ Matt, 2026-11-02: this is earlier work saved as a backup. It moves under a schem
 - Scan dates in `ts` are about June 2026.
 - `source_path` values are relative desktop paths, not B2 keys, so these rows don't join to the catalog without a path match. Not attempted.
 - Quality not checked: face names, classifications and relevance are machine output unless a person labelled them.
+
+## DuckDB (read 2026-11-02)
+
+`pg_duckdb` 1.1.0 is installed in both `casebible` databases, and its tables are empty on both. The files below are on ovh-files and were read from temporary copies, which were removed. Not moved.
+
+| File under `/data/probata/volumes` | Rows | What |
+|---|---|---|
+| `timeline-mvp/timeline_build.duckdb` | 1,080,505 raw, 551,877 deduplicated | The 2026-09-18 message timeline with per-row source provenance. SMS XML 509,506 raw, 105,495 deduplicated; Messenger 497,491 raw, 434,560 deduplicated |
+| `timeline-mvp/timeline_heavy.duckdb`, `timeline.duckdb` | 582,029 and 498,476 | Raw events the build combined, plus per-file status (1,754 files) |
+| `devbox/home/work/elt-msg-a1` to `a7/proposal/*/proposal.duckdb` | a1 95,440; a2 96,046; a3 28,179; a5 60,810; a6 52,924; a7 44,253 | The 2026-09-24 extraction attempts: iMessage, Google Voice, her phone including a Takeout `allsms` export, and 12 truncated 2026 backups salvaged in a5 |
+
+`/data/probata/docs-private/claims-audit-2026-09-07/extract/codex.duckdb` (9.2 GB) wasn't read.
+
+The per-format deduplicated SMS count of 105,495 matches the "about 105,500" read from `raw_duck.msg_events_20260918`, so that table's counts come from the 2026-09-18 build, not a device-aware one. Whether it merged across devices isn't checked.
