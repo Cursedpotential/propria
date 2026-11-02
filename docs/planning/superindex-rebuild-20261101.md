@@ -74,7 +74,7 @@ Images get indexed too (owner, 2026-11-01), including attachments embedded in SM
 
 **Classification rules:** the owner's rules for messages, documents and images are kept in one place, the catalog skill's `references/classification.md` in the `propria-plugins` repository (`case-bible/skills/cb-catalog`).
 
-**Containers and packages (owner, 2026-11-01):** an export is a flagged container and each kept thread a flagged package, so they can go through import into the Intake catalog. The Intake catalog reuses the Superindex's indexes and vectors to save room. Flags exist for the Facebook export; the import and the reuse are not built.
+**Containers and packages (owner, 2026-11-01):** an export is a flagged container and each kept thread a flagged package, so they can go through import into the Intake catalog. A container moves as one whole, and packages are analyzed from within it. The Intake catalog reuses the Superindex's indexes and vectors to save room. Flags exist for the Facebook export; the import and the reuse are not built.
 
 **Faces (wanted, not built):** the options are a face step that stores vectors only on the thinned images (default), or running Immich or PhotoPrism. Immich and PhotoPrism have old volumes on ovh-files (1.9 GB and 13 GB) but no containers.
 
