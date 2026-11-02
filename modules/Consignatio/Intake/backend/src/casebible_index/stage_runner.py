@@ -245,7 +245,7 @@ async def stage_extract(
         else ""
     )
     receipts = sorted(
-        (settings.output_dir / "receipts").glob("*-index-*.json"), key=lambda p: p.stat().st_mtime
+        (settings.output_dir / "si_receipts").glob("*-index-*.json"), key=lambda p: p.stat().st_mtime
     )
     fresh = [p for p in receipts if p.stat().st_mtime >= started - 1]
     detail: dict[str, Any] = json.loads(fresh[-1].read_text(encoding="utf-8")) if fresh else {}

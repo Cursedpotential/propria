@@ -40,7 +40,7 @@ def _posix(path: Path) -> str:
 
 
 def vectors_dir(output_dir: Path, slot: str) -> Path:
-    return output_dir / "datasets" / "vectors" / slot
+    return output_dir / "si_datasets" / "vectors" / slot
 
 
 def vector_schema() -> pa.Schema:
@@ -68,7 +68,7 @@ def chunk_source_sql(output_dir: Path) -> str:
     """
     chunks = (
         "(SELECT * FROM "
-        f"read_parquet('{_posix(output_dir / 'datasets' / 'chunks' / '*.parquet')}', "
+        f"read_parquet('{_posix(output_dir / 'si_datasets' / 'chunks' / '*.parquet')}', "
         "union_by_name = true) UNION ALL BY NAME "
         "SELECT NULL::VARCHAR AS content_hash, NULL::VARCHAR AS chunker_version WHERE false)"
     )
@@ -84,7 +84,7 @@ def chunk_source_sql(output_dir: Path) -> str:
 def select_pending(output_dir: Path, slot: str, limit: int) -> tuple[list[tuple[str, str]], bool]:
     """Up to ``limit`` (content_hash, text) pairs lacking a vector for ``slot``, and whether more
     remain."""
-    if not any((output_dir / "datasets" / "chunks").glob("*.parquet")):
+    if not any((output_dir / "si_datasets" / "chunks").glob("*.parquet")):
         return [], False
     vec = vectors_dir(output_dir, slot)
     have = (

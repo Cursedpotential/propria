@@ -42,7 +42,7 @@ class SemanticSearcher:
         snapshot = newest_snapshot(self.settings.output_dir)
         if snapshot is None:
             raise FileNotFoundError("No active index snapshot exists; run `casebible-index index`")
-        chunks_dir = self.settings.output_dir / "datasets" / "chunks"
+        chunks_dir = self.settings.output_dir / "si_datasets" / "chunks"
         if not any(chunks_dir.glob("*.parquet")):
             return SearchResponse(
                 query=query,
@@ -88,7 +88,7 @@ class SemanticSearcher:
         document_type: str | None,
         path_prefix: str | None,
     ) -> list[dict[str, object]]:
-        chunks_glob = self.settings.output_dir / "datasets" / "chunks" / "*.parquet"
+        chunks_glob = self.settings.output_dir / "si_datasets" / "chunks" / "*.parquet"
         clauses: list[str] = []
         parameters: list[object] = [vector]
         if document_type:
@@ -148,7 +148,7 @@ def list_documents(settings: Settings, *, limit: int = 100) -> list[dict[str, ob
     snapshot = newest_snapshot(settings.output_dir)
     if snapshot is None:
         return []
-    documents_glob = settings.output_dir / "datasets" / "documents" / "*.parquet"
+    documents_glob = settings.output_dir / "si_datasets" / "documents" / "*.parquet"
     if not any(documents_glob.parent.glob(documents_glob.name)):
         return []
     connection = duckdb.connect(":memory:")
@@ -271,8 +271,8 @@ def run_lake_query(settings: Settings, sql: str, *, limit: int = 200) -> dict[st
         if keyword in lowered:
             raise DuckDbQueryError(f"Disallowed keyword in query: {keyword.strip()}")
     bounded_limit = min(max(limit, 1), 1000)
-    documents_glob = settings.output_dir / "datasets" / "documents" / "*.parquet"
-    chunks_glob = settings.output_dir / "datasets" / "chunks" / "*.parquet"
+    documents_glob = settings.output_dir / "si_datasets" / "documents" / "*.parquet"
+    chunks_glob = settings.output_dir / "si_datasets" / "chunks" / "*.parquet"
     connection = duckdb.connect(":memory:")
     try:
         if any(documents_glob.parent.glob(documents_glob.name)):
@@ -339,7 +339,7 @@ def lookup_document(settings: Settings, absolute_path: str) -> dict[str, object]
     snapshot = newest_snapshot(settings.output_dir)
     if snapshot is None:
         return {"found": False, "reason": "no_active_index_snapshot", "duplicates": []}
-    documents_glob = settings.output_dir / "datasets" / "documents" / "*.parquet"
+    documents_glob = settings.output_dir / "si_datasets" / "documents" / "*.parquet"
     if not any(documents_glob.parent.glob(documents_glob.name)):
         return {"found": False, "reason": "no_active_index_snapshot", "duplicates": []}
     connection = duckdb.connect(":memory:")

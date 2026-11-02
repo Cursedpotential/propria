@@ -20,7 +20,7 @@ def test_legacy_shards_do_not_fail_or_gain_guessed_identity(tmp_path: Path) -> N
     Side effects: writes fixture Parquet files only. Pick this regression when changing
     the shared embedding/publication relation or migrating historical index schemas.
     """
-    chunks = tmp_path / "datasets" / "chunks"
+    chunks = tmp_path / "si_datasets" / "chunks"
     chunks.mkdir(parents=True)
     legacy = chunks / "legacy.parquet"
     pq.write_table(

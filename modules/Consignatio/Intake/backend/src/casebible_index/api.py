@@ -562,7 +562,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         modified by inspection.
         """
         config = lake()
-        root = config.output_dir / "cycles"
+        root = config.output_dir / "si_cycles"
         recent: list[dict[str, object]] = []
         issues: list[dict[str, str]] = []
         selected: list[object] = []

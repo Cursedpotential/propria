@@ -72,7 +72,7 @@ def _publish_connection(output_dir: Path, purpose: str) -> duckdb.DuckDBPyConnec
     Creates a unique scratch directory, never source or index data. Use for large
     publish queries rather than a default connection that spills under the read-only cwd.
     """
-    spill_dir = output_dir.resolve() / "scratch" / "duckdb" / f"{purpose}-{uuid.uuid4().hex}"
+    spill_dir = output_dir.resolve() / "si_scratch" / "duckdb" / f"{purpose}-{uuid.uuid4().hex}"
     spill_dir.mkdir(parents=True, exist_ok=False)
     con = duckdb.connect()
     try:
@@ -84,7 +84,7 @@ def _publish_connection(output_dir: Path, purpose: str) -> duckdb.DuckDBPyConnec
 
 
 def ledger_dir(output_dir: Path) -> Path:
-    return output_dir / "datasets" / "published"
+    return output_dir / "si_datasets" / "published"
 
 
 def _ledger_relation(output_dir: Path) -> str | None:
@@ -122,7 +122,7 @@ def pending_batch_sql(output_dir: Path, slots: list[VectorSlot], limit: int) -> 
     ranking to their hashes. Use for publication rather than relocation.
     """
     vectors = _ready_vectors(output_dir, slots)
-    if vectors is None or not any((output_dir / "datasets" / "chunks").glob("*.parquet")):
+    if vectors is None or not any((output_dir / "si_datasets" / "chunks").glob("*.parquet")):
         return None
     ledger = _ledger_relation(output_dir)
     chunks = chunk_source_sql(output_dir)
@@ -267,7 +267,7 @@ def moved_documents_sql(output_dir: Path, limit: int) -> str | None:
     """Documents whose newest locator differs from the vault_key their objects were published
     with."""
     ledger = _ledger_relation(output_dir)
-    locators = output_dir / "datasets" / "locators"
+    locators = output_dir / "si_datasets" / "locators"
     if ledger is None or not (locators.is_dir() and any(locators.glob("*.parquet"))):
         return None
     return f"""

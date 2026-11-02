@@ -17,13 +17,13 @@ returns the committed watermark and the newest cycles.
 
 | Stage (Activity) | One job | Reads | Writes |
 |---|---|---|---|
-| `superindex_discover_activity` | catalog watermark per (provider, bucket); classify every object; ends the cycle when nothing changed | `raw_duck.bucket_objects_current` | `inventory/represented/<cycle>.parquet` (media and unsupported objects, with locator, size, sha1) |
-| `superindex_extract_activity` | CocoIndex incremental pass: extract + chunk + document rows (a child process; killed on cancel or past `INTAKE_EXTRACT_RSS_LIMIT_MB`) | B2/R2 objects that are new or changed (catalog size + sha1 memo) | `datasets/documents`, `chunks`, `members`, `locators`; the active snapshot |
-| `superindex_summarize_activity` | the separate summary pass over documents the index picks | Parquet only | `datasets/summaries` |
-| `superindex_embed_activity` | one vector slot for every distinct chunk text without one (one Activity per slot, in parallel) | Parquet | `datasets/vectors/<slot>` |
-| `superindex_publish_activity` | chunks + vectors -> Weaviate `CaseBibleChunks20261002`; patch the locator of moved files | Parquet | Weaviate; `datasets/published` |
+| `superindex_discover_activity` | catalog watermark per (provider, bucket); classify every object; ends the cycle when nothing changed | `raw_duck.bucket_objects_current` | `si_inventory/represented/<cycle>.parquet` (media and unsupported objects, with locator, size, sha1) |
+| `superindex_extract_activity` | CocoIndex incremental pass: extract + chunk + document rows (a child process; killed on cancel or past `INTAKE_EXTRACT_RSS_LIMIT_MB`) | B2/R2 objects that are new or changed (catalog size + sha1 memo) | `si_datasets/documents`, `chunks`, `members`, `locators`; the active snapshot |
+| `superindex_summarize_activity` | the separate summary pass over documents the index picks | Parquet only | `si_datasets/summaries` |
+| `superindex_embed_activity` | one vector slot for every distinct chunk text without one (one Activity per slot, in parallel) | Parquet | `si_datasets/vectors/<slot>` |
+| `superindex_publish_activity` | chunks + vectors -> Weaviate `CaseBibleChunks20261002`; patch the locator of moved files | Parquet | Weaviate; `si_datasets/published` |
 | `superindex_graph_activity` | project the active snapshot into the `surreal-intake` file graph; skips unless the snapshot changed and 24 h passed (the contract is snapshot-scoped, so a projection per slice would rewrite the corpus each time) | Parquet | surreal-intake |
-| `superindex_commit_activity` | advance the watermark, last, only after every stage succeeded | | `cycles/<id>/commit.json` |
+| `superindex_commit_activity` | advance the watermark, last, only after every stage succeeded | | `si_cycles/<id>/commit.json` |
 
 Extract and chunk are ONE Activity on purpose: extracted text streams into the chunker and is never materialized.
 That is what keeps a 1.3 GB export bounded. Splitting them would mean writing the whole text to disk between them.
@@ -103,7 +103,7 @@ slices per cycle keeps Temporal history small). Five single-purpose Activities p
 
 | Activity | One job | Reads | Writes |
 |---|---|---|---|
-| `superindex_image_fetch_activity` | select the next slice of images (inventory `media`, formats the embedders accept, at most 25 MiB, exact copies grouped by SHA-1) or, when none are left, scanned PDFs (extract stage status `skipped_no_text` joined to `inventory/pdf/<cycle>.parquet`, rendered to PNG pages by pypdfium2, at most 20 pages); stream each object from the bucket to the spool in 4 MiB windows | inventory, bucket | spool, `datasets/images/slices/<slice>.json` |
+| `superindex_image_fetch_activity` | select the next slice of images (inventory `media`, formats the embedders accept, at most 25 MiB, exact copies grouped by SHA-1) or, when none are left, scanned PDFs (extract stage status `skipped_no_text` joined to `si_inventory/pdf/<cycle>.parquet`, rendered to PNG pages by pypdfium2, at most 20 pages); stream each object from the bucket to the spool in 4 MiB windows | inventory, bucket | spool, `si_datasets/images/slices/<slice>.json` |
 | `superindex_image_facts_activity` | original time, device, GPS, size, and screenshot / photo / scan (`image_kind.py`, rule order recorded as `image_kind_basis`) | spool | `images/facts` |
 | `superindex_image_ocr_activity` | the text in the picture, engine `INTAKE_IMAGES_OCR_ENGINE` (`tesseract` default; `doctr` selectable once installed) | spool | `images/ocr` |
 | `superindex_image_embed_activity` | ONE slot, one Activity per slot in parallel (below) | spool | `images/vectors/<slot>` |
@@ -175,6 +175,6 @@ delete the five bucket objects, set the five Weaviate objects `active=false`, an
   `docs/LOG.md` (2026-10-03, image stage).
 - Retirement of Weaviate objects for files that left the catalog: reported by count, not performed (a content-addressed
   object can be shared by another live file).
-- Parquet `/search` for staged documents has no vectors (they live in `datasets/vectors` and Weaviate); semantic search of
+- Parquet `/search` for staged documents has no vectors (they live in `si_datasets/vectors` and Weaviate); semantic search of
   staged chunks is `POST /chunks/search`. A moved file's Parquet document rows keep its first key; Weaviate is patched.
 - `IntakeCorpus` (37,857 objects, the 2026-09-22 proofs) is untouched and still searched by `/filesystem/search`.

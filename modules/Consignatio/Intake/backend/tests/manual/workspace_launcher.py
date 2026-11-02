@@ -208,7 +208,7 @@ def run():
             "SOURCE_PLACEMENT_BUCKET": "salem-data",
             "SOURCE_PLACEMENT_PREFIX": "validation/propria-pivot-20261028/SourceCorpus",
             "SOURCE_OBJECT_DIR": str(ROOT / "uploads"),
-            "SOURCE_PLACEMENT_SCRATCH_ROOT": str(ROOT / "scratch"),
+            "SOURCE_PLACEMENT_SCRATCH_ROOT": str(ROOT / "si_scratch"),
             "SOURCE_PLACEMENT_MAX_BYTES": "1048576",
             "OBJECT_STORES_JSON": '{"b2":"/data/probata/secrets/casebible-b2.json"}',
             "TEMPORAL_ADDRESS": "100.91.190.107:7233",

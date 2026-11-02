@@ -115,11 +115,11 @@ def select_candidates(output_dir: Path, policy: dict[str, Any]) -> list[dict[str
     Inputs are the lake and summary policy; output is a bounded candidate list.
     Reads immutable Parquet only. Use for the separate summary pass after indexing.
     """
-    documents = output_dir / "datasets" / "documents"
+    documents = output_dir / "si_datasets" / "documents"
     snapshot = newest_snapshot(output_dir)
     if snapshot is None or not any(documents.glob("*.parquet")):
         return []
-    summaries = output_dir / "datasets" / "summaries"
+    summaries = output_dir / "si_datasets" / "summaries"
     done = (
         "SELECT document_id, version_id "
         f"FROM read_parquet('{_posix(summaries / '*.parquet')}', "
@@ -169,7 +169,7 @@ def read_document_text(
     """(text, coverage, ratio) from the document's own chunk shards: whole text, or
     beginning/middle/end chunks."""
     pattern = (
-        output_dir / "datasets" / "chunks" / f"{doc['document_id']}--{doc['version_id']}--*.parquet"
+        output_dir / "si_datasets" / "chunks" / f"{doc['document_id']}--{doc['version_id']}--*.parquet"
     )
     con = duckdb.connect()
     try:
@@ -252,7 +252,7 @@ def write_summary(
         "confidence": e.confidence,
         "review_notes": e.review_notes,
     }
-    folder = output_dir / "datasets" / "summaries"
+    folder = output_dir / "si_datasets" / "summaries"
     folder.mkdir(parents=True, exist_ok=True)
     stem = (
         f"{doc['document_id']}--{doc['version_id']}--"

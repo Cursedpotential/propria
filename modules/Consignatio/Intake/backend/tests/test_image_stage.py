@@ -105,7 +105,7 @@ def inventory(out: Path, rows: list[tuple], folder="represented") -> None:
         ],
         schema=REPRESENTED_SCHEMA,
     )
-    path = out / "inventory" / folder / "20261003T000000Z.parquet"
+    path = out / "si_inventory" / folder / "20261003T000000Z.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, path)
 
@@ -231,7 +231,7 @@ async def test_scanned_pdf_becomes_page_images_and_is_selected_only_when_it_had_
         ],
         "pdf",
     )
-    documents = out / "datasets" / "documents"
+    documents = out / "si_datasets" / "documents"
     documents.mkdir(parents=True)
     pq.write_table(
         pa.Table.from_pylist(
@@ -288,7 +288,7 @@ async def test_pdf_page_budget_resumes_remainder_and_only_then_marks_source_comp
     data = buffer.getvalue()
     source_sha1 = hashlib.sha1(data).hexdigest()
     inventory(out, [("proof/scan.pdf", len(data), source_sha1, "document")], "pdf")
-    docs = out / "datasets" / "documents"
+    docs = out / "si_datasets" / "documents"
     docs.mkdir(parents=True)
     pq.write_table(
         pa.Table.from_pylist(

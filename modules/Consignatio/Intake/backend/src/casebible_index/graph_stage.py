@@ -30,7 +30,7 @@ DEFAULT_MIN_INTERVAL_HOURS = 24.0
 
 def last_projection(output_dir: Path) -> dict[str, Any] | None:
     """The newest cycle receipt of a COMPLETED projection, from the cycle trail."""
-    root = output_dir / "cycles"
+    root = output_dir / "si_cycles"
     if not root.is_dir():
         return None
     for folder in sorted(root.glob("*"), reverse=True):

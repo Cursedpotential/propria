@@ -46,9 +46,9 @@ def _posix(path: Path) -> str:
 def documents_relation(output_dir: Path) -> str:
     """A FROM-clause relation: the documents dataset, with the newest summary overlaid where one
     exists."""
-    documents = output_dir / "datasets" / "documents" / "*.parquet"
+    documents = output_dir / "si_datasets" / "documents" / "*.parquet"
     base = f"read_parquet('{_posix(documents)}', union_by_name = true)"
-    summaries = output_dir / "datasets" / "summaries"
+    summaries = output_dir / "si_datasets" / "summaries"
     if not summaries.is_dir() or not any(summaries.glob("*.parquet")):
         return base
     replaced = [
