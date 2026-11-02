@@ -12,10 +12,10 @@ A Parquet file is a table saved as a file. DuckDB can query that file directly. 
 
 | Need | Use | Meaning |
 |---|---|---|
-| What objects are currently recorded in a bucket? | raw_duck.bucket_objects_current | Latest recorded generation per provider and bucket; check the timestamp and coverage |
-| What older listings exist? | raw_duck.bucket_objects | Historical generations; do not count all generations as current objects |
-| Where did a file come from? | raw_duck.source_occurrences and related lineage tables | Source observations and provenance, not proof of current physical placement |
-| What does a table cover? | raw_duck.catalog_registry | Status, scope, replacement and producer; descriptions can lag and need verification |
+| What objects are currently recorded in a bucket? | si.si_bucket_objects_current | Latest recorded generation per provider and bucket; check the timestamp and coverage |
+| What older listings exist? | si.si_bucket_objects | Historical generations; do not count all generations as current objects |
+| Where did a file come from? | si.si_source_occurrences and related lineage tables | Source observations and provenance, not proof of current physical placement |
+| What does a table cover? | si.si_catalog_registry | Status, scope, replacement and producer; descriptions can lag and need verification |
 | Portable SQL over a published generation | B2 consignatio/_system/lake/<generation>/ | Parquet snapshot plus manifest/schema; use exact generation |
 | Find words, topics or events inside files | `/cb-vsearch "query"` | One content-search tool; meaning/keyword retrieval, DuckDB filters and source-linked output |
 | Historical cleanup/repair proof | Dated proof tables and docs/receipts | Bounded analysis, not a replacement global catalog |
@@ -53,7 +53,7 @@ B2 can list a large object with a valid key, size and provider version ID while 
 
 The independent hash observations remain in the existing preservation ledger or `hash_pass_20261001`, with the verification workflow and retained artifact reference. Historical source hashes can establish recorded byte identity through those bridges; they do not constitute a fresh read of a local file. An upload receipt establishes transport observations; independent destination readback is recorded separately. Source: `modules/Consignatio/casebible/tools/d_drive_hash_compare_20261006.sql` and `r2_preservation_reconcile_20261006.py`, reviewed source commit `3e0206fd`; loader commit `886ec667` and version replay `casebible-inventory-version-replay-20261006-v1` / `01a11400-7c0d-7d36-8944-de14122b467b`.
 
-The old raw_duck.b2_objects was renamed to raw_duck_superseded.b2_intake_objects_20260914. The pre-dedupe vault listing became raw_duck_superseded.vault_objects_20260916_0810_prededupe. These are historical observations. An old Parquet file can retain its old filename after the PostgreSQL table is renamed; that does not recreate an active table.
+The old si.si_b2_objects was renamed to raw_duck_superseded.b2_intake_objects_20260914. The pre-dedupe vault listing became raw_duck_superseded.vault_objects_20260916_0810_prededupe. These are historical observations. An old Parquet file can retain its old filename after the PostgreSQL table is renamed; that does not recreate an active table.
 
 ## Search for content
 
@@ -125,16 +125,16 @@ Checks: live keyword and hybrid queries, all three categories, exact-ID retrieva
 Connect to database casebible in the Coolify casebible-pg container on ovh-files using the established approved connection. Do not use probata-db on port 5432 as a substitute; it is another database service. Discover the current container rather than copying a dated name.
 
     SELECT provider, bucket, listed_at, count(*) AS objects
-    FROM raw_duck.bucket_objects_current
+    FROM si.si_bucket_objects_current
     GROUP BY provider, bucket, listed_at;
 
     SELECT key, size, sha1, listed_at
-    FROM raw_duck.bucket_objects_current
+    FROM si.si_bucket_objects_current
     WHERE provider = 'b2' AND bucket = 'salem-data'
       AND key LIKE 'consignatio/casevault/%'
     LIMIT 100;
 
-    SELECT * FROM raw_duck.catalog_registry
+    SELECT * FROM si.si_catalog_registry
     WHERE object_name IN ('bucket_objects_current', 'source_occurrences');
 
 These shapes were checked against the live schema; aggregate inventory and registry queries were executed. Name and size alone do not establish byte equivalence. Hash identity does not establish usable content or complete exports.
@@ -143,7 +143,7 @@ These shapes were checked against the live schema; aggregate inventory and regis
 
 The maintained plugin launcher provides two distinct readers:
 
-    cbcat query "SELECT provider,bucket,listed_at,count(*) FROM raw_duck.bucket_objects_current GROUP BY 1,2,3"
+    cbcat query "SELECT provider,bucket,listed_at,count(*) FROM si.si_bucket_objects_current GROUP BY 1,2,3"
     cbcat lake
     cbcat lake bucket_objects_current "SELECT provider,bucket,count(*) FROM lake_table GROUP BY 1,2"
     cbcat lake catalog_registry "SELECT * FROM lake_table LIMIT 20"
@@ -158,9 +158,9 @@ Inventory observation, catalog loading and lake publication are separate stages.
 
 ### Receipts and current inventory selection
 
-`raw_duck.bucket_listing_receipts` is the receipt ledger. A validated, successful recursive listing of an entire bucket is `complete` when it contains objects and `empty` when it contains none. A successful zero-object result is an explicit observation, not an inference from missing object rows. `partial` records a listing that returned some objects but did not pass the full command/scope/identity checks; `failed` records a listing that could not be validated. Neither status replaces a current verified generation. Rows imported from earlier inventory history without a completion receipt are `legacy_unverified`; they remain visible as historical evidence and may serve only as the fallback until a verified generation exists.
+`si.si_bucket_listing_receipts` is the receipt ledger. A validated, successful recursive listing of an entire bucket is `complete` when it contains objects and `empty` when it contains none. A successful zero-object result is an explicit observation, not an inference from missing object rows. `partial` records a listing that returned some objects but did not pass the full command/scope/identity checks; `failed` records a listing that could not be validated. Neither status replaces a current verified generation. Rows imported from earlier inventory history without a completion receipt are `legacy_unverified`; they remain visible as historical evidence and may serve only as the fallback until a verified generation exists.
 
-For each provider/bucket, `raw_duck.bucket_inventory_current_receipts` selects the newest verified `complete` or `empty` whole-bucket receipt by `listed_at`, ahead of any legacy fallback. `raw_duck.bucket_objects_current` joins the selected receipt to object rows. An `empty` receipt therefore appears in the receipt view while correctly contributing zero rows to the object view. `partial` and `failed` generations never supersede a verified complete or empty observation. Read the receipt view as well as the object view when checking whether a bucket was observed and found empty.
+For each provider/bucket, `si.si_bucket_inventory_current_receipts` selects the newest verified `complete` or `empty` whole-bucket receipt by `listed_at`, ahead of any legacy fallback. `si.si_bucket_objects_current` joins the selected receipt to object rows. An `empty` receipt therefore appears in the receipt view while correctly contributing zero rows to the object view. `partial` and `failed` generations never supersede a verified complete or empty observation. Read the receipt view as well as the object view when checking whether a bucket was observed and found empty.
 
 **Verified observation on 2026-10-06 (America/New_York):** run `casebible-inventory-initial-20261006-v3`, Temporal run `01a113b6-ec9d-73b1-afb9-8c5183ee5d97`, completed with verified coverage for B2 `salem-data` and all nine account-visible R2 buckets. B2 `salem-data` was `complete` (572,511 objects); seven R2 buckets were `complete`, and `milvus-memsearch` plus `r2-explorer-bucket` were explicitly `empty`. All ten readbacks matched receipt object/byte counts and reported `is_current: true`; `previously_known_but_not_discovered` was empty. The observations finished at 2026-10-06 20:34 EDT; their `listed_at` values are on 2026-10-07 UTC. This is the latest verified inventory evidence recorded here, not a promise that later scheduled runs completed.
 
@@ -184,7 +184,7 @@ The initial attempt skipped views and failed its export; the old publisher also 
 
 Receipt status proves the scope and completion of the recorded listing command, not byte equivalence, content readability, source-history completeness, or coverage of a different provider/bucket scope. Consult the exact generation receipt and its retained raw-listing hash before making those separate claims.
 
-The October 6 registry repair resolved all 33 previously unknown classifications through three guarded Temporal batches (19, 9 and 5 rows), with exact before/after payload readbacks. The registry has zero unknown classifications: 158 current, 133 historical, 15 intermediate, 44 superseded and one unverified audit relation. `ops.secret_access` has an evidenced audit-log shape but unverified origin and active writer; classification does not invent missing provenance. Repair proof is retained in `raw_duck.catalog_registry_classification_audit_20261006` and `modules/Consignatio/casebible/tools/catalog_registry_classify_20261006_receipt.json`. The catalog/publication readers were repaired and installed in both desktop apps; the content-search repair described below is verified separately; already running chats may hold earlier instructions in their conversation context. The Probata whole-bucket readers were already repaired October 2; this pass also fixed four still-active loader/source-resolution joins that referenced the renamed intake-only table. Those loader patches were syntax-checked, not rerun against source data.
+The October 6 registry repair resolved all 33 previously unknown classifications through three guarded Temporal batches (19, 9 and 5 rows), with exact before/after payload readbacks. The registry has zero unknown classifications: 158 current, 133 historical, 15 intermediate, 44 superseded and one unverified audit relation. `ops.secret_access` has an evidenced audit-log shape but unverified origin and active writer; classification does not invent missing provenance. Repair proof is retained in `si.si_catalog_registry_classification_audit_20261006` and `modules/Consignatio/casebible/tools/catalog_registry_classify_20261006_receipt.json`. The catalog/publication readers were repaired and installed in both desktop apps; the content-search repair described below is verified separately; already running chats may hold earlier instructions in their conversation context. The Probata whole-bucket readers were already repaired October 2; this pass also fixed four still-active loader/source-resolution joins that referenced the renamed intake-only table. Those loader patches were syntax-checked, not rerun against source data.
 
 The publication itself does not prove every D: file reached B2, promote source data into evidence, complete R2 migration, or synchronize Weaviate search collections. Use the existing drive comparison and proof tables for those questions and preserve their bounded claims.
 
@@ -199,4 +199,4 @@ The publication itself does not prove every D: file reached B2, promote source d
 - Historical publication: receipts/lake-publish-20260927/README.md, retrieved through Docstore; its reader snippet explicitly reports it was not executed.
 - Current retention/execution authority: active owner policies casebible_consolidation_retention_20261004 revision 3 and casebible_temporal_atomicity_20261004 revision 1, as referenced by the installed retention policy. Source policy requires local copies unchanged, intact units, server execution and verified scoped projections.
 
-- October 4 execution proof: docs/receipts/lake-publish-20261004/; B2 manifest.csv and raw_duck.lake_publish_20261004; all five success markers and Temporal run recorded above.
+- October 4 execution proof: docs/receipts/lake-publish-20261004/; B2 manifest.csv and si.si_lake_publish_20261004; all five success markers and Temporal run recorded above.
