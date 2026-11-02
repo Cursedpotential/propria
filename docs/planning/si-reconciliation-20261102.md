@@ -52,7 +52,7 @@ Rows carry the table and date they came from, so nothing loses its origin. Dupli
 4. **Retire:** once a source table is fully folded in and read back, move it to a backup schema and drop it from daily use. Matt deletes.
 5. **One index:** rebuild search from the survivors only.
 
-Originals aren't moved or deleted by any of this.
+Reconciling the `si` schema doesn't move or delete anything; moving is Container Studio's job, below.
 
 ## Known problems to resolve
 
@@ -69,7 +69,7 @@ Container Studio has an embedded version and a standalone version, both writing 
 1. Read the Superindex (`si` in `casebible`).
 2. Classify containers and packages.
 3. Write manifests.
-4. Move them to the proper Case Vault location.
+4. Move them to the proper Case Vault location: move, verify, then remove from the old place (Matt, 2026-11-02). This cleans up and consolidates; originals aren't left behind in the old place.
 5. Migrate that data into the new Intake SurrealDB database and prepare it for processing.
 
 Read until corrected: embedded means inside the Workbench, and standalone means the desktop app.
