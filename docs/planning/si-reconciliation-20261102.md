@@ -64,4 +64,14 @@ Originals aren't moved or deleted by any of this.
 
 ## Container Studio (Matt, 2026-11-02)
 
-Container Studio has an embedded version and a standalone version, both writing to the same place. Read until corrected: embedded means inside the Workbench, standalone means the desktop app, and the same place means the `si` schema in `casebible`. Current source is `E:/AI_Workspace/Projects/ContainerStudio`, which writes only to its own local database today.
+Container Studio has an embedded version and a standalone version, both writing to the same place. It works between the catalogs:
+
+1. Read the Superindex (`si` in `casebible`).
+2. Classify containers and packages.
+3. Write manifests.
+4. Move them to the proper Case Vault location.
+5. Migrate that data into the new Intake SurrealDB database and prepare it for processing.
+
+Read until corrected: embedded means inside the Workbench, and standalone means the desktop app.
+
+Today, at `E:/AI_Workspace/Projects/ContainerStudio`: classifying and manifests exist; reading `si`, moving within B2 and writing to the Intake SurrealDB don't. It writes only to its own local database. The cloud agent's plan at `docs/planning/container-studio-20261101/PLAN.html` exports accepted records to a PostgreSQL intake catalog, which differs from step 5.
