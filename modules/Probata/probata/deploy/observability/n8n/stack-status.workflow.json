@@ -23,6 +23,17 @@
       ]
     },
     {
+      "parameters": {},
+      "id": "a0",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
       "parameters": {
         "url": "http://100.98.98.38:8000/api/v1/applications",
         "authentication": "genericCredentialType",
@@ -174,6 +185,22 @@
         [
           {
             "node": "Write to OpenObserve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Coolify applications",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Coolify services",
             "type": "main",
             "index": 0
           }
