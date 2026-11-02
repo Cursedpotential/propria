@@ -61,3 +61,7 @@ Originals aren't moved or deleted by any of this.
 - `source_occurrences` is from 2026-09-14 and may no longer match the desktop.
 - Older tables use dropped names and paths, including desktop paths in `si_backup_probata`.
 - 12 test schemas in `casebible` should be removed by Matt or quarantined.
+
+## Container Studio (Matt, 2026-11-02)
+
+Container Studio has an embedded version and a standalone version, both writing to the same place. Read until corrected: embedded means inside the Workbench, standalone means the desktop app, and the same place means the `si` schema in `casebible`. Current source is `E:/AI_Workspace/Projects/ContainerStudio`, which writes only to its own local database today.
