@@ -10,6 +10,7 @@ DO $$ BEGIN
     RAISE EXCEPTION 'si_keep or si_relevance holds decisions; this load would erase what they point at';
   END IF;
 END $$;
+DO $$ BEGIN IF to_regclass('si.si_opinion') IS NOT NULL THEN EXECUTE 'TRUNCATE si.si_opinion, si.si_b2_status'; END IF; END $$;
 TRUNCATE si.si_keep, si.si_relevance, si.si_integrity, si.si_date, si.si_content, si.si_copy, si.si_unit, si.si_location, si.si_derived, si.si_hash_link;
 
 \echo == locations: buckets, coverage from the listing receipts
