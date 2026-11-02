@@ -3,7 +3,7 @@
 Byline: Claude Code - Sonnet 5 - 2026-09-16 (rev 2, parent-resolved source)
 
 Populate Spacedrive gate's file_path/location rows for location 6 ("b2",
-path /media/openlist/b2) DIRECTLY from the Propria raw_duck Postgres catalog,
+path /media/openlist/b2) DIRECTLY from the Propria si Postgres catalog,
 instead of walking the OpenList WebDAV mount with Spacedrive's own indexer.
 Owner direction 2026-09-16 08:43 EDT: "why can't Spacedrive use our
 already-created catalog?"
@@ -18,11 +18,11 @@ propria-79 / URGENT-TODO lines 161-166, terminal state as of 21:58 UTC
 2026-09-16) -- rev 1 of this script used --intake-table/--vault-table flags
 because the source was genuinely ambiguous at the time; that ambiguity is
 now resolved and hardcoded as the DEFAULT (still overridable, never silent):
-  - intake/raw-dedupe/v1/source-buckets/ = 0 objects. raw_duck.intake_objects_
+  - intake/raw-dedupe/v1/source-buckets/ = 0 objects. si.si_intake_objects_
     20260916_r4 = 0 rows (verified live). Intake contributes ZERO file_path rows.
   - vault/v1 = 508,152 objects / 2,170,597,644,994 bytes by a fresh `rclone size`.
-    Current table: raw_duck.vault_objects_20260916_r4 (508,201 rows) MINUS the 49
-    keys in raw_duck.vault_onecopy_pilot_delete_20260916 (deleted after r4 was
+    Current table: si.si_vault_objects_20260916_r4 (508,201 rows) MINUS the 49
+    keys in si.si_vault_onecopy_pilot_delete_20260916 (deleted after r4 was
     loaded) = 508,152. Verified live 2026-09-16: count matches exactly (508,152)
     AND sum(size) over that same set matches the rclone byte count EXACTLY
     (2,170,597,644,994) -- both asserted below before any write.
@@ -32,7 +32,7 @@ now resolved and hardcoded as the DEFAULT (still overridable, never silent):
     migration by a different/concurrent session deleted 526,393 of 530,070
     b2_objects rows and pruned vault_objects from 1,677,487 down through this
     same r4/pilot_delete chain).
-  - raw_duck.vault_objects_20260916_r4.key is ALREADY the full path relative to
+  - si.si_vault_objects_20260916_r4.key is ALREADY the full path relative to
     the salem-data bucket root (e.g. "consignatio/vault/v1/ZIP archives/org/...")
     -- verified live against the actual mount (stat matched size exactly) --
     unlike the older vault_objects table whose keys were relative to
@@ -82,7 +82,7 @@ Spacedrive's own indexer over the same OpenList mount) on 2026-09-16:
   object_id, key_id     NULL (nullable FK; confirmed NULL on real location 4
                         rows too -- object linkage is a separate pass)
   date_created,
-  date_modified         raw_duck.vault_objects_20260916_r4 carries NO
+  date_modified         si.si_vault_objects_20260916_r4 carries NO
                         per-object timestamp column at all (only key, size,
                         sha1). Stat-ing 508k objects individually over WebDAV
                         to recover a real mtime is exactly the slow walk this
@@ -193,22 +193,22 @@ def _pg_copy_csv(sql, source_table_for_errors):
         yield key, size
     proc.wait()
     if proc.returncode != 0:
-        raise RuntimeError(f"psql COPY failed for raw_duck.{source_table_for_errors} (exit {proc.returncode})")
+        raise RuntimeError(f"psql COPY failed for si.si_{source_table_for_errors} (exit {proc.returncode})")
 
 
 def pg_copy_vault_rows():
     """key,size for vault_objects_20260916_r4 MINUS vault_onecopy_pilot_delete_20260916.
     No timestamp column exists on this table."""
     sql = (
-        f"COPY (SELECT v.key, v.size FROM raw_duck.{VAULT_TABLE} v "
-        f"WHERE NOT EXISTS (SELECT 1 FROM raw_duck.{VAULT_EXCLUDE_TABLE} d WHERE d.key = v.key)) "
+        f"COPY (SELECT v.key, v.size FROM si.si_{VAULT_TABLE} v "
+        f"WHERE NOT EXISTS (SELECT 1 FROM si.si_{VAULT_EXCLUDE_TABLE} d WHERE d.key = v.key)) "
         f"TO STDOUT WITH (FORMAT csv, DELIMITER E'\\t')"
     )
     yield from _pg_copy_csv(sql, VAULT_TABLE)
 
 
 def pg_copy_intake_rows():
-    sql = f"COPY (SELECT key, size FROM raw_duck.{INTAKE_TABLE}) TO STDOUT WITH (FORMAT csv, DELIMITER E'\\t')"
+    sql = f"COPY (SELECT key, size FROM si.si_{INTAKE_TABLE}) TO STDOUT WITH (FORMAT csv, DELIMITER E'\\t')"
     yield from _pg_copy_csv(sql, INTAKE_TABLE)
 
 
@@ -238,8 +238,8 @@ def assert_vault_source():
     loudly if it doesn't match the rclone-verified totals the parent supplied. This must
     pass before any row is streamed for writing."""
     sql = (
-        f"SELECT count(*), coalesce(sum(size),0) FROM raw_duck.{VAULT_TABLE} v "
-        f"WHERE NOT EXISTS (SELECT 1 FROM raw_duck.{VAULT_EXCLUDE_TABLE} d WHERE d.key = v.key);"
+        f"SELECT count(*), coalesce(sum(size),0) FROM si.si_{VAULT_TABLE} v "
+        f"WHERE NOT EXISTS (SELECT 1 FROM si.si_{VAULT_EXCLUDE_TABLE} d WHERE d.key = v.key);"
     )
     out = subprocess.run(
         ["docker", "exec", PG_CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-Atc", sql],

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lake_publish_20260927.sh - publish the Case Bible catalog (PG casebible, schema raw_duck, ovh-files)
+# lake_publish_20260927.sh - publish the Case Bible catalog (PG casebible, schema si, ovh-files)
 # to B2 as Parquet under salem-data/consignatio/_system/lake/2026-09-27/, so the index lives with the data.
 #
 # Byline: Claude Code · Opus 5.5 · 2026-09-27 (agent for the Fable 5.1 supervising session)
@@ -20,7 +20,7 @@
 #             (SHA-1, then size-only). Add-only: --immutable refuses to change any object that already exists.
 #   readback  download every uploaded object into the PG volume, sha256 each, count Parquet rows with pg_duckdb,
 #             compare with the export; the downloaded copies are then moved to $WORK/readback-2026-09-27/.
-#   finalize  manifest.csv + LATEST uploaded (immutable) and checked; raw_duck.lake_publish_20260927 loaded
+#   finalize  manifest.csv + LATEST uploaded (immutable) and checked; si.si_lake_publish_20260927 loaded
 #             from the same rows via lake_publish_20260927.sql.
 #   s3probe   GET every published object over B2's S3 API (the path DuckDB/Evidence.dev readers use) and compare
 #             sha256 with the catalog; the S3 key id and application key arrive as two lines on stdin.
@@ -72,7 +72,7 @@ build_select() {  # sets SEL, CASTS and FROMX for table $1
     q="\"${c//\"/\"\"}\""
     if [ "$isnum" = "1" ]; then
       integral=$(pg <<SQL
-SELECT (coalesce(bool_and($q = trunc($q)), true) AND coalesce(max(abs($q)) < 9007199254740992, true))::int FROM raw_duck."$t";
+SELECT (coalesce(bool_and($q = trunc($q)), true) AND coalesce(max(abs($q)) < 9007199254740992, true))::int FROM si.si_"$t";
 SQL
 )
       if [ "$integral" = "1" ]; then parts+=("t.$q::bigint AS $q"); casts+=("$c:numeric->bigint")
@@ -83,7 +83,7 @@ SQL
     grep -qxF "${c,,}" "$WORK/duckdb_keywords.txt" 2>/dev/null && kw=1
   done < <(pg <<SQL
 SELECT column_name || '|' || (data_type = 'numeric' AND numeric_precision IS NULL)::int
-FROM information_schema.columns WHERE table_schema = 'raw_duck' AND table_name = '$t' ORDER BY ordinal_position;
+FROM information_schema.columns WHERE table_schema = 'si' AND table_name = '$t' ORDER BY ordinal_position;
 SQL
 )
   # pg_duckdb re-emits column names unquoted and drops the t. qualifier when the query has one table, so a column
@@ -103,10 +103,10 @@ export_one() {
   if [ -z "$SEL" ]; then say "FAIL $t: no columns (table missing?)"; return 1; fi
   out=$(pg 2>&1 <<SQL
 $DUCK_SET
-SELECT 'pg_before|' || count(*) FROM raw_duck."$t";
-COPY (SELECT $SEL FROM raw_duck."$t" t$FROMX) TO '$f' WITH (FORMAT parquet, COMPRESSION zstd);
+SELECT 'pg_before|' || count(*) FROM si.si_"$t";
+COPY (SELECT $SEL FROM si.si_"$t" t$FROMX) TO '$f' WITH (FORMAT parquet, COMPRESSION zstd);
 SELECT 'parquet|' || count(*) FROM read_parquet('$f');
-SELECT 'pg_after|' || count(*) FROM raw_duck."$t";
+SELECT 'pg_after|' || count(*) FROM si.si_"$t";
 SQL
 )
   before=$(sed -n 's/^pg_before|//p' <<<"$out"); parq=$(sed -n 's/^parquet|//p' <<<"$out"); after=$(sed -n 's/^pg_after|//p' <<<"$out")
@@ -139,7 +139,7 @@ SQL
     export_one "$t" || fails=$((fails + 1))
   done < <(pg <<SQL
 SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = 'raw_duck' AND c.relkind = 'r' AND c.relname IN ('$names') ORDER BY pg_total_relation_size(c.oid), c.relname;
+WHERE n.nspname = 'si' AND c.relkind = 'r' AND c.relname IN ('$names') ORDER BY pg_total_relation_size(c.oid), c.relname;
 SQL
 )
   # every listed table must exist
@@ -157,18 +157,18 @@ do_schema() {
 SELECT table_name, ordinal_position, column_name, data_type, udt_name, is_nullable,
        coalesce(character_maximum_length::text, ''), coalesce(numeric_precision::text, ''), coalesce(numeric_scale::text, ''),
        coalesce(replace(replace(column_default, '|', '/'), E'\n', ' '), '')
-FROM information_schema.columns WHERE table_schema = 'raw_duck' AND table_name IN ('$names') ORDER BY table_name, ordinal_position;
+FROM information_schema.columns WHERE table_schema = 'si' AND table_name IN ('$names') ORDER BY table_name, ordinal_position;
 SQL
   pg > "$WORK/schema_keys.tsv" <<SQL
 SELECT tc.table_name, tc.constraint_type, tc.constraint_name, string_agg(kcu.column_name, ',' ORDER BY kcu.ordinal_position)
 FROM information_schema.table_constraints tc
 JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema = tc.constraint_schema AND kcu.constraint_name = tc.constraint_name
-WHERE tc.table_schema = 'raw_duck' AND tc.table_name IN ('$names') AND tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE')
+WHERE tc.table_schema = 'si' AND tc.table_name IN ('$names') AND tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE')
 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
 SQL
   pg > "$WORK/schema_views.tsv" <<SQL
 SELECT c.relname, replace(replace(pg_get_viewdef(c.oid, true), E'\n', ' '), '|', '/')
-FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'raw_duck' AND c.relkind = 'v' ORDER BY 1;
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'si' AND c.relkind = 'v' ORDER BY 1;
 SQL
   python3 - "$WORK" "$OUT/schema.json" "$TABLES" "$DATE" <<'PY'
 import csv, json, os, sys
@@ -197,7 +197,7 @@ for line in open(os.path.join(work, "schema_views.tsv"), encoding="utf-8"):
     if len(f) == 2:
         views.append({"view": f[0], "pg_definition": f[1].strip()})
 out = {"lake_date": date, "bucket": "salem-data", "prefix": f"consignatio/_system/lake/{date}/",
-       "source": "PostgreSQL casebible, schema raw_duck, on ovh-files (container casebible-pg18); exported with pg_duckdb 1.1.0 (DuckDB 1.4.3), Parquet zstd",
+       "source": "PostgreSQL casebible, schema si, on ovh-files (container casebible-pg18); exported with pg_duckdb 1.1.0 (DuckDB 1.4.3), Parquet zstd",
        "generated_by": "modules/Consignatio/casebible/tools/lake_publish_20260927.sh (Claude Code · Opus 5.5 · 2026-09-27)",
        "numeric_note": "pg_duckdb cannot read PostgreSQL NUMERIC columns without precision, so it reads them as DOUBLE; a column whose values were all integral and below 2^53 (exact in a double) was written as bigint, any other such column as double. See 'casts'.",
        "tables": [], "views_not_exported": views}
@@ -316,9 +316,9 @@ do_finalize() {
   if ! grep -qvE '^[A-Za-z0-9_.]+,[0-9]+,[0-9]+,[A-Za-z0-9_./-]+,[0-9a-f]{64},[0-9T:Z-]+,[a-z0-9_]+,[a-z]+$' <(tail -n +2 "$WORK/manifest_catalog.csv"); then
     { cat "$SQLFILE"
       echo "BEGIN;"
-      tail -n +2 "$WORK/manifest_catalog.csv" | awk -F, -v q="'" '{printf "INSERT INTO raw_duck.lake_publish_20260927 (table_name, rows, parquet_bytes, b2_key, sha256, published_at, status, object_kind) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);\n", q $1 q, $2, $3, q $4 q, q $5 q, q $6 q, q $7 q, q $8 q}'
+      tail -n +2 "$WORK/manifest_catalog.csv" | awk -F, -v q="'" '{printf "INSERT INTO si.si_lake_publish_20260927 (table_name, rows, parquet_bytes, b2_key, sha256, published_at, status, object_kind) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);\n", q $1 q, $2, $3, q $4 q, q $5 q, q $6 q, q $7 q, q $8 q}'
       echo "COMMIT;"
-      echo "SELECT 'catalog_rows|' || count(*) || '|' || sum(parquet_bytes) FROM raw_duck.lake_publish_20260927;"
+      echo "SELECT 'catalog_rows|' || count(*) || '|' || sum(parquet_bytes) FROM si.si_lake_publish_20260927;"
     } > "$WORK/manifest_load.sql"
     pg < "$WORK/manifest_load.sql" | tee "$LOGD/manifest_load.out" || fails=$((fails + 1))
   else

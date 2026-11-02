@@ -3,7 +3,7 @@
 
 CREATE SCHEMA IF NOT EXISTS inventory;
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_detection_run (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_detection_run (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
     rules_version       text NOT NULL,
     scope               text NOT NULL,
@@ -14,9 +14,9 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_detection_run (
     notes               text
 );
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_unit_candidate (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_unit_candidate (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
-    run_id              uuid NOT NULL REFERENCES inventory.atomic_detection_run(id),
+    run_id              uuid NOT NULL REFERENCES si.si_inventory_atomic_detection_run(id),
     store               text NOT NULL CHECK (store IN ('r2','onedrive','gdrive','local')),
     account             text,
     container           text NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_unit_candidate (
     boundary_confidence text NOT NULL CHECK (boundary_confidence IN ('high','medium','review')),
     marker_count        bigint NOT NULL DEFAULT 1,
     marker_paths        jsonb NOT NULL DEFAULT '[]',
-    parent_candidate_id uuid REFERENCES inventory.atomic_unit_candidate(id),
+    parent_candidate_id uuid REFERENCES si.si_inventory_atomic_unit_candidate(id),
     review_state        text NOT NULL DEFAULT 'candidate'
                          CHECK (review_state IN ('candidate','confirmed','rejected','needs_review')),
     handling_mode       text NOT NULL DEFAULT 'normal_dedup'
@@ -44,14 +44,14 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_unit_candidate (
 );
 
 CREATE INDEX IF NOT EXISTS atomic_candidate_run_idx
-    ON inventory.atomic_unit_candidate(run_id, unit_type);
+    ON si.si_inventory_atomic_unit_candidate(run_id, unit_type);
 CREATE INDEX IF NOT EXISTS atomic_candidate_root_idx
-    ON inventory.atomic_unit_candidate(store, container, root_path);
+    ON si.si_inventory_atomic_unit_candidate(store, container, root_path);
 CREATE INDEX IF NOT EXISTS atomic_candidate_run_root_idx
-    ON inventory.atomic_unit_candidate(
+    ON si.si_inventory_atomic_unit_candidate(
         run_id, store, container, coalesce(account, ''), root_path);
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_path_index (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_path_index (
     store               text NOT NULL CHECK (store IN ('r2','onedrive','gdrive','local')),
     account_key         text NOT NULL DEFAULT '',
     container           text NOT NULL,
@@ -73,16 +73,16 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_path_index (
 );
 
 CREATE INDEX IF NOT EXISTS atomic_path_index_path_idx
-    ON inventory.atomic_path_index(store, account_key, container, path);
+    ON si.si_inventory_atomic_path_index(store, account_key, container, path);
 CREATE INDEX IF NOT EXISTS atomic_path_index_name_idx
-    ON inventory.atomic_path_index(lower(name));
+    ON si.si_inventory_atomic_path_index(lower(name));
 
-COMMENT ON TABLE inventory.atomic_path_index IS
+COMMENT ON TABLE si.si_inventory_atomic_path_index IS
   'Normalized provider locations relevant to atomic detection. Distinct metadata/hash variants at the same path remain separate; duplicate OneDrive scan rows are counted, not discarded.';
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_copy (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_copy (
     id                    uuid PRIMARY KEY DEFAULT uuidv7(),
-    candidate_id          uuid NOT NULL REFERENCES inventory.atomic_unit_candidate(id),
+    candidate_id          uuid NOT NULL REFERENCES si.si_inventory_atomic_unit_candidate(id),
     member_count          bigint,
     total_bytes           bigint,
     hashed_member_count   bigint,
@@ -102,9 +102,9 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_copy (
     UNIQUE (candidate_id)
 );
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_member (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_member (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
-    copy_id             uuid NOT NULL REFERENCES inventory.atomic_copy(id),
+    copy_id             uuid NOT NULL REFERENCES si.si_inventory_atomic_copy(id),
     relative_path       text NOT NULL,
     full_path           text NOT NULL,
     byte_size           bigint,
@@ -122,13 +122,13 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_member (
 );
 
 CREATE INDEX IF NOT EXISTS atomic_member_copy_idx
-    ON inventory.atomic_member(copy_id, relative_path);
+    ON si.si_inventory_atomic_member(copy_id, relative_path);
 CREATE INDEX IF NOT EXISTS atomic_member_md5_idx
-    ON inventory.atomic_member(md5) WHERE md5 IS NOT NULL;
+    ON si.si_inventory_atomic_member(md5) WHERE md5 IS NOT NULL;
 CREATE INDEX IF NOT EXISTS atomic_member_sha256_idx
-    ON inventory.atomic_member(sha256) WHERE sha256 IS NOT NULL;
+    ON si.si_inventory_atomic_member(sha256) WHERE sha256 IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS inventory.takeout_subject_account (
+CREATE TABLE IF NOT EXISTS si.si_inventory_takeout_subject_account (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
     account_handle      text NOT NULL UNIQUE,
     account_domain      text,
@@ -142,10 +142,10 @@ CREATE TABLE IF NOT EXISTS inventory.takeout_subject_account (
     created_at          timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_identity_evidence (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_identity_evidence (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
-    candidate_id        uuid NOT NULL REFERENCES inventory.atomic_unit_candidate(id),
-    subject_account_id  uuid REFERENCES inventory.takeout_subject_account(id),
+    candidate_id        uuid NOT NULL REFERENCES si.si_inventory_atomic_unit_candidate(id),
+    subject_account_id  uuid REFERENCES si.si_inventory_takeout_subject_account(id),
     observed_identifier text NOT NULL,
     evidence_kind       text NOT NULL CHECK (evidence_kind IN (
                             'owner_account_list','folder_hint','internal_filename',
@@ -162,15 +162,15 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_identity_evidence (
 );
 
 CREATE INDEX IF NOT EXISTS atomic_identity_candidate_idx
-    ON inventory.atomic_identity_evidence(candidate_id);
+    ON si.si_inventory_atomic_identity_evidence(candidate_id);
 CREATE INDEX IF NOT EXISTS atomic_identity_identifier_idx
-    ON inventory.atomic_identity_evidence(lower(observed_identifier));
+    ON si.si_inventory_atomic_identity_evidence(lower(observed_identifier));
 
-CREATE TABLE IF NOT EXISTS inventory.takeout_archive_part (
+CREATE TABLE IF NOT EXISTS si.si_inventory_takeout_archive_part (
     id                    uuid PRIMARY KEY DEFAULT uuidv7(),
-    run_id                uuid NOT NULL REFERENCES inventory.atomic_detection_run(id),
-    archive_candidate_id  uuid NOT NULL UNIQUE REFERENCES inventory.atomic_unit_candidate(id),
-    subject_account_id    uuid REFERENCES inventory.takeout_subject_account(id),
+    run_id                uuid NOT NULL REFERENCES si.si_inventory_atomic_detection_run(id),
+    archive_candidate_id  uuid NOT NULL UNIQUE REFERENCES si.si_inventory_atomic_unit_candidate(id),
+    subject_account_id    uuid REFERENCES si.si_inventory_takeout_subject_account(id),
     subject_state         text NOT NULL DEFAULT 'unknown'
                            CHECK (subject_state IN ('unknown','hinted','corroborated','confirmed')),
     source_series_key     text,
@@ -191,11 +191,11 @@ CREATE TABLE IF NOT EXISTS inventory.takeout_archive_part (
 );
 
 CREATE INDEX IF NOT EXISTS takeout_archive_series_idx
-    ON inventory.takeout_archive_part(run_id, source_series_key, part_number);
+    ON si.si_inventory_takeout_archive_part(run_id, source_series_key, part_number);
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_candidate_relation (
-    from_candidate_id   uuid NOT NULL REFERENCES inventory.atomic_unit_candidate(id),
-    to_candidate_id     uuid NOT NULL REFERENCES inventory.atomic_unit_candidate(id),
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_candidate_relation (
+    from_candidate_id   uuid NOT NULL REFERENCES si.si_inventory_atomic_unit_candidate(id),
+    to_candidate_id     uuid NOT NULL REFERENCES si.si_inventory_atomic_unit_candidate(id),
     relation_type       text NOT NULL CHECK (relation_type IN (
                             'possible_extraction_of','confirmed_extraction_of',
                             'same_export_event','supplements','contains')),
@@ -208,13 +208,13 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_candidate_relation (
     PRIMARY KEY (from_candidate_id, to_candidate_id, relation_type)
 );
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_group (
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_group (
     id                    uuid PRIMARY KEY DEFAULT uuidv7(),
-    run_id                uuid NOT NULL REFERENCES inventory.atomic_detection_run(id),
+    run_id                uuid NOT NULL REFERENCES si.si_inventory_atomic_detection_run(id),
     unit_type             text NOT NULL,
     grouping_basis        text NOT NULL CHECK (grouping_basis IN (
                               'exact_manifest','member_overlap','manual','unresolved')),
-    selected_copy_id      uuid REFERENCES inventory.atomic_copy(id),
+    selected_copy_id      uuid REFERENCES si.si_inventory_atomic_copy(id),
     review_state          text NOT NULL DEFAULT 'unresolved'
                            CHECK (review_state IN ('unresolved','proposed','approved','disputed')),
     reconstruction_state  text NOT NULL DEFAULT 'not_evaluated'
@@ -227,28 +227,28 @@ CREATE TABLE IF NOT EXISTS inventory.atomic_group (
     created_at            timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS inventory.atomic_group_copy (
-    group_id            uuid NOT NULL REFERENCES inventory.atomic_group(id),
-    copy_id             uuid NOT NULL REFERENCES inventory.atomic_copy(id),
+CREATE TABLE IF NOT EXISTS si.si_inventory_atomic_group_copy (
+    group_id            uuid NOT NULL REFERENCES si.si_inventory_atomic_group(id),
+    copy_id             uuid NOT NULL REFERENCES si.si_inventory_atomic_copy(id),
     role                text NOT NULL DEFAULT 'candidate'
                          CHECK (role IN ('candidate','selected_base','supplemental','rejected')),
     PRIMARY KEY (group_id, copy_id)
 );
 
-COMMENT ON TABLE inventory.atomic_unit_candidate IS
+COMMENT ON TABLE si.si_inventory_atomic_unit_candidate IS
   'Structurally detected package roots. A candidate boundary is never a disposition decision.';
-COMMENT ON TABLE inventory.atomic_member IS
+COMMENT ON TABLE si.si_inventory_atomic_member IS
   'Members remain attached to their package so ordinary file dedup cannot shred atomic exports or repositories.';
-COMMENT ON TABLE inventory.atomic_group IS
+COMMENT ON TABLE si.si_inventory_atomic_group IS
   'Logical package copies. One complete base may be supplemented by missing members from another copy; every source remains recorded.';
-COMMENT ON TABLE inventory.atomic_identity_evidence IS
+COMMENT ON TABLE si.si_inventory_atomic_identity_evidence IS
   'Account identity observations remain separate from package rows. Folder names are hints; internal content or corroborated evidence is required for confirmation.';
-COMMENT ON TABLE inventory.takeout_archive_part IS
+COMMENT ON TABLE si.si_inventory_takeout_archive_part IS
   'Original-looking Google Takeout archives represented per export event and part. Unknown accounts and missing part numbers remain explicit.';
-COMMENT ON TABLE inventory.atomic_candidate_relation IS
+COMMENT ON TABLE si.si_inventory_atomic_candidate_relation IS
   'Proposed archive/extraction and reconstruction relationships. Filename similarity alone never confirms a relationship.';
 
-INSERT INTO inventory.takeout_subject_account(
+INSERT INTO si.si_inventory_takeout_subject_account(
     account_handle, account_state, evidence_priority, supplied_at, notes)
 VALUES
     ('matt.salemnet', 'owner_supplied', 'critical', '2026-09-12', 'Owner corrected the exact handle and identified it as the largest and one of the two most important Takeout accounts.'),
@@ -260,22 +260,22 @@ VALUES
 ON CONFLICT (account_handle) DO NOTHING;
 
 -- Upgrade an already-created v1 table without removing any rows.
-ALTER TABLE inventory.atomic_unit_candidate
+ALTER TABLE si.si_inventory_atomic_unit_candidate
     ADD COLUMN IF NOT EXISTS handling_mode text NOT NULL DEFAULT 'normal_dedup';
 
 DO $upgrade$
 BEGIN
-    ALTER TABLE inventory.atomic_unit_candidate
+    ALTER TABLE si.si_inventory_atomic_unit_candidate
         DROP CONSTRAINT IF EXISTS atomic_unit_candidate_unit_type_check;
-    ALTER TABLE inventory.atomic_unit_candidate
+    ALTER TABLE si.si_inventory_atomic_unit_candidate
         ADD CONSTRAINT atomic_unit_candidate_unit_type_check CHECK (unit_type IN (
             'google_takeout','facebook_dyi','facebook_deconstruction',
             'chat_export','code_repository','ios_backup','archive_file',
             'opaque_nested_root','orphaned_export_fragment','other_package'));
 
-    ALTER TABLE inventory.atomic_unit_candidate
+    ALTER TABLE si.si_inventory_atomic_unit_candidate
         DROP CONSTRAINT IF EXISTS atomic_unit_candidate_handling_mode_check;
-    ALTER TABLE inventory.atomic_unit_candidate
+    ALTER TABLE si.si_inventory_atomic_unit_candidate
         ADD CONSTRAINT atomic_unit_candidate_handling_mode_check CHECK (handling_mode IN (
             'normal_dedup','preserve_whole','archive_provenance','defer_dissection',
             'controlled_consolidation','investigate_orphan'));

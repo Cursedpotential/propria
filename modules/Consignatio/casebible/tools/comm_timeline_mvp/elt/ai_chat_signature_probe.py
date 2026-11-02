@@ -10,7 +10,7 @@ For ZIPs the central directory is read (end-of-file reads only, no decompression
 whole archive); member names then select which members get a byte probe, and the member's
 own bytes decide its format -- the same two-step as loose files.
 
-Output: TSV -> raw_duck.ai_chat_signatures_20260918 / raw_duck.ai_chat_zip_members_20260918.
+Output: TSV -> si.si_ai_chat_signatures_20260918 / si.si_ai_chat_zip_members_20260918.
 Read-only on evidence. Nothing is written to B2 by this script.
 
 Signatures

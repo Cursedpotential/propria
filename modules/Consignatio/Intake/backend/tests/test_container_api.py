@@ -440,9 +440,9 @@ async def test_pollers_are_counted_and_a_failed_lookup_is_null_never_zero():
 async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_view():
     con = duckdb.connect()
     con.execute("ATTACH ':memory:' AS catalog")
-    con.execute("CREATE SCHEMA catalog.raw_duck")
+    con.execute("CREATE SCHEMA catalog.si")
     con.execute(
-        "CREATE TABLE catalog.raw_duck.superindex_source_current (key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"  # noqa: E501
+        "CREATE TABLE catalog.si.si_superindex_source_current (key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"  # noqa: E501
     )
     rows = [
         ("consignatio/casevault/Exports/FB.zip", 9, "salem-data"),
@@ -451,7 +451,7 @@ async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_vie
         ("elsewhere/x.txt", 1, "other"),
     ]
     con.executemany(
-        "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, ?, ?, '2026-01-01')",
+        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, ?, ?, '2026-01-01')",
         rows,
     )
     hits, nxt = container_tree.catalog_search(con, ["salem-data"], PREFIX, "A_B")
@@ -481,13 +481,13 @@ async def test_catalog_tree_accepts_its_own_name_cursor(api, monkeypatch):
     client, _, _ = api
     con = duckdb.connect()
     con.execute("ATTACH ':memory:' AS catalog")
-    con.execute("CREATE SCHEMA catalog.raw_duck")
+    con.execute("CREATE SCHEMA catalog.si")
     con.execute(
-        "CREATE TABLE catalog.raw_duck.superindex_source_current "
+        "CREATE TABLE catalog.si.si_superindex_source_current "
         "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
     )
     con.executemany(
-        "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, 1, 'salem-data', '2026-01-01')",  # noqa: E501
+        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, 1, 'salem-data', '2026-01-01')",  # noqa: E501
         [(PREFIX + "Exports/a.json",), (PREFIX + "Exports/b.json",)],
     )
     from casebible_index.investigation import container_api
@@ -507,13 +507,13 @@ def _search_catalog(rows: list[tuple[str, str]]) -> duckdb.DuckDBPyConnection:
     """A catalog view holding (bucket, key) rows, each 1 byte."""
     con = duckdb.connect()
     con.execute("ATTACH ':memory:' AS catalog")
-    con.execute("CREATE SCHEMA catalog.raw_duck")
+    con.execute("CREATE SCHEMA catalog.si")
     con.execute(
-        "CREATE TABLE catalog.raw_duck.superindex_source_current "
+        "CREATE TABLE catalog.si.si_superindex_source_current "
         "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
     )
     con.executemany(
-        "INSERT INTO catalog.raw_duck.superindex_source_current VALUES (?, 1, ?, '2026-01-01')",
+        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, 1, ?, '2026-01-01')",
         [(key, bucket) for bucket, key in rows],
     )
     return con

@@ -20,19 +20,19 @@
 
 WITH multi AS (
 	SELECT regexp_replace(key, '^.*/', '') AS name, size
-	FROM raw_duck.vault_objects
+	FROM si.si_vault_objects
 	WHERE size >= 1024
 	GROUP BY 1, 2
 	HAVING count(DISTINCT sha1) > 1
 ), picked AS (
 	SELECT v.sha1, v.size, regexp_replace(v.key, '^.*/', '') AS name, v.key,
 		(v.key LIKE '%NXPlelIY%') AS in_nxplel, true AS in_multi
-	FROM raw_duck.vault_objects v
+	FROM si.si_vault_objects v
 	JOIN multi m ON m.name = regexp_replace(v.key, '^.*/', '') AND m.size = v.size
 	WHERE v.sha1 IS NOT NULL
 	UNION ALL
 	SELECT v.sha1, v.size, regexp_replace(v.key, '^.*/', ''), v.key, true, false
-	FROM raw_duck.vault_objects v
+	FROM si.si_vault_objects v
 	WHERE v.key LIKE '%NXPlelIY%' AND v.size >= 1024 AND v.sha1 IS NOT NULL
 )
 SELECT json_build_object(

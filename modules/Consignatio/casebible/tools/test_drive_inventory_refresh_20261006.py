@@ -2,7 +2,7 @@
 
 Inputs: synthetic source trees and frozen metadata; outputs unittest assertions and
 optional rollback-only disposable PostgreSQL schema proof. Effects: tiny derived writes
-on E: or ovh-files; never scans D, loads raw_duck, deletes fixtures or reads source payloads.
+on E: or ovh-files; never scans D, loads si, deletes fixtures or reads source payloads.
 Choose before parent reviews the concrete native scan command.
 Byline: Codex / GPT-6 / 2026-10-06.
 """
@@ -198,7 +198,7 @@ class DriveInventoryTests(unittest.TestCase):
         """Preserve COPY delimiters and reject arbitrary schemas; scalar inputs, assertions, no effects; choose load encoding. Byline: Codex 2026-10-06."""
         self.assertEqual(loader.pg_text('a\tb\nc\\d'), r'a\tb\nc\\d')
         self.assertEqual(loader.pg_text(None), r'\N')
-        for value in ['public', 'raw_duck;DROP SCHEMA raw_duck', 'drive_inventory_test_x']:
+        for value in ['public', 'si;DROP SCHEMA si', 'drive_inventory_test_x']:
             with self.assertRaises(ValueError):
                 loader.schema_name(value)
 
@@ -233,7 +233,7 @@ class DriveInventoryTests(unittest.TestCase):
         receipt = loader.prepare(bundle, pin, self.work / 'registry-validation')
         sql = loader.registry_sql(receipt)
         self.assertEqual([x[0] for x in loader.registry_units()], ['drive_objects', 'drive_objects_current', 'drive_listing_receipts', 'drive_inventory_current_receipts'])
-        self.assertEqual(sql.count('INSERT INTO raw_duck.catalog_registry('), 4)
+        self.assertEqual(sql.count('INSERT INTO si.si_catalog_registry('), 4)
         for name, object_type, kind, unit in loader.registry_units():
             self.assertIn(loader.literal(loader.summary(unit)), sql)
             self.assertIn(unit.__module__ + '.' + unit.__name__, sql)

@@ -9,7 +9,7 @@ DECLARE
     v_run uuid := uuidv7();
     v_count bigint;
 BEGIN
-    INSERT INTO inventory.atomic_detection_run(id, rules_version, scope, status, notes)
+    INSERT INTO si.si_inventory_atomic_detection_run(id, rules_version, scope, status, notes)
     VALUES (
         v_run,
         'atomic-boundary-v2',
@@ -30,7 +30,7 @@ BEGIN
     SELECT 'r2', NULL, bucket, normalized, string_to_array(normalized, '/')
     FROM (
         SELECT bucket, replace(path, E'\\', '/') AS normalized
-        FROM raw_duck.r2_files
+        FROM si.si_r2_files
         WHERE path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
     ) s;
 
@@ -38,16 +38,16 @@ BEGIN
     SELECT 'gdrive', account, 'drive', normalized, string_to_array(normalized, '/')
     FROM (
         SELECT account, replace(path, E'\\', '/') AS normalized
-        FROM gdrive.gd_net_rw
+        FROM si.si_gdrive_gd_net_rw
         WHERE path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
     ) s;
 
-    -- catalog.od_manifest contains duplicate scan cohorts; collapse them here.
+    -- si.si_catalog_od_manifest contains duplicate scan cohorts; collapse them here.
     INSERT INTO _atomic_source_path(store, account, container, path, parts)
     SELECT 'onedrive', 'od', 'drive', normalized, string_to_array(normalized, '/')
     FROM (
         SELECT DISTINCT replace(path, E'\\', '/') AS normalized
-        FROM catalog.od_manifest
+        FROM si.si_catalog_od_manifest
         WHERE path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
     ) s;
 
@@ -154,14 +154,14 @@ BEGIN
     SELECT 'r2', NULL, bucket, regexp_replace(path, '/[^/]+$', ''),
            'chat_export', 'archive_browser.html marker',
            'high', 'preserve_whole', 'candidate', path
-    FROM raw_duck.r2_files
+    FROM si.si_r2_files
     WHERE lower(name) = 'archive_browser.html';
 
     INSERT INTO _atomic_detected
     SELECT 'r2', NULL, bucket, regexp_replace(path, '/[^/]+$', ''),
            'code_repository', 'repository manifest outside dependency trees',
            'medium', 'preserve_whole', 'candidate', path
-    FROM raw_duck.r2_files
+    FROM si.si_r2_files
     WHERE lower(name) IN ('pyproject.toml','go.mod','cargo.toml','package.json')
       AND path !~* '/(node_modules|site-packages|vendor|\.venv|venv)/';
 
@@ -171,25 +171,25 @@ BEGIN
     SELECT 'r2', NULL, bucket, path, 'archive_file',
            'archive extension; relationship to extraction unproven',
            'high', 'archive_provenance', 'candidate', path
-    FROM raw_duck.r2_files
+    FROM si.si_r2_files
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$';
 
     INSERT INTO _atomic_detected
     SELECT 'gdrive', account, 'drive', path, 'archive_file',
            'archive extension; relationship to extraction unproven',
            'high', 'archive_provenance', 'candidate', path
-    FROM gdrive.gd_net_rw
+    FROM si.si_gdrive_gd_net_rw
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$';
 
     INSERT INTO _atomic_detected
     SELECT 'onedrive', 'od', 'drive', path, 'archive_file',
            'archive extension; relationship to extraction unproven',
            'high', 'archive_provenance', 'candidate', path
-    FROM (SELECT DISTINCT path FROM catalog.od_manifest) z
+    FROM (SELECT DISTINCT path FROM si.si_catalog_od_manifest) z
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$';
 
     -- Collapse repeated markers into one candidate boundary per run.
-    INSERT INTO inventory.atomic_unit_candidate(
+    INSERT INTO si.si_inventory_atomic_unit_candidate(
         run_id, store, account, container, root_path, unit_type,
         detection_basis, boundary_confidence, marker_count, marker_paths,
         review_state, handling_mode, attrs)
@@ -234,7 +234,7 @@ BEGIN
         FROM fragments f
         WHERE NOT EXISTS (
             SELECT 1
-            FROM inventory.atomic_unit_candidate c
+            FROM si.si_inventory_atomic_unit_candidate c
             WHERE c.run_id = v_run
               AND c.store = f.store
               AND c.container = f.container
@@ -243,7 +243,7 @@ BEGIN
               AND (f.path = c.root_path OR f.path LIKE c.root_path || '/%')
         )
     )
-    INSERT INTO inventory.atomic_unit_candidate(
+    INSERT INTO si.si_inventory_atomic_unit_candidate(
         run_id, store, account, container, root_path, unit_type,
         detection_basis, boundary_confidence, marker_count, marker_paths,
         review_state, handling_mode, attrs)
@@ -264,11 +264,11 @@ BEGIN
                    PARTITION BY child.id
                    ORDER BY ancestor.i DESC
                ) AS preference
-        FROM inventory.atomic_unit_candidate child
+        FROM si.si_inventory_atomic_unit_candidate child
         CROSS JOIN LATERAL generate_subscripts(
             string_to_array(child.root_path, '/'), 1
         ) AS ancestor(i)
-        JOIN inventory.atomic_unit_candidate parent
+        JOIN si.si_inventory_atomic_unit_candidate parent
           ON parent.run_id = child.run_id
          AND parent.store = child.store
          AND parent.container = child.container
@@ -283,7 +283,7 @@ BEGIN
         FROM ancestry
         WHERE preference = 1
     )
-    UPDATE inventory.atomic_unit_candidate child
+    UPDATE si.si_inventory_atomic_unit_candidate child
     SET parent_candidate_id = nearest.parent_id
     FROM nearest
     WHERE child.id = nearest.child_id;
@@ -318,10 +318,10 @@ BEGIN
         FROM identity_source s
         JOIN known k
           ON position(k.compact_handle IN s.compact_path) > 0
-        JOIN inventory.takeout_subject_account a
+        JOIN si.si_inventory_takeout_subject_account a
           ON a.account_handle = k.account_handle
         CROSS JOIN LATERAL generate_subscripts(s.parts, 1) AS ancestor(i)
-        JOIN inventory.atomic_unit_candidate c
+        JOIN si.si_inventory_atomic_unit_candidate c
           ON c.run_id = v_run
          AND c.store = s.store
          AND c.container = s.container
@@ -333,7 +333,7 @@ BEGIN
         FROM candidate_hits
         WHERE preference = 1
     )
-    INSERT INTO inventory.atomic_identity_evidence(
+    INSERT INTO si.si_inventory_atomic_identity_evidence(
         candidate_id, subject_account_id, observed_identifier, evidence_kind,
         source_path, confidence, review_state, attrs)
     SELECT DISTINCT candidate_id, subject_account_id, account_handle,
@@ -352,7 +352,7 @@ BEGIN
                    regexp_replace(c.root_path, '^.*/', ''),
                    '(?i)^takeout-([0-9]{8}T[0-9]{6}Z)-([0-9]+)-([0-9]{3})\.(zip|tgz|tar\.gz)$'
                ) AS parsed
-        FROM inventory.atomic_unit_candidate c
+        FROM si.si_inventory_atomic_unit_candidate c
         WHERE c.run_id = v_run
           AND c.unit_type = 'archive_file'
           AND lower(c.root_path) ~ '\.(zip|tgz|tar\.gz)$'
@@ -360,14 +360,14 @@ BEGIN
               c.root_path ~* 'take[ _.-]*out'
               OR EXISTS (
                   SELECT 1
-                  FROM inventory.atomic_unit_candidate p
+                  FROM si.si_inventory_atomic_unit_candidate p
                   WHERE p.run_id = v_run
                     AND p.id = c.parent_candidate_id
                     AND p.unit_type IN ('google_takeout', 'opaque_nested_root')
               )
           )
     )
-    INSERT INTO inventory.takeout_archive_part(
+    INSERT INTO si.si_inventory_takeout_archive_part(
         run_id, archive_candidate_id, subject_state, source_series_key,
         export_timestamp_text, export_batch_ordinal, part_number,
         originality_state, archive_filename, parse_basis, attrs)
@@ -399,11 +399,11 @@ BEGIN
                min(part_number) AS min_part,
                max(part_number) AS max_part,
                count(DISTINCT part_number) AS observed_parts
-        FROM inventory.takeout_archive_part
+        FROM si.si_inventory_takeout_archive_part
         WHERE run_id = v_run AND source_series_key IS NOT NULL
         GROUP BY source_series_key
     )
-    UPDATE inventory.takeout_archive_part p
+    UPDATE si.si_inventory_takeout_archive_part p
     SET observed_set_state = CASE
         WHEN c.min_part = 1 AND c.observed_parts = c.max_part
             THEN 'observed_contiguous_from_one'
@@ -421,14 +421,14 @@ BEGIN
 
     -- A same-stem directory/archive pairing is only a review hint. Hash/member
     -- evidence is required before confirming that a tree came from an archive.
-    INSERT INTO inventory.atomic_candidate_relation(
+    INSERT INTO si.si_inventory_atomic_candidate_relation(
         from_candidate_id, to_candidate_id, relation_type, confidence,
         evidence_basis, review_state, attrs)
     SELECT extracted.id, archive.id, 'possible_extraction_of', 'hint',
            'same normalized basename within the same source container',
            'unreviewed', jsonb_build_object('content_not_compared', true)
-    FROM inventory.atomic_unit_candidate extracted
-    JOIN inventory.atomic_unit_candidate archive
+    FROM si.si_inventory_atomic_unit_candidate extracted
+    JOIN si.si_inventory_atomic_unit_candidate archive
       ON archive.run_id = extracted.run_id
      AND archive.store = extracted.store
      AND archive.container = extracted.container
@@ -441,10 +441,10 @@ BEGIN
       AND extracted.unit_type = 'google_takeout';
 
     SELECT count(*) INTO v_count
-    FROM inventory.atomic_unit_candidate
+    FROM si.si_inventory_atomic_unit_candidate
     WHERE run_id = v_run;
 
-    UPDATE inventory.atomic_detection_run
+    UPDATE si.si_inventory_atomic_detection_run
     SET status = 'completed', candidate_count = v_count, completed_at = now(),
         notes = notes || ' Candidate roots only; member inventory, completeness, selected conversation threads, canonical-copy selection, and B2 transfer remain unevaluated.'
     WHERE id = v_run;

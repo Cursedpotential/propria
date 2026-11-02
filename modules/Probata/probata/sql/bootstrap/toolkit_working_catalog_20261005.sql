@@ -1,5 +1,5 @@
 -- Byline: Codex · GPT-6 · 2026-10-05. Parent-applied Case Bible additive working-library ledger.
--- Inputs: casebible database with existing raw_duck.source_occurrences; no production application from worker startup.
+-- Inputs: casebible database with existing si.si_source_occurrences; no production application from worker startup.
 -- Outputs: immutable ledger and two guarded functions; effects: new objects/roles and bounded grants only.
 -- Choose for approved permanent working files, never platform rebuild, recovery storage, or inventory generation replacement.
 BEGIN;
@@ -44,8 +44,8 @@ ALTER TABLE library_catalog.toolkit_working_operation OWNER TO casebible_toolkit
 ALTER TABLE library_catalog.toolkit_working_object OWNER TO casebible_toolkit_working_owner;
 REVOKE ALL ON library_catalog.toolkit_working_operation,library_catalog.toolkit_working_object FROM PUBLIC,casebible_toolkit_working_writer;
 GRANT SELECT ON library_catalog.toolkit_working_operation,library_catalog.toolkit_working_object TO casebible_toolkit_working_writer;
-GRANT USAGE ON SCHEMA raw_duck TO casebible_toolkit_working_owner;
-GRANT SELECT,INSERT ON raw_duck.source_occurrences TO casebible_toolkit_working_owner;
+GRANT USAGE ON SCHEMA si TO casebible_toolkit_working_owner;
+GRANT SELECT,INSERT ON si.si_source_occurrences TO casebible_toolkit_working_owner;
 
 -- toolkit_b2_ref_key decodes an encoded B2 URI path for exact key comparison, including spaces and Unicode.
 -- Inputs: pinned B2 URI; output: decoded key; effects: none; choose instead of comparing an encoded URI with a raw key.
@@ -146,13 +146,13 @@ BEGIN
    'receipt_ref',req->>'receipt_ref','manifest_sha256',req->>'manifest_sha256','manifest_ref',req->>'manifest_ref',
    'reference_map_sha256',req->>'reference_map_sha256','reference_map_ref',req->>'reference_map_ref','object',item);
   -- source_id is the pinned provider version, retaining past states across operations instead of overwriting them.
-  INSERT INTO raw_duck.source_occurrences(source,scope,path,source_id,size,native_hash_kind,native_hash,
+  INSERT INTO si.si_source_occurrences(source,scope,path,source_id,size,native_hash_kind,native_hash,
     disposition,b2_key,matched_origin,metadata,recorded_at,integrity_status,integrity_reason)
    VALUES('family-court-library','b2:salem-data',k,v,(place->>'bytes')::bigint,'sha256',place->>'sha256',
     'verified_working_placement',k,place->>'source_ref',occurrence_meta,clock_timestamp(),
     'transfer_verified','Pinned version/hash read back by placement receipt; substantive integrity not assessed here')
    ON CONFLICT(source,scope,path,source_id) DO NOTHING;
-  IF NOT EXISTS (SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='family-court-library' AND
+  IF NOT EXISTS (SELECT 1 FROM si.si_source_occurrences s WHERE s.source='family-court-library' AND
      s.scope='b2:salem-data' AND s.path=k AND s.source_id=v AND s.size=(place->>'bytes')::bigint AND
      s.native_hash_kind='sha256' AND s.native_hash=place->>'sha256' AND s.b2_key=k AND
      s.disposition='verified_working_placement' AND s.matched_origin=place->>'source_ref' AND s.metadata=occurrence_meta AND
@@ -181,7 +181,7 @@ BEGIN
  SELECT jsonb_agg(o.payload ORDER BY o.object_key) INTO reconstructed FROM library_catalog.toolkit_working_object o WHERE o.operation_id=p_operation;
  IF jsonb_array_length(reconstructed) IS DISTINCT FROM 443 OR EXISTS (
   SELECT 1 FROM library_catalog.toolkit_working_object o WHERE o.operation_id=p_operation AND NOT EXISTS (
-   SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='family-court-library' AND s.scope='b2:salem-data' AND
+   SELECT 1 FROM si.si_source_occurrences s WHERE s.source='family-court-library' AND s.scope='b2:salem-data' AND
     s.path=o.object_key AND s.source_id=o.version_id AND s.b2_key=o.object_key AND
     o.version_id=o.payload->'placement'->>'version_id' AND o.object_key=o.payload->'placement'->>'object_key' AND
     s.size=(o.payload->'placement'->>'bytes')::bigint AND s.native_hash_kind='sha256' AND

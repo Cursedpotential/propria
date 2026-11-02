@@ -1,11 +1,11 @@
-CREATE TABLE IF NOT EXISTS raw_duck.vault_objects_stage (
+CREATE TABLE IF NOT EXISTS si.si_vault_objects_stage (
   key   text,
   size  bigint,
   b2_id text
 );
-TRUNCATE raw_duck.vault_objects_stage;
+TRUNCATE si.si_vault_objects_stage;
 
-CREATE TABLE IF NOT EXISTS raw_duck.vault_objects (
+CREATE TABLE IF NOT EXISTS si.si_vault_objects (
   key         text PRIMARY KEY,
   size        bigint NOT NULL,
   b2_id       text,

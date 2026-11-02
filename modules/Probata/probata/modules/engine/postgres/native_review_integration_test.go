@@ -40,12 +40,12 @@ func (f nativeWorkflowFixture) Status(_ context.Context, id string) (proffer.Con
 // Inputs: guarded isolated admin/repository. Outputs: actual functions. Effects: additive fixture-only DDL.
 func nativeFixtureCatalogSchema(t *testing.T, ctx context.Context, db *pgxpool.Pool, repo string) {
 	t.Helper()
-	ddl := `CREATE SCHEMA raw_duck;CREATE SCHEMA source_occurrence_api;
+	ddl := `CREATE SCHEMA si;CREATE SCHEMA source_occurrence_api;
  DO $$BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='casebible_toolkit_recovery_service') THEN CREATE ROLE casebible_toolkit_recovery_service NOLOGIN;END IF;END$$;
- CREATE TABLE raw_duck.source_occurrences(source text,scope text,path text,source_id text,size bigint,native_hash_kind text,native_hash text,disposition text,b2_key text,metadata jsonb,modtime timestamptz,md5 text,matched_origin text,integrity_status text,integrity_reason text,PRIMARY KEY(source,scope,path,source_id));
- CREATE TABLE raw_duck.atomic_units(unit_id bigint PRIMARY KEY,unit_type text,source text,export_root text,service text,unit_root text,member_count bigint,total_bytes numeric,member_manifest text,content_manifest text,members_without_sha1 bigint,parent_unit_id bigint);
- CREATE TABLE raw_duck.atomic_unit_members(unit_id bigint,key text,PRIMARY KEY(unit_id,key));
- CREATE TABLE raw_duck.casevault_placement(plan_id text,src_key text,dst_key text,src_size bigint,dst_size bigint,src_sha1 text,dst_sha1 text,status text,method text,placed_at timestamptz,proof_level text,verified_at timestamptz,PRIMARY KEY(plan_id,dst_key));`
+ CREATE TABLE si.si_source_occurrences(source text,scope text,path text,source_id text,size bigint,native_hash_kind text,native_hash text,disposition text,b2_key text,metadata jsonb,modtime timestamptz,md5 text,matched_origin text,integrity_status text,integrity_reason text,PRIMARY KEY(source,scope,path,source_id));
+ CREATE TABLE si.si_atomic_units(unit_id bigint PRIMARY KEY,unit_type text,source text,export_root text,service text,unit_root text,member_count bigint,total_bytes numeric,member_manifest text,content_manifest text,members_without_sha1 bigint,parent_unit_id bigint);
+ CREATE TABLE si.si_atomic_unit_members(unit_id bigint,key text,PRIMARY KEY(unit_id,key));
+ CREATE TABLE si.si_casevault_placement(plan_id text,src_key text,dst_key text,src_size bigint,dst_size bigint,src_sha1 text,dst_sha1 text,status text,method text,placed_at timestamptz,proof_level text,verified_at timestamptz,PRIMARY KEY(plan_id,dst_key));`
 	if _, e := db.Exec(ctx, ddl); e != nil {
 		t.Fatal(e)
 	}

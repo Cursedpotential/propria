@@ -1,5 +1,5 @@
 -- Byline: Claude Code · Opus 5 · 2026-09-18
--- AI-chat candidate enumeration from the catalog (PG casebible, schema raw_duck).
+-- AI-chat candidate enumeration from the catalog (PG casebible, schema si).
 -- Catalog is the source of truth (Consignatio/docs/decisions/2026-09-16-catalog-source-of-truth.md):
 -- this file NEVER re-scans B2; it only asks the catalog which objects exist and how big they are.
 --
@@ -13,13 +13,13 @@
 
 \set ON_ERROR_STOP on
 
-drop table if exists raw_duck.ai_chat_probe_20260918;
+drop table if exists si.si_ai_chat_probe_20260918;
 
-create table raw_duck.ai_chat_probe_20260918 as
+create table si.si_ai_chat_probe_20260918 as
 with live as (
   select v.key, v.size, v.sha1
-  from raw_duck.vault_objects_20260916_r4 v
-  left join raw_duck.vault_onecopy_pilot_delete_20260916 d on d.key = v.key
+  from si.si_vault_objects_20260916_r4 v
+  left join si.si_vault_onecopy_pilot_delete_20260916 d on d.key = v.key
   where d.key is null
 ),
 klass as (
@@ -46,7 +46,7 @@ occ as (
          min(rel)      as catalog_rel,
          min(path)     as catalog_path,
          max(modtime)  as catalog_modtime_hint
-  from raw_duck.intake_catalog_fs_20260917
+  from si.si_intake_catalog_fs_20260917
   where vault_key is not null
   group by vault_key
 )
@@ -58,11 +58,11 @@ from picked p
 left join occ o on o.vault_key = p.key
 where not (p.probe_class = 'zip' and p.size < 4096);
 
-create index on raw_duck.ai_chat_probe_20260918 (probe_class);
-create index on raw_duck.ai_chat_probe_20260918 (vault_key);
-analyze raw_duck.ai_chat_probe_20260918;
+create index on si.si_ai_chat_probe_20260918 (probe_class);
+create index on si.si_ai_chat_probe_20260918 (vault_key);
+analyze si.si_ai_chat_probe_20260918;
 
 select probe_class, count(*) as n_objects, sum(size) as bytes,
        pg_size_pretty(sum(size)) as pretty
-from raw_duck.ai_chat_probe_20260918
+from si.si_ai_chat_probe_20260918
 group by 1 order by 1;

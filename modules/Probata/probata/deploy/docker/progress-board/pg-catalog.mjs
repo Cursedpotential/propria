@@ -1,7 +1,7 @@
 // Byline: Claude Code · Sonnet 5 · 2026-09-14
 //
-// Read-only Case Bible catalog lookup: OpenList path -> B2 key -> raw_duck.b2_content
-// / raw_duck.source_occurrences on casebible-pg18 (Coolify database, ovh-files),
+// Read-only Case Bible catalog lookup: OpenList path -> B2 key -> si.si_b2_content
+// / si.si_source_occurrences on casebible-pg18 (Coolify database, ovh-files),
 // reached over the tailnet at PGCATALOG_HOST:PGCATALOG_PORT (ovh-files tailscale serve tcp 5433,
 // deploy/tailscale/catalog-serve.sh; Claude Code · Opus 5.5 · 2026-10-02). Credentials never
 // reach the browser bundle -- this module runs server-side only, inside
@@ -11,7 +11,7 @@
 // The join key is exactly what was proven live in
 // docs/RECEIPT-2026-09-14-XPLORE-CB-CO-WORKSPACE.md: an OpenList path under
 // /b2/salem-data/ maps to a B2 object key by stripping that prefix, then both
-// raw_duck.b2_content and raw_duck.source_occurrences carry that same b2_key
+// si.si_b2_content and si.si_source_occurrences carry that same b2_key
 // column directly (verified live 2026-09-14: joining on b2_key, not just
 // (md5,size), is required -- a name/size/mtime-matched OneDrive occurrence for
 // the proven example file has md5 = NULL and would be silently dropped by an
@@ -96,13 +96,13 @@ export function createCatalog({
     try {
       client = await pool.connect();
       const objectResult = await client.query(
-        `SELECT md5, size, origin FROM raw_duck.b2_content WHERE b2_key = $1 LIMIT 1`,
+        `SELECT md5, size, origin FROM si.si_b2_content WHERE b2_key = $1 LIMIT 1`,
         [b2Key],
       );
       const occurrenceResult = await client.query(
         `SELECT source, scope, path, size, modtime, md5, native_hash_kind,
                 native_hash, disposition, matched_origin, recorded_at
-           FROM raw_duck.source_occurrences
+           FROM si.si_source_occurrences
           WHERE b2_key = $1
           ORDER BY source, path
           LIMIT ${MAX_OCCURRENCES}`,

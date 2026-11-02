@@ -341,14 +341,14 @@ def test_discovery_represents_every_object_and_reads_only_the_catalog(tmp_path: 
 
     def fake_attach(con, dsn):
         con.execute("ATTACH ':memory:' AS catalog")
-        con.execute("CREATE SCHEMA catalog.raw_duck")
+        con.execute("CREATE SCHEMA catalog.si")
         con.execute(
-            "CREATE TABLE catalog.raw_duck.bucket_objects_current "
+            "CREATE TABLE catalog.si.si_bucket_objects_current "
             "(provider VARCHAR, bucket VARCHAR, key VARCHAR,"
             " size BIGINT, sha1 VARCHAR, listed_at TIMESTAMPTZ)"
         )
         con.execute(
-            "INSERT INTO catalog.raw_duck.bucket_objects_current VALUES "
+            "INSERT INTO catalog.si.si_bucket_objects_current VALUES "
             "('b2','salem-data','v/note.txt',10,'aa','2026-10-02 23:00:00+00'),"
             "('b2','salem-data','v/photo.jpg',20,'bb','2026-10-02 23:00:00+00'),"
             "('b2','salem-data','v/clip.mp4',30,'cc','2026-10-02 23:00:00+00'),"

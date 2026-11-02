@@ -84,7 +84,7 @@ def fingerprints(cfg):
       'export_units_v1':('src,unit_root',542)}
     fields=[]
     for name,(order,count) in objects.items():
-        fields.append(q(name)+",(SELECT json_build_object('rows',count(*),'md5',md5(string_agg(row_to_json(t)::text,E'\\n' ORDER BY "+order+"))) FROM raw_duck."+name+' t)')
+        fields.append(q(name)+",(SELECT json_build_object('rows',count(*),'md5',md5(string_agg(row_to_json(t)::text,E'\\n' ORDER BY "+order+"))) FROM si.si_"+name+' t)')
     return json.loads(pg(cfg,'SELECT json_build_object('+','.join(fields)+');',True))
 
 
@@ -110,7 +110,7 @@ def table_ddl(table):
         if k['type'] in ('PRIMARY KEY','UNIQUE'):
             columns.append(k['type']+' ('+','.join('"'+c+'"' for c in k['columns'])+')')
     if table['target']=='bucket_objects': columns.append('PRIMARY KEY(provider,bucket,listed_at,key)')
-    return 'CREATE TABLE IF NOT EXISTS raw_duck.'+table['target']+' ('+','.join(columns)+');\n'
+    return 'CREATE TABLE IF NOT EXISTS si.si_'+table['target']+' ('+','.join(columns)+');\n'
 
 
 def restore_sql(table):
@@ -118,16 +118,16 @@ def restore_sql(table):
     name=table['target']; source=table['pg_path']; expected=table['rows']
     return ("SET statement_timeout='20min'; SET lock_timeout='20s'; SET duckdb.force_execution=off;\nBEGIN;\n"
       'SELECT pg_advisory_xact_lock(81020261011);\n'+table_ddl(table)+
-      'CREATE TEMP TABLE restore_input (LIKE raw_duck.'+name+') ON COMMIT DROP;\n'+
+      'CREATE TEMP TABLE restore_input (LIKE si.si_'+name+') ON COMMIT DROP;\n'+
       'CREATE TEMP TABLE restore_json(record text) ON COMMIT DROP;\n'+
       '\\copy restore_json FROM '+q(table['staged_csv'])+' WITH (FORMAT csv)\n'+
-      'INSERT INTO restore_input SELECT p.* FROM restore_json j CROSS JOIN LATERAL jsonb_populate_record(NULL::raw_duck.'+name+',j.record::jsonb) p;\n'+
+      'INSERT INTO restore_input SELECT p.* FROM restore_json j CROSS JOIN LATERAL jsonb_populate_record(NULL::si.si_'+name+',j.record::jsonb) p;\n'+
       'DO $$ BEGIN IF (SELECT count(*) FROM restore_input)<>'+str(expected)+" THEN RAISE EXCEPTION 'Snapshot count changed'; END IF; "
-      'IF (SELECT count(*) FROM raw_duck.'+name+') NOT IN(0,'+str(expected)+") THEN RAISE EXCEPTION 'Existing catalog has concurrent rows; refusing overwrite'; END IF; END $$;\n"+
-      'INSERT INTO raw_duck.'+name+' SELECT * FROM restore_input WHERE NOT EXISTS(SELECT 1 FROM raw_duck.'+name+');\n'+
-      'DO $$ BEGIN IF EXISTS(SELECT * FROM restore_input EXCEPT ALL SELECT * FROM raw_duck.'+name+') '
-      'OR EXISTS(SELECT * FROM raw_duck.'+name+" EXCEPT ALL SELECT * FROM restore_input) THEN RAISE EXCEPTION 'Exact restored history differs'; END IF; END $$;\nCOMMIT;\n"+
-      "SELECT json_build_object('table',"+q(name)+",'rows',count(*),'snapshot_exact',true) FROM raw_duck."+name+';\n')
+      'IF (SELECT count(*) FROM si.si_'+name+') NOT IN(0,'+str(expected)+") THEN RAISE EXCEPTION 'Existing catalog has concurrent rows; refusing overwrite'; END IF; END $$;\n"+
+      'INSERT INTO si.si_'+name+' SELECT * FROM restore_input WHERE NOT EXISTS(SELECT 1 FROM si.si_'+name+');\n'+
+      'DO $$ BEGIN IF EXISTS(SELECT * FROM restore_input EXCEPT ALL SELECT * FROM si.si_'+name+') '
+      'OR EXISTS(SELECT * FROM si.si_'+name+" EXCEPT ALL SELECT * FROM restore_input) THEN RAISE EXCEPTION 'Exact restored history differs'; END IF; END $$;\nCOMMIT;\n"+
+      "SELECT json_build_object('table',"+q(name)+",'rows',count(*),'snapshot_exact',true) FROM si.si_"+name+';\n')
 
 
 def validate_resume(cfg,work):
@@ -149,7 +149,7 @@ def validate_resume(cfg,work):
         if digest(invprior/item['name'])!=(item['sha256'],item['bytes']): raise ValueError('Inventory predecessor changed: '+item['name'])
     receipt=json.loads((invprior/'inventory.receipt.json').read_text())
     if receipt!=invresume['inventory_receipt'] or receipt['inventory']['status']!='complete' or not receipt['no_source_object_writes']: raise ValueError('Inventory receipt mismatch')
-    state=json.loads(pg(cfg,"SELECT json_build_object('rows',count(*),'october11_rows',count(*) FILTER(WHERE listed_at='2026-10-11T05:59:57Z'::timestamptz),'pointer_relation',to_regclass('raw_duck.catalog_pointer_payloads')) FROM raw_duck.bucket_objects;",True))
+    state=json.loads(pg(cfg,"SELECT json_build_object('rows',count(*),'october11_rows',count(*) FILTER(WHERE listed_at='2026-10-11T05:59:57Z'::timestamptz),'pointer_relation',to_regclass('si.si_catalog_pointer_payloads')) FROM si.si_bucket_objects;",True))
     if state!={'rows':invresume['required_bucket_rows'],'october11_rows':invresume['required_fresh_rows'],'pointer_relation':None}: raise ValueError('Rolled-back alias/current inventory state differs: '+str(state))
     pointer=invresume['pointer_csv']
     if digest(pointer['path'])!=(pointer['sha256'],pointer['bytes']): raise ValueError('Prepared pointer CSV changed')
@@ -206,7 +206,7 @@ def validate(cfg,work):
     if not backup.exists():
         argv=['docker','exec',cfg['container'],'pg_dump','-U','postgres','-d',cfg['database'],'--no-owner','--no-privileges']
         for name in ('catalog_registry','source_occurrences','atomic_units','atomic_unit_members','casevault_placement','export_units_v1'):
-            argv += ['--table','raw_duck.'+name]
+            argv += ['--table','si.si_'+name]
         with gzip.open(backup,'xb') as out:
             p=subprocess.run(argv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=60)
             if p.returncode: raise RuntimeError('Metadata backup failed')

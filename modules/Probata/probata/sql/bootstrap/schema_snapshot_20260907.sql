@@ -2010,7 +2010,7 @@ $$;
 -- Byline: Claude Code · Opus 5.5 · 2026-10-01 (case identity; scripts/2026-10-01-case-identity-registry.sql)
 --
 
-COMMENT ON FUNCTION registry.norm_identifier(text) IS 'The canonical key for an identifier, whatever the spelling: a North American number from +1 (810) 268-9630, 18102689630, 810.268.9630 or 8102689630 is 8102689630; dial prefixes (*67) are dropped; short codes stay digits; names, emails and handles are lowercased. Same rule as the Case Bible catalog raw_duck.norm_phone (2026-09-24).';
+COMMENT ON FUNCTION registry.norm_identifier(text) IS 'The canonical key for an identifier, whatever the spelling: a North American number from +1 (810) 268-9630, 18102689630, 810.268.9630 or 8102689630 is 8102689630; dial prefixes (*67) are dropped; short codes stay digits; names, emails and handles are lowercased. Same rule as the Case Bible catalog si.si_norm_phone (2026-09-24).';
 
 
 --
@@ -9443,7 +9443,7 @@ CREATE TABLE knowledge.relationship_timeline_contents (
 -- Name: enrichment; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.enrichment (
+CREATE TABLE si.si_media_enrichment (
     file_id text NOT NULL,
     source_path text,
     ext text,
@@ -9483,7 +9483,7 @@ CREATE TABLE media.enrichment (
 -- Name: faces; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.faces (
+CREATE TABLE si.si_media_faces (
     face_uid text NOT NULL,
     file_id text,
     source_path text,
@@ -9501,7 +9501,7 @@ CREATE TABLE media.faces (
 -- Name: faces_scanned; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.faces_scanned (
+CREATE TABLE si.si_media_faces_scanned (
     file_id text NOT NULL,
     source_path text,
     n_faces integer,
@@ -9514,7 +9514,7 @@ CREATE TABLE media.faces_scanned (
 -- Name: photos; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.photos (
+CREATE TABLE si.si_media_photos (
     file_id text NOT NULL,
     source_path text,
     ocr_chars integer,
@@ -9534,7 +9534,7 @@ CREATE TABLE media.photos (
 -- Name: screenshots; Type: TABLE; Schema: media; Owner: -
 --
 
-CREATE TABLE media.screenshots (
+CREATE TABLE si.si_media_screenshots (
     file_id text NOT NULL,
     source_path text,
     kind text,
@@ -15749,7 +15749,7 @@ ALTER TABLE ONLY knowledge.relationship_timeline_contents
 -- Name: enrichment enrichment_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.enrichment
+ALTER TABLE ONLY si.si_media_enrichment
     ADD CONSTRAINT enrichment_pkey PRIMARY KEY (file_id, model);
 
 
@@ -15757,7 +15757,7 @@ ALTER TABLE ONLY media.enrichment
 -- Name: faces faces_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.faces
+ALTER TABLE ONLY si.si_media_faces
     ADD CONSTRAINT faces_pkey PRIMARY KEY (face_uid);
 
 
@@ -15765,7 +15765,7 @@ ALTER TABLE ONLY media.faces
 -- Name: faces_scanned faces_scanned_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.faces_scanned
+ALTER TABLE ONLY si.si_media_faces_scanned
     ADD CONSTRAINT faces_scanned_pkey PRIMARY KEY (file_id);
 
 
@@ -15773,7 +15773,7 @@ ALTER TABLE ONLY media.faces_scanned
 -- Name: photos photos_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.photos
+ALTER TABLE ONLY si.si_media_photos
     ADD CONSTRAINT photos_pkey PRIMARY KEY (file_id);
 
 
@@ -15781,7 +15781,7 @@ ALTER TABLE ONLY media.photos
 -- Name: screenshots screenshots_pkey; Type: CONSTRAINT; Schema: media; Owner: -
 --
 
-ALTER TABLE ONLY media.screenshots
+ALTER TABLE ONLY si.si_media_screenshots
     ADD CONSTRAINT screenshots_pkey PRIMARY KEY (file_id);
 
 
@@ -18639,14 +18639,14 @@ CREATE INDEX idx_source_supersedes ON evidence.source USING btree (supersedes_so
 -- Name: faces_cluster_idx; Type: INDEX; Schema: media; Owner: -
 --
 
-CREATE INDEX faces_cluster_idx ON media.faces USING btree (cluster_id);
+CREATE INDEX faces_cluster_idx ON si.si_media_faces USING btree (cluster_id);
 
 
 --
 -- Name: faces_person_idx; Type: INDEX; Schema: media; Owner: -
 --
 
-CREATE INDEX faces_person_idx ON media.faces USING btree (person);
+CREATE INDEX faces_person_idx ON si.si_media_faces USING btree (person);
 
 
 --
@@ -40488,7 +40488,7 @@ CREATE VIEW registry.entity_alias_current AS
 
 COMMENT ON VIEW registry.entity_alias_current IS 'Every identifier row (entity_alias is edited in place). Participant resolution matches normalized against rows whose status is confirmed (or not retired).';
 
-COMMENT ON COLUMN registry.person.short_name IS 'The label the Case Bible catalog tools filter on (raw_duck.msg_identity_20260924.person: Matt, Katrina).';
+COMMENT ON COLUMN registry.person.short_name IS 'The label the Case Bible catalog tools filter on (si.si_msg_identity_20260924.person: Matt, Katrina).';
 COMMENT ON COLUMN registry.court_case.presiding_judge IS 'The judge assigned to the case, as captioned (e.g. Hon. Dawn M. Weier).';
 
 -- >>> BEGIN case-identity registry block (Claude Code · Opus 5.5 · 2026-10-01; editable identifiers 2026-10-02) >>>
@@ -40581,7 +40581,7 @@ CREATE VIEW registry.vw_case_identifier AS
      JOIN registry.person p ON p.id = a.entity_id
   WHERE e.merged_into_id IS NULL;
 
-COMMENT ON VIEW registry.vw_case_identifier IS 'Read-only projection of every person identifier, retired rows included with their status. The Case Bible catalog reads it over postgres_fdw as raw_duck.msg_identity_20260924, so the catalog never holds a second editable copy.';
+COMMENT ON VIEW registry.vw_case_identifier IS 'Read-only projection of every person identifier, retired rows included with their status. The Case Bible catalog reads it over postgres_fdw as si.si_msg_identity_20260924, so the catalog never holds a second editable copy.';
 
 -- Grants. The Proffer starter connects as platform_runtime: it reads the case and its people,
 -- writes identifiers (insert, update, delete), appends change and triage rows, and updates only the

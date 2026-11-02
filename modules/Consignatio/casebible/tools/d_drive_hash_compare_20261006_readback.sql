@@ -5,6 +5,6 @@
 BEGIN READ ONLY;
 SET LOCAL statement_timeout='60s';
 SELECT json_build_object('record_type','readback_counts','drive_occurrences',count(*),'drive_generation',max(listed_at),
- 'b2_generation',(SELECT max(listed_at) FROM raw_duck.bucket_objects_current WHERE provider='b2' AND bucket='salem-data'))
-FROM raw_duck.drive_objects_current WHERE drive='D:';
+ 'b2_generation',(SELECT max(listed_at) FROM si.si_bucket_objects_current WHERE provider='b2' AND bucket='salem-data'))
+FROM si.si_drive_objects_current WHERE drive='D:';
 ROLLBACK;

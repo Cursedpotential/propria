@@ -26,7 +26,7 @@ class RepairTests(unittest.TestCase):
         self.assertIn("missing quarantine occurrence", sql)
         self.assertIn("missing quarantine audit", sql)
         self.assertNotIn("INSERT INTO", sql)
-        self.assertNotIn("UPDATE raw_duck", sql)
+        self.assertNotIn("UPDATE si", sql)
 
     def test_apply_preserves_existing_identities(self):
         """Mutation retains occurrence identities and avoids deleting or overwriting source hashes."""

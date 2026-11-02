@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Byline: Claude Code · Sonnet · 2026-10-02
 """Scrambled-object survey, step 3a: turn heads.ndjson into a SQL file that creates and fills
-raw_duck.scramble_head_probe_20261002.
+si.si_scramble_head_probe_20261002.
 
 (The catalog PostgreSQL runs pg_duckdb, which refuses COPY ... FROM, so the rows go in as INSERTs.)
 Usage: heads_to_sql.py heads.ndjson > heads_load.sql ; psql -f heads_load.sql ; psql -f scrambled_survey_20261002_classify.sql
@@ -10,8 +10,8 @@ import json
 import sys
 
 DDL = """BEGIN;
-DROP TABLE IF EXISTS raw_duck.scramble_head_probe_20261002;
-CREATE TABLE raw_duck.scramble_head_probe_20261002 (
+DROP TABLE IF EXISTS si.si_scramble_head_probe_20261002;
+CREATE TABLE si.si_scramble_head_probe_20261002 (
 	sha1 text PRIMARY KEY,
 	size bigint NOT NULL,
 	name text NOT NULL,
@@ -51,10 +51,10 @@ def main(path):
         batch.append("(" + ", ".join(lit(r.get(k)) for k in (
             "sha1", "size", "name", "ext", "class", "entropy", "printable", "magic", "key_used", "tries", "copies", "in_nxplel", "in_multi")) + ")")
         if len(batch) == 500:
-            print("INSERT INTO raw_duck.scramble_head_probe_20261002 VALUES\n" + ",\n".join(batch) + "\nON CONFLICT (sha1) DO NOTHING;")
+            print("INSERT INTO si.si_scramble_head_probe_20261002 VALUES\n" + ",\n".join(batch) + "\nON CONFLICT (sha1) DO NOTHING;")
             batch = []
     if batch:
-        print("INSERT INTO raw_duck.scramble_head_probe_20261002 VALUES\n" + ",\n".join(batch) + "\nON CONFLICT (sha1) DO NOTHING;")
+        print("INSERT INTO si.si_scramble_head_probe_20261002 VALUES\n" + ",\n".join(batch) + "\nON CONFLICT (sha1) DO NOTHING;")
     print("COMMIT;")
 
 

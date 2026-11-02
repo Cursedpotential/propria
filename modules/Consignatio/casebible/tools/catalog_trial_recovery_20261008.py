@@ -199,7 +199,7 @@ schema=json.loads((p/'schema.json').read_text())
 tables={t['table']:t for t in schema['tables']}
 selected=['catalog_registry','atomic_units','atomic_unit_members','casevault_placement','export_units_v1','source_occurrences']
 allowed={'text','bigint','integer','smallint','boolean','jsonb','json','numeric','double precision','real','timestamp with time zone','timestamp without time zone','date','bytea','uuid'}
-ddl=['CREATE SCHEMA IF NOT EXISTS raw_duck;']
+ddl=['CREATE SCHEMA IF NOT EXISTS si;']
 for name in selected:
     t=tables[name]; cols=[]
     for c in t['columns']:
@@ -214,22 +214,22 @@ for name in selected:
     for key in t['keys']:
         assert key['type'] in ('PRIMARY KEY','UNIQUE')
         cols.append('CONSTRAINT "'+key['name']+'" '+key['type']+' ('+','.join('"'+c+'"' for c in key['columns'])+')')
-    ddl.append('CREATE TABLE IF NOT EXISTS raw_duck."'+name+'" ('+', '.join(cols)+');')
+    ddl.append('CREATE TABLE IF NOT EXISTS si.si_"'+name+'" ('+', '.join(cols)+');')
 ddltext='BEGIN;\n'+'\n'.join(ddl)+'\nCOMMIT;\n'
 (p/'restored-schema.sql').write_text(ddltext)
 sql(ddltext)
 counts={}
 for name in selected[:-1]:
     expected=tables[name]['rows']
-    before=int(sql('SELECT count(*) FROM raw_duck."'+name+'";'))
+    before=int(sql('SELECT count(*) FROM si.si_"'+name+'";'))
     if before==0:
         csv_bytes=subprocess.check_output(['docker','exec',container,'psql','-X','-q','--csv','-v','ON_ERROR_STOP=1','-U','postgres','-d','casebible','-c','SELECT * FROM read_parquet(\'/catalog-recovery/'+name+'.parquet\');'])
-        result=subprocess.run(['docker','exec','-i',container,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','casebible','-c','COPY raw_duck."'+name+'" FROM STDIN WITH (FORMAT CSV, HEADER TRUE);'],input=csv_bytes,capture_output=True)
+        result=subprocess.run(['docker','exec','-i',container,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','casebible','-c','COPY si.si_"'+name+'" FROM STDIN WITH (FORMAT CSV, HEADER TRUE);'],input=csv_bytes,capture_output=True)
         if result.returncode:raise RuntimeError(result.stderr.decode()[:1800])
-    count=int(sql('SELECT count(*) FROM raw_duck."'+name+'";'))
+    count=int(sql('SELECT count(*) FROM si.si_"'+name+'";'))
     assert count==expected,(name,count,expected)
     counts[name]=count
-source_count=int(sql('SELECT count(*) FROM raw_duck.source_occurrences;'))
+source_count=int(sql('SELECT count(*) FROM si.si_source_occurrences;'))
 assert source_count==0,'new catalog already contains occurrence writes; inspect before replay'
 writer=pathlib.Path('/data/probata/secrets/casebible-catalog/writer.env')
 dsn=dict(line.split('=',1) for line in writer.read_text().splitlines())['CATALOG_DATABASE_URL']
@@ -297,13 +297,13 @@ plain=secret/'writer.dsn'
 if plain.exists():assert plain.read_text()==dsn,'existing plain DSN differs'
 else:plain.write_text(dsn)
 plain.chmod(0o600)
-checks=json.loads(sql("SELECT json_build_object('role',rolname,'super',rolsuper,'bypass',rolbypassrls,'createdb',rolcreatedb,'createrole',rolcreaterole,'replication',rolreplication,'raw_usage',has_schema_privilege(rolname,'raw_duck','USAGE'),'api_usage',has_schema_privilege(rolname,'source_occurrence_api','USAGE'),'register_execute',has_function_privilege(rolname,'source_occurrence_api.register_ai_context_package(text,text)','EXECUTE'),'read_execute',has_function_privilege(rolname,'source_occurrence_api.read_ai_context_package(text,text)','EXECUTE'),'private_execute',has_function_privilege(rolname,'source_occurrence_api.validate_ai_context_package(text,text)','EXECUTE')) FROM pg_roles WHERE rolname='casebible_toolkit_recovery_service';"))
+checks=json.loads(sql("SELECT json_build_object('role',rolname,'super',rolsuper,'bypass',rolbypassrls,'createdb',rolcreatedb,'createrole',rolcreaterole,'replication',rolreplication,'raw_usage',has_schema_privilege(rolname,'si','USAGE'),'api_usage',has_schema_privilege(rolname,'source_occurrence_api','USAGE'),'register_execute',has_function_privilege(rolname,'source_occurrence_api.register_ai_context_package(text,text)','EXECUTE'),'read_execute',has_function_privilege(rolname,'source_occurrence_api.read_ai_context_package(text,text)','EXECUTE'),'private_execute',has_function_privilege(rolname,'source_occurrence_api.validate_ai_context_package(text,text)','EXECUTE')) FROM pg_roles WHERE rolname='casebible_toolkit_recovery_service';"))
 assert checks['api_usage'] and checks['register_execute'] and checks['read_execute']
 assert not any(checks[k] for k in ('super','bypass','createdb','createrole','replication','raw_usage','private_execute'))
 # An invalid pinned batch must roll back without adding any native package or placement.
-before=sql("SELECT count(*) FROM raw_duck.source_occurrences;")
+before=sql("SELECT count(*) FROM si.si_source_occurrences;")
 invalid=subprocess.run(['docker','exec','-i',container,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','casebible'],input="BEGIN; SET ROLE casebible_toolkit_recovery_service; SELECT source_occurrence_api.register_ai_context_package('{}','"+'0'*64+"'); COMMIT;",text=True,capture_output=True)
-assert invalid.returncode!=0 and before==sql("SELECT count(*) FROM raw_duck.source_occurrences;")
+assert invalid.returncode!=0 and before==sql("SELECT count(*) FROM si.si_source_occurrences;")
 receipt={'native_sql_sha256':hashlib.sha256(sql_bytes).hexdigest(),'writer_secret_file':str(plain),'privileges':checks,'invalid_payload_rejected_without_rows':True,'actual_package_registration_verified':False}
 (p/'native-api-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 print(json.dumps(receipt))
@@ -382,12 +382,12 @@ checks=[]
 for t in schema['tables']:
     name=t['table']
     if name not in names:continue
-    actual=json.loads(sql("SELECT json_agg(json_build_object('name',column_name,'type',data_type,'nullable',is_nullable='YES','default',column_default) ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema='raw_duck' AND table_name='"+name+"';"))
+    actual=json.loads(sql("SELECT json_agg(json_build_object('name',column_name,'type',data_type,'nullable',is_nullable='YES','default',column_default) ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema='si' AND table_name='"+name+"';"))
     expected=[{'name':c['name'],'type':c['pg_data_type'],'nullable':c['nullable'],'default':c['pg_default']} for c in t['columns']]
     assert actual==expected,name+' live column mismatch'
-    keys=json.loads(sql("SELECT coalesce(json_agg(x ORDER BY x.name),'[]'::json) FROM (SELECT tc.constraint_name AS name,tc.constraint_type AS type,json_agg(kcu.column_name ORDER BY kcu.ordinal_position) AS columns FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema=tc.constraint_schema AND kcu.constraint_name=tc.constraint_name AND kcu.table_name=tc.table_name WHERE tc.table_schema='raw_duck' AND tc.table_name='"+name+"' AND tc.constraint_type IN ('PRIMARY KEY','UNIQUE') GROUP BY tc.constraint_name,tc.constraint_type) x;"))
+    keys=json.loads(sql("SELECT coalesce(json_agg(x ORDER BY x.name),'[]'::json) FROM (SELECT tc.constraint_name AS name,tc.constraint_type AS type,json_agg(kcu.column_name ORDER BY kcu.ordinal_position) AS columns FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema=tc.constraint_schema AND kcu.constraint_name=tc.constraint_name AND kcu.table_name=tc.table_name WHERE tc.table_schema='si' AND tc.table_name='"+name+"' AND tc.constraint_type IN ('PRIMARY KEY','UNIQUE') GROUP BY tc.constraint_name,tc.constraint_type) x;"))
     assert sorted(keys,key=lambda x:x['name'])==sorted(t['keys'],key=lambda x:x['name']),name+' live constraint mismatch'
-    checks.append({'table':name,'columns_match':True,'keys_match':True,'live_rows':int(sql('SELECT count(*) FROM raw_duck."'+name+'";')),'published_rows':t['rows']})
+    checks.append({'table':name,'columns_match':True,'keys_match':True,'live_rows':int(sql('SELECT count(*) FROM si.si_"'+name+'";')),'published_rows':t['rows']})
 state=json.loads(subprocess.check_output(['docker','inspect',container]))[0]['State']
 receipt={'live_schema_matches_published':True,'checks':checks,'running':state['Running'],'health':state.get('Health',{}).get('Status'),'full_catalog_restore':False}
 (p/'schema-independent-readback.json').write_text(json.dumps(receipt,indent=2)+'\n')

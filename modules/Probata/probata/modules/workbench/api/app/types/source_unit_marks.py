@@ -2,7 +2,7 @@
 
 Byline: Claude Code · Opus 5 · 2026-09-22.
 
-The catalog's `raw_duck.atomic_units` is read-only to the Workbench. A unit the
+The catalog's `si.si_atomic_units` is read-only to the Workbench. A unit the
 owner marks by hand is therefore Workbench-owned state, kept apart from the
 catalog's own detections and always labelled as hand-marked where it is shown.
 """

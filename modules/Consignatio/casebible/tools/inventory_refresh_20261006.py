@@ -272,11 +272,11 @@ async def coverage(args: dict) -> dict:
     expected = {('b2','salem-data')} | {('r2',b) for b in args['discovery']['buckets']}
     got = {(r['provider'],r['bucket']) for r in args['results']}
     verified = args['discovery']['ok'] and expected == got
-    existing = json.loads(await threaded_io(pg,"SELECT coalesce(json_agg(json_build_array(provider,bucket)),'[]'::json) FROM raw_duck.bucket_inventory_current_receipts WHERE provider IN ('b2','r2');"))
+    existing = json.loads(await threaded_io(pg,"SELECT coalesce(json_agg(json_build_array(provider,bucket)),'[]'::json) FROM si.si_bucket_inventory_current_receipts WHERE provider IN ('b2','r2');"))
     unobserved = sorted(set(map(tuple,existing)) - expected)
     verified = verified and not unobserved
     for result in args['results']:
-        sql = "SELECT json_build_object('status',r.status,'objects',r.object_count,'bytes',r.object_bytes,'actual_objects',(SELECT count(*) FROM raw_duck.bucket_objects o WHERE o.provider=r.provider AND o.bucket=r.bucket AND o.listed_at=r.listed_at),'actual_bytes',(SELECT coalesce(sum(size),0) FROM raw_duck.bucket_objects o WHERE o.provider=r.provider AND o.bucket=r.bucket AND o.listed_at=r.listed_at),'is_current',EXISTS(SELECT 1 FROM raw_duck.bucket_inventory_current_receipts c WHERE c.generation_id=r.generation_id)) FROM raw_duck.bucket_listing_receipts r WHERE generation_id=" + loader.literal(result['generation_id']) + ';'
+        sql = "SELECT json_build_object('status',r.status,'objects',r.object_count,'bytes',r.object_bytes,'actual_objects',(SELECT count(*) FROM si.si_bucket_objects o WHERE o.provider=r.provider AND o.bucket=r.bucket AND o.listed_at=r.listed_at),'actual_bytes',(SELECT coalesce(sum(size),0) FROM si.si_bucket_objects o WHERE o.provider=r.provider AND o.bucket=r.bucket AND o.listed_at=r.listed_at),'is_current',EXISTS(SELECT 1 FROM si.si_bucket_inventory_current_receipts c WHERE c.generation_id=r.generation_id)) FROM si.si_bucket_listing_receipts r WHERE generation_id=" + loader.literal(result['generation_id']) + ';'
         readback = json.loads(await threaded_io(pg, sql))
         verified = verified and readback['status'] in ('complete','empty') and readback['is_current']
         verified = verified and readback['objects'] == readback['actual_objects'] and readback['bytes'] == readback['actual_bytes']
@@ -329,7 +329,7 @@ def local_drive_coverage() -> dict:
     publication preparation/finalization; the parent release controls receipt-table exports.
     Byline: Codex GPT-6, 2026-10-06.
     """
-    available = json.loads(pg("SELECT json_build_object('receipts',to_regclass('raw_duck.drive_listing_receipts') IS NOT NULL,'selected',to_regclass('raw_duck.drive_inventory_current_receipts') IS NOT NULL,'objects',to_regclass('raw_duck.drive_objects_current') IS NOT NULL);"))
+    available = json.loads(pg("SELECT json_build_object('receipts',to_regclass('si.si_drive_listing_receipts') IS NOT NULL,'selected',to_regclass('si.si_drive_inventory_current_receipts') IS NOT NULL,'objects',to_regclass('si.si_drive_objects_current') IS NOT NULL);"))
     if available['selected'] and not (available['receipts'] and available['objects']):
         raise ValueError('Drive receipt projection exists without its contracted ledger/current view')
     if not available['objects']:
@@ -342,7 +342,7 @@ def local_drive_coverage() -> dict:
           'error_count',errors) ORDER BY drive,listed_at),'[]'::json)
           FROM (SELECT drive,listed_at,count(*) objects,coalesce(sum(size),0) bytes,
             count(*) FILTER(WHERE error IS NOT NULL) errors
-            FROM raw_duck.drive_objects_current GROUP BY drive,listed_at) legacy;"""))
+            FROM si.si_drive_objects_current GROUP BY drive,listed_at) legacy;"""))
         return {'status':'legacy_unverified','metadata_only':True,'receipt_view_available':False,
                 'generations':rows,'reason':'Row timestamps are unverified observations, not completion receipts'}
     rows = json.loads(pg("""SELECT coalesce(json_agg(json_build_object(
@@ -351,10 +351,10 @@ def local_drive_coverage() -> dict:
       'raw_sha256',r.raw_sha256,'raw_bytes',r.raw_bytes,'receipt',r.receipt,
       'actual_objects',s.objects,'actual_bytes',s.bytes,'error_count',s.errors)
       ORDER BY r.drive),'[]'::json)
-      FROM raw_duck.drive_inventory_current_receipts r CROSS JOIN LATERAL
+      FROM si.si_drive_inventory_current_receipts r CROSS JOIN LATERAL
        (SELECT count(*) objects,coalesce(sum(o.size),0) bytes,
           count(*) FILTER(WHERE o.error IS NOT NULL) errors
-        FROM raw_duck.drive_objects_current o WHERE o.drive=r.drive AND o.listed_at=r.listed_at) s;"""))
+        FROM si.si_drive_objects_current o WHERE o.drive=r.drive AND o.listed_at=r.listed_at) s;"""))
     for row in rows:
         if row['status'] not in ('complete','empty','legacy_unverified') or row['scope'] != 'whole_drive_metadata':
             raise ValueError('Drive selected receipt violates completion/scope contract')
@@ -368,8 +368,8 @@ def local_drive_coverage() -> dict:
                 (row['status']=='empty') != (row['object_count']==0) or
                 (row['status']=='empty' and row['object_bytes']!=0)):
                 raise ValueError('Drive completion claim lacks valid raw identity or empty/count evidence')
-    unmatched = int(pg("""SELECT count(*) FROM raw_duck.drive_objects_current o
-      WHERE NOT EXISTS(SELECT 1 FROM raw_duck.drive_inventory_current_receipts r
+    unmatched = int(pg("""SELECT count(*) FROM si.si_drive_objects_current o
+      WHERE NOT EXISTS(SELECT 1 FROM si.si_drive_inventory_current_receipts r
         WHERE r.drive=o.drive AND r.listed_at=o.listed_at);""").strip())
     if unmatched:
         raise ValueError('Drive current view contains metadata outside selected receipt generations')
@@ -389,7 +389,7 @@ def fingerprint(tables: Path) -> dict:
         table = fields[0]
         if not re.fullmatch('[a-z0-9_]+', table):
             raise ValueError('Invalid publication table')
-        result[table] = pg("SELECT count(*)::text||'|'||coalesce(sum(('x'||substr(h,1,16))::bit(64)::bigint::numeric),0)::text||'|'||coalesce(sum(('x'||substr(h,17,16))::bit(64)::bigint::numeric),0)::text FROM raw_duck.\""+table+'" t CROSS JOIN LATERAL (SELECT md5(row_to_json(t)::text) h OFFSET 0) digest;').strip()
+        result[table] = pg("SELECT count(*)::text||'|'||coalesce(sum(('x'||substr(h,1,16))::bit(64)::bigint::numeric),0)::text||'|'||coalesce(sum(('x'||substr(h,17,16))::bit(64)::bigint::numeric),0)::text FROM si.si_\""+table+'" t CROSS JOIN LATERAL (SELECT md5(row_to_json(t)::text) h OFFSET 0) digest;').strip()
     return result
 
 
@@ -406,7 +406,7 @@ async def publication_prepare(args: dict) -> dict:
     if not args['coverage'].get('verified') or not source_coverage.get('verified'):
         raise ValueError('Publication requires verified source coverage')
     observed = {r['generation_id'] for r in source_coverage['results']}
-    current = set(json.loads(await threaded_io(pg,"SELECT coalesce(json_agg(generation_id),'[]'::json) FROM raw_duck.bucket_inventory_current_receipts WHERE provider IN ('b2','r2');")))
+    current = set(json.loads(await threaded_io(pg,"SELECT coalesce(json_agg(generation_id),'[]'::json) FROM si.si_bucket_inventory_current_receipts WHERE provider IN ('b2','r2');")))
     if current != observed:
         raise RuntimeError('Inventory source changed since coverage readback; publication held')
     release = Path(cfg['publication_release'])

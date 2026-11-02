@@ -154,7 +154,7 @@ def test_atomic_member_page_keeps_raw_key_and_all_bounded_join_candidates(monkey
     assert calls[0][1] == (7, "", 2)
     assert "b2_key_recorded = members.key" in calls[0][0]
     assert "LIMIT 21" in calls[0][0]
-    assert "LEFT JOIN raw_duck.atomic_units AS units" in calls[0][0]
+    assert "LEFT JOIN si.si_atomic_units AS units" in calls[0][0]
     assert result["source_links_verified"] is False
 
 

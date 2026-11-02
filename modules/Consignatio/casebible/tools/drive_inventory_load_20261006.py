@@ -53,7 +53,7 @@ def digest(path):
 
 def schema_name(value):
     """Restrict SQL schema identifiers to catalog or disposable tests; input name, output name, no effects; choose SQL generation. Byline: Codex 2026-10-06."""
-    if value != 'raw_duck' and not re.fullmatch('drive_inventory_test_[a-f0-9]{8,32}', value):
+    if value != 'si' and not re.fullmatch('drive_inventory_test_[a-f0-9]{8,32}', value):
         raise ValueError('unapproved catalog/test schema')
     return value
 
@@ -163,7 +163,7 @@ def prepare(bundle, receipt_sha256, artifacts):
     return result
 
 
-def ddl(schema='raw_duck'):
+def ddl(schema='si'):
     """Generate approved receipt-ledger/view repair without executing it; input schema, SQL output, no effects; choose atomic loader bootstrap. Byline: Codex 2026-10-06."""
     s = schema_name(schema)
     return receipt_ddl(s) + current_receipts_ddl(s) + current_objects_ddl(s)
@@ -245,7 +245,7 @@ def registry_units():
             ('drive_inventory_current_receipts', 'view', 'receipt', current_receipts_ddl)]
 
 
-def registry_sql(receipt, schema='raw_duck'):
+def registry_sql(receipt, schema='si'):
     """Register only the four drive producer relations with docstring descriptions and receipt-bound current coverage.
 
     Inputs: validated admission receipt and approved schema with the existing catalog_registry contract.
@@ -356,7 +356,7 @@ def catalog_payload(receipt):
     return {key: value for key, value in receipt.items() if key != 'artifacts'}
 
 
-def load_sql(receipt, schema='raw_duck'):
+def load_sql(receipt, schema='si'):
     """Generate one atomic additive generation load and receipt admission; inputs validation/schema, SQL output, no execution; choose after production release. Byline: Codex 2026-10-06."""
     s = schema_name(schema)
     values = [literal(receipt[k]) for k in ('drive', 'listed_at', 'generation_id', 'status', 'scope')]
@@ -375,7 +375,7 @@ def load_sql(receipt, schema='raw_duck'):
             registry_sql(receipt, s) + 'COMMIT;\n')
 
 
-def readback_sql(receipt, schema='raw_duck'):
+def readback_sql(receipt, schema='si'):
     """Generate an independent transaction checking all rows, receipt and currentness; inputs receipt/schema, SQL output, temporary staging only; choose after commit. Byline: Codex 2026-10-06."""
     s = schema_name(schema)
     return ('\\set ON_ERROR_STOP 1\nBEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL statement_timeout=\'20min\';\n' +

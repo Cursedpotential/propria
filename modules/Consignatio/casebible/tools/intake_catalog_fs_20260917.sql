@@ -2,17 +2,17 @@
 -- Intake engine v1: catalog:// as an ordinary filesystem tree (owner 08:38-08:43 EDT, parent answer 08:58 EDT).
 --
 -- Tree   : catalog://<source>/<scope>/<recorded path>   (scope segment omitted when empty)
---          built from raw_duck.source_occurrences exactly as recorded; nothing is re-scanned.
--- Resolve: occurrence.b2_key (stale intake/raw-dedupe key) -> raw_duck.b2_objects.sha1 (+size)
---          -> raw_duck.vault_objects_20260916_r4 (current B2 truth, record 2026-09-16 22:00 UTC)
---          minus raw_duck.vault_onecopy_pilot_delete_20260916.
+--          built from si.si_source_occurrences exactly as recorded; nothing is re-scanned.
+-- Resolve: occurrence.b2_key (stale intake/raw-dedupe key) -> si.si_b2_objects.sha1 (+size)
+--          -> si.si_vault_objects_20260916_r4 (current B2 truth, record 2026-09-16 22:00 UTC)
+--          minus si.si_vault_onecopy_pilot_delete_20260916.
 --          When several vault keys share the content, prefer the one with the same basename, then the shortest key.
 -- Rows that do not resolve are KEPT (resolution <> 'resolved') so the UI lists them with a flag, never hides them.
 -- Same (source, scope, path) recorded under several source_id values: the 2nd+ get " (occurrence N)" appended.
 --
 -- Run (read-only on every source table; writes only these two new dated tables):
 --   docker exec -i fgz1n7useplhk0t91uk7k1aw psql -U postgres -d casebible -v ON_ERROR_STOP=1 < intake_catalog_fs_20260917.sql
--- Default ACL on raw_duck grants SELECT on postgres-created tables to metabase_ro (the engine's read role).
+-- Default ACL on si grants SELECT on postgres-created tables to metabase_ro (the engine's read role).
 \pset pager off
 \timing on
 -- The container's /dev/shm is 64 MB: parallel hash joins exhaust it (first run 09:14 EDT failed with
@@ -22,11 +22,11 @@ set work_mem = '256MB';
 
 begin;
 
-create table raw_duck.intake_catalog_fs_20260917 as
+create table si.si_intake_catalog_fs_20260917 as
 with occ as (
   select s.*,
          row_number() over (partition by s.source, s.scope, s.path order by s.source_id) as dup_rank
-  from raw_duck.source_occurrences s
+  from si.si_source_occurrences s
 ),
 resolved as (
   select distinct on (o.source, o.scope, o.path, o.source_id)
@@ -34,10 +34,10 @@ resolved as (
          o.md5, o.disposition, o.b2_key as b2_key_recorded, o.matched_origin, o.metadata, o.recorded_at,
          o.dup_rank, bo.sha1, v.key as vault_key
   from occ o
-  left join raw_duck.b2_objects bo on bo.key = o.b2_key
-  left join raw_duck.vault_objects_20260916_r4 v
+  left join si.si_b2_objects bo on bo.key = o.b2_key
+  left join si.si_vault_objects_20260916_r4 v
          on v.sha1 = bo.sha1 and v.size = bo.size
-        and not exists (select 1 from raw_duck.vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
+        and not exists (select 1 from si.si_vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
   order by o.source, o.scope, o.path, o.source_id,
            (v.key is null),
            (regexp_replace(coalesce(v.key, ''), '^.*/', '') = regexp_replace(o.path, '^.*/', '')) desc,
@@ -62,15 +62,15 @@ from (
   from resolved r
 ) x;
 
-alter table raw_duck.intake_catalog_fs_20260917 add primary key (rel);
-create index intake_catalog_fs_20260917_parent on raw_duck.intake_catalog_fs_20260917 (parent, name);
-create index intake_catalog_fs_20260917_vault_key on raw_duck.intake_catalog_fs_20260917 (vault_key);
+alter table si.si_intake_catalog_fs_20260917 add primary key (rel);
+create index intake_catalog_fs_20260917_parent on si.si_intake_catalog_fs_20260917 (parent, name);
+create index intake_catalog_fs_20260917_vault_key on si.si_intake_catalog_fs_20260917 (vault_key);
 
 -- Every ancestor directory of every file, with direct and nested counts.
-create table raw_duck.intake_catalog_dirs_20260917 as
+create table si.si_intake_catalog_dirs_20260917 as
 with parts as (
   select f.size, string_to_array(f.rel, '/') as segs
-  from raw_duck.intake_catalog_fs_20260917 f
+  from si.si_intake_catalog_fs_20260917 f
 ),
 prefixes as (
   select array_to_string(segs[1:n], '/') as rel, size
@@ -84,20 +84,20 @@ select rel,
 from prefixes
 group by rel;
 
-alter table raw_duck.intake_catalog_dirs_20260917 add primary key (rel);
-create index intake_catalog_dirs_20260917_parent on raw_duck.intake_catalog_dirs_20260917 (parent, name);
+alter table si.si_intake_catalog_dirs_20260917 add primary key (rel);
+create index intake_catalog_dirs_20260917_parent on si.si_intake_catalog_dirs_20260917 (parent, name);
 
 commit;
 
-analyze raw_duck.intake_catalog_fs_20260917;
-analyze raw_duck.intake_catalog_dirs_20260917;
+analyze si.si_intake_catalog_fs_20260917;
+analyze si.si_intake_catalog_dirs_20260917;
 
 -- Report: totals, unresolved remainder by reason, and a sample of 10 unresolved rows.
 select count(*) as files,
        count(*) filter (where resolution = 'resolved') as resolved,
        count(*) filter (where resolution <> 'resolved') as unresolved
-from raw_duck.intake_catalog_fs_20260917;
-select resolution, count(*) from raw_duck.intake_catalog_fs_20260917 group by 1 order by 2 desc;
-select count(*) as dirs from raw_duck.intake_catalog_dirs_20260917;
-select rel, resolution, b2_key_recorded from raw_duck.intake_catalog_fs_20260917
+from si.si_intake_catalog_fs_20260917;
+select resolution, count(*) from si.si_intake_catalog_fs_20260917 group by 1 order by 2 desc;
+select count(*) as dirs from si.si_intake_catalog_dirs_20260917;
+select rel, resolution, b2_key_recorded from si.si_intake_catalog_fs_20260917
  where resolution <> 'resolved' order by md5(rel) limit 10;

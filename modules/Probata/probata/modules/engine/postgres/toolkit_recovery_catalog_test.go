@@ -324,12 +324,12 @@ func TestToolkitRecoveryMigrationContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	sql := string(raw)
-	for _, required := range []string{"CREATE TABLE IF NOT EXISTS casebible_recovery.toolkit_registration", "PRIMARY KEY(operation_id,original_ref)", "catalog_reconcile.toolkit_recovered_originals", "GRANT INSERT ON casebible_recovery.toolkit_registration", "IS TRUE", "NOLOGIN", "not_assessed", "not_refreshed"} {
+	for _, required := range []string{"CREATE TABLE IF NOT EXISTS casebible_recovery.toolkit_registration", "PRIMARY KEY(operation_id,original_ref)", "si.si_catalog_reconcile_toolkit_recovered_originals", "GRANT INSERT ON casebible_recovery.toolkit_registration", "IS TRUE", "NOLOGIN", "not_assessed", "not_refreshed"} {
 		if !strings.Contains(sql, required) {
 			t.Fatalf("missing migration contract: %s", required)
 		}
 	}
-	for _, forbidden := range []string{"UPDATE catalog_reconcile.", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE catalog_reconcile.", "CREATE TABLE IF NOT EXISTS catalog_reconcile.current_generation"} {
+	for _, forbidden := range []string{"UPDATE catalog_reconcile.", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE catalog_reconcile.", "CREATE TABLE IF NOT EXISTS si.si_catalog_reconcile_current_generation"} {
 		if strings.Contains(sql, forbidden) {
 			t.Fatalf("unexpected mutation: %s", forbidden)
 		}

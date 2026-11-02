@@ -40,11 +40,11 @@ REVOKE ALL ON FUNCTION source_occurrence_api.decode_component(text,boolean) FROM
 
 -- register_ai_workproduct inserts or exactly compares one complete pinned original-source batch.
 -- Inputs: bounded canonical JSON text and its SHA-256. Outputs: admitted row count.
--- Effects: insert-only existing raw_duck.source_occurrences rows in one transaction; collisions roll back.
+-- Effects: insert-only existing si.si_source_occurrences rows in one transaction; collisions roll back.
 -- Choose for fixed Downloads AI-derived Markdown; authenticated root receipts remain the worker's responsibility.
 CREATE OR REPLACE FUNCTION source_occurrence_api.register_ai_workproduct(payload text, expected_sha text)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE b jsonb; request jsonb; rows jsonb; r jsonb; m jsonb; sealed jsonb; existing raw_duck.source_occurrences%ROWTYPE;
+DECLARE b jsonb; request jsonb; rows jsonb; r jsonb; m jsonb; sealed jsonb; existing si.si_source_occurrences%ROWTYPE;
         op text; key text; object_ref text; encoded_path text; encoded_version text; n integer; total bigint:=0;
         names text[]:='{}'; root_provenance text; root_manifest text; root_unit text;
 BEGIN
@@ -71,7 +71,7 @@ BEGIN
   IF n<1 OR n>16 THEN RAISE EXCEPTION 'batch count ceiling exceeded' USING ERRCODE='22023'; END IF;
   -- Serialize equal operations, while PK conflict handling serializes competing source identities.
   PERFORM pg_advisory_xact_lock(hashtextextended('ai-workproduct/'||op,0));
-  IF EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads'
+  IF EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads'
     AND s.scope='F:/Users/matts/Downloads' AND s.metadata->>'operation'=op
     AND (s.metadata->>'catalog_batch_sha256' IS DISTINCT FROM expected_sha)) THEN
     RAISE EXCEPTION 'existing operation pin differs' USING ERRCODE='23505';
@@ -136,10 +136,10 @@ BEGIN
     names:=array_append(names,r->>'path'); total:=total+(r->>'size')::bigint;
     IF total>16777216 THEN RAISE EXCEPTION 'batch bytes ceiling exceeded' USING ERRCODE='22023'; END IF;
     sealed:=m||jsonb_build_object('catalog_batch_sha256',expected_sha);
-    INSERT INTO raw_duck.source_occurrences(source,scope,path,source_id,size,disposition,b2_key,metadata)
+    INSERT INTO si.si_source_occurrences(source,scope,path,source_id,size,disposition,b2_key,metadata)
       VALUES('local/F-Downloads','F:/Users/matts/Downloads',r->>'path','',(r->>'size')::bigint,'copied',key,sealed)
       ON CONFLICT(source,scope,path,source_id) DO NOTHING;
-    SELECT * INTO STRICT existing FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads'
+    SELECT * INTO STRICT existing FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads'
       AND s.scope='F:/Users/matts/Downloads' AND s.path=r->>'path' AND s.source_id='';
     IF existing.size<>(r->>'size')::bigint OR existing.disposition<>'copied' OR existing.b2_key IS DISTINCT FROM key
       OR existing.metadata IS DISTINCT FROM sealed OR existing.modtime IS NOT NULL OR existing.native_hash_kind IS NOT NULL
@@ -148,7 +148,7 @@ BEGIN
       RAISE EXCEPTION 'existing occurrence differs; nothing replaced' USING ERRCODE='23505';
     END IF;
   END LOOP;
-  IF (SELECT count(*) FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
+  IF (SELECT count(*) FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
     AND s.metadata->>'operation'=op)<>n THEN RAISE EXCEPTION 'operation row count differs' USING ERRCODE='23505'; END IF;
   RETURN n;
 END $$;
@@ -157,17 +157,17 @@ REVOKE ALL ON FUNCTION source_occurrence_api.register_ai_workproduct(text,text) 
 
 -- read_ai_workproduct returns only one fixed-scope operation identified by its immutable canonical batch pin.
 -- Inputs: operation and SHA-256. Outputs: bounded original occurrence rows with complete stored metadata.
--- Effects: read only; choose as independent registration proof without exposing raw_duck or claiming inventory refresh.
+-- Effects: read only; choose as independent registration proof without exposing si or claiming inventory refresh.
 CREATE OR REPLACE FUNCTION source_occurrence_api.read_ai_workproduct(operation text, batch_sha text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE result jsonb; n integer;
 BEGIN
   IF operation IS NULL OR operation !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'
     OR batch_sha IS NULL OR batch_sha !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'operation pin required' USING ERRCODE='22023'; END IF;
-  SELECT count(*) INTO n FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
+  SELECT count(*) INTO n FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
     AND s.metadata->>'operation'=operation AND s.metadata->>'catalog_batch_sha256'=batch_sha;
   IF n>16 THEN RAISE EXCEPTION 'readback count ceiling exceeded' USING ERRCODE='22023'; END IF;
-  IF EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
+  IF EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
     AND s.metadata->>'operation'=operation AND s.metadata->>'catalog_batch_sha256'=batch_sha AND
     (s.modtime IS NOT NULL OR s.native_hash_kind IS NOT NULL OR s.native_hash IS NOT NULL OR s.md5 IS NOT NULL
     OR s.matched_origin IS NOT NULL OR s.integrity_status IS NOT NULL OR s.integrity_reason IS NOT NULL)) THEN
@@ -175,7 +175,7 @@ BEGIN
   END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('source',s.source,'scope',s.scope,'path',s.path,'source_id',s.source_id,
     'size',s.size,'disposition',s.disposition,'b2_key',s.b2_key,'metadata',s.metadata) ORDER BY s.path),'[]'::jsonb) INTO result
-    FROM raw_duck.source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
+    FROM si.si_source_occurrences s WHERE s.source='local/F-Downloads' AND s.scope='F:/Users/matts/Downloads'
     AND s.metadata->>'operation'=operation AND s.metadata->>'catalog_batch_sha256'=batch_sha;
   IF octet_length(result::text)>262144 THEN RAISE EXCEPTION 'readback metadata ceiling exceeded' USING ERRCODE='22023'; END IF;
   RETURN result;

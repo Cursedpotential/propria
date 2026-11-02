@@ -21,16 +21,16 @@ def test_current_catalog_rows_retain_bucket_identity_and_occurrences() -> None:
     )
     with duckdb.connect() as con:
         con.execute("ATTACH ':memory:' AS catalog")
-        con.execute("CREATE SCHEMA catalog.raw_duck")
+        con.execute("CREATE SCHEMA catalog.si")
         con.execute(
-            "CREATE TABLE catalog.raw_duck.superindex_source_current ("
+            "CREATE TABLE catalog.si.si_superindex_source_current ("
             "provider VARCHAR, bucket VARCHAR, key VARCHAR, size BIGINT, sha1 VARCHAR, "
             "md5 VARCHAR, modtime TIMESTAMP, listed_at TIMESTAMP, name VARCHAR, "
             "occurrence_count BIGINT, occurrences JSON)"
         )
         occurrences = '[{"disposition":"content_on_b2","original_path":"native/source.txt"}]'
         con.execute(
-            "INSERT INTO catalog.raw_duck.superindex_source_current VALUES "
+            "INSERT INTO catalog.si.si_superindex_source_current VALUES "
             "('b2', 'salem-data', 'new/source.txt', 42, 'sha1', NULL, NULL, "
             "'2026-10-14', 'source.txt', 1, ?)",
             [occurrences],

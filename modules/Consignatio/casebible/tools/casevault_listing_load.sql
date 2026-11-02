@@ -6,7 +6,7 @@
 
 begin;
 
-create table if not exists raw_duck.casevault_objects (
+create table if not exists si.si_casevault_objects (
   key text not null,
   size bigint not null,
   sha1 text,
@@ -16,17 +16,17 @@ create table if not exists raw_duck.casevault_objects (
 
 create temp table casevault_in (rel text, size bigint, sha1 text);
 \copy casevault_in from '/tmp/casevault_listing.tsv' with (format csv, delimiter E'\t', quote E'\x01', escape E'\x01')
-insert into raw_duck.casevault_objects (key, size, sha1, listed_at)
+insert into si.si_casevault_objects (key, size, sha1, listed_at)
 select :'PREFIX' || rel, size, nullif(sha1, ''), :'listed_at'::timestamptz from casevault_in
 on conflict do nothing;
 
-create or replace view raw_duck.casevault_objects_current as
+create or replace view si.si_casevault_objects_current as
 select distinct on (key) key, size, sha1, listed_at
-from raw_duck.casevault_objects
-where listed_at = (select max(listed_at) from raw_duck.casevault_objects)
+from si.si_casevault_objects
+where listed_at = (select max(listed_at) from si.si_casevault_objects)
 order by key, listed_at desc;
 
 commit;
 
 select count(*) as objects, coalesce(sum(size), 0) as bytes, max(listed_at) as listed_at
-from raw_duck.casevault_objects_current;
+from si.si_casevault_objects_current;

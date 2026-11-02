@@ -22,7 +22,7 @@ type SourcePlacementDB interface {
 	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
 }
 
-// SourcePlacementCatalog persists ordinary-source declarations and placement journals in raw_duck.
+// SourcePlacementCatalog persists ordinary-source declarations and placement journals in si.si_
 // Inputs: a dedicated source_placement_writer connection. Outputs: placement.Catalog methods.
 // Effects: restricted database function calls only; choose for Sources, Intake and agents alike.
 type SourcePlacementCatalog struct{ db SourcePlacementDB }
@@ -80,7 +80,7 @@ func (s *SourcePlacementCatalog) callSourcePlacement(ctx context.Context, name s
 	var admitted bool
 	err = tx.QueryRow(ctx, `SELECT pg_has_role(current_user,'source_placement_writer','USAGE') AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
  AND has_schema_privilege(current_user,'source_placement_api','USAGE')
- AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='raw_duck' AND c.relkind IN ('r','p') AND c.relname LIKE 'source_placement_%' AND has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+ AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='si' AND c.relkind IN ('r','p') AND c.relname LIKE 'source_placement_%' AND has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
  AND has_function_privilege(current_user,'source_placement_api.read_unit(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.register_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.edit_unit(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.create_operation(jsonb)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_operation(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.update_operation(jsonb,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.finalize(text,bigint)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.read_receipt(text)','EXECUTE') AND has_function_privilege(current_user,'source_placement_api.claim_write_attempt(jsonb)','EXECUTE') FROM pg_catalog.pg_roles WHERE rolname=current_user`).Scan(&admitted)
 	if err != nil || !admitted {
 		return placement.ErrUnavailable

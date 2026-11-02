@@ -31,7 +31,7 @@ type Source struct {
 	Key      string `json:"key"`
 }
 
-// File is one contact export in the catalog (raw_duck.bucket_objects_current) and, once fetched, where it is.
+// File is one contact export in the catalog (si.si_bucket_objects_current) and, once fetched, where it is.
 // A loose file is read from Provider/Bucket/Key; when that object is gone the same content is tried at each
 // of Alternates (the catalog lists the same name and size, or the same SHA-1, in other places). A ZIP member
 // (Member set) is read out of the archive at Provider/Bucket/Key with ranged reads.

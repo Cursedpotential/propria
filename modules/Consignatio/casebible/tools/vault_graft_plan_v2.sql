@@ -21,7 +21,7 @@ select case when src_a = 'local/D-Backup' then src_b else src_a end as src,
        case when src_a = 'local/D-Backup' then head_b else head_a end as head,
        case when src_a = 'local/D-Backup' then head_a else head_b end as target,
        files
-from raw_duck.source_mount_candidates
+from si.si_source_mount_candidates
 where 'local/D-Backup' in (src_a, src_b) and files >= 100;
 create temp table mm as
 select distinct on (src, head) src, head, target, files,
@@ -36,7 +36,7 @@ select distinct on (target) target, head, files from mm where hd < td order by t
 create temp table a as
 select distinct on (o.md5, o.size, o.src, o.rel)
        o.md5, o.size, o.src, o.rel, o.canonical_key, mm.head, mm.target, (mm.hd >= mm.td) as is_fwd
-from raw_duck.vault_occ_v0 o
+from si.si_vault_occ_v0 o
 left join mm on o.src <> 'local/D-Backup' and mm.src = o.src and (mm.head = '' or left(o.rel, length(mm.head) + 1) = mm.head || '/')
 order by o.md5, o.size, o.src, o.rel, length(mm.head) desc nulls last;
 
@@ -61,8 +61,8 @@ create temp table pr as
 select vpath0, md5, size, row_number() over (partition by vpath0 order by occ desc, md5, size) as rk
 from (select vpath0, md5, size, count(*) occ from c group by 1, 2, 3) t;
 
-drop table if exists raw_duck.vault_place_v2;
-create table raw_duck.vault_place_v2 as
+drop table if exists si.si_vault_place_v2;
+create table si.si_vault_place_v2 as
 select x.*, cardinality(string_to_array(x.vpath, '/')) as new_depth
 from (
   select c.md5, c.size, c.src, c.rel, c.canonical_key, c.mount_head, c.is_fwd, c.rev_target, c.vpath0,
@@ -70,7 +70,7 @@ from (
          cardinality(string_to_array(c.rel, '/')) as old_depth
   from c join pr on pr.vpath0 = c.vpath0 and pr.md5 = c.md5 and pr.size = c.size
 ) x;
-create index on raw_duck.vault_place_v2 (vpath);
+create index on si.si_vault_place_v2 (vpath);
 commit;
 
 \echo === mounts: forward (source onto spine) vs reverse (spine onto shallower source head)
@@ -84,20 +84,20 @@ select src, count(*) occ,
        count(*) filter (where new_depth > old_depth) deeper,
        count(*) filter (where new_depth < old_depth) shallower,
        round(avg(new_depth - old_depth), 2) avg_depth_delta
-from raw_duck.vault_place_v2 group by 1 order by 2 desc;
+from si.si_vault_place_v2 group by 1 order by 2 desc;
 
 \echo === merged tree size: objects a physical copy would need
 select count(*) occurrences, count(distinct vpath) paths,
-       (select count(*) from (select distinct vpath, md5, size from raw_duck.vault_place_v2) d) objects,
-       (select round(sum(size) / 1e9, 1) from (select distinct vpath, md5, size from raw_duck.vault_place_v2) d) gb_if_copied,
-       (select count(*) from (select distinct md5, size from raw_duck.vault_place_v2) d) distinct_contents
-from raw_duck.vault_place_v2;
+       (select count(*) from (select distinct vpath, md5, size from si.si_vault_place_v2) d) objects,
+       (select round(sum(size) / 1e9, 1) from (select distinct vpath, md5, size from si.si_vault_place_v2) d) gb_if_copied,
+       (select count(*) from (select distinct md5, size from si.si_vault_place_v2) d) distinct_contents
+from si.si_vault_place_v2;
 
 \echo === collisions before / after the md5 suffix
-select 'before suffix' k, count(*) paths from (select vpath0 from raw_duck.vault_place_v2 group by 1 having count(distinct (md5, size)) > 1) t
+select 'before suffix' k, count(*) paths from (select vpath0 from si.si_vault_place_v2 group by 1 having count(distinct (md5, size)) > 1) t
 union all
-select 'after suffix', count(*) from (select vpath from raw_duck.vault_place_v2 group by 1 having count(distinct (md5, size)) > 1) t;
+select 'after suffix', count(*) from (select vpath from si.si_vault_place_v2 group by 1 having count(distinct (md5, size)) > 1) t;
 
 \echo === top-level folders of the merged root (top 40)
 select left(split_part(vpath, '/', 1), 50) top, count(distinct (vpath, md5, size)) objects, count(distinct src) sources, round(sum(size) / 1e9, 1) gb_occ
-from raw_duck.vault_place_v2 group by 1 order by 2 desc limit 40;
+from si.si_vault_place_v2 group by 1 order by 2 desc limit 40;

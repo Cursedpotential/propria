@@ -5,7 +5,7 @@
 //
 // The Workers read next to the data (ranged GETs, central directories, streamed hashes) and keep nothing. Each Activity
 // here is one Worker call: a batch of object keys goes in, the Worker's answer is written to the Case Bible catalog
-// (PostgreSQL database `casebible`, schema `raw_duck`, tables cf_*_20261002) with idempotent upserts, and only counts
+// (PostgreSQL database `casebible`, schema `si`, tables cf_*_20261002) with idempotent upserts, and only counts
 // come back, so no result rows travel through Temporal history. Each workflow is one job: it pages its work list out of
 // the catalog, runs the batches, and can be started as a dry run that only plans.
 //

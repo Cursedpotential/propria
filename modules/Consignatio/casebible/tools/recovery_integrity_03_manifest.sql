@@ -2,9 +2,9 @@
 -- Keep/extract/link MANIFEST for the PhotoRec recovery dumps (analysis only; nothing is copied,
 -- moved or deleted on B2 by this script; materialization is a separate owner GO).
 --
--- Inputs: raw_duck.recovery_dump_files_20260916 (40,304 files, built from vault_objects_20260916_r4)
---         raw_duck.recovery_integrity_20260916   (per-file integrity result, scanner v1.1.0/v1.2.0)
---         raw_duck.vault_objects_20260916_r4      (current vault listing, for destination collisions)
+-- Inputs: si.si_recovery_dump_files_20260916 (40,304 files, built from vault_objects_20260916_r4)
+--         si.si_recovery_integrity_20260916   (per-file integrity result, scanner v1.1.0/v1.2.0)
+--         si.si_vault_objects_20260916_r4      (current vault listing, for destination collisions)
 -- Rules:  docs/decisions/2026-09-16-recovery-dump-extraction-exception.md, plus
 --         owner 2026-09-17 08:06 EDT "yes" to: program files and fonts (types with no content
 --         checker) go to their own "Software Fragments/<type>/" folder, kept out of photo/doc folders.
@@ -20,8 +20,8 @@
 -- manifest row) the recovery folder name is appended before the extension: f123.jpg -> f123__recup_dir.96.jpg
 -- Byline: Claude Code · Opus 5 · 2026-09-17
 
-DROP TABLE IF EXISTS raw_duck.recovery_manifest_20260917;
-CREATE TABLE raw_duck.recovery_manifest_20260917 (
+DROP TABLE IF EXISTS si.si_recovery_manifest_20260917;
+CREATE TABLE si.si_recovery_manifest_20260917 (
   src_key       text PRIMARY KEY,
   recup_root    text,
   size          bigint,
@@ -51,8 +51,8 @@ SELECT f.key AS src_key, f.recup_root, f.size, f.sha1, f.dest_type,
            OR (f.dest_type ~ ' Files$' AND f.dest_type NOT IN ('HTML Files', 'JSON Files')) THEN 'SOFTWARE'
          ELSE 'TYPE_DIR'
        END AS bucket
-FROM raw_duck.recovery_dump_files_20260916 f
-JOIN raw_duck.recovery_integrity_20260916 r USING (key);
+FROM si.si_recovery_dump_files_20260916 f
+JOIN si.si_recovery_integrity_20260916 r USING (key);
 
 ALTER TABLE m0 ADD COLUMN folder text;
 UPDATE m0 SET folder = CASE bucket
@@ -79,7 +79,7 @@ UPDATE m0 SET renamed = true,
                   THEN regexp_replace(fname, '(\.[^.]+)$', '__' || recup_name || '\1')
                   ELSE fname || '__' || recup_name END
 WHERE action = 'COPY' AND (
-  EXISTS (SELECT 1 FROM raw_duck.vault_objects_20260916_r4 v WHERE v.key = m0.dest_key)
+  EXISTS (SELECT 1 FROM si.si_vault_objects_20260916_r4 v WHERE v.key = m0.dest_key)
   OR dest_key IN (SELECT dest_key FROM m0 WHERE action = 'COPY' GROUP BY dest_key HAVING count(*) > 1));
 
 -- still clashing (same recup_dir.N name under two parents, e.g. fb/recup_dir.862 and
@@ -96,24 +96,24 @@ UPDATE m0 SET dest_key = c.dest_key
 FROM (SELECT DISTINCT ON (sha1) sha1, dest_key FROM m0 WHERE action = 'COPY' AND sha1 IS NOT NULL ORDER BY sha1, src_key) c
 WHERE m0.action = 'LINK' AND m0.sha1 = c.sha1;
 
-INSERT INTO raw_duck.recovery_manifest_20260917
+INSERT INTO si.si_recovery_manifest_20260917
 SELECT src_key, recup_root, size, sha1, dest_type, detected_type, status, reason, bucket, action, dest_key, renamed FROM m0;
 
-CREATE INDEX ON raw_duck.recovery_manifest_20260917 (bucket, dest_type);
-CREATE INDEX ON raw_duck.recovery_manifest_20260917 (dest_key);
+CREATE INDEX ON si.si_recovery_manifest_20260917 (bucket, dest_type);
+CREATE INDEX ON si.si_recovery_manifest_20260917 (dest_key);
 
 -- checks
-SELECT 'rows' AS k, count(*)::text AS v FROM raw_duck.recovery_manifest_20260917
-UNION ALL SELECT 'scope', count(*)::text FROM raw_duck.recovery_dump_files_20260916
-UNION ALL SELECT 'copy_dest_clashes_remaining', count(*)::text FROM (SELECT dest_key FROM raw_duck.recovery_manifest_20260917 WHERE action='COPY' GROUP BY dest_key HAVING count(*)>1) x
-UNION ALL SELECT 'copy_dest_exists_in_vault', count(*)::text FROM raw_duck.recovery_manifest_20260917 m WHERE action='COPY' AND EXISTS (SELECT 1 FROM raw_duck.vault_objects_20260916_r4 v WHERE v.key=m.dest_key)
-UNION ALL SELECT 'renamed', count(*)::text FROM raw_duck.recovery_manifest_20260917 WHERE renamed
-UNION ALL SELECT 'link_rows', count(*)::text FROM raw_duck.recovery_manifest_20260917 WHERE action='LINK';
+SELECT 'rows' AS k, count(*)::text AS v FROM si.si_recovery_manifest_20260917
+UNION ALL SELECT 'scope', count(*)::text FROM si.si_recovery_dump_files_20260916
+UNION ALL SELECT 'copy_dest_clashes_remaining', count(*)::text FROM (SELECT dest_key FROM si.si_recovery_manifest_20260917 WHERE action='COPY' GROUP BY dest_key HAVING count(*)>1) x
+UNION ALL SELECT 'copy_dest_exists_in_vault', count(*)::text FROM si.si_recovery_manifest_20260917 m WHERE action='COPY' AND EXISTS (SELECT 1 FROM si.si_vault_objects_20260916_r4 v WHERE v.key=m.dest_key)
+UNION ALL SELECT 'renamed', count(*)::text FROM si.si_recovery_manifest_20260917 WHERE renamed
+UNION ALL SELECT 'link_rows', count(*)::text FROM si.si_recovery_manifest_20260917 WHERE action='LINK';
 
 SELECT bucket, action, count(*) AS files, round(sum(size)/1024.0^3, 2) AS gb
-FROM raw_duck.recovery_manifest_20260917 GROUP BY 1, 2 ORDER BY 1, 2;
+FROM si.si_recovery_manifest_20260917 GROUP BY 1, 2 ORDER BY 1, 2;
 
 SELECT bucket, regexp_replace(dest_key, '^consignatio/vault/v1/(.*)/[^/]*$', '\1') AS folder,
        count(*) AS files, round(sum(size)/1024.0^3, 2) AS gb
-FROM raw_duck.recovery_manifest_20260917 WHERE action = 'COPY'
+FROM si.si_recovery_manifest_20260917 WHERE action = 'COPY'
 GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 30;

@@ -5,7 +5,7 @@
  * rejected 2026-09-14). Everything comes from the hosted Intake engine over the normal command
  * transport, credentials stay server-side:
  *   (a) properties  — the donor's get_detailed_file_properties
- *   (b) catalog     — every recorded occurrence of the file (PG casebible.raw_duck)
+ *   (b) catalog     — every recorded occurrence of the file (PG casebible.si)
  *   (c) extracted   — EXIF, audio tags, ffprobe streams, document text
  */
 import { useQuery } from '@tanstack/react-query';

@@ -88,7 +88,7 @@ class RegistryClassificationManifestTests(unittest.TestCase):
         generated = registry_classify.render_sql()
 
         self.assertNotRegex(generated, re.compile(r"(?im)^\s*(DROP|DELETE|TRUNCATE)\b"))
-        self.assertIn("UPDATE raw_duck.catalog_registry", generated)
+        self.assertIn("UPDATE si.si_catalog_registry", generated)
         self.assertNotIn("DROP TABLE", generated)
 
     def test_later_batches_are_hash_guarded_and_have_local_timeouts(self) -> None:

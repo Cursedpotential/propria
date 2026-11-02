@@ -17,7 +17,7 @@ var (
 )
 
 // AdmitAIWorkproductCatalog checks only the narrow function capabilities on the existing writer connection.
-// Inputs: context and already configured recovery writer lifecycle. Outputs: explicit admission error or nil. Effects: a read-only transaction; never GRANT, DDL or direct source-occurrence SELECT. Choose before parent-owned worker registration instead of granting broad raw_duck access.
+// Inputs: context and already configured recovery writer lifecycle. Outputs: explicit admission error or nil. Effects: a read-only transaction; never GRANT, DDL or direct source-occurrence SELECT. Choose before parent-owned worker registration instead of granting broad si access.
 func (s *ToolkitRecoveryCatalog) AdmitAIWorkproductCatalog(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

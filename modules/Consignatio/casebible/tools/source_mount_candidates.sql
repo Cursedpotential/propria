@@ -9,7 +9,7 @@
 --   src_a:head_a  ≡  src_b:head_b   (e.g. r2/casebible-quarantine:onedrive/Pictures/Camera Roll ≡ gdrive/salemnet:Google Photos)
 -- Mounts supported by many files are the merge entry points. The shallower head becomes the merged location,
 -- so the merge never nests deeper than the shallower side already is.
--- Output: raw_duck.source_mount_candidates (mounts with >= 25 supporting files) + report.
+-- Output: si.si_source_mount_candidates (mounts with >= 25 supporting files) + report.
 \pset pager off
 set work_mem = '1GB';
 \timing on
@@ -17,8 +17,8 @@ begin;
 
 create temp table occ as
 select v.md5, v.size, v.src, v.rel, string_to_array(v.rel, '/') as segs
-from raw_duck.vault_occ_v0 v
-join raw_duck.vault_content_v0 c on c.md5 = v.md5 and c.size = v.size
+from si.si_vault_occ_v0 v
+join si.si_vault_content_v0 c on c.md5 = v.md5 and c.size = v.size
 where v.depth >= 2 and c.sources >= 2 and c.occurrences <= 12;   -- bounded: skip ultra-common contents (icons, junk)
 
 create temp table tails as
@@ -37,21 +37,21 @@ from tails a
 join tails b on b.md5 = a.md5 and b.size = a.size and b.base = a.base and b.n = a.n and b.tail = a.tail and b.src > a.src
 order by a.src, a.rel, b.src, b.rel, a.n desc;
 
-drop table if exists raw_duck.source_mount_candidates;
-create table raw_duck.source_mount_candidates as
+drop table if exists si.si_source_mount_candidates;
+create table si.si_source_mount_candidates as
 select src_a, head_a, src_b, head_b, count(*) as files, sum(size) as bytes, round(avg(tail_len), 1) as avg_tail
 from pair_best group by 1, 2, 3, 4 having count(*) >= 25;
-create index on raw_duck.source_mount_candidates (src_a, head_a);
+create index on si.si_source_mount_candidates (src_a, head_a);
 commit;
 
 \echo === source-root pairs: how many aligned files link them
 select src_a, src_b, count(*) mounts, sum(files) files, round(sum(bytes)/1e9,1) gb
-from raw_duck.source_mount_candidates group by 1,2 order by 4 desc;
+from si.si_source_mount_candidates group by 1,2 order by 4 desc;
 
 \echo === top 80 mounts (entry points), with each head's total file count for coverage
 select left(src_a,22) src_a, left(nullif(head_a,''),55) head_a, left(src_b,22) src_b, left(nullif(head_b,''),55) head_b,
        files, round(bytes/1e9,1) gb, avg_tail,
-       (select count(*) from raw_duck.vault_occ_v0 v where v.src = m.src_a and (m.head_a = '' or left(v.rel, length(m.head_a) + 1) = m.head_a || '/')) tot_a,
-       (select count(*) from raw_duck.vault_occ_v0 v where v.src = m.src_b and (m.head_b = '' or left(v.rel, length(m.head_b) + 1) = m.head_b || '/')) tot_b
-from (select * from raw_duck.source_mount_candidates order by files desc limit 80) m
+       (select count(*) from si.si_vault_occ_v0 v where v.src = m.src_a and (m.head_a = '' or left(v.rel, length(m.head_a) + 1) = m.head_a || '/')) tot_a,
+       (select count(*) from si.si_vault_occ_v0 v where v.src = m.src_b and (m.head_b = '' or left(v.rel, length(m.head_b) + 1) = m.head_b || '/')) tot_b
+from (select * from si.si_source_mount_candidates order by files desc limit 80) m
 order by files desc;

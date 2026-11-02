@@ -116,7 +116,7 @@ func runJob(ctx workflow.Context, spec jobSpec, in JobInput, ruleset string) (Jo
 // SniffFormatsWorkflow runs the format sniffer Worker over the AI-chat candidate list in the catalog.
 //
 // Input: SniffInput (scope, ruleset, head size, batch size, dry-run flag). Output: the plan and the totals. Each batch of up to
-// 200 objects becomes one SniffFormats Activity; results land in raw_duck.cf_format_sniff_20261002. A dry run only counts the
+// 200 objects becomes one SniffFormats Activity; results land in si.si_cf_format_sniff_20261002. A dry run only counts the
 // list. Pick it to learn what format thousands of objects are without downloading them.
 func SniffFormatsWorkflow(ctx workflow.Context, in SniffInput) (JobResult, error) {
 	ruleset := in.Ruleset
@@ -136,7 +136,7 @@ func SniffFormatsWorkflow(ctx workflow.Context, in SniffInput) (JobResult, error
 // ListZipMembersWorkflow runs the ZIP lister Worker over the ZIP candidate list in the catalog.
 //
 // Input: ZipInput (scope, member cap, batch size, dry-run flag). Output: the plan and the totals, including members recorded.
-// Each batch of up to 50 archives becomes one ListZipMembers Activity; results land in raw_duck.cf_zip_archives_20261002 and
+// Each batch of up to 50 archives becomes one ListZipMembers Activity; results land in si.si_cf_zip_archives_20261002 and
 // cf_zip_members_20261002. Only each archive's end and central directory are read. A dry run only counts the list. Pick it to
 // see inside ZIPs without extracting them.
 func ListZipMembersWorkflow(ctx workflow.Context, in ZipInput) (JobResult, error) {
@@ -154,7 +154,7 @@ func ListZipMembersWorkflow(ctx workflow.Context, in ZipInput) (JobResult, error
 //
 // Input: HashInput (scope, batch size, dry-run flag). Output: the plan and the totals, including bytes hashed. Each batch
 // becomes one HashB2Objects Activity (one object per call by default, since one object can be tens of gigabytes); digests land
-// in raw_duck.cf_b2_hashes_20261002. A dry run only counts the list. Pick it to give every B2 object a hash before a transfer
+// in si.si_cf_b2_hashes_20261002. A dry run only counts the list. Pick it to give every B2 object a hash before a transfer
 // or a comparison relies on it.
 func BackfillB2HashesWorkflow(ctx workflow.Context, in HashInput) (JobResult, error) {
 	if in.Parallel <= 0 {

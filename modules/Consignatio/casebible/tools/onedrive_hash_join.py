@@ -7,7 +7,7 @@ Pipeline: onedrive_collision_plan.py (size split) -> launch_onedrive_hash.sh (md
 -> THIS -> launch_onedrive_copy.sh -> `rclone check --download` -> THIS --mark-copied.
 
 Rules applied (owner, 2026-09-13/14):
-  - a file whose (md5,size) is in raw_duck.b2_content already has its bytes on B2 -> occurrence row only
+  - a file whose (md5,size) is in si.si_b2_content already has its bytes on B2 -> occurrence row only
     (matching r2_files is NOT enough: junk-filtered/held R2 rows never got a B2 carrier);
   - held rows have null md5, so a zero-filled copy can never match a good file;
   - dev junk (node_modules, __pycache__, .venv, ...) never rides to B2 -> junk_excluded;
@@ -17,7 +17,7 @@ Rules applied (owner, 2026-09-13/14):
 Usage (on VPS):
   python3 onedrive_hash_join.py <scope>                 build lists + upsert occurrences
   python3 onedrive_hash_join.py <scope> --mark-copied   after `rclone check --download` passed: to_copy -> copied
-Writes: <RUN>/lists/<scope>.copy.list, .matched.tsv, .unmatched.list, .join-summary.txt; rows in raw_duck.source_occurrences.
+Writes: <RUN>/lists/<scope>.copy.list, .matched.tsv, .unmatched.list, .join-summary.txt; rows in si.si_source_occurrences.
 """
 import json
 import os
@@ -45,7 +45,7 @@ create temp table od_in (path text, size bigint, modtime text, source_id text, q
 create temp table od_proxy as
 select i.path, min(r.md5) as md5_proxy
 from od_in i
-join raw_duck.r2_files r
+join si.si_r2_files r
   on r.name = regexp_replace(i.path, '^.*/', '') and r.size = i.size
  and r.modtime in ((nullif(i.modtime,'')::timestamptz at time zone 'UTC') - interval '4 hours',
                    (nullif(i.modtime,'')::timestamptz at time zone 'UTC') - interval '5 hours')
@@ -68,10 +68,10 @@ select i.path, i.size, i.modtime, i.source_id, i.quickxor, i.md5,
             when c.md5 is not null then (case when i.md5 is null then 'name_size_mtime:' else '' end) || 'carrier_pending' end as matched_origin
 from od_in i
 left join od_proxy px on px.path = i.path
-left join raw_duck.b2_content b on b.md5 = coalesce(i.md5, px.md5_proxy) and b.size = i.size and coalesce(i.md5, px.md5_proxy) is not null
-left join lateral (select md5, b2_key from raw_duck.graded_carriers g where g.md5 = coalesce(i.md5, px.md5_proxy) and g.size = i.size limit 1) c
+left join si.si_b2_content b on b.md5 = coalesce(i.md5, px.md5_proxy) and b.size = i.size and coalesce(i.md5, px.md5_proxy) is not null
+left join lateral (select md5, b2_key from si.si_graded_carriers g where g.md5 = coalesce(i.md5, px.md5_proxy) and g.size = i.size limit 1) c
        on b.md5 is null and coalesce(i.md5, px.md5_proxy) is not null;
-insert into raw_duck.source_occurrences
+insert into si.si_source_occurrences
   (source, scope, path, size, modtime, source_id, native_hash_kind, native_hash, md5, disposition, b2_key, matched_origin, metadata)
 select 'onedrive', '{{root}}', path, size, nullif(modtime,'')::timestamptz, coalesce(source_id,''), 'quickxor', quickxor, md5,
        disposition, b2_key, matched_origin, metadata::jsonb
@@ -80,7 +80,7 @@ on conflict (source, scope, path, source_id) do update set
   size = excluded.size, modtime = excluded.modtime, source_id = excluded.source_id, native_hash = excluded.native_hash,
   md5 = excluded.md5, b2_key = excluded.b2_key, matched_origin = excluded.matched_origin, metadata = excluded.metadata,
   -- a file this pipeline copied stays 'copied' (after a copy its own key is in b2_content, so a re-join says content_on_b2)
-  disposition = case when raw_duck.source_occurrences.disposition = 'copied' and excluded.disposition in ('to_copy','content_on_b2')
+  disposition = case when si.si_source_occurrences.disposition = 'copied' and excluded.disposition in ('to_copy','content_on_b2')
                      then 'copied' else excluded.disposition end,
   recorded_at = now();
 \\copy (select path, md5, size, b2_key, matched_origin from od_out where disposition = 'content_on_b2' order by path) to '/tmp/{{scope}}.matched.tsv' {CSV_OPTS}
@@ -93,9 +93,9 @@ select 'to_copy_bytes=' || coalesce(sum(size),0) from od_out where disposition =
 """
 
 SQL_MARK = """
-update raw_duck.source_occurrences set disposition = 'copied', recorded_at = now()
+update si.si_source_occurrences set disposition = 'copied', recorded_at = now()
 where source = 'onedrive' and scope = '{root}' and disposition = 'to_copy';
-select 'copied_now=' || count(*) from raw_duck.source_occurrences where source = 'onedrive' and scope = '{root}' and disposition = 'copied';
+select 'copied_now=' || count(*) from si.si_source_occurrences where source = 'onedrive' and scope = '{root}' and disposition = 'copied';
 """
 
 

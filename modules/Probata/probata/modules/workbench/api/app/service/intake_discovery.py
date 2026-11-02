@@ -27,16 +27,16 @@ def capabilities() -> dict:
     unit_types = []
     if catalog:
         try:
-            _query("SELECT rel FROM raw_duck.intake_catalog_fs_20260917 LIMIT 1", ())
-            _query("SELECT rel FROM raw_duck.intake_catalog_dirs_20260917 LIMIT 1", ())
+            _query("SELECT rel FROM si.si_intake_catalog_fs_20260917 LIMIT 1", ())
+            _query("SELECT rel FROM si.si_intake_catalog_dirs_20260917 LIMIT 1", ())
             verified = True
         except DiscoveryError:
             pass
         try:
-            _query("SELECT unit_id FROM raw_duck.atomic_units LIMIT 1", ())
-            _query("SELECT unit_id FROM raw_duck.atomic_unit_members LIMIT 1", ())
+            _query("SELECT unit_id FROM si.si_atomic_units LIMIT 1", ())
+            _query("SELECT unit_id FROM si.si_atomic_unit_members LIMIT 1", ())
             unit_types = [row["unit_type"] for row in _query(
-                "SELECT DISTINCT unit_type FROM raw_duck.atomic_units WHERE unit_type IS NOT NULL ORDER BY unit_type LIMIT 100", ()
+                "SELECT DISTINCT unit_type FROM si.si_atomic_units WHERE unit_type IS NOT NULL ORDER BY unit_type LIMIT 100", ()
             )]
             units_verified = True
         except DiscoveryError:

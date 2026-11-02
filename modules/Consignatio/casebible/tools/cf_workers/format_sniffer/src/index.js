@@ -2,8 +2,8 @@
 // casebible-format-sniffer: range-read the first bytes of objects next to the data and return the detected format.
 //
 // Owner 2026-10-02 20:50 EDT approved bulk reads on Cloudflare's side. First target: the 30,048 .txt and 9,308 .html
-// AI-chat candidates in B2 `salem-data` (raw_duck.ai_chat_probe_20260918). A Go Temporal Activity posts batches of keys
-// taken from the catalog and writes the answers back to raw_duck.cf_format_sniff_20261002; nothing is stored here.
+// AI-chat candidates in B2 `salem-data` (si.si_ai_chat_probe_20260918). A Go Temporal Activity posts batches of keys
+// taken from the catalog and writes the answers back to si.si_cf_format_sniff_20261002; nothing is stored here.
 //
 // Reads only. Request:  POST /sniff  Authorization: Bearer <SNIFFER_TOKEN>
 //   {provider:"b2"|"r2", bucket, keys:[string | {key, size?}] (1..200), ruleset?:"proffer-v1"|"casebible-probe-v1", head_bytes?:8192..262144}

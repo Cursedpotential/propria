@@ -95,20 +95,20 @@ def sql_tests() -> str:
                  ('[{"Path":"fresh","Size":7}]',0,'complete',1)]
     for i,(raw,exit_code,status,count) in enumerate(sequences):
         receipt,work = fixture(raw,exit_code,timestamp=f'2026-10-06T22:0{i}:00+00:00')
-        result += loader.load_sql(receipt,work / 'objects.tsv').replace('raw_duck.',schema+'.')
+        result += loader.load_sql(receipt,work / 'objects.tsv').replace('si.si_',schema+'.')
         result += "DO $$ BEGIN IF (SELECT status FROM "+schema+".bucket_inventory_current_receipts) <> '"+status+"' OR (SELECT count(*) FROM "+schema+".bucket_objects_current) <> "+str(count)+" THEN RAISE EXCEPTION 'Current generation invariant failed'; END IF; END $$;\n"
     # An idempotent replay and a newer unverified input cannot change the accepted complete generation.
-    result += loader.load_sql(receipt,work / 'objects.tsv').replace('raw_duck.',schema+'.')
+    result += loader.load_sql(receipt,work / 'objects.tsv').replace('si.si_',schema+'.')
     legacy,legacy_work = fixture('[{"Path":"unverified","Size":100}]',legacy=True)
-    result += loader.load_sql(legacy,legacy_work / 'objects.tsv').replace('raw_duck.',schema+'.')
+    result += loader.load_sql(legacy,legacy_work / 'objects.tsv').replace('si.si_',schema+'.')
     late,late_work = fixture('[{"Path":"late","Size":2}]',timestamp='2026-10-06T22:03:30+00:00')
-    result += loader.load_sql(late,late_work / 'objects.tsv').replace('raw_duck.',schema+'.')
+    result += loader.load_sql(late,late_work / 'objects.tsv').replace('si.si_',schema+'.')
     result += "DO $$ BEGIN IF (SELECT key FROM "+schema+".bucket_objects_current) <> 'fresh' THEN RAISE EXCEPTION 'Replay, legacy or late completion replaced current'; END IF; END $$;\n"
     # Historical data is visible with an explicit unverified receipt, but cannot outrank verified data.
     result += "INSERT INTO "+schema+".bucket_objects(provider,bucket,key,size,sha1,md5,modtime,listed_at) VALUES('r2','legacy','old',1,NULL,NULL,NULL,'2026-10-01');\n"
-    result += loader.DDL.replace('raw_duck.',schema+'.') + 'COMMIT;\n'
+    result += loader.DDL.replace('si.si_',schema+'.') + 'COMMIT;\n'
     result += "DO $$ BEGIN IF (SELECT status FROM "+schema+".bucket_inventory_current_receipts WHERE bucket='legacy') <> 'legacy_unverified' THEN RAISE EXCEPTION 'Legacy not explicit'; END IF; END $$;\n"
-    result += Path(__file__).with_name('lake_publish_refresh_v1.sql').read_text().replace('raw_duck.',schema+'.')
+    result += Path(__file__).with_name('lake_publish_refresh_v1.sql').read_text().replace('si.si_',schema+'.')
     for day in ('06','07'):
         result += "INSERT INTO "+schema+".lake_publication_objects(table_name,rows,parquet_bytes,b2_key,sha256,published_at,status,object_kind) VALUES('LATEST',1,10,'consignatio/_system/lake/LATEST','"+'a'*64+"','2026-10-"+day+"','pointer','text');\n"
     result += "DO $$ BEGIN IF (SELECT count(*) FROM "+schema+".lake_publication_objects) <> 2 THEN RAISE EXCEPTION 'Recurring pointer receipt rejected'; END IF; END $$;\n"

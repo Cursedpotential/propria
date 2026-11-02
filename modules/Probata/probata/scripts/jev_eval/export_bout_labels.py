@@ -1,4 +1,4 @@
-"""Export Opus bout-pass results as CSV rows for the catalog table raw_duck.msg_bout_labels_20260924.
+"""Export Opus bout-pass results as CSV rows for the catalog table si.si_msg_bout_labels_20260924.
 
 Byline: Claude Code · Opus 5.5 · 2026-09-24. Owner 06:35: bouts and their labels live in permanent tables.
 One job: read raw/<pass dir>/<bout_id>.json files and write CSV to stdout. Loading and upserting is done by

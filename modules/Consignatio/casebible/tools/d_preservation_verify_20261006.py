@@ -386,7 +386,7 @@ def historical_sources(rows, whole_d=False):
     for offset in range(0, len(rows), 1000):
         paths = [r['relative_path'][len('Backup/'):] for r in rows[offset:offset + 1000]]
         result.extend(pg("BEGIN READ ONLY; SET LOCAL statement_timeout='180s'; SELECT row_to_json(s) FROM "
-                         "raw_duck.source_occurrences s WHERE source='local/D-Backup' AND path IN (" +
+                         "si.si_source_occurrences s WHERE source='local/D-Backup' AND path IN (" +
                          ','.join(quote(p) for p in paths) + '); ROLLBACK;'))
     return result
 
@@ -405,18 +405,18 @@ def record_rows(config, verified, pg_execute=pg):
         batch = records[offset:offset + 250]
         encoded = quote(json.dumps(batch, ensure_ascii=False))
         sql = ("BEGIN; SET LOCAL lock_timeout='15s'; SET LOCAL statement_timeout='120s'; "
-               "INSERT INTO raw_duck.r2_candidate_preservation_20260920 "
+               "INSERT INTO si.si_r2_candidate_preservation_20260920 "
                "(occurrence_id,source_bucket,source_path,preservation_action,payload) "
                "SELECT occurrence_id,source_bucket,source_path,preservation_action,payload FROM jsonb_to_recordset(" +
                encoded + "::jsonb) AS r(occurrence_id text,source_bucket text,source_path text,preservation_action text,payload jsonb) "
                "ON CONFLICT DO NOTHING; COMMIT;")
         pg_execute(sql)
-        actual = pg_execute("BEGIN READ ONLY; SELECT row_to_json(p) FROM raw_duck.r2_candidate_preservation_20260920 p "
+        actual = pg_execute("BEGIN READ ONLY; SELECT row_to_json(p) FROM si.si_r2_candidate_preservation_20260920 p "
                             'WHERE occurrence_id IN (' + ','.join(quote(r['occurrence_id']) for r in batch) + '); ROLLBACK;')
         if {r['occurrence_id']: r for r in actual} != {r['occurrence_id']: r for r in batch}:
             raise ValueError('catalog payload readback conflict or missing row; prior committed batches retained')
         save(Path(config['work']) / ('catalog-readback-' + str(offset).zfill(6) + '.json'), actual)
-    return dict(catalog_verified=len(records), table='raw_duck.r2_candidate_preservation_20260920')
+    return dict(catalog_verified=len(records), table='si.si_r2_candidate_preservation_20260920')
 
 
 def require_server(work):

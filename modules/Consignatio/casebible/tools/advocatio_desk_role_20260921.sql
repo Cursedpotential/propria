@@ -2,7 +2,7 @@
 -- Byline: Claude Code · Fable 5.1 · 2026-09-21 — owner order 00:38 EDT "just make one".
 --
 -- Read-only on the catalog_reconcile views (they run with their owner's rights, so no
--- raw_duck grant is needed). Widen with one GRANT when the desk has something to write.
+-- si grant is needed). Widen with one GRANT when the desk has something to write.
 -- The password is never in this file: the runner prepends `\set pw '<generated>'` on stdin.
 -- Idempotent; re-running rotates the password to the value supplied.
 --
@@ -22,7 +22,7 @@ GRANT SELECT ON ALL TABLES IN SCHEMA catalog_reconcile TO advocatio_desk;
 ALTER DEFAULT PRIVILEGES IN SCHEMA catalog_reconcile GRANT SELECT ON TABLES TO advocatio_desk;
 
 SELECT rolname, rolcanlogin, rolsuper,
-       has_table_privilege('advocatio_desk', 'catalog_reconcile.object_versions', 'SELECT') AS reads_objects,
-       has_table_privilege('advocatio_desk', 'catalog_reconcile.occurrences', 'SELECT') AS reads_occurrences,
-       has_schema_privilege('advocatio_desk', 'raw_duck', 'USAGE') AS raw_duck_usage
+       has_table_privilege('advocatio_desk', 'si.si_catalog_reconcile_object_versions', 'SELECT') AS reads_objects,
+       has_table_privilege('advocatio_desk', 'si.si_catalog_reconcile_occurrences', 'SELECT') AS reads_occurrences,
+       has_schema_privilege('advocatio_desk', 'si', 'USAGE') AS raw_duck_usage
 FROM pg_roles WHERE rolname = 'advocatio_desk';

@@ -88,16 +88,16 @@ REVOKE ALL ON FUNCTION source_occurrence_api.validate_ai_context_package(text,te
 -- Effects: read only; choose after register rather than interpreting a commit as verification.
 CREATE OR REPLACE FUNCTION source_occurrence_api.read_ai_context_package(operation text, payload_sha256 text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE b jsonb; m jsonb; manifest raw_duck.source_occurrences%ROWTYPE;
-        r raw_duck.source_occurrences%ROWTYPE; u raw_duck.atomic_units%ROWTYPE;
-        p raw_duck.casevault_placement%ROWTYPE; root text; uid bigint; total bigint:=0; n integer; object_key text;
+DECLARE b jsonb; m jsonb; manifest si.si_source_occurrences%ROWTYPE;
+        r si.si_source_occurrences%ROWTYPE; u si.si_atomic_units%ROWTYPE;
+        p si.si_casevault_placement%ROWTYPE; root text; uid bigint; total bigint:=0; n integer; object_key text;
         expected_metadata jsonb; content_manifest text;
 BEGIN
   IF operation IS NULL OR operation !~ '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$'
     OR payload_sha256 IS NULL OR payload_sha256 !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'native package operation/hash required' USING ERRCODE='22023';
   END IF;
-  SELECT s.* INTO STRICT manifest FROM raw_duck.source_occurrences s
+  SELECT s.* INTO STRICT manifest FROM si.si_source_occurrences s
     WHERE s.source='b2/salem-data' AND s.path='package-manifest.json'
       AND s.metadata->>'schema'='ai-context-catalog/v1' AND s.metadata->>'operation'=operation
       AND s.metadata->>'catalog_payload_sha256'=payload_sha256;
@@ -107,7 +107,7 @@ BEGIN
   n:=jsonb_array_length(b->'members'); uid:=(manifest.metadata->>'unit_id')::bigint;
   SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_array(value->>'sha256',(value->>'bytes')::bigint)
     ORDER BY value->>'sha256',(value->>'bytes')::bigint)::text,'UTF8')),'hex') INTO content_manifest FROM jsonb_array_elements(b->'members');
-  SELECT a.* INTO STRICT u FROM raw_duck.atomic_units a WHERE a.unit_id=uid;
+  SELECT a.* INTO STRICT u FROM si.si_atomic_units a WHERE a.unit_id=uid;
   IF u.unit_type IS DISTINCT FROM 'ai_context_package' OR u.source IS DISTINCT FROM 'b2/salem-data'
     OR u.export_root IS DISTINCT FROM b->>'source_ref' OR u.service IS DISTINCT FROM 'ai-context'
     OR u.unit_root IS DISTINCT FROM root OR u.member_count IS DISTINCT FROM n::bigint
@@ -115,9 +115,9 @@ BEGIN
     OR u.members_without_sha1 IS DISTINCT FROM n::bigint OR u.parent_unit_id IS NOT NULL THEN
     RAISE EXCEPTION 'stored atomic unit differs' USING ERRCODE='23505';
   END IF;
-  IF (SELECT count(*) FROM raw_duck.source_occurrences s WHERE s.source='b2/salem-data' AND s.scope=root)<>n
-    OR (SELECT count(*) FROM raw_duck.atomic_unit_members a WHERE a.unit_id=uid)<>n
-    OR (SELECT count(*) FROM raw_duck.casevault_placement x WHERE x.plan_id='ai-context/'||operation)<>n THEN
+  IF (SELECT count(*) FROM si.si_source_occurrences s WHERE s.source='b2/salem-data' AND s.scope=root)<>n
+    OR (SELECT count(*) FROM si.si_atomic_unit_members a WHERE a.unit_id=uid)<>n
+    OR (SELECT count(*) FROM si.si_casevault_placement x WHERE x.plan_id='ai-context/'||operation)<>n THEN
     RAISE EXCEPTION 'stored package member count differs' USING ERRCODE='23505';
   END IF;
   FOR m IN SELECT value FROM jsonb_array_elements(b->'members') LOOP
@@ -128,7 +128,7 @@ BEGIN
       'original_sha256',b->>'original_sha256','manifest_ref',b->>'manifest_ref','manifest_sha256',b->>'manifest_sha256',
       'receipt_ref',b->>'receipt_ref','receipt_sha256',b->>'receipt_sha256','source_date_status','unknown');
     IF m->>'path'='package-manifest.json' THEN expected_metadata:=expected_metadata||jsonb_build_object('catalog_payload_text',manifest.metadata->>'catalog_payload_text'); END IF;
-    SELECT s.* INTO STRICT r FROM raw_duck.source_occurrences s WHERE s.source='b2/salem-data'
+    SELECT s.* INTO STRICT r FROM si.si_source_occurrences s WHERE s.source='b2/salem-data'
       AND s.scope=root AND s.path=m->>'path' AND s.source_id=m->>'version_id';
     IF r.size IS DISTINCT FROM (m->>'bytes')::bigint OR r.native_hash_kind IS DISTINCT FROM 'sha256'
       OR r.native_hash IS DISTINCT FROM m->>'sha256' OR r.disposition IS DISTINCT FROM 'copied'
@@ -137,10 +137,10 @@ BEGIN
       OR r.metadata IS DISTINCT FROM expected_metadata THEN
       RAISE EXCEPTION 'stored native occurrence differs' USING ERRCODE='23505';
     END IF;
-    IF (SELECT count(*) FROM raw_duck.atomic_unit_members a WHERE a.unit_id=uid AND a.key=object_key)<>1 THEN
+    IF (SELECT count(*) FROM si.si_atomic_unit_members a WHERE a.unit_id=uid AND a.key=object_key)<>1 THEN
       RAISE EXCEPTION 'stored atomic membership differs' USING ERRCODE='23505';
     END IF;
-    SELECT x.* INTO STRICT p FROM raw_duck.casevault_placement x WHERE x.plan_id='ai-context/'||operation AND x.dst_key=object_key;
+    SELECT x.* INTO STRICT p FROM si.si_casevault_placement x WHERE x.plan_id='ai-context/'||operation AND x.dst_key=object_key;
     IF p.src_key IS DISTINCT FROM coalesce(nullif(m->>'source_ref',''),b->>'source_ref')
       OR p.src_size IS DISTINCT FROM (m->>'bytes')::bigint OR p.dst_size IS DISTINCT FROM (m->>'bytes')::bigint
       OR p.src_sha1 IS NOT NULL OR p.dst_sha1 IS NOT NULL OR p.status IS DISTINCT FROM 'verified'
@@ -167,9 +167,9 @@ BEGIN
   op:=b->>'operation'; n:=jsonb_array_length(b->'members');
   root:='consignatio/casevault/KnowledgeBase/ai-chats/_Incoming/context-'||(b->>'manifest_sha256')||'/';
   PERFORM pg_advisory_xact_lock(hashtextextended('ai-context-package/'||op,0));
-  IF EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='b2/salem-data'
+  IF EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source='b2/salem-data'
     AND s.metadata->>'schema'='ai-context-catalog/v1' AND s.metadata->>'operation'=op) THEN
-    IF EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='b2/salem-data'
+    IF EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source='b2/salem-data'
       AND s.metadata->>'schema'='ai-context-catalog/v1' AND s.metadata->>'operation'=op
       AND s.metadata->>'catalog_payload_sha256' IS DISTINCT FROM payload_sha256) THEN
       RAISE EXCEPTION 'native operation already has different immutable metadata' USING ERRCODE='23505';
@@ -179,16 +179,16 @@ BEGIN
     END IF;
     RETURN n;
   END IF;
-  LOCK TABLE raw_duck.atomic_units IN SHARE ROW EXCLUSIVE MODE;
-  IF EXISTS(SELECT 1 FROM raw_duck.atomic_units a WHERE a.source='b2/salem-data' AND a.unit_root=root)
-    OR EXISTS(SELECT 1 FROM raw_duck.source_occurrences s WHERE s.source='b2/salem-data' AND s.scope=root) THEN
+  LOCK TABLE si.si_atomic_units IN SHARE ROW EXCLUSIVE MODE;
+  IF EXISTS(SELECT 1 FROM si.si_atomic_units a WHERE a.source='b2/salem-data' AND a.unit_root=root)
+    OR EXISTS(SELECT 1 FROM si.si_source_occurrences s WHERE s.source='b2/salem-data' AND s.scope=root) THEN
     RAISE EXCEPTION 'native unit root already exists outside this operation' USING ERRCODE='23505';
   END IF;
-  SELECT coalesce(max(a.unit_id),0)+1 INTO uid FROM raw_duck.atomic_units a;
+  SELECT coalesce(max(a.unit_id),0)+1 INTO uid FROM si.si_atomic_units a;
   SELECT sum((value->>'bytes')::bigint) INTO total FROM jsonb_array_elements(b->'members');
   SELECT encode(sha256(convert_to(jsonb_agg(jsonb_build_array(value->>'sha256',(value->>'bytes')::bigint)
     ORDER BY value->>'sha256',(value->>'bytes')::bigint)::text,'UTF8')),'hex') INTO content_manifest FROM jsonb_array_elements(b->'members');
-  INSERT INTO raw_duck.atomic_units(unit_id,unit_type,source,export_root,service,unit_root,member_count,total_bytes,member_manifest,content_manifest,members_without_sha1)
+  INSERT INTO si.si_atomic_units(unit_id,unit_type,source,export_root,service,unit_root,member_count,total_bytes,member_manifest,content_manifest,members_without_sha1)
     VALUES(uid,'ai_context_package','b2/salem-data',b->>'source_ref','ai-context',root,n,total,payload_sha256,content_manifest,n);
   FOR m IN SELECT value FROM jsonb_array_elements(b->'members') LOOP
     object_key:=root||(m->>'path');
@@ -198,10 +198,10 @@ BEGIN
       'original_sha256',b->>'original_sha256','manifest_ref',b->>'manifest_ref','manifest_sha256',b->>'manifest_sha256',
       'receipt_ref',b->>'receipt_ref','receipt_sha256',b->>'receipt_sha256','source_date_status','unknown');
     IF m->>'path'='package-manifest.json' THEN metadata:=metadata||jsonb_build_object('catalog_payload_text',payload); END IF;
-    INSERT INTO raw_duck.source_occurrences(source,scope,path,source_id,size,native_hash_kind,native_hash,disposition,b2_key,metadata)
+    INSERT INTO si.si_source_occurrences(source,scope,path,source_id,size,native_hash_kind,native_hash,disposition,b2_key,metadata)
       VALUES('b2/salem-data',root,m->>'path',m->>'version_id',(m->>'bytes')::bigint,'sha256',m->>'sha256','copied',object_key,metadata);
-    INSERT INTO raw_duck.atomic_unit_members(unit_id,key) VALUES(uid,object_key);
-    INSERT INTO raw_duck.casevault_placement(plan_id,src_key,dst_key,src_size,dst_size,status,method,placed_at,proof_level,verified_at)
+    INSERT INTO si.si_atomic_unit_members(unit_id,key) VALUES(uid,object_key);
+    INSERT INTO si.si_casevault_placement(plan_id,src_key,dst_key,src_size,dst_size,status,method,placed_at,proof_level,verified_at)
       VALUES('ai-context/'||op,coalesce(nullif(m->>'source_ref',''),b->>'source_ref'),object_key,(m->>'bytes')::bigint,(m->>'bytes')::bigint,
         'verified','go_context_package',stamp,'sha256_exact_version_readback',stamp);
   END LOOP;

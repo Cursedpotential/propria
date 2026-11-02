@@ -4,7 +4,7 @@ screenshot-named, PDFs, and HEIC.
 > _Byline: Claude Code · Sonnet 5.5 · 2026-10-03_
 
 Run on the VPS (or anywhere that can reach the catalog):
-``python scripts/image_counts.py``. It reads ``raw_duck.bucket_objects_current``
+``python scripts/image_counts.py``. It reads ``si.si_bucket_objects_current``
 through ``INTAKE_CATALOG_DSN`` (the same view the discovery stage reads), prints
 counts and bytes as JSON, and never prints the DSN. The answer feeds the cost
 table in the runbook: tokens, requests, and Weaviate storage per slot are per
@@ -28,7 +28,7 @@ WITH o AS (
                 provider||'|'||bucket||'|'||key||'|'||CAST(size AS VARCHAR)
               ) END AS identity,
          regexp_matches(lower(key), 'screen ?shot|screen_shot|screen-shot|screencap') AS shotname
-  FROM catalog.raw_duck.bucket_objects_current
+  FROM catalog.si.si_bucket_objects_current
   WHERE NOT regexp_matches(key, '(^|/)(\.git|\.review_hold|to_be_deleted|__pycache__)(/|$)')
 ), img AS (
   SELECT * FROM o

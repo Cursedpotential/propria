@@ -264,7 +264,7 @@ def media_record(row: Mapping[str, object]) -> Mapping[str, object]:
         if item is not None:
             assertions.append(item)
     return {
-        "source_system": "casebible-pg18", "source_table": row.get("source_table") or "media.enrichment",
+        "source_system": "casebible-pg18", "source_table": row.get("source_table") or "si.si_media_enrichment",
         "source_key": row.get("file_id"), "source_path": row.get("source_path"),
         "byte_size": metadata.get("bytes"), "snapshot_id": row.get("observed_at"),
         "observed_at": row.get("observed_at"), "assertions": assertions,
@@ -293,7 +293,7 @@ def onedrive_record(row: Mapping[str, object]) -> Mapping[str, object]:
         assertion("provider_tree", row.get("tree"), assertion_class="provider", confidence=1.0, trust_score=65),
     ]
     return {
-        "source_system": "onedrive-r2-export", "source_table": "catalog.od_manifest",
+        "source_system": "onedrive-r2-export", "source_table": "si.si_catalog_od_manifest",
         "source_key": f"{row.get('tree')}:{row.get('path')}:{row.get('scan_file')}",
         "source_account": row.get("tree"), "source_tree": row.get("tree"),
         "source_path": row.get("path"), "byte_size": row.get("size"),
@@ -310,7 +310,7 @@ def local_record(row: Mapping[str, object]) -> Mapping[str, object]:
         assertion("local_consolidation_source", row.get("source"), confidence=0.9, trust_score=65),
     ]
     return {
-        "source_system": "casebible-current-d-consolidation", "source_table": "raw_duck.local_files",
+        "source_system": "casebible-current-d-consolidation", "source_table": "si.si_local_files",
         "source_key": f"{row.get('_src_file')}:{row.get('source')}:{row.get('path')}:{row.get('size')}",
         "source_tree": "D-current-consolidated", "source_path": row.get("path"),
         "source_filename": row.get("name"), "byte_size": row.get("size"),

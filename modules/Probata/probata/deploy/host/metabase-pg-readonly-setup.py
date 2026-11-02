@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One-time provisioning: create the least-privilege read-only Postgres role
-Metabase uses to browse the `casebible` catalog (schema raw_duck) on ovh-files,
+Metabase uses to browse the `casebible` catalog (schema si) on ovh-files,
 and drop its generated password onto ovh-app at
 /data/probata/secrets/metabase/pg-readonly (mode 600).
 
@@ -18,7 +18,7 @@ import tempfile
 CASEBIBLE_HOST = "100.91.190.107"
 CASEBIBLE_CONTAINER = "fgz1n7useplhk0t91uk7k1aw"
 CASEBIBLE_DB = "casebible"
-SCHEMA = "raw_duck"
+SCHEMA = "si"
 ROLE = "metabase_ro"
 
 APP_HOST = "100.72.169.40"

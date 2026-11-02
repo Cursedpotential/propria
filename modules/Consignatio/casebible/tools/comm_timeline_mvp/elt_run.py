@@ -15,7 +15,7 @@ Evidence is read-only; the only writes are Weaviate objects, the state DB and th
 
 2026-09-24 changes (Claude Code · Opus 5.5; bugs found while extracting the owner's 2023-24 side, owner 09:21 "follow
 the packing and extraction guidance ... fix any bugs that's part of this process so it works later"):
-  * Readers v2 + tag_events_v2 + norm_phone_v1 (one phone-number rule, same as the catalog's raw_duck.norm_phone).
+  * Readers v2 + tag_events_v2 + norm_phone_v1 (one phone-number rule, same as the catalog's si.si_norm_phone).
   * dedup_key is now the TRUE-DUPLICATE key (owner 09:30-09:36: same device, same format, same user, same platform).
     Copies from a different device/format/person/platform are corroboration: their own rows and Weaviate objects,
     never an overwrite. The worklist may carry `custodian` (whose device/account: Matt | Katrina) and `source_device`
@@ -68,7 +68,7 @@ LIMIT = int(os.environ.get("LIMIT", "0"))
 ONLY = {f for f in os.environ.get("FORMATS", "").split(",") if f}
 NS = uuid.UUID("6f1d3a52-1c7e-4b8e-9a51-2d0e3c9b7a18")  # same namespace as the afternoon embed run
 TERMS = json.load(open(os.environ["TERMS"]))
-# Her confirmed numbers come from the catalog (raw_duck.msg_identity_20260924, exported by
+# Her confirmed numbers come from the catalog (si.si_msg_identity_20260924, exported by
 # msg_identity_export_20260924.sql) when that export is given: the terms file's copy was stale on 2026-09-24 (it lacked
 # 810-268-9630, her number to 2024). Without the export the terms file's list is used, as before.
 IDENTITY = os.environ.get("IDENTITY", "")

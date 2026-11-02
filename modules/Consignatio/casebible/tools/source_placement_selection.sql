@@ -19,8 +19,8 @@ BEGIN
       SELECT u.unit_id, r.receipt_id, m->>'member_id' AS member_id,
         jsonb_build_object('unit_id',u.unit_id,'revision',u.revision::text,
           'receipt_id',r.receipt_id,'member_id',m->>'member_id') AS candidate
-      FROM raw_duck.source_placement_units u
-      JOIN raw_duck.source_placement_receipts r ON r.receipt->>'unit_id'=u.unit_id
+      FROM si.si_source_placement_units u
+      JOIN si.si_source_placement_receipts r ON r.receipt->>'unit_id'=u.unit_id
       CROSS JOIN LATERAL jsonb_array_elements(r.receipt->'members') m
       WHERE u.current_unit->>'identity_verified'='true'
         AND r.receipt->>'content_version'=u.content_version

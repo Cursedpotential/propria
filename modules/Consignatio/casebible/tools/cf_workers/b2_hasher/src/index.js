@@ -3,8 +3,8 @@
 //
 // Owner 2026-10-02 20:50 EDT approved the B2 hash backfill. Same pattern and hash types as the deployed sibling
 // casebible-r2-hasher (casebible/tools/r2_hash_worker/): POST a batch of keys, get digests back, nothing is stored here.
-// First target: the 37 `salem-data` objects whose catalog row has no SHA-1 (338.7 GB, raw_duck.cf_b2_hash_todo_20261002);
-// a Go Temporal Activity posts them and writes the answers to raw_duck.cf_b2_hashes_20261002.
+// First target: the 37 `salem-data` objects whose catalog row has no SHA-1 (338.7 GB, si.si_cf_b2_hash_todo_20261002);
+// a Go Temporal Activity posts them and writes the answers to si.si_cf_b2_hashes_20261002.
 //
 // Reads only. Request:  POST /hash  Authorization: Bearer <B2HASHER_TOKEN>   {bucket, keys:[string] (1..4)}
 // Response: NDJSON (a hash of a 78 GB object takes minutes, so the headers leave at once and a progress line follows every

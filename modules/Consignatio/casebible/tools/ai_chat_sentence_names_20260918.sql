@@ -6,7 +6,7 @@ with f as (
   select vault_key, sha1, size, ext, catalog_rel,
          regexp_replace(catalog_rel, '^.*/', '')    as name,
          regexp_replace(catalog_rel, '/[^/]*$', '') as dir
-  from raw_duck.ai_chat_probe_20260918
+  from si.si_ai_chat_probe_20260918
   where catalog_rel is not null
     and probe_class in ('text', 'json', 'html')
     and catalog_rel !~* '(Claude-Slash-Commands|System-Prompt-Library|claude-context-master|Cool-Claude-Code-Stuff|Single-Shot-Brevity|claude-JSONL-browser|/raw_api_responses|\.smart-env|node_modules|site-packages|google photos|recup_dir|comfyui|text-generation-webui|/takeout/|your_facebook_activity|/messages/inbox/|\.obsidian|/voice/|/Mail/)'

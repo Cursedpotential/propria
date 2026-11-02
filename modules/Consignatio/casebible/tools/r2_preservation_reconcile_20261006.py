@@ -57,14 +57,14 @@ def prepare(work):
     """
     sql = r"""BEGIN READ ONLY; SET LOCAL statement_timeout='180s'; SET LOCAL enable_nestloop=off;
 WITH excluded AS (
- SELECT DISTINCT from_where FROM raw_duck.grab_plan_20260930 WHERE status='grab_from_r2'
+ SELECT DISTINCT from_where FROM si.si_grab_plan_20260930 WHERE status='grab_from_r2'
  AND (from_where ~* '(/|^)(site-packages|node_modules|__pycache__|flet_env|\.venv|venv|\.git|\.obsidian/plugins|_transcript_python|_system_backup)/'
  OR from_where ~* '\.(py|pyc|pyd|pyi|js|mjs|cjs|ts|map|dll|exe|so|dylib|class|jar|whl|lib|a|o|h|c|cpp|pdb)$')
 ), b AS (
- SELECT sha1,size,min(key) key,max(listed_at) listed_at FROM raw_duck.bucket_objects_current
+ SELECT sha1,size,min(key) key,max(listed_at) listed_at FROM si.si_bucket_objects_current
  WHERE provider='b2' AND bucket='salem-data' AND sha1 ~ '^[0-9a-f]{40}$' GROUP BY sha1,size
 ), scoped AS (
- SELECT p.* FROM raw_duck.r2_b2_proof_20261002 p LEFT JOIN excluded e ON e.from_where=p.bucket||':'||p.key
+ SELECT p.* FROM si.si_r2_b2_proof_20261002 p LEFT JOIN excluded e ON e.from_where=p.bucket||':'||p.key
  WHERE p.bucket IN('casebible-raw','casebible-sorted','casebible-quarantine') AND
  (p.key ILIKE '%TheBigOne%' OR p.key ILIKE '%TL (copy 1)%' OR p.key LIKE '%.obsidian/%' OR e.from_where IS NOT NULL)
 )
@@ -188,18 +188,18 @@ def run_stage(stage,directory):
                 """Quote reviewed metadata literals; input text, output SQL literal, no effects; choose fixed hash-pass updates."""
                 return "'"+value.replace("'","''")+"'"
             keys=','.join(quoted(r['dest_key']) for r in verified)
-            (work/'hash-pass-before.jsonl').write_text(pg('SELECT row_to_json(h) FROM raw_duck.hash_pass_20261001 h WHERE object_key IN ('+keys+');'))
+            (work/'hash-pass-before.jsonl').write_text(pg('SELECT row_to_json(h) FROM si.si_hash_pass_20261001 h WHERE object_key IN ('+keys+');'))
             sql="BEGIN; SET LOCAL lock_timeout='15s'; SET LOCAL statement_timeout='120s';\n"
             for column,kind in [('object_version_id','text'),('version_verified_at','timestamptz'),('version_verification_ref','text')]:
-                sql+='ALTER TABLE raw_duck.hash_pass_20261001 ADD COLUMN IF NOT EXISTS '+column+' '+kind+';\n'
+                sql+='ALTER TABLE si.si_hash_pass_20261001 ADD COLUMN IF NOT EXISTS '+column+' '+kind+';\n'
             reference=(work/'workflow-id.txt').read_text().strip()+'; '+str(work/'versioned-copies.json')+'; sha256:'+hashlib.sha256((work/'versioned-copies.json').read_bytes()).hexdigest()
             for r in verified:
                 h=r['verified']
-                sql+='UPDATE raw_duck.hash_pass_20261001 SET object_version_id='+quoted(r['b2_object_version_id'])+',version_verified_at=clock_timestamp(),version_verification_ref='+quoted(reference)+' WHERE object_key='+quoted(r['dest_key'])+' AND size_read='+str(h['size'])+' AND size_expected='+str(h['size'])+" AND status='ok' AND coalesce(err,'')='' AND sha1="+quoted(h['sha1'])+' AND sha256='+quoted(h['sha256'])+' AND md5='+quoted(h['md5'])+';\n'
-            sql+='DO $guard$ BEGIN IF (SELECT count(*) FROM raw_duck.hash_pass_20261001 WHERE object_key IN ('+keys+') AND version_verification_ref='+quoted(reference)+')<>'+str(len(verified))+" THEN RAISE EXCEPTION 'version metadata update count mismatch'; END IF; END $guard$;\nCOMMIT;"
+                sql+='UPDATE si.si_hash_pass_20261001 SET object_version_id='+quoted(r['b2_object_version_id'])+',version_verified_at=clock_timestamp(),version_verification_ref='+quoted(reference)+' WHERE object_key='+quoted(r['dest_key'])+' AND size_read='+str(h['size'])+' AND size_expected='+str(h['size'])+" AND status='ok' AND coalesce(err,'')='' AND sha1="+quoted(h['sha1'])+' AND sha256='+quoted(h['sha256'])+' AND md5='+quoted(h['md5'])+';\n'
+            sql+='DO $guard$ BEGIN IF (SELECT count(*) FROM si.si_hash_pass_20261001 WHERE object_key IN ('+keys+') AND version_verification_ref='+quoted(reference)+')<>'+str(len(verified))+" THEN RAISE EXCEPTION 'version metadata update count mismatch'; END IF; END $guard$;\nCOMMIT;"
             (work/'record-hash-pass-versions.sql').write_text(sql)
             pg(sql)
-            raw=pg('SELECT row_to_json(h) FROM raw_duck.hash_pass_20261001 h WHERE object_key IN ('+keys+');')
+            raw=pg('SELECT row_to_json(h) FROM si.si_hash_pass_20261001 h WHERE object_key IN ('+keys+');')
             rows=[json.loads(line) for line in raw.splitlines() if line.startswith('{')]
             actual={r['object_key']:(r['object_version_id'],r['size_read'],r['sha1'],r['sha256'],r['md5']) for r in rows}
             expected={r['dest_key']:(r['b2_object_version_id'],r['verified']['size'],r['verified']['sha1'],r['verified']['sha256'],r['verified']['md5']) for r in verified}
@@ -220,16 +220,16 @@ def run_stage(stage,directory):
                 r['receipt_occurrence_id']=oid
                 payload=json.dumps({**r,'byline':'Codex GPT-6 2026-10-06','workflow_id':(work/'workflow-id.txt').read_text().strip()},ensure_ascii=False)
                 vals=[oid,r['bucket'],r['key'],'preserved_immutable_verified',payload]
-                sql+='INSERT INTO raw_duck.r2_candidate_preservation_20260920(occurrence_id,source_bucket,source_path,preservation_action,payload) VALUES('+','.join(quote(v) for v in vals[:-1])+','+quote(payload)+'::jsonb) ON CONFLICT DO NOTHING;\n'
+                sql+='INSERT INTO si.si_r2_candidate_preservation_20260920(occurrence_id,source_bucket,source_path,preservation_action,payload) VALUES('+','.join(quote(v) for v in vals[:-1])+','+quote(payload)+'::jsonb) ON CONFLICT DO NOTHING;\n'
             sql+='COMMIT;\n'
             (work/'record.sql').write_text(sql)
             pg(sql)
             ids=[r['receipt_occurrence_id'] for r in verified]
             selection='occurrence_id IN ('+','.join(quote(oid) for oid in ids)+')'
-            count=pg('SELECT count(*) FROM raw_duck.r2_candidate_preservation_20260920 WHERE '+selection+';')
+            count=pg('SELECT count(*) FROM si.si_r2_candidate_preservation_20260920 WHERE '+selection+';')
             if int(count.strip())!=len(verified):
                 raise ValueError('catalog receipt count differs')
-            readback=pg("SELECT json_build_object('bucket',source_bucket,'key',source_path,'dest_key',payload->>'dest_key','observed',payload->'verified') FROM raw_duck.r2_candidate_preservation_20260920 WHERE "+selection+";")
+            readback=pg("SELECT json_build_object('bucket',source_bucket,'key',source_path,'dest_key',payload->>'dest_key','observed',payload->'verified') FROM si.si_r2_candidate_preservation_20260920 WHERE "+selection+";")
             actual={(r['bucket'],r['key']):(r['dest_key'],r['observed']) for r in (json.loads(line) for line in readback.splitlines() if line.startswith('{'))}
             expected={(r['bucket'],r['key']):(r['dest_key'],r['verified']) for r in verified}
             if actual!=expected:

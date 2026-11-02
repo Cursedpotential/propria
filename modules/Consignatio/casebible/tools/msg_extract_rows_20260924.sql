@@ -16,15 +16,15 @@
 -- custodian: whose device/account the file came from (Matt | Katrina | NULL = not yet resolved).
 -- owner_line: the device holder's own number on that message, where the source states it.
 
-create table if not exists raw_duck.msg_extract_attempts_20260924 (
+create table if not exists si.si_msg_extract_attempts_20260924 (
   attempt_id     text primary key,
   bundle_dir     text not null,           -- devbox path of the proposal bundle
   manifest       jsonb not null,          -- manifest.json as written by the runner (digests, artifact SHA-256s)
   loaded_at      timestamptz not null default now()
 );
 
-create table if not exists raw_duck.msg_extract_rows_20260924 (
-  attempt_id         text not null references raw_duck.msg_extract_attempts_20260924 (attempt_id),
+create table if not exists si.si_msg_extract_rows_20260924 (
+  attempt_id         text not null references si.si_msg_extract_attempts_20260924 (attempt_id),
   vault_key          text not null,
   sha1               text not null,
   source_format      text not null,
@@ -66,12 +66,12 @@ create table if not exists raw_duck.msg_extract_rows_20260924 (
   dup_occurrence     int,
   primary key (attempt_id, sha1, extractor, block, record_index)
 );
-create index if not exists msg_extract_rows_20260924_dedup on raw_duck.msg_extract_rows_20260924 (dedup_key);
-create index if not exists msg_extract_rows_20260924_cp on raw_duck.msg_extract_rows_20260924 (counterparty_phone, sort_ts_final);
-create index if not exists msg_extract_rows_20260924_vk on raw_duck.msg_extract_rows_20260924 (vault_key);
+create index if not exists msg_extract_rows_20260924_dedup on si.si_msg_extract_rows_20260924 (dedup_key);
+create index if not exists msg_extract_rows_20260924_cp on si.si_msg_extract_rows_20260924 (counterparty_phone, sort_ts_final);
+create index if not exists msg_extract_rows_20260924_vk on si.si_msg_extract_rows_20260924 (vault_key);
 
-create table if not exists raw_duck.msg_extract_lineage_20260924 (
-  attempt_id     text not null references raw_duck.msg_extract_attempts_20260924 (attempt_id),
+create table if not exists si.si_msg_extract_lineage_20260924 (
+  attempt_id     text not null references si.si_msg_extract_attempts_20260924 (attempt_id),
   vault_key      text not null,
   sha1           text not null,
   source_format  text,
@@ -86,8 +86,8 @@ create table if not exists raw_duck.msg_extract_lineage_20260924 (
   primary key (attempt_id, sha1)
 );
 
-create table if not exists raw_duck.msg_extract_warnings_20260924 (
-  attempt_id  text not null references raw_duck.msg_extract_attempts_20260924 (attempt_id),
+create table if not exists si.si_msg_extract_warnings_20260924 (
+  attempt_id  text not null references si.si_msg_extract_attempts_20260924 (attempt_id),
   vault_key   text not null,
   sha1        text,
   kind        text not null,   -- no_reader | no_rows | count_differs | error

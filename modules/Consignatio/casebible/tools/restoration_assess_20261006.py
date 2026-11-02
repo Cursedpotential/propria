@@ -47,9 +47,9 @@ def scope(work):
         return ','.join("'" + v.replace("'", "''") + "'" for v in sorted(set(values)))
     keys = literals([r['historic_kept_key'] for r in groups] + [r['canonical_key'] for r in groups])
     queries = {
-        'gap_recorded_objects': "SELECT * FROM raw_duck.bucket_objects_current WHERE provider='b2' AND bucket='salem-data' AND key IN (" + keys + ")",
-        'gap_occurrences': 'SELECT * FROM raw_duck.source_occurrences WHERE b2_key IN (' + keys + ') LIMIT 10001',
-        'gap_versions': 'SELECT * FROM catalog_reconcile.object_versions WHERE object_key IN (' + keys + ') LIMIT 10001',
+        'gap_recorded_objects': "SELECT * FROM si.si_bucket_objects_current WHERE provider='b2' AND bucket='salem-data' AND key IN (" + keys + ")",
+        'gap_occurrences': 'SELECT * FROM si.si_source_occurrences WHERE b2_key IN (' + keys + ') LIMIT 10001',
+        'gap_versions': 'SELECT * FROM si.si_catalog_reconcile_object_versions WHERE object_key IN (' + keys + ') LIMIT 10001',
     }
     for name, sql in queries.items():
         rows = prior.pg_rows(sql)

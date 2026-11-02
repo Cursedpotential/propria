@@ -159,7 +159,7 @@ type Receipt struct {
 // Identical fingerprint replay returns the existing journal; changed fingerprint returns ErrConflict. UpdateOperation uses Revision CAS.
 // Finalize atomically validates the unchanged content/member snapshot, all required verified members, journals receipt and home/location lineage;
 // it preserves category corrections, prior source pins, marks, runs, reviews and derived links. Finalize replay returns the identical receipt.
-// Choose a transactional raw_duck adapter; an unavailable dependency must return ErrUnavailable, never ErrNotFound.
+// Choose a transactional si adapter; an unavailable dependency must return ErrUnavailable, never ErrNotFound.
 type Catalog interface {
 	ReadUnit(context.Context, string) (Unit, error)
 	RegisterUnit(context.Context, Unit) (Unit, error)

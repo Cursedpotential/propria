@@ -15,7 +15,7 @@ import (
 // membersPerStatement bounds one INSERT of ZIP members (a Takeout archive can hold hundreds of thousands).
 const membersPerStatement = 5000
 
-// PGCatalog is the Catalog over the Case Bible PostgreSQL database (`casebible`, schema `raw_duck`).
+// PGCatalog is the Catalog over the Case Bible PostgreSQL database (`casebible`, schema `si`).
 //
 // The tables and candidate views are created by casebible/tools/cf_workers_catalog_20261002.sql.
 type PGCatalog struct {
@@ -26,16 +26,16 @@ type PGCatalog struct {
 // caller named keys, those keys straight from the current listing.
 func candidateSource(job Job, withKeys bool) (string, error) {
 	if withKeys {
-		return `(select provider, bucket, key, size from raw_duck.bucket_objects_current
+		return `(select provider, bucket, key, size from si.si_bucket_objects_current
 		          where provider = $1 and bucket = $2 and key = any($4::text[]))`, nil
 	}
 	switch job {
 	case JobSniff:
-		return `(select provider, bucket, key, size from raw_duck.cf_sniff_candidates_20261002 where provider = $1 and bucket = $2)`, nil
+		return `(select provider, bucket, key, size from si.si_cf_sniff_candidates_20261002 where provider = $1 and bucket = $2)`, nil
 	case JobZip:
-		return `(select provider, bucket, key, size from raw_duck.cf_zip_candidates_20261002 where provider = $1 and bucket = $2)`, nil
+		return `(select provider, bucket, key, size from si.si_cf_zip_candidates_20261002 where provider = $1 and bucket = $2)`, nil
 	case JobHash:
-		return `(select provider, bucket, key, size from raw_duck.cf_b2_hash_candidates_20261002 where provider = $1 and bucket = $2)`, nil
+		return `(select provider, bucket, key, size from si.si_cf_b2_hash_candidates_20261002 where provider = $1 and bucket = $2)`, nil
 	}
 	return "", fmt.Errorf("unknown job %q", job)
 }
@@ -44,13 +44,13 @@ func candidateSource(job Job, withKeys bool) (string, error) {
 func notDone(job Job) (string, error) {
 	switch job {
 	case JobSniff:
-		return `not exists (select 1 from raw_duck.cf_format_sniff_20261002 d where d.provider = c.provider and d.bucket = c.bucket
+		return `not exists (select 1 from si.si_cf_format_sniff_20261002 d where d.provider = c.provider and d.bucket = c.bucket
 		           and d.key = c.key and d.ruleset = $5 and d.size is not distinct from c.size and d.error is null)`, nil
 	case JobZip:
-		return `not exists (select 1 from raw_duck.cf_zip_archives_20261002 d where d.provider = c.provider and d.bucket = c.bucket
+		return `not exists (select 1 from si.si_cf_zip_archives_20261002 d where d.provider = c.provider and d.bucket = c.bucket
 		           and d.key = c.key and d.size is not distinct from c.size and d.error is null and not d.truncated and $5::text is not null)`, nil
 	case JobHash:
-		return `not exists (select 1 from raw_duck.cf_b2_hashes_20261002 d where d.bucket = c.bucket
+		return `not exists (select 1 from si.si_cf_b2_hashes_20261002 d where d.bucket = c.bucket
 		           and d.key = c.key and d.size is not distinct from c.size and d.error is null and $5::text is not null)`, nil
 	}
 	return "", fmt.Errorf("unknown job %q", job)
@@ -162,14 +162,14 @@ func (c *PGCatalog) UpsertSniff(ctx context.Context, runID string, scope Scope, 
 		}
 	}
 	_, err := c.Pool.Exec(ctx, `
-insert into raw_duck.cf_format_sniff_20261002
+insert into si.si_cf_format_sniff_20261002
   (provider, bucket, key, ruleset, size, bytes_read, format, signature_kind, confidence, rule_source, error, run_id, sniffed_at)
 select $1, $2, t.key, $3, nullif(t.size, -1), t.bytes_read, nullif(t.format, ''), nullif(t.kind, ''), case when t.format = '' then null else t.conf end,
        nullif(t.source, ''), nullif(t.err, ''), $4, now()
 from unnest($5::text[], $6::bigint[], $7::int[], $8::text[], $9::text[], $10::float8[], $11::text[], $12::text[])
      as t(key, size, bytes_read, format, kind, conf, source, err)
 on conflict (provider, bucket, key, ruleset) do update set
-  size = coalesce(excluded.size, raw_duck.cf_format_sniff_20261002.size), bytes_read = excluded.bytes_read, format = excluded.format,
+  size = coalesce(excluded.size, si.si_cf_format_sniff_20261002.size), bytes_read = excluded.bytes_read, format = excluded.format,
   signature_kind = excluded.signature_kind, confidence = excluded.confidence, rule_source = excluded.rule_source,
   error = excluded.error, run_id = excluded.run_id, sniffed_at = excluded.sniffed_at`,
 		scope.Provider, scope.Bucket, ruleset, runID, keys, sizes, read, formats, kinds, conf, sources, errs)
@@ -201,7 +201,7 @@ func (c *PGCatalog) UpsertZipMembers(ctx context.Context, runID string, scope Sc
 			method[i], flags[i], enc[i], dir[i], lho[i], mtime[i] = int32(m.Method), int32(m.Flags), m.Encrypted, m.IsDir, m.LocalHeaderOffset, m.MTime
 		}
 		_, err := c.Pool.Exec(ctx, `
-insert into raw_duck.cf_zip_members_20261002
+insert into si.si_cf_zip_members_20261002
   (provider, bucket, key, member_index, name, comp_size, size, crc32, method, flags, encrypted, is_dir, local_header_offset, mtime, run_id)
 select $1, $2, $3, t.idx, replace(t.name, chr(0), ''), t.comp, t.size, t.crc, t.method, t.flags, t.enc, t.dir, t.lho, nullif(t.mtime, ''), $4
 from unnest($5::bigint[], $6::text[], $7::bigint[], $8::bigint[], $9::text[], $10::int[], $11::int[], $12::bool[], $13::bool[], $14::bigint[], $15::text[])
@@ -227,17 +227,17 @@ func (c *PGCatalog) UpsertZipArchive(ctx context.Context, runID string, scope Sc
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if a.Error == "" {
-		if _, err := tx.Exec(ctx, `delete from raw_duck.cf_zip_members_20261002 where provider = $1 and bucket = $2 and key = $3 and member_index >= $4`,
+		if _, err := tx.Exec(ctx, `delete from si.si_cf_zip_members_20261002 where provider = $1 and bucket = $2 and key = $3 and member_index >= $4`,
 			scope.Provider, scope.Bucket, a.Key, a.EntriesListed); err != nil {
 			return fmt.Errorf("drop stale members of %s: %w", a.Key, err)
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-insert into raw_duck.cf_zip_archives_20261002
+insert into si.si_cf_zip_archives_20261002
   (provider, bucket, key, size, entries_declared, entries_listed, cd_offset, cd_size, zip64, comment_len, prefix_bytes, truncated, requests, bytes_read, error, run_id, listed_at)
 values ($1, $2, $3, nullif($4, 0), $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, nullif($15, ''), $16, now())
 on conflict (provider, bucket, key) do update set
-  size = coalesce(excluded.size, raw_duck.cf_zip_archives_20261002.size), entries_declared = excluded.entries_declared, entries_listed = excluded.entries_listed,
+  size = coalesce(excluded.size, si.si_cf_zip_archives_20261002.size), entries_declared = excluded.entries_declared, entries_listed = excluded.entries_listed,
   cd_offset = excluded.cd_offset, cd_size = excluded.cd_size, zip64 = excluded.zip64, comment_len = excluded.comment_len,
   prefix_bytes = excluded.prefix_bytes, truncated = excluded.truncated, requests = excluded.requests, bytes_read = excluded.bytes_read,
   error = excluded.error, run_id = excluded.run_id, listed_at = excluded.listed_at`,
@@ -255,11 +255,11 @@ func (c *PGCatalog) UpsertHash(ctx context.Context, runID string, scope Scope, r
 		return errors.New("the hash backfill records B2 objects only")
 	}
 	_, err := c.Pool.Exec(ctx, `
-insert into raw_duck.cf_b2_hashes_20261002
+insert into si.si_cf_b2_hashes_20261002
   (bucket, key, size, sha1, sha256, bytes_hashed, b2_content_sha1, b2_file_id, b2_sha1_mismatch, ms, error, run_id, hashed_at)
 values ($1, $2, nullif($3, 0), nullif($4, ''), nullif($5, ''), nullif($6, 0), nullif($7, ''), nullif($8, ''), $9, nullif($10, 0), nullif($11, ''), $12, now())
 on conflict (bucket, key) do update set
-  size = coalesce(excluded.size, raw_duck.cf_b2_hashes_20261002.size), sha1 = excluded.sha1, sha256 = excluded.sha256, bytes_hashed = excluded.bytes_hashed,
+  size = coalesce(excluded.size, si.si_cf_b2_hashes_20261002.size), sha1 = excluded.sha1, sha256 = excluded.sha256, bytes_hashed = excluded.bytes_hashed,
   b2_content_sha1 = excluded.b2_content_sha1, b2_file_id = excluded.b2_file_id, b2_sha1_mismatch = excluded.b2_sha1_mismatch,
   ms = excluded.ms, error = excluded.error, run_id = excluded.run_id, hashed_at = excluded.hashed_at`,
 		scope.Bucket, r.Key, r.Size, r.SHA1, r.SHA256, r.BytesHashed, r.B2ContentSHA1, r.B2FileID, r.B2SHA1Mismatch, r.MS, strings.TrimSpace(r.Error), runID)

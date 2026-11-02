@@ -13,8 +13,8 @@ import os
 from pathlib import Path
 from typing import Any
 
-CATALOG = "raw_duck.intake_catalog_fs_20260917"
-DIRECTORIES = "raw_duck.intake_catalog_dirs_20260917"
+CATALOG = "si.si_intake_catalog_fs_20260917"
+DIRECTORIES = "si.si_intake_catalog_dirs_20260917"
 
 
 class DiscoveryError(Exception):
@@ -113,7 +113,7 @@ def catalog_page(*, parent: str = "", query: str = "", limit: int = 100,
 def atomic_units(*, unit_type: str | None = None, after_id: int = -1, limit: int = 100) -> dict:
     rows = _query("""SELECT unit_id, unit_type, source, export_root, service, unit_root,
         member_count, total_bytes, members_without_sha1, parent_unit_id
-        FROM raw_duck.atomic_units WHERE unit_id > %s AND (%s::text IS NULL OR unit_type = %s)
+        FROM si.si_atomic_units WHERE unit_id > %s AND (%s::text IS NULL OR unit_type = %s)
         ORDER BY unit_id LIMIT %s""", (after_id, unit_type, unit_type, limit + 1))
     return {"backend": "casebible_atomic_units", "items": rows[:limit],
             "next_after_id": rows[limit - 1]["unit_id"] if len(rows) > limit else None,
@@ -125,14 +125,14 @@ def atomic_unit(unit_id: int) -> dict:
     """Read one recorded atomic unit by its catalog ID.
 
     Inputs: nonnegative legacy catalog unit ID. Output: its recorded metadata, or a 404
-    DiscoveryError when absent. Effects: one bounded read of raw_duck.atomic_units.
+    DiscoveryError when absent. Effects: one bounded read of si.si_atomic_units.
     Pick this exact lookup for a saved catalog-unit link; use atomic_units for browsing.
     """
     if unit_id < 0:
         raise DiscoveryError("Invalid atomic unit", 422)
     rows = _query("""SELECT unit_id, unit_type, source, export_root, service, unit_root,
         member_count, total_bytes, members_without_sha1, parent_unit_id
-        FROM raw_duck.atomic_units WHERE unit_id = %s LIMIT 1""", (unit_id,))
+        FROM si.si_atomic_units WHERE unit_id = %s LIMIT 1""", (unit_id,))
     if not rows:
         raise DiscoveryError("Recorded atomic unit not found", 404)
     return {"backend": "casebible_atomic_units", **rows[0],
@@ -152,7 +152,7 @@ def units_for_roots(roots: list[str]) -> dict:
         return {"backend": "casebible_atomic_units", "items": []}
     rows = _query("""SELECT unit_id, unit_type, source, export_root, service, unit_root,
         member_count, total_bytes, members_without_sha1, parent_unit_id
-        FROM raw_duck.atomic_units
+        FROM si.si_atomic_units
         WHERE rtrim(unit_root, '/') = ANY(%s) OR rtrim(export_root, '/') = ANY(%s)
         ORDER BY unit_id LIMIT 400""", (wanted, wanted))
     return {"backend": "casebible_atomic_units", "items": rows,
@@ -175,9 +175,9 @@ def units_for_member_keys(keys: list[str]) -> dict:
         return {"backend": "casebible_atomic_units", "items": []}
     rows = _query("""SELECT c.vault_key AS key, m.unit_id, u.unit_type, u.unit_root,
             u.parent_unit_id
-        FROM raw_duck.atomic_unit_members m
-        JOIN raw_duck.intake_catalog_fs_20260917 c ON c.b2_key_recorded = m.key
-        JOIN raw_duck.atomic_units u ON u.unit_id = m.unit_id
+        FROM si.si_atomic_unit_members m
+        JOIN si.si_intake_catalog_fs_20260917 c ON c.b2_key_recorded = m.key
+        JOIN si.si_atomic_units u ON u.unit_id = m.unit_id
         WHERE c.vault_key = ANY(%s) LIMIT 801""", (wanted,))
     return {"backend": "casebible_atomic_units", "items": rows[:800],
             "items_truncated": len(rows) > 800, "source_links_verified": False}
@@ -200,9 +200,9 @@ def units_under_prefix(prefix: str) -> dict:
     pattern = root.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"
     rows = _query("""SELECT u.unit_id, u.unit_type, u.unit_root, u.member_count,
         u.total_bytes, u.members_without_sha1, u.parent_unit_id, u.source, u.export_root, u.service
-        FROM raw_duck.intake_catalog_fs_20260917 c
-        JOIN raw_duck.atomic_unit_members m ON m.key = c.b2_key_recorded
-        JOIN raw_duck.atomic_units u ON u.unit_id = m.unit_id
+        FROM si.si_intake_catalog_fs_20260917 c
+        JOIN si.si_atomic_unit_members m ON m.key = c.b2_key_recorded
+        JOIN si.si_atomic_units u ON u.unit_id = m.unit_id
         WHERE c.vault_key LIKE %s ESCAPE '\\'
         GROUP BY u.unit_id, u.unit_type, u.unit_root, u.member_count, u.total_bytes,
                  u.members_without_sha1, u.parent_unit_id, u.source, u.export_root, u.service
@@ -270,22 +270,22 @@ def atomic_members(unit_id: int, limit: int = 100, cursor: str | None = None) ->
         raise DiscoveryError("Invalid atomic unit", 422)
     if limit < 1 or limit > 200:
         raise DiscoveryError("Invalid atomic-unit member page size", 422)
-    binding = {"unit_id": unit_id, "table": "raw_duck.atomic_unit_members"}
+    binding = {"unit_id": unit_id, "table": "si.si_atomic_unit_members"}
     last = cursor_decode(cursor, binding)
     rows = _query("""SELECT members.unit_id, members.key, units.parent_unit_id,
             COALESCE(links.vault_keys, ARRAY[]::text[]) AS current_vault_keys,
             COALESCE(links.links_truncated, FALSE) AS current_links_truncated
         FROM (
-            SELECT unit_id, key FROM raw_duck.atomic_unit_members
+            SELECT unit_id, key FROM si.si_atomic_unit_members
             WHERE unit_id = %s AND key > %s ORDER BY key LIMIT %s
         ) AS members
-        LEFT JOIN raw_duck.atomic_units AS units ON units.unit_id = members.unit_id
+        LEFT JOIN si.si_atomic_units AS units ON units.unit_id = members.unit_id
         LEFT JOIN LATERAL (
             SELECT array_agg(candidates.vault_key ORDER BY candidates.vault_key) AS vault_keys,
                 count(*) > 20 AS links_truncated
             FROM (
                 SELECT DISTINCT c.vault_key
-                FROM raw_duck.intake_catalog_fs_20260917 AS c
+                FROM si.si_intake_catalog_fs_20260917 AS c
                 WHERE c.b2_key_recorded = members.key AND c.vault_key IS NOT NULL
                 ORDER BY c.vault_key LIMIT 21
             ) AS candidates

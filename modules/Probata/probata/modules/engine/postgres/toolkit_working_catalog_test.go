@@ -189,7 +189,7 @@ func TestToolkitWorkingSQLContract(t *testing.T) {
 			t.Fatal("missing SQL admission contract", need)
 		}
 	}
-	for _, bad := range []string{"DROP ", "DELETE FROM ", "UPDATE raw_duck.", "bucket_objects", "current_generation", "GRANT ALL", "casebible_recovery."} {
+	for _, bad := range []string{"DROP ", "DELETE FROM ", "UPDATE si.si_", "bucket_objects", "current_generation", "GRANT ALL", "casebible_recovery."} {
 		if strings.Contains(sql, bad) {
 			t.Fatal("forbidden scope", bad)
 		}

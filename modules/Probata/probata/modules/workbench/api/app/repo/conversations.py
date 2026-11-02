@@ -1,6 +1,6 @@
 """Read-only catalog queries for conversations with people: registry, bout sets, label passes, bouts, day messages.
 
-Byline: Claude Code · Opus 5.5 · 2026-09-24. Tables are the Consignatio catalog's `raw_duck.msg_*_20260924` (messages
+Byline: Claude Code · Opus 5.5 · 2026-09-24. Tables are the Consignatio catalog's `si.si_msg_*_20260924` (messages
 with people, renamed from chat_* on 2026-09-24) and `comm_events_20260918` for message text. Uses the Intake discovery
 read-only connection (metabase_ro, read-only transaction, 4 s statement timeout). Every value is a bound parameter.
 """
@@ -10,12 +10,12 @@ from typing import Any
 
 from app.repo.intake_discovery import DiscoveryError, _query
 
-REGISTRY = "raw_duck.msg_conversation_registry_20260924"
-BOUTS = "raw_duck.msg_bouts_20260924"
-BOUT_MESSAGES = "raw_duck.msg_bout_messages_20260924"
-LABELS = "raw_duck.msg_bout_labels_20260924"
-FILES = "raw_duck.msg_files_20260924"
-EVENTS = "raw_duck.comm_events_20260918"
+REGISTRY = "si.si_msg_conversation_registry_20260924"
+BOUTS = "si.si_msg_bouts_20260924"
+BOUT_MESSAGES = "si.si_msg_bout_messages_20260924"
+LABELS = "si.si_msg_bout_labels_20260924"
+FILES = "si.si_msg_files_20260924"
+EVENTS = "si.si_comm_events_20260918"
 # The bout builder cut days in America/Detroit (every rule set so far is "*-detroit"); message times use the same zone.
 LOCAL_TZ = "America/Detroit"
 

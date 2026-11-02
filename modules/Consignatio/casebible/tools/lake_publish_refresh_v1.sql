@@ -3,7 +3,7 @@
 -- Outputs: additive lake artifact ledger. Effects: catalog-only table/rows; no inventory or corpus mutation.
 -- Choose for recurring generations; keep the October4 ledger and publication unchanged.
 -- Byline: Codex GPT-6, 2026-10-06.
-CREATE TABLE IF NOT EXISTS raw_duck.lake_publication_objects (
+CREATE TABLE IF NOT EXISTS si.si_lake_publication_objects (
  table_name text NOT NULL,
  rows bigint NOT NULL,
  parquet_bytes bigint NOT NULL,
@@ -16,5 +16,5 @@ CREATE TABLE IF NOT EXISTS raw_duck.lake_publication_objects (
  script text NOT NULL DEFAULT 'casebible/tools/inventory_refresh_20261006.py',
  PRIMARY KEY(b2_key,published_at)
 );
-COMMENT ON TABLE raw_duck.lake_publication_objects IS
+COMMENT ON TABLE si.si_lake_publication_objects IS
  'Recurring verified lake publication artifacts; dated b2_key and published_at identify the manifest and pointer receipt. Generation/source coverage and row fingerprints are carried by the verified schema.json. October4 ledger retained independently. Codex 2026-10-06.';

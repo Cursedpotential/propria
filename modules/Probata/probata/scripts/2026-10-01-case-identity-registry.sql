@@ -10,7 +10,7 @@
 --
 -- What this file leaves in the database
 --   registry.norm_identifier(text)   one identifier key, the same rule as the Case Bible catalog's
---                                    raw_duck.norm_phone (Consignatio/casebible/tools/msg_identity_20260924.sql)
+--                                    si.si_norm_phone (Consignatio/casebible/tools/msg_identity_20260924.sql)
 --   registry.forbid_mutation()       the append-only guard of the two audit tables
 --   registry.entity_alias            THE per-person identifier table: names, phones, emails, accounts, every raw
 --                                    spelling its own row; columns normalized (generated), status, period, basis,
@@ -43,7 +43,7 @@ CREATE OR REPLACE FUNCTION registry.norm_identifier(p text) RETURNS text
   from (select regexp_replace(p, '[^0-9]', '', 'g') as d) x
 $$;
 
-COMMENT ON FUNCTION registry.norm_identifier(text) IS 'The canonical key for an identifier, whatever the spelling: a North American number from +1 (810) 268-9630, 18102689630, 810.268.9630 or 8102689630 is 8102689630; dial prefixes (*67) are dropped; short codes stay digits; names, emails and handles are lowercased. Same rule as the Case Bible catalog raw_duck.norm_phone (2026-09-24).';
+COMMENT ON FUNCTION registry.norm_identifier(text) IS 'The canonical key for an identifier, whatever the spelling: a North American number from +1 (810) 268-9630, 18102689630, 810.268.9630 or 8102689630 is 8102689630; dial prefixes (*67) are dropped; short codes stay digits; names, emails and handles are lowercased. Same rule as the Case Bible catalog si.si_norm_phone (2026-09-24).';
 
 CREATE OR REPLACE FUNCTION registry.forbid_mutation() RETURNS trigger
     LANGUAGE plpgsql
@@ -101,7 +101,7 @@ COMMENT ON VIEW registry.entity_alias_current IS 'Every identifier row (entity_a
 ALTER TABLE registry.person ADD COLUMN IF NOT EXISTS short_name text;
 ALTER TABLE registry.person DROP CONSTRAINT IF EXISTS person_short_name_check;
 ALTER TABLE registry.person ADD CONSTRAINT person_short_name_check CHECK (((short_name IS NULL) OR ((length(btrim(short_name)) > 0) AND (length(short_name) <= 64))));
-COMMENT ON COLUMN registry.person.short_name IS 'The label the Case Bible catalog tools filter on (raw_duck.msg_identity_20260924.person: Matt, Katrina).';
+COMMENT ON COLUMN registry.person.short_name IS 'The label the Case Bible catalog tools filter on (si.si_msg_identity_20260924.person: Matt, Katrina).';
 
 -- court_case: the presiding judge belongs to the case header (owner 2026-10-01: Judge Dawn M. Weier).
 ALTER TABLE registry.court_case ADD COLUMN IF NOT EXISTS presiding_judge text;
@@ -200,7 +200,7 @@ CREATE VIEW registry.vw_case_identifier AS
      JOIN registry.person p ON p.id = a.entity_id
   WHERE e.merged_into_id IS NULL;
 
-COMMENT ON VIEW registry.vw_case_identifier IS 'Read-only projection of every person identifier, retired rows included with their status. The Case Bible catalog reads it over postgres_fdw as raw_duck.msg_identity_20260924, so the catalog never holds a second editable copy.';
+COMMENT ON VIEW registry.vw_case_identifier IS 'Read-only projection of every person identifier, retired rows included with their status. The Case Bible catalog reads it over postgres_fdw as si.si_msg_identity_20260924, so the catalog never holds a second editable copy.';
 
 -- Grants. The Proffer starter connects as platform_runtime: it reads the case and its people,
 -- writes identifiers (insert, update, delete), appends change and triage rows, and updates only the

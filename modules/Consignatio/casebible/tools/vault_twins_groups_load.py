@@ -2,7 +2,7 @@
 """vault_twins_groups_load.py
 Flatten the parent session's normalized-name candidate-groups JSON
 (docs/receipts/2026-09-16-vault-twins-candidates.json) into a TSV suitable
-for `COPY raw_duck.vault_twins_groups FROM STDIN`.
+for `COPY si.si_vault_twins_groups FROM STDIN`.
 
 Columns: group_key, unit_group, member_path, member_depth, member_files, member_gb, member_units_json
 

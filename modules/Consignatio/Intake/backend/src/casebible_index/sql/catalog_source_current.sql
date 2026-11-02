@@ -20,4 +20,4 @@ SELECT
     occurrence_count,
     occurrences,
     COALESCE(json_extract_string(occurrences, '$[0].disposition'), 'unknown') AS resolution
-FROM catalog.raw_duck.superindex_source_current
+FROM catalog.si.si_superindex_source_current

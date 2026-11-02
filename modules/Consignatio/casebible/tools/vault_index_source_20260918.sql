@@ -5,11 +5,11 @@
 --   must carry dates and names, not just key/size/sha1)
 --
 -- Inputs (read-only):
---   raw_duck.vault_objects_20260916_r4            current vault listing; has ONLY key, size, sha1
---   raw_duck.vault_onecopy_pilot_delete_20260916  49 keys deleted after r4 was loaded
---   raw_duck.intake_catalog_fs_20260917           every recorded occurrence -> its current vault key
+--   si.si_vault_objects_20260916_r4            current vault listing; has ONLY key, size, sha1
+--   si.si_vault_onecopy_pilot_delete_20260916  49 keys deleted after r4 was loaded
+--   si.si_intake_catalog_fs_20260917           every recorded occurrence -> its current vault key
 --                                                 (built by intake_catalog_fs_20260917.sql)
--- Output (new dated table, nothing else written): raw_duck.vault_index_source_20260918
+-- Output (new dated table, nothing else written): si.si_vault_index_source_20260918
 --
 -- Dates are copied per occurrence exactly as recorded, next to the source they came from.
 -- None is merged, picked, normalized or invented here; known-bad values (restore batch
@@ -24,7 +24,7 @@
 set max_parallel_workers_per_gather = 0;
 set work_mem = '256MB';
 
-create table raw_duck.vault_index_source_20260918 as
+create table si.si_vault_index_source_20260918 as
 select v.key,
        v.size,
        v.sha1,
@@ -40,15 +40,15 @@ select v.key,
            order by o.source, o.scope, o.path)
            filter (where o.rel is not null),
          '[]'::jsonb) as occurrences
-from raw_duck.vault_objects_20260916_r4 v
-left join raw_duck.intake_catalog_fs_20260917 o on o.vault_key = v.key
-where not exists (select 1 from raw_duck.vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
+from si.si_vault_objects_20260916_r4 v
+left join si.si_intake_catalog_fs_20260917 o on o.vault_key = v.key
+where not exists (select 1 from si.si_vault_onecopy_pilot_delete_20260916 d where d.key = v.key)
 group by v.key, v.size, v.sha1;
 
-alter table raw_duck.vault_index_source_20260918 add primary key (key);
+alter table si.si_vault_index_source_20260918 add primary key (key);
 
 -- Must equal the set verified live on 2026-09-16: 508,152 objects, 2,170,597,644,994 bytes.
-select count(*) as objects, sum(size) as bytes from raw_duck.vault_index_source_20260918;
+select count(*) as objects, sum(size) as bytes from si.si_vault_index_source_20260918;
 select count(*) filter (where occurrence_count = 0) as objects_without_occurrence,
        sum(occurrence_count) as occurrences_attached
-from raw_duck.vault_index_source_20260918;
+from si.si_vault_index_source_20260918;

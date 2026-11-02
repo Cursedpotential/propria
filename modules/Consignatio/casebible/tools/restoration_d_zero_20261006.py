@@ -141,17 +141,17 @@ DO $$ BEGIN IF (SELECT count(*) FROM repair_in)<>36 OR EXISTS(SELECT 1 FROM repa
 WHERE source<>'local/D-Backup' OR scope<>'' OR source_id<>'restoration-d-zero-20261006-run03'
 OR size<=0 OR native_hash_kind<>'sha256' OR native_hash !~ '^[a-f0-9]{64}$')
 THEN RAISE EXCEPTION 'D repair admission failed'; END IF; END $$;
-INSERT INTO raw_duck.source_occurrences
+INSERT INTO si.si_source_occurrences
 (source,scope,path,source_id,size,native_hash_kind,native_hash,md5,b2_key,disposition,matched_origin,metadata,integrity_status,integrity_reason)
 SELECT source,scope,path,source_id,size,native_hash_kind,native_hash,md5,b2_key,disposition,matched_origin,metadata,integrity_status,integrity_reason
 FROM repair_in ON CONFLICT(source,scope,path,source_id) DO NOTHING;
-DO $$ BEGIN IF EXISTS(SELECT 1 FROM repair_in r JOIN raw_duck.source_occurrences o USING(source,scope,path,source_id)
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM repair_in r JOIN si.si_source_occurrences o USING(source,scope,path,source_id)
 WHERE (o.native_hash,o.size,o.b2_key,o.metadata,o.integrity_status) IS DISTINCT FROM
 (r.native_hash,r.size,r.b2_key,r.metadata,r.integrity_status)) THEN RAISE EXCEPTION 'D repair conflicts'; END IF; END $$;
-INSERT INTO raw_duck.integrity_hold(catalog,bucket,path,size,hash_kind,original_hash,status,reason,detector)
-SELECT 'raw_duck.source_occurrences',source,path,size,'sha256',native_hash,'replacement_verified',integrity_reason,metadata::text
-FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM raw_duck.integrity_hold h
-WHERE h.catalog='raw_duck.source_occurrences' AND h.bucket=r.source AND h.path=r.path AND h.detector=r.metadata::text);
+INSERT INTO si.si_integrity_hold(catalog,bucket,path,size,hash_kind,original_hash,status,reason,detector)
+SELECT 'si.si_source_occurrences',source,path,size,'sha256',native_hash,'replacement_verified',integrity_reason,metadata::text
+FROM repair_in r WHERE NOT EXISTS(SELECT 1 FROM si.si_integrity_hold h
+WHERE h.catalog='si.si_source_occurrences' AND h.bucket=r.source AND h.path=r.path AND h.detector=r.metadata::text);
 COMMIT;
 """
     names=subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True).splitlines()
@@ -174,11 +174,11 @@ def catalog_readback(work,readback_sha):
     Choose as a separate Activity after catalog transaction completion.
     """
     rows=expected(work,readback_sha)
-    got=prior.pg_rows("SELECT * FROM raw_duck.source_occurrences WHERE source='local/D-Backup' AND scope='' AND source_id="+repair.literal(WORKFLOW))
+    got=prior.pg_rows("SELECT * FROM si.si_source_occurrences WHERE source='local/D-Backup' AND scope='' AND source_id="+repair.literal(WORKFLOW))
     by_path={r['path']:r for r in got}
     if len(got)!=36 or any(any(by_path[r['path']][k]!=v for k,v in r.items()) for r in rows):
         raise ValueError('D_source_catalog_readback_mismatch')
-    holds=prior.pg_rows("SELECT path,size,original_hash,detector FROM raw_duck.integrity_hold WHERE catalog='raw_duck.source_occurrences' AND bucket='local/D-Backup' AND status='replacement_verified' AND detector LIKE "+repair.literal('%'+readback_sha+'%'))
+    holds=prior.pg_rows("SELECT path,size,original_hash,detector FROM si.si_integrity_hold WHERE catalog='si.si_source_occurrences' AND bucket='local/D-Backup' AND status='replacement_verified' AND detector LIKE "+repair.literal('%'+readback_sha+'%'))
     matched=[h for h in holds if json.loads(h['detector']).get('desktop_readback_sha256')==readback_sha]
     if len(matched)!=36 or any(by_path[h['path']]['metadata']!=json.loads(h['detector']) or by_path[h['path']]['native_hash']!=h['original_hash'] for h in matched):
         raise ValueError('D_audit_catalog_readback_mismatch')

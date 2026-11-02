@@ -20,20 +20,20 @@ def test_real_postgres_attribution_impact_and_overlap(monkeypatch):
     from app.repo import imported_pg, imported_sources_pg, case_identity_catalog
     with psycopg.connect(dsn, row_factory=dict_row) as connection:
         with connection.transaction(force_rollback=True):
-            connection.execute("""CREATE SCHEMA context; CREATE SCHEMA working; CREATE SCHEMA raw_duck;
+            connection.execute("""CREATE SCHEMA context; CREATE SCHEMA working; CREATE SCHEMA si;
               CREATE TABLE context.source(id uuid,source_key text);
               CREATE TABLE context.source_version(id uuid,source_id uuid,matter_id uuid,acquired_at timestamptz,version_ordinal int);
               CREATE TABLE context.activity_execution(id uuid,source_version_id uuid,activity_name text);
               CREATE TABLE context.activity_receipt(activity_execution_id uuid,status text);
               CREATE TABLE context.normalized_record_identity(id uuid,source_version_id uuid,normalized_payload jsonb);
-              CREATE TABLE raw_duck.comm_events_20260918(dedup_key text,sender text,counterparty_phone text);
-              CREATE FUNCTION raw_duck.norm_phone(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT right(regexp_replace($1,''[^0-9]'','''',''g''),10)';
+              CREATE TABLE si.si_comm_events_20260918(dedup_key text,sender text,counterparty_phone text);
+              CREATE FUNCTION si.si_norm_phone(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT right(regexp_replace($1,''[^0-9]'','''',''g''),10)';
               INSERT INTO context.source VALUES('00000000-0000-0000-0000-000000000001','fixture.xml');
               INSERT INTO context.source_version VALUES('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','01a0f751-e07b-75cc-9ad5-63ad9449a8ba',now(),1);
               INSERT INTO context.normalized_record_identity VALUES
                 ('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002','{"participants":[{"role":"sender","identifier":"+15555550101"}]}'),
                 ('00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000002','{"participants":[{"role":"sender","identifier":"+15555550102"}]}');
-              INSERT INTO raw_duck.comm_events_20260918 VALUES('a','+15555550101','+15555550101'),('b','+15555550102','+15555550101'),('c','+15555550102','+15555550102');""")
+              INSERT INTO si.si_comm_events_20260918 VALUES('a','+15555550101','+15555550101'),('b','+15555550102','+15555550101'),('c','+15555550102','+15555550102');""")
             def query(sql, params):
                 """Execute the owned read SQL on the synthetic transaction only."""
                 return connection.execute(sql, params).fetchall()

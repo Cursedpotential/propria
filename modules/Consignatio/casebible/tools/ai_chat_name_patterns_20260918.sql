@@ -2,13 +2,13 @@
 -- Read-only. Owner 2026-09-18 21:10 EDT: read the directory tree a few levels down, look at the
 -- file names, make good guesses, then open some files to confirm and produce a pattern.
 -- "Chats" = the owner's conversations WITH AI. "Message transcripts" = SMS/Messenger/etc.
--- Source: raw_duck.ai_chat_probe_20260918 (every json/text/html/zip in the vault, with its
+-- Source: si.si_ai_chat_probe_20260918 (every json/text/html/zip in the vault, with its
 -- original catalog path). Folder names are a lead only; content confirms.
 with f as (
   select catalog_rel, size, ext, probe_class,
          regexp_replace(catalog_rel, '/[^/]*$', '') as dir,
          regexp_replace(catalog_rel, '^.*/', '')    as name
-  from raw_duck.ai_chat_probe_20260918
+  from si.si_ai_chat_probe_20260918
   where catalog_rel is not null
     and catalog_rel !~* '(google photos|recup_dir|comfyui|text-generation-webui|node_modules|site-packages|\.obsidian|supplemental-metadata|/photos from |\.(heic|jpg|jpeg|png|mp4|mov)\.json$)'
 )

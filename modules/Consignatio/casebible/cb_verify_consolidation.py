@@ -62,7 +62,7 @@ def main():
     if bad:     print("  mismatches:", ", ".join(bad))
     if missing: print("  missing:   ", ", ".join(missing))
     # target-only schemas that must still be there untouched
-    tc.execute("select count(*) from catalog.od_manifest"); print(f"\ntarget catalog.od_manifest rows (must be unchanged, ~1,869,794): {tc.fetchone()[0]:,}")
+    tc.execute("select count(*) from si.si_catalog_od_manifest"); print(f"\ntarget si.si_catalog_od_manifest rows (must be unchanged, ~1,869,794): {tc.fetchone()[0]:,}")
     if log and ok and not bad and not missing:
         tc.execute("""create table if not exists ops.migration_log (id serial primary key, source_db text, source_table text,
                       target_table text, row_count bigint, verified_by text, migrated_at timestamptz default now(), note text)""")

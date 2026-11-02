@@ -6,11 +6,11 @@ import sys
 from io_utils import Postgres
 
 
-CURRENT="(SELECT generation_id FROM raw_duck.reconcile_generations_20260920 ORDER BY published_at DESC,generation_id DESC LIMIT 1)"
+CURRENT="(SELECT generation_id FROM si.si_reconcile_generations_20260920 ORDER BY published_at DESC,generation_id DESC LIMIT 1)"
 QUERIES={
- 'availability':f"SELECT payload->>'source' AS source,payload->>'state' AS availability,count(*) AS occurrence_rows FROM raw_duck.reconcile_occurrences_20260920 WHERE generation_id={CURRENT} GROUP BY 1,2 ORDER BY 1,2",
- 'native_candidates':f"SELECT payload->>'source' AS source,count(*) AS provisional_candidates FROM raw_duck.reconcile_bas_candidates_20260920 WHERE generation_id={CURRENT} GROUP BY 1 ORDER BY 1",
- 'duplicate_totals':f"SELECT count(*) AS identity_groups,sum(copies-1) AS extra_paths,sum((copies-1)*size) AS repeated_bytes FROM (SELECT payload->>'sha1' AS sha1,(payload->>'size')::bigint AS size,count(*) AS copies FROM raw_duck.reconcile_objects_20260920 WHERE generation_id={CURRENT} AND (payload->>'visible')::boolean AND payload->>'action'='upload' AND payload->>'sha1' IS NOT NULL GROUP BY 1,2 HAVING count(*)>1) duplicates",
+ 'availability':f"SELECT payload->>'source' AS source,payload->>'state' AS availability,count(*) AS occurrence_rows FROM si.si_reconcile_occurrences_20260920 WHERE generation_id={CURRENT} GROUP BY 1,2 ORDER BY 1,2",
+ 'native_candidates':f"SELECT payload->>'source' AS source,count(*) AS provisional_candidates FROM si.si_reconcile_bas_candidates_20260920 WHERE generation_id={CURRENT} GROUP BY 1 ORDER BY 1",
+ 'duplicate_totals':f"SELECT count(*) AS identity_groups,sum(copies-1) AS extra_paths,sum((copies-1)*size) AS repeated_bytes FROM (SELECT payload->>'sha1' AS sha1,(payload->>'size')::bigint AS size,count(*) AS copies FROM si.si_reconcile_objects_20260920 WHERE generation_id={CURRENT} AND (payload->>'visible')::boolean AND payload->>'action'='upload' AND payload->>'sha1' IS NOT NULL GROUP BY 1,2 HAVING count(*)>1) duplicates",
 }
 
 

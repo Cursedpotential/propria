@@ -4,7 +4,7 @@
 -- Idempotent derived index. Source catalogs and cloud objects are read only.
 -- source_variant_key identifies a metadata/hash variant; it is not a content hash.
 
-INSERT INTO inventory.atomic_path_index(
+INSERT INTO si.si_inventory_atomic_path_index(
     store, account_key, container, path, source_variant_key, name,
     byte_size, md5, mtime_text, source_row_count, source_refs)
 SELECT 'r2', '', bucket, normalized_path,
@@ -16,7 +16,7 @@ SELECT 'r2', '', bucket, normalized_path,
 FROM (
     SELECT bucket, replace(path, E'\\', '/') AS normalized_path,
            name, size, md5, modtime, _src_file
-    FROM raw_duck.r2_files
+    FROM si.si_r2_files
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$'
        OR path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
 ) r2
@@ -27,7 +27,7 @@ DO UPDATE SET
     source_refs = EXCLUDED.source_refs,
     indexed_at = now();
 
-INSERT INTO inventory.atomic_path_index(
+INSERT INTO si.si_inventory_atomic_path_index(
     store, account_key, container, path, source_variant_key, name,
     byte_size, md5, sha1, sha256, mtime_text, source_row_count, source_refs)
 SELECT 'gdrive', account, 'drive', normalized_path,
@@ -40,7 +40,7 @@ SELECT 'gdrive', account, 'drive', normalized_path,
 FROM (
     SELECT account, replace(path, E'\\', '/') AS normalized_path,
            name, size, md5, sha1, sha256, mod_time, _src_file
-    FROM gdrive.gd_net_rw
+    FROM si.si_gdrive_gd_net_rw
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$'
        OR path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
 ) gd
@@ -51,7 +51,7 @@ DO UPDATE SET
     source_refs = EXCLUDED.source_refs,
     indexed_at = now();
 
-INSERT INTO inventory.atomic_path_index(
+INSERT INTO si.si_inventory_atomic_path_index(
     store, account_key, container, path, source_variant_key, name,
     byte_size, quickxor, mtime_text, source_row_count, source_refs)
 SELECT 'onedrive', 'od', 'drive', normalized_path,
@@ -65,7 +65,7 @@ SELECT 'onedrive', 'od', 'drive', normalized_path,
 FROM (
     SELECT tree, replace(path, E'\\', '/') AS normalized_path,
            size, quickxor, modtime, scan_file, scanned_at
-    FROM catalog.od_manifest
+    FROM si.si_catalog_od_manifest
     WHERE lower(path) ~ '\.(zip|tar|tgz|gz|7z|rar)$'
        OR path ~* '(facebook|(^|[/\\])fb([ _.-]|[/\\])|meta[- _][0-9]|your_facebook_activity|take[ _.-]*out|google[ _-]*takeout|/messages( \([0-9]+\))?/|facebookuser_|facebook_payments|facebook_accounts_center|apps_and_websites_off_of_facebook|fb_img_)'
 ) od
@@ -76,4 +76,4 @@ DO UPDATE SET
     source_refs = EXCLUDED.source_refs,
     indexed_at = now();
 
-ANALYZE inventory.atomic_path_index;
+ANALYZE si.si_inventory_atomic_path_index;

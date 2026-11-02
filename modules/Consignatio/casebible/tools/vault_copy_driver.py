@@ -4,7 +4,7 @@
 Owner 2026-09-15: "new dir so nothing is deleted or overwritten make a copy" (04:55) · "do all the moves up till now" (08:31).
 Runs ON ovh-files, detached. Every copy is server-side inside the same bucket (B2 b2_copy_file / copy_part), with
 rclone's `Immutable` set so an existing destination with different content is refused, never overwritten. Nothing is
-deleted. rclone handles B2 name encoding, so manifest keys are the names rclone lists (raw_duck.b2_objects).
+deleted. rclone handles B2 name encoding, so manifest keys are the names rclone lists (si.si_b2_objects).
 
 Manifest: CSV with header canonical_key,dest_key,size (keys relative to the bucket).
 Ledger:   SQLite, one row per dest_key (ok | error), so a restart resumes.

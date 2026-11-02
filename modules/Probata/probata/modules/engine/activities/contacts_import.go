@@ -29,7 +29,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/contacts"
 )
 
-// ContactsCatalog lists the contact exports in the Case Bible catalog (raw_duck.bucket_objects_current, every
+// ContactsCatalog lists the contact exports in the Case Bible catalog (si.si_bucket_objects_current, every
 // provider and bucket it covers). Read-only.
 type ContactsCatalog interface {
 	// ContactFiles returns the loose contact files (vCard, contact CSV/JSON, Facebook/Instagram contact lists),

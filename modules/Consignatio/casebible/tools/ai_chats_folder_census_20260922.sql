@@ -4,9 +4,9 @@
 -- per folder, how many files are sidecars/extractions vs originals.
 with f as (
   select catalog_rel_example as p, size, vault_key
-  from raw_duck.comm_candidates_20260918
+  from si.si_comm_candidates_20260918
   union
-  select catalog_path, size, vault_key from raw_duck.ai_chat_probe_20260918
+  select catalog_path, size, vault_key from si.si_ai_chat_probe_20260918
 )
 select regexp_replace(p, '/[^/]*$', '') as dir,
        count(*) as files,

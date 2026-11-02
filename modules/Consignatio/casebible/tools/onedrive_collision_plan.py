@@ -11,7 +11,7 @@ catalog are new by construction and can be copied without a hash pass.
 
 Inputs:
   <inventory dir>/<scope>.lsjson   rclone lsjson -R --hash output per OneDrive scope
-  <known sizes file>               one integer per line (distinct sizes from raw_duck.r2_files)
+  <known sizes file>               one integer per line (distinct sizes from si.si_r2_files)
 Outputs (in <out dir>):
   <scope>.new.list      paths with a size unseen in the catalog       -> copy directly (--files-from-raw)
   <scope>.collide.list  paths whose size exists in the catalog        -> hash first (rclone hashsum --download)

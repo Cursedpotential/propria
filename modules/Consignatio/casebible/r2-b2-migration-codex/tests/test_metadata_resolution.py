@@ -65,7 +65,7 @@ def assertion(
         "value": value,
         "assertion_class": assertion_class,
         "source_system": "casebible-pg18",
-        "source_table": "media.enrichment",
+        "source_table": "si.si_media_enrichment",
         "source_key": key,
         "confidence": 0.95,
         "trust_score": trust_score,
@@ -389,7 +389,7 @@ class MetadataResolutionTests(unittest.TestCase):
             )
             metadata = root / "onedrive.ndjson"
             common = {
-                "source_system": "onedrive-r2-export", "source_table": "catalog.od_manifest",
+                "source_system": "onedrive-r2-export", "source_table": "si.si_catalog_od_manifest",
                 "source_account": "account-a", "source_tree": "archive1",
                 "source_path": "same/path.jpg", "byte_size": 100,
                 "match_percent": 100, "field": "provider_modified_at",

@@ -1,7 +1,7 @@
 // Byline: Claude Code · Opus 5.5 · 2026-09-24; schemes and summary header 2026-09-25
 // Same real data, different categories and schemes: the strip takes whatever category the records carry and colors it
 // by the scheme it is given. Data: 2024 bout tone results for the texts from her phone (645 bouts, bout-tone-v1, no
-// message text), from raw_duck.msg_bouts_20260924 ⋈ msg_bout_labels_20260924 (Probata scripts/jev_eval/mood_strip_fixture.sql).
+// message text), from si.si_msg_bouts_20260924 ⋈ msg_bout_labels_20260924 (Probata scripts/jev_eval/mood_strip_fixture.sql).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fct_sources_inventory_20260928.sh - list every copy of the Family Court Toolkit's primary legal sources and load
-# the listings into the catalog (raw_duck.fct_sources_inventory_20260928) with fct_sources_inventory_20260928.sql.
+# the listings into the catalog (si.si_fct_sources_inventory_20260928) with fct_sources_inventory_20260928.sql.
 #
 # Byline: Claude Code · Opus 5.5 · 2026-09-28 (agent sources-b2-sync for the "portal cut over" session)
 # Owner 2026-09-28 04:01 EDT: "Everything needs to be migrated to B2. R2 is being retired."

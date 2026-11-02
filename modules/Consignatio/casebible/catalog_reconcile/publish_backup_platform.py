@@ -22,16 +22,16 @@ def main():
     write_records(ROOT/'message-occurrences.parquet',({'backup_sha256':b,'ordinal':i,'fingerprint':f} for b,i,f in occurrences))
     schema="""BEGIN;
 SET LOCAL lock_timeout='5s';
-CREATE TABLE raw_duck.backup_manifests_20260920 (backup_sha256 text PRIMARY KEY, name text NOT NULL, sms_count bigint NOT NULL, mms_count bigint NOT NULL, payload jsonb NOT NULL);
-CREATE TABLE raw_duck.backup_message_records_20260920 (fingerprint text PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('sms','mms')), payload jsonb NOT NULL);
-CREATE TABLE raw_duck.backup_message_occurrences_20260920 (backup_sha256 text REFERENCES raw_duck.backup_manifests_20260920, ordinal integer NOT NULL, fingerprint text REFERENCES raw_duck.backup_message_records_20260920, PRIMARY KEY(backup_sha256,ordinal));
-CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES raw_duck.backup_manifests_20260920, retained_sha256 text REFERENCES raw_duck.backup_manifests_20260920, status text NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(older_sha256,retained_sha256));
+CREATE TABLE si.si_backup_manifests_20260920 (backup_sha256 text PRIMARY KEY, name text NOT NULL, sms_count bigint NOT NULL, mms_count bigint NOT NULL, payload jsonb NOT NULL);
+CREATE TABLE si.si_backup_message_records_20260920 (fingerprint text PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('sms','mms')), payload jsonb NOT NULL);
+CREATE TABLE si.si_backup_message_occurrences_20260920 (backup_sha256 text REFERENCES si.si_backup_manifests_20260920, ordinal integer NOT NULL, fingerprint text REFERENCES si.si_backup_message_records_20260920, PRIMARY KEY(backup_sha256,ordinal));
+CREATE TABLE si.si_backup_containment_20260920 (older_sha256 text REFERENCES si.si_backup_manifests_20260920, retained_sha256 text REFERENCES si.si_backup_manifests_20260920, status text NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(older_sha256,retained_sha256));
 """
     artifact=ROOT/'platform-publication.sql.gz'
     with artifact.open('xb') as binary,gzip.GzipFile(fileobj=binary,mode='wb') as stream:
         stream.write(schema.encode())
         def copy(table,rows):
-            stream.write(('COPY raw_duck.'+table+' FROM STDIN WITH (FORMAT CSV);\n').encode())
+            stream.write(('COPY si.si_'+table+' FROM STDIN WITH (FORMAT CSV);\n').encode())
             for row in rows:
                 buf=io.StringIO(newline='');csv.writer(buf,lineterminator='\n').writerow(row);stream.write(buf.getvalue().encode())
             stream.write(b'\\.\n')
@@ -40,7 +40,7 @@ CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES 
         copy('backup_message_occurrences_20260920',occurrences)
         copy('backup_containment_20260920',((r['older_sha256'],r['retained_sha256'],r['status'],json.dumps(r)) for r in result['comparisons']))
         for short in ('backup_manifests','backup_message_records','backup_message_occurrences','backup_containment'):
-            stream.write(('CREATE VIEW catalog_reconcile.'+short+' AS SELECT * FROM raw_duck.'+short+'_20260920;\n').encode())
+            stream.write(('CREATE VIEW catalog_reconcile.'+short+' AS SELECT * FROM si.si_'+short+'_20260920;\n').encode())
         stream.write(b'COMMIT;\n')
     pg=Postgres();proc=subprocess.Popen(pg.command(writable=True),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     with gzip.open(artifact,'rb') as stream:
@@ -48,13 +48,13 @@ CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES 
     proc.stdin.close();output=proc.stdout.read();error=proc.stderr.read()
     if proc.wait():raise RuntimeError(error.decode(errors='replace')[:500])
     count=0
-    for row in pg.rows('SELECT fingerprint,kind,payload FROM raw_duck.backup_message_records_20260920'):
+    for row in pg.rows('SELECT fingerprint,kind,payload FROM si.si_backup_message_records_20260920'):
         expected=unique[row['fingerprint']];assert row['kind']==expected['kind'] and row['payload']==expected['record'];count+=1
     assert count==len(unique)
-    back={(r['backup_sha256'],r['ordinal'],r['fingerprint']) for r in pg.rows('SELECT * FROM raw_duck.backup_message_occurrences_20260920')}
+    back={(r['backup_sha256'],r['ordinal'],r['fingerprint']) for r in pg.rows('SELECT * FROM si.si_backup_message_occurrences_20260920')}
     assert back==set(occurrences)
-    assert {r['backup_sha256']:r['payload'] for r in pg.rows('SELECT backup_sha256,payload FROM raw_duck.backup_manifests_20260920')}=={r['sha256']:r for r in assessments}
-    assert {r['older_sha256']:r['payload'] for r in pg.rows('SELECT older_sha256,payload FROM raw_duck.backup_containment_20260920')}=={r['older_sha256']:r for r in result['comparisons']}
+    assert {r['backup_sha256']:r['payload'] for r in pg.rows('SELECT backup_sha256,payload FROM si.si_backup_manifests_20260920')}=={r['sha256']:r for r in assessments}
+    assert {r['older_sha256']:r['payload'] for r in pg.rows('SELECT older_sha256,payload FROM si.si_backup_containment_20260920')}=={r['older_sha256']:r for r in result['comparisons']}
     save_json(ROOT/'platform-published.json',{'verified_at':now(),'backups':len(assessments),'unique_record_fingerprints':len(unique),'message_occurrences':len(occurrences),'containment_comparisons':len(result['comparisons']),'all_rows_readback_equal':True,'publication_sha256':sha256_file(artifact)})
     print((ROOT/'platform-published.json').read_text())
 

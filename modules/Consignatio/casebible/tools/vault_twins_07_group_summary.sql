@@ -6,7 +6,7 @@
 -- the difference being what an actual merge-to-one-copy would collapse.
 -- Byline: Claude Code · Sonnet 5 · 2026-09-16
 
-CREATE TABLE IF NOT EXISTS raw_duck.vault_twins_group_summary (
+CREATE TABLE IF NOT EXISTS si.si_vault_twins_group_summary (
   group_key      text PRIMARY KEY,
   unit_group     boolean,
   n_members      int,
@@ -19,12 +19,12 @@ CREATE TABLE IF NOT EXISTS raw_duck.vault_twins_group_summary (
   trunk_member   text,
   trunk_bytes    numeric
 );
-TRUNCATE raw_duck.vault_twins_group_summary;
+TRUNCATE si.si_vault_twins_group_summary;
 
-INSERT INTO raw_duck.vault_twins_group_summary
+INSERT INTO si.si_vault_twins_group_summary
 WITH per_ik AS (
   SELECT group_key, unit_group, ik, size, count(*) AS occurrences
-  FROM raw_duck.vault_twins_group_files
+  FROM si.si_vault_twins_group_files
   GROUP BY group_key, unit_group, ik, size
 ),
 group_totals AS (
@@ -37,7 +37,7 @@ group_totals AS (
 ),
 member_bytes AS (
   SELECT group_key, member_path, sum(size) AS bytes
-  FROM raw_duck.vault_twins_group_files
+  FROM si.si_vault_twins_group_files
   GROUP BY group_key, member_path
 ),
 trunk AS (
@@ -57,18 +57,18 @@ FROM group_totals gt
 JOIN member_counts mc ON mc.group_key = gt.group_key
 JOIN trunk tr ON tr.group_key = gt.group_key AND tr.rn = 1;
 
-CREATE INDEX IF NOT EXISTS vault_twins_group_summary_dup_idx ON raw_duck.vault_twins_group_summary (dup_bytes DESC);
+CREATE INDEX IF NOT EXISTS vault_twins_group_summary_dup_idx ON si.si_vault_twins_group_summary (dup_bytes DESC);
 
 SELECT unit_group,
        count(*) AS groups,
        round(sum(dup_bytes)/1024.0/1024/1024, 2) AS dup_gb,
        round(sum(total_bytes)/1024.0/1024/1024, 2) AS total_gb
-FROM raw_duck.vault_twins_group_summary GROUP BY unit_group;
+FROM si.si_vault_twins_group_summary GROUP BY unit_group;
 
 -- top 15 non-unit groups by collapsible (duplicate) bytes
 SELECT group_key, n_members, total_files, round(total_bytes/1024.0/1024/1024,2) AS total_gb,
        round(dup_bytes/1024.0/1024/1024,2) AS dup_gb, trunk_member,
        round(trunk_bytes/1024.0/1024/1024,2) AS trunk_gb
-FROM raw_duck.vault_twins_group_summary
+FROM si.si_vault_twins_group_summary
 WHERE NOT unit_group
 ORDER BY dup_bytes DESC LIMIT 15;

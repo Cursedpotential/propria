@@ -1,6 +1,6 @@
 -- Byline: Claude Code · Opus 5.5 · 2026-09-24
 -- norm_phone_v1 — the ONE phone-number rule for every DuckDB reader, identical to the catalog's
--- raw_duck.norm_phone() (casebible/tools/msg_identity_20260924.sql). Owner 2026-09-24 09:27: numbers arrive as
+-- si.si_norm_phone() (casebible/tools/msg_identity_20260924.sql). Owner 2026-09-24 09:27: numbers arrive as
 -- +1XXXXXXXXXX, 1XXXXXXXXXX and XXXXXXXXXX (plus dashes, dots, parentheses) and must all match.
 --   10-digit North American number from +1 (810) 268-9630 | 18102689630 | 810.268.9630 | 8102689630 -> 8102689630
 --   dial prefixes (*67, #31#) are dropped when the last 10 digits are a valid number

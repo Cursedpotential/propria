@@ -1,7 +1,7 @@
 """Shape tree and search entries for the selection UI from live B2 listings and the Superindex
 catalog.
 
-Inputs: a B2 version listing page or rows from ``raw_duck.superindex_source_current``. Outputs:
+Inputs: a B2 version listing page or rows from ``si.si_superindex_source_current``. Outputs:
 entries {name, path, kind, size?, modified?, b2_version?, marks[]} with catalog marks joined.
 Effects: none here except the DuckDB reads in the catalog helpers, which are read-only. The
 catalog may lag the bucket, so a live listing is the tree and the catalog is search and a fallback.
@@ -21,7 +21,7 @@ from ..catalog_source import _attach
 from ..object_store import VersionPage
 from .container_models import ContainerRoot, archive_suffix
 
-CATALOG_VIEW = "catalog.raw_duck.superindex_source_current"
+CATALOG_VIEW = "catalog.si.si_superindex_source_current"
 
 
 def entry_kind(path: str, folder: bool) -> str:
