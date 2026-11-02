@@ -112,6 +112,7 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 
 - Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them.
 - Never reset, clean, stash, overwrite or hard-delete concurrent work. Quarantine under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
+- A programmatic, server-side B2 move (a prefix change), verified before the old copy is removed, is not an agent delete; it's the owner's cleanup and goes ahead (owner, 2026-11-02). The forbidden thing is an agent deleting without the owner knowing.
 - Never run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion or a hash-mandatory context table (owner, 2026-10-08).
 - Never select, mint or restore a placeholder or alternate case because Dev or an authentication flag is enabled (owner, 2026-10-05).
 - Never restore an old snapshot over the shared Live database or erase concurrent Live changes.

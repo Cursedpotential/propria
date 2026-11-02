@@ -69,7 +69,7 @@ Container Studio has an embedded version and a standalone version, both writing 
 1. Read the Superindex (`si` in `casebible`).
 2. Classify containers and packages.
 3. Write manifests.
-4. Move them to the proper Case Vault location: move, verify, then remove from the old place (Matt, 2026-11-02). This cleans up and consolidates; originals aren't left behind in the old place.
+4. Move them to the proper Case Vault location: a programmatic, server-side prefix change, verified before the old copy is removed (Matt, 2026-11-02). This is the cleanup, not an agent delete. Matt says anything deleted from B2 gets written to another bucket.
 5. Migrate that data into the new Intake SurrealDB database and prepare it for processing.
 
 Read until corrected: embedded means inside the Workbench, and standalone means the desktop app.
