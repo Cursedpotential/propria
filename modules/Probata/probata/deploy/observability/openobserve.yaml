@@ -10,7 +10,9 @@ services:
     environment:
       ZO_DATA_DIR: /data
       ZO_ROOT_USER_EMAIL: admin@propria.local
-      ZO_ROOT_USER_PASSWORD: ${SERVICE_PASSWORD_OPENOBSERVE}
+      # OpenObserve rejects passwords without a special character; Coolify's generated value has none,
+      # so a fixed suffix supplies one. The collectors' password file is copied from the running container.
+      ZO_ROOT_USER_PASSWORD: "${SERVICE_PASSWORD_OPENOBSERVE}_Zz9!"
       ZO_TELEMETRY: "false"
     volumes:
       - /data/probata/volumes/openobserve:/data
