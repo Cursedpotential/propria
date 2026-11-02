@@ -70,6 +70,8 @@ Scope is bucket `salem-data`, the only B2 bucket in the catalog: 835,760 objects
 
 Pass 2 starts on a decent chunk rather than everything (owner, 2026-11-01), because the entities from that chunk will likely narrow the candidates. The rest is then matched against the owner's selected names and numbers, with the full entity pass only on a sample of non-matches to catch anyone missing from the list. The chunk is one good Facebook export, one good Google Takeout, three SMS XMLs (one from 2022, one from 2024, and a small one from late 2024 or early 2025 off the other party's phone) and the contact lists (owner, 2026-11-01), which should set most of the rules. Results are labelled by whose device they came from.
 
+Images get indexed too (owner, 2026-11-01), including attachments embedded in SMS XML. How the date and entity passes apply to photos with no text is not decided. The existing image stage is off by default, doesn't handle HEIC, and publishes to Weaviate, which is retiring.
+
 The three XMLs, chosen by the owner 2026-11-01: `sms-11-10-2022 11-30-31.xml`, `sms-20250218025955.xml` and `sms-2024-11-24.xml`. The Facebook export and Google Takeout are not confirmed yet.
 
 **Blocker found 2026-11-01:** the Superindex worker's `INTAKE_CATALOG_DSN` has no password, so its DuckDB attach to the catalog fails with `no password supplied`. The discover and extract stages use that attach, so the pilot can't run through them until this is fixed.
