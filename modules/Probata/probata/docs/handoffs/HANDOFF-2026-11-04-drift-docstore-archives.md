@@ -31,18 +31,18 @@
 
 ## In flight — resume here
 
-1. **Temporal archive-sync into Coolify** (agreed with propria-5c). Compose committed on `claude/charming-keller-5cs88s`:
-   `modules/Probata/probata/deploy/temporal/archive-sync/temporal-archive-sync.yaml` (`18d0c7c69`). Next:
-   create the Coolify app on ovh-files like `surreal-intake-backup` (private-github-app, base `/modules/Probata/probata`,
-   compose `/deploy/temporal/archive-sync/temporal-archive-sync.yaml`, branch `claude/charming-keller-5cs88s`,
-   auto-deploy off); verify the first run in `/mnt/b2/backups/temporal-archive/events.jsonl`; only then disable and
-   remove the host units `temporal-archive-sync.{service,timer}` and `/opt/propria/temporal-archive-sync.sh`, and
-   delete the host-unit files from `deploy/temporal/archive-sync/`. Worktree: `_worktrees/temporal-archive-coolify-20261104`.
+1. **Temporal archive-sync in Coolify**: app `temporal-archive-sync` (xhrrt0ntb9c73bjallqxepei) on ovh-files,
+   branch `main`, base `/modules/Probata/probata`, compose `/deploy/temporal/archive-sync/temporal-archive-sync.yaml`,
+   auto-deploy off. First run 2026-11-04 06:31 UTC: `moved=0 kept=0 failed=0` (source empty), bucket
+   `events.jsonl` written. Host timer stopped and disabled 06:33 UTC (unit files and `/opt/propria/temporal-archive-sync.sh`
+   still on disk). Next: when the app moves its first real file with `failed=0`, delete the host unit files and the
+   script, and remove the `.service`/`.timer`/`.sh` files from `deploy/temporal/archive-sync/`.
 2. **Check the 08:15 UTC Docstore nightly** (`docstore-run-list`): the first run with the health-check fix.
 
 ## Waiting on the owner
 
-- Docstore indexing trigger (DESIGN.md options A/B/C; A recommended), CocoIndex 1.1.0 upgrade.
+- Docstore pickup from Git and the desktop (owner 2026-11-04: both): DESIGN.md options D (desktop pushes an overlay,
+  server is the one writer; recommended) or E (two writers kept apart); draft-vs-main precedence; CocoIndex 1.1.0.
 - Whether to split the shared SurrealDB container (12 namespaces, one restart stops all apps).
 - SurrealFS for Docstore and the SurrealDB 3.3.5 upgrade (plan only).
 - What PostgreSQL holds (journaling only vs metadata plus unit membership); where the Superindex lives.

@@ -1,95 +1,111 @@
-# Docstore: how documents get from Git into the index — design for sign-off
+# Docstore: how documents reach the index from Git and from the desktop — design for sign-off
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-04. Status: **proposal, not approved.** Nothing here is built._
-> Owner request, 2026-11-03 23:28 EST: "If we need a better way to transfer files, or an updater, or a
-> transfer mechanism, or a CLI, then we need to design that." 23:31: Docstore "was supposed to be
-> CocoIndex based … pull the examples from the CocoIndex website for applicable designs." 23:32: any
-> CocoIndex version, "if we need to update, we can update."
+> Owner, 2026-11-03 23:28 EST: "If we need a better way to transfer files, or an updater, or a transfer
+> mechanism, or a CLI, then we need to design that." 23:31: Docstore "was supposed to be CocoIndex based …
+> pull the examples from the CocoIndex website for applicable designs." 23:32: any CocoIndex version, "if we
+> need to update, we can update." 2026-11-04 01:29 EST: it should "pick up both from git and from the local
+> store. That was kind of what it was supposed to do. The whole idea about using CocoIndex was that it would
+> detect any changes in the local storage and push it out."
 
-## 1. The problem, measured
+## 1. What the owner has said (history checked 2026-11-04)
 
-- **New docs never reach the index.** The worker reads a staged folder on ovh-files,
-  `/data/probata/volumes/docstore-sources`, bind-mounted over `/app/docs` (`deploy/docstore.yaml`,
-  since 2026-10-07/08). Nothing copies Git into it automatically. On 2026-11-03, 288 docs on
-  `origin/main` were missing from it and 28 were stale (316 files, 4.3 MB), including
-  `docs/agents/*.md` and the 2026-10-27 pivot folder. The last staging was about 2026-10-31.
-- **Three feeders exist, and none works:**
+Searched: Claude session logs (DuckDB), Codex rollouts, Engram, memsearch, Docstore memory and ADRs.
 
-  | Feeder | Origin | State on 2026-11-04 |
-  |---|---|---|
-  | Desktop live updater (`flow_docs.py`, `DOCSTORE_LIVE=1`) | owner order 2026-09-26: "queryable immediately, no commit" | not running; no scheduled task |
-  | Staged folder plus nightly sync | Codex, 2026-10-07/08 | filled by hand only |
-  | CLI `client.py sync --apply` (source plan/apply over MCP) | Codex, 2026-10-07 | connection fixed 2026-11-04 (`~/.propria/connection.toml`); still fails because the unselected ADR projection response is over the gateway's 1 MiB event limit, and numeric ADR selection cannot reach the 101 `adr:legacy_*` records |
+- 2026-09-26 23:56 UTC, rejecting a git-only server design ("any change becomes any commit"): "You don't
+  always commit, and I want the … decisions immediately. We can use an API to … embed. The application can
+  run … locally without embedding locally." The local live indexer was made a required dependency of the
+  `propria-docstore` skill.
+- 2026-09-26 23:52 UTC: "nothing gets embedded locally. It stays local, it doesn't get embedded locally."
+- 2026-09-26 ~21:08 EDT: the indexer runner is separate from Docstore ("the indexer could be for more than
+  just this project"); ".vigil sure go" (state in `~/.vigil/indexes/<name>/`, first index `propria-docs`).
+- 2026-09-26 22:24 UTC, after 24 docs existed only in the Docstore copy: "fix this so it doesn't happen, or
+  make sure that it gets caught. And resynced properly." Origin of the rule that nothing is retracted unless
+  named.
+- 2026-11-04 01:29 EST: both Git and the local store, CocoIndex detects local changes and pushes them out.
+- Not found: any owner approval of the server staged folder plus nightly sync (Codex, 2026-10-07/08), any
+  statement on what happens while the desktop is off, or on which copy wins when Git and the desktop differ.
 
-- **Two writers are dangerous.** CocoIndex deletes target rows for anything a run does not declare
-  (programming guide, "When no longer declared"). The desktop updater and the server sync are two
-  writers to one app, so either can retract the other's documents.
-- **The nightly failure is a separate bug, already fixed** (`01713cbfc`, `547acc4ae`): the health
-  check's orphan query outgrew the SurrealDB SDK's 30 s reply limit. It deploys with the 08:15 UTC
-  nightly rebuild; not yet seen live.
+## 2. The problem, measured
 
-## 2. What CocoIndex offers (research 2026-11-04, cocoindex.io docs and the examples repo)
+- **New docs never reach the index.** The server worker reads a hand-staged folder on ovh-files,
+  `/data/probata/volumes/docstore-sources`, over `/app/docs` (`deploy/docstore.yaml`). On 2026-11-03, 288
+  docs on `origin/main` were missing from it and 28 were stale; 362 files exist only on the server side.
+- **The desktop live indexer is not running.** `flow_docs.py` with `DOCSTORE_LIVE=1` (`walk_dir(live=True)`,
+  `update_blocking(live=True)`) exists; no scheduled task or Vigil runner starts it.
+- **Two writers to one CocoIndex app would fight.** CocoIndex retracts target rows for anything a run does
+  not declare ("When no longer declared"). If the desktop updater and the server sync both write the same
+  app, each run retracts the other's documents.
+- **Nightly sync failure:** separate bug, fixed (`01713cbfc`, `547acc4ae`); first run with the fix is the
+  2026-11-04 08:15 UTC nightly.
 
-- Current release 1.1.0 (2026-11-01); Docstore pins 1.0.21. Upgrading is a small step and brings
-  the 1.0.24 fix for long Linux updates hanging on the LMDB lock, plus SurrealDB and localfs key fixes.
-- No Git source connector exists, and no official Git recipe. Sources: localfs (the only one with a
-  file watcher, `walk_dir(live=True)`), S3-compatible and Azure (rescan only), Google Drive, Postgres,
-  Kafka/Iggy, OCI.
-- Two run modes: one-shot `update_blocking()` and live `update_blocking(live=True)`. State lives in
-  one LMDB database per app; one process should own it.
-- The closest official shape is the code-embedding examples: `walk_dir` over a checkout.
+## 3. What CocoIndex offers (cocoindex.io docs and examples, 2026-11-04)
 
-## 3. Options
+- Release 1.1.0 (2026-11-01); Docstore pins 1.0.21.
+- Sources: localfs (the only one with a file watcher, `walk_dir(live=True)`), S3-compatible and Azure
+  (rescan), Google Drive, Postgres, Kafka, OCI (live via an event stream). No Git connector.
+- An app declares target state; targets include tables, vector stores and files (the "OCIToFiles" example
+  writes files). One LMDB state per app; one process owns it.
 
-**A. The server pulls Git (recommended default)**
-- A docs-only checkout of `Cursedpotential/propria` (the seven registry roots) lives on ovh-files and
-  is the folder the worker reads, replacing the hand-staged `docstore-sources`.
-- On each GitHub push to `main` (webhook), or a short poll of `git ls-remote`, the worker runs
-  `git fetch && git reset --hard origin/main` on that checkout, then one CocoIndex `update`.
-- Gitignored extras keep coming from `tools/push-local-docstore-sources.py` into `/extras`.
-- Retire the desktop live updater and the hand staging. The CLI stays as a manual override only.
-- For: Git is the one truth, one writer, nothing on the desktop, smallest code change.
-- Against: only committed and pushed docs are indexed, which **reverses the 2026-09-26 "no commit
-  needed" order**. Only the owner can decide that.
+## 4. Options
 
-**B. Same as A, with CocoIndex live mode**
-- The worker runs `walk_dir(live=True)` over the checkout and never exits; `git pull` alone triggers
-  indexing.
-- For: no explicit update step.
-- Against: depends on file events crossing the Docker bind mount, which is unproven here; a
-  long-running process is harder to observe than one run per push.
+All options keep embedding remote (NIM) and the index in hosted SurrealDB.
 
-**C. Desktop live updater (the 2026-09-26 order)**
-- `flow_docs.py` with `DOCSTORE_LIVE=1` runs at logon as a Windows scheduled task (an approved desktop
-  indexer). The server-side sync and staged folder are retired.
-- For: a saved file is searchable in seconds, drafts included.
-- Against: indexing stops when the desktop is off; uncommitted drafts become searchable; the desktop
-  checkout is often behind `origin/main` (about 57 commits on 2026-11-03).
+**D. Desktop pushes, server indexes Git plus the pushed overlay (recommended default)**
+- *Desktop:* a small CocoIndex app run by Vigil at logon watches the doc roots with `walk_dir(live=True)`.
+  Its target is not the index: it declares each changed file as an object under an overlay prefix on the
+  server (B2 `salem-data/docstore-overlay/<root>/<path>`, which ovh-files sees through the b2-mount app).
+  Edit a file → the object is rewritten within seconds; delete or revert it → CocoIndex retracts the object.
+  Drafts are included. Nothing is embedded on the desktop.
+- *Server:* one CocoIndex app, the only writer to the index. It reads two declared sources: a docs-only Git
+  checkout of `main` (updated by `git fetch` on each GitHub push, nightly as a fallback) and the overlay.
+  For the same path, the overlay copy wins; when the overlay object is retracted, the Git copy comes back.
+- *Desktop off:* the last pushed overlay stays indexed; Git pushes keep flowing.
+- For: matches every owner statement (local changes pushed immediately, no commit needed, Git also picked
+  up), one writer, no CocoIndex state on two machines for one app, works with the desktop off.
+- Against: the most work; a draft overrides `main` until it is committed or deleted (a stale overlay entry
+  needs an "overlay matches Git, drop it" check); b2-mount latency adds seconds.
 
-## 4. Work for the recommended option (A)
+**E. Two CocoIndex apps, two writers, kept apart by source tag**
+- Desktop app indexes local files directly into SurrealDB (today's `flow_docs.py` live mode); the server
+  app indexes the Git checkout. Each app owns only rows tagged with its own source, so neither retracts
+  the other's.
+- For: closest to the code that exists; fastest for local edits.
+- Against: the same document is indexed twice when both copies exist, so search must de-duplicate and pick
+  a winner; the CDC and attribution checks were written for one app and need reworking; the desktop holds
+  index credentials.
 
-1. Upgrade CocoIndex 1.0.21 → 1.1.0 in `deploy/docker/docstore/requirements.lock`; run one live full
-   sync and confirm the CDC attribution check passes.
-2. Replace the `docstore-sources` bind mount with a Git checkout volume and a small fetch step in the
-   worker's run (`scripts/docstore/worker_sync.py`), keeping the registry's root and exclusion rules.
-3. Add the push trigger: a GitHub webhook to the worker API (`/runs`), with the nightly run as the
-   fallback.
-4. Retire the desktop live-updater instructions in the `propria-docstore` index skill, and the
-   hand-staging notes in `deploy/docstore.yaml`.
-5. Fix the CLI for manual use: page ADR projections by ID (needs a small server action that returns
-   ADR ids, numbers and hashes only) and resolve numeric selectors for `adr:legacy_*` records.
+**A. Server pulls Git only** (the earlier recommendation)
+- Against: only committed and pushed docs are indexed, which the owner rejected on 2026-09-26.
 
-Steps 2 and 3 touch `deploy/`, which propria-5c owns on branch `claude/charming-keller-5cs88s`;
-coordinate before building.
+**C. Desktop live updater only** (the 2026-09-26 shape)
+- Against: Git changes made elsewhere (cloud sessions, Codex, the devbox) reach the index only when the
+  desktop checkout pulls them; nothing is indexed while the desktop is off.
 
-## 5. Decisions needed from the owner
+## 5. Work for the recommended option (D)
 
-1. Indexing trigger: **commit-and-push (A/B)** or **save on the desktop (C)**?
-2. If A/B: webhook on push, or a poll every few minutes?
+1. Upgrade CocoIndex 1.0.21 → 1.1.0 (`deploy/docker/docstore/requirements.lock`); one live full sync with
+   the CDC attribution check passing.
+2. Server: replace the `docstore-sources` bind with a docs-only Git checkout plus the overlay mount; declare
+   both sources in `flow_docs.py` with overlay-wins-by-path; run it live in the worker.
+3. Push trigger: a GitHub webhook to the worker API runs `git fetch` on the checkout; nightly fallback.
+4. Desktop: the overlay pusher as a Vigil index (`~/.vigil/indexes/docstore-overlay/`), started at logon;
+   the `propria-docstore` index skill and `deploy/docstore.yaml` notes updated to match.
+5. Overlay hygiene: drop an overlay entry whose content hash equals the Git copy.
+6. Retire the hand-staged folder after one verified run; it is archived to B2, not kept on the server.
+7. CLI fixes for manual use: page ADR projections by ID, resolve numeric selectors for `adr:legacy_*`.
+
+Steps 2 and 3 change `deploy/docstore.yaml`; tell propria-5c before deploying.
+
+## 6. Decisions needed from the owner
+
+1. Option **D** (desktop pushes, server is the one writer) or **E** (two writers kept apart)?
+2. When a desktop draft and `main` differ for the same file, should the draft win until it is committed?
 3. Upgrade CocoIndex to 1.1.0 as part of this: yes or no?
 
 ## What this proposal adds that the owner did not say
 
-- Treating the choice as save-versus-commit, and recommending A.
-- The webhook trigger, the nightly fallback, and keeping the CLI as a manual override.
-- The new server action for ADR ids in step 5.
+- Options D and E and their mechanics: the B2 overlay prefix, overlay-wins-by-path, the webhook, the
+  nightly fallback, the hash-equal overlay cleanup, and running the desktop side as a Vigil index.
+- Recommending D.
+- Reading "pick up from git" as the `main` branch only.
