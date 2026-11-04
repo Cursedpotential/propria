@@ -32,22 +32,56 @@ def _phone_key(path: str) -> tuple[str, str] | None:
     return None
 
 
+def _dir_prefix(path: str) -> str | None:
+    """Return the first path segment when it names a folder or a ZIP, never a loose file.
+
+    A provider root regex must not match a top-level file such as
+    ``facebook_reels_usage_information.html`` (found live in vault/v1/Facebook Data, 2026-11-04).
+    """
+    prefix = path.split('/')[0]
+    if '/' in path:
+        return prefix
+    return prefix[:-4] if prefix.lower().endswith('.zip') else None
+
+
+SNAP_MARKERS = ('json/chat_history.json', 'html/chat_history.html', 'json/memories_history.json',
+                'html/memories_history.html', 'memories/memories.html', 'json/snap_history.json')
+
+
+def provider_for_root(root_name: str) -> str | None:
+    """Name the provider implied by the scanned folder's own name, or None."""
+    name = (root_name or '').strip()
+    if not name:
+        return None
+    stem = name[:-4] if name.lower().endswith('.zip') else name
+    if FACE_ROOT.match(stem):
+        return 'facebook'
+    if SNAP_ROOT.match(stem):
+        return 'snapchat'
+    if stem.lower().startswith('takeout'):
+        return 'google_takeout'
+    return None
+
+
 def infer_provider(keys: list[str]) -> str:
+    """Infer one provider for a scan from structural signatures; 'generic' when none match."""
     paths = [x.lower() for x in keys]
     if any(_phone_key(x) for x in keys):
         return 'phone'
     if any('archive_browser.html' in x or TAKEOUT.match(PurePosixPath(x).name) for x in paths):
         return 'google_takeout'
-    if any(SNAP_ROOT.match(x.split('/')[0]) or x.startswith(('json/chat_history.json','html/chat_history.html', 'memories/')) or '/memories.html' in x for x in paths):
+    if any(((d := _dir_prefix(x)) and SNAP_ROOT.match(d)) or any(x == m or x.endswith('/' + m) for m in SNAP_MARKERS)
+           for x in paths):
         return 'snapchat'
-    if any('messages/inbox/' in x or 'archived_threads/' in x or re.search(r'message_\d+\.(json|html)$', x) for x in paths):
+    if any('messages/inbox/' in x or 'archived_threads/' in x or re.search(r'(^|/)message_\d+\.(json|html)$', x) for x in paths):
         return 'facebook'
-    if any(FACE_ROOT.match(x.split('/')[0]) for x in paths):
+    if any((d := _dir_prefix(x)) and FACE_ROOT.match(d) for x in paths):
         return 'facebook'
     return 'generic'
 
 
-def group_containers(keys: list[str], *, provider: str = 'auto', source_identity: str = '') -> GroupingResult:
+def group_containers(keys: list[str], *, provider: str = 'auto', source_identity: str = '',
+                     root_name: str = '') -> GroupingResult:
     """Group obvious sources, never pull in unrelated siblings by sharing a parent.
 
     Explicit provider assumes the supplied root is ONE source except when it has
@@ -59,6 +93,10 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
     keys = sorted({safe_key(x) for x in keys})
     if not keys:
         return GroupingResult([], [])
+    rooted = provider_for_root(root_name) if provider in ('auto', provider_for_root(root_name)) else None
+    if rooted and not (rooted == 'google_takeout' and any(TAKEOUT.match(PurePosixPath(k).name) for k in keys)):
+        return GroupingResult([_container(rooted, 'root:' + root_name.lower(), sorted(keys), 'provider_named_source_root',
+                                          root_name, source_identity)], [])
     groups: dict[tuple[str, str], list[str]] = defaultdict(list)
     reasons: dict[tuple[str,str], tuple[str,str]] = {}
     assigned: set[str] = set()
@@ -93,18 +131,17 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
     if provider in ('auto','snapchat','generic'):
         for path in keys:
             if path in assigned: continue
-            prefix=path.split('/')[0]
-            stem=prefix[:-4] if prefix.lower().endswith('.zip') else prefix
-            if SNAP_ROOT.match(stem):
+            stem=_dir_prefix(path)
+            if stem and SNAP_ROOT.match(stem):
                 # A copy-marked source remains distinct until a later comparison.
                 add('snap:'+stem.lower(), path, 'snapchat', 'snapchat_export_stem', stem)
 
     if provider in ('auto','facebook','generic'):
         for path in keys:
             if path in assigned: continue
-            prefix=path.split('/')[0]
+            prefix=_dir_prefix(path)
             low=path.lower()
-            if FACE_ROOT.match(prefix):
+            if prefix and FACE_ROOT.match(prefix):
                 add('facebook:'+prefix.lower(), path, 'facebook','facebook_export_root',prefix)
             elif '/messages/inbox/' in '/'+low or '/messages/archived_threads/' in '/'+low or '/archived_threads/' in '/'+low:
                 # When scanning a single extracted export without provider root,
@@ -125,23 +162,27 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
         elif not relevant_groups and selected in ('facebook','snapchat','google_takeout'):
             for p in loose: add(selected+':source-root',p,selected,'explicit_source_scope','source-root')
     elif provider=='generic' and not groups:
-        for p in keys: add('generic:source-root',p,'generic','explicit_source_scope','source-root')
+        for p in keys: add('generic:source-root',p,'generic','explicit_source_scope',root_name or 'source-root')
+    elif provider=='auto' and not groups:
+        for p in keys: add('generic:source-root',p,'generic','no_provider_signature',root_name or 'source-root')
 
     # If explicitly passed phone-only, every unclassified file is intentionally
     # NOT co-opted into a phone group; it stays in unassigned inventory.
-    containers=[]
-    for (prov,group),members in sorted(groups.items()):
-        why,export_key = reasons[(prov,group)]
-        members = sorted(set(members))
-        archives = [x for x in members if x.lower().endswith(ARCHIVES)]
-        confidence = 'probable' if why in ('matching_phone_stem','takeout_multipart_filename','snapchat_export_stem') else 'candidate'
-        containers.append(Container(
-            id=stable_id('ctr', source_identity,prov,group), provider=prov,
-            account_id=None, export_key=export_key, confidence=confidence,
-            archives=archives, members=members,
-            extracted_roots=sorted({x.split('/')[0] for x in members if '/' in x}),
-            identity_basis=why, classification='conversation_export' if prov=='phone' else 'export_collection',
-            evidence=[Evidence('group_by_'+why, 'inventory', group, .85 if confidence=='probable' else .5)],
-            metadata={'source_group':group,'source_identity':source_identity,'membership_count':len(members)}
-        ))
+    containers=[_container(prov, group, sorted(set(members)), reasons[(prov,group)][0], reasons[(prov,group)][1], source_identity)
+                for (prov,group),members in sorted(groups.items())]
     return GroupingResult(containers, sorted(set(keys)-assigned))
+
+
+def _container(prov: str, group: str, members: list[str], why: str, export_key: str, source_identity: str) -> Container:
+    """Build one Container record for a grouped member list, with its evidence rule and confidence."""
+    archives = [x for x in members if x.lower().endswith(ARCHIVES)]
+    confidence = 'probable' if why in ('matching_phone_stem','takeout_multipart_filename','snapchat_export_stem',
+                                       'provider_named_source_root') else 'candidate'
+    return Container(
+        id=stable_id('ctr', source_identity,prov,group), provider=prov,
+        account_id=None, export_key=export_key, confidence=confidence,
+        archives=archives, members=members,
+        extracted_roots=sorted({x.split('/')[0] for x in members if '/' in x}),
+        identity_basis=why, classification='conversation_export' if prov=='phone' else 'export_collection',
+        evidence=[Evidence('group_by_'+why, 'inventory', group, .85 if confidence=='probable' else .5)],
+        metadata={'source_group':group,'source_identity':source_identity,'membership_count':len(members)})

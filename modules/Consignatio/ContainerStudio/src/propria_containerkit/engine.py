@@ -12,10 +12,18 @@ from .catalog import CatalogIndex,CatalogQuery
 
 def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
              source_id:str|None=None,keep:list[str]|None=None,
-             reader:SourceReader|None=None)->DiscoveryReport:
+             reader:SourceReader|None=None,root_name:str|None=None)->DiscoveryReport:
+    """Scan one storage root read-only, group containers and run each provider detector.
+
+    ``root_name`` defaults to the storage root's folder name and lets a provider-named
+    folder (``Facebook Data``) anchor the container on itself.
+    """
     rows=scan_storage(store,inspect_zip=inspect_zip)
     source_id=source_id or getattr(store,'identity','storage')
-    grouping=group_containers([r.path for r in rows if r.kind=='file'], provider=provider, source_identity=source_id)
+    if root_name is None:
+        root_name=getattr(getattr(store,'root',None),'name','') or ''
+    grouping=group_containers([r.path for r in rows if r.kind=='file'], provider=provider, source_identity=source_id,
+                              root_name=root_name)
     report=DiscoveryReport(containers=grouping.containers,inventory=rows,
                            source_observations=sum(r.kind=='file' for r in rows))
     if grouping.unassigned:
