@@ -147,3 +147,19 @@ There are two ways, and both need sign-off.
 
 - Already public and token-gated.
 - Owner step: add the ContextForge token as a network secret for `mcp.mitechconsult.com` in the cloud environment.
+
+## ContextForge OAuth discovery: why automatic setup fails (probed 2026-11-04 05:45 EST)
+
+- **Works:** the per-server protected-resource document
+  (`/.well-known/oauth-protected-resource/servers/<id>/mcp`). A 401 points to it through `WWW-Authenticate`, and it names Authentik's `propria-gateway` provider as the authorization server.
+- **Breaks automatic client setup:**
+  1. **No `registration_endpoint`.** Neither Authentik provider (`propria-gateway`, `contextforge`) advertises dynamic client registration, so an MCP client such as a claude.ai custom connector cannot register itself. It only works if a client ID and secret are typed in by hand.
+  2. **The trailing-slash form is the only one that answers.**
+     - `/.well-known/oauth-authorization-server/application/o/propria-gateway/` answers 200.
+     - The same URL without the final slash answers 404.
+     - The OpenID path-insertion form `/.well-known/openid-configuration/application/o/propria-gateway` answers 404.
+     - Clients that build the discovery URL from an issuer without the slash, or that try the OpenID form first, fail before they reach the login.
+- **Short addresses:**
+  - `/atomic-tools/mcp` and `/servers/atomic-tools/mcp` answer 401, not 404, so ContextForge may accept name-based paths.
+  - Not confirmed with a token yet. The working form is `/servers/<uuid>/mcp`.
+- Not changed. Fix is pending the owner's go-ahead.
