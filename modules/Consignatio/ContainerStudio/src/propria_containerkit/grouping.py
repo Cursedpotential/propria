@@ -125,7 +125,7 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
                 date, batch, _part=match.groups()
                 add('takeout-series:'+parent+':'+date+':'+batch, path, 'google_takeout', 'takeout_multipart_filename', date+'-'+batch)
             elif basename.lower() == 'archive_browser.html' or path.split('/')[0].lower().startswith('takeout'):
-                prefix=path.split('/')[0] if '/' in path else 'source'
+                prefix=path.split('/')[0] if '/' in path else (root_name or 'source-root')
                 add('takeout-extracted:'+prefix, path, 'google_takeout', 'takeout_extracted_candidate', prefix)
 
     if provider in ('auto','snapchat','generic'):

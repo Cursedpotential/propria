@@ -51,6 +51,15 @@ def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, s
     return {str(k): str(v).rstrip("/") + "/" for k, v in obj.items() if str(v).strip("/")}
 
 
+def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
+    """Name a scanned folder by its place in the vault, the same whether it is read from the mount or the Superindex.
+
+    Container and package IDs derive from this, so a catalog scan and a byte scan of one export
+    land on one container instead of two (propria-5c, 2026-11-04).
+    """
+    return f"vault:{root_id}/{sub}".rstrip("/") + ("" if recursive else "#top-level-files")
+
+
 def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
     """Return the read-only Superindex DSN from CS_SUPERINDEX_DSN, or from the file CS_SUPERINDEX_DSN_FILE names."""
     env = environ if environ is not None else os.environ
@@ -277,7 +286,8 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(404, detail="Source folder is unavailable: " + (sub or root_id))
         label = (f"{root_id}/{sub}" if sub else root_id) + ("" if request.recursive else " (files directly here)")
         report = discover(LocalStorage(target, recursive=request.recursive), provider=request.provider,
-                          inspect_zip=request.inspect_zip)
+                          inspect_zip=request.inspect_zip,
+                          source_id=location_identity(root_id, sub, recursive=request.recursive))
         outcome = available().save_report(report, source_label=label)
         return {"containers": len(report.containers), "packages": len(report.packages),
             "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
@@ -330,7 +340,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
         label = f"{root_id}/{sub}" if sub else root_id
         report, stats = reassemble(rows, opener=opener, lookup=catalog.find_name, scope=prefix,
-                                   provider=request.provider, identity="superindex:" + prefix,
+                                   provider=request.provider, identity=location_identity(root_id, sub),
                                    root_name=(sub or str(folder)).rstrip("/").rpartition("/")[2])
         for rel in report.relationships:
             if rel.get("type") == "FOUND_ELSEWHERE_CANDIDATE":

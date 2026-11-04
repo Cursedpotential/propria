@@ -275,3 +275,20 @@ def test_unreachable_hosted_database_names_the_endpoint():
         assert '127.0.0.1:9' in str(exc), str(exc)
     else:
         raise AssertionError('connected to a closed port')
+
+
+def test_catalog_scan_and_folder_scan_share_container_ids(phone_files):
+    """A Superindex (catalog) scan and a mount scan of one folder give the same container and package IDs."""
+    from propria_containerkit.api import location_identity
+    from propria_containerkit.inventory import scan_storage
+    from propria_containerkit.reassembly import reassemble
+    store_ = LocalStorage(phone_files)
+    ident = location_identity('vault-v1', 'Evidence/Phone Records')
+    folder = discover(store_, source_id=ident, root_name='Phone Records')
+    rows = [r for r in scan_storage(store_) if r.kind == 'file']
+    catalog, _ = reassemble(rows, opener=lambda rel: open(phone_files / rel, 'rb'), lookup=lambda name: [],
+                            scope='consignatio/vault/v1/Evidence/Phone Records/', identity=ident)
+    assert {c.id for c in folder.containers} == {c.id for c in catalog.containers} and folder.containers
+    assert {p.id for p in folder.packages} == {p.id for p in catalog.packages}
+    assert location_identity('vault-v1', '') == 'vault:vault-v1'
+    assert location_identity('vault-v1', 'a', recursive=False).endswith('#top-level-files')
