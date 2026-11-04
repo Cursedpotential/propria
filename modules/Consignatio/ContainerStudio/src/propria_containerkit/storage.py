@@ -51,16 +51,34 @@ class LocalStorage:
         """Yield source occurrences; skip symlinks entirely rather than following them."""
         if prefix:
             safe_key(prefix)
-        for directory, folders, files in os.walk(self.root, followlinks=False):
-            folders[:] = sorted(f for f in folders if not (Path(directory) / f).is_symlink()) if self.recursive else []
-            for name in sorted(files):
-                src = Path(directory) / name
-                if src.is_symlink():
-                    continue
-                rel = src.relative_to(self.root).as_posix()
-                if not prefix or rel == prefix or rel.startswith(prefix.rstrip("/") + "/"):
-                    info = src.stat()
-                    yield ObjectInfo(uri=src.as_uri(), key=rel, size=info.st_size,
+        from concurrent.futures import ThreadPoolExecutor
+        import stat as statmod
+
+        def lstat(path: Path):
+            try:
+                return path, path.lstat()
+            except OSError:
+                return path, None
+
+        # Each stat on the B2 FUSE mount is a round trip, so a folder's entries are statted in parallel.
+        with ThreadPoolExecutor(max_workers=32) as pool:
+            for directory, folders, files in os.walk(self.root, followlinks=False):
+                base = Path(directory)
+                if self.recursive:
+                    kept = [p for p, st in pool.map(lstat, [base / f for f in folders])
+                            if st is not None and not statmod.S_ISLNK(st.st_mode)]
+                    folders[:] = sorted(p.name for p in kept)
+                else:
+                    folders[:] = []
+                wanted = []
+                for name in sorted(files):
+                    rel = (base / name).relative_to(self.root).as_posix()
+                    if not prefix or rel == prefix or rel.startswith(prefix.rstrip("/") + "/"):
+                        wanted.append(base / name)
+                for src, info in pool.map(lstat, wanted):
+                    if info is None or statmod.S_ISLNK(info.st_mode):
+                        continue
+                    yield ObjectInfo(uri=src.as_uri(), key=src.relative_to(self.root).as_posix(), size=info.st_size,
                                      modified_at=str(info.st_mtime_ns))
 
     def stat(self, key: str) -> ObjectInfo | None:
