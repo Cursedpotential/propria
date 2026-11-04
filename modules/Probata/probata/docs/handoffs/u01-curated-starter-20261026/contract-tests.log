@@ -1,0 +1,8 @@
+=== RUN   TestCollectionLegacyMemberJSON
+--- PASS: TestCollectionLegacyMemberJSON (0.00s)
+=== RUN   TestCollectionTypedNativeMembers
+--- PASS: TestCollectionTypedNativeMembers (0.00s)
+=== RUN   TestCollectionNativeResultContracts
+--- PASS: TestCollectionNativeResultContracts (0.00s)
+PASS
+ok  	github.com/Cursedpotential/probata/engine/collectionreview	0.008s
