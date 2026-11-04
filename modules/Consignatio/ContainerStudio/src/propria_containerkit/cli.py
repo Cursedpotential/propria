@@ -89,6 +89,9 @@ def parser():
     d.add_argument('--parquet',help='Read existing Parquet inventory')
     d.add_argument('--jsonl',help='Read existing JSONL inventory')
     d.add_argument('--use-duckdb',action='store_true')
+    d.add_argument('--superindex',action='store_true',help='Read the live Superindex (si.si_catalog_current); DSN from CS_SUPERINDEX_DSN')
+    d.add_argument('--prefix',default='consignatio/vault/v1/',help='Superindex key prefix to scan (default: the vault/v1 origin)')
+    d.add_argument('--save',action='store_true',help='Save the proposals to the configured workspace database')
     d.add_argument('--provider',default='auto');d.add_argument('--limit',type=int,default=100000)
     p=sub.add_parser('promote-local',help='Explicit COPY-only verified promotion into a new Vault')
     _add_source(p);p.add_argument('--destination',required=True)
@@ -199,13 +202,25 @@ def main(argv=None):
         elif args.cmd=='compare-json':
             _dump(compare_json_files(args.left,args.right,provider=args.provider))
         elif args.cmd=='catalog-scan':
-            if bool(args.parquet)==bool(args.jsonl):raise ValueError('Choose exactly --parquet or --jsonl')
-            if args.parquet:store=DuckDBIndex(args.parquet) if args.use_duckdb else ParquetIndex(args.parquet)
+            if sum(map(bool,(args.parquet,args.jsonl,args.superindex)))!=1:raise ValueError('Choose exactly one of --parquet, --jsonl or --superindex')
+            if args.superindex:
+                import os
+                from .catalog import SuperindexCatalog
+                dsn=os.environ.get('CS_SUPERINDEX_DSN','')
+                if not dsn:raise ValueError('Set CS_SUPERINDEX_DSN (read-only catalog login); it is never taken from the command line')
+                store=SuperindexCatalog(dsn=dsn,key_prefix=args.prefix)
+            elif args.parquet:store=DuckDBIndex(args.parquet) if args.use_duckdb else ParquetIndex(args.parquet)
             else:
                 records=[json.loads(line) for line in Path(args.jsonl).read_text(encoding='utf-8').splitlines() if line.strip()]
                 store=MemoryIndex(inventory_from_records(records))
-            report=discover_from_catalog(store,CatalogQuery(limit=args.limit),provider=args.provider)
-            _dump({'summary':_summary(report),'note':'Content and package bytes were not inspected'})
+            report=discover_from_catalog(store,CatalogQuery(limit=args.limit),provider=args.provider,
+                                         source_id='superindex:'+args.prefix if args.superindex else 'catalog')
+            saved=None
+            if args.save:
+                from .workspace import SurrealWorkspace,WorkspaceConfig
+                with SurrealWorkspace(WorkspaceConfig.load()) as ws:
+                    saved=ws.save_report(report,source_label='superindex-catalog-scan')['saved']
+            _dump({'summary':_summary(report),'saved':saved,'note':'Content and package bytes were not inspected'})
         elif args.cmd=='plugins':
             _dump({'implemented':[{'name':p.name,'version':p.version,'capabilities':getattr(p,'capabilities',{})} for p in DETECTORS.values()],
                    'planned_only':['instagram','whatsapp','sms_mms','chatgpt','claude','perplexity']})

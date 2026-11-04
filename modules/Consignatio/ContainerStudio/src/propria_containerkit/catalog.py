@@ -181,6 +181,87 @@ class SuperIndexAdapter:
                         return
 
 
+class SuperindexCatalog:
+    """Read one prefix of the live Superindex (``si.si_catalog_current`` on casebible-pg), read only.
+
+    Inputs: a read-only DSN, the bucket and the key prefix to scan (default: the ``vault/v1``
+    origin, plan D3), and a page size. Output: one InventoryRow per current object, with its
+    path relative to the prefix, ``b2://bucket/key`` URI, pinned B2 version ID, and the catalog's
+    own SHA-1/MD5, size and modtime in metadata. Effects: keyset-paged SELECTs in a read-only
+    transaction; no object bytes are read. Choose it for catalog-first discovery (plan C2): it
+    proposes containers from what the Superindex already knows before any B2 read.
+    The table keeps keys in byte order, so the prefix range and paging are exact.
+    """
+
+    SQL = (
+        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id"
+        " FROM si.si_catalog_current"
+        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s AND key > %(after)s"
+        " ORDER BY key LIMIT %(page)s"
+    )
+
+    def __init__(self, *, dsn: str, bucket: str = "salem-data",
+                 key_prefix: str = "consignatio/vault/v1/", page: int = 5000):
+        if not key_prefix.endswith("/"):
+            raise ValueError("key_prefix must end with /")
+        if not 1 <= page <= 50_000:
+            raise ValueError("page out of bounds")
+        self.dsn, self.bucket, self.key_prefix, self.page = dsn, bucket, key_prefix, page
+
+    @staticmethod
+    def upper_bound(prefix: str) -> str:
+        """The first byte-order string past every key starting with ``prefix``."""
+        return prefix[:-1] + chr(ord(prefix[-1]) + 1)
+
+    def records(self, rows: Iterable[Mapping[str, Any]]) -> list[dict]:
+        """Map Superindex rows to inventory records (relative path, b2 URI, pinned version)."""
+        out = []
+        for r in rows:
+            key = r["key"]
+            out.append({
+                "uri": f"b2://{self.bucket}/{key}",
+                "path": key[len(self.key_prefix):],
+                "size": r.get("size"),
+                "sha256": None,
+                "version_id": r.get("object_version_id"),
+                "kind": "file",
+                "metadata": {
+                    "source": "superindex", "provider": "b2", "bucket": self.bucket, "key": key,
+                    "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime"),
+                },
+            })
+        return out
+
+    def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
+        """Page through the prefix by key; never claims the listing is newer than its inventory."""
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError("Install container-studio-buildkit[pg]") from exc
+        params = {"bucket": self.bucket, "lo": self.key_prefix,
+                  "hi": self.upper_bound(self.key_prefix), "after": "", "page": self.page}
+        emitted = 0
+        with psycopg.connect(self.dsn, autocommit=False, row_factory=dict_row) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+                cur.execute("SET LOCAL statement_timeout = '60s'")
+                while True:
+                    cur.execute(self.SQL, params)
+                    chunk = cur.fetchall()
+                    if not chunk:
+                        break
+                    for row in inventory_from_records(self.records(chunk)):
+                        if row.path and filter_row(row, query):
+                            yield row
+                            emitted += 1
+                            if emitted >= query.limit:
+                                conn.rollback()
+                                return
+                    params["after"] = chunk[-1]["key"]
+            conn.rollback()
+
+
 class CombinedIndex:
     """Union read-only connectors while retaining every distinct occurrence."""
 
