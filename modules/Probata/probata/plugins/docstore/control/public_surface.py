@@ -21,7 +21,7 @@ def group_for(name):
 def is_read(tool, arguments):
     if tool.name == 'docstore_adr':
         return arguments.get('action') in {'list', 'migration-plan', 'projections', 'verify'}
-    return bool(tool.annotations and tool.annotations.readOnlyHint)
+    return bool(tool.annotations and tool.annotations.read_only_hint)
 
 
 async def build_public_server(backend):
@@ -44,7 +44,7 @@ async def build_public_server(backend):
             tool = tools[operation]
             return {'operation': operation, 'group': group_for(operation),
                     'description': tool.description, 'input_schema': tool.parameters,
-                    'read_only': bool(tool.annotations and tool.annotations.readOnlyHint),
+                    'read_only': bool(tool.annotations and tool.annotations.read_only_hint),
                     'read_actions': ['list', 'migration-plan', 'projections', 'verify'] if operation == 'docstore_adr' else [],
                     'invoke': 'docstore_query', 'default_mode': 'read'}
         groups = sorted({group_for(name) for name in tools})
@@ -52,7 +52,7 @@ async def build_public_server(backend):
             if group not in groups: raise ToolError('Unknown capability group')
             return {'group': group, 'operations': [
                 {'operation': name, 'description': tool.description,
-                 'read_only': bool(tool.annotations and tool.annotations.readOnlyHint)}
+                 'read_only': bool(tool.annotations and tool.annotations.read_only_hint)}
                 for name, tool in sorted(tools.items()) if group_for(name) == group]}
         return {'version': '0.8.1', 'initial_tool_count': 5, 'operation_count': len(tools),
                 'groups': groups, 'discovery': 'Request group for operation summaries, then operation for its schema.',

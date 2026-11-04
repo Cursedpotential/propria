@@ -213,7 +213,7 @@ def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:
                     continue
                 out.setdefault(category, {})[name] = [
                     {"tool": t, "description": (schemas[t].description or "").split("\n")[0],
-                     "inputs": schemas[t].inputSchema.get("properties", {})}
+                     "inputs": schemas[t].input_schema.get("properties", {})}
                     for t in tools if t in schemas]
         if not area or area == "functions":
             for category, dbs in FUNCTIONS.items():

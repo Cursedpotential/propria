@@ -28,7 +28,7 @@ async def test_explicit_roots_reach_worker_unchanged(config,operation,extra,endp
     server,requests=harness(config)
     async with Client(server) as client:
         tools={tool.name:tool for tool in await client.list_tools()}
-        assert 'roots' in tools[operation].inputSchema['properties']
+        assert 'roots' in tools[operation].input_schema['properties']
         await client.call_tool(operation,{'files':[],'roots':ROOTS,**extra})
     assert len(requests)==1
     assert requests[0].url.path==endpoint

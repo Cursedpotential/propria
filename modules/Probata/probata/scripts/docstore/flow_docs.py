@@ -191,15 +191,25 @@ import ftfy
 import psutil
 from cocoindex.connectors import localfs, surrealdb
 
-# The SurrealDB Python SDK bounds every RPC reply at 30 s (`_RPC_RECV_TIMEOUT`, module
-# constant read at call time). The connector writes ONE file's chunk rows (2048-dim vectors)
-# in ONE transaction, so a 2-3 MB document exceeds 30 s on RocksDB; the SDK then drops the
-# socket, reconnects unauthenticated, and every later statement fails with "Anonymous
-# access not allowed" (run ad5a5ced, 2026-09-14: 3 closes, 296 anonymous failures).
-# Byline: Claude Code · Fable 5.1 · 2026-09-14.
+# Reply timeout and websocket keepalive for every SurrealDB connection this app opens.
+# The connector writes ONE file's chunk rows (2048-dim vectors) in ONE transaction, so a
+# 2-3 MB document takes longer than the SDK's 30 s default reply wait on RocksDB (run
+# ad5a5ced, 2026-09-14). A late pong while the server commits a large transaction used to
+# make the client close a healthy socket (2026-09-16), so the pong wait defaults to none.
+# SDK 3.0.0b11 takes these as AsyncSurreal(timeout=, ping_interval=, ping_timeout=); the
+# module constant and websockets.connect patches used up to 3.0.0b8 do nothing there.
+# Byline: Claude Code · Opus 5.5 · 2026-11-04 (originals: Fable 5.1 2026-09-14, Opus 5 2026-09-16).
 import surrealdb.connections.async_ws as _surreal_async_ws
 
-_surreal_async_ws._RPC_RECV_TIMEOUT = float(os.environ.get("DOCSTORE_SURREAL_RPC_TIMEOUT_S", "600"))
+
+def _seconds_or_none(name: str, default: str) -> float | None:
+    raw = os.environ.get(name, default).strip().lower()
+    return None if raw in ("", "none", "0") else float(raw)
+
+
+SURREAL_RPC_TIMEOUT_S = _seconds_or_none("DOCSTORE_SURREAL_RPC_TIMEOUT_S", "600")
+SURREAL_PING_INTERVAL_S = _seconds_or_none("DOCSTORE_WS_PING_INTERVAL_S", "20")
+SURREAL_PING_TIMEOUT_S = _seconds_or_none("DOCSTORE_WS_PING_TIMEOUT_S", "")
 
 
 # Raising the timeout above made the socket drop RARER; it did not make the
@@ -287,51 +297,8 @@ def _install_reauth_on_reconnect() -> str:
 _REAUTH_PATCH = _install_reauth_on_reconnect()
 
 
-# WEBSOCKET KEEPALIVE (fixed 2026-09-16, Claude Code - Opus 5).
-#
-# THE ACTUAL CAUSE of the "WebSocket connection closed" that killed every full
-# run on one file. The SDK opens its socket with
-#     websockets.connect(url, max_size=None, subprotocols=["cbor"])
-# and passes NO ping settings, so the `websockets` library defaults apply:
-# ping_interval=20, ping_timeout=20 (verified on websockets 17.0.1). The
-# library sends a ping every 20 s and, if the pong does not come back within
-# 20 s, CLOSES THE CONNECTION ITSELF. While a document's chunks are being
-# embedded (NIM is ~10 s per request) the server is committing a large
-# transaction and this process's event loop is saturated, so a pong is late
-# and the client hangs up on itself mid-transaction.
-#
-# That is why the failure was immovable: it is client-side, so it survived
-# pointing the worker straight at SurrealDB instead of the ts.net proxy
-# (67 s), restarting surreal-docs to free 10.8 GiB with swap 100% full (66 s),
-# and dropping DOCSTORE_CHUNK_BATCH_ROWS from 64 to 12 (68 s) - all measured.
-#
-# FIX: keep sending pings (they keep NAT/proxies from reaping an idle socket)
-# but stop treating a slow pong as a dead connection - ping_timeout=None. This
-# adds no retry and changes no write semantics; it only stops the client from
-# severing a healthy, busy connection. Both knobs are env-overridable.
-def _install_ws_keepalive() -> str:
-    ws_mod = getattr(_surreal_async_ws, "websockets", None)
-    if ws_mod is None or not hasattr(ws_mod, "connect"):
-        return "skipped: SDK does not expose websockets.connect"
-    orig_connect = ws_mod.connect
-
-    interval_raw = os.environ.get("DOCSTORE_WS_PING_INTERVAL_S", "20").strip()
-    timeout_raw = os.environ.get("DOCSTORE_WS_PING_TIMEOUT_S", "").strip()
-    interval = None if interval_raw.lower() in ("", "none", "0") else float(interval_raw)
-    # Default deliberately None: never kill a busy connection over a late pong.
-    timeout = None if timeout_raw.lower() in ("", "none", "0") else float(timeout_raw)
-
-    def connect(*args, **kwargs):
-        kwargs.setdefault("ping_interval", interval)
-        kwargs.setdefault("ping_timeout", timeout)
-        return orig_connect(*args, **kwargs)
-
-    ws_mod.connect = connect
-    return f"installed (ping_interval={interval}, ping_timeout={timeout})"
-
-
-_WS_KEEPALIVE_PATCH = _install_ws_keepalive()
-print(f"docstore: surreal reauth patch {_REAUTH_PATCH}; ws keepalive {_WS_KEEPALIVE_PATCH}",
+print(f"docstore: surreal reauth patch {_REAUTH_PATCH}; reply timeout {SURREAL_RPC_TIMEOUT_S}; "
+      f"ws keepalive ping_interval={SURREAL_PING_INTERVAL_S}, ping_timeout={SURREAL_PING_TIMEOUT_S}",
       flush=True)
 from cocoindex.connectors.surrealdb import SurrealType
 from cocoindex.ops.litellm import LiteLLMEmbedder
@@ -905,6 +872,32 @@ class SharedEmbeddedConnectionFactory:
             return self._conn
 
 
+class DocstoreConnectionFactory(surrealdb.ConnectionFactory):
+    """CocoIndex's SurrealDB ConnectionFactory, opening each connection with Docstore's
+    reply timeout and keepalive (SURREAL_RPC_TIMEOUT_S, SURREAL_PING_*).
+
+    The connector opens connections with `AsyncSurreal(url)` and the SDK defaults
+    (30 s reply wait, 10 s pong wait), both too short for this app's large transactions.
+    `_connect` mirrors cocoindex 1.1.0's own body with only the constructor arguments added;
+    re-check it when cocoindex is upgraded. Byline: Claude Code · Opus 5.5 · 2026-11-04.
+    """
+
+    async def _connect(self):
+        from surrealdb import AsyncSurreal
+
+        conn = AsyncSurreal(self._url, timeout=SURREAL_RPC_TIMEOUT_S,
+                            ping_interval=SURREAL_PING_INTERVAL_S, ping_timeout=SURREAL_PING_TIMEOUT_S)
+        await conn.connect()
+        try:
+            if self._credentials:
+                await conn.signin(self._credentials)
+            await conn.use(self._namespace, self._database)
+        except BaseException:
+            await conn.close()
+            raise
+        return conn
+
+
 DOCSTORE_ENV = coco.Environment(
     coco.Settings.from_env(db_path=STATE_DB_PATH),
     name="probata-docstore",
@@ -971,7 +964,7 @@ def configure_environment() -> coco.Environment:
             provider.provide(PROJECT_BASES[source.project_id], source.root)
     provider.provide(
         SURREAL_DB,
-        RetainingFactory(surrealdb.ConnectionFactory(
+        RetainingFactory(DocstoreConnectionFactory(
             url=url,
             namespace=ns,
             database=db,

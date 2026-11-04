@@ -92,7 +92,7 @@ async def test_registry_tools_and_resources_are_discoverable(tmp_path):
     async with Client(mcp) as client:
         tools = {tool.name: tool for tool in await client.list_tools()}
         assert {"docstore_project_sources", "docstore_project_source"} <= tools.keys()
-        assert all(tool.annotations.readOnlyHint for tool in tools.values())
+        assert all(tool.annotations.read_only_hint for tool in tools.values())
         result = (await client.call_tool("docstore_project_sources", {})).data
         assert result["project_count"] == 2
         detail = (await client.call_tool(
@@ -103,7 +103,7 @@ async def test_registry_tools_and_resources_are_discoverable(tmp_path):
         assert "docstore://projects" in resources
         payload = json.loads((await client.read_resource("docstore://projects"))[0].text)
         assert payload["project_count"] == 2
-        templates = {template.uriTemplate for template in await client.list_resource_templates()}
+        templates = {template.uri_template for template in await client.list_resource_templates()}
         assert "docstore://project/{project_id}" in templates
 
 

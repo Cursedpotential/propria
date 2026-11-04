@@ -140,7 +140,12 @@ async def connect(target: str, ns: str, db_name: str):
         env = _env(pathlib.Path.home() / ".secrets" / "probata-docstore.env")
         # Inside the server worker there is no ~/.secrets: the same keys come from the container env.
         env.update({k: os.environ[k] for k in ("SURREAL_DOCS_URL", "SURREAL_DOCS_USER", "SURREAL_DOCS_PASS") if os.environ.get(k)})
-        db = AsyncSurreal(env["SURREAL_DOCS_URL"])
+        # Reply wait: the SDK default is 30 s, too short for the health and CDC queries on the full
+        # store (every nightly 2026-10-31..11-03 failed with TransportTimeoutError). SDK 3.0.0b11 takes it as
+        # a constructor argument. Byline: Claude Code · Opus 5.5 · 2026-11-04.
+        timeout = os.environ.get("DOCSTORE_SURREAL_RPC_TIMEOUT_S", "600").strip().lower()
+        db = AsyncSurreal(env["SURREAL_DOCS_URL"],
+                          timeout=None if timeout in ("", "none", "0") else float(timeout))
         await db.connect()
         await db.signin({"username": env["SURREAL_DOCS_USER"], "password": env["SURREAL_DOCS_PASS"]})
     await db.use(ns, db_name)

@@ -26,15 +26,9 @@ sys.path.insert(0, str(HERE))
 from run_support import WorkerBusy, worker_lock, write_current_status, write_receipt, run_child
 from cdc_verify import retire_unexpected_projection, snapshot_sources, verify_projection
 
-# The SurrealDB SDK gives up on a reply after 30 s (async_ws._RPC_RECV_TIMEOUT) and raises
-# TransportTimeoutError. flow_docs.py already raises that limit for the ingest child; this process
-# (health and CDC verification after the graph stage) still had the 30 s default. Every nightly run
-# from 2026-10-31 to 2026-11-03 failed here with TransportTimeoutError once the orphan-chunk health
-# query outgrew it. Same env var as flow_docs.py; _bounded_health() still caps the health check at 60 s.
-# Byline: Claude Code · Opus 5.5 · 2026-11-03.
-import surrealdb.connections.async_ws as _surreal_async_ws  # noqa: E402
-
-_surreal_async_ws._RPC_RECV_TIMEOUT = float(os.environ.get("DOCSTORE_SURREAL_RPC_TIMEOUT_S", "600"))
+# The SurrealDB reply timeout for this process's health and CDC checks is set where the connection is
+# opened, in sq.connect (DOCSTORE_SURREAL_RPC_TIMEOUT_S, default 600 s); _bounded_health() still caps
+# the health check at 60 s. Byline: Claude Code · Opus 5.5 · 2026-11-04.
 
 
 class WorkerCancelled(RuntimeError):

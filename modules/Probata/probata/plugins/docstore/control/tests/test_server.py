@@ -61,13 +61,13 @@ async def test_discovery_and_capabilities_have_no_network_or_state_writes(config
         writes.add("docstore_handoff_write")
         writes.update({"docstore_upgrade_apply", "docstore_adr", "docstore_graph_entity_upsert", "docstore_graph_relate", "docstore_source_apply", "docstore_memory_remember"})
         assert writes <= tools.keys()
-        assert all(not tools[name].annotations.readOnlyHint for name in writes)
-        assert all(tool.annotations.readOnlyHint for name, tool in tools.items() if name not in writes)
-        assert all(not tool.annotations.destructiveHint for tool in tools.values())
+        assert all(not tools[name].annotations.read_only_hint for name in writes)
+        assert all(tool.annotations.read_only_hint for name, tool in tools.items() if name not in writes)
+        assert all(not tool.annotations.destructive_hint for tool in tools.values())
         resources = await client.list_resources()
         assert {"docstore://capabilities", "docstore://health"} <= {str(r.uri) for r in resources}
         templates = await client.list_resource_templates()
-        assert "docstore://document/{record_id}" in {r.uriTemplate for r in templates}
+        assert "docstore://document/{record_id}" in {r.uri_template for r in templates}
         prompts = await client.list_prompts()
         assert "reconcile_documentation" in {p.name for p in prompts}
         assert "plan_docstore_graph_query" in {p.name for p in prompts}

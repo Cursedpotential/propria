@@ -1,4 +1,7 @@
-# Docstore service image — the runtime dependency set, pinned by requirements.lock beside it.
+# Docstore service image — the runtime dependency set. Floors are the newest releases as of 2026-11-04 (owner:
+# newest versions, >= not exact pins); requirements.lock beside it is generated from this with
+# `uv pip compile pyproject.toml --python-version 3.13 --python-platform x86_64-manylinux_2_28 --generate-hashes
+# --upgrade --prerelease=if-necessary-or-explicit -o requirements.lock`.
 # Byline: Claude Code · Opus 5 · 2026-09-28.
 #
 # ONE version line for the whole Docstore product (owner, 2026-09-28): this image, the
@@ -10,23 +13,24 @@ name = "propria-docstore"
 version = "0.9.0"
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "cocoindex==1.0.21",
-    "surrealdb==3.0.0b8",
-    "fastmcp==3.2.4",
-    "duckdb==1.5.5",
-    "httpx==0.28.1",
-    "fastapi==0.141.1",
-    "uvicorn==0.53.0",
-    "python-dotenv==1.2.3",
-    "ftfy==6.3.1",
-    "psutil==7.2.2",
-    "litellm==1.102.0",
+    "cocoindex>=1.1.0",
+    "surrealdb>=3.0.0b11",
+    "fastmcp>=4.1.6",
+    "duckdb>=2.0.0",
+    "httpx>=0.28.1",
+    "fastapi>=0.162.0",
+    "uvicorn>=0.54.0",
+    "python-dotenv>=1.2.4",
+    "ftfy>=6.3.1",
+    "psutil>=7.2.2",
+    "litellm>=1.108.0",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "surrealdb-embedded==3.0.0b8"]
+dev = ["pytest>=9.2", "pytest-asyncio>=1.4", "surrealdb-embedded>=3.0.0b11"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "plugins/docstore/control/tests"]
 addopts = "-p no:cacheprovider"
