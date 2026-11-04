@@ -18,7 +18,7 @@
 # BUILD CONTEXT = repository root (Coolify runs compose with --project-directory <root>).
 # =============================================================================
 # Base switched 2026-09-08 11:04 (owner: "kasmweb/claude-code, then add opencode on top"): Kasm's own Claude Code
-# workspace image (Ubuntu desktop + Claude Code preinstalled). We layer OpenCode, the toolchain, xrdp, Syncthing, memsearch.
+# workspace image (Ubuntu desktop + Claude Code preinstalled). We layer OpenCode, the toolchain, xrdp, Syncthing.
 # Base switched AGAIN 2026-09-08 11:46 (owner: lean base — claude-code/ubuntu-desktop images ship LibreOffice,
 # Chrome, Signal, Sublime, etc. we don't want). kasmweb/core-ubuntu-noble:1.17.0 = Kasm's core desktop
 # image (XFCE + KasmVNC only, tag verified present on Docker Hub 2026-09-08). Claude Code no longer ships
@@ -81,11 +81,8 @@ RUN curl -fsSL https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-
 # /home/kasm-user is not writable at build time and is overlaid at runtime anyway
 RUN curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=/usr/local/bin sh
 
-# memsearch (owner 2026-09-08 08:55 "both systems"): same version as the desktop, system-wide, so the devbox
-# digests + indexes into the SAME Zilliz collection (config mirrored into ~/.memsearch by the mirror script —
-# corrected 2026-09-08: whole-home design, no more ~/persist indirection)
-RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python 3.12 memsearch==0.4.19 \
-    && chmod -R a+rX /opt/uv-tools
+# memsearch and cocoindex-code (ccc) are NOT installed here (owner, 2026-11-04: "remove PyPI"). The PyPI builds
+# drop the private forks' fixes; agents reach memsearch through ContextForge, and ccc's home is being planned there.
 
 # Same tool set as sprisa/opencode-server (owner 17:24 "add the same programs as described"):
 # apt for ruby/wget/vim/nano, mise (system config) for the lazy github/core-backed tools.
@@ -139,9 +136,6 @@ RUN install -m 0755 -d /etc/apt/keyrings \
 RUN curl -sSf https://install.surrealdb.com | sh \
     && chmod +x /usr/local/bin/surreal && surreal version
 
-# CocoIndex Code (ccc) — same version as the desktop (private discovery tool; see AGENTS.md)
-RUN UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python 3.12 cocoindex-code==0.2.41 \
-    && chmod -R a+rX /opt/uv-tools
 
 # Network / TCP diagnostic tools (owner 11:52)
 RUN apt-get update && apt-get install -y --no-install-recommends \
