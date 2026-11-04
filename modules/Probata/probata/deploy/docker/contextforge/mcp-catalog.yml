@@ -1,0 +1,206 @@
+# Propria MCP server catalog: the declared list of upstream MCP servers ContextForge federates.
+# Byline: Claude Code · Fable 5.1 · 2026-11-04 (owner-approved plan "Serve ContextForge MCP servers directly", step 10).
+#
+# Served by MCPGATEWAY_CATALOG_FILE (deploy/contextforge.yaml); baked into the image by deploy/docker/contextforge/Dockerfile.
+# Registering an entry (POST /v1/catalog/{id}/register, or the admin UI catalog page) creates the federated gateway; the
+# custom name chosen at registration becomes the tool-name prefix. Never put a token, password or client secret here:
+# auth values are supplied at registration time from Coolify env or the admin UI. Entries mirror the gateways registered
+# on 2026-11-04 (docs/receipts/contextforge/2026-11-04-gateways-before.json). REST APIs are not catalog entries: import
+# their OpenAPI with POST /v1/tools/generate-schemas-from-openapi, which turns each endpoint into a REST tool
+# (how superindex-* and llm-probes-* are served).
+
+catalog_servers:
+  # Propria services (tailnet / docker-network addresses; auth values held in Coolify env)
+  - id: docstore
+    name: "docstore"
+    category: "Propria"
+    url: "http://100.91.190.107:8175/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "Propria"
+    description: "Propria Docstore ctl: documentation search, governed decisions, handoffs, indexing, memory (bearer token)."
+    requires_api_key: true
+    tags: ["propria", "docstore", "documentation"]
+  - id: family-court
+    name: "family-court"
+    category: "Propria"
+    url: "http://100.91.190.107:9077/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "Propria"
+    description: "Family Court Console: case store, chronology, references, library publication (bearer token)."
+    requires_api_key: true
+    tags: ["propria", "court", "case"]
+  - id: memsearch
+    name: "memsearch"
+    category: "Propria"
+    url: "http://100.91.190.107:8476/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Propria"
+    description: "memsearch shared agent memory: search, expand, recall, status (Milvus-backed, tailnet only)."
+    requires_api_key: false
+    tags: ["propria", "memory", "search"]
+  - id: n8n
+    name: "n8n"
+    category: "Propria"
+    url: "http://100.91.190.107:5678/mcp-server/http"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "n8n"
+    description: "n8n workflows, agents, data tables and executions on the Propria n8n instance (bearer token)."
+    requires_api_key: true
+    tags: ["propria", "automation", "n8n"]
+  - id: coolify-write
+    name: "coolify-write"
+    category: "Propria"
+    url: "http://100.72.169.40:8765/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Propria"
+    description: "Coolify operations: read, create, envs, deploy and lifecycle for applications, databases and services (coolify-mcp on ovh-app)."
+    requires_api_key: false
+    tags: ["propria", "coolify", "infrastructure"]
+  - id: tool-gateway
+    name: "atomic-tools"
+    category: "Propria"
+    url: "https://tool-gateway.tilapia-skilift.ts.net/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Propria"
+    description: "Probata atomic tools through the tool gateway: 58 parsers, extractors, repair and engine probes behind one browse-then-run tool."
+    requires_api_key: false
+    tags: ["propria", "tools", "processing"]
+  - id: advocatio
+    name: "advocatio"
+    category: "Propria"
+    url: "http://legal-api:8010/mcp/"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "Propria"
+    description: "Advocatio legal workdesk: case claims, legal responses, follow-up plans and file tools (metadata, OCR, Office to PDF). Docker-network address on ovh-app (bearer token)."
+    requires_api_key: true
+    tags: ["propria", "advocatio", "legal"]
+  - id: remote-codex
+    name: "propria-remote-codex"
+    category: "Propria"
+    url: "http://100.91.190.107:8787/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Propria"
+    description: "Remote NVIDIA open-weight Codex in the Kasm devbox: task submission, status, resume, results."
+    requires_api_key: false
+    tags: ["propria", "codex", "devbox"]
+  - id: surreal-docs
+    name: "docs"
+    category: "Propria"
+    url: "https://surreal-docs.tilapia-skilift.ts.net/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "SurrealDB"
+    description: "SurrealDB's own MCP tools for the surreal-docs instance (ns probata, db docs); custom auth headers at registration."
+    requires_api_key: true
+    tags: ["propria", "surrealdb", "docstore"]
+  - id: surreal-case
+    name: "mem"
+    category: "Propria"
+    url: "http://100.91.190.107:8471/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "API Key"
+    provider: "SurrealDB"
+    description: "SurrealDB's own MCP tools for the surreal-case instance (ns probata_memory db memory; ns fct db case via USE); custom auth headers at registration."
+    requires_api_key: true
+    tags: ["propria", "surrealdb", "case", "memory"]
+  - id: propria-runner
+    name: "propria-runner"
+    category: "Propria"
+    url: "https://mcp.mitechconsult.com/runner/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Propria"
+    description: "One public tool, open-runner: the link to the human tool-runner page."
+    requires_api_key: false
+    tags: ["propria", "runner"]
+
+  # Developer documentation (public, open)
+  - id: context7
+    name: "context7"
+    category: "Developer Docs"
+    url: "https://mcp.context7.com/mcp?client=contextforge"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Context7"
+    description: "Up-to-date documentation and code examples for any library (resolve-library-id, query-docs)."
+    requires_api_key: false
+    tags: ["docs", "libraries"]
+  - id: cloudflare-docs
+    name: "cloudflare-docs"
+    category: "Developer Docs"
+    url: "https://docs.mcp.cloudflare.com/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Cloudflare"
+    description: "Cloudflare documentation search and the Pages-to-Workers migration guide."
+    requires_api_key: false
+    tags: ["docs", "cloudflare"]
+  - id: n8n-docs
+    name: "n8n-docs"
+    category: "Developer Docs"
+    url: "https://docs.n8n.io/~gitbook/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "n8n"
+    description: "n8n documentation: search, page fetch, feedback."
+    requires_api_key: false
+    tags: ["docs", "n8n"]
+  - id: glide-docs
+    name: "glide-docs"
+    category: "Developer Docs"
+    url: "https://docs.grid.glideapps.com/~gitbook/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Glide"
+    description: "Glide Data Grid documentation: search, page fetch, feedback."
+    requires_api_key: false
+    tags: ["docs", "glide"]
+
+  # Independent public servers (each served as its own virtual server)
+  - id: hugging-face
+    name: "hugging-face"
+    category: "Public"
+    url: "https://hf.co/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Hugging Face"
+    description: "Hugging Face Hub: repo search and details, hf filesystem, whoami."
+    requires_api_key: false
+    tags: ["huggingface", "models", "datasets"]
+  - id: context-awesome
+    name: "context-awesome"
+    category: "Public"
+    url: "https://www.context-awesome.com/api/mcp"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Context Awesome"
+    description: "Find sections and items across curated awesome lists."
+    requires_api_key: false
+    tags: ["awesome-lists", "discovery"]
+  - id: remote-mcp
+    name: "remote-mcp"
+    category: "Public"
+    url: "https://mcp.remote-mcp.com"
+    transport: "STREAMABLEHTTP"
+    auth_type: "Open"
+    provider: "Remote MCP"
+    description: "List and search trusted remote MCP servers."
+    requires_api_key: false
+    tags: ["mcp", "discovery"]
+
+categories:
+  - Propria
+  - Developer Docs
+  - Public
+
+auth_types:
+  - Open
+  - API Key

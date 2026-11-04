@@ -63,8 +63,20 @@ services:
       PLATFORM_ADMIN_FULL_NAME: "Platform Admin"
       MCPGATEWAY_UI_ENABLED: "true"
       MCPGATEWAY_ADMIN_API_ENABLED: "true"
+      # Production security defaults (ContextForge manage/securing.md). APP_DOMAIN and ALLOWED_ORIGINS are
+      # Coolify env values (https://contextforge.int.mitechconsult.com; origins include mcp.mitechconsult.com).
+      ENVIRONMENT: "production"
+      # Prometheus metrics at /metrics/prometheus (JWT-gated): per-tool call counts for catalog decisions.
+      ENABLE_METRICS: "true"
+      # Swagger (/docs) and ReDoc (/redoc) behind Basic auth instead of a bare 401 (owner, 2026-11-04).
+      DOCS_ALLOW_BASIC_AUTH: "true"
+      # The declared upstream list, baked into the image from deploy/docker/contextforge/mcp-catalog.yml.
+      MCPGATEWAY_CATALOG_ENABLED: "true"
+      MCPGATEWAY_CATALOG_FILE: "/app/mcp-catalog.yml"
       # Plugin framework on (owner option A, 2026-11-01; Claude Code · Opus 5.5). The image sets SecretsDetection,
-      # EncodedExfilDetector, CircuitBreaker and Watchdog to audit mode (log only); every other plugin stays disabled.
+      # EncodedExfilDetector, CircuitBreaker and Watchdog to audit mode (log only). Since 2026-11-04 it also runs
+      # ToonEncoder, CachedToolResult and OutputLengthGuard in enforce mode, scoped by exact tool-name lists
+      # (deploy/docker/contextforge/apply_plugin_modes.py). Every other plugin stays disabled.
       PLUGINS_ENABLED: "true"
       # The default is ERROR, and audit-mode plugin violations log at WARNING.
       LOG_LEVEL: "WARNING"
@@ -87,7 +99,9 @@ services:
       # RATE_LIMIT_MEDIUM_BURST is not set: v1.0.4 reads only the tier's rpm and ignores burst.
       RATE_LIMIT_LOCKOUT_ENABLED: "false"
       RATE_LIMIT_MEDIUM_RPM: "6000"
-      SECURE_COOKIES: "false"
+      # Secure cookie flags: the admin UI is reached over HTTPS (mcp.mitechconsult.com); the plain-HTTP
+      # tailnet port 4444 can no longer hold a UI login (owner-approved plan, 2026-11-04).
+      SECURE_COOKIES: "true"
       CSRF_ENABLED: "false"                          # 1.0.x CSRF -> CSRF_TOKEN_INVALID for header-token API clients; tailnet-only + Bearer auth
       PASSWORD_CHANGE_ENFORCEMENT_ENABLED: "false"    # 1.0.x forces admin password change on first login (403)
       # Owner-chosen admin password (2026-08-03) is shorter than v1.0.4's 22-char
@@ -130,6 +144,160 @@ services:
       - traefik.http.routers.contextforge.tls.certresolver=letsencrypt
       - traefik.http.routers.contextforge.service=contextforge
       - traefik.http.services.contextforge.loadbalancer.server.port=4444
+      # One HTTPS host per virtual server (owner-approved plan 2026-11-04, step 3): <name>.mcp.mitechconsult.com/mcp is
+      # rewritten to /servers/<uuid>/mcp (and /sse); the bare RFC 9728 path is rewritten to the per-server metadata path.
+      # Paths ContextForge hands out itself (/servers/<uuid>/..., /.well-known/.../servers/<uuid>/mcp) pass through unchanged.
+      # `$$1` is compose escaping for Traefik's `$1`. Add a block here for every new virtual server; the DNS wildcard covers it.
+      - traefik.http.routers.mcp-n8n.rule=Host(`n8n.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-n8n.entryPoints=https
+      - traefik.http.routers.mcp-n8n.tls=true
+      - traefik.http.routers.mcp-n8n.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-n8n.service=contextforge
+      - traefik.http.routers.mcp-n8n.middlewares=mcp-n8n-ep,mcp-n8n-wk
+      - traefik.http.middlewares.mcp-n8n-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-n8n-ep.replacepathregex.replacement=/servers/c961807d29e24cd790987ff05d940e7c/$$1
+      - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/c961807d29e24cd790987ff05d940e7c/mcp
+      - traefik.http.routers.mcp-docstore.rule=Host(`docstore.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-docstore.entryPoints=https
+      - traefik.http.routers.mcp-docstore.tls=true
+      - traefik.http.routers.mcp-docstore.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-docstore.service=contextforge
+      - traefik.http.routers.mcp-docstore.middlewares=mcp-docstore-ep,mcp-docstore-wk
+      - traefik.http.middlewares.mcp-docstore-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-docstore-ep.replacepathregex.replacement=/servers/87cc9de6ea614d6b9bb816061be4c172/$$1
+      - traefik.http.middlewares.mcp-docstore-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-docstore-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/87cc9de6ea614d6b9bb816061be4c172/mcp
+      - traefik.http.routers.mcp-court.rule=Host(`court.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-court.entryPoints=https
+      - traefik.http.routers.mcp-court.tls=true
+      - traefik.http.routers.mcp-court.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-court.service=contextforge
+      - traefik.http.routers.mcp-court.middlewares=mcp-court-ep,mcp-court-wk
+      - traefik.http.middlewares.mcp-court-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-court-ep.replacepathregex.replacement=/servers/0b85f64905be468ba477d75cb2a80323/$$1
+      - traefik.http.middlewares.mcp-court-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-court-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/0b85f64905be468ba477d75cb2a80323/mcp
+      - traefik.http.routers.mcp-search.rule=Host(`search.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-search.entryPoints=https
+      - traefik.http.routers.mcp-search.tls=true
+      - traefik.http.routers.mcp-search.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-search.service=contextforge
+      - traefik.http.routers.mcp-search.middlewares=mcp-search-ep,mcp-search-wk
+      - traefik.http.middlewares.mcp-search-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-search-ep.replacepathregex.replacement=/servers/5ed4b88921104386876ffbb3ba8fc326/$$1
+      - traefik.http.middlewares.mcp-search-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-search-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/5ed4b88921104386876ffbb3ba8fc326/mcp
+      - traefik.http.routers.mcp-coolify.rule=Host(`coolify.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-coolify.entryPoints=https
+      - traefik.http.routers.mcp-coolify.tls=true
+      - traefik.http.routers.mcp-coolify.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-coolify.service=contextforge
+      - traefik.http.routers.mcp-coolify.middlewares=mcp-coolify-ep,mcp-coolify-wk
+      - traefik.http.middlewares.mcp-coolify-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-coolify-ep.replacepathregex.replacement=/servers/e0bc95b5e93148e785154c350fc72830/$$1
+      - traefik.http.middlewares.mcp-coolify-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-coolify-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/e0bc95b5e93148e785154c350fc72830/mcp
+      - traefik.http.routers.mcp-surrealdb.rule=Host(`surrealdb.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-surrealdb.entryPoints=https
+      - traefik.http.routers.mcp-surrealdb.tls=true
+      - traefik.http.routers.mcp-surrealdb.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-surrealdb.service=contextforge
+      - traefik.http.routers.mcp-surrealdb.middlewares=mcp-surrealdb-ep,mcp-surrealdb-wk
+      - traefik.http.middlewares.mcp-surrealdb-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-surrealdb-ep.replacepathregex.replacement=/servers/b67cbe99052a46209acad26308a871e9/$$1
+      - traefik.http.middlewares.mcp-surrealdb-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-surrealdb-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/b67cbe99052a46209acad26308a871e9/mcp
+      - traefik.http.routers.mcp-tools.rule=Host(`tools.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-tools.entryPoints=https
+      - traefik.http.routers.mcp-tools.tls=true
+      - traefik.http.routers.mcp-tools.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-tools.service=contextforge
+      - traefik.http.routers.mcp-tools.middlewares=mcp-tools-ep,mcp-tools-wk
+      - traefik.http.middlewares.mcp-tools-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-tools-ep.replacepathregex.replacement=/servers/85016c5244f6440eb665e2e9c9338eb1/$$1
+      - traefik.http.middlewares.mcp-tools-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-tools-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/85016c5244f6440eb665e2e9c9338eb1/mcp
+      - traefik.http.routers.mcp-advocatio.rule=Host(`advocatio.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-advocatio.entryPoints=https
+      - traefik.http.routers.mcp-advocatio.tls=true
+      - traefik.http.routers.mcp-advocatio.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-advocatio.service=contextforge
+      - traefik.http.routers.mcp-advocatio.middlewares=mcp-advocatio-ep,mcp-advocatio-wk
+      - traefik.http.middlewares.mcp-advocatio-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-advocatio-ep.replacepathregex.replacement=/servers/48d341d4e7b441618ec79c96e6671dc1/$$1
+      - traefik.http.middlewares.mcp-advocatio-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-advocatio-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/48d341d4e7b441618ec79c96e6671dc1/mcp
+      - traefik.http.routers.mcp-codex.rule=Host(`codex.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-codex.entryPoints=https
+      - traefik.http.routers.mcp-codex.tls=true
+      - traefik.http.routers.mcp-codex.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-codex.service=contextforge
+      - traefik.http.routers.mcp-codex.middlewares=mcp-codex-ep,mcp-codex-wk
+      - traefik.http.middlewares.mcp-codex-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-codex-ep.replacepathregex.replacement=/servers/184bba45ab93427696fea7f62d578ade/$$1
+      - traefik.http.middlewares.mcp-codex-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-codex-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp
+      - traefik.http.routers.mcp-memsearch.rule=Host(`memsearch.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-memsearch.entryPoints=https
+      - traefik.http.routers.mcp-memsearch.tls=true
+      - traefik.http.routers.mcp-memsearch.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-memsearch.service=contextforge
+      - traefik.http.routers.mcp-memsearch.middlewares=mcp-memsearch-ep,mcp-memsearch-wk
+      - traefik.http.middlewares.mcp-memsearch-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-memsearch-ep.replacepathregex.replacement=/servers/3b578fe024194f4ca1ef93c8ad362d95/$$1
+      - traefik.http.middlewares.mcp-memsearch-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-memsearch-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp
+      - traefik.http.routers.mcp-dev-docs.rule=Host(`dev-docs.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-dev-docs.entryPoints=https
+      - traefik.http.routers.mcp-dev-docs.tls=true
+      - traefik.http.routers.mcp-dev-docs.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-dev-docs.service=contextforge
+      - traefik.http.routers.mcp-dev-docs.middlewares=mcp-dev-docs-ep,mcp-dev-docs-wk
+      - traefik.http.middlewares.mcp-dev-docs-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-dev-docs-ep.replacepathregex.replacement=/servers/e6bf594590134686a2f10990c244f97b/$$1
+      - traefik.http.middlewares.mcp-dev-docs-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-dev-docs-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/e6bf594590134686a2f10990c244f97b/mcp
+      - traefik.http.routers.mcp-context7.rule=Host(`context7.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-context7.entryPoints=https
+      - traefik.http.routers.mcp-context7.tls=true
+      - traefik.http.routers.mcp-context7.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-context7.service=contextforge
+      - traefik.http.routers.mcp-context7.middlewares=mcp-context7-ep,mcp-context7-wk
+      - traefik.http.middlewares.mcp-context7-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-context7-ep.replacepathregex.replacement=/servers/afab426b3755478080a349052f99254a/$$1
+      - traefik.http.middlewares.mcp-context7-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-context7-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/afab426b3755478080a349052f99254a/mcp
+      - traefik.http.routers.mcp-cloudflare-docs.rule=Host(`cloudflare-docs.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-cloudflare-docs.entryPoints=https
+      - traefik.http.routers.mcp-cloudflare-docs.tls=true
+      - traefik.http.routers.mcp-cloudflare-docs.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-cloudflare-docs.service=contextforge
+      - traefik.http.routers.mcp-cloudflare-docs.middlewares=mcp-cloudflare-docs-ep,mcp-cloudflare-docs-wk
+      - traefik.http.middlewares.mcp-cloudflare-docs-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-cloudflare-docs-ep.replacepathregex.replacement=/servers/cdb7aa4198bc4fc394ee8b11037559d6/$$1
+      - traefik.http.middlewares.mcp-cloudflare-docs-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-cloudflare-docs-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp
+      - traefik.http.routers.mcp-n8n-docs.rule=Host(`n8n-docs.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-n8n-docs.entryPoints=https
+      - traefik.http.routers.mcp-n8n-docs.tls=true
+      - traefik.http.routers.mcp-n8n-docs.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-n8n-docs.service=contextforge
+      - traefik.http.routers.mcp-n8n-docs.middlewares=mcp-n8n-docs-ep,mcp-n8n-docs-wk
+      - traefik.http.middlewares.mcp-n8n-docs-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-n8n-docs-ep.replacepathregex.replacement=/servers/4cd2eda15e634147a07f9c9848d97e6e/$$1
+      - traefik.http.middlewares.mcp-n8n-docs-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-n8n-docs-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/4cd2eda15e634147a07f9c9848d97e6e/mcp
+      - traefik.http.routers.mcp-glide.rule=Host(`glide.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-glide.entryPoints=https
+      - traefik.http.routers.mcp-glide.tls=true
+      - traefik.http.routers.mcp-glide.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-glide.service=contextforge
+      - traefik.http.routers.mcp-glide.middlewares=mcp-glide-ep,mcp-glide-wk
+      - traefik.http.middlewares.mcp-glide-ep.replacepathregex.regex=^/(mcp|sse)/?$
+      - traefik.http.middlewares.mcp-glide-ep.replacepathregex.replacement=/servers/4c217785d57f48da9b12014eec7d91e7/$$1
+      - traefik.http.middlewares.mcp-glide-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-glide-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/4c217785d57f48da9b12014eec7d91e7/mcp
 
 networks:
   probata:
@@ -141,3 +309,4 @@ networks:
 # Byline: Claude Code · Opus 5.5 · 2026-10-02 (rate limit: lockout off, MEDIUM 1200/min; owner 08:33 "get rid of the lockout")
 # Byline: Claude Code · Sonnet · 2026-10-03 (rate limit sized from measured load: MEDIUM 6000/min; ignored BURST setting removed; comment corrected to the v1.0.4 behaviour)
 # Byline: Claude Code · Opus 5.5 · 2026-11-01 (v1.1.0 startup settings: password minimum, default-user password, SSRF list)
+# Byline: Claude Code · Fable 5.1 · 2026-11-04 (per-server HTTPS hosts via Traefik labels; production settings; metrics; docs Basic auth; catalog file; result-shaping plugins)

@@ -1,0 +1,32 @@
+# ContextForge documentation site (official IBM docs at the deployed version, v1.1.0) at https://docs.mcp.mitechconsult.com
+# Byline: Claude Code · Fable 5.1 · 2026-11-04 (owner request 09:51; plan "Serve ContextForge MCP servers directly", step 6b).
+#
+# Coolify app `contextforge-docs` on ovh-app, built from Cursedpotential/propria with base directory /modules/Probata/probata
+# and compose location /deploy/contextforge-docs.yaml. Needs the DNS record *.mcp.mitechconsult.com A 40.160.5.19 (DNS-only)
+# so Let's Encrypt can issue the certificate through the existing `letsencrypt` resolver.
+
+services:
+  contextforge-docs:
+    image: local/propria-contextforge-docs:1.1.0
+    build:
+      context: ./deploy/docker/contextforge-docs
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    container_name: contextforge-docs
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.contextforge-docs.rule=Host(`docs.mcp.mitechconsult.com`)
+      - traefik.http.routers.contextforge-docs.entryPoints=https
+      - traefik.http.routers.contextforge-docs.tls=true
+      - traefik.http.routers.contextforge-docs.tls.certresolver=letsencrypt
+      - traefik.http.routers.contextforge-docs.service=contextforge-docs
+      - traefik.http.services.contextforge-docs.loadbalancer.server.port=8000
