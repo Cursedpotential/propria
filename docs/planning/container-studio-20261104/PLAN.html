@@ -64,6 +64,8 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <li><strong>A file becomes a member only on evidence</strong>: an index reference, an archive-entry match, or a hash match. Name plus size alone stays a candidate until the owner confirms it. Nothing is merged by filename, folder count or date.</li>
 <li><strong>Survivors are chosen per member.</strong> Where a member exists several times, the retention rule pre-selects the copy and the owner confirms.</li>
 <li><strong>Missing parts are flagged with their scope</strong> ("not found in the <code>v1</code> listing of &lt;date&gt;"), never as lost. A container can be accepted incomplete; the gap stays visible in its manifest and catalog row.</li>
+<li><strong>Spanning is only a <code>v1</code> condition</strong> (owner, 2026-11-04). If a container spans folders, it is reassembled and moved into its one canonical home, where it becomes a container, a package, or both. In the Case Vault a container never spans folders: every member sits under its single container folder.</li>
+<li><strong>A piece whose container is already home</strong> (for example, a detached Facebook thread or GIF folder found after its export was moved) joins that container. It moves into the existing container folder as a member or a new package, and the container's manifest gets a new revision. It never becomes a second container.</li>
 <li><strong>The move gathers members from their scattered <code>v1</code> paths into one container folder.</strong> The manifest records each member's original <code>v1</code> path and version, so the reassembly can be traced and reversed.</li>
 </ul>
 
