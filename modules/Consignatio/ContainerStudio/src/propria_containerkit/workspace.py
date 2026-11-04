@@ -722,6 +722,12 @@ class SurrealWorkspace:
     @serialized
     def stage_for_platform(self, container_id: str) -> dict:
         bundle = self.unit_bundle(container_id, kept_only=True)
+        return self.stage_platform_bundle(bundle)
+
+    @serialized
+    def stage_platform_bundle(self, bundle: dict) -> dict:
+        """Save one validated UnitBundle in the Studio outbox and return its immutable reference."""
+        container_id = bundle["container"]["id"]
         serialized = json.dumps(bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         key = digest_id("outbox", container_id, fingerprint)
