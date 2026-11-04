@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>C4 Accept Proposal</title>
+<title>C4 Accept Design</title>
 <style>
 :root{--bg:#fbfbf9;--fg:#1c1c1a;--mut:#5f5f58;--line:#deded6;--acc:#2f5d8a;--box:#f1f1ec;--warn:#8a5a12}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#e7e6e1;--mut:#a3a29b;--line:#34353a;--acc:#86b3e0;--box:#202125;--warn:#e0b066}}
@@ -25,7 +25,7 @@ ol li,ul li{margin:3px 0}
 </head>
 <body><main>
 <h1>C4 · Accept: platform import endpoint, catalog record, si mark</h1>
-<p class="meta">Proposal for owner review, then for agreement with propria-5c (plan line: "the accept/import endpoint … agreed between the two sessions before either builds"). Nothing built. 2026-11-04. Basis: <code>PLAN.html</code> D1, D7, D9, D10, §2 Accept, §4 layout; kit <code>workspace.py</code> <code>unit_bundle</code>/<code>stage_for_platform</code>/<code>acknowledge_outbox</code>, <code>publisher.py</code>; Intake <code>unit_catalog.py</code>, <code>unit_models.py</code>, <code>container_catalog.py</code>; Workbench <code>catalog-adapter.ts</code>; Platform API <code>server/studio/</code>.</p>
+<p class="meta">Accepted by the owner 2026-11-04 (all four recommendations). Agreed shape for with propria-5c (plan line: "the accept/import endpoint … agreed between the two sessions before either builds"). Nothing built. 2026-11-04. Basis: <code>PLAN.html</code> D1, D7, D9, D10, §2 Accept, §4 layout; kit <code>workspace.py</code> <code>unit_bundle</code>/<code>stage_for_platform</code>/<code>acknowledge_outbox</code>, <code>publisher.py</code>; Intake <code>unit_catalog.py</code>, <code>unit_models.py</code>, <code>container_catalog.py</code>; Workbench <code>catalog-adapter.ts</code>; Platform API <code>server/studio/</code>.</p>
 
 <h2>1. What already exists (reused, not rebuilt)</h2>
 <div class="wrap"><table>
@@ -89,7 +89,7 @@ Live channel (D10) pushes container + unit rows; the Catalog view updates on its
 <li>Excluded package after accept: its unit row stays with <code>active:false</code> on its source lookups (the existing lookup deactivation); nothing deleted.</li>
 </ul>
 
-<h2>4. Decisions I need from you</h2>
+<h2>4. Decisions (owner, 2026-11-04: "Build with all 4", the recommended options)</h2>
 <div class="q"><b>Q1 · Container row table.</b> Recommend reusing the existing <code>context_container_catalog</code> + member tables (same DB, already paged, sized for 30k-member Takeouts). You trashed the PR 49 <i>marking flow</i>, not necessarily its tables. Alternative: store the container as a special row in <code>context_unit_catalog</code>, which means one table, but it stretches <code>UnitDeclaration</code> (it allows only <code>independent</code> or <code>atomic-package</code>).</div>
 <div class="q"><b>Q2 · Go workflow or straight write.</b> Recommend a Go <code>ContainerAcceptWorkflow</code>, because AGENTS.md says Go/Temporal owns ingestion orchestration and <code>register_declaration</code> is already a Go-driven Activity. Alternative: the Platform API writes directly in one request. That's faster to build, but it bypasses Temporal and the retry story for big containers.</div>
 <div class="q"><b>Q3 · si write login.</b> <code>si_intake_mark</code> needs a write login on <code>casebible</code>; <code>metabase_ro</code> is read-only. Recommend a narrow role (<code>si_intake_writer</code>) with INSERT/UPDATE on that one table only, created via <code>platform_dba</code>-style admin on casebible-pg.</div>
