@@ -264,3 +264,5 @@ Secrets/
 /.cocoindex_code/
 # anchor-memory plugin session checkpoints: machine-local, never tracked (owner, 2026-11-04).
 /.anchor/
+# Output of casebible/tools/test_inventory_refresh_20261006.py runs (synthetic listings).
+/modules/Consignatio/casebible/tools/inventory-test-artifacts/
