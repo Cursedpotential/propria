@@ -30,7 +30,7 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <h2>1. Decisions (owner, 2026-11-04)</h2>
 <div class="wrap"><table>
 <tr><th>#</th><th>Decision</th></tr>
-<tr><td>D1</td><td><strong>Two catalogs.</strong> The Superindex (<code>si</code> in <code>casebible</code>) sits outside the platform and tracks every copy of everything, including after intake. When Container Studio decides something is a container, <code>si</code> records it. Once a container is accepted into the platform, the platform intake catalog (PostgreSQL) holds the unit, container, packages, members, pinned B2 versions and receipts. It pulls metadata from <code>si</code> instead of reading B2 again, and the two point at each other. SurrealDB holds the processed data.</td></tr>
+<tr><td>D1</td><td><strong>Two catalogs.</strong> The Superindex (<code>si</code> in <code>casebible</code>) sits outside the platform and tracks every copy of everything, including after intake. When Container Studio decides something is a container, <code>si</code> records it. Once a container is accepted into the platform, the platform catalog in <strong>SurrealDB</strong> holds the unit, container, packages, members and pinned B2 versions (owner, 2026-11-04). It pulls metadata from <code>si</code> instead of reading B2 again, and the two point at each other. SurrealDB also holds the processed data. <strong>PostgreSQL</strong> keeps process journaling only: runs, status, and move and verification receipts. <strong>Parquet</strong> is a published copy, never the catalog: per-container <code>inventory.parquet</code> and dated catalog snapshots in B2. Existing Parquet files are reference until the catalog cleanup sorts them.</td></tr>
 <tr><td>D2</td><td><strong>Container Studio's working database</strong> is the hosted SurrealDB, namespace <code>container_studio</code>, database <code>workspace</code> (8473). The desktop and embedded versions share it. Embedded SurrealKV is for offline work and tests only, with the snapshot export/import as the only path between the two.</td></tr>
 <tr><td>D3</td><td><strong>Origin</strong>: <code>b2:salem-data/consignatio/vault/v1/</code>, the disorganised tree agents copied and moved into. <strong>Destination</strong>: <code>b2:salem-data/consignatio/casevault/</code>, the canonical vault.</td></tr>
 <tr><td>D4</td><td><strong><code>SourceCorpus/</code> becomes <code>containers/</code>.</strong> After intake you work with containers in catalog views, never by searching the file system. The type folders under <code>containers/</code> only decide where the bytes sit in B2.</td></tr>
@@ -74,7 +74,9 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <tr><th>Store</th><th>Holds</th><th>Writer</th></tr>
 <tr><td><code>si</code> (PostgreSQL <code>casebible</code>, outside the platform)</td><td>Every copy of every file; container/package membership marks; a link to the platform unit ID; the post-move location of each copy</td><td>Container Studio (marks), the move (locations), the Superindex updater</td></tr>
 <tr><td>SurrealDB <code>container_studio/workspace</code></td><td>Proposals, triage state, roster, findings, graph edges (<code>cs_container</code>, <code>cs_package</code>, <code>cs_occurrence</code>, <code>cs_finding</code>, <code>cs_edge</code>, <code>cs_audit</code>, <code>cs_outbox</code>). Working state, not the record.</td><td>Container Studio only</td></tr>
-<tr><td>Platform intake catalog (PostgreSQL)</td><td>Accepted units, containers, packages, members, pinned B2 versions, move and verification receipts, processing runs</td><td>Accept and move steps; processing</td></tr>
+<tr><td>Platform catalog (SurrealDB, own namespace, separate from <code>container_studio</code>)</td><td>Accepted units, containers, packages, members, pinned B2 versions</td><td>Accept and move steps</td></tr>
+<tr><td>PostgreSQL (process journaling)</td><td>Processing runs, status, move and verification receipts</td><td>Move step; processing</td></tr>
+<tr><td>Parquet (B2)</td><td>Per-container <code>inventory.parquet</code>; dated snapshots of the platform catalog for DuckDB 2.0 and rebuilds</td><td>Move step; scheduled snapshot</td></tr>
 <tr><td>B2 <code>casevault/containers/…/.propria/</code></td><td>Portable manifests and receipts that travel with the files</td><td>Move step</td></tr>
 <tr><td>SurrealDB <code>intake</code>/<code>analysis</code></td><td>Processed content: native records, normalised messages, chunks, extractions. Every record carries its unit, source version and generation IDs.</td><td>Processing Activities</td></tr>
 </table></div>
@@ -113,7 +115,7 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <ol>
 <li>Whole containers only. A file that belongs to a package can't be moved alone; the error names the container to move instead (AGENTS.md, 2026-10-31).</li>
 <li>For each member: B2 server-side copy (no download) to the destination key. Read the destination back and compare size plus B2's SHA-1 against the source version. Record the new version ID.</li>
-<li>Write <code>.propria/transfer-receipt.json</code> and the receipt row in the platform catalog in the same step, and update <code>si</code> with the new location (v1 hazard H5).</li>
+<li>Write <code>.propria/transfer-receipt.json</code>, the receipt row in PostgreSQL and the new pinned versions in the SurrealDB platform catalog in the same step, and update <code>si</code> with the new location (v1 hazard H5).</li>
 <li>Only after every member verifies, delete the source versions in <code>v1</code>. A failed check stops the move, keeps every original, and shows the error by member.</li>
 <li>Idempotent: re-running a finished move is a no-op; re-running a partial one resumes from the receipt.</li>
 <li>Archives under Object Lock: lock after the move, never before (a locked object can't be deleted from <code>v1</code>).</li>
@@ -163,7 +165,7 @@ Open question 6 below.</li>
 <tr><td>C1</td><td>Hosted mode on 8473, namespace <code>container_studio</code></td><td>Scan one fixture, read every table back, purge</td></tr>
 <tr><td>C2</td><td>Read <code>si</code> for <code>vault/v1/</code>, catalog-only proposals, reassembly across <code>v1</code> (§2a); B2 byte confirmation for one container</td><td>The <code>+19062044529</code> phone set, one Facebook export and one Snapchat folder from <code>v1</code> match the kit's acceptance cases. At least one split container is reassembled with every member's evidence shown.</td></tr>
 <tr><td>C3</td><td>Triage in the Workbench Sources screen (current layout), including duplicate sets and survivor pre-selection</td><td>The owner's choices survive a reload; nothing calls the old marks routes</td></tr>
-<tr><td>C4</td><td>Accept: platform import endpoint, platform catalog row, <code>si</code> mark</td><td>Accept twice and get one row; <code>si</code> shows the mark</td></tr>
+<tr><td>C4</td><td>Accept: platform import endpoint, SurrealDB platform catalog record, <code>si</code> mark</td><td>Accept twice and get one row; <code>si</code> shows the mark</td></tr>
 <tr><td>C5</td><td>B2 move (§5)</td><td>One real container moved; every member's bytes match; receipts in <code>.propria/</code>, the platform catalog and <code>si</code>; original removed only after verification</td></tr>
 <tr><td>C6</td><td>Process the moved container through the existing workflow; catalog-only view</td><td>Receipt row present; reader opens records; no file tree shown</td></tr>
 <tr><td>C7</td><td>Tauri desktop build</td><td>Install, launch, second launch focuses the window, close and reopen, connect hosted, no console flash</td></tr>
@@ -174,7 +176,7 @@ Open question 6 below.</li>
 <h2>8. Open questions</h2>
 <div class="open">
 <ol>
-<li><strong>Platform catalog tables</strong> (v1 H12): which PostgreSQL tables are the intake catalog. Default: a read-only inventory first, then the owner picks. Blocks C4.</li>
+<li><s>Platform catalog tables</s>: closed 2026-11-04. The platform catalog is in SurrealDB (D1). Still open: its namespace and database name. Default: namespace <code>intake</code>, database <code>catalog</code>.</li>
 <li><strong>Leftover duplicates in <code>v1</code></strong> after the survivors move: left for the owner, or deleted (and kept where: B2 versioning or the owner's deleted-objects bucket)? Default: left in place.</li>
 <li><strong>Deleted-objects bucket</strong>: the owner said anything deleted from B2 goes to another bucket. Which bucket, and is it a copy or B2 versioning? Needed before C5 deletes anything.</li>
 <li><strong>Phone-set and AI-chat folders</strong>: the defaults in §1 hold until the owner says otherwise.</li>
