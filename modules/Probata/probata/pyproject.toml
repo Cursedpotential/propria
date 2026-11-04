@@ -65,6 +65,12 @@ dependencies = [
   # this one job. requires-python is >=3.12, so stdlib uuid.uuid7() (3.14+) is not
   # available yet.
   "uuid6>=2024.7.10",
+  # One Probata backend (owner, 2026-10-31): the Platform API serves the Workbench API routes, so the
+  # Workbench API's own runtime dependencies (modules/workbench/api/requirements.txt) are base here.
+  "lancedb>=0.15.0",
+  "pyarrow>=18.0.0",
+  "pytz==2026.3.post1",
+  "PyJWT[crypto]>=2.10,<3",
 ]
 
 [project.optional-dependencies]

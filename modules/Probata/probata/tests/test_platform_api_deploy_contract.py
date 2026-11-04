@@ -45,7 +45,8 @@ def test_platform_api_has_no_public_traefik_or_agentos_mcp_surface() -> None:
     service = _manifest()["services"]["platform-api"]
 
     assert "labels" not in service
-    assert service["ports"] == ["${BIND_IP:-127.0.0.1}:8000:8000"]
+    # 8000: private platform API. 9071: the Workbench door (Tailscale Serve and Traefik's Authentik hop dial it).
+    assert service["ports"] == ["${BIND_IP:-127.0.0.1}:8000:8000", "${BIND_IP:-127.0.0.1}:9071:8000"]
     for retired_surface in ("agentos-api", "agentos-mcp", "AgentOS", "enable_mcp_server", "agentos.mitechconsult.com"):
         assert retired_surface not in text
 
@@ -61,9 +62,20 @@ def test_agentos_runtime_settings_are_absent_without_inventing_replacement_secre
 
 
 def test_no_internal_service_token_or_bearer_is_mounted() -> None:
+    """Only read-only store credentials are mounted; no service-to-service token (owner, 2026-10-31)."""
     service = _manifest()["services"]["platform-api"]
-    targets = {volume.get("target") for volume in service["volumes"] if isinstance(volume, dict)}
-    assert not {t for t in targets if t and t.startswith("/run/secrets/")}
+    targets = {volume.get("target") for volume in service["volumes"] if isinstance(volume, dict)} | {
+        volume.split(":")[1] for volume in service["volumes"] if isinstance(volume, str)
+    }
+    secrets = {t for t in targets if t and t.startswith("/run/secrets/")}
+    assert secrets == {
+        "/run/secrets/intake-catalog-readonly",
+        "/run/secrets/casebible-b2.json",
+        "/run/secrets/workbench-pg-reader",
+    }
+    environment = service["environment"]
+    assert "PLATFORM_API_BEARER_SECRET_FILE" not in environment
+    assert "EVIDENCE_OPERATOR_BEARER_SECRET_FILE" not in environment
 
 
 def test_fastmcp_and_agno_are_not_platform_api_dependencies_and_duckdb_is_pinned_to_2() -> None:

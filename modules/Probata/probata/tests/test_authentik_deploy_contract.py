@@ -16,7 +16,9 @@ import yaml
 
 
 AUTHENTIK_PATH = Path("deploy/authentik.yaml")
-WORKBENCH_PATH = Path("deploy/workbench.yaml")
+# The one Probata backend serves the Workbench since 2026-11-04 (deploy/exec.yaml, service platform-api).
+WORKBENCH_PATH = Path("deploy/exec.yaml")
+WORKBENCH_SERVICE = "platform-api"
 AUTHENTIK_IMAGE = (
     "ghcr.io/goauthentik/server:2026.8.0@sha256:7421753cfea67e89a6d295a1f0173ccea3866b33768c88dad90453b151cdcfd5"
 )
@@ -178,15 +180,15 @@ class TestWorkbenchConsumer:
     def test_one_tailnet_bound_door_for_serve_and_traefik(self) -> None:
         # svc:workbench and Traefik both dial ${BIND_IP}:9071 (fail-closed to loopback).
         # Claude Code · Opus 5.5 · 2026-09-27.
-        service = _load(WORKBENCH_PATH)["services"]["workbench"]
-        assert service.get("ports") == ["${BIND_IP:-127.0.0.1}:9071:8020"]
+        service = _load(WORKBENCH_PATH)["services"][WORKBENCH_SERVICE]
+        assert "${BIND_IP:-127.0.0.1}:9071:8000" in service.get("ports", [])
         assert all("0.0.0.0" not in binding for binding in service["ports"])
 
     def test_publish_network_is_declared_so_the_trusted_peer_is_fixed(self) -> None:
         # Traefik's hop is masqueraded to the gateway of the network the port maps through;
         # that gateway (10.201.8.1) is TRAEFIK_PROXY_CIDR, so it must be declared, not pooled.
         compose = _load(WORKBENCH_PATH)
-        service = compose["services"]["workbench"]
+        service = compose["services"][WORKBENCH_SERVICE]
         assert service["networks"]["workbench-publish"] == {"gw_priority": 1}
         # Coolify 4.1.2 drops null-valued network entries; every entry must carry a mapping.
         assert all(isinstance(cfg, dict) for cfg in service["networks"].values())
@@ -202,7 +204,7 @@ class TestWorkbenchConsumer:
         # with "Authentication gateway not configured". The manifest now passes
         # the bare variable and auth.py owns fail-closed. Authentik's own
         # services keep EXACT_PROXY_SETTING; only this consumer changed.
-        service = _load(WORKBENCH_PATH)["services"]["workbench"]
+        service = _load(WORKBENCH_PATH)["services"][WORKBENCH_SERVICE]
         assert service["environment"]["TRUSTED_AUTH_PROXY_CIDRS"] == "${TRAEFIK_PROXY_CIDR}"
         text = WORKBENCH_PATH.read_text(encoding="utf-8")
         assert 'TRUSTED_AUTH_PROXY_CIDRS: "10.0.0.0/8' not in text
@@ -212,11 +214,11 @@ class TestWorkbenchConsumer:
         # workbench.int is the tracked Traefik file's router with Authentik's domain
         # forward-auth; docker labels would reach the Workbench over a Docker network whose
         # proxy address drifts. Claude Code · Opus 5.5 · 2026-09-27.
-        service = _load(WORKBENCH_PATH)["services"]["workbench"]
+        service = _load(WORKBENCH_PATH)["services"][WORKBENCH_SERVICE]
         assert "traefik." not in _labels(service)
 
     def test_no_basic_auth_or_password_ingress_contract(self) -> None:
-        service = _load(WORKBENCH_PATH)["services"]["workbench"]
+        service = _load(WORKBENCH_PATH)["services"][WORKBENCH_SERVICE]
         labels = _labels(service).lower()
         assert "basicauth" not in labels
         assert "OPENCODE_PASSWORD" not in service["environment"]

@@ -1,6 +1,16 @@
 # ===========================================================================
-# Platform API runtime
+# Probata Platform API: the one Probata backend (owner, 2026-10-31)
+# Stage 1 builds the Workbench web app; stage 2 is the Python runtime that serves the
+# platform routes (/health, /v1/*), the Workbench API routes (/api/*) and the web build at /.
+# Byline: Claude Code · 2026-11-04 (Workbench folded in; its separate image is retired)
 # ===========================================================================
+
+FROM node:22-alpine AS webbuild
+WORKDIR /web
+COPY modules/workbench/web/package.json modules/workbench/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY modules/workbench/web/ ./
+RUN npm run build
 
 FROM python:3.12-slim
 
@@ -24,6 +34,10 @@ RUN uv pip sync requirements.txt --system
 # Legacy Milvus paths (server/analysis/milvus_forensic.py, vendored semantica milvus_store)
 # import pymilvus lazily and raise a helpful install message if ever invoked.
 COPY . .
+# Workbench web build, served by the Workbench static mount (STATIC_DIR).
+COPY --from=webbuild /web/dist /app/static
+ENV STATIC_DIR=/app/static \
+    LANCEDB_PATH=/data/lancedb
 
 # ---------------------------------------------------------------------------
 # Entrypoint

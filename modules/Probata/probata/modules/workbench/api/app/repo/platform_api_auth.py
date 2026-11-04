@@ -41,9 +41,14 @@ def _bearer_headers(path_value: str) -> dict[str, str]:
 
 
 def platform_api_bearer_headers() -> dict[str, str]:
-    """Read and validate the Platform API bearer for one request."""
+    """Return no headers: Workbench-to-platform calls carry no service token.
 
-    return _bearer_headers(settings.platform_api_bearer_secret_file)
+    Probata services trust the private tailnet and never add service-to-service tokens
+    (owner, 2026-10-31); the Platform API stopped checking a bearer the same day, and since
+    2026-11-04 the Workbench routes run inside the Platform API process itself.
+    """
+
+    return {}
 
 
 def evidence_operator_bearer_headers() -> dict[str, str]:

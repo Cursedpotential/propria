@@ -67,7 +67,7 @@ async def _collect(stream) -> bytes:
     return b"".join(chunks)
 
 
-def test_stream_injects_platform_auth_forwards_cursor_and_normalizes_dispatch(monkeypatch, tmp_path) -> None:
+def test_stream_sends_no_service_token_forwards_cursor_and_normalizes_dispatch(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(run_events.settings, "platform_api_url", "https://platform.internal/")
     secret = tmp_path / "os-security-key"
     secret.write_bytes(b"server-only-token")
@@ -104,7 +104,7 @@ def test_stream_injects_platform_auth_forwards_cursor_and_normalizes_dispatch(mo
     assert client.request.url.params["after"] == "12"
     assert client.request.url.params["follow"] == "true"
     assert client.request.url.params["limit"] == "100"
-    assert client.request.headers["authorization"] == "Bearer server-only-token"
+    assert "authorization" not in client.request.headers
     assert client.request.headers["last-event-id"] == "41"
     assert b"event: run-event\n" in payload
     assert b'"event_type":"stage.completed"' in payload

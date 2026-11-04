@@ -3,6 +3,9 @@
 # Byline: Codex · GPT-6.1-Sol · 2026-10-06.
 # Reproduce with current requirements as constraints:
 # uv pip compile pyproject.toml --extra retrieval -c requirements.txt --python-version 3.12 --python-platform x86_64-manylinux_2_36 --no-build --no-annotate --no-header -o <output>
+# Existing project B2 pins; official PyPI metadata confirmed by the release owner on 2026-10-11.
+# https://pypi.org/pypi/boto3/1.43.98/json
+# One Probata backend (2026-11-04): Workbench API runtime deps (lancedb, pyarrow, pytz) and boto3's jmespath/s3transfer added.
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.3
 aiosignal==1.4.0
@@ -14,8 +17,6 @@ attrs==26.1.0
 authlib==1.7.2
 banks==2.5.1
 beautifulsoup4==4.15.0
-# Existing project B2 pins; official PyPI metadata confirmed by the release owner on 2026-10-11.
-# https://pypi.org/pypi/boto3/1.43.98/json
 boto3==1.43.98
 botocore==1.43.98
 certifi==2026.7.22
@@ -31,6 +32,7 @@ cryptography==50.0.0
 dataclasses-json==0.6.7
 defusedxml==0.7.1
 deprecated==3.0.0
+deprecation==2.1.0
 detect-installer==0.1.0
 dirtyjson==1.0.8
 distro==1.9.0
@@ -69,6 +71,7 @@ idna==3.18
 ijson==3.5.1
 jinja2==3.1.6
 jiter==0.16.0
+jmespath==1.1.0
 joblib==1.5.3
 joserfc==1.7.4
 json-repair==0.62.0
@@ -76,6 +79,9 @@ jsonpatch==1.33
 jsonpointer==3.1.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+lance-namespace==0.13.0
+lance-namespace-urllib3-client==0.13.0
+lancedb==0.41.0
 langchain-core==1.6.7
 langchain-protocol==0.0.19
 langgraph==1.2.14
@@ -115,6 +121,7 @@ propcache==0.5.2
 protobuf==6.33.6
 psycopg==3.3.4
 psycopg-binary==3.3.4
+pyarrow==26.0.1
 pyasn1==0.6.4
 pyasn1-modules==0.4.2
 pycparser==3.0
@@ -129,6 +136,7 @@ pypdfium2==5.12.1
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
 python-multipart==0.0.32
+pytz==2026.3.post1
 pyyaml==6.0.3
 referencing==0.37.0
 regex==2026.7.19
@@ -138,6 +146,7 @@ rich==15.0.0
 rich-toolkit==0.20.3
 rignore==0.8.1
 rpds-py==2026.6.3
+s3transfer==0.19.3
 safetensors==0.8.0
 sentry-sdk==2.66.1
 setuptools==84.0.0

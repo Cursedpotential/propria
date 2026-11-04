@@ -1,19 +1,26 @@
 """Production HTTP host for the Platform API: a plain FastAPI process and platform-owned routers.
 
-No authentication layer lives here: the private tailnet is the boundary. Startup builds no optional
+The platform's own routes (/health, /v1/*) have no authentication layer: the private tailnet is the boundary.
+The Workbench routes it also serves keep the Workbench identity middleware. Startup builds no optional
 dependency; every route reaches its store when it is called and reports its own failure. Durable
 orchestration belongs to Temporal, MCP publication to ContextForge, model routing to the LiteLLM proxy.
 
 Byline: Codex · GPT-5.6-Sol · 2026-08-29
 Byline: Claude Code · Opus 5.5 · 2026-10-31 — bearer and Tailnet auth, startup recovery, R2 secret and native
 evidence runtime removed; the app builds nothing at startup.
+Byline: Claude Code · 2026-11-04 — one Probata backend: the Workbench API routes and web build are served here.
 """
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+
+# The Workbench API package (top-level ``app``) lives in this repository and is imported as a library.
+_WORKBENCH_API_DIR = Path(__file__).resolve().parents[2] / "modules" / "workbench" / "api"
 
 
 def _evidence_search_not_enabled() -> Any:
@@ -22,9 +29,16 @@ def _evidence_search_not_enabled() -> Any:
 
 
 def create_app() -> FastAPI:
-    """Build the production FastAPI app from platform-owned routers only."""
+    """Build the one Probata backend: platform routers, then the Workbench surface.
 
-    app = FastAPI(title="Platform API")
+    Inputs: none (settings come from the environment when a route runs). Output: the FastAPI app.
+    Side effects: puts ``modules/workbench/api`` on ``sys.path`` so its ``app`` package imports. Routes:
+    ``/health`` and ``/v1/*`` are the platform's internal tailnet API with no identity check; every
+    Workbench route (``/api/*``) and the web build at ``/`` sit behind the Workbench identity middleware
+    (Authentik headers on the Traefik door, Tailscale identity on svc:workbench), as before the fold.
+    """
+
+    app = FastAPI(title="Probata Platform API")
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -54,6 +68,16 @@ def create_app() -> FastAPI:
     register_context_retrieval_routes(app)
     register_knowledge_reconcile_routes(app)
     app.include_router(repair_router)
+
+    # Container Studio mount (/api/studio) and its live-query channel register here, before the Workbench,
+    # whose SPA catch-all must stay last.
+
+    workbench_dir = str(_WORKBENCH_API_DIR)
+    if workbench_dir not in sys.path:
+        sys.path.append(workbench_dir)
+    from app.assembly import register_workbench
+
+    register_workbench(app, open_prefixes=("/v1/",))
     return app
 
 

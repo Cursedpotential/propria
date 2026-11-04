@@ -134,9 +134,9 @@ async def test_doc_promote_uses_framework_neutral_ingest_and_durable_run_contrac
     assert '"sha256": "sha"' in captured["form"]["source_identity"]
     assert '"original_name": "doc.txt"' in captured["form"]["source_identity"]
     assert "untrusted-metadata" not in captured["form"]["source_identity"]
-    assert captured["authorization"] == "Bearer server-only-token"
+    assert captured["authorization"] is None  # no service token (owner, 2026-10-31)
     assert captured["polled_run_id"] == "receipt-1"
-    assert captured["poll_authorization"] == "Bearer server-only-token"
+    assert captured["poll_authorization"] is None
 
 
 @pytest.mark.asyncio

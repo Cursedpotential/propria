@@ -158,7 +158,7 @@ def test_r2_is_api_access_via_runtime_json_secret_not_a_bucket_mount() -> None:
 
 
 def test_workbench_uses_same_runtime_json_contract_without_credential_envs() -> None:
-    workbench_compose = _compose(ROOT / "deploy/workbench.yaml")
+    workbench_compose = _compose(ROOT / "deploy/exec.yaml")  # the one backend serves the Workbench (2026-11-04)
     workbench = next(iter(workbench_compose["services"].values()))
     assert workbench["environment"]["CASEBIBLE_R2_CONFIG_PATH"] == "/run/secrets/casebible-r2.json"
     assert "/data/probata/secrets/casebible-r2.json:/run/secrets/casebible-r2.json:ro" in workbench["volumes"]

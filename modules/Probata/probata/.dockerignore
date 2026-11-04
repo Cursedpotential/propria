@@ -63,3 +63,7 @@ modules/forks/inite-brain/*
 !modules/forks/inite-brain/src/**
 !modules/forks/inite-brain/packs/
 !modules/forks/inite-brain/packs/**
+
+# Local web installs and builds; the image builds the Workbench web app itself (2026-11-04).
+**/node_modules
+modules/workbench/web/dist

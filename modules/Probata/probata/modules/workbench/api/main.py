@@ -7,6 +7,7 @@
 # Byline: Claude Code · Sonnet · 2026-10-02 (mobile Imported view routes, /api/imported/*)
 # Byline: Claude Code · Sonnet 5.5 · 2026-10-02 (conversation actions: Extract and Send to Surreal)
 # Byline: Codex · GPT-6 · 2026-10-11 (optional adaptive discovery routes)
+# Byline: Claude Code · 2026-11-04 (assembly moved to app/assembly.py; the Platform API serves it)
 """Probata Workbench API entrypoint — the backend of Sources and Review.
 
 Sources (steps 1-4) browses the configured object stores, inspects and hashes
@@ -20,57 +21,11 @@ the Workbench wires neither. It never chunks, embeds or writes a store itself.
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
+from app.assembly import WorkbenchStaticFiles as _WorkbenchStaticFiles  # noqa: F401  (kept for tests)
+from app.assembly import _allows_spa_fallback, _cached, register_workbench  # noqa: F401
 from app.config import settings
-from app.runtime import (
-    analysis,
-    atomic_tool_actions,
-    case_identity,
-    case_management,
-    chat,
-    classification,
-    compare,
-    conversation_actions,
-    context_sources,
-    copilot,
-    documents,
-    discovery,
-    entity_extraction,
-    files,
-    health,
-    imported,
-    inspect,
-    intake_discovery,
-    knowledge,
-    knowledge_review,
-    metrics,
-    proffer,
-    proffer_batch,
-    proffer_repair_plan,
-    proffer_resources,
-    promote,
-    repairs,
-    retrieval,
-    review_overlays,
-    run_events,
-    runs,
-    sentiment,
-    source_inspection,
-    source_unit_marks,
-    tools,
-    upload,
-)
-from app.runtime import context_packages
-from app.runtime import context_reader, intake_containers, intake_packages, unit_catalog
-from app.runtime import errors
-from app.runtime.auth import authentication_middleware
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("workbench")
@@ -125,122 +80,9 @@ Workbench are not accepted. Only `/health` is public.
     ],
 )
 
-
-# Escaped errors answer with their real status and message, never a bare 500.
-errors.install(app)
-
-# Request timing + in-process metrics counters (app.runtime.metrics)
-app.add_middleware(BaseHTTPMiddleware, dispatch=metrics.timing_middleware)
-# Added after timing so authentication is the outermost boundary around API,
-# documentation, and the static frontend alike.
-app.add_middleware(BaseHTTPMiddleware, dispatch=authentication_middleware)
-
-app.include_router(health.router)
-app.include_router(analysis.router)
-app.include_router(context_sources.router)
-app.include_router(context_packages.router)
-app.include_router(context_reader.router)
-app.include_router(unit_catalog.router)
-app.include_router(intake_containers.router)
-app.include_router(intake_packages.router)
-app.include_router(intake_discovery.router)
-app.include_router(retrieval.router)
-app.include_router(upload.router)
-app.include_router(proffer.router)
-app.include_router(proffer_batch.router)
-app.include_router(proffer_repair_plan.router)
-app.include_router(proffer_resources.router)
-app.include_router(entity_extraction.router)  # /api/entities/*, /api/events/from-record (Claude Code · Opus 5.5 · 2026-09-25)
-app.include_router(source_inspection.router)
-app.include_router(source_unit_marks.router)
-app.include_router(review_overlays.router)  # metadata screen + context review (Claude Code · Opus 5.5 · 2026-09-26)
-app.include_router(files.router)
-app.include_router(promote.router)
-app.include_router(documents.router)
-app.include_router(runs.router)
-app.include_router(run_events.router)
-app.include_router(inspect.router)
-app.include_router(knowledge.router)
-app.include_router(knowledge_review.router)  # read-only reconciliation inbox; decisions stay with canonical HITL
-app.include_router(conversation_actions.router)  # /api/extractors, /api/imported/threads/{extract,send-to-surreal,.../extractions}, /api/imported/workflows/* (Claude Code · Sonnet 5.5 · 2026-10-02)
-app.include_router(atomic_tool_actions.router)  # actor-bound source tool start/status through Proffer
-app.include_router(imported.router)  # /api/imported/* — the mobile Imported view, read-only (Claude Code · Sonnet · 2026-10-02)
-app.include_router(discovery.router)
-app.include_router(case_management.router)
-app.include_router(case_identity.router)  # /api/case-identity/* — the Case page over registry (Claude Code · Opus 5.5 · 2026-10-01)
-app.include_router(chat.router)
-app.include_router(tools.router)
-app.include_router(repairs.router)
-app.include_router(copilot.router)
-app.include_router(metrics.router)
-app.include_router(classification.router)
-app.include_router(sentiment.router)
-app.include_router(compare.router)
-
-@app.on_event("startup")
-async def _warm_imported_run_state() -> None:
-    # The mobile Imported view's run-state read takes ~10 s; start it before the first phone asks.
-    from app.service import imported as imported_service
-
-    try:
-        imported_service.warm()
-    except Exception:  # never block boot on a read that only decorates a status label
-        logger.warning("Imported run-state warm-up did not start", exc_info=True)
-
-
-# Static frontend (built separately) mounted LAST so /api + /health always win.
-_static_dir = Path(settings.static_dir)
-_SPA_RESERVED_PREFIXES = frozenset({"api", "docs", "health", "openapi.json", "redoc"})
-
-
-def _allows_spa_fallback(path: str) -> bool:
-    """Return whether an unknown path may be a client-side Workbench route."""
-
-    normalized = path.lstrip("/")
-    first_segment = normalized.split("/", 1)[0]
-    final_segment = normalized.rsplit("/", 1)[-1]
-    return first_segment not in _SPA_RESERVED_PREFIXES and "." not in final_segment
-
-
-class _WorkbenchStaticFiles(StaticFiles):
-    """Serve real assets normally and fall back to Vite's SPA entry document.
-
-    API routers are mounted before this catch-all. Extensionless browser routes
-    resolve to ``index.html`` so TanStack Router can restore deep links, while a
-    missing asset-like path remains a real 404 instead of receiving HTML.
-    """
-
-    async def get_response(self, path: str, scope):  # type: ignore[override]
-        request_path = str(scope.get("path") or path)
-        try:
-            response = await super().get_response(path, scope)
-        except StarletteHTTPException as error:
-            if error.status_code == 404 and _allows_spa_fallback(request_path):
-                return _cached(FileResponse(Path(self.directory) / "index.html"), request_path)  # type: ignore[arg-type]
-            raise
-        if response.status_code == 404 and _allows_spa_fallback(request_path):
-            return _cached(FileResponse(Path(self.directory) / "index.html"), request_path)  # type: ignore[arg-type]
-        return _cached(response, request_path)
-
-
-def _cached(response, request_path: str):
-    """Entry document always revalidates; content-hashed assets never change.
-
-    Without this the browser cached index.html heuristically, and after every
-    deploy it kept pointing at a deleted hashed bundle: a blank white page until
-    a hard refresh (found live 2026-09-20, Claude Code · Fable 5.1).
-    """
-    if response.status_code == 200:
-        hashed_asset = request_path.startswith("/assets/")
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed_asset else "no-cache"
-    return response
-
-
-if _static_dir.is_dir():
-    app.mount("/", _WorkbenchStaticFiles(directory=str(_static_dir), html=True), name="static")
-    logger.info("Serving static frontend from %s", _static_dir)
-else:
-    logger.info("STATIC_DIR %s not found — no frontend mounted", _static_dir)
+# One Probata backend (2026-11-04): the route list lives in app.assembly and the Platform API calls the
+# same function. This standalone entry stays for local runs and the Workbench API test suite.
+register_workbench(app)
 
 
 if __name__ == "__main__":

@@ -132,13 +132,13 @@ def test_the_workbench_has_no_tsnet_front_sidecar() -> None:
     Workbench's private door is the HOST's own svc:workbench Tailscale Serve
     dialing the published port below — not an in-container tsnet listener.
     """
-    compose = _compose("workbench.yaml")
+    compose = _compose("exec.yaml")  # the one Probata backend serves the Workbench since 2026-11-04
     assert "tsnet-front" not in compose["services"]
-    workbench = compose["services"]["workbench"]
+    workbench = compose["services"]["platform-api"]
     assert not any(key.startswith("TSNET_") for key in workbench["environment"])
     # Single published door for both Traefik (public, Authentik-fronted) and
-    # svc:workbench Serve (tailnet): see the EDGE header in workbench.yaml.
-    assert workbench["ports"] == ["${BIND_IP:-127.0.0.1}:9071:8020"]
+    # svc:workbench Serve (tailnet); 8000 stays the private platform API port.
+    assert "${BIND_IP:-127.0.0.1}:9071:8000" in workbench["ports"]
 
 
 def test_no_deploy_manifest_publishes_a_wildcard_address() -> None:

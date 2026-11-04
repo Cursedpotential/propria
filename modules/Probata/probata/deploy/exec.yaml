@@ -14,6 +14,9 @@
 #         governed Proffer review flags; Dev/Live does not choose a case.
 # Byline: Codex · GPT-6.1-Sol · 2026-10-06 — bind read-only context readers to
 #         existing Intake/chunk/NIM settings; no new store or evidence authority.
+# Byline: Claude Code · 2026-11-04 — one Probata backend: this service also serves the
+#         Workbench (API routes + web build) on the Workbench doors (host port 9071,
+#         network workbench-publish); the separate Workbench app is retired.
 # =============================================================================
 # EXEC TIER (RUMP) — deploy on OVH-1 ("ovh1-agno"; tailnet 100.72.169.40, salem
 # private 10.1.1.122, public 40.160.5.19), the execution + surfaces box.
@@ -49,6 +52,7 @@
 #   deploy/exec.yaml
 #   Dockerfile
 #   server/**
+#   modules/workbench/**   (Workbench API package and web build, served by this app since 2026-11-04)
 # The live app must be corrected from the retired compose.exec.yaml path before
 # this source change can be considered deployed.
 #
@@ -76,7 +80,11 @@ services:
     command: uvicorn server.api.main:app --host 0.0.0.0 --port 8000
     restart: unless-stopped
     ports:
-      - "${BIND_IP:-127.0.0.1}:8000:8000"   # private platform API surface
+      - "${BIND_IP:-127.0.0.1}:8000:8000"   # private platform API surface (/v1/*)
+      # The Workbench door, unchanged since the separate Workbench app: Tailscale Serve
+      # (svc:workbench, deploy/tailscale/workbench-serve.sh) and Traefik's public Authentik hop
+      # both dial host port 9071. Workbench identity runs on every path except /health and /v1/*.
+      - "${BIND_IP:-127.0.0.1}:9071:8000"
     volumes:
       # R2 bucket "nexus" via rclone docker volume plugin — stack-wide blob store.
       - r2-nexus:/r2
@@ -94,6 +102,13 @@ services:
         target: /data/ingest-staging
         bind:
           create_host_path: false
+      # Workbench state and read-only store credentials (moved from deploy/_retired/workbench.yaml).
+      # No service-to-service token is mounted: the Platform API bearer and the evidence-operator key are gone.
+      - /data/probata/volumes/workbench/inbox:/data/inbox
+      - /data/probata/volumes/workbench/copilot:/data/copilot
+      - /data/probata/secrets/progress-board/metabase-ro:/run/secrets/intake-catalog-readonly:ro
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
+      - /data/probata/secrets/workbench/pg-reader:/run/secrets/workbench-pg-reader:ro
     env_file:
       - path: .env
         required: false
@@ -188,18 +203,73 @@ services:
       # tests/test_sbv_demotion.py pins that this var gates nothing. Setting it in
       # any env is now a no-op and safe to delete from the Coolify app env too.
       SBV_SERVICE_PASS: ${SBV_SERVICE_PASS:-}
+      # ---- Workbench surface (moved from the retired Workbench app, 2026-11-04) ----
+      # Identity: Traefik+Authentik door (socket peer 10.201.8.1 on workbench-publish) and the
+      # Tailscale Serve door (socket peer = this host's tailnet address). Same settings as before.
+      TRUSTED_AUTH_PROXY_CIDRS: ${TRAEFIK_PROXY_CIDR}  # bare: Coolify renders a `:?` message literally; auth.py fails closed on empty
+      TAILNET_AUTH_BYPASS_ENABLED: ${WORKBENCH_TAILNET_AUTH_BYPASS_ENABLED:-false}
+      TAILNET_AUTH_BYPASS_CIDRS: ${WORKBENCH_TAILNET_AUTH_BYPASS_CIDRS:-100.64.0.0/10}
+      TRUSTED_TAILSCALE_SERVE_PROXY_CIDRS: ${WORKBENCH_TAILSCALE_SERVE_PROXY_CIDRS:-}
+      TAILSCALE_DEVICE_CAPABILITY: ${WORKBENCH_TAILSCALE_DEVICE_CAPABILITY:-}
+      MACHINE_JWT_ISSUERS: ${WORKBENCH_MACHINE_JWT_ISSUERS:-}
+      MACHINE_JWT_AUDIENCE: ${WORKBENCH_MACHINE_JWT_AUDIENCE:-}
+      MACHINE_JWT_JWKS_URL: ${WORKBENCH_MACHINE_JWT_JWKS_URL:-}
+      MACHINE_JWT_ALLOWED_GROUPS: ${WORKBENCH_MACHINE_JWT_ALLOWED_GROUPS:-}
+      # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
+      PLATFORM_API_URL: http://127.0.0.1:8000
+      PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
+      PROPRIA_WORKSPACE_URL: ${PROPRIA_WORKSPACE_URL:-http://100.91.190.107:8765}
+      PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
+      MCP_SERVERS: ${MCP_SERVERS:-[]}
+      MCP_DIRECT_BYPASS_ALLOWED: ${MCP_DIRECT_BYPASS_ALLOWED:-false}
+      CONTEXTFORGE_TOKEN: ${CONTEXTFORGE_TOKEN:-${CF_GATEWAY_TOKEN:-}}
+      OPENCODE_URL: ${OPENCODE_URL:-http://100.72.169.40:4096}
+      OPENCODE_USERNAME: ${OPENCODE_USERNAME:-opencode}
+      OPENCODE_MODEL: ${OPENCODE_MODEL:-groq/llama-3.3-70b-versatile}
+      OPENCODE_WORKSPACE_DIR: ${OPENCODE_WORKSPACE_DIR:-/workspace/copilot}
+      COPILOT_PRESETS_PATH: ${COPILOT_PRESETS_PATH:-/data/copilot/presets.json}
+      INTAKE_DISCOVERY_PG_HOST: ${INTAKE_DISCOVERY_PG_HOST:-100.91.190.107}
+      INTAKE_DISCOVERY_PG_PORT: ${INTAKE_DISCOVERY_PG_PORT:-5433}
+      INTAKE_DISCOVERY_PG_DATABASE: casebible
+      INTAKE_DISCOVERY_PG_USER: metabase_ro
+      INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
+      INTAKE_DISCOVERY_INDEX_URL: ${INTAKE_DISCOVERY_INDEX_URL:-}
+      IMPORTED_PG_HOST: ${IMPORTED_PG_HOST:-100.91.190.107}
+      IMPORTED_PG_PORT: ${IMPORTED_PG_PORT:-5432}
+      IMPORTED_PG_DATABASE: platform
+      IMPORTED_PG_USER: workbench_reader
+      IMPORTED_PG_PASSWORD_FILE: /run/secrets/workbench-pg-reader
+      OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
+      SOURCE_ROOTS_JSON: ${SOURCE_ROOTS_JSON:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     # No depends_on the database service — it is hosted on another box.
     # No public Traefik router is attached. Workbench and private callers reach
     # this port through the tailnet/private service network while the OIDC
     # rollout is completed.
     networks:
-      - probata   # cross-app docker-DNS to contextforge / platform-tools (2026-07-19 split)
+      # Traefik's public hop to host port 9071 arrives masqueraded as this network's gateway
+      # (10.201.8.1 = TRAEFIK_PROXY_CIDR), which keeps the two Workbench doors distinguishable.
+      workbench-publish:
+        gw_priority: 1
+      probata: {}   # cross-app docker-DNS to contextforge / platform-tools (2026-07-19 split)
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
 networks:
   probata:
     external: true   # shared cross-app network on OVH-1 (created 2026-07-19 split)
+  workbench-publish:  # moved from the retired Workbench app; same name and subnet
+    name: workbench-publish
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.201.8.0/29
+          gateway: 10.201.8.1
 
 volumes:
   # Cloudflare R2 bucket "nexus" via the rclone volume plugin (host config:
