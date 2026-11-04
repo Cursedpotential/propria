@@ -33,7 +33,7 @@ Each stored `content_hash` equals the sha256 of the committed blob, the local wo
 
 Read back: `docstore-search` (domain `infra`) ranks the PostgreSQL inventory first (score 0.965); `docstore-get` returns the full checklist body.
 
-## Snapshot files (gitignored, kept in this folder on the desktop)
+## Snapshot files (gitignored; only in the desktop's main checkout, `E:/AI_Workspace/Projects/Propria`, at this path)
 
 | File | sha256 |
 |---|---|
@@ -47,4 +47,14 @@ Read back: `docstore-search` (domain `infra`) ranks the PostgreSQL inventory fir
 
 - The live probe (`tests/release/coco_retention_probe.py`) and dot's tests were run on Linux (WSL, the image's lock file), not inside the container, which has no pytest.
 - No source was missing, so the hold path (`RetractionHeld`) did not fire on the live store; it is proven only by the probe.
-- `docstore-search` reported `critical_context.status: unavailable` ("Critical decisions could not be verified"); not investigated here.
+
+## Regression this deploy caused, and its fix
+
+- **Cause:** the upgrade to `mcp` 2.3.0 / `fastmcp` 4.1.6. `streamable_http_client` now yields `(read, write)` with no session-id callback, and the SDK's HTTP library is `httpx2`. The control server's native client unpacked three values, so every native Docstore call failed from the 10:36Z deploy until the fix: flags (search showed "critical decisions unavailable"), flag writes, revisions, handoffs, `verify_index`, admin calls and memory writes. Search, get and the sync runs were not affected; they don't use that client.
+- **Fix:** commit `84148027e` (native_transport, governance, cli, surface, remote_memory; `httpx2>=2.16.0` declared). Before the commit, the patched code ran inside the live container against the real endpoint (102 flags read). On Linux: retention policy 30 passed, retention probe verified, control tests 332 passed and 3 skipped.
+- **Deployed:** n8js5fdpsykgilgy8anbacfj, container `20261104T125307`, healthy. Live after deploy: `docstore-flags` returns flags, `docstore-search` reports `critical_context.status: active`, `docstore-verify-index` runs, `docstore-memory-recall` works.
+- **The native server sends no session id** under the protocol SDK 2.3 negotiates, so session cleanup reports `no_session`. Asked for the older protocol (`2025-06-18`), the same server does send one.
+
+## Found, not fixed
+
+- `docstore-verify-index` builds the stored path as `docs/` + the given path. Everything under the mounted root is stored as `propria/docs/...` (see `scripts/docstore/scope.py` `ROOTS`), so it reports those files `missing`. Selected admission (`admission.py`) also requires `docs/` paths. Both predate this deploy; they are a multi-root gap in the control tools.
