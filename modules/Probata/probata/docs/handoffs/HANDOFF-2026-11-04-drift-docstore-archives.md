@@ -26,6 +26,8 @@
 - Docstore client CLI connection: `~/.propria/connection.toml`.
 - Docstore git-sync design, proposal only: `docs/planning/docstore-git-sync-20261104/DESIGN.md` (`ff698d02d`).
 - Owner rule recorded in `~/.claude/AGENTS.md`: no archives on servers.
+- Coolify descriptions for `surreal-case` and `surreal-docs` corrected (the HTTP 500 was Coolify's varchar(255)
+  description column); coolify-write now refuses a description over 255 characters (propria-plugins `9d84ab9`).
 
 ## In flight — resume here
 
@@ -49,6 +51,5 @@
 
 - Docstore CLI full `sync` fails: the unselected ADR `projections` response is over the gateway's 1 MiB SSE limit, and
   numeric ADR selectors cannot reach the 101 `adr:legacy_*` records (`scripts/docstore/adr.py` `selection`).
-- Coolify description PATCH returns HTTP 500 for `surreal-case` and `surreal-docs`.
 - ccc catch-up logged 8 "ownership transfer" errors; some files may be missing from the index.
 - Local `pg_service.conf`/`pgpass.conf` point at dead port 5434; the catalog is on 5433.
