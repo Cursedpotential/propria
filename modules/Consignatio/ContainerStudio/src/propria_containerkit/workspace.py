@@ -268,9 +268,14 @@ class SurrealWorkspace:
                 raise WorkspaceUnavailable(str(exc)) from exc
             if isinstance(exc, WorkspaceUnavailable):
                 raise
+            where = self.config.public().get("endpoint") or str(self.config.embedded_path or "")
+            if isinstance(exc, (ConnectionError, OSError, TimeoutError)):
+                raise WorkspaceUnavailable(
+                    f"SurrealDB at {where} could not be reached ({type(exc).__name__}: {exc}); "
+                    f"check that it is running and that this host can reach it. No fallback was used") from exc
             raise WorkspaceUnavailable(
-                "Selected SurrealDB connection failed (" + type(exc).__name__ + "). "
-                "Install the pinned SDK/native extra, verify storage permissions or hosted authentication; "
+                f"SurrealDB connection to {where} failed ({type(exc).__name__}: {exc}). "
+                "Check the login, namespace and database, or for embedded mode the storage permissions; "
                 "no fallback was used") from exc
         return self
 

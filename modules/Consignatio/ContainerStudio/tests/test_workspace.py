@@ -230,3 +230,40 @@ def test_reassemble_route_needs_a_superindex_login(phone_files, tmp_path, monkey
         monkeypatch.setenv('CS_SUPERINDEX_DSN', 'postgresql://unused')
         assert client.post('/api/reassemble', json={'root_id': 'vault'}).status_code == 409
         assert client.post('/api/reassemble', json={'root_id': 'vault', 'subpath': '../x'}).status_code == 403
+
+
+def test_top_level_files_scan_does_not_recurse(phone_files, tmp_path):
+    """recursive=False scans only the files directly in the folder (loose files at the vault/v1 root)."""
+    from propria_containerkit.storage import LocalStorage
+    (phone_files / 'loose.pdf').write_bytes(b'%PDF-1.4')
+    deep = {i.key for i in LocalStorage(phone_files).list()}
+    top = {i.key for i in LocalStorage(phone_files, recursive=False).list()}
+    assert 'loose.pdf' in top and all('/' not in k for k in top)
+    assert any('/' in k for k in deep) and top < deep
+    ws, _ = store(tmp_path)
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={'vault': phone_files})
+    with TestClient(app) as client:
+        r = client.post('/api/scans', json={'root_id': 'vault', 'recursive': False})
+        assert r.status_code == 200 and r.json()['source_label'] == 'vault (files directly here)'
+
+
+def test_importing_the_api_builds_no_app(monkeypatch):
+    """Importing the kit never reads CS_* settings; a bad value only fails when an app is built."""
+    import importlib
+    import propria_containerkit.api as api
+    monkeypatch.setenv('CS_SCAN_ROOTS_JSON', 'not json')
+    importlib.reload(api)
+    assert 'app' not in vars(api)
+
+
+def test_unreachable_hosted_database_names_the_endpoint():
+    """A refused hosted connection says which SurrealDB endpoint could not be reached."""
+    from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+    cfg = WorkspaceConfig(mode='hosted', url='ws://127.0.0.1:9/rpc', namespace='n', database='d',
+                          username='u', password='p', insecure_remote_ok=True)
+    try:
+        SurrealWorkspace(cfg).connect()
+    except WorkspaceUnavailable as exc:
+        assert '127.0.0.1:9' in str(exc), str(exc)
+    else:
+        raise AssertionError('connected to a closed port')

@@ -32,6 +32,7 @@ class ScanRequest(BaseModel):
     subpath: str = Field(default="", max_length=4096)
     provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "generic"] = "auto"
     inspect_zip: bool = False
+    recursive: bool = True
 
 
 class ReassembleRequest(BaseModel):
@@ -274,8 +275,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(403, detail=str(exc) + "; configure CS_SCAN_ROOTS_JSON") from exc
         if not target.is_dir():
             raise HTTPException(404, detail="Source folder is unavailable: " + (sub or root_id))
-        label = f"{root_id}/{sub}" if sub else root_id
-        report = discover(LocalStorage(target), provider=request.provider, inspect_zip=request.inspect_zip)
+        label = (f"{root_id}/{sub}" if sub else root_id) + ("" if request.recursive else " (files directly here)")
+        report = discover(LocalStorage(target, recursive=request.recursive), provider=request.provider,
+                          inspect_zip=request.inspect_zip)
         outcome = available().save_report(report, source_label=label)
         return {"containers": len(report.containers), "packages": len(report.packages),
             "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
@@ -511,4 +513,12 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     return app
 
 
-app = create_app()
+def __getattr__(name: str):
+    """Build ``app`` only when asked for it, so importing this module has no side effects.
+
+    ``container-studio serve`` uses ``create_app`` as a factory; ``propria_containerkit.api:app``
+    still works for callers that name it.
+    """
+    if name == "app":
+        return create_app()
+    raise AttributeError(name)

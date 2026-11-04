@@ -8,11 +8,11 @@ import { FolderTree } from '../components/FolderTree'
 
 export function Discover(){
  const client=useQueryClient(); const {data:roots,isPending,error}=useQuery({queryKey:['roots'],queryFn:api.roots})
- const [root,setRoot]=useState(''),[subpath,setSubpath]=useState<string|null>(null),[provider,setProvider]=useState('auto'),[zip,setZip]=useState(false),[listing,setListing]=useState<'si'|'mount'|''>('')
+ const [root,setRoot]=useState(''),[subpath,setSubpath]=useState<string|null>(null),[provider,setProvider]=useState('auto'),[zip,setZip]=useState(false),[recursive,setRecursive]=useState(true),[listing,setListing]=useState<'si'|'mount'|''>('')
  const si=useQuery({queryKey:['superindex'],queryFn:api.superindex,retry:false})
  const source=listing||(si.data?.configured?'si':'mount')
  const activeRoot=root||roots?.find(r=>r.exists)?.id||''
- const mutation=useMutation({mutationFn:()=>source==='si'?api.reassemble(activeRoot,subpath??'',provider):api.scan(activeRoot,subpath??'',provider,zip),onSuccess:async()=>{for(const k of ['containers','packages','findings','roster','container-view'])await client.invalidateQueries({queryKey:[k]})}})
+ const mutation=useMutation({mutationFn:()=>source==='si'?api.reassemble(activeRoot,subpath??'',provider):api.scan(activeRoot,subpath??'',provider,zip,recursive),onSuccess:async()=>{for(const k of ['containers','packages','findings','roster','container-view'])await client.invalidateQueries({queryKey:[k]})}})
  if(isPending)return <Loading/>
  if(error)return <ErrorState error={error}/>
  return <div className="fade-in"><div className="page-heading"><div><div className="eyebrow">DISCOVERY</div><h1>Scan a folder</h1><p>Browse the vault, pick any folder, scan it read-only, and review what it found below.</p></div></div>
@@ -26,6 +26,7 @@ export function Discover(){
    <div className="discovery-intro"><div className="discovery-bigicon"><ScanLine size={22}/></div><div><h2>Selected folder</h2><p className="mono selected-path">{subpath===null?'Click a folder in the tree':(activeRoot+(subpath?'/'+subpath:''))}</p></div></div>
    <label>Provider detector<select value={provider} onChange={e=>setProvider(e.target.value)}><option value="auto">Auto-detect source type</option><option value="phone">Phone messages</option><option value="snapchat">Snapchat</option><option value="facebook">Facebook / Messenger</option><option value="google_takeout">Google Takeout</option><option value="generic">Unclassified</option></select></label>
    <label>Listing from<select value={source} onChange={e=>setListing(e.target.value as 'si'|'mount')}><option value="si" disabled={!si.data?.configured}>Superindex catalog, with reassembly{si.data?.configured?'':' (not configured)'}</option><option value="mount">Files in the vault mount</option></select></label>
+   {source==='mount'&&<label className="toggle-row"><input type="checkbox" checked={recursive} onChange={e=>setRecursive(e.target.checked)}/><div><strong>Include subfolders</strong><small>Off scans only the loose files directly in this folder</small></div></label>}
    {source==='mount'&&<label className="toggle-row"><input type="checkbox" checked={zip} onChange={e=>setZip(e.target.checked)}/><div><strong>Inspect archive directories</strong><small>List ZIP members without extracting the archive</small></div></label>}
    <button className="primary-action" type="submit" disabled={mutation.isPending||subpath===null}>{mutation.isPending?'Scanning…':'Scan this folder'}<ArrowRight size={17}/></button>
    {mutation.error&&<div className="error-banner">{mutation.error instanceof Error?mutation.error.message:'Scan failed'}</div>}

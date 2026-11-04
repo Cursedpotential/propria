@@ -27,11 +27,13 @@ class Storage(Protocol):
 class LocalStorage:
     """Safe local filesystem adapter with exclusive writes and no symlink traversal."""
 
-    def __init__(self, root: str | Path):
+    def __init__(self, root: str | Path, *, recursive: bool = True):
+        """Open a read-only view of ``root``; ``recursive=False`` lists only the files directly in it."""
         self.root = Path(root).expanduser().resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("Storage root must be a directory")
-        self.identity = self.root.as_uri()
+        self.recursive = recursive
+        self.identity = self.root.as_uri() + ("" if recursive else "#top-level-files")
 
     def _path(self, key: str, *, writing: bool = False) -> Path:
         safe_key(key)
@@ -50,7 +52,7 @@ class LocalStorage:
         if prefix:
             safe_key(prefix)
         for directory, folders, files in os.walk(self.root, followlinks=False):
-            folders[:] = sorted(f for f in folders if not (Path(directory) / f).is_symlink())
+            folders[:] = sorted(f for f in folders if not (Path(directory) / f).is_symlink()) if self.recursive else []
             for name in sorted(files):
                 src = Path(directory) / name
                 if src.is_symlink():

@@ -24,7 +24,7 @@ export const api = {
   tree: (root: string, path: string) => request<TreeListing>(`/tree?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`),
   superindex: () => request<{configured: boolean; prefixes: Record<string,string>}>('/superindex'),
   reassemble: (root_id: string, subpath: string, provider: string) => request<ScanResult>('/reassemble', { method: 'POST', body: JSON.stringify({root_id,subpath,provider}) }),
-  scan: (root_id: string, subpath: string, provider: string, inspect_zip: boolean) => request<ScanResult>('/scans', { method: 'POST', body: JSON.stringify({root_id,subpath,provider,inspect_zip}) }),
+  scan: (root_id: string, subpath: string, provider: string, inspect_zip: boolean, recursive = true) => request<ScanResult>('/scans', { method: 'POST', body: JSON.stringify({root_id,subpath,provider,inspect_zip,recursive}) }),
   triage: (package_ids: string[], action: PackageUnit['selection']) => request<{changed_count: number}>('/triage', { method: 'POST', body: JSON.stringify({package_ids,action,actor:'container-studio-ui'}) }),
   outbox: () => request<OutboxItem[]>('/platform/outbox'),
   stage: (id: string) => request<{outbox_id:string;state:string;idempotent:boolean}>(`/platform/stage/${encodeURIComponent(id)}`, { method:'POST' }),

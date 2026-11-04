@@ -183,7 +183,7 @@ def main(argv=None):
                 raise PermissionError('Non-loopback listen requires --allow-remote and a trusted gateway')
             try:import uvicorn
             except ImportError as exc:raise RuntimeError('Install container-studio-buildkit[ui]') from exc
-            uvicorn.run('propria_containerkit.api:app',host=args.host,port=args.port,log_level='info')
+            uvicorn.run('propria_containerkit.api:create_app',factory=True,host=args.host,port=args.port,log_level='info')
         elif args.cmd in ('scan','roster','promote-local'):
             if args.cmd=='promote-local' and (not args.root or args.bucket or args.drive_folder):
                 raise ValueError('Only --root local source is supported for this copy-only promoter')
