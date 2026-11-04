@@ -85,9 +85,9 @@ async def native_call(function,args):
     """Use the existing dedicated memory MCP; credentials never enter tool arguments."""
     from fastmcp import Client
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'plugins/docstore/control'))
-    from native_transport import DocstoreTransport
-    def factory(**kwargs):
-        return httpx.AsyncClient(**{**kwargs,'timeout':30,'follow_redirects':False,'trust_env':False})
+    from native_transport import DocstoreTransport, client_factory
+    import httpx2
+    factory=client_factory(30)  # httpx2: MCP SDK 2.x's HTTP library (Claude Code · Opus 5.5 · 2026-11-04)
     transport=DocstoreTransport(os.environ['MEMORY_MCP_URL'],headers={
         'Authorization':'Basic '+os.environ['MEMORY_BASIC_AUTH'],
         'surreal-ns':os.environ.get('MEMORY_SURREAL_NS','probata_memory'),
@@ -95,7 +95,7 @@ async def native_call(function,args):
     try:
         async with Client(transport,timeout=40) as client:
             result=await client.call_tool('run',{'function':'fn::'+function,'args':args},raise_on_error=False)
-    except (httpx.HTTPError,OSError,TimeoutError) as exc:
+    except (httpx.HTTPError,httpx2.HTTPError,OSError,TimeoutError) as exc:
         raise MemoryFailure(503,{'reason':'the memory service could not be reached','error':type(exc).__name__}) from None
     value=result.structured_content
     text=''.join(getattr(c,'text','') for c in result.content)

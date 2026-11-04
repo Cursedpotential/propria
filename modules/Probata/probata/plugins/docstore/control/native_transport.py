@@ -3,19 +3,52 @@
 The deployed endpoint acknowledges DELETE with 202. Confirm closure with a
 read-only ping of that same session (404), rather than suppressing SDK logs or
 rewriting HTTP status codes. Session IDs and credentials never enter diagnostics.
+
+MCP SDK 2.x (mcp>=2, fastmcp>=4) changed two things this adapter depends on:
+the SDK's HTTP layer is `httpx2`, so the client must be an `httpx2.AsyncClient`;
+and `streamable_http_client` yields `(read, write)` with no session-id callback,
+so the session id is read from the `mcp-session-id` response header, the way
+fastmcp 4's own StreamableHttpTransport does it. The 3-tuple unpack broke every
+native Docstore call (flags, revisions, handoffs, admin) after the 2026-11-04
+dependency upgrade. Byline: Claude Code · Opus 5.5 · 2026-11-04.
 """
 import logging
 from contextlib import asynccontextmanager
 
 import anyio
+import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from fastmcp.client.transports import StreamableHttpTransport
 
 logger = logging.getLogger(__name__)
 
+SESSION_HEADER = 'mcp-session-id'
+
+
+def client_factory(timeout: float):
+    """Return the httpx client factory every native Docstore connection uses.
+
+    Input: per-request timeout in seconds. Output: a factory that builds an
+    `httpx2.AsyncClient` (the HTTP library MCP SDK 2.x requires) with redirects off
+    and no proxy/env credentials, so Basic auth never follows a redirect. Pick this
+    over a hand-built client so governance, the CLI and the admin surface stay on one
+    transport shape.
+    """
+    def factory(**kwargs):
+        kwargs.update(timeout=timeout, follow_redirects=False, trust_env=False)
+        return httpx2.AsyncClient(**kwargs)
+    return factory
+
 
 async def close_session(http, url, session_id, protocol=None):
+    """Terminate one native MCP session and report how closure was confirmed.
+
+    Inputs: the open HTTP client, endpoint URL, session id and negotiated protocol.
+    Output: {'state': ...} plus the DELETE/probe status codes. Side effects: one DELETE
+    and, on 202, one read-only ping. Never raises: cleanup must not turn a committed
+    write into an apparent failure.
+    """
     if not session_id:
         return {'state': 'no_session'}
     headers = {'Mcp-Session-Id': session_id, 'Accept': 'application/json, text/event-stream'}
@@ -50,20 +83,27 @@ class DocstoreTransport(StreamableHttpTransport):
     @asynccontextmanager
     async def connect_session(self, **session_kwargs):
         protocol = None
+        session_id = None
+
         async def remember_protocol(request):
             nonlocal protocol
             protocol = request.headers.get('MCP-Protocol-Version', protocol)
+
+        async def remember_session(response):
+            nonlocal session_id
+            session_id = response.headers.get(SESSION_HEADER, session_id)
+
         self.cleanup_result = {'state': 'not_closed'}
         if self.httpx_client_factory is None:
             raise ValueError('Docstore requires its dedicated HTTP client factory')
         http = self.httpx_client_factory(headers=dict(self.headers), auth=self.auth)
         http.event_hooks.setdefault('request', []).append(remember_protocol)
+        http.event_hooks.setdefault('response', []).append(remember_session)
         async with http:
-            async with streamable_http_client(self.url, http_client=http, terminate_on_close=False) as transport:
-                read, write, session_id = transport
-                self._get_session_id_cb = session_id
+            async with streamable_http_client(self.url, http_client=http, terminate_on_close=False) as (read, write):
                 try:
                     async with ClientSession(read, write, **session_kwargs) as session:
                         yield session
                 finally:
-                    self.cleanup_result = await close_session(http, self.url, session_id(), protocol)
+                    self._session_id = session_id
+                    self.cleanup_result = await close_session(http, self.url, session_id, protocol)

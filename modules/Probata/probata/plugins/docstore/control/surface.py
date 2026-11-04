@@ -21,7 +21,6 @@ import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
-import httpx
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import Field
@@ -83,13 +82,10 @@ DISCLAIMER = (
 
 
 def _native_transport(url: str, auth: str, ns: str, db: str):
-    from native_transport import DocstoreTransport
+    from native_transport import DocstoreTransport, client_factory
 
-    def factory(**kwargs):
-        kwargs.update(timeout=30, follow_redirects=False, trust_env=False)
-        return httpx.AsyncClient(**kwargs)
     return DocstoreTransport(url, headers={"Authorization": "Basic " + auth, "surreal-ns": ns, "surreal-db": db},
-                             httpx_client_factory=factory)
+                             httpx_client_factory=client_factory(30))
 
 
 def register(mcp: FastMCP, config, helpers: dict[str, Any]) -> None:

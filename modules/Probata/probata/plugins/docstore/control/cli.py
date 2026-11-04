@@ -13,7 +13,6 @@ from urllib.parse import urlsplit
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 from native_transport import DocstoreTransport
-import httpx
 
 from server import Config, build_server
 
@@ -194,10 +193,9 @@ async def run(args, config: Config):
         headers = {"surreal-ns": "probata", "surreal-db": "docs"}
         if values.get("DOCSTORE_BASIC_AUTH"):
             headers["Authorization"] = "Basic " + values["DOCSTORE_BASIC_AUTH"]
-        def factory(**kwargs):
-            kwargs.update(timeout=15, follow_redirects=False, trust_env=False)
-            return httpx.AsyncClient(**kwargs)
-        async with Client(DocstoreTransport(endpoint, headers=headers, httpx_client_factory=factory), timeout=20) as client:
+        from native_transport import client_factory
+        async with Client(DocstoreTransport(endpoint, headers=headers, httpx_client_factory=client_factory(15)),
+                          timeout=20) as client:
             if args.command == "native-probe":
                 result = await client.call_tool("select", {"target": "document", "fields": "id", "limit_clause": 1}, raise_on_error=False)
                 return {"ok": not result.is_error, "server": "docstore-surreal", "operation": "select document id limit 1",

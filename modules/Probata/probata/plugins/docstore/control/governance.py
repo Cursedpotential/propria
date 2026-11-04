@@ -12,8 +12,9 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import httpx
+import httpx2
 from fastmcp import Client
-from native_transport import DocstoreTransport
+from native_transport import DocstoreTransport, client_factory
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,12 +42,9 @@ async def native_client(config):
         raise ToolError("Dedicated native Docstore endpoint must be credential-free HTTPS")
     if not config.native_auth:
         raise ToolError("DOCSTORE_BASIC_AUTH is required for native documentation operations")
-    def factory(**kwargs):
-        kwargs.update(timeout=20, follow_redirects=False, trust_env=False)
-        return httpx.AsyncClient(**kwargs)
     transport = DocstoreTransport(endpoint,
         headers={"Authorization": "Basic " + config.native_auth, "surreal-ns": "probata", "surreal-db": "docs"},
-        httpx_client_factory=factory)
+        httpx_client_factory=client_factory(20))
     async with Client(transport, timeout=25) as client:
         yield client
 
@@ -108,7 +106,7 @@ async def query(config, sql: str, parameters: dict | None = None, *, client=None
         return value
     except ToolError:
         raise
-    except (httpx.HTTPError, OSError, TimeoutError) as exc:
+    except (httpx.HTTPError, httpx2.HTTPError, OSError, TimeoutError) as exc:
         raise ToolError(f"Native Docstore unavailable: {type(exc).__name__}") from None
     except Exception as exc:
         raise ToolError(f"Native Docstore returned an invalid response: {type(exc).__name__}") from None
