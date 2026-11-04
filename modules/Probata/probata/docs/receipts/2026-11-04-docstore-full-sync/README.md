@@ -1,0 +1,50 @@
+# Docstore first full sync on CocoIndex 1.1.0 — 2026-11-04
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04. Owner go-ahead: "Push and run" (05:34 EST)._
+
+## What ran
+
+| Step | Result |
+|---|---|
+| Code | `c04721014` on `main`: CocoIndex 1.1.0 retention guard (`retention.py`) and dot's fail-closed policy (`retention_policy.py`, `source_presence.py`). Dependencies from `e7b450f01` (CocoIndex 1.1.0, SurrealDB SDK 3.0.0b11, DuckDB 2.0.0, fastmcp 4.1.6). |
+| Deploy | Coolify `propria-docstore` (`ywo2qvc5catoa79zgdur5o2j`), deployment `w5bxbxjpwjmeb9nr4l3wgzwv`, container started 10:36:25Z. Versions read in the container: cocoindex 1.1.0, surrealdb 3.0.0-beta.11, duckdb 2.0.0, fastmcp 4.1.6. |
+| Baseline | `before.ndjson`: 1,584 documents, 21,348 chunks, 21,348 `chunk_of` edges. |
+| Preview 1 | `app.update(preview=True)` under the worker lock: 1,219 files unchanged, 0 adds, 0 deletes, 0 errors. |
+| Run 1 | `a2b19088080d4213975a7b907e2831f0`, 40 s, `retract_paths` empty. CDC verified 1,219/1,219, 0 missing, 0 hash mismatches. |
+| Diff 1 | `after-run1.ndjson` is byte-identical to `before.ndjson`: every document, body, chunk text, vector and edge unchanged. |
+| Staging | dot's six reports (commits `e85a05c15d`, `640834bc`, local `main`, not pushed) copied from `main` to `/data/probata/volumes/docstore-sources/reviews/infrastructure-20261104/` (root:root 644). |
+| Preview 2 | 6 file adds, 6 chunk-group adds, 0 deletes, 0 errors. |
+| Run 2 | `639389292a2348ea89a44fe435cb0384`, 72 s. CDC verified 1,225/1,225, 0 missing, 0 mismatches. 6 documents enriched (remote LLM), 0 failed. |
+| Diff 2 | `after-run2.ndjson`: +6 documents, +64 chunks, +64 edges; all 1,584 / 21,348 / 21,348 earlier records unchanged. |
+| Health | Container `healthy`, `/health` `ok: true`. |
+
+## The six reports
+
+Each stored `content_hash` equals the sha256 of the committed blob, the local working copy and the staged copy.
+
+| Canonical path (`propria/docs/reviews/infrastructure-20261104/…`) | sha256 | Chunks |
+|---|---|---|
+| `README.md` | `e89755936c4d93941dff7692e9cfc986ba748761ad51303458e0d4e0379ee6d7` | 5 |
+| `coolify-description-review-20261104.md` | `47f7599fcc5967dedbf5043de5b1cac27a55d99b36e019bed90f1ed31a45a39f` | 4 |
+| `host-services-inventory-20261104.md` | `67b11fbb0efff9a270d75149beaef9bd54946fe123232d81bf77755ad76fc419` | 11 |
+| `postgres-consolidation-inventory-20261104.md` | `f8abfce56548f0d4b5fb0f7fef1533c524ffeb681ab7b32fe4a2c862f2db51ee` | 23 |
+| `propria-download-pin-audit-2026-11-04.md` | `cdd3ea104c1327339cf1217e0cbefbdaa9d5952e5522c0c87e0708919a6a2bd5` | 16 |
+| `storage-deployment-checklist-20261104.md` | `f9ea4788e322f2c45cb21e575b329099d6b9aa732bff27b00fa8319c65f57e18` | 5 |
+
+Read back: `docstore-search` (domain `infra`) ranks the PostgreSQL inventory first (score 0.965); `docstore-get` returns the full checklist body.
+
+## Snapshot files (gitignored, kept in this folder on the desktop)
+
+| File | sha256 |
+|---|---|
+| `before.ndjson` | `a36c04646885701fa0a3aa4fae287b805210310aa7b4654675c8c461e9777226` |
+| `after-run1.ndjson` | `a36c04646885701fa0a3aa4fae287b805210310aa7b4654675c8c461e9777226` |
+| `after-run2.ndjson` | `929cd37f43d73dede39638d53de0ddd004e687deb01c308288ed99eaa5847b35` |
+
+`snapshot.py take` hashes in SurrealDB (bodies, texts and vectors never leave the server); `snapshot.py diff` compares two snapshots.
+
+## Not covered
+
+- The live probe (`tests/release/coco_retention_probe.py`) and dot's tests were run on Linux (WSL, the image's lock file), not inside the container, which has no pytest.
+- No source was missing, so the hold path (`RetractionHeld`) did not fire on the live store; it is proven only by the probe.
+- `docstore-search` reported `critical_context.status: unavailable` ("Critical decisions could not be verified"); not investigated here.
