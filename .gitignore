@@ -261,3 +261,5 @@ Secrets/
 /.review_hold/
 # CocoIndex Code (ccc)
 /.cocoindex_code/
+# anchor-memory plugin session checkpoints: machine-local, never tracked (owner, 2026-11-04).
+/.anchor/
