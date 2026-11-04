@@ -1,7 +1,7 @@
-# Preserve the deployed 1.0.4 image and dependencies; change only transport guards.
-FROM ghcr.io/ibm/mcp-context-forge@sha256:18fb40e1b34a783acd4bbbc84929e41c0465938ebea71e211bd22efb6b9c71e2
+# Upstream ContextForge v1.1.0, pinned by digest, with our plugin modes and tailnet patch applied.
+FROM ghcr.io/ibm/mcp-context-forge@sha256:7eb21fb9a8070df59435c03c76c40d8c71230c55ba89f884f2482d2cc81cff1c
 USER root
-COPY patch_transport.py test_transport.py /opt/propria-contextforge/
-RUN python /opt/propria-contextforge/test_transport.py /app/mcpgateway/transports/streamablehttp_transport.py /opt/propria-contextforge/patch_transport.py \
-    && python /opt/propria-contextforge/patch_transport.py /app/mcpgateway/transports/streamablehttp_transport.py
+COPY apply_plugin_modes.py patch_allow_tailnet.py /opt/propria-contextforge/
+RUN /app/.venv/bin/python /opt/propria-contextforge/apply_plugin_modes.py /app/plugins/config.yaml \
+ && /app/.venv/bin/python /opt/propria-contextforge/patch_allow_tailnet.py
 USER 10001:10001

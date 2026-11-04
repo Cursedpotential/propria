@@ -110,22 +110,22 @@ def render(rows, a, label: str | None = None) -> None:
     if not a.sql:
         rows = [{k: _flat(v, a.cell) for k, v in r.items()} for r in rows]
 
-    fd, path = tempfile.mkstemp(suffix=".ndjson")
+    # The scratch file is created inside the quarantine folder it ends up in. Creating it in the
+    # system temp folder and renaming it there failed on Windows whenever temp (C:) and the repo
+    # (E:) were on different drives: WinError 17 after every query. Byline: Claude Code · Opus 5.5 · 2026-11-04.
+    quarantine = REPO / "to_be_deleted" / "query-scratch"
+    quarantine.mkdir(parents=True, exist_ok=True)
+    fd, path = tempfile.mkstemp(suffix=".ndjson", dir=quarantine)
     os.close(fd)
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            for r in rows:
-                f.write(json.dumps(r, default=str, ensure_ascii=False) + NL)
-        lit = path.replace(chr(92), "/").replace("'", "''")
-        con = duckdb.connect()
-        con.execute(f"CREATE TABLE r AS SELECT * FROM read_json_auto('{lit}', format='newline_delimited', union_by_name=true, sample_size=-1)")
-        rel = con.sql(a.sql) if a.sql else con.sql("SELECT * FROM r")
-        rel.show(max_width=a.width, max_rows=a.max_rows, max_col_width=a.cell)
-        con.close()
-    finally:
-        quarantine = REPO / "to_be_deleted" / "query-scratch"
-        quarantine.mkdir(parents=True, exist_ok=True)
-        pathlib.Path(path).replace(quarantine / pathlib.Path(path).name)
+    with open(path, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, default=str, ensure_ascii=False) + NL)
+    lit = path.replace(chr(92), "/").replace("'", "''")
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE r AS SELECT * FROM read_json_auto('{lit}', format='newline_delimited', union_by_name=true, sample_size=-1)")
+    rel = con.sql(a.sql) if a.sql else con.sql("SELECT * FROM r")
+    rel.show(max_width=a.width, max_rows=a.max_rows, max_col_width=a.cell)
+    con.close()
 
 
 async def connect(target: str, ns: str, db_name: str):

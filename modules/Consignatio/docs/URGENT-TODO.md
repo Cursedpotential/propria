@@ -4,25 +4,32 @@
 
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
+- [ ] The Superindex app deploys from branch `claude/charming-keller-5cs88s`, not main. Its catalog connection (password file, `coolify` network), the bucket mount and the `si_` folder names exist only on that branch, so a deploy from main today would break it. Merge it to main.
+- [ ] Scan-and-replace system (Matt, 2026-11-02, for later): scan text and replace names with stand-ins specific enough that nobody gets confused about who's meant, such as initials. People share names, so each person needs their own code.
+- [ ] Dated one-shot scripts under `casebible/tools/` that filter `table_name='$t'` or `IN ('$names')` next to `table_schema='si'` still pass old table names, and `cb_load_raw.py` would load unprefixed tables into `si`. Fix when one is rerun; `si.si_merge_map` has the names.
+- [ ] Zero-byte Takeout files: 9,246 of 21,777 on D: have no same-name copy with bytes anywhere. Decide what to do with `Takeout -  matt.salemnet` on D: and F:, and exclude zero files from keepers (keepers aren't picked yet).
+- [ ] Premade search tools for the catalog, PostgreSQL, SurrealDB and the Superindex (Matt, 2026-11-01, for later): an agent fills in a query and variables and gets its answer quickly, instead of writing custom code each time, which burns context and money.
+- [ ] Route catalog searches through DuckDB instead of `psql` (owner 2026-11-01). The `duckdb-elt` service exposes set operations, and catalog access through it is untested; the published Parquet copy of the catalog is the other route.
+
 <!-- MAP:START -->
 ## Map: where everything is (owner 2026-10-02 19:30, option A)
 
 > _Claude Code · Opus 5.5 · 2026-10-02. Keep this short; the detail lives in the registry._
 
-**Start here: `raw_duck.catalog_registry`** (PG `casebible`, container `casebible-pg-*` on ovh-files). One row per catalog table and per outside object (buckets, Workers, ledgers, VPS folders, Weaviate collections): what it covers, as of when, `current` / `superseded` / `historical` / `unknown`, what replaced it, which script made it. Every table's own comment starts with `[registry: STATUS, as of …]`. Rebuild: `casebible/tools/catalog_registry_build.py`.
+**Start here: `si.si_catalog_registry`** (PG `casebible`, container `casebible-pg-*` on ovh-files). One row per catalog table and per outside object (buckets, Workers, ledgers, VPS folders, Weaviate collections): what it covers, as of when, `current` / `superseded` / `historical` / `unknown`, what replaced it, which script made it. Every table's own comment starts with `[registry: STATUS, as of …]`. Rebuild: `casebible/tools/catalog_registry_build.py`.
 
 | Question | Where |
 |---|---|
-| What exists in which bucket (B2 and R2)? | `raw_duck.bucket_objects_current` (whole-bucket listings; loader `casebible/tools/bucket_objects_load.py`, raw listings in ovh-files `/data/consignatio/listings/`) |
-| Where did each file come from? | `raw_duck.source_occurrences` (frozen 2026-09-14) and `catalog_reconcile.*` (2026-09-20) |
-| Vault: kept copy vs deleted copy | `raw_duck.vault_keep_v7` ⋈ `vault_delete_v7` |
+| What exists in which bucket (B2 and R2)? | `si.si_bucket_objects_current` (whole-bucket listings; loader `casebible/tools/bucket_objects_load.py`, raw listings in ovh-files `/data/consignatio/listings/`) |
+| Where did each file come from? | `si.si_source_occurrences` (frozen 2026-09-14) and `si.si_catalog_reconcile_*` (2026-09-20) |
+| Vault: kept copy vs deleted copy | `si.si_vault_keep_v7` ⋈ `vault_delete_v7` |
 | Stale tables | schema `raw_duck_superseded` (moved 2026-10-02; nothing deleted) |
-| Published copy of the catalog | B2 `salem-data/consignatio/_system/lake/<date>/` (verified 2026-10-04; `raw_duck.lake_publish_20261004`; see `CASE-BIBLE-CATALOG-GUIDE.md`) |
+| Published copy of the catalog | B2 `salem-data/consignatio/_system/lake/<date>/` (verified 2026-10-04; `si.si_lake_publish_20261004`; see `CASE-BIBLE-CATALOG-GUIDE.md`) |
 | Searchable content | Weaviate: messages yes (`MsgEvents20260918`, `ProfferMsgEvents20261002`), documents no (`DocEvents20261001` = 0) |
 | R2 hashing | Worker `casebible-r2-hasher` (`casebible/tools/r2_hash_worker/`); older SHA-256 ledger in R2 `casebible-hash-ledger` |
 | What happened and why | [LOG.md](LOG.md) · finished items [COMPLETED-TODO.md](COMPLETED-TODO.md) · receipts `docs/receipts/` |
 
-**Renamed 2026-10-02 (old name -> new):** `raw_duck.b2_objects` -> `raw_duck_superseded.b2_intake_objects_20260914`; `raw_duck.vault_objects` -> `raw_duck_superseded.vault_objects_20260916_0810_prededupe`; `raw_duck.vault_content_v0` -> `raw_duck_superseded.vault_content_v0`. The Probata engine and `contacts_manifest.py` read `bucket_objects` now.
+**Renamed 2026-10-02 (old name -> new):** `si.si_b2_objects` -> `raw_duck_superseded.b2_intake_objects_20260914`; `si.si_vault_objects` -> `raw_duck_superseded.vault_objects_20260916_0810_prededupe`; `si.si_vault_content_v0` -> `raw_duck_superseded.vault_content_v0`. The Probata engine and `contacts_manifest.py` read `bucket_objects` now.
 <!-- MAP:END -->
 
 ## Open items
@@ -75,7 +82,6 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 - [ ] **cloudflare-api/bindings/builds/observability:** per-user OAuth only — cannot federate with a static key; stay direct (or revisit if ContextForge supports OAuth passthrough).
   - _Unclear (2026-10-02 triage):_ Decision-type note (stay direct); no later change found, nothing to execute
 
-- [ ] **ContextForge v1.0.4 → v1.0.10 upgrade** still pending.
 
 ### From: 2026-09-15 — where file-truth lives (one place), receipts moved into the repo, handoff_write fix
 
@@ -192,7 +198,7 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 ### From: 2026-09-20 21:05 EDT — missing-payload register: ingestion side started in Probata; Codex's uncommitted catalog tooling committed
 
-- [ ] **Gap:** the script that created `raw_duck.missing_message_payloads_20260920` + view `catalog_reconcile.missing_message_payloads` (16 rows) was run inline by Codex and is in no tracked file. It exists verbatim in the transcript source rollout (2026-09-20T21:27:47Z). Needs a tracked dated script here; `payload_id = sha256(json.dumps([backup_sha256, mms_attributes, part_attributes], sort_keys=True))`.
+- [ ] **Gap:** the script that created `si.si_missing_message_payloads_20260920` + view `si.si_catalog_reconcile_missing_message_payloads` (16 rows) was run inline by Codex and is in no tracked file. It exists verbatim in the transcript source rollout (2026-09-20T21:27:47Z). Needs a tracked dated script here; `payload_id = sha256(json.dumps([backup_sha256, mms_attributes, part_attributes], sort_keys=True))`.
 
 ### From: 2026-09-22 19:35 EDT — BUILT (not deployed): `intake_search_names` + the Find by name box
 
@@ -326,7 +332,7 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 - [ ] **Phase 1 done; Phase 2 waits on the owner's sign-off** (owner 04:01 "Everything needs to be migrated to B2. R2
   is being retired … synced with the canonical source … in Surreal … updated on change"). Plan and numbers:
   `docs/receipts/2026-09-28-fct-sources-r2-to-b2-plan.md`. Catalog load: `casebible/tools/fct_sources_inventory_20260928.{sh,sql}`
-  → `raw_duck.fct_sources_inventory_20260928` (543 rows).
+  → `si.si_fct_sources_inventory_20260928` (543 rows).
   - 143 files / 52,446,084 bytes, identical in R2, on the desktop and on ovh-files; none missing, none differing.
   - Store: the 193 `source` rows carry 0 sha256 values and 119 `r2_path` values that point at nothing; the 28
     PDFs have no store row. Decisions D1–D6 are in the plan's §7.
@@ -467,12 +473,12 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 ### From: 2026-10-02 19:00–19:55 EDT — catalog registry, whole-bucket listings, R2 nothing-lost proof
 
-- [ ] **R2 nothing-lost proof:** load the R2 listings (`/data/consignatio/listings/r2-all-20261002/`, running) into `raw_duck.bucket_objects`; match each R2 object to B2 by hash (R2 MD5 = a B2 content MD5 with B2 SHA-1, or SHA-1 from `casebible-r2-hasher` for the rest); deliver three lists (safe / missing / deliberately excluded) for owner sign-off before R2 is released.
+- [ ] **R2 nothing-lost proof:** load the R2 listings (`/data/consignatio/listings/r2-all-20261002/`, running) into `si.si_bucket_objects`; match each R2 object to B2 by hash (R2 MD5 = a B2 content MD5 with B2 SHA-1, or SHA-1 from `casebible-r2-hasher` for the rest); deliver three lists (safe / missing / deliberately excluded) for owner sign-off before R2 is released.
 - [ ] **Hosted Intake delivery:** rebuild the current UI through the existing Coolify/progress-board deployment, preserving its route, Authentik access and storage proxy; verify actual search behavior. The backend is already Coolify-managed; the frontend remains a manually copied 09-19 bundle. Resolve the existing port-3020 cutover hold before replacement. This is implementation work, not another A/B/C owner choice. See [live findings](receipts/2026-10-06-quarantine-catalog-reconciliation.md). _Codex · GPT-6 · 2026-10-06._
 - [ ] 33 registry rows are `unknown` status (mostly `inventory.*`, `llm_eval.*`, `media.*`, `knowledge.*`): classify.
 - [ ] **Locate the one F scan candidate logged skip_missing:** count reconciliation is complete: 9,207 scan candidates, 9,206 unique successful moves. The missing move is the 1,664,871-byte IMG_5605.PNG under Disk Drill/Takeout/Google Photos/Fuck man followed by U+F028. Its present source/quarantine location remains unproven; do not count it as moved. [Exact receipt reconciliation](receipts/d-proof-investigation-20261006.md). _Codex · GPT-6 · 2026-10-06._
 - [ ] **Zero-filled replacement across accessible sources — dated scope corrected 2026-10-11:** the separate 103-case B2 damage ledger has 43 documented replacement versions and 60 originals without a documented replacement as of October 7; all 43 replacement versions and all 103 quarantine key/hash/size locations match the October 11 metadata observation. Historical damaged-original IDs and current quarantine IDs remain distinct. The 20,017-location D/F register includes 91 prior verified local repairs; it is not a current missing-original count. Retain the older 36/67 report and two vendor-DLL reconstructions as earlier/different scope, without folding the DLLs into the 103-case B2 ledger. Resolve native source identity for alternate candidates and search original sources, aliases, carved data and archives; exact filename/size/hash matches alone are not accepted replacements. Preserve originals/quarantines. [Current receipt](receipts/2026-10-11-catalog-pointer-repair.md), [older execution receipt](receipts/2026-10-06-zero-filled-restoration.md). _Codex · GPT-6 · 2026-10-11; LOG.md: catalog pointer repair and recovered retention history._
-- [ ] `casebible/tools/scrambled_survey_20261002_candidates.sql` / `_classify.sql` (another session, today) read `raw_duck.vault_objects`, now renamed; a rerun fails until it is pointed at `vault_objects_20260916_r4` or `bucket_objects_current` — and `scrambled_objects_20261002` was keyed against the pre-dedupe listing (keys were existence-checked on B2), so review before reuse.
+- [ ] `casebible/tools/scrambled_survey_20261002_candidates.sql` / `_classify.sql` (another session, today) read `si.si_vault_objects`, now renamed; a rerun fails until it is pointed at `vault_objects_20260916_r4` or `bucket_objects_current` — and `scrambled_objects_20261002` was keyed against the pre-dedupe listing (keys were existence-checked on B2), so review before reuse.
 
 ### From: 2026-10-02 20:30–21:45 EDT — toolbox, contacts, extraction, Surreal, workers (Claude Code · Opus 5.5)
 
@@ -519,3 +525,56 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 - [ ] **ovh-files `/data` is 97% full (467G of 492G, 20G free) and swap is 8.0G of 8.0G used** (2026-10-26). Not the cause of this report, but the next likely outage.
 - [ ] **Messages lane: copies across collections can differ by seconds.** MsgEvents20260918 stores minute-precision times for some exports (2024-10-25 19:01:00 vs Proffer 19:01:31), so those copies stay two hits. Decide whether to collapse on body + minute, or leave them distinct.
 - [ ] **SuperIndex worker has no runtime healthcheck**, so Coolify reports the app `running:unknown`; add one to `deploy/superindex.compose.yml` (the API service has one).
+
+### From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5)
+
+Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming-keller-5cs88s` (plan, ADR-0101, handoffs, cut sheet). No code or live system was tested; host figures are from 2026-10-26.
+
+**Verify when the cloud agent reports back (session on `claude/charming-keller-5cs88s`).** The owner said on 2026-10-31 that the first three items go to it. The other two were drafted for it in this chat; confirm whether they were sent.
+
+- [ ] **Given to cloud — search survives the merge.** The plan stops the `:8765` SuperIndex API while `AGENTS.md` says to leave Superindex search alone. Verify `/messages/search` and the `propria-search` plugin's `PROPRIA_SUPERINDEX_URL` still return real results after the merge.
+- [ ] **Given to cloud — Dev mode.** `77ebfd81d` still sends the operating mode so Dev reaches a blocker, and the cut sheet still says "Dev blocks changes: one check", but Dev mode is removed (owner 2026-10-31). Verify the code and cut sheet no longer keep it.
+- [ ] **Given to cloud — possible double worker (never checked live).** `proffer-worker` (`d24bb9eoo47qtw9eq1xc6u64`) was redeployed per the 10-30 handoff while `proffer-evidence` (service `f6kiic6d1upammgioqqz2q3h`) also serves `proffer-v1`. Verify only one polls it, then update the "Retire `proffer-worker`" item above.
+- [ ] **Drafted for cloud — PostgreSQL / SurrealDB boundary (owner decision 2026-10-31).** PostgreSQL holds the records about the work: what a unit, container or package is, its members, marks, pinned B2 versions, processing runs, status and receipts, including move receipts. SurrealDB holds the actual data: native and normalized records, attachments, chunks, search data, corrections and extracted results. Originals stay in B2; manifests stay next to them. Verify the cut sheet's move receipts, `context_unit_catalog`, `container_catalog`, `unit_catalog`, the Dremio adapter and SurrealDB verification records conform. Whether corrections are data or records follows D4 for now; the owner may change it.
+- [ ] **Drafted for cloud — crash safety, first part (do now).** Temporal owns recovery between the two stores, with no separate reconciliation system. SurrealDB record IDs derive from unit, source version, generation and record position; the PostgreSQL receipt is written in the workflow's final Activity. Verify both.
+
+**Queued for later**
+
+- [ ] **Crash safety, second part.** On permanent failure, record `failed` in PostgreSQL and show the partial generation as incomplete; a rerun replaces it. Live test: kill the worker mid-write on a real package, then confirm matching counts, no duplicates and one finished receipt. Until this passes, treat processed data as disposable and enter no corrections you intend to keep.
+
+**Open failure modes from the analysis**
+
+- [ ] **Critical — device-holder rule.** ADR-0101 §9 makes an unconfirmed number or account export "the owner", while §8 says never guess. A second party's phone with an unconfirmed number would attribute that person's messages to the owner. Proposed: unconfirmed holder is `unresolved`; rebuild normalized records when corrected.
+- [ ] **Critical — AI chats in open search.** A UI label alone can be lost. Proposed: `context, not evidence` in every API result; block AI records from evidence promotion and exports on the server.
+- [ ] **Critical — SurrealDB unproven at scale.** The largest accepted runs found are 11 ChatGPT records and a 2 MB attachment. Load test a real SMS backup with attachments, search and restart before P2. The 600,398 existing Weaviate objects are about 4.9 GB of raw vectors on a 22 GB shared host.
+- [ ] **Critical — `/data` disk.** 97% full with swap full on 2026-10-26, and cap removal plus SurrealFS attachments add more. Estimate per package, stop before full, alert at 85% and 95%, free or grow space first.
+- [ ] **Critical — backups.** Test a restore of SurrealDB before P3 (corrections live there; export them too) and of PostgreSQL (it now decides what is safe to move or delete). No tested restore was found in these documents.
+- [ ] **High — vault move can split a package.** The per-file design can stop midway despite "moves only whole". Proposed: copy and verify every file, then delete; resume from a saved receipt.
+- [ ] **High — archive lock versus move.** ADR-0101 §5 makes archives immutable while the amendment deletes the old copy. Decide what happens to locked archives, and test the largest real archive against copy limits.
+- [ ] **High — retiring old systems early.** The good viewer and message search use PostgreSQL and Weaviate until P4 and the search migration. Retire nothing until the replacement passes the same real queries.
+- [ ] **High — merged backend blast radius.** One process serves everything. Isolate failures by route, keep heavy work in workers, keep one-step redeploy of the last good image.
+- [ ] **High — identity without tokens.** The plan takes identity from the signed-in user, but the Go worker has none. Define worker identity; start moves only from a signed-in action, with tailnet limits and an audit log.
+- [ ] **High — late locators.** P0 processes files but positions arrive in P1, forcing reprocessing. Capture them in P0.
+- [ ] **High — duplicate-message links.** Keep links reversible with a confidence and reason, and send uncertain ones for review.
+- [ ] **High — inferred timezones.** Always keep the raw time, and store inferred values with their basis.
+- [ ] **Medium — open workflows.** Drain or finish open runs before deleting `ProcessUnitWorkflow`; show unlimited retries as "still retrying".
+- [ ] **Medium — unproven dependencies.** No LiteLLM app appeared on the 2026-10-26 list, Brain has search timeouts, and Retab and Extend are unidentified. Prove each with a real request before removing the old route.
+- [ ] **Medium — donor sprawl.** Prove one thin end-to-end path before polishing surfaces.
+- [ ] **Medium — releases off `main`.** Apps have deployed from branches and a stale merge reverted Workbench files. Merge first and record the deployed commit per app.
+- [ ] **Medium — verification access.** Confirm the cloud agent can reach the tailnet-only Workbench for the browser checks its plan promises, or have a tailnet session run them.
+- [ ] **Analysis gaps.** Recovery times are not estimated, existing monitoring is unknown, and the no-token and Move delete risks need a threat model.
+
+**Cloud status as reported (relayed by the owner 2026-10-31; not verified here)**
+
+- [ ] **Verify the Probata Platform API agent's report.** It reports two unmerged commits with no newly failing tests: nothing built at import (Weaviate or a missing file can't stop startup); internal tokens and Dev mode removed; chunk writes no longer blocked on a call to the starter; size caps removed; Agno replaced by one LiteLLM client, with Chonkie no longer depending on Agno; DuckDB 2.0; evidence-search Weaviate code removed, so evidence search returns "not enabled"; Superindex-style search legs and the chunk index kept. Go, Intake, and Workbench API plus web agents were still running.
+- [ ] **Verify its two items left for the fold step.** Delete `POST /v1/ingest` (the broken evidence custody path) together with the Workbench API promote and runs callers that still use it, and drop the Workbench screen reads of removed data (Weaviate keys on the schema view and health).
+
+
+### From: 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
+
+- [ ] **Re-apply the tailnet patch on every ContextForge upgrade.** v1.1.0 blocks `100.64.0.0/10` in code with no setting. `patch_allow_tailnet.py` removes that check and stops the image build if the check has changed. Consider raising it upstream as a setting request.
+
+### From: 2026-11-01 — Superindex search (Claude Code · Opus 5.5)
+
+- [ ] **Rebuild the Superindex over all of B2 except source files and real junk (owner 2026-11-01); pilot awaiting sign-off.** The 2026-10-30 historical cleanup emptied 21 Weaviate classes, including `CaseBibleChunks20261002`, `ProfferChunks20261002`, `MsgEvents20260918`, `ProfferMsgEvents20261002`, `AiChatEvents20260918`, `DocEvents20261001`, `IntakeCorpus` and `IntakeImageV1`, so Superindex chunk, message, document and image search has nothing to return. Source: `docs/handoffs/HANDOFF-2026-10-30-UNIFIED-INTAKE-RAGFLOW.md`. B2 originals and the catalog were kept (2,454,452 current objects). Chunks and vectors survive as Parquet on the Superindex volume (447,730 distinct); message collections do not. Plan and options: `docs/planning/superindex-rebuild-20261101.md`. The cloud branch's 10-31 rule to keep existing Superindex Weaviate data until migrated was written after the data was gone.
+- [ ] **Make catalog search fast (owner asked 2026-11-01; recommendation sent to the owner, not yet approved).** It lives on the cloud agent's branch `claude/charming-keller-5cs88s` (`container_tree.py`, `catalog_search`). Its `lower(key) LIKE '%text%'` scan reads every row, and the cloud agent reports about 60 seconds. Recommended: a trigram GIN index on `lower(key)` with the search run in Postgres, `match=exact|prefix|contains|regex`, and bucket, root, prefix, extension, size and date filters. Add a result cache only if measurements call for it.

@@ -1138,3 +1138,11 @@ _Byline: Codex · GPT-6 · 2026-10-06._
 ### 2026-10-26 — SuperIndex message search (Claude Code · Opus 5.5)
 
 - [x] **Decide where message search lives for agents.** Owner chose option A (messages lane in the SuperIndex API). Done 2026-10-26: `POST :8765/messages/search` (Propria `5f0ca9192`), plugin tool `superindex_messages_search` (propria-plugins `209509c`); live proof in [LOG.md](LOG.md), 2026-10-26 "SuperIndex messages lane" entry.
+
+### 2026-11-01 — ContextForge audit plugins (Claude Code · Opus 5.5)
+
+- [x] **Prove the audit plugins detect something.** Both detectors logged violations on live test values; results came back unchanged and no value was logged. Proof in [LOG.md](LOG.md), 2026-11-01 entry. CircuitBreaker and Watchdog loaded but were not triggered.
+
+### 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
+
+- [x] **Upgrade ContextForge to v1.1.0.** Live on `dcf1373b6`; gateways, tools and servers match the pre-upgrade snapshot. Proof in [LOG.md](LOG.md), 2026-11-01 entry.

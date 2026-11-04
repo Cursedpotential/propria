@@ -40,7 +40,7 @@ CREATE TABLE si.si_backup_containment_20260920 (older_sha256 text REFERENCES si.
         copy('backup_message_occurrences_20260920',occurrences)
         copy('backup_containment_20260920',((r['older_sha256'],r['retained_sha256'],r['status'],json.dumps(r)) for r in result['comparisons']))
         for short in ('backup_manifests','backup_message_records','backup_message_occurrences','backup_containment'):
-            stream.write(('CREATE VIEW catalog_reconcile.'+short+' AS SELECT * FROM si.si_'+short+'_20260920;\n').encode())
+            stream.write(('CREATE VIEW si.si_catalog_reconcile_'+short+' AS SELECT * FROM si.si_'+short+'_20260920;\n').encode())
         stream.write(b'COMMIT;\n')
     pg=Postgres();proc=subprocess.Popen(pg.command(writable=True),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     with gzip.open(artifact,'rb') as stream:

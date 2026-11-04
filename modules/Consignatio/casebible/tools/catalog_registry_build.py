@@ -20,8 +20,8 @@ import sys
 #   vault_objects - catalog_reconcile/run.py; scrambled_survey_20261002_*.sql (today)
 #   vault_content_v0 - catalog_reconcile/run.py
 #   si.si_raw_duck_d_r2_files - name shared with live readers of si.si_r2_files; left for a separate check
-KEEP_IN_PLACE = {("si", "b2_objects"), ("si", "vault_objects"), ("si", "vault_content_v0"),
-                 ("raw_duck_d", "r2_files")}
+KEEP_IN_PLACE = {("si", "si_b2_objects"), ("si", "si_vault_objects"), ("si", "si_vault_content_v0"),
+                 ("si", "si_raw_duck_d_r2_files")}
 
 EXTERNAL = [  # object_schema, object_name, object_type, kind, covers, as_of, status, superseded_by, made_by, evidence
     ("b2", "salem-data", "bucket", "storage", "Backblaze B2 bucket: the canonical home of the corpus (consignatio/intake, vault/v1, casevault, _system/lake, reconciliation, recovery, timeline_mvp_20260918)", "2026-10-02", "current", "", "", "listed whole 2026-10-02 into si.si_bucket_objects"),
@@ -52,9 +52,9 @@ EXTERNAL = [  # object_schema, object_name, object_type, kind, covers, as_of, st
 ]
 
 NEW_RELATIONS = [  # created today; not in the classification TSV
-    ("si", "bucket_objects", "table", "listing", "Every object of every bucket (B2 salem-data whole bucket; R2 buckets as loaded), one row per object per listing generation", "2026-10-02", "current", "", "bucket_objects_load.py", "B2 567,757 objects loaded 2026-10-02 23:07Z"),
-    ("si", "bucket_objects_current", "view", "listing", "Newest listing generation of each (provider, bucket) in bucket_objects - START HERE for 'what exists in which bucket'", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
-    ("si", "catalog_registry", "table", "reference", "This registry: what every catalog relation and outside object is, as of when, current or superseded", "2026-10-02", "current", "", "catalog_registry_build.py", "owner 2026-10-02 19:30 option A"),
+    ("si", "si_bucket_objects", "table", "listing", "Every object of every bucket (B2 salem-data whole bucket; R2 buckets as loaded), one row per object per listing generation", "2026-10-02", "current", "", "bucket_objects_load.py", "B2 567,757 objects loaded 2026-10-02 23:07Z"),
+    ("si", "si_bucket_objects_current", "view", "listing", "Newest listing generation of each (provider, bucket) in bucket_objects - START HERE for 'what exists in which bucket'", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
+    ("si", "si_catalog_registry", "table", "reference", "This registry: what every catalog relation and outside object is, as of when, current or superseded", "2026-10-02", "current", "", "catalog_registry_build.py", "owner 2026-10-02 19:30 option A"),
 ]
 
 SCHEMA_COMMENTS = {

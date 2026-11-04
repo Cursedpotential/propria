@@ -114,12 +114,14 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 
 - Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them.
 - Never reset, clean, stash, overwrite or hard-delete concurrent work. Quarantine under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
+- A programmatic, server-side B2 move (a prefix change), verified before the old copy is removed, is not an agent delete; it's the owner's cleanup and goes ahead (owner, 2026-11-02). The forbidden thing is an agent deleting without the owner knowing.
 - Never run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion or a hash-mandatory context table (owner, 2026-10-08).
 - Never select, mint or restore a placeholder or alternate case because Dev or an authentication flag is enabled (owner, 2026-10-05).
 - Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
 - Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`).
 - Never commit to the old per-product GitHub remotes (archives). Never recreate retired child `.git` directories.
-- Never commit evidence corpora or personal data (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
+- Never commit evidence corpora (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
+- Never redact, mask or replace names or identifying details in chats, docs, skills, indexes, tools or commits until Matt says in writing that something is being prepared for court (owner, 2026-11-01, hard rule). Use full names: people share first names, and stripped names lose who it was. In Git, initials that identify the person (kk, ms) are fine; vague stand-ins never are (owner, 2026-11-02).
 - Never `source` files under `C:\Users\matts\.secrets`. Parse with a regex.
 - Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
 - Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
@@ -183,7 +185,7 @@ _Byline: Codex · GPT-6 · 2026-10-04; owner messages in this session._
 - Case/corpus search excludes Docstore and development material; keep their indexes and results separate (owner clarification, 2026-10-11).
 - Owner scope: preserve original sources, lossless package membership and provenance. Context processing and search do not imply formal evidence promotion; promotion remains an explicit owner action.
 - Keep as-lived and hindsight views distinct. Never invent discovery times or identifiers.
-- Store roles (owner, 2026-10-30; newest wins): PostgreSQL is used only for process and metadata journaling; actual and normalized data goes into SurrealDB. Weaviate is being retired. DuckDB is now a separate server. Chonkie remains in play for chunking (neural chunking task-specific, not default, per 2026-10-21). Neo4j is sidelined and not part of the current flow. Evidence promotion remains a separate owner-directed step. No new global gate.
+- Store roles (owner, 2026-10-30; newest wins): PostgreSQL is used only for process and metadata journaling; actual and normalized data goes into SurrealDB. Exception (owner, 2026-11-02, 2026-11-03): the catalog in `si` is the Superindex, the catalog of everything stored, before intake; it is a tool outside the platform, and items that enter the platform through intake get a separate platform catalog (`si` still lists them, because it lists everything), so its tables stay in PostgreSQL in `casebible` on `casebible-pg`, prefixed `si_`, and drop the prefix when projected to SurrealDB; the case index moves to SurrealDB. Weaviate is being retired. DuckDB is now a separate server. Chonkie remains in play for chunking (neural chunking task-specific, not default, per 2026-10-21). Neo4j is sidelined and not part of the current flow. Evidence promotion remains a separate owner-directed step. No new global gate.
 - Persist material findings with exact source/version/locator references.
 - Accepted designs, source commits, tests, deployment, indexing and live acceptance are separate states.
 

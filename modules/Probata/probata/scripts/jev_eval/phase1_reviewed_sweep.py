@@ -34,9 +34,14 @@ WITH_T6 = MODE == "t6"
 # "whole-day" / "whole-day-bg" (owner 10-26): only the six stretches every model read against his call, with every
 # message of the stretch's day as context instead of 10 either side; "-bg" adds BACKGROUND_V2 too.
 WHOLE_DAY = MODE in ("whole-day", "whole-day-bg")
-WITH_BACKGROUND = MODE in ("background-v2", "whole-day-bg")
+# "conversation" / "conversation-bg" (owner 10-26, after "you pick out 2 neutral messages out of the middle of an
+# argument"): the unit is the whole conversation Opus found around each reviewed bout (phase2_day_split.py, prompt v3),
+# i.e. every episode that overlaps the bout, contiguous; the rest of that day is the context. All 24 reviewed bouts.
+CONVERSATION = MODE in ("conversation", "conversation-bg")
+WITH_BACKGROUND = MODE in ("background-v2", "whole-day-bg", "conversation-bg")
 DISPUTED = {"c2024-b0084", "c2024-b0085", "c2024-b0140", "c2024-b0179", "c2024-b0181", "c2024-b0211"}
-QUESTION_SET = "phase1-reviewed-v2" + ("+whole-day" if WHOLE_DAY else "") + ("+background-v2" if WITH_BACKGROUND else "")
+QUESTION_SET = ("phase1-reviewed-v2" + ("+whole-day" if WHOLE_DAY else "") + ("+conversation-v3" if CONVERSATION else "")
+                + ("+background-v2" if WITH_BACKGROUND else ""))
 # Approved by the owner 2026-10-26: his account of the history, attributed to him, names and years from him
 # ("adam in 21 and 22 and 23, mikey in 23, jake in 24, dennis in 20 and 24, farah throughout the entire relationship").
 # Later events (2025-26) are left out so the 2024 messages are read as lived, not in hindsight.
@@ -157,7 +162,10 @@ def build_case(item: dict, flat: list) -> dict:
     if item.get("focus_i"):
         idx = idx[item["focus_i"][0]:item["focus_i"][1] + 1]
     lo, hi = idx[0], idx[-1] + 1
-    if WHOLE_DAY:  # every message of the stretch's (first) day, before and after it
+    conv = None
+    if CONVERSATION:
+        lo, hi, conv = conversation_bounds(flat, lo, hi)
+    if WHOLE_DAY or CONVERSATION:  # every message of the stretch's (first) day, before and after it
         day = flat[lo][1]
         b0 = lo
         while b0 > 0 and flat[b0 - 1][1] == day:
@@ -174,7 +182,28 @@ def build_case(item: dict, flat: list) -> dict:
     if WITH_BACKGROUND:
         state["background"] = BACKGROUND_V2  # after the stretch, so Clef's ~2K-token read still covers the stretch
     return {"case": item.get("id") or item["bout_id"], "group": item.get("group"), "why": item.get("why"),
-            "n_stretch": len(stretch), "state": state, "questions": QUESTIONS}
+            "n_stretch": len(stretch), "conversation": conv, "state": state, "questions": QUESTIONS}
+
+
+def conversation_bounds(flat: list, lo: int, hi: int) -> tuple[int, int, dict]:
+    """Widen [lo, hi) (stream indices of a reviewed bout) to every Opus v3 episode of that day overlapping it.
+
+    Reads raw/day_splits_v3/<day>.json; episode from_i/to_i index the day's messages in stream order. Returns the new
+    stream bounds and a note of the episodes used (topics, sizes). Raises if the day has no ok split.
+    """
+    day = flat[lo][1]
+    d0 = lo
+    while d0 > 0 and flat[d0 - 1][1] == day:
+        d0 -= 1
+    split = json.loads((WORKDIR / "raw" / "day_splits_v3" / f"{day}.json").read_text(encoding="utf-8"))
+    if not split.get("ok"):
+        raise RuntimeError(f"no ok conversation split for {day}")
+    a, b = lo - d0, hi - 1 - d0  # bout's first and last message, as day indices
+    eps = [e for e in split["output"]["episodes"] if e["from_i"] <= b and e["to_i"] >= a]
+    c0, c1 = min(e["from_i"] for e in eps), max(e["to_i"] for e in eps)
+    note = {"day": day, "bout_day_range": [a, b], "conversation_day_range": [c0, c1],
+            "episodes": [{"from_i": e["from_i"], "to_i": e["to_i"], "topic": e.get("topic")} for e in eps]}
+    return d0 + c0, d0 + c1 + 1, note
 
 
 def as_text_state(state: dict) -> str:
@@ -222,7 +251,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     streams = load_bouts()
     items = json.loads((WORKDIR / "prompts" / "h2h_items_v2.json").read_text(encoding="utf-8"))
-    if WITH_BACKGROUND or WHOLE_DAY:
+    if WITH_BACKGROUND or WHOLE_DAY or CONVERSATION:
         items = [it for it in items if it.get("group") == "reviewed" and it["source"] == "c2024"]
     if WHOLE_DAY:
         items = [it for it in items if (it.get("id") or it["bout_id"]) in DISPUTED]

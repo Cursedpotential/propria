@@ -1,0 +1,59 @@
+version: '3.8'
+
+# Dawarich - location tracking & journaling (self-hosted) on ovh-files
+# DB:        existing probata-db (PostgreSQL 18 + PostGIS) on the shared `probata` Docker network
+# Cache/Jobs: dedicated dragonfly (separate Coolify app) on the same `probata` network
+# Data:      bind-mounted under /data/probata/volumes/dawarich/*
+# Access:    tailnet https://dawarich.tilapia-skilift.ts.net -> http://100.91.190.107:3000
+
+services:
+  dawarich_app:
+    image: freikin/dawarich:latest
+    container_name: dawarich_app
+    ports:
+      - "${DAWARICH_APP_PORT:-3000}:3000"
+    stdin_open: true
+    tty: true
+    entrypoint: web-entrypoint.sh
+    command: ['bin/rails', 'server', '-p', '3000', '-b', '::']
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      RAILS_ENV: ${RAILS_ENV:-production}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      SELF_HOSTED: ${SELF_HOSTED:-true}
+      REDIS_URL: ${REDIS_URL:-redis://dawarich-dragonfly:6379/0}
+      DATABASE_HOST: ${DATABASE_HOST:-probata-db}
+      DATABASE_PORT: ${DATABASE_PORT:-5432}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-dawarich}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_NAME: ${DATABASE_NAME:-dawarich}
+      APPLICATION_HOSTS: ${APPLICATION_HOSTS:-localhost,::1,127.0.0.1,100.91.190.107,dawarich.tilapia-skilift.ts.net}
+      TIME_ZONE: ${TIME_ZONE:-UTC}
+      APPLICATION_PROTOCOL: ${APPLICATION_PROTOCOL:-http}
+      DOMAIN: ${DOMAIN:-dawarich.tilapia-skilift.ts.net}
+      PROMETHEUS_EXPORTER_ENABLED: ${PROMETHEUS_EXPORTER_ENABLED:-false}
+      RAILS_LOG_TO_STDOUT: ${RAILS_LOG_TO_STDOUT:-true}
+      STORE_GEODATA: ${STORE_GEODATA:-true}
+      SIDEKIQ_EMBEDDED: 'true'
+      WEB_CONCURRENCY: '0'
+      BACKGROUND_PROCESSING_CONCURRENCY: ${BACKGROUND_PROCESSING_CONCURRENCY:-2}
+      RAILS_CACHE_DB: ${RAILS_CACHE_DB:-0}
+      RAILS_JOB_QUEUE_DB: ${RAILS_JOB_QUEUE_DB:-1}
+      RAILS_WS_DB: ${RAILS_WS_DB:-2}
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO - http://127.0.0.1:3000/api/v1/health | grep -q '\"status\"\\s*:\\s*\"ok\"'" ]
+      interval: 10s
+      retries: 30
+      start_period: 30s
+      timeout: 10s
+    volumes:
+      - /data/probata/volumes/dawarich/public:/var/app/public
+      - /data/probata/volumes/dawarich/watched:/var/app/tmp/imports/watched
+      - /data/probata/volumes/dawarich/storage:/var/app/storage
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true

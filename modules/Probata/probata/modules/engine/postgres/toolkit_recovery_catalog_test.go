@@ -329,7 +329,7 @@ func TestToolkitRecoveryMigrationContract(t *testing.T) {
 			t.Fatalf("missing migration contract: %s", required)
 		}
 	}
-	for _, forbidden := range []string{"UPDATE catalog_reconcile.", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE catalog_reconcile.", "CREATE TABLE IF NOT EXISTS si.si_catalog_reconcile_current_generation"} {
+	for _, forbidden := range []string{"UPDATE si.si_catalog_reconcile_", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE si.si_catalog_reconcile.", "CREATE TABLE IF NOT EXISTS si.si_catalog_reconcile_current_generation"} {
 		if strings.Contains(sql, forbidden) {
 			t.Fatalf("unexpected mutation: %s", forbidden)
 		}
