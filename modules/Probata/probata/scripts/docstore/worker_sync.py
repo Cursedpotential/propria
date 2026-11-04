@@ -32,7 +32,7 @@ from cdc_verify import retire_unexpected_projection, snapshot_sources, verify_pr
 # from 2026-10-31 to 2026-11-03 failed here with TransportTimeoutError once the orphan-chunk health
 # query outgrew it. Same env var as flow_docs.py; _bounded_health() still caps the health check at 60 s.
 # Byline: Claude Code · Opus 5.5 · 2026-11-03.
-import surrealdb.connections.async_ws as _surreal_async_ws
+import surrealdb.connections.async_ws as _surreal_async_ws  # noqa: E402
 
 _surreal_async_ws._RPC_RECV_TIMEOUT = float(os.environ.get("DOCSTORE_SURREAL_RPC_TIMEOUT_S", "600"))
 
