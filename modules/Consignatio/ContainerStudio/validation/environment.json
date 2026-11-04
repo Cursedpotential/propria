@@ -1,0 +1,11 @@
+{
+  "python": "3.13.5",
+  "node": "22.16.0",
+  "rustc": null,
+  "cargo": null,
+  "package_access": "Python urllib attempts to registry.npmjs.org and pypi.org returned Temporary failure in name resolution",
+  "npm_install": "attempted with ignore-scripts, no retries and 10s fetch timeout; execution stopped after tool 25s bound before producing output",
+  "real_native_sdk": "not installed",
+  "pyinstaller": "not installed",
+  "Tauri_prerequisites_receipt": "validation/desktop-preflight.json"
+}

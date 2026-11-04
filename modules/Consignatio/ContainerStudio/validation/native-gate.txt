@@ -1,0 +1,1 @@
+BLOCKED: missing surrealdb. Install .[embedded,ui,test].

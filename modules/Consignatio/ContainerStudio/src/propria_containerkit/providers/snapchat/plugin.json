@@ -1,0 +1,22 @@
+{
+  "api_version": "1.0",
+  "name": "snapchat",
+  "version": "1.0.0",
+  "module": "propria_containerkit.detectors.snapchat",
+  "class_name": "SnapchatDetector",
+  "package_kinds": [
+    "human_conversation",
+    "snap_activity",
+    "media_collection"
+  ],
+  "source_indexes": [
+    "index.html",
+    "html/chat_history.html",
+    "html/snap_history.html",
+    "memories/memories.html"
+  ],
+  "record_strategy": "username_keyed_shared_json_with_record_pointers",
+  "rules_global_by_default": false,
+  "status": "implemented_detector",
+  "run_tests": "pytest -q"
+}

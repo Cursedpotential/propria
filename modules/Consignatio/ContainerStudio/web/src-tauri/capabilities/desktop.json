@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop",
+  "description": "Local main window may call the bounded Unit API bridge. No renderer shell, SQL or filesystem access.",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-backend-request", "allow-backend-save-export", "allow-desktop-status"]
+}

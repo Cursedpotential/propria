@@ -41,6 +41,8 @@ No root manifest. Run every command from the module directory shown. Coverage: n
 | `cd modules/Probata/probata/modules/workbench/web && npm run smoke` | Build + `node --test --test-concurrency=1 smoke/*.test.mjs` |
 | `cd modules/Consignatio/Intake && npm run test` | Intake: `vitest run` |
 | `cd modules/Consignatio/Intake && npm run backend:test` | Intake backend tests |
+| `cd modules/Consignatio/ContainerStudio && pytest -q` | Container Studio (install `.[embedded,ui,test]`; the real-engine tests need `surrealdb[embedded]==3.0.0b10`) |
+| `cd modules/Consignatio/ContainerStudio/web && npm run typecheck && npm run build` | Container Studio web UI |
 | `cd modules/FL-MCP && npm test` | `npm run test:sidecar && npm run test:ui` |
 | `cd modules/tool-runner && python -m unittest test_app.py test_domains.py test_projection.py test_docstore_operations.py test_operation_routes.py -q` | tool-runner tests |
 | `python -m pytest -q modules/Probata/probata/tests/test_knowledge_reconcile_routes.py` | Knowledge reconciler (Python) |
@@ -259,6 +261,7 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 |---|---|---|
 | Indicia Probata | `modules/Probata/probata/` | its `AGENTS.md` |
 | Consignatio / Intake | `modules/Consignatio/` | its `AGENTS.md` |
+| Container Studio (scan, reassemble, triage, accept, move; desktop Tauri shell and the Workbench version share it) | `modules/Consignatio/ContainerStudio/` | its `README.md`, `UPSTREAM.json`; plan `docs/planning/container-studio-20261104/PLAN.html` |
 | Advocatio legal workdesk | `modules/Legal-desktop/` | its `AGENTS.md` |
 | Vestigia | `modules/vestigia-geodata_processor/` | its `AGENTS.md` |
 | Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | its `AGENTS.md` |

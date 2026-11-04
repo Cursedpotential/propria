@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "container",
+    "source_occurrences",
+    "package_ids",
+    "unassigned_in_packages",
+    "verification",
+    "manifest_type"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "container_manifest"
+    },
+    "container": {
+      "type": "object",
+      "required": [
+        "id",
+        "provider",
+        "export_key",
+        "members",
+        "archives"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ctr_"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "account_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "export_key": {
+          "type": "string"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "archives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "source_occurrences": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "package_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^pkg_"
+      }
+    },
+    "discovered_package_candidates": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unassigned_in_packages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verification": {
+      "type": "object"
+    },
+    "manifest_type": {
+      "const": "container_manifest"
+    }
+  },
+  "$id": "https://schemas.propria.local/container-studio/container-manifest/1.0.0",
+  "additionalProperties": true
+}

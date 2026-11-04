@@ -1,0 +1,17 @@
+{
+  "project": "Container Studio",
+  "base_version": "0.3.2a1",
+  "base_date": "2026-11-01",
+  "base_artifact": {
+    "name": "Container-Studio-v0.3.2a1-Tauri-Session-Candidate.zip",
+    "sha256": "6e513b2eeb35c341cce5cfb9517106da1631525cf2526a7caa31774d8552c84a",
+    "bytes": 202436
+  },
+  "wheel": {
+    "name": "container_studio_buildkit-0.3.2a1-py3-none-any.whl",
+    "sha256": "c9b1a0d4f7daa0aa5f00b40f8d21f4a9243feccf8e7e1aa23d66d39389b5b2d7"
+  },
+  "ported_from": "E:/AI_Workspace/Projects/ContainerStudio (0.3.0 with local fixes, LOCAL-RUN.md, 2026-11-01); no git history there",
+  "imported": "2026-11-04, owner approval of docs/planning/container-studio-20261104/PLAN.html phase C0",
+  "authoritative_design": "Docstore document:g3dad9986rrea60csrb9 (2026-10-31)"
+}

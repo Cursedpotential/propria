@@ -138,3 +138,11 @@ Follow-up pipeline audit and plan: Docstore `document:s44rc56ttpvnah2sxhbx`, Eng
 ## Amendment (owner, 2026-10-31): owner-directed move
 
 The owner may move a selected file, package or container to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted. A failed verify stops the move, keeps the old copy and shows the error. Marks, manifests and package membership follow the files to their new paths. This replaces the "refuses to split, move or delete marked members" rule in section 3 for this move only, and the section 5 placement step becomes this move. Dev mode is removed (root `AGENTS.md`, 2026-10-31).
+
+## Amendment (owner, 2026-11-04): Container Studio
+
+Plan of record: `docs/planning/container-studio-20261104/PLAN.html`.
+
+- **Section 1.** A container is the whole logical group of one export as it arrived: archives, extracted trees and sibling representations (for example `+number.zip`, `.txt`, `.pdf` and the `- Contact/` folder) even when they were scattered. A package may be files, ZIP entries, or a record range inside a shared JSON (for example one Snapchat counterpart in `chat_history.json`). Pieces scattered across `vault/v1` are reassembled on evidence and moved into one Case Vault folder; in the Case Vault a container never spans folders.
+- **Section 4.** Manifests live in the container's own `.propria/` folder: `container.yaml`, `manifest.json`, `inventory.parquet`, `verification.json`, `transfer-receipt.json` and `packages/<id>/`. This replaces `<name>.propria.json` beside the files.
+- **Section 5 placement.** Containers live at `casevault/containers/<type>/<subtype>/<container folder>/` with `compressed/`, `uncompressed/` and `.propria/`. `SourceCorpus/` is renamed `containers/`.

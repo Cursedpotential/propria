@@ -1,0 +1,4 @@
+Install was attempted with --ignore-scripts --fetch-retries=0 --fetch-timeout=10000.
+The command exceeded the 25-second execution bound before producing output; it did not complete.
+Direct Python urllib probes separately reported temporary DNS resolution failure for registry.npmjs.org and pypi.org.
+No successful npm install, lockfile generation, typecheck or Vite build is claimed.

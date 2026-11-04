@@ -1,0 +1,10 @@
+WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+Processing /mnt/data/container-studio-desktop-work/container-studio-buildkit
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: container-studio-buildkit
+  Building wheel for container-studio-buildkit (pyproject.toml): started
+  Building wheel for container-studio-buildkit (pyproject.toml): finished with status 'done'
+  Created wheel for container-studio-buildkit: filename=container_studio_buildkit-0.3.2a1-py3-none-any.whl size=77441 sha256=c9b1a0d4f7daa0aa5f00b40f8d21f4a9243feccf8e7e1aa23d66d39389b5b2d7
+  Stored in directory: /tmp/pip-ephem-wheel-cache-gengp9bt/wheels/86/de/cb/1d97e694d669f6ab52cc0f357b2a9cba42b8cb3ffa1fc1f220
+Successfully built container-studio-buildkit

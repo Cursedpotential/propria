@@ -1,0 +1,11 @@
+{
+  "check": "real_python_process_protocol_without_native_sdk",
+  "exit_code": 0,
+  "events": [
+    "ready",
+    "response",
+    "stopped"
+  ],
+  "database_ready": false,
+  "native_engine_validated": false
+}

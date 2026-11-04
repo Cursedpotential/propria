@@ -1,0 +1,13 @@
+{
+  "api_version": "1.0",
+  "name": "generic_unknown",
+  "version": "1.0.0",
+  "module": "propria_containerkit.detectors.unknown",
+  "class_name": "UnknownDetector",
+  "package_kinds": [],
+  "source_indexes": [],
+  "record_strategy": "never_classify_without_review",
+  "rules_global_by_default": false,
+  "status": "implemented_detector",
+  "run_tests": "pytest -q"
+}

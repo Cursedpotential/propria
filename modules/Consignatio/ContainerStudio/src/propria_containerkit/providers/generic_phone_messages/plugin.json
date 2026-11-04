@@ -1,0 +1,18 @@
+{
+  "api_version": "1.0",
+  "name": "generic_phone_messages",
+  "version": "1.0.0",
+  "module": "propria_containerkit.detectors.phone",
+  "class_name": "PhoneDetector",
+  "package_kinds": [
+    "human_conversation"
+  ],
+  "source_indexes": [
+    "ZIP/index.html",
+    "TXT/Attachment(s)"
+  ],
+  "record_strategy": "whole_number_stem_file_group",
+  "rules_global_by_default": false,
+  "status": "implemented_detector",
+  "run_tests": "pytest -q"
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "group_key",
+    "selection",
+    "members",
+    "representation",
+    "container_id",
+    "manifest_type"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "human_conversation",
+        "media_collection",
+        "snap_activity",
+        "service_collection"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^pkg_"
+    },
+    "container_id": {
+      "type": "string",
+      "pattern": "^ctr_"
+    },
+    "group_key": {
+      "type": "string"
+    },
+    "selection": {
+      "enum": [
+        "pending",
+        "keep",
+        "exclude",
+        "priority",
+        "review"
+      ]
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "uri",
+          "role",
+          "path"
+        ]
+      }
+    },
+    "representation": {
+      "type": "string"
+    },
+    "identity": {
+      "type": "object"
+    },
+    "stats": {
+      "type": "object"
+    },
+    "evidence": {
+      "type": "array"
+    },
+    "unresolved": {
+      "type": "array"
+    },
+    "manifest_type": {
+      "const": "package_manifest"
+    }
+  },
+  "$id": "https://schemas.propria.local/container-studio/package-manifest/1.0.0",
+  "additionalProperties": true
+}

@@ -1,0 +1,18 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Container Studio UnitBundle v1",
+  "type":"object",
+  "required":["contract","schema_version","container","packages","occurrences","findings","relationships","publication_policy","source_files_modified"],
+  "properties":{
+    "contract":{"const":"container-studio.unit/v1"},
+    "schema_version":{"const":"1.0.0"},
+    "namespace":{"type":"string"},
+    "database":{"type":"string"},
+    "container":{"type":"object","required":["id","members","archives"],"properties":{"id":{"type":"string"},"members":{"type":"array","items":{"type":"string"}},"archives":{"type":"array","items":{"type":"string"}}}},
+    "packages":{"type":"array","items":{"type":"object","required":["id","container_id","kind","members","selection"],"properties":{"id":{"type":"string"},"container_id":{"type":"string"},"kind":{"type":"string"},"members":{"type":"array"},"selection":{"type":"string"}}}},
+    "occurrences":{"type":"array"},"findings":{"type":"array"},"relationships":{"type":"array"},
+    "publication_policy":{"enum":["selected_packages_only","all_candidates"]},
+    "source_files_modified":{"const":false}
+  },
+  "additionalProperties":false
+}

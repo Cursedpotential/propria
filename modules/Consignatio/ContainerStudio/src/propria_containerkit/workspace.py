@@ -1,0 +1,686 @@
+"""Switchable embedded/hosted SurrealDB workspace for Container Studio.
+
+Both connection modes use precisely the same schema, record IDs and Unit API.
+No SQLite fallback. No surprise changes to an existing platform catalog. The
+SurrealDB Python SDK 3.x is an OPTIONAL installation; missing support fails closed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import yaml
+import re
+import tomllib
+from dataclasses import dataclass, field
+from functools import wraps
+from importlib import metadata
+from threading import RLock
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+from .models import DiscoveryReport
+from .manifest import validate_report
+from .workspace_lock import EmbeddedWorkspaceLock, WorkspaceLocked
+
+SCHEMA_VERSION = "1.0.0"
+UNIT_CONTRACT = "container-studio.unit/v1"
+TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding", "cs_audit", "cs_outbox", "cs_meta")
+SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
+_ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def digest_id(*parts: str) -> str:
+    raw = "\x1f".join(str(v) for v in parts)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def json_safe(value: Any) -> Any:
+    """Round-trip through JSON to normalize SDK RecordID and datetime values."""
+    return json.loads(json.dumps(value, default=str, ensure_ascii=False))
+
+
+def _default_data_dir(env: Mapping[str, str]) -> Path:
+    default = (Path(env["LOCALAPPDATA"]) / "Container Studio") if env.get("LOCALAPPDATA") else (Path.home() / ".local" / "share" / "container-studio")
+    return Path(env.get("CS_DATA_DIR") or env.get("CONTAINER_STUDIO_DATA_DIR") or default).expanduser().resolve()
+
+
+@dataclass(frozen=True)
+class WorkspaceConfig:
+    """Runtime database selection. Never serialize credentials into client responses."""
+
+    mode: str = "embedded"
+    url: str = ""
+    namespace: str = "container_studio"
+    database: str = "workspace"
+    username: str | None = None
+    password: str | None = field(default=None, repr=False)
+    insecure_remote_ok: bool = False
+    engine_series: str = "3"
+    data_dir: Path = field(default_factory=lambda: _default_data_dir(os.environ))
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("embedded", "hosted"):
+            raise ValueError("CS_DB_MODE must be embedded or hosted")
+        if not _ID.fullmatch(self.namespace) or not _ID.fullmatch(self.database):
+            raise ValueError("SurrealDB namespace and database must use safe identifiers")
+        if not re.fullmatch(r"3(?:\.\d+)?", self.engine_series):
+            raise ValueError("CS_DB_ENGINE_SERIES must be 3 or a minor series such as 3.0")
+        if not self.url and self.mode == "embedded":
+            object.__setattr__(self, "url", "surrealkv://" + (self.data_dir / "surrealkv").resolve().as_posix())
+        scheme = urlsplit(self.url).scheme.lower()
+        if self.mode == "embedded":
+            if scheme not in ("surrealkv", "file"):
+                raise ValueError("Embedded mode requires a persistent surrealkv:// or file:// URL")
+            _, separator, location = self.url.partition("://")
+            if not separator or not location.strip("/") or "?" in location or "#" in location:
+                raise ValueError("Embedded storage requires file://path or surrealkv://path without query/fragment")
+            resolved = Path(location).expanduser().resolve()
+            if resolved == Path(resolved.anchor):
+                raise ValueError("Embedded storage cannot use a filesystem root")
+            # Normalize relative locations once; CWD changes cannot select a new DB.
+            object.__setattr__(self, "url", scheme + "://" + resolved.as_posix())
+            if self.username or self.password:
+                raise ValueError("Embedded mode does not accept hosted credentials")
+        else:
+            if scheme not in ("wss", "https", "ws", "http"):
+                raise ValueError("Hosted mode requires a SurrealDB WebSocket or HTTP URL")
+            parts = urlsplit(self.url)
+            if not parts.hostname or parts.fragment:
+                raise ValueError("Hosted DB URL must include a hostname and no fragment")
+            if parts.username or parts.password or parts.query:
+                raise ValueError("Credentials or tokens must not be embedded in the DB URL")
+            local_hosts = ("127.0.0.1", "localhost", "::1")
+            if scheme in ("ws", "http") and parts.hostname not in local_hosts and not self.insecure_remote_ok:
+                raise ValueError("Remote hosted SurrealDB requires TLS; explicitly opt in for trusted HTTP")
+            if bool(self.username) != bool(self.password):
+                raise ValueError("Hosted username and password must be supplied together")
+
+    @classmethod
+    def load(cls, environ: Mapping[str, str] | None = None, config_file: str | Path | None = None) -> "WorkspaceConfig":
+        env = environ if environ is not None else os.environ
+        directory = _default_data_dir(env)
+        cfg = config_file or env.get("CS_CONFIG") or env.get("CONTAINER_STUDIO_CONFIG")
+        values: dict[str, Any] = {}
+        if cfg:
+            p = Path(cfg).expanduser().resolve()
+            values = tomllib.loads(p.read_text(encoding="utf-8")).get("database", {})
+            if not isinstance(values, dict):
+                raise ValueError("[database] must be a TOML section")
+        mode = env.get("CS_DB_MODE") or env.get("CONTAINER_STUDIO_DB_MODE") or values.get("mode", "embedded")
+        url = env.get("CS_DB_URL") or env.get("CONTAINER_STUDIO_DB_URL") or values.get("url")
+        if not url and mode == "embedded":
+            url = "surrealkv://" + str(directory / "surrealkv").replace("\\", "/")
+        if not url:
+            raise ValueError("Hosted mode requires CS_DB_URL. No implicit server fallback")
+        return cls(
+            mode=mode, url=url,
+            namespace=env.get("CS_DB_NAMESPACE") or values.get("namespace", "container_studio"),
+            database=env.get("CS_DB_DATABASE") or values.get("database", "workspace"),
+            username=env.get("CS_DB_USERNAME") or None,
+            password=env.get("CS_DB_PASSWORD") or None,
+            insecure_remote_ok=(env.get("CS_DB_INSECURE_REMOTE_OK", "").lower() == "true"),
+            engine_series=str(env.get("CS_DB_ENGINE_SERIES") or values.get("engine_series", "3")),
+            data_dir=directory,
+        )
+
+    @property
+    def embedded_path(self) -> Path | None:
+        return Path(self.url.split("://", 1)[1]) if self.mode == "embedded" else None
+
+    def public(self) -> dict[str, Any]:
+        parts = urlsplit(self.url)
+        # Do not expose filesystem paths, tokens, or host credentials to the browser.
+        return {
+            "mode": self.mode,
+            "engine": "SurrealDB",
+            "persistence": "SurrealKV" if self.mode == "embedded" else "hosted",
+            "storage_engine": "SURREALKV" if self.mode == "embedded" else "server_managed",
+            "required_engine_series": self.engine_series,
+            "namespace": self.namespace,
+            "database": self.database,
+            "endpoint": (parts.hostname if self.mode == "hosted" else "local in-process database"),
+            "tls": parts.scheme in ("https", "wss"),
+            "switching": "explicit_export_import_only",
+            "source_files_writable": False,
+            "unit_contract": UNIT_CONTRACT,
+        }
+
+
+def serialized(method):
+    """Use one lock for the shared sync Surreal client in FastAPI threadworkers."""
+    @wraps(method)
+    def bound(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return bound
+
+
+class WorkspaceUnavailable(RuntimeError):
+    pass
+
+
+class SurrealWorkspace:
+    """The SAME persisted unit/graph implementation in embedded or hosted mode.
+
+    Production uses one AsyncSurreal connection through AsyncSurrealBridge.
+    Every lazy SDK write is awaited or explicitly executed before acknowledgement.
+    Table names are constants; dynamic values are bound or typed RecordIDs.
+    """
+
+    def __init__(self, config: WorkspaceConfig, *, client: Any = None, record_factory: Any = None):
+        self.config = config
+        self._lock = RLock()
+        self._client = client
+        self._owned = client is None
+        self._record_factory = record_factory
+        self._connected = False
+        self._engine_version: str | None = None
+        self._lifecycle = "closed"
+        self._owner_lock = (EmbeddedWorkspaceLock(config.embedded_path)
+                            if config.embedded_path is not None else None)
+
+    @serialized
+    def connect(self) -> "SurrealWorkspace":
+        if self._connected:
+            return self
+        if self._client is None:
+            try:
+                from surrealdb import RecordID
+                from .async_transport import AsyncSurrealBridge
+            except ImportError as exc:
+                raise WorkspaceUnavailable("Install container-studio-buildkit[embedded] for local SurrealKV, or [surreal] for hosted mode") from exc
+            self._client = AsyncSurrealBridge(self.config.url)
+            self._record_factory = RecordID
+        if self._record_factory is None:
+            try:
+                from surrealdb import RecordID
+            except ImportError as exc:
+                raise WorkspaceUnavailable("Install surrealdb==3.0.0b10; embedded mode also requires its [embedded] extra") from exc
+            self._record_factory = RecordID
+        try:
+            self._lifecycle = "opening"
+            if self._owner_lock is not None:
+                self._owner_lock.acquire()
+            if self._owned and self.config.embedded_path is not None:
+                self.config.embedded_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self._client.connect()
+            if self.config.mode == "hosted" and self.config.username:
+                self._client.signin({"username": self.config.username, "password": self.config.password})
+            self._engine_version = str(self._client.version())
+            match = re.search(r"(?<!\d)(\d+)\.(\d+)\.(\d+)", self._engine_version)
+            required = tuple(int(x) for x in self.config.engine_series.split("."))
+            actual = tuple(int(x) for x in match.groups()) if match else ()
+            if actual[:len(required)] != required:
+                raise WorkspaceUnavailable(
+                    "Connected engine is outside the configured SurrealDB "
+                    + self.config.engine_series + ".x series; no schema/data writes were attempted")
+            self._client.use(self.config.namespace, self.config.database)
+            # The dedicated namespace/db must be writable. Never create anything in
+            # the existing platform's intake/analysis schemas by default.
+            # SurrealDB 3 raises NotFoundError on SELECT of a never-defined table, so every
+            # internal table is declared before first use (ported from the desktop 0.3.0 fix).
+            for name in TABLES:
+                kind = " TYPE RELATION" if name == "cs_edge" else ""
+                self._query(f"DEFINE TABLE IF NOT EXISTS {name}{kind};")
+            self._ensure_relation_table()
+            self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT})
+            self._connected = True
+            self._lifecycle = "ready"
+        except Exception as exc:
+            self._lifecycle = "failed"
+            closed = True
+            try:
+                self._client.close()
+            except Exception:
+                closed = False
+            # Retain ownership after a failed native close. A process restart is
+            # safer than allowing a second native engine to open uncertain state.
+            if closed and self._owner_lock is not None:
+                self._owner_lock.release()
+            if isinstance(exc, WorkspaceLocked):
+                raise WorkspaceUnavailable(str(exc)) from exc
+            if isinstance(exc, WorkspaceUnavailable):
+                raise
+            raise WorkspaceUnavailable(
+                "Selected SurrealDB connection failed (" + type(exc).__name__ + "). "
+                "Install the pinned SDK/native extra, verify storage permissions or hosted authentication; "
+                "no fallback was used") from exc
+        return self
+
+    @serialized
+    def close(self) -> None:
+        previous_state = self._lifecycle
+        self._lifecycle = "closing"
+        try:
+            if self._client is not None and (self._connected or previous_state == "failed"):
+                self._client.close()
+        except Exception:
+            self._lifecycle = "failed"
+            raise
+        else:
+            self._connected = False
+            if self._owner_lock is not None:
+                self._owner_lock.release()
+            self._lifecycle = "closed"
+
+    def runtime_status(self) -> dict[str, Any]:
+        versions = {}
+        for name in ("surrealdb", "surrealdb-embedded"):
+            try:
+                versions[name] = metadata.version(name)
+            except metadata.PackageNotFoundError:
+                versions[name] = None
+        websocket = self.config.mode == "hosted" and urlsplit(self.config.url).scheme in ("ws", "wss")
+        return {"connected": self._connected, "engine_version": self._engine_version,
+                "installed_packages": versions,
+                "transport": "AsyncSurreal" if self._owned else "injected_test_client",
+                "lifecycle": self._lifecycle,
+                "connection_owner": "backend_process",
+                "connection_count_per_workspace": 1,
+                "repository_operations": "serialized",
+                "embedded_process_lock": bool(self._owner_lock and self._owner_lock.held),
+                "sdk_isolated_sessions_available": websocket,
+                "application_uses_isolated_sessions": False,
+                "automatic_write_replay": False}
+
+    @staticmethod
+    def _execute_write(result: Any) -> Any:
+        # Also support injected synchronous SDK-style lazy builders.
+        return result.execute() if hasattr(result, "execute") else result
+
+    def __enter__(self) -> "SurrealWorkspace":
+        return self.connect()
+
+    def __exit__(self, *_args) -> None:
+        self.close()
+
+    def _rid(self, table: str, key: str) -> Any:
+        if table not in TABLES:
+            raise ValueError("Invalid internal table")
+        return self._record_factory(table, key)
+
+    @serialized
+    def _write(self, table: str, key: str, payload: dict) -> None:
+        doc = dict(json_safe(payload))
+        doc.pop("id", None)
+        self._execute_write(self._client.upsert(self._rid(table, key), doc))
+
+    @serialized
+    def _read(self, table: str, key: str) -> dict | None:
+        obj = self._client.select(self._rid(table, key))
+        if hasattr(obj, "execute"):
+            obj = obj.execute()
+        if isinstance(obj, list):
+            obj = obj[0] if obj else None
+        return json_safe(obj) if obj is not None else None
+
+    def _ensure_relation_table(self) -> None:
+        """Guarantee cs_edge is a genuine relation table, repairing it only while empty.
+
+        Inputs: none (connected workspace). Output: none. Effects: when cs_edge exists with the
+        wrong type and holds no rows, it is removed and redefined as TYPE RELATION; when it holds
+        rows, connection fails with WorkspaceUnavailable instead of dropping graph data.
+        ``DEFINE TABLE IF NOT EXISTS`` cannot fix an existing table of the wrong type, and a
+        TYPE ANY cs_edge silently accepts edges that are not graph relations. Ported from the
+        desktop 0.3.0 fix (LOCAL-RUN.md, 2026-11-01).
+        """
+        info = self._query("INFO FOR DB;")
+        tables = (info or {}).get("tables", {}) if isinstance(info, dict) else {}
+        if "TYPE RELATION" in tables.get("cs_edge", ""):
+            return
+        rows = self._query("SELECT count() AS n FROM cs_edge GROUP ALL;")
+        edges = rows[0].get("n", 0) if isinstance(rows, list) and rows else 0
+        if edges:
+            raise WorkspaceUnavailable(
+                f"cs_edge is not a relation table but holds {edges} edge row(s). "
+                "Refusing to drop graph data; rebuild it explicitly with "
+                "'REMOVE TABLE cs_edge;' and restart Container Studio.")
+        self._query("REMOVE TABLE cs_edge;")
+        self._query("DEFINE TABLE cs_edge TYPE RELATION SCHEMALESS;")
+
+    @serialized
+    def _query(self, query: str, variables: dict | None = None) -> list:
+        builder = self._client.query(query, variables or {})
+        if hasattr(builder, "first"):
+            result = builder.first()
+        elif hasattr(builder, "execute"):
+            result = builder.execute()
+            if isinstance(result, list) and result:
+                result = result[0]
+        else:
+            result = builder
+        return json_safe(result) if result is not None else []
+
+    @serialized
+    def _list(self, table: str, *, limit: int = 2000, where: str | None = None, variables: dict | None = None) -> list[dict]:
+        if table not in TABLES:
+            raise ValueError("Invalid internal table")
+        if not 1 <= limit <= 50000:
+            raise ValueError("Limit outside bounds")
+        # where only from local, literal allowlist; no raw UI-supplied clauses.
+        allowed = {None, "container_id = $container_id", "selection = $selection", "container_id = $container_id AND selection = $selection"}
+        if where not in allowed:
+            raise ValueError("Query predicate not allowed")
+        q = f"SELECT * FROM {table}" + (f" WHERE {where}" if where else "") + " LIMIT $limit;"
+        return self._query(q, {**(variables or {}), "limit": limit})
+
+    @staticmethod
+    def _strip(doc: dict) -> dict:
+        copy = dict(doc)
+        copy.pop("id", None)
+        return copy
+
+    @serialized
+    def save_report(self, report: DiscoveryReport, *, source_label: str = "manual_scan") -> dict:
+        validate_report(report)
+        # Preserve reviewed selections across repeated read-only scans.
+        stamp = utcnow()
+        saved = {"containers": 0, "packages": 0, "occurrences": 0, "findings": 0, "edges": 0}
+        for c in report.containers:
+            self._write("cs_container", c.id, {"unit_id": c.id, "container_id": c.id, "provider": c.provider,
+                "export_key": c.export_key, "account_id": c.account_id, "confidence": c.confidence,
+                "member_count": len(c.members), "source_label": source_label, "indexed_at": stamp,
+                "payload": c.as_dict()})
+            saved["containers"] += 1
+        for p in report.packages:
+            previous = self._read("cs_package", p.id)
+            selection = previous.get("selection", p.selection) if previous else p.selection
+            pdata = p.as_dict()
+            pdata["selection"] = selection
+            package_doc = {"unit_id": p.id, "container_id": p.container_id,
+                "group_key": p.group_key, "kind": p.kind, "representation": p.representation,
+                "confidence": p.confidence, "selection": selection, "member_count": len(p.members),
+                "message_count": p.stats.get("record_count", p.stats.get("message_count", 0)) or 0,
+                "indexed_at": stamp, "payload": pdata}
+            if selection == "keep":
+                manifest = {"schema_version": SCHEMA_VERSION, "manifest_type": "package_manifest", **pdata}
+                package_doc["manifest_json"] = manifest
+                package_doc["manifest_yaml"] = yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False)
+            self._write("cs_package", p.id, package_doc)
+            saved["packages"] += 1
+            self._edge("cs_container", p.container_id, "cs_package", p.id, "CONTAINS_PACKAGE", {})
+            saved["edges"] += 1
+            for m in p.members:
+                # Source locators are preserved as strings; no filesystem writes.
+                eid = digest_id(p.id, m.uri, m.record_pointer or "", m.role)
+                self._write("cs_occurrence", eid, {"unit_id": eid, "container_id": p.container_id,
+                    "package_id": p.id, "uri": m.uri, "path": m.path, "role": m.role,
+                    "record_pointer": m.record_pointer, "payload": json_safe(m.__dict__)})
+                saved["occurrences"] += 1
+                self._edge("cs_package", p.id, "cs_occurrence", eid, "HAS_MEMBER", {"role": m.role})
+                saved["edges"] += 1
+        for i, row in enumerate(report.unresolved):
+            fid = digest_id("issue", row.get("container_id", "global"), json.dumps(json_safe(row), sort_keys=True))
+            self._write("cs_finding", fid, {"unit_id": fid, "container_id": row.get("container_id"),
+                 "code": row.get("code", "unresolved"), "indexed_at": stamp, "payload": row})
+            saved["findings"] += 1
+        for c in report.containers:
+            # Some indexed physical files are not selected package members.
+            for row in report.inventory:
+                if row.kind != "file" or row.path not in c.members:
+                    continue
+                eid = digest_id("physical", c.id, row.uri, row.path, row.version_id or "")
+                self._write("cs_occurrence", eid, {"unit_id": eid, "container_id": c.id,
+                    "package_id": None, "uri": row.uri, "path": row.path,
+                    "role": "container_source", "record_pointer": row.record_pointer,
+                    "payload": row.as_dict()})
+                saved["occurrences"] += 1
+                self._edge("cs_container", c.id, "cs_occurrence", eid, "HAS_SOURCE", {})
+                saved["edges"] += 1
+        return {"saved": saved, "source_files_modified": False, "namespace": self.config.namespace, "database": self.config.database}
+
+    @serialized
+    def _edge(self, from_table: str, from_id: str, to_table: str, to_id: str, relation: str, props: dict) -> None:
+        edge_id = digest_id("edge", from_table, from_id, to_table, to_id, relation)
+        # cs_edge TYPE RELATION is a native Surreal graph edge table; stable IDs
+        # keep reruns idempotent. Never store pseudo edges only in JSON.
+        self._write_edge(edge_id, {
+            "unit_id": edge_id, "in": self._rid(from_table, from_id), "out": self._rid(to_table, to_id),
+            "relation": relation, "evidence": json_safe(props)})
+
+    @serialized
+    def _write_edge(self, edge_id: str, payload: dict) -> None:
+        # Normal UPSERT is not a substitute for relation creation/graph adjacency.
+        old = self._read("cs_edge", edge_id)
+        if old and any(str(old.get(key)) != str(payload.get(key)) for key in ("in", "out")):
+            raise ValueError("Existing graph edge endpoints cannot be reassigned")
+        record = {**payload, "id": self._rid("cs_edge", edge_id)}
+        self._query(
+            "INSERT RELATION INTO cs_edge $edge "
+            "ON DUPLICATE KEY UPDATE unit_id = $input.unit_id, "
+            "relation = $input.relation, evidence = $input.evidence RETURN AFTER;",
+            {"edge": record})
+
+    @serialized
+    def list_containers(self, *, limit: int = 1000) -> list[dict]:
+        return [self._strip(r) for r in self._list("cs_container", limit=limit)]
+
+    @serialized
+    def get_container(self, container_id: str) -> dict | None:
+        r = self._read("cs_container", container_id)
+        return self._strip(r) if r else None
+
+    @serialized
+    def list_packages(self, *, container_id: str | None = None, selection: str | None = None, limit: int = 3000) -> list[dict]:
+        if selection is not None and selection not in SELECTIONS:
+            raise ValueError("Unsupported selection")
+        tests, variables = [], {}
+        if container_id:
+            tests.append("container_id = $container_id")
+            variables["container_id"] = container_id
+        if selection:
+            tests.append("selection = $selection")
+            variables["selection"] = selection
+        rows = self._list("cs_package", where=" AND ".join(tests) or None, variables=variables, limit=limit)
+        return [self._strip(r) for r in rows]
+
+    @serialized
+    def get_package(self, package_id: str) -> dict | None:
+        r = self._read("cs_package", package_id)
+        return self._strip(r) if r else None
+
+    @serialized
+    def package_manifest(self, package_id: str, *, as_yaml: bool = False):
+        pkg = self.get_package(package_id)
+        if pkg is None:
+            raise KeyError("Unknown package")
+        if pkg["selection"] != "keep":
+            raise ValueError("Only explicitly kept packages have issued manifests")
+        key = "manifest_yaml" if as_yaml else "manifest_json"
+        manifest = pkg.get(key)
+        if manifest is None:
+            raise RuntimeError("Kept package missing its persisted manifest")
+        return manifest
+
+    @serialized
+    def container_manifest(self, container_id: str) -> dict:
+        container = self.get_container(container_id)
+        if container is None:
+            raise KeyError("Unknown container")
+        bundle = self.unit_bundle(container_id)
+        selected = {p["id"]: p for p in bundle["packages"]}
+        full = set(container["payload"].get("members", []))
+        covered = {m["path"] for p in selected.values() for m in p.get("members", []) if "path" in m}
+        sources = [r["payload"] for r in bundle["occurrences"] if r.get("role") == "container_source"]
+        return {"schema_version": SCHEMA_VERSION, "manifest_type": "container_manifest",
+            "container": container["payload"], "source_occurrences": sources,
+            "package_ids": sorted(selected), "unassigned_in_packages": sorted(full - covered),
+            "verification": {"source_files_untouched": True,
+                "byte_hash_check": "not_automatically_performed",
+                "scoped_unresolved": len(bundle["findings"])}}
+
+    @serialized
+    def list_findings(self, *, limit: int = 2000) -> list[dict]:
+        return [self._strip(r) for r in self._list("cs_finding", limit=limit)]
+
+    @serialized
+    def roster(self) -> list[dict]:
+        rows: dict[str, dict] = {}
+        for p in self.list_packages(limit=10000):
+            if p["kind"] != "human_conversation":
+                continue
+            key = p["group_key"]
+            item = rows.setdefault(key, {"group_key": key, "packages": 0,
+                "containers": set(), "representations": set(), "message_records_observed": 0,
+                "selection": set()})
+            item["packages"] += 1
+            item["containers"].add(p["container_id"])
+            item["representations"].add(p["representation"])
+            item["selection"].add(p["selection"])
+            item["message_records_observed"] += p.get("message_count", 0)
+        return [{**v, "containers": len(v["containers"]), "representations": sorted(v["representations"]),
+             "selection": sorted(v["selection"])} for k, v in sorted(rows.items())]
+
+    @serialized
+    def triage(self, ids: list[str], action: str, *, actor: str = "operator", reason: str = "") -> dict:
+        if action not in SELECTIONS:
+            raise ValueError("Invalid triage action")
+        if len(ids) > 500 or len(ids) != len(set(ids)):
+            raise ValueError("Selection requires 1–500 unique package IDs")
+        if not ids or not actor.strip():
+            raise ValueError("Package IDs and actor required")
+        # Validate all IDs first; never silently apply to only the valid subset.
+        docs = [self._read("cs_package", k) for k in ids]
+        if any(x is None for x in docs):
+            raise KeyError("Package selection contains unknown ID")
+        changed = []
+        for id_, pkg in zip(ids, docs):
+            if pkg["selection"] == action:
+                continue
+            old = pkg["selection"]
+            raw = pkg["payload"]
+            raw["selection"] = action
+            doc = self._strip(pkg)
+            doc.update(selection=action, payload=raw)
+            if action == "keep":
+                manifest = {"schema_version": SCHEMA_VERSION, "manifest_type": "package_manifest", **raw}
+                doc["manifest_json"] = manifest
+                doc["manifest_yaml"] = yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False)
+            else:
+                doc.pop("manifest_json", None)
+                doc.pop("manifest_yaml", None)
+            self._write("cs_package", id_, doc)
+            event = {"package_id": id_, "container_id": pkg["container_id"], "old": old,
+                "new": action, "actor": actor, "reason": reason, "at": utcnow()}
+            audit_id = digest_id(id_, event["at"], old, action)
+            self._write("cs_audit", audit_id, {"unit_id": audit_id, **event})
+            changed.append(event)
+        return {"changed": changed, "changed_count": len(changed), "source_files_modified": False}
+
+    @serialized
+    def unit_bundle(self, container_id: str, *, kept_only: bool = True) -> dict:
+        container = self.get_container(container_id)
+        if container is None:
+            raise KeyError("Unknown container")
+        packages = self.list_packages(container_id=container_id, limit=10000)
+        if kept_only:
+            packages = [p for p in packages if p["selection"] == "keep"]
+        allowed_ids = {p["unit_id"] for p in packages}
+        occurrences = self._list("cs_occurrence", where="container_id = $container_id",
+            variables={"container_id": container_id}, limit=30000)
+        # Includes ALL physical source occurrences, plus record/package members
+        # of kept packages. This keeps source-return navigable and originals whole.
+        occurrences = [self._strip(x) for x in occurrences if x.get("package_id") in (None, *allowed_ids)]
+        findings = [x for x in self.list_findings(limit=20000) if x.get("container_id") == container_id]
+        return {"contract": UNIT_CONTRACT, "schema_version": SCHEMA_VERSION,
+            "namespace": self.config.namespace, "database": self.config.database,
+            "container": container["payload"],
+            "packages": [p["payload"] for p in packages],
+            "occurrences": occurrences,
+            "findings": findings, "relationships": [relation for p in packages for relation in p["payload"].get("relationships", [])],
+            "publication_policy": "selected_packages_only" if kept_only else "all_candidates",
+            "source_files_modified": False}
+
+    @serialized
+    def stage_for_platform(self, container_id: str) -> dict:
+        bundle = self.unit_bundle(container_id, kept_only=True)
+        serialized = json.dumps(bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        fingerprint = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+        key = digest_id("outbox", container_id, fingerprint)
+        old = self._read("cs_outbox", key)
+        if old:
+            return {"outbox_id": key, "state": old.get("state"), "idempotent": True}
+        self._write("cs_outbox", key, {"outbox_id": key, "container_id": container_id,
+            "bundle_hash": fingerprint, "contract": UNIT_CONTRACT, "state": "pending",
+            "created_at": utcnow(), "payload": bundle})
+        return {"outbox_id": key, "state": "pending", "idempotent": False}
+
+    @serialized
+    def get_outbox(self, outbox_id: str) -> dict | None:
+        doc = self._read("cs_outbox", outbox_id)
+        return self._strip(doc) if doc else None
+
+    @serialized
+    def acknowledge_outbox(self, outbox_id: str, receipt: dict) -> dict:
+        """Accept a verified remote acknowledgement, never a speculative success."""
+        row = self.get_outbox(outbox_id)
+        if row is None:
+            raise KeyError("Unknown outbox ID")
+        if receipt.get("bundle_hash") != row["bundle_hash"] or not receipt.get("platform_record_id"):
+            raise ValueError("Platform receipt must confirm exact bundle hash and platform record ID")
+        if row["state"] == "acknowledged":
+            if row.get("receipt") != receipt:
+                raise ValueError("Conflicting acknowledgement for an already completed publication")
+            return {"outbox_id": outbox_id, "state": "acknowledged", "idempotent": True}
+        row.update(state="acknowledged", acknowledged_at=utcnow(), receipt=receipt)
+        self._write("cs_outbox", outbox_id, row)
+        return {"outbox_id": outbox_id, "state": "acknowledged", "idempotent": False}
+
+    @serialized
+    def list_outbox(self, *, limit: int = 100) -> list[dict]:
+        return [{k: v for k, v in self._strip(r).items() if k != "payload"} for r in self._list("cs_outbox", limit=limit)]
+
+    @serialized
+    def snapshot(self, *, limit_per_table: int = 50000) -> dict:
+        # Exported snapshots are sensitive; only write to explicitly selected
+        # local paths. No credentials included. No silent migration.
+        return {"format": "container-studio.workspace-snapshot/v1", "schema_version": SCHEMA_VERSION,
+            "source_backend": self.config.public(), "tables": {
+                table: [self._strip(x) for x in self._list(table, limit=limit_per_table)]
+                for table in TABLES if table != "cs_meta"}}
+
+    @serialized
+    def import_snapshot(self, snapshot: dict, *, explicit: bool = False, allow_replace: bool = False) -> dict:
+        if not explicit:
+            raise PermissionError("Snapshot import requires explicit operator approval")
+        if snapshot.get("format") != "container-studio.workspace-snapshot/v1":
+            raise ValueError("Unsupported snapshot contract")
+        if snapshot.get("schema_version") != SCHEMA_VERSION:
+            raise ValueError("Snapshot schema mismatch; migration required")
+        tables = snapshot.get("tables")
+        if not isinstance(tables, dict) or any(t not in TABLES for t in tables):
+            raise ValueError("Invalid snapshot table")
+        records = []
+        for table, rows in tables.items():
+            if not isinstance(rows, list) or len(rows) > 100000:
+                raise ValueError("Snapshot table exceeds safety bound")
+            for row in rows:
+                if not isinstance(row, dict) or not isinstance(row.get("unit_id") or row.get("outbox_id"), str):
+                    raise ValueError("Snapshot record missing stable unit/outbox ID")
+                key = row.get("unit_id") or row.get("outbox_id")
+                if not allow_replace and self._read(table, key) is not None:
+                    raise FileExistsError("Existing record requires explicit --allow-replace: " + table)
+                records.append((table, key, row))
+        for table, key, row in records:
+            if table == "cs_edge":
+                row = dict(row)
+                for field_name in ("in", "out"):
+                    value = row.get(field_name)
+                    if not isinstance(value, str) or ":" not in value:
+                        raise ValueError("Snapshot graph edge is missing a record pointer")
+                    table_name, pointer = value.split(":", 1)
+                    if table_name not in TABLES:
+                        raise ValueError("Graph edge references an unknown table")
+                    row[field_name] = self._rid(table_name, pointer)
+                # Relations must retain typed in/out record pointers.
+                self._write_edge(key, row)
+            else:
+                self._write(table, key, row)
+        return {"imported": len(records), "target": self.config.public(), "source_files_modified": False}

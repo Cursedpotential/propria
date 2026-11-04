@@ -1,0 +1,15 @@
+# Optional file: point CS_CONFIG at this file. No credentials here.
+# Database mode is chosen at process startup; there is NO automatic migration.
+[database]
+mode = "embedded"
+engine_series = "3" # set "3.0" to require exactly the 3.0.x engine series
+namespace = "container_studio"
+database = "workspace"
+# url omitted: default persistent SurrealKV under CS_DATA_DIR.
+
+# HOSTED EXAMPLE (replace [database] values above; do not enable both):
+# mode = "hosted"
+# url = "wss://surreal.internal.example/rpc"
+# namespace = "container_studio"
+# database = "workspace"
+# Provide CS_DB_USERNAME and CS_DB_PASSWORD through runtime secrets only.

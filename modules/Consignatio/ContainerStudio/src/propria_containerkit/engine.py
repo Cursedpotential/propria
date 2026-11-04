@@ -1,0 +1,130 @@
+"""One local-first discovery orchestrator, without mutating source files."""
+from __future__ import annotations
+from collections import defaultdict
+from .inventory import scan_storage
+from .grouping import group_containers
+from .reader import SourceReader
+from .models import DiscoveryReport,InventoryRow
+from .detectors import detector_for
+from .storage import Storage
+from .catalog import CatalogIndex,CatalogQuery
+
+
+def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
+             source_id:str|None=None,keep:list[str]|None=None,
+             reader:SourceReader|None=None)->DiscoveryReport:
+    rows=scan_storage(store,inspect_zip=inspect_zip)
+    source_id=source_id or getattr(store,'identity','storage')
+    grouping=group_containers([r.path for r in rows if r.kind=='file'], provider=provider, source_identity=source_id)
+    report=DiscoveryReport(containers=grouping.containers,inventory=rows,
+                           source_observations=sum(r.kind=='file' for r in rows))
+    if grouping.unassigned:
+        report.unresolved.append({'code':'unassigned_source_files','count':len(grouping.unassigned),'paths':grouping.unassigned})
+    report.unresolved.extend({'code':r.metadata.get('code','archive_inspection_issue'),
+                              'path':r.path,'archive_uri':r.archive_uri,
+                              'detail':r.metadata} for r in rows if r.kind=='inspection_issue')
+    reader=reader or SourceReader(store)
+    normalized_keeps={s.strip().casefold() for s in (keep or []) if s.strip()}
+    for container in report.containers:
+        try:
+            packages,issues=detector_for(container.provider).detect(container,reader)
+        except Exception as exc:
+            report.unresolved.append({'code':'detector_failed','provider':container.provider,'container_id':container.id,'detail':str(exc)})
+            continue
+        for p in packages:
+            if p.group_key.casefold() in normalized_keeps or (p.identity.get('counterpart_phone') or '').casefold() in normalized_keeps:
+                p.selection='keep'
+        report.packages.extend(packages)
+        report.unresolved.extend([{**x,'container_id':container.id} for x in issues])
+        for p in packages:report.relationships.extend(p.relationships)
+    # Cross-source CONVERSATION matching by exact native thread/group key is a
+    # candidate link, never identity/byte-equivalence proof.
+    groups=defaultdict(list)
+    for p in report.packages:
+        if p.kind=='human_conversation':groups[(next(c.provider for c in report.containers if c.id==p.container_id),p.group_key.casefold())].append(p)
+    known={(r.get('from'),r.get('to'),r.get('type')) for r in report.relationships}
+    for variants in groups.values():
+        for i,one in enumerate(variants):
+            for other in variants[i+1:]:
+                if one.container_id==other.container_id:continue
+                rel={'from':one.id,'to':other.id,'type':'SAME_CONVERSATION_CANDIDATE',
+                     'basis':'same provider native path/username; account and contents require review',
+                     'confidence':'candidate'}
+                if (rel['from'],rel['to'],rel['type']) not in known:report.relationships.append(rel)
+    return report
+
+
+def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='auto',source_id:str='catalog') -> DiscoveryReport:
+    """Catalog-only file/filename/record-pointer classification without source reads.
+
+    Can create reviewable package CANDIDATES when path structure suffices, but
+    never asserts message contents, completeness, confirmed aliases or hashes.
+    """
+    from pathlib import PurePosixPath
+    import re
+    from .models import Package,PackageMember,Evidence
+    from .paths import stable_id
+    rows=list(index.scan(query))
+    groups=group_containers([r.path for r in rows if r.kind=='file'],provider=provider,source_identity=source_id)
+    report=DiscoveryReport(containers=groups.containers,inventory=rows,
+       source_observations=len(rows),status='catalog_only_candidates')
+    by_path=defaultdict(list)
+    for row in rows:by_path[row.path].append(row)
+    for c in report.containers:
+        candidates=defaultdict(list)
+        if c.provider=='phone':
+            paths=[p for p in c.members if PurePosixPath(p).name in (c.export_key+'.zip',c.export_key+'.txt',c.export_key+'.pdf')]
+            candidates[('human_conversation',c.export_key,'multi_representation')]=paths
+        elif c.provider=='facebook':
+            for path in c.members:
+                match=re.search(r'(?:inbox|archived_threads|filtered_threads)/([^/]+)/',path,re.I)
+                if not match:continue
+                if re.search(r'message_\d+\.json$',path,re.I):rep='json'
+                elif re.search(r'message_\d+\.html$',path,re.I):rep='html'
+                else:rep='media_fragment'
+                candidates[('human_conversation',match.group(1),rep)].append(path)
+        elif c.provider=='snapchat':
+            for path in c.members:
+                match=re.search(r'/chat_history/subpage_(.+)\.html$',path,re.I)
+                if match:candidates[('human_conversation',match.group(1),'html')].append(path)
+                match=re.search(r'/snap_history/subpage_(.+)\.html$',path,re.I)
+                if match:candidates[('snap_activity',match.group(1),'html')].append(path)
+        for (kind,key,representation),members in candidates.items():
+            if not members:continue
+            report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
+              container_id=c.id,kind=kind,group_key=key,confidence='candidate',
+              representation=representation,identity={'source_only':True,'content_not_inspected':True},
+              members=[PackageMember(uri=r.uri,role='catalog_candidate',path=r.path,
+                 record_pointer=r.record_pointer,sha256=r.sha256,metadata={'sha256_unverified':r.sha256 is None})
+                 for path in members for r in by_path[path]],
+              evidence=[Evidence('catalog_file_path','catalog',key,.45)],
+              unresolved=[{'code':'package_content_unverified','scope':'catalog_only'}]))
+    report.unresolved.append({'code':'content_not_inspected',
+        'reason':'catalog-only input; byte hashes and package completeness not checked',
+        'source_id':source_id})
+    if groups.unassigned:report.unresolved.append({'code':'unassigned_source_files','count':len(groups.unassigned),'paths':groups.unassigned})
+    return report
+
+
+def roster(report:DiscoveryReport) -> list[dict]:
+    """A row per counterpart/type; user can Keep without reading message content."""
+    people=defaultdict(lambda: {'packages':0,'containers':set(),'representations':set(),'messages':0,'unresolved':0,'selection':set(),'labels':set()})
+    for p in report.packages:
+        if p.kind!='human_conversation':continue
+        item=people[p.group_key]
+        item['packages']+=1
+        item['containers'].add(p.container_id)
+        item['representations'].add(p.representation)
+        item['messages']+=p.stats.get('record_count',p.stats.get('message_count',0)) or 0
+        item['unresolved']+=len(p.unresolved)
+        item['selection'].add(p.selection)
+        item['labels'].update(n for n in p.identity.get('participants',[]) if n)
+        item['labels'].update(x['display_name'] for x in p.identity.get('friend_name_signals',[]) if x.get('display_name'))
+    return [{'group_key':k,'package_occurrences':v['packages'],
+             'container_occurrences':len(v['containers']),
+             'representations':sorted(v['representations']),
+             'message_records_observed':v['messages'],
+             'unresolved_package_findings':v['unresolved'],
+             'selection':sorted(v['selection']),
+             'display_name_signals':sorted(v['labels'])}
+             for k,v in sorted(people.items())]

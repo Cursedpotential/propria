@@ -72,6 +72,8 @@ Container Studio has an embedded version and a standalone version, both writing 
 4. Move them to the proper Case Vault location: a programmatic, server-side prefix change, verified before the old copy is removed (Matt, 2026-11-02). This is the cleanup, not an agent delete. Matt says anything deleted from B2 gets written to another bucket.
 5. Migrate that data into the new Intake SurrealDB database and prepare it for processing.
 
+   _Clarified 2026-11-04 (owner):_ accepted containers and packages go into the platform catalog in SurrealDB `intake/context`; processing writes the content there too. `si` only marks which copies became which package in which container, with the destination path, and its job is done. Plan: `docs/planning/container-studio-20261104/PLAN.html`.
+
 Read until corrected: embedded means inside the Workbench, and standalone means the desktop app.
 
 Today, at `E:/AI_Workspace/Projects/ContainerStudio`: classifying and manifests exist; reading `si`, moving within B2 and writing to the Intake SurrealDB don't. It writes only to its own local database. The cloud agent's plan at `docs/planning/container-studio-20261101/PLAN.html` exports accepted records to a PostgreSQL intake catalog, which differs from step 5.

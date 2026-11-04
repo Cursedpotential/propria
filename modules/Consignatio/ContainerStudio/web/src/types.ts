@@ -1,0 +1,72 @@
+export interface WorkspaceDb {
+  mode: 'embedded' | 'hosted'
+  engine: string
+  persistence: string
+  namespace: string
+  database: string
+  endpoint: string
+  tls: boolean
+  switching: string
+  source_files_writable: boolean
+  unit_contract: string
+}
+export interface Settings {
+  database: WorkspaceDb
+  available: boolean
+  security: Record<string, unknown>
+}
+export interface ContainerUnit {
+  unit_id: string
+  container_id: string
+  provider: string
+  export_key: string
+  account_id: string | null
+  confidence: string
+  member_count: number
+  indexed_at: string
+  source_label: string
+  payload: {
+    archives: string[]
+    members: string[]
+    extracted_roots: string[]
+    completeness: string
+    evidence: Array<Record<string, unknown>>
+    [key: string]: unknown
+  }
+}
+export interface PackageUnit {
+  unit_id: string
+  container_id: string
+  group_key: string
+  kind: string
+  selection: 'keep' | 'exclude' | 'review' | 'priority' | 'pending'
+  representation: string
+  confidence: string
+  member_count: number
+  message_count: number
+  indexed_at: string
+  payload: {
+    id: string
+    members: Array<{path: string; role: string; uri: string; record_pointer?: string | null}>
+    identity: Record<string, unknown>
+    stats: Record<string, unknown>
+    unresolved: Array<Record<string, unknown>>
+    [key: string]: unknown
+  }
+}
+export interface RosterEntry {
+  group_key: string
+  packages: number
+  containers: number
+  representations: string[]
+  message_records_observed: number
+  selection: string[]
+}
+export interface Finding {
+  unit_id: string
+  code: string
+  container_id?: string
+  payload: Record<string, unknown>
+}
+export interface ScanRoot { id: string; name: string; exists: boolean }
+export interface OutboxItem { outbox_id: string; container_id: string; state: string; created_at: string; contract: string; bundle_hash: string }

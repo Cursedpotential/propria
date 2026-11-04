@@ -1,0 +1,9 @@
+{
+  "status": "blocked",
+  "blockers": [
+    "Missing surrealdb",
+    "Missing surrealdb-embedded",
+    "Missing pyinstaller",
+    "Rust/Cargo unavailable; install Rust 1.90+ and the native OS build prerequisites"
+  ]
+}

@@ -1,0 +1,163 @@
+"""Local integration contract tests. Fake client is *not* an engine test."""
+from __future__ import annotations
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from propria_containerkit.api import create_app
+from propria_containerkit.engine import discover
+from propria_containerkit.storage import LocalStorage
+from propria_containerkit.workspace import WorkspaceConfig, SurrealWorkspace
+
+
+class FakeQuery:
+    def __init__(self, db, sql, params):
+        self.db=db; self.sql=sql; self.params=params
+
+    def first(self):
+        if self.sql.startswith('INSERT RELATION INTO cs_edge '):
+            row = dict(self.params['edge'])
+            row['id'] = str(row['id'])
+            self.db.items[row['id']] = row
+            return [row]
+        if not self.sql.startswith('SELECT * FROM '):
+            return []
+        table=re.match(r'SELECT \* FROM ([a-z_]+)',self.sql).group(1)
+        docs=[dict(v) for k,v in self.db.items.items() if k.startswith(table+':')]
+        docs.sort(key=lambda x:x['id'])
+        if 'container_id = $container_id' in self.sql:
+            docs=[v for v in docs if v.get('container_id')==self.params['container_id']]
+        if 'selection = $selection' in self.sql:
+            docs=[v for v in docs if v.get('selection')==self.params['selection']]
+        return docs[:self.params['limit']]
+
+
+class FakeSurreal:
+    def __init__(self):
+        self.items={};self.used=None;self.signins=0;self.connected=False
+    def connect(self):self.connected=True
+    def version(self):return "surrealdb-3.0.0"
+    def close(self):self.connected=False
+    def use(self,ns,db):self.used=(ns,db)
+    def signin(self,auth):self.signins+=1
+    def query(self,sql,params=None):return FakeQuery(self,sql,params or {})
+    def upsert(self,rid,doc):self.items[str(rid)]={'id':str(rid),**doc}
+    def select(self,rid):return FakeSelect(self.items.get(str(rid)))
+class FakeSelect:
+    def __init__(self,doc):self.doc=doc
+    def execute(self):return self.doc
+
+
+def config(tmp_path,mode='embedded'):
+    return WorkspaceConfig(mode=mode,url='surrealkv://'+str(tmp_path/'db') if mode=='embedded' else 'wss://db.example.test/rpc',namespace='studio_test',database='workspace',data_dir=tmp_path)
+
+
+def store(tmp_path,mode='embedded'):
+    fake=FakeSurreal()
+    ws=SurrealWorkspace(config(tmp_path,mode),client=fake,record_factory=lambda t,k:t+':'+k)
+    return ws,fake
+
+
+def test_database_selection_and_masking(tmp_path):
+    c=WorkspaceConfig.load({'CS_DATA_DIR':str(tmp_path)})
+    assert c.mode=='embedded'
+    assert c.url.startswith('surrealkv://')
+    assert str(tmp_path) not in json.dumps(c.public())
+    hosted=WorkspaceConfig.load({'CS_DB_MODE':'hosted','CS_DB_URL':'wss://host.example.test/rpc','CS_DB_USERNAME':'root','CS_DB_PASSWORD':'topsecret'})
+    assert hosted.mode=='hosted' and 'topsecret' not in repr(hosted)
+    assert 'topsecret' not in json.dumps(hosted.public())
+    assert hosted.public()['endpoint']=='host.example.test'
+    with pytest.raises(ValueError,match='TLS'):WorkspaceConfig.load({'CS_DB_MODE':'hosted','CS_DB_URL':'http://host.example.test'})
+    with pytest.raises(ValueError,match='URL'):WorkspaceConfig.load({'CS_DB_MODE':'hosted'})
+    with pytest.raises(ValueError,match='safe'):WorkspaceConfig(mode='hosted',url='wss://host.example.test',namespace='bad-name')
+    with pytest.raises(ValueError,match='URL'):WorkspaceConfig(mode='hosted',url='wss://admin:secret@host.example.test')
+
+
+def test_config_toml_and_explicit_env_override(tmp_path):
+    config_file=tmp_path/'config.toml';config_file.write_text('[database]\nmode = "hosted"\nurl = "wss://server.test/rpc"\nnamespace="studio"\ndatabase="shared"\n')
+    cfg=WorkspaceConfig.load({'CS_DB_DATABASE':'overridden'},config_file=config_file)
+    assert (cfg.mode,cfg.namespace,cfg.database)==('hosted','studio','overridden')
+
+
+def test_same_unit_storage_for_embedded_and_hosted(phone_files,tmp_path):
+    report=discover(LocalStorage(phone_files),provider='phone',keep=['+19062044529'])
+    for mode in ('embedded','hosted'):
+        with store(tmp_path,mode)[0] as ws:
+            outcome=ws.save_report(report)
+            assert outcome['saved']['containers']==1
+            assert len(ws.list_containers())==1
+            assert len(ws.list_packages())==1
+            pkg=ws.list_packages()[0]
+            assert pkg['selection']=='keep'
+            assert len([x for x in ws._list('cs_edge') if x.get('relation')=='CONTAINS_PACKAGE'])==1
+            assert ws.unit_bundle(report.containers[0].id)['contract']=='container-studio.unit/v1'
+            assert any(x['role']=='archive_html' for x in ws.get_package(pkg['unit_id'])['payload']['members'])
+            out=ws.stage_for_platform(report.containers[0].id)
+            assert out['state']=='pending'
+            assert ws.stage_for_platform(report.containers[0].id)['idempotent']
+            assert ws.list_outbox()[0]['state']=='pending'
+
+
+def test_keep_persists_on_rescan_and_export_is_scoped(phone_files,tmp_path):
+    report=discover(LocalStorage(phone_files),provider='phone')
+    with store(tmp_path)[0] as ws:
+        ws.save_report(report)
+        pkg=ws.list_packages()[0]
+        assert pkg['selection']=='pending'
+        with pytest.raises(KeyError): ws.triage(['nonexistent'],'keep')
+        assert ws.triage([pkg['unit_id']],'keep')['changed_count']==1
+        assert ws.triage([pkg['unit_id']],'keep')['changed_count']==0
+        ws.save_report(report)
+        assert ws.list_packages()[0]['selection']=='keep'
+        snapshot=ws.snapshot()
+        assert snapshot['format']=='container-studio.workspace-snapshot/v1'
+        assert len(snapshot['tables']['cs_audit'])==1
+        assert not ('password' in json.dumps(snapshot))
+        assert any(x['in'].startswith('cs_container:') for x in snapshot['tables']['cs_edge'])
+        with pytest.raises(PermissionError): ws.import_snapshot(snapshot)
+
+
+def test_snapshot_transfer_explicit_only(phone_files,tmp_path):
+    src,_=store(tmp_path)
+    with src:
+        src.save_report(discover(LocalStorage(phone_files),provider='phone',keep=['+19062044529']))
+        snap=src.snapshot()
+    dst,_=store(tmp_path,'hosted')
+    with dst:
+        output=dst.import_snapshot(snap,explicit=True)
+        assert output['imported']>0
+        assert dst.list_packages()[0]['group_key']=='+19062044529'
+        assert dst.list_containers()[0]['unit_id']==src.list_containers()[0]['unit_id']
+        assert len(dst._list('cs_edge'))>=2
+        with pytest.raises(FileExistsError):dst.import_snapshot(snap,explicit=True)
+    assert not (phone_files/'.propria').exists()
+
+
+def test_api_contract_and_remote_never_written(phone_files,tmp_path):
+    ws,_=store(tmp_path)
+    app=create_app(config=config(tmp_path),workspace=ws,scan_roots={'Phone fixtures':phone_files})
+    with TestClient(app) as client:
+        cfg=client.get('/api/settings').json()
+        assert cfg['database']['mode']=='embedded'
+        assert cfg['security']['direct_platform_writes'] is False
+        assert client.post('/api/scans',json={'root_id':'unapproved'}).status_code==403
+        assert client.get('/api/scan-roots').json()[0]['id']=='Phone fixtures'
+        r=client.post('/api/scans',json={'root_id':'Phone fixtures','provider':'phone','inspect_zip':True})
+        assert r.status_code==200,r.text
+        assert r.json()['containers']==1
+        pkg=client.get('/api/packages').json()[0]
+        c=client.get('/api/containers').json()[0]
+        assert pkg['selection']=='pending'
+        assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'keep'}).json()['changed_count']==1
+        bundle=client.get(f"/api/units/{c['unit_id']}/bundle").json()
+        assert bundle['contract']=='container-studio.unit/v1'
+        assert bundle['packages'][0]['group_key']=='+19062044529'
+        assert client.get(f"/api/packages/{pkg['unit_id']}/manifest").json()['manifest_type']=='package_manifest'
+        assert client.post('/api/platform/stage/'+c['unit_id']).json()['state']=='pending'
+        assert client.get('/api/platform/outbox').json()[0]['state']=='pending'
+        assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'garbage'}).status_code==422
+        assert client.get('/api/containers/missing').status_code==404
+    assert not (phone_files/'.propria').exists()

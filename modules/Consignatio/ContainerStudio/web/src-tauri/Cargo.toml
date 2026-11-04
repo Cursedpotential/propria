@@ -1,0 +1,19 @@
+[package]
+name = "container-studio-desktop"
+version = "0.3.2-alpha.1"
+edition = "2021"
+rust-version = "1.90"
+description = "Optional Tauri shell for the Container Studio Unit API"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-shell = "=2.6.0"
+tauri-plugin-dialog = "=2.8.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time", "macros"] }
+base64 = "0.22"

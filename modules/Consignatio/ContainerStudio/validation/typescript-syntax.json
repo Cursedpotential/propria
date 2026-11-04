@@ -1,0 +1,7 @@
+{
+  "check": "typescript_syntax_only",
+  "files": 16,
+  "failures": [],
+  "semantic_typecheck": false,
+  "production_build": false
+}

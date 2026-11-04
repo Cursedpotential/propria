@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Container Studio Workspace Snapshot v1",
+  "type":"object",
+  "required":["format","schema_version","source_backend","tables"],
+  "properties":{
+    "format":{"const":"container-studio.workspace-snapshot/v1"},
+    "schema_version":{"const":"1.0.0"},
+    "source_backend":{"type":"object"},
+    "tables":{"type":"object","additionalProperties":{"type":"array","items":{"type":"object"}}}
+  },
+  "additionalProperties":false
+}

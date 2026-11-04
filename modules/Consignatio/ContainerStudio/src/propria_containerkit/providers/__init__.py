@@ -1,0 +1,1 @@
+"""Provider plugin manifest namespace."""

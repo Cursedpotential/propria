@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "container-studio-buildkit"
+version = "0.3.2a1"
+description = "Nondestructive export-container and inner-package recognition, catalog discovery, and verified Vault promotion."
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+desktop = ["fastapi>=0.115,<1", "httpx>=0.28,<1"]
+desktop-build = ["pyinstaller>=6.11,<7"]
+s3 = ["boto3>=1.34,<2"]
+analytics = ["duckdb>=1.2,<2", "pyarrow>=18,<26"]
+drive = ["google-auth>=2.20,<3", "google-api-python-client>=2.100,<3"]
+pg = ["psycopg[binary]>=3.2,<4"]
+surreal = ["surrealdb==3.0.0b10"]
+embedded = ["surrealdb[embedded]==3.0.0b10", "surrealdb-embedded==3.0.0b10"]
+ui = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1"]
+test = ["pytest>=8,<10", "httpx>=0.28,<1", "fastapi>=0.115,<1", "jsonschema>=4,<5"]
+all = ["boto3>=1.34,<2", "psycopg[binary]>=3.2,<4", "google-auth>=2.20,<3", "google-api-python-client>=2.100,<3", "duckdb>=1.2,<2", "pyarrow>=18,<26", "pytest>=8,<10", "surrealdb[embedded]==3.0.0b10", "surrealdb-embedded==3.0.0b10", "jsonschema>=4,<5", "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<1"]
+
+[project.scripts]
+container-studio-desktop = "propria_containerkit.desktop_sidecar:main"
+container-studio = "propria_containerkit.cli:main"
+propria-container-kit = "propria_containerkit.cli:main"
+
+[tool.setuptools.package-data]
+"propria_containerkit.providers.generic_phone_messages" = ["plugin.json", "README.md"]
+"propria_containerkit.providers.snapchat" = ["plugin.json", "README.md"]
+"propria_containerkit.providers.facebook_meta" = ["plugin.json", "README.md"]
+"propria_containerkit.providers.google_takeout" = ["plugin.json", "README.md"]
+"propria_containerkit.providers.generic_unknown" = ["plugin.json", "README.md"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

@@ -84,6 +84,8 @@ Read the existing catalog/processing/review state for: Recovery runs awaiting re
 
 ## 3. SourceCorpus
 
+> **Renamed `containers/` (owner, 2026-11-04).** After intake, sources are worked with as containers in catalog views, never by file-system search; these type folders decide where bytes sit in B2, not how anyone navigates. Each container lives at `containers/<type>/<subtype>/<container folder>/` with `compressed/`, `uncompressed/` and `.propria/`. Added: `messaging/phone-transcripts/` and `ai-chats/<platform>/`. Plan: `docs/planning/container-studio-20261104/PLAN.html`. The table below keeps its section names under the new parent.
+
 The canonical structured home for collected human communications, exports, media, geospatial and other source material. Everything remains context.
 
 | Section | Populated by | Contents | Boundary |

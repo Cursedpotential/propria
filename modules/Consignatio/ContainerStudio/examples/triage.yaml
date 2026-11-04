@@ -1,0 +1,18 @@
+# EXAMPLE ONLY. Replace these generic aliases with observed counterparts.
+# Source files are never removed by triage.
+keep:
+  counterparts:
+    - alice_thread_123
+    - example_username
+  people:
+    - Example Display Name
+exclude:
+  counterparts:
+    - irrelevant_user
+priority:
+  counterparts: []
+review:
+  counterparts: []
+# A person in a known group chat does not automatically Keep that group.
+# Use exact thread keys here for an intentional exception.
+overrides: {}

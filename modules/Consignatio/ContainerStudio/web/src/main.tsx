@@ -1,0 +1,27 @@
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, createRootRoute, createRoute, createRouter, createHashHistory } from '@tanstack/react-router'
+import { Layout } from './components/Layout'
+import { Overview } from './pages/Overview'
+import { Containers } from './pages/Containers'
+import { Packages } from './pages/Packages'
+import { Roster } from './pages/Roster'
+import { Findings } from './pages/Findings'
+import { Discover } from './pages/Discover'
+import { Platform } from './pages/Platform'
+import { Settings } from './pages/Settings'
+import './styles/index.css'
+import { inDesktop } from './transport'
+
+const rootRoute = createRootRoute({ component: Layout })
+const page = <const P extends string>(path: P, component: () => React.JSX.Element) => createRoute({getParentRoute:()=>rootRoute,path,component})
+const routeTree = rootRoute.addChildren([
+  page('/', Overview), page('/containers',Containers), page('/packages',Packages),
+  page('/roster',Roster), page('/findings',Findings),page('/discover',Discover),
+  page('/platform',Platform),page('/settings',Settings)
+])
+const router = createRouter({ routeTree, ...(inDesktop() ? {history: createHashHistory()} : {}) })
+declare module '@tanstack/react-router' { interface Register { router: typeof router } }
+const client = new QueryClient({defaultOptions:{queries:{retry:1,staleTime:15_000,refetchOnWindowFocus:false}}})
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={client}><RouterProvider router={router}/></QueryClientProvider></React.StrictMode>)
