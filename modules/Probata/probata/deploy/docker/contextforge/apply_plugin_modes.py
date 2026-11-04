@@ -80,6 +80,15 @@ def main(path: str) -> None:
             # Same arguments within 5 minutes answer from memory; documentation lookups only.
             plugin["mode"] = "enforce"
             plugin["config"].update({"cacheable_tools": cacheable, "ttl": 300})
+        elif name == "JSONRepairPlugin":
+            # Repairs almost-JSON tool results (trailing commas, unbalanced braces) into valid JSON; no-op on valid results.
+            plugin["mode"] = "enforce"
+        elif name == "RetryWithBackoffPlugin":
+            # Retry 429/5xx answers, but only for read-only lookups: a retried write (n8n execute, Coolify deploy)
+            # could run twice. The default is zero retries; the overrides name the tools that may retry.
+            plugin["mode"] = "enforce"
+            retryable = [n for n in names if n.startswith(CACHEABLE_PREFIXES + ("superindex-", "memsearch-", "docstore-search", "docstore-get"))]
+            plugin["config"].update({"max_retries": 0, "tool_overrides": {n: {"max_retries": 2} for n in retryable}})
         elif name == "OutputLengthGuardPlugin":
             # Safety net against results that overflow client tool-output limits. Exact-result tools are not
             # excluded here on purpose: a 60 000-character cut-off with the "…" marker is still better than a
