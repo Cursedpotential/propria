@@ -191,6 +191,50 @@ async def test_the_archive_is_found_past_a_first_page_of_sibling_keys(world):
         assert await act.find_archive(store, root, "Exports/FB.tar", "Exports/FB") is None
 
 
+async def test_an_archive_that_repeats_a_name_keeps_every_entry(world, monkeypatch, tmp_path):
+    import io
+    import warnings
+    import zipfile
+
+    bucket, store, _ = world
+    install_bucket(monkeypatch, tmp_path, bucket, write=True)
+    out = io.BytesIO()
+    with warnings.catch_warnings(), zipfile.ZipFile(out, "w") as archive:
+        warnings.simplefilter("ignore")  # zipfile warns on the duplicate name we want
+        archive.writestr("message_1.json", b"{}" * 10)
+        archive.writestr("message_1.json", b"second copy")
+        archive.writestr("photos/a.jpg", b"x" * 50)
+    bucket.put(PREFIX + "Exports/FB.zip", out.getvalue())
+    marked = await mark(command())
+    assert marked["inventory"]["entries"] == 3
+    rows = await catalog.page_entries(store, MATTER, "c-fb", limit=1)
+    seen = []
+    while rows:
+        seen += rows
+        last = rows[-1]
+        rows = await catalog.page_entries(
+            store, MATTER, "c-fb", after=last["path"], after_occurrence=last["occurrence"], limit=1
+        )
+    assert [(r["path"], r["occurrence"], r["size"]) for r in seen] == [
+        ("message_1.json", 0, 20),
+        ("message_1.json", 1, 11),
+        ("photos/a.jpg", 0, 50),
+    ]
+    assert seen[1]["mismatch"] == "duplicate_entry"
+    body = json.loads(bucket.latest(PREFIX + "Exports/FB.propria.json")["data"])
+    assert [(e["path"], e.get("occurrence", 0)) for e in body["entries"]] == [
+        ("message_1.json", 0),
+        ("message_1.json", 1),
+        ("photos/a.jpg", 0),
+    ]
+    assert ("duplicate_entry", "message_1.json") in {
+        (m["kind"], m["path"]) for m in body["mismatches"]
+    }
+    again = await mark(command(), "2026-10-31T11:00:00Z")
+    assert again["inventory"]["entries"] == 3, "a refresh rewrites the same three rows"
+    assert len(await catalog.page_entries(store, MATTER, "c-fb")) == 3
+
+
 async def test_a_foreign_object_at_the_manifest_name_is_never_overwritten(
     world, monkeypatch, tmp_path
 ):

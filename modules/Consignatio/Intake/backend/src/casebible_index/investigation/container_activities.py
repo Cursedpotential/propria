@@ -357,6 +357,11 @@ async def archive_inventory_activity(request: dict) -> dict:
                     {**e, "extracted_as": None, "mismatch": None, "mismatch_detail": None}
                     for e in entries
                 ]
+            seen: dict[str, int] = {}
+            for item in results:
+                # Repeated names stay separate rows (ADR-0101: every entry is recorded).
+                item["occurrence"] = seen.get(item["path"], 0)
+                seen[item["path"]] = item["occurrence"] + 1
             for start in range(0, len(results), catalog.BATCH):
                 await catalog.write_entries(
                     cs,
@@ -408,32 +413,35 @@ async def member_pages(cs, matter: str, container_id: str) -> AsyncIterator[list
 
 async def entry_pages(cs, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
     """Yield archive entry views for the manifest, one catalog page at a time."""
-    after = ""
+    after, occurrence = "", -1
     while True:
-        rows = await catalog.page_entries(cs, matter, container_id, after=after, limit=500)
+        rows = await catalog.page_entries(
+            cs, matter, container_id, after=after, after_occurrence=occurrence, limit=500
+        )
         if not rows:
             return
-        after = rows[-1]["path"]
+        after, occurrence = rows[-1]["path"], rows[-1].get("occurrence") or 0
         beat(after)
         yield [entry_view(r) for r in rows]
 
 
 async def mismatch_pages(cs, matter: str, container_id: str) -> AsyncIterator[list[dict]]:
     """Yield every recorded mismatch (member rows, then entry rows) page by page."""
+    # Member rows are unique by path (occurrence absent, read as 0); entry rows may repeat a path.
+    where = "container_id = $cid AND mismatch != NONE AND " + catalog.AFTER_ENTRY
     for table in (catalog.MEMBERS, catalog.ENTRIES):
-        after = ""
+        after, occurrence = "", -1
         while True:
             rows = (
                 await cs._query(
-                    f"SELECT path, mismatch, mismatch_detail FROM {table} WHERE "
-                    f"{catalog._where(matter, 'container_id = $cid AND mismatch != NONE AND path > $after')} "  # noqa: E501
-                    "ORDER BY path LIMIT 500;",
-                    catalog._vars(matter, cid=container_id, after=after),
+                    f"SELECT path, occurrence, mismatch, mismatch_detail FROM {table} WHERE "
+                    f"{catalog._where(matter, where)} ORDER BY path, occurrence LIMIT 500;",
+                    catalog._vars(matter, cid=container_id, after=after, occ=occurrence),
                 )
             )[0]
             if not rows:
                 break
-            after = rows[-1]["path"]
+            after, occurrence = rows[-1]["path"], rows[-1].get("occurrence") or 0
             yield [
                 {"kind": r["mismatch"], "path": r["path"], "detail": r.get("mismatch_detail") or ""}
                 for r in rows

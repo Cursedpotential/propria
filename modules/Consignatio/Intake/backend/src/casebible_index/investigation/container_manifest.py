@@ -201,14 +201,20 @@ def member_view(row: dict) -> dict:
 
 
 def entry_view(row: dict) -> dict:
-    """Project an archive entry row to path, size, CRC32 and where it maps."""
-    return {
+    """Project an archive entry row to path, size, CRC32 and where it maps.
+
+    A repeated name carries ``occurrence`` (1 for the second entry at that path, and so on).
+    """
+    view = {
         "path": row["path"],
         "size": row["size"],
         "crc32": row["crc32"],
         "extracted_as": row.get("extracted_as"),
         "mismatch": row.get("mismatch"),
     }
+    if row.get("occurrence"):
+        view["occurrence"] = row["occurrence"]
+    return view
 
 
 async def lock_state(store: ObjectStore, key: str, version_id: str | None) -> dict[str, Any]:

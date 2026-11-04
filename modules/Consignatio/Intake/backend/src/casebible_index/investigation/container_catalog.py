@@ -43,7 +43,8 @@ async def ensure_schema(store) -> None:
             for table, names in (
                 (CONTAINERS, ("scope", "root")),
                 (MEMBERS, ("path", "root_path")),
-                (ENTRIES, ("path",)),
+                # by_path was UNIQUE on path, which refused an archive's repeated entry names.
+                (ENTRIES, ("path", "by_path")),
                 (PACKAGE_MEMBERS, ("path", "root_path", "container")),
             )
             for name in (f"{table}_{n}" for n in names)
@@ -61,8 +62,8 @@ async def ensure_schema(store) -> None:
         DEFINE INDEX IF NOT EXISTS {MEMBERS}_by_root_path ON {MEMBERS}
             FIELDS scope, matter_id, root, path;
         DEFINE TABLE IF NOT EXISTS {ENTRIES} SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS {ENTRIES}_by_path ON {ENTRIES}
-            FIELDS scope, matter_id, container_id, path UNIQUE;
+        DEFINE INDEX IF NOT EXISTS {ENTRIES}_by_entry ON {ENTRIES}
+            FIELDS scope, matter_id, container_id, path, occurrence UNIQUE;
         DEFINE TABLE IF NOT EXISTS {PACKAGE_MEMBERS} SCHEMALESS;
         DEFINE INDEX IF NOT EXISTS {PACKAGE_MEMBERS}_by_path ON {PACKAGE_MEMBERS}
             FIELDS scope, matter_id, package_id, path UNIQUE;
@@ -105,9 +106,14 @@ def member_rid(matter: str, container_id: str, path: str) -> RecordID:
     return RecordID(MEMBERS, identity([SCOPE, "member", matter, container_id, path]))
 
 
-def entry_rid(matter: str, container_id: str, path: str) -> RecordID:
-    """Return the record ID of one archive entry row."""
-    return RecordID(ENTRIES, identity([SCOPE, "entry", matter, container_id, path]))
+def entry_rid(matter: str, container_id: str, path: str, occurrence: int = 0) -> RecordID:
+    """Return the record ID of one archive entry row.
+
+    ``occurrence`` counts earlier entries with the same path in the archive (0 for the first), so
+    an archive that repeats a name keeps every entry. The first occurrence keeps the original key.
+    """
+    parts = [SCOPE, "entry", matter, container_id, path]
+    return RecordID(ENTRIES, identity(parts + ([str(occurrence)] if occurrence else [])))
 
 
 def package_member_rid(matter: str, package_id: str, path: str) -> RecordID:
@@ -341,27 +347,43 @@ async def count_rows(store, table: str, matter: str, extra: str, **bind: Any) ->
 async def write_entries(
     store, matter: str, container_id: str, revision: int, entries: list[dict]
 ) -> None:
-    """Store one page of archive entries (path, size, CRC32, mapping result)."""
+    """Store one page of archive entries (path, occurrence, size, CRC32, mapping result).
+
+    An entry without ``occurrence`` is the first at its path (0).
+    """
     rows = [
         (
-            entry_rid(matter, container_id, e["path"]),
-            {"container_id": container_id, "revision": revision, **e},
+            entry_rid(matter, container_id, e["path"], e.get("occurrence", 0)),
+            {"container_id": container_id, "revision": revision, "occurrence": 0, **e},
         )
         for e in entries
     ]
     await _upsert_batch(store, rows, matter)
 
 
+AFTER_ENTRY = "(path > $after OR (path = $after AND (occurrence ?? 0) > $occ))"
+
+
 async def page_entries(
-    store, matter: str, container_id: str, *, after: str = "", limit: int = 500
+    store,
+    matter: str,
+    container_id: str,
+    *,
+    after: str = "",
+    after_occurrence: int = -1,
+    limit: int = 500,
 ) -> list[dict]:
-    """Page archive entries ordered by path."""
+    """Page archive entries ordered by path, then occurrence.
+
+    The cursor is the last row's (path, occurrence): a path cursor alone would skip the repeats of
+    a name the archive holds more than once.
+    """
     rows = (
         await store._query(
             f"SELECT * FROM {ENTRIES} WHERE "
-            f"{_where(matter, 'container_id = $cid AND path > $after')} "
-            "ORDER BY path LIMIT $limit;",
-            _vars(matter, cid=container_id, after=after, limit=limit),
+            f"{_where(matter, 'container_id = $cid AND ' + AFTER_ENTRY)} "
+            "ORDER BY path, occurrence LIMIT $limit;",
+            _vars(matter, cid=container_id, after=after, occ=after_occurrence, limit=limit),
         )
     )[0]
     return [_clean(r) for r in rows]
