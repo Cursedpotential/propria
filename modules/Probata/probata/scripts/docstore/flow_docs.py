@@ -307,7 +307,7 @@ from cocoindex.resources.chunk import Chunk
 from cocoindex.resources.file import FileLike, PatternFilePathMatcher
 from numpy.typing import NDArray
 from source_registry import SourceSpec, load_sources
-from retention import RetainingFactory
+from retention import RetainingConnection
 from cdc_verify import decode_markdown
 from chunk_batching import group_for_batching
 from nim_input import embed_input
@@ -879,8 +879,16 @@ class DocstoreConnectionFactory(surrealdb.ConnectionFactory):
     The connector opens connections with `AsyncSurreal(url)` and the SDK defaults
     (30 s reply wait, 10 s pong wait), both too short for this app's large transactions.
     `_connect` mirrors cocoindex 1.1.0's own body with only the constructor arguments added;
-    re-check it when cocoindex is upgraded. Byline: Claude Code · Opus 5.5 · 2026-11-04.
+    re-check it when cocoindex is upgraded.
+
+    `acquire` hands the connector a RetainingConnection (retention.py), so a document the
+    source no longer declares is retracted, never deleted. It is a ConnectionFactory subclass
+    because cocoindex 1.1.0 type-checks the context value (a plain wrapper object fails with
+    "expected ConnectionFactory"). Byline: Claude Code · Opus 5.5 · 2026-11-04.
     """
+
+    async def acquire(self):
+        return RetainingConnection(await super().acquire())
 
     async def _connect(self):
         from surrealdb import AsyncSurreal
@@ -964,12 +972,12 @@ def configure_environment() -> coco.Environment:
             provider.provide(PROJECT_BASES[source.project_id], source.root)
     provider.provide(
         SURREAL_DB,
-        RetainingFactory(DocstoreConnectionFactory(
+        DocstoreConnectionFactory(
             url=url,
             namespace=ns,
             database=db,
             credentials=_server_credentials(ns),
-        )),
+        ),
     )
     provider.provide(
         EMBEDDER,

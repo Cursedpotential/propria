@@ -26,7 +26,13 @@ for name, (path, prefix) in ROOTS.items():
             "registration_status": "active",
             "ingestion_status": "current-full-source" if name == "probata" else "pending-multi-root-cdc",
             "included_patterns": ["**/*.md"],
-            "excluded_patterns": ["private/**", "**/to_be_deleted/**"],
+            # A root that contains the other roots excludes them, as the real registry does, so no
+            # file is declared twice (CocoIndex >= 1.0.25 raises the duplicate content_hash that
+            # 1.0.21 swallowed). Byline: Claude Code · Opus 5.5 · 2026-11-04.
+            "excluded_patterns": ["private/**", "**/to_be_deleted/**"] + [
+                other[0][len(path) + 1:] + "/**" for other_name, other in ROOTS.items()
+                if other_name != name and other[0].startswith(path + "/")
+            ],
         }
     )
 registry = root / "registry.json"
@@ -64,13 +70,15 @@ async def main():
     ):
         await db.query((SCHEMA / name).read_text())
 
-    class Connection(RetainingConnection):
-        async def close(self):
-            pass
+    # The app's own factory (a ConnectionFactory subclass, as cocoindex 1.1.0 requires), so the
+    # probe exercises the same acquire() -> RetainingConnection path as the server; only the
+    # socket is swapped for the in-memory store. Byline: Claude Code · Opus 5.5 · 2026-11-04.
+    class Factory(flow.DocstoreConnectionFactory):
+        async def _connect(self):
+            return db
 
-    class Factory:
-        async def acquire(self):
-            return Connection(db)
+    assert isinstance(await Factory("ws://probe", namespace="test", database="docs").acquire(),
+                      RetainingConnection)
 
     class Embedding:
         def __coco_memo_key__(self):
@@ -85,7 +93,7 @@ async def main():
             return np.ones(2048, dtype=np.float32)
 
     provider = flow.DOCSTORE_ENV.context_provider
-    provider.provide(flow.SURREAL_DB, Factory())
+    provider.provide(flow.SURREAL_DB, Factory("ws://probe", namespace="test", database="docs"))
     provider.provide(flow.EMBEDDER, Embedding())
     await flow._run_checked()
     documents = rows(await db.query("SELECT id,status,body FROM document;"))
