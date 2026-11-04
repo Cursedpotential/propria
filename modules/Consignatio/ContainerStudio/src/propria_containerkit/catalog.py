@@ -33,6 +33,22 @@ class CatalogQuery:
 class CatalogIndex(Protocol):
     """Compatible read-only interface shared by PostgreSQL, Parquet and SuperIndex."""
 
+    def find_name_prefix(self, prefix: str, *, limit: int = 500) -> list[dict]:
+        """Every current object in the bucket whose file name starts with ``prefix`` (case-insensitive).
+
+        Used to find all parts of a Takeout multipart export (``takeout-<timestamp>-``) wherever they
+        sit. Output: [{key, size, object_version_id, sha1}]. One read-only query over the whole bucket.
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+        if not prefix or "/" in prefix:
+            raise ValueError("a bare file name prefix is required")
+        pattern = "%/" + self._like(prefix.lower()) + "%"
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
+            rows = list(conn.execute(self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}))
+        return [r for r in rows if "/" not in r["key"].rsplit("/", 1)[-1] and
+                r["key"].rsplit("/", 1)[-1].lower().startswith(prefix.lower())]
+
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]: ...
 
 

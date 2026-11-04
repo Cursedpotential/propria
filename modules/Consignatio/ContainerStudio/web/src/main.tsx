@@ -24,5 +24,5 @@ const routeTree = rootRoute.addChildren([
 ])
 const router = createRouter({ routeTree, ...(inDesktop() ? {history: createHashHistory()} : {}) })
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
-const client = new QueryClient({defaultOptions:{queries:{retry:1,staleTime:15_000,refetchOnWindowFocus:false}}})
+const client = new QueryClient({defaultOptions:{queries:{retry:1,staleTime:5_000,refetchOnWindowFocus:true}}})
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={client}><RouterProvider router={router}/></QueryClientProvider></React.StrictMode>)

@@ -40,6 +40,26 @@ class TakeoutDetector:
                     if not dest:continue
                     expecteds.append({'index':path,'index_member':member,'path':dest})
             except Exception as exc:issues.append({'code':'takeout_index_unreadable','path':path,'member':member,'detail':str(exc)})
+        # Parts of the multipart set: expected 1..highest part number seen, per set number.
+        from ..grouping import takeout_part
+        parts=defaultdict(dict)
+        for path in sorted(keys):
+            hit=takeout_part(PurePosixPath(path).name)
+            if hit:parts[(hit[0],hit[1])][hit[2]]=path
+        container.metadata['takeout_parts']=[]
+        for (stem,series),found in sorted(parts.items()):
+            top=max(found)
+            missing=[n for n in range(1,top+1) if n not in found]
+            width=max(3,len(PurePosixPath(found[top]).name.rsplit('-',1)[-1].split('.')[0]))
+            fmt=lambda n:f"takeout-{stem}{'-'+series if series else ''}-{n:0{width}d}.zip"
+            summary={'stem':stem,'series':series,'parts_found':len(found),'highest_part':top,
+                     'missing_parts':[fmt(n) for n in missing]}
+            container.metadata['takeout_parts'].append(summary)
+            if missing:
+                issues.append({'code':'takeout_parts_missing','stem':stem,'series':series,'highest_part':top,
+                    'filenames':[fmt(n) for n in missing],'paths':[fmt(n) for n in missing],
+                    'detail':f"{len(missing)} of {top} parts not in this scan; the highest part seen is {top}, "
+                             "so the export may have more parts after it",'scoped':True})
         container.metadata['export_index_locations']=[{'file':p,'member':m,'scope':'entire_multipart_export'} for p,m in indexes]
         container.metadata['account_email_signals']=account_candidates
         container.metadata['expected_indexed_entries']=len({x['path'] for x in expecteds})

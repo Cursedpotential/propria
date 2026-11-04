@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, CircleAlert, Database, File, Folder, FolderOpen, ExternalLink } from 'lucide-react'
 import { api, ApiError } from '../api'
 import type { ContainerView, Finding, PackageUnit } from '../types'
@@ -127,7 +127,11 @@ export function ContainerBody({ view, full = false }: { view: ContainerView; ful
 }
 
 export function ContainerCard({ id, full = false }: { id: string; full?: boolean }) {
-  const { data, isPending, error } = useQuery({ queryKey: ['container-view', id], queryFn: () => api.containerView(id) })
+  const client = useQueryClient()
+  const { data, isPending, error } = useQuery({ queryKey: ['container-view', id], queryFn: () => api.containerView(id),
+    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 1 })
+  // A 404 means the list the click came from is stale (a merge or cleanup ran since); refresh it.
+  useEffect(() => { if (error instanceof ApiError && error.status === 404) void client.invalidateQueries({ queryKey: ['containers'] }) }, [error, client])
   if (isPending) return <Loading message="Loading container…" />
   if (error instanceof ApiError && error.status === 404) return <div className="surface pad">
     <EmptyState title="This container no longer exists" subtitle="It was merged into another container or removed." />

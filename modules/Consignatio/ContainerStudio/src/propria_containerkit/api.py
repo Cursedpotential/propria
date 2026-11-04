@@ -60,6 +60,45 @@ def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
     return f"vault:{root_id}/{sub}".rstrip("/") + ("" if recursive else "#top-level-files")
 
 
+def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
+    """For each Takeout export in a report, find every part of its set across the bucket and list what is missing.
+
+    Inputs: a discovery report, a SuperindexCatalog and the scanned key prefix. Output: one
+    ``takeout_set`` finding per export (parts in this folder, parts elsewhere with their keys,
+    highest part number anywhere, missing part names), attached to its container. Read-only.
+    Parts found elsewhere stay candidates: names match, bytes are not compared.
+    """
+    from pathlib import PurePosixPath
+    from .grouping import takeout_part
+    out = []
+    for c in report.containers:
+        for summary in c.metadata.get("takeout_parts", []):
+            stem, series = summary["stem"], summary["series"]
+            here = {}
+            for path in c.members:
+                hit = takeout_part(PurePosixPath(path).name)
+                if hit and hit[0] == stem and hit[1] == series:
+                    here[hit[2]] = path
+            elsewhere = {}
+            for row in catalog.find_name_prefix(f"takeout-{stem}-"):
+                hit = takeout_part(row["key"].rsplit("/", 1)[-1])
+                if not hit or hit[1] != series or row["key"].startswith(scope_prefix):
+                    continue
+                elsewhere.setdefault(hit[2], []).append(row["key"])
+            top = max([*here, *elsewhere] or [0])
+            missing = [n for n in range(1, top + 1) if n not in here and n not in elsewhere]
+            width = 3
+            name = lambda n: f"takeout-{stem}{'-' + series if series else ''}-{n:0{width}d}.zip"
+            out.append({"code": "takeout_set", "container_id": c.id, "stem": stem, "series": series,
+                        "parts_here": len(here), "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
+                        "highest_part": top, "missing_parts": [name(n) for n in missing],
+                        "paths": [f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys]
+                                 + [f"part {n:03d}: not found anywhere in the bucket" for n in missing],
+                        "detail": f"{len(here)} parts in this folder, {len(elsewhere)} more part numbers elsewhere "
+                                  f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"})
+    return out
+
+
 def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
     """Return the read-only Superindex DSN from CS_SUPERINDEX_DSN, or from the file CS_SUPERINDEX_DSN_FILE names."""
     env = environ if environ is not None else os.environ
@@ -342,6 +381,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         report, stats = reassemble(rows, opener=opener, lookup=catalog.find_name, scope=prefix,
                                    provider=request.provider, identity=location_identity(root_id, sub),
                                    root_name=(sub or str(folder)).rstrip("/").rpartition("/")[2])
+        report.unresolved.extend(takeout_sets_bucket_wide(report, catalog, prefix))
         for rel in report.relationships:
             if rel.get("type") == "FOUND_ELSEWHERE_CANDIDATE":
                 report.unresolved.append({"code": "found_elsewhere_candidate", "container_id": rel.get("container_id"),

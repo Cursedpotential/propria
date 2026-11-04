@@ -46,3 +46,21 @@ def test_same_number_in_two_export_forms_is_linked(tmp_path):
     links = [f for f in report.unresolved if f['code'] == 'same_number_other_container']
     assert {f['container_id'] for f in links} == {c.id for c in phones}
     assert any(r['type'] == 'SAME_CONVERSATION_CANDIDATE' for r in report.relationships)
+
+
+def test_takeout_parts_group_by_timestamp_and_list_missing(tmp_path):
+    """All parts sharing a Takeout timestamp are one container; gaps up to the highest part are listed."""
+    import zipfile
+    from propria_containerkit.engine import discover
+    from propria_containerkit.storage import LocalStorage
+    (tmp_path / 'a').mkdir(); (tmp_path / 'b').mkdir()
+    for folder, n in (('a', 1), ('a', 2), ('b', 4)):
+        with zipfile.ZipFile(tmp_path / folder / f'takeout-20250821T181249Z-1-{n:03d}.zip', 'w') as z:
+            z.writestr(f'Takeout/Mail/part{n}.mbox', 'x')
+    report = discover(LocalStorage(tmp_path), root_name='vault')
+    takeouts = [c for c in report.containers if c.provider == 'google_takeout']
+    assert len(takeouts) == 1 and takeouts[0].export_key == 'takeout-20250821T181249Z'
+    assert len(takeouts[0].members) == 3
+    missing = [f for f in report.unresolved if f['code'] == 'takeout_parts_missing']
+    assert missing and missing[0]['filenames'] == ['takeout-20250821T181249Z-1-003.zip']
+    assert any(p.group_key == 'Mail' for p in report.packages)

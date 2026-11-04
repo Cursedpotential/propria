@@ -12,7 +12,16 @@ from .models import Container, Evidence
 from .paths import stable_id, safe_key
 
 PHONE = re.compile(r"^(\+\d{8,15})(?=\.|\s*[-(]|$)")
-TAKEOUT = re.compile(r"^takeout-(\d{8}T\d{6}Z)-(\d+)-(\d+)(?:\s*\(copy \d+\))?\.zip$", re.I)
+# takeout-<timestamp>-<part>.zip or takeout-<timestamp>-<n>-<part>.zip; the timestamp names the whole export.
+TAKEOUT = re.compile(r"^takeout-(\d{8}T\d{6}Z)(?:-(\d+))?-(\d+)(?:\s*\(copy \d+\))?\.zip$", re.I)
+
+
+def takeout_part(name: str) -> tuple[str, str, int] | None:
+    """Return (timestamp stem, set number, part number) for a Takeout multipart ZIP name, else None."""
+    m = TAKEOUT.match(name)
+    if not m:
+        return None
+    return m.group(1), m.group(2) or "", int(m.group(3))
 SNAP_ROOT = re.compile(r"^(mydata~\d+|snap[_ ]?export(?:[ _-].*)?|snapchat_merged|f\d+_snapchat)$", re.I)
 FACE_ROOT = re.compile(r"^(?:facebook|meta)[-_].*|^facebook data$", re.I)
 ARCHIVES = ('.zip', '.tar', '.tar.gz', '.tgz', '.7z', '.rar')
@@ -121,9 +130,9 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             basename=PurePosixPath(path).name
             match=TAKEOUT.match(basename)
             if match:
-                parent=path.rpartition('/')[0]
-                date, batch, _part=match.groups()
-                add('takeout-series:'+parent+':'+date+':'+batch, path, 'google_takeout', 'takeout_multipart_filename', date+'-'+batch)
+                # One export = every part sharing the timestamp, wherever in the scan it sits.
+                date=match.group(1)
+                add('takeout-series:'+date, path, 'google_takeout', 'takeout_multipart_filename', 'takeout-'+date)
             elif basename.lower() == 'archive_browser.html' or path.split('/')[0].lower().startswith('takeout'):
                 prefix=path.split('/')[0] if '/' in path else (root_name or 'source-root')
                 add('takeout-extracted:'+prefix, path, 'google_takeout', 'takeout_extracted_candidate', prefix)
