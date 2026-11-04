@@ -146,26 +146,26 @@ There are two ways, and both need sign-off.
 ### ContextForge
 
 - Already public and token-gated.
-- Owner step: add the ContextForge token as a network secret for `mcp.mitechconsult.com` in the cloud environment.
+- Cloud sessions get MCP tools through the claude.ai connectors on the account, which sign in through the tool-runner addresses below. A ContextForge network secret is only needed for code that calls ContextForge directly.
 
-## ContextForge OAuth discovery and dynamic client registration (2026-11-04)
+## MCP sign-in for any client: use the tool-runner addresses (verified 2026-11-04 06:00 EST)
 
-- **Protected-resource discovery works.** The per-server document (`/.well-known/oauth-protected-resource/servers/<id>/mcp`) is reached through `WWW-Authenticate` on a 401 and names Authentik's `propria-gateway` provider as the authorization server.
-- **Authorization-server discovery works** for the forms built from the issuer as published (with its trailing slash):
-  - `/.well-known/oauth-authorization-server/application/o/propria-gateway/` answers 200;
-  - `/application/o/propria-gateway/.well-known/openid-configuration` answers 200.
-  - The same URLs without the trailing slash answer 404. That only matters for a client that strips the slash. Not observed failing; no change made.
-- **Dynamic client registration (DCR): was never configured. Enabled 2026-11-04 05:50 EST.**
-  - Authentik 2026.8.0 supports it (`/api/v3/providers/oauth2-dcr/`), but there were no DCR configurations at all.
-  - Created one for provider 12 "Propria MCP Gateway" (`pbm_uuid 26c73df0-034e-4644-95e7-784675e7c903`), allowing the `authorization_code` and `refresh_token` grant types.
-  - Discovery now publishes `registration_endpoint: https://auth.int.mitechconsult.com/application/o/propria-gateway/register/`.
-  - Undo: `DELETE /api/v3/providers/oauth2-dcr/26c73df0-034e-4644-95e7-784675e7c903/`.
-- **Remaining gap: Authentik will not register a client without a token.**
-  - An anonymous registration, the way an MCP client such as a claude.ai connector sends it, answers 401: "A valid access token with the 'goauthentik.io/oidc/dcr' scope is required to register clients" (tested 05:52 EST; nothing was created).
-  - So connectors still can't set themselves up. Options for the owner:
-    - **(a)** Register one Authentik client for claude.ai's callback (`https://claude.ai/api/mcp/auth_callback`) and enter its client ID and secret in each connector's advanced settings. Works now, with no new parts.
-    - **(b)** Make registration effectively open. A Traefik header rule on `/application/o/propria-gateway/register/` adds a DCR-scoped token. Anyone could then register a client, but signing in still goes through Authentik and the parent application's bindings.
-    - **(c)** Find whether ContextForge itself can act as the registration front for its virtual servers. Not checked.
-- **Short addresses:**
-  - `/atomic-tools/mcp` and `/servers/atomic-tools/mcp` answer 401, not 404, so ContextForge may accept name-based paths.
-  - Not confirmed with a token yet. The working form is `/servers/<uuid>/mcp`.
+**The working design already exists.** `propria-tool-runner` (`modules/tool-runner/oauth_bridge.py`, routed by `modules/tool-runner/compose.yaml`) sits in front of ContextForge at `https://mcp.mitechconsult.com`.
+- For each domain it runs FastMCP's `OAuthProxy`, which handles:
+  - open dynamic client registration and client ID metadata documents, so any MCP client can set itself up: Claude, ChatGPT, Cursor and other harnesses;
+  - PKCE and a consent screen.
+- Upstream it signs users in through one shared Authentik client (`propria-gateway`). It then hands ContextForge a token with the audience ContextForge expects.
+
+**Short addresses (one per domain), all checked 06:00 EST.** Every one answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`. Its protected-resource document (200) points at `/oauth/<domain>`, whose authorization-server metadata (200) advertises a `registration_endpoint`.
+
+`/mcp` (hub) · `/n8n/mcp` · `/docstore/mcp` · `/storage/mcp` · `/platform/mcp` · `/court/mcp` · `/think/mcp` · `/search/mcp` · `/admin/mcp` · `/codex/mcp` · `/cloudflare-docs/mcp` · `/n8n-docs/mcp` · `/context7/mcp` · `/glide/mcp` · `/memsearch/mcp` · `/surrealdb/mcp` · `/atomic/mcp` · `/advocatio/mcp` · `/coolify/mcp` · `/dev-docs/mcp` · `/processing/mcp`
+
+**Why some targets fail: the raw ContextForge addresses (`/servers/<uuid>/mcp`).**
+- Their protected-resource documents send the client straight to Authentik's `propria-gateway` provider.
+- Authentik offers no anonymous registration, and its own DCR needs a token with the `goauthentik.io/oidc/dcr` scope. Tested 05:52 EST.
+- So a client given a `/servers/<uuid>/mcp` address cannot set itself up. Give clients the short addresses above instead.
+- A DCR configuration was briefly enabled on Authentik provider 12 for that test (05:50 EST). It was removed at 06:00 EST: the working design doesn't use it, and discovery no longer lists a registration endpoint.
+
+**Not covered by this check:**
+- A full registration and sign-in from a fresh client. Each registration leaves a stored client record on the server, so it wasn't run as a test.
+- The claude.ai connectors in active use in this session reach these domains through the same bridge.
