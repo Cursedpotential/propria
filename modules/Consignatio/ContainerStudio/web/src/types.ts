@@ -75,6 +75,7 @@ export interface ScanFinding { code: string; count?: number; paths?: string[]; [
 export interface ScanResult {
   containers: number; packages: number; unresolved: number; source_label: string
   container_ids: string[]; scope_findings: ScanFinding[]
+  stats?: Record<string, unknown>
 }
 export interface TreeEntry { name: string; path: string; kind: 'dir' | 'file'; size: number | null }
 export interface TreeListing { root: string; path: string; entries: TreeEntry[]; truncated: boolean; count: number }

@@ -65,9 +65,12 @@ function findingText(f: Record<string, unknown>): string {
   if (typeof f.unresolved_count === 'number') bits.push(`${f.unresolved_count} missing of ${f.expected_count ?? '?'}`)
   if (typeof f.path === 'string') bits.push(f.path)
   if (typeof f.thread_folder === 'string') bits.push('thread ' + f.thread_folder)
+  if (typeof f.name === 'string') bits.push(f.name)
+  if (typeof f.expected_by === 'string') bits.push('expected by ' + f.expected_by)
   return bits.filter(Boolean).join(' · ')
 }
 function missingList(f: Record<string, unknown>): string[] {
+  if (Array.isArray(f.candidates)) return (f.candidates as Array<Record<string, unknown>>).map(c => `${String(c.key)}  (${String(c.size ?? '?')} bytes, sha1 ${String(c.sha1 ?? '—')})`)
   for (const key of ['references', 'missing', 'paths']) { const v = f[key]; if (Array.isArray(v)) return v.map(x => typeof x === 'string' ? x : JSON.stringify(x)) }
   return []
 }

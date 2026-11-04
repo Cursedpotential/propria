@@ -63,7 +63,20 @@ services:
       CS_DB_PASSWORD: ${CS_DB_PASSWORD}
       CS_DB_AUTH_LEVEL: database
       CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1"}'
+      # Catalog-first discovery (C2): the Superindex lists the same tree under this key prefix. Login: the read-only
+      # role container_studio_si_ro (SELECT on si.si_catalog_current only), DSN in a host secret file.
+      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"consignatio/vault/v1/"}'
+      CS_SUPERINDEX_DSN_FILE: /run/secrets/si-reader-dsn
     volumes:
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
+      - /data/probata/secrets/container-studio/si-reader-dsn:/run/secrets/si-reader-dsn:ro
+    networks:
+      - default
+      - coolify
     ports:
       - "100.91.190.107:8766:8766"
+
+networks:
+  coolify:
+    # casebible-pg (the Superindex) answers as "casebible-pg" on Coolify's shared network.
+    external: true

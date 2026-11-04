@@ -213,3 +213,20 @@ def test_tree_and_subpath_scan_stay_inside_the_root(phone_files, tmp_path):
         r = client.post('/api/scans', json={'root_id': 'vault', 'subpath': '', 'provider': 'phone'})
         assert r.status_code == 200 and r.json()['source_label'] == 'vault'
         assert client.post('/api/scans', json={'root_id': 'vault', 'subpath': '../outside'}).status_code == 403
+
+
+def test_reassemble_route_needs_a_superindex_login(phone_files, tmp_path, monkeypatch):
+    """Catalog-first discovery refuses clearly when no si login or prefix is configured."""
+    from propria_containerkit.api import superindex_prefixes
+    assert superindex_prefixes({'CS_SUPERINDEX_PREFIXES_JSON': '{"vault":"consignatio/vault/v1"}'}) == {
+        'vault': 'consignatio/vault/v1/'}
+    monkeypatch.delenv('CS_SUPERINDEX_DSN', raising=False)
+    ws, _ = store(tmp_path)
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={'vault': phone_files})
+    with TestClient(app) as client:
+        assert client.get('/api/superindex').json()['configured'] is False
+        r = client.post('/api/reassemble', json={'root_id': 'vault'})
+        assert r.status_code == 503 and 'CS_SUPERINDEX_DSN' in r.json()['detail']
+        monkeypatch.setenv('CS_SUPERINDEX_DSN', 'postgresql://unused')
+        assert client.post('/api/reassemble', json={'root_id': 'vault'}).status_code == 409
+        assert client.post('/api/reassemble', json={'root_id': 'vault', 'subpath': '../x'}).status_code == 403

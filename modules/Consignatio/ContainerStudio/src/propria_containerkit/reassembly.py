@@ -63,7 +63,7 @@ class CatalogStorage:
 
 def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.AbstractContextManager[BinaryIO]],
                lookup: Lookup, scope: str, provider: str = "auto",
-               identity: str = "superindex") -> tuple[DiscoveryReport, dict[str, Any]]:
+               identity: str = "superindex", root_name: str = "") -> tuple[DiscoveryReport, dict[str, Any]]:
     """Confirm catalog proposals from their own indexes and look for what they expect bucket-wide.
 
     Inputs: the catalog rows of one scope (e.g. a folder of vault/v1), a byte opener, a lookup
@@ -75,7 +75,8 @@ def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.A
     lookup per unresolved name. Names never become members on their own: the owner confirms.
     """
     storage = CatalogStorage(rows, opener, identity=identity)
-    report = discover(storage, provider=provider, source_id=identity)
+    report = discover(storage, provider=provider, source_id=identity,
+                      root_name=root_name or scope.rstrip("/").rpartition("/")[2])
     report.status = "index_confirmed_proposal"
     found = not_found = 0
     extra: list[dict[str, Any]] = []

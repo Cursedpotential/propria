@@ -34,6 +34,35 @@ class ScanRequest(BaseModel):
     inspect_zip: bool = False
 
 
+class ReassembleRequest(BaseModel):
+    root_id: str
+    subpath: str = Field(default="", max_length=4096)
+    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "generic"] = "auto"
+
+
+def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Map scan root IDs to the Superindex key prefix that holds the same tree (CS_SUPERINDEX_PREFIXES_JSON)."""
+    env = environ if environ is not None else os.environ
+    try:
+        obj = json.loads(env.get("CS_SUPERINDEX_PREFIXES_JSON") or "{}")
+    except ValueError as exc:
+        raise ValueError("CS_SUPERINDEX_PREFIXES_JSON must be an object of root ID to key prefix") from exc
+    return {str(k): str(v).rstrip("/") + "/" for k, v in obj.items() if str(v).strip("/")}
+
+
+def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
+    """Return the read-only Superindex DSN from CS_SUPERINDEX_DSN, or from the file CS_SUPERINDEX_DSN_FILE names."""
+    env = environ if environ is not None else os.environ
+    dsn = env.get("CS_SUPERINDEX_DSN", "").strip()
+    path = env.get("CS_SUPERINDEX_DSN_FILE", "").strip()
+    if not dsn and path:
+        try:
+            dsn = Path(path).read_text(encoding="utf-8").strip()
+        except OSError:
+            dsn = ""
+    return dsn
+
+
 class TriageRequest(BaseModel):
     package_ids: list[str] = Field(min_length=1, max_length=500)
     action: Literal["keep", "exclude", "review", "priority", "pending"]
@@ -97,6 +126,52 @@ def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -
     return root_id, "/".join(parts), resolved
 
 
+_TREE_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_TREE_TTL = 300.0
+
+
+def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
+    """List one folder (folders first, then files) with sizes, statting entries in parallel.
+
+    The B2 FUSE mount answers each stat with a round trip (about 70 ms) and does not report entry types
+    in its directory listing, so 1,354 entries at the vault root took 99 s one at a time (live, 2026-11-04).
+    Results are cached for five minutes per folder. Read-only.
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    import stat as statmod
+    key = str(folder)
+    hit = _TREE_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < _TREE_TTL:
+        return hit[1]
+    names = os.listdir(folder)
+
+    def one(name: str) -> dict:
+        try:
+            st = os.lstat(folder / name)
+            is_dir, size = statmod.S_ISDIR(st.st_mode), (None if statmod.S_ISDIR(st.st_mode) else st.st_size)
+        except OSError:
+            is_dir, size = False, None
+        return {"name": name, "path": f"{sub}/{name}" if sub else name, "kind": "dir" if is_dir else "file", "size": size}
+
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(names) or 1))) as pool:
+        entries = list(pool.map(one, names))
+    entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+    if len(_TREE_CACHE) > 2000:
+        _TREE_CACHE.clear()
+    _TREE_CACHE[key] = (time.monotonic(), entries)
+    return entries
+
+
+def _warm(folder: Path) -> None:
+    """Fill the tree cache for one root in the background; failures are left for the request to report."""
+    try:
+        if folder.is_dir():
+            list_folder(folder, "")
+    except OSError:
+        pass
+
+
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
                scan_roots: Mapping[str, str | Path] | None = None) -> FastAPI:
     config = config or WorkspaceConfig.load()
@@ -121,6 +196,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                 app.state.database_error = str(exc)
             else:
                 app.state.database_error = None
+            for folder in roots.values():
+                # Warm each root's listing so the Discovery tree opens without waiting on the mount.
+                asyncio.get_running_loop().run_in_executor(None, _warm, folder)
             yield
         finally:
             # Close on the owning bridge loop, including after request failures.
@@ -170,17 +248,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(403, detail=str(exc)) from exc
         if not folder.is_dir():
             raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
-        entries = []
-        with os.scandir(folder) as it:
-            for entry in it:
-                try:
-                    is_dir = entry.is_dir(follow_symlinks=False)
-                    size = None if is_dir else entry.stat(follow_symlinks=False).st_size
-                except OSError:
-                    is_dir, size = False, None
-                entries.append({"name": entry.name, "path": f"{sub}/{entry.name}" if sub else entry.name,
-                                "kind": "dir" if is_dir else "file", "size": size})
-        entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+        entries = list_folder(folder, sub)
         return {"root": root_id, "path": sub, "entries": entries[:limit], "truncated": len(entries) > limit,
                 "count": len(entries)}
 
@@ -204,6 +272,65 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return {"containers": len(report.containers), "packages": len(report.packages),
             "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
             "source_label": label, "container_ids": [c.id for c in report.containers],
+            "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
+                               if not row.get("container_id")]}
+
+    @app.get("/api/superindex")
+    def superindex_status():
+        """Say whether catalog-first discovery is configured: a Superindex DSN and a key prefix per root."""
+        prefixes = superindex_prefixes()
+        return {"configured": bool(superindex_dsn()) and bool(prefixes), "prefixes": prefixes}
+
+    @app.post("/api/reassemble")
+    def reassemble_scope(request: ReassembleRequest):
+        """Catalog-first discovery of one folder from the Superindex, with bucket-wide reassembly (plan C2).
+
+        Input: root ID, subpath and provider. The folder's listing, sizes, pinned B2 versions and SHA-1
+        come from si.si_catalog_current; bytes are read only for the indexes a detector opens, from the
+        read-only vault mount. Every file a container's own index expects but the folder lacks is looked
+        up across the whole bucket: a hit becomes a found_elsewhere_candidate finding, a miss an
+        expected_not_found finding. Output: the same shape as POST /api/scans plus ``stats``.
+        Side effect: writes cs_* rows; never moves or changes a source. Pick it over /api/scans when
+        the folder is in the Superindex and split containers should be reassembled.
+        """
+        from .catalog import CatalogQuery, SuperindexCatalog
+        from .reassembly import reassemble
+        dsn = superindex_dsn()
+        if not dsn:
+            raise HTTPException(503, detail="Catalog-first discovery needs CS_SUPERINDEX_DSN or CS_SUPERINDEX_DSN_FILE "
+                                            "(a read-only si login)")
+        try:
+            root_id, sub, folder = resolve_scoped(roots, request.root_id, request.subpath)
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        base = superindex_prefixes().get(root_id)
+        if not base:
+            raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
+        prefix = base + (sub + "/" if sub else "")
+        catalog = SuperindexCatalog(dsn=dsn, key_prefix=prefix)
+        rows = list(catalog.scan(CatalogQuery(limit=2_000_000)))
+        if not rows:
+            raise HTTPException(404, detail="The Superindex lists no objects under " + prefix)
+
+        def opener(rel: str):
+            path = (folder / rel).resolve()
+            if not path.is_relative_to(folder):
+                raise PermissionError("Catalog path leaves the scanned folder: " + rel)
+            return open(path, "rb")
+
+        label = f"{root_id}/{sub}" if sub else root_id
+        report, stats = reassemble(rows, opener=opener, lookup=catalog.find_name, scope=prefix,
+                                   provider=request.provider, identity="superindex:" + prefix,
+                                   root_name=(sub or str(folder)).rstrip("/").rpartition("/")[2])
+        for rel in report.relationships:
+            if rel.get("type") == "FOUND_ELSEWHERE_CANDIDATE":
+                report.unresolved.append({"code": "found_elsewhere_candidate", "container_id": rel.get("container_id"),
+                    "name": rel.get("name"), "expected_by": rel.get("expected_by"), "candidates": rel.get("candidates"),
+                    "detail": rel.get("basis")})
+        outcome = available().save_report(report, source_label="si:" + label)
+        return {"containers": len(report.containers), "packages": len(report.packages),
+            "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
+            "source_label": "si:" + label, "container_ids": [c.id for c in report.containers], "stats": stats,
             "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
                                if not row.get("container_id")]}
 
