@@ -4,24 +4,31 @@ import { ArrowRight, Check, FolderOpen, ScanLine } from 'lucide-react'
 import { api } from '../api'
 import { EmptyState, ErrorState, Loading } from '../components/State'
 import { ContainerCard, FindingList } from '../components/ContainerCard'
+import { FolderTree } from '../components/FolderTree'
+
 export function Discover(){
  const client=useQueryClient(); const {data:roots,isPending,error}=useQuery({queryKey:['roots'],queryFn:api.roots})
- const [root,setRoot]=useState(''),[provider,setProvider]=useState('auto'),[zip,setZip]=useState(false)
- const mutation=useMutation({mutationFn:()=>api.scan(root||roots?.[0]?.id||'',provider,zip),onSuccess:async()=>{await client.invalidateQueries({queryKey:['containers']});await client.invalidateQueries({queryKey:['packages']});await client.invalidateQueries({queryKey:['findings']});await client.invalidateQueries({queryKey:['roster']});await client.invalidateQueries({queryKey:['container-view']})}})
+ const [root,setRoot]=useState(''),[subpath,setSubpath]=useState<string|null>(null),[provider,setProvider]=useState('auto'),[zip,setZip]=useState(false)
+ const activeRoot=root||roots?.find(r=>r.exists)?.id||''
+ const mutation=useMutation({mutationFn:()=>api.scan(activeRoot,subpath??'',provider,zip),onSuccess:async()=>{for(const k of ['containers','packages','findings','roster','container-view'])await client.invalidateQueries({queryKey:[k]})}})
  if(isPending)return <Loading/>
  if(error)return <ErrorState error={error}/>
- const selected=root||roots?.[0]?.id||''
- return <div className="fade-in"><div className="page-heading"><div><div className="eyebrow">NON-DESTRUCTIVE DISCOVERY</div><h1>Inspect a source collection</h1><p>Pick a folder, scan it read-only, and review what it found below.</p></div></div>
- <section className="discovery-card"><div className="discovery-intro"><div className="discovery-bigicon"><ScanLine size={26}/></div><div><h2>Start a read-only scan</h2><p>Nothing in the source folder is changed.</p></div></div>
- {!roots?.length?<EmptyState title="No authorized scan roots" subtitle={'Set CS_SCAN_ROOTS_JSON on the local API to register folders. No arbitrary file-system browsing is exposed to the web UI.'} icon={<FolderOpen size={27}/>}/>:<form onSubmit={e=>{e.preventDefault();mutation.mutate()}} className="discovery-form">
- <label>Source directory<select value={selected} onChange={e=>setRoot(e.target.value)}>{roots.map(item=><option key={item.id} value={item.id} disabled={!item.exists}>{item.name}{!item.exists?' (unavailable)':''}</option>)}</select></label>
- <label>Provider detector<select value={provider} onChange={e=>setProvider(e.target.value)}><option value="auto">Auto-detect source type</option><option value="phone">Phone messages</option><option value="snapchat">Snapchat</option><option value="facebook">Facebook / Messenger</option><option value="google_takeout">Google Takeout</option><option value="generic">Unclassified</option></select></label>
- <label className="toggle-row"><input type="checkbox" checked={zip} onChange={e=>setZip(e.target.checked)}/><div><strong>Inspect archive directories</strong><small>List ZIP members without extracting the archive</small></div></label>
- <button className="primary-action" type="submit" disabled={mutation.isPending||!selected}>{mutation.isPending?'Scanning…':'Scan and catalog'}<ArrowRight size={17}/></button>
- </form>}
- {mutation.error&&<div className="error-banner">{mutation.error instanceof Error?mutation.error.message:'Scan failed'}</div>}
- {mutation.data&&<div className="success-banner"><Check size={21}/><div><strong>Scanned {mutation.data.source_label}</strong><span>{mutation.data.containers} containers · {mutation.data.packages} packages · {mutation.data.unresolved} unresolved findings</span></div></div>}
- </section>
+ return <div className="fade-in"><div className="page-heading"><div><div className="eyebrow">DISCOVERY</div><h1>Scan a folder</h1><p>Browse the vault, pick any folder, scan it read-only, and review what it found below.</p></div></div>
+ {!roots?.length?<EmptyState title="No authorized scan roots" subtitle="Set CS_SCAN_ROOTS_JSON on the API to register folders." icon={<FolderOpen size={27}/>}/>:
+ <section className="discovery-split">
+  <div className="surface pad tree-panel">
+   {roots.length>1&&<label className="root-pick">Root<select value={activeRoot} onChange={e=>{setRoot(e.target.value);setSubpath(null)}}>{roots.map(r=><option key={r.id} value={r.id} disabled={!r.exists}>{r.name}{!r.exists?' (unavailable)':''}</option>)}</select></label>}
+   {activeRoot&&<FolderTree root={activeRoot} selected={subpath??'\u0000'} onSelect={setSubpath}/>}
+  </div>
+  <form onSubmit={e=>{e.preventDefault();mutation.mutate()}} className="surface pad discovery-form">
+   <div className="discovery-intro"><div className="discovery-bigicon"><ScanLine size={22}/></div><div><h2>Selected folder</h2><p className="mono selected-path">{subpath===null?'Click a folder in the tree':(activeRoot+(subpath?'/'+subpath:''))}</p></div></div>
+   <label>Provider detector<select value={provider} onChange={e=>setProvider(e.target.value)}><option value="auto">Auto-detect source type</option><option value="phone">Phone messages</option><option value="snapchat">Snapchat</option><option value="facebook">Facebook / Messenger</option><option value="google_takeout">Google Takeout</option><option value="generic">Unclassified</option></select></label>
+   <label className="toggle-row"><input type="checkbox" checked={zip} onChange={e=>setZip(e.target.checked)}/><div><strong>Inspect archive directories</strong><small>List ZIP members without extracting the archive</small></div></label>
+   <button className="primary-action" type="submit" disabled={mutation.isPending||subpath===null}>{mutation.isPending?'Scanning…':'Scan this folder'}<ArrowRight size={17}/></button>
+   {mutation.error&&<div className="error-banner">{mutation.error instanceof Error?mutation.error.message:'Scan failed'}</div>}
+   {mutation.data&&<div className="success-banner"><Check size={21}/><div><strong>Scanned {mutation.data.source_label}</strong><span>{mutation.data.containers} containers · {mutation.data.packages} packages · {mutation.data.unresolved} unresolved findings</span></div></div>}
+  </form>
+ </section>}
  {mutation.data&&<div className="scan-results">
   {mutation.data.container_ids.length===0&&<EmptyState title="Nothing grouped into a container" subtitle="See the findings below for the files that were seen."/>}
   {mutation.data.container_ids.map(id=><ContainerCard key={id} id={id}/>)}

@@ -29,6 +29,7 @@ from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, 
 
 class ScanRequest(BaseModel):
     root_id: str
+    subpath: str = Field(default="", max_length=4096)
     provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "generic"] = "auto"
     inspect_zip: bool = False
 
@@ -68,6 +69,32 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
         else:
             roots[name] = path
     return roots
+
+
+def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -> tuple[str, str, Path]:
+    """Resolve an authorized root plus a relative subpath to a folder, refusing anything outside the root.
+
+    Input: the configured roots, a root ID and a POSIX-style relative subpath. A legacy root ID such as
+    ``vault-v1/Facebook Data`` resolves as root ``vault-v1`` plus that subpath.
+    Output: ``(root_id, normalized_subpath, absolute_path)``. Raises PermissionError for an unknown root,
+    an absolute path, a ``..`` segment, or a path that resolves (through links) outside the root.
+    """
+    if root_id not in roots:
+        head, _, rest = root_id.partition("/")
+        if head in roots and rest:
+            root_id, subpath = head, rest + ("/" + subpath if subpath else "")
+        else:
+            raise PermissionError("Source root not authorized")
+    raw = (subpath or "").replace("\\", "/")
+    parts = [p for p in raw.split("/") if p not in ("", ".")]
+    if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw) or any(p == ".." for p in parts) or "\x00" in raw:
+        raise PermissionError("Subpath must be relative and stay inside the root")
+    base = roots[root_id]
+    target = base.joinpath(*parts) if parts else base
+    resolved = target.resolve()
+    if resolved != base and not resolved.is_relative_to(base):
+        raise PermissionError("Subpath resolves outside the authorized root")
+    return root_id, "/".join(parts), resolved
 
 
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
@@ -129,6 +156,34 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return [{"id": key, "name": key, "exists": value.is_dir()}
                 for key, value in sorted(roots.items())]
 
+    @app.get("/api/tree")
+    def tree(root: str, path: str = "", limit: int = Query(5000, ge=1, le=20000)):
+        """List one folder inside an authorized root: its subfolders first, then its files.
+
+        Inputs: ``root`` (a root ID from /api/scan-roots) and ``path`` (relative subpath, empty for the root).
+        Output: ``{root, path, entries: [{name, path, kind, size}], truncated}``. Read-only; one directory
+        read per call, so the UI expands the tree a folder at a time. Refuses paths outside the root.
+        """
+        try:
+            root_id, sub, folder = resolve_scoped(roots, root, path)
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        if not folder.is_dir():
+            raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
+        entries = []
+        with os.scandir(folder) as it:
+            for entry in it:
+                try:
+                    is_dir = entry.is_dir(follow_symlinks=False)
+                    size = None if is_dir else entry.stat(follow_symlinks=False).st_size
+                except OSError:
+                    is_dir, size = False, None
+                entries.append({"name": entry.name, "path": f"{sub}/{entry.name}" if sub else entry.name,
+                                "kind": "dir" if is_dir else "file", "size": size})
+        entries.sort(key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+        return {"root": root_id, "path": sub, "entries": entries[:limit], "truncated": len(entries) > limit,
+                "count": len(entries)}
+
     @app.post("/api/scans")
     def scan(request: ScanRequest):
         """Scan one authorized folder read-only, persist the result and return what it found.
@@ -137,16 +192,18 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         and ``scope_findings`` (findings that belong to no container, such as unassigned files).
         Side effect: writes cs_* rows in the working database; never touches source files.
         """
-        target = roots.get(request.root_id)
-        if target is None:
-            raise HTTPException(403, detail="Source root not authorized; configure CS_SCAN_ROOTS_JSON")
+        try:
+            root_id, sub, target = resolve_scoped(roots, request.root_id, request.subpath)
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc) + "; configure CS_SCAN_ROOTS_JSON") from exc
         if not target.is_dir():
-            raise HTTPException(404, detail="Configured source directory is unavailable")
+            raise HTTPException(404, detail="Source folder is unavailable: " + (sub or root_id))
+        label = f"{root_id}/{sub}" if sub else root_id
         report = discover(LocalStorage(target), provider=request.provider, inspect_zip=request.inspect_zip)
-        outcome = available().save_report(report, source_label=request.root_id)
+        outcome = available().save_report(report, source_label=label)
         return {"containers": len(report.containers), "packages": len(report.packages),
             "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
-            "source_label": request.root_id, "container_ids": [c.id for c in report.containers],
+            "source_label": label, "container_ids": [c.id for c in report.containers],
             "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
                                if not row.get("container_id")]}
 

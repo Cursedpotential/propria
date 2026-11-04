@@ -7,7 +7,8 @@
 #   database-scoped login container_studio proven in phase C1. Password: Coolify env CS_DB_PASSWORD
 #   (source /data/probata/secrets/container-studio/password on ovh-files).
 # - vault-v1: read-only rclone mount of b2:salem-data/consignatio/vault/v1 at /mnt/b2-vault-v1 on the host, the origin
-#   tree Container Studio scans (D3). Read-only: Container Studio never changes or deletes originals.
+#   tree Container Studio scans (D3). One scan root, browsed a folder at a time through GET /api/tree; any folder
+#   can be scanned (root plus subpath). The old "/*" per-folder expansion stat'ed every top-level entry at startup. Read-only: Container Studio never changes or deletes originals.
 #   Credentials: the scoped key /data/probata/secrets/casebible-b2.json (never the master key).
 services:
   vault-v1:
@@ -61,7 +62,7 @@ services:
       CS_DB_USERNAME: container_studio
       CS_DB_PASSWORD: ${CS_DB_PASSWORD}
       CS_DB_AUTH_LEVEL: database
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1"}'
     volumes:
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
     ports:

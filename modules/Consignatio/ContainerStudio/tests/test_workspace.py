@@ -183,3 +183,33 @@ def test_hosted_signin_names_the_scope_of_a_database_login():
     env = {'CS_DB_MODE': 'hosted', 'CS_DB_URL': base['url'], 'CS_DB_INSECURE_REMOTE_OK': 'true',
            'CS_DB_AUTH_LEVEL': 'ROOT'}
     assert WorkspaceConfig.load(env).auth_level == 'root'
+
+
+def test_tree_and_subpath_scan_stay_inside_the_root(phone_files, tmp_path):
+    """The folder tree lists one level at a time and a scan takes root plus subpath, never escaping the root."""
+    import os
+    from propria_containerkit.api import resolve_scoped
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (phone_files / 'nested' / 'deeper').mkdir(parents=True, exist_ok=True)
+    os.symlink(outside, phone_files / 'escape')
+    roots = {'vault': phone_files.resolve()}
+    assert resolve_scoped(roots, 'vault', 'nested/deeper')[1] == 'nested/deeper'
+    assert resolve_scoped(roots, 'vault/nested', '')[:2] == ('vault', 'nested')
+    for bad in ('../x', '/etc', 'nested/../../x', 'escape', 'C:/Windows'):
+        try:
+            resolve_scoped(roots, 'vault', bad)
+        except PermissionError:
+            continue
+        raise AssertionError('not refused: ' + bad)
+    ws, _ = store(tmp_path)
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots=roots)
+    with TestClient(app) as client:
+        listing = client.get('/api/tree', params={'root': 'vault'}).json()
+        assert any(e['name'] == 'nested' and e['kind'] == 'dir' for e in listing['entries'])
+        assert listing['entries'][0]['kind'] == 'dir'
+        assert client.get('/api/tree', params={'root': 'vault', 'path': '../'}).status_code == 403
+        assert client.get('/api/tree', params={'root': 'nope'}).status_code == 403
+        r = client.post('/api/scans', json={'root_id': 'vault', 'subpath': '', 'provider': 'phone'})
+        assert r.status_code == 200 and r.json()['source_label'] == 'vault'
+        assert client.post('/api/scans', json={'root_id': 'vault', 'subpath': '../outside'}).status_code == 403
