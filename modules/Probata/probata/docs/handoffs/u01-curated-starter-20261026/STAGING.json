@@ -1,0 +1,22 @@
+{
+  "remote": "/home/kasm-user/wb-u01-curated-1793020949372857800",
+  "devbox_image_id": "sha256:0c2aa34d674197af334af48d7eb4bdb6d051b3a986cbef711d8eee8037ddc21b",
+  "go_version": "go version go1.26.9 linux/amd64",
+  "go_executable_sha256": "e90c4e12df236ea0c2e7536fd68da8a47fc0b585c19588bf6c1a70cfc296a0f9",
+  "cache": "/home/kasm-user/wb-u01-native-reads-1793008255828500355/go-cache",
+  "vendor": "/home/kasm-user/wb-u01-native-reads-1793008255828500355/modules/Probata/probata/modules/engine/vendor",
+  "before": {
+    "available": 1276993536
+  },
+  "staged": {
+    "files": 5496,
+    "mismatches": [],
+    "available": 1266286592
+  },
+  "dry_run_exit": 0,
+  "compile_commands": 940,
+  "link_commands": 1,
+  "production_build_executed": false,
+  "test_executed": false,
+  "source_archive_sha256": "c69a84ef62bfd7b4baa54cf2dd3e15102b307eff405f99a30c9d10517b05e415"
+}

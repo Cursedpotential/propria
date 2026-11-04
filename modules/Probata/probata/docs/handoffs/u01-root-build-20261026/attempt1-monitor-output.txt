@@ -1,0 +1,20 @@
+{"phase": "copies_verified", "source_files": 5496, "toolchain_entries": 11543, "resources": {"at": "2026-10-26T13:50:49.799382+00:00", "root_free": 112755179520, "data_free": 1378222080, "task_allocated": 345972736, "MemAvailable": 11181076480, "SwapFree": 4096}}
+{"phase": "build", "pid": 2369967, "resources": {"at": "2026-10-26T13:50:50.098617+00:00", "root_free": 112753291264, "data_free": 1378217984, "task_allocated": 347783168, "MemAvailable": 11179446272, "SwapFree": 4096, "phase": "build", "elapsed_seconds": 0.14}}
+{"phase": "build", "pid": 2369967, "resources": {"at": "2026-10-26T13:51:21.131096+00:00", "root_free": 112583413760, "data_free": 1378115584, "task_allocated": 517623808, "MemAvailable": 11026354176, "SwapFree": 4096, "phase": "build", "elapsed_seconds": 31.17}}
+{"phase": "build", "pid": 2369967, "resources": {"at": "2026-10-26T13:51:52.175282+00:00", "root_free": 112408190976, "data_free": 1375662080, "task_allocated": 692588544, "MemAvailable": 10907033600, "SwapFree": 12288, "phase": "build", "elapsed_seconds": 62.21}}
+{"phase": "build", "pid": 2369967, "resources": {"at": "2026-10-26T13:52:23.240518+00:00", "root_free": 112192192512, "data_free": 1375174656, "task_allocated": 908918784, "MemAvailable": 10883502080, "SwapFree": 53248, "phase": "build", "elapsed_seconds": 93.28}}
+du: cannot access '/root/wb-u01-curated-20261026/tmp/cgo-gcc-input-1441025919.c': No such file or directory
+du: cannot access '/root/wb-u01-curated-20261026/tmp/cci4rf20.s': No such file or directory
+Traceback (most recent call last):
+  File "<stdin>", line 113, in <module>
+  File "<stdin>", line 97, in guarded
+  File "<stdin>", line 27, in snapshot
+  File "/usr/lib/python3.14/subprocess.py", line 473, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               **kwargs).stdout
+               ^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['du', '-s', '-B1', '/root/wb-u01-curated-20261026']' returned non-zero exit status 1.

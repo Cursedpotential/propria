@@ -1,0 +1,23 @@
+{
+  "old_test": {
+    "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go",
+    "commit": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+    "blob": "a2646ebd6d10b2fb29e7e8d9ad4545c5037b42a9",
+    "bytes": 4623,
+    "sha256": "9999ca8f4645a4bbc43d5a4a8b049f9ce16f8d7cb40d82ed70f7e29c1ee03703"
+  },
+  "new_test": {
+    "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go",
+    "commit": "e11ab68bd5a0b37ca1e7e7bcaf9d29266908151f",
+    "blob": "a185604d815464a689668150c9a00a23782b8919",
+    "bytes": 4899,
+    "sha256": "85542f1e9c499f29cf63afd15bc61c53d9d32f8e402b45f2bcc0dfa2f0277d27"
+  },
+  "helper": {
+    "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/toolkit_library_sync_composition_test.go",
+    "commit": "e11ab68bd5a0b37ca1e7e7bcaf9d29266908151f",
+    "blob": "29c6fa627eb7d7b6376f1f0a3f78b6086efc4654",
+    "bytes": 3748,
+    "sha256": "a59fb0dab677053ba1a8489b641486c00384876f3b1eef7cc71b6a4e5f4fc6fe"
+  }
+}

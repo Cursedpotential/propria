@@ -1,0 +1,33 @@
+{
+  "database": "u01_native_read_1793008051208351007",
+  "identity": "BEGIN\nu01_native_read_1793008051208351007|postgres\nnative-owner|01a0f751-e07b-75cc-9ad5-63ad9449a8ba|01a0f751-e07b-76a1-a738-eb3e3aa3e68c\ncontext_collection_writer|f|f\nCOMMIT",
+  "template": "u01_native_1793002203198428487",
+  "tables": {
+    "context_review.native_unit": "f4e3d938fc05ad3258cd296ecd1ad49fd7d12c50dc01bba5b2e534c58d7a558e",
+    "context_review.native_unit_revision": "e7c7b3cc285fa946eb37f6ab5d5cd69c0b61ffcaf3f092bc6ce3d133199bec57",
+    "context_review.native_contributor": "09497d898b9c9807470d6fb2c5b5b4816a2bda753cb51a753d7048cf8c576341",
+    "context_review.collection": "ca3f7c829fa422bc36d1d547e7cd13e4297048b2ecad50c553f48069ac0f6beb",
+    "context_review.collection_revision": "59336caa890431a714e0414a96871411c8e9fc36acf61ee9a42af501ca540554",
+    "context_review.collection_native_member": "27af2c18f5386d1283302bbbe83c7e111138bef6950412edfd28ca4ed3782da2",
+    "context_review.collection_result": "38c048a413b7272f22ea3147fe4fb7a4bafd9f0916eb6a203e6eb2d05b05d6ad",
+    "context.source": "8a2ad0df5230499eadac46168a75c1ae7cf79f8b9d142acc450501dc26c09625",
+    "context.source_version": "701ddb745d614f3fc7ef318eaeedabbdd8ef4922cab5ab286bf042afd2af652e",
+    "context.source_metadata": "50f54a72fcad1d344e5847858b87c566bc6c4aa2e2bb8179779d6b55209778cc",
+    "context.activity_receipt": "54bc6e7b475852a0263ca9ac4beca91dfe49990667066176d7a4d969b0693448",
+    "context.activity_execution": "7ca2320e85af1f6f866cf073b42bed78fd83d7da0ceb20ef8a6e3afd474761f4"
+  },
+  "template_tables": {
+    "context_review.native_unit": "f4e3d938fc05ad3258cd296ecd1ad49fd7d12c50dc01bba5b2e534c58d7a558e",
+    "context_review.native_unit_revision": "e7c7b3cc285fa946eb37f6ab5d5cd69c0b61ffcaf3f092bc6ce3d133199bec57",
+    "context_review.native_contributor": "09497d898b9c9807470d6fb2c5b5b4816a2bda753cb51a753d7048cf8c576341",
+    "context_review.collection": "ca3f7c829fa422bc36d1d547e7cd13e4297048b2ecad50c553f48069ac0f6beb",
+    "context_review.collection_revision": "59336caa890431a714e0414a96871411c8e9fc36acf61ee9a42af501ca540554",
+    "context_review.collection_native_member": "27af2c18f5386d1283302bbbe83c7e111138bef6950412edfd28ca4ed3782da2",
+    "context_review.collection_result": "38c048a413b7272f22ea3147fe4fb7a4bafd9f0916eb6a203e6eb2d05b05d6ad",
+    "context.source": "8a2ad0df5230499eadac46168a75c1ae7cf79f8b9d142acc450501dc26c09625",
+    "context.source_version": "701ddb745d614f3fc7ef318eaeedabbdd8ef4922cab5ab286bf042afd2af652e",
+    "context.source_metadata": "50f54a72fcad1d344e5847858b87c566bc6c4aa2e2bb8179779d6b55209778cc",
+    "context.activity_receipt": "54bc6e7b475852a0263ca9ac4beca91dfe49990667066176d7a4d969b0693448",
+    "context.activity_execution": "7ca2320e85af1f6f866cf073b42bed78fd83d7da0ceb20ef8a6e3afd474761f4"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "before_available": 1254535168,
+  "reserve_bytes": 1073741824,
+  "allowance_bytes": 67108864,
+  "compile_actions": 11,
+  "plan_exit": 0,
+  "command": "docker exec -u 1000 -w /home/kasm-user/wb-u01-curated-1793020949372857800/modules/Probata/probata/modules/engine -e GOCACHE=/home/kasm-user/wb-u01-native-reads-1793008255828500355/go-cache -e GOFLAGS=-mod=vendor -e GOTOOLCHAIN=local -e GOMAXPROCS=2 -e GOMEMLIMIT=2048MiB -e CGO_ENABLED=1 devbox-pd3xc78ahqkfswq12bpfqgy1-145003736857 /home/kasm-user/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.9.linux-amd64/bin/go test -p 1 -tags fts5 -count=1 -v ./collectionreview",
+  "test_executed": false,
+  "gate": "Small test plan exceeds bounded allowance; not executed"
+}

@@ -1,0 +1,67 @@
+{
+  "source_commit": "b46e92ed3a220d411f802811655eb919c155fafd",
+  "baseline": "2b7d56bceb262fa9cf2f4bed1f8f74c68831aba6",
+  "files": [
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native.go",
+      "bytes": 8329,
+      "sha256": "577d7fb830abf5419b094ac86cc32fceeb24daba7f27cad1328cb170ec49b8a1",
+      "blob": "1405174c2ea94b634d0681b68452d9bc31b39197"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_native_results.go",
+      "bytes": 3049,
+      "sha256": "d6de5c9611ee158f29733140f8ad868708ff97f651259f0353043a9137c5394a",
+      "blob": "31fbda2e9709ed58ffaca4c4c099ffd8870474e6"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_collection_registry.go",
+      "bytes": 14965,
+      "sha256": "471e85bf5cc00e1d134e7642cd5a4fb50011a8b2e7a63aa9435b8b725d499b16",
+      "blob": "1287d2b63d67f6c55152a8895206d3ab84063c44"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_native_metadata_reader.go",
+      "bytes": 3281,
+      "sha256": "24130e697a1a83577d547b0ffc1a3f709f512300963231389258389da0d61b40",
+      "blob": "ecf80952c13f460f42b3b167c076062994c0d9b0"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_native_metadata_reader_test.go",
+      "bytes": 21447,
+      "sha256": "3f3430b41dc9c0a462ae92a1681e32f39042897f4a033d5d6752d8de2688a078",
+      "blob": "6fa4b3bd9def5f1ac2c1d1c66ba8252ce4305148"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/postgres/context_native_result_read.go",
+      "bytes": 3825,
+      "sha256": "f6a044d0e0eca9a3043b9c03f2a85c840155ccac6c84a860dfa39697a5ebf1ba",
+      "blob": "fc0dc9accb34c093f81f16ca45be85920b21d29d"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go",
+      "bytes": 4630,
+      "sha256": "44bc304dfe4a2e3a26b1eba5cbfb4e9e30b894a9b561343b42dbea4260dbb275",
+      "blob": "9a5b89c2334348483509aeb9bf2af0975d2e347f"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition.go",
+      "bytes": 1790,
+      "sha256": "7039ccb61e7406f844624ddfb45097941428e72fff6cf52467a069595a1a01d8",
+      "blob": "235abfcaadc01b4ff6010c8a8e05279ae91fac8e"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition_test.go",
+      "bytes": 1304,
+      "sha256": "64aa20513f83ab3d07b70c6ea875ba709546c19de387c18f6922b8b078e20c1c",
+      "blob": "27a4cf394693d9ca7f1e9bdc97c46427d52a0015"
+    },
+    {
+      "path": "modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go",
+      "bytes": 10114,
+      "sha256": "623081155a741daf4a695f4cc4f552d1fd95af59df4d846de62557506e665ed5",
+      "blob": "ed567ff9e7e0c080be2f3f4399b3af1b56b53c80"
+    }
+  ],
+  "protected_raw_git_bytes_equal": true
+}

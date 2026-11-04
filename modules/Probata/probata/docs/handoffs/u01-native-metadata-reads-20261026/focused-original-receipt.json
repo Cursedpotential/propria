@@ -1,0 +1,16 @@
+{
+  "root": "/home/kasm-user/wb-u01-native-reads-1793008255828500355",
+  "fixture_database": "u01_native_read_1793008255828500355",
+  "fixture_template": "u01_native_1793002203198428487",
+  "go": "go version go1.26.9 linux/amd64",
+  "test_exit": 1,
+  "build_exit": 0,
+  "source_before": {
+    "files": 6155,
+    "mismatches": []
+  },
+  "source_after": {
+    "files": 6155,
+    "mismatches": []
+  }
+}

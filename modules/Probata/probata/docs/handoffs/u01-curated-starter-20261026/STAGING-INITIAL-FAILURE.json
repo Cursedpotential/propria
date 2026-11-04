@@ -1,0 +1,1 @@
+{"phase":"first read-only capacity command before staging","exit":2,"cause":"SSH remote shell lost python -c argument quoting","source_execution_chunk":"e2916c","staging_started":false,"build_started":false,"tests_started":false,"correction":"Use shlex.join for the remote command; corrected staging receipt is STAGING.json."}

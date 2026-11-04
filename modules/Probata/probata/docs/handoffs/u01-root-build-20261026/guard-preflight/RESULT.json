@@ -1,0 +1,154 @@
+{
+  "all_pass": true,
+  "drills": [
+    {
+      "mode": "normal",
+      "pass": true,
+      "processes": {
+        "pid": 2460795,
+        "pgid": 2460795,
+        "sid": 2460795
+      },
+      "receipt": {
+        "command": [
+          "nice",
+          "-n",
+          "10",
+          "taskset",
+          "-c",
+          "0,1",
+          "/root/wb-u01-curated-20261026/toolchain/bin/go",
+          "harmless-preflight-placeholder"
+        ],
+        "started_at": "2026-10-26T14:13:59.540633+00:00",
+        "exit": 0,
+        "failure": null,
+        "stopped_for": [],
+        "completed_before_cleanup": true,
+        "owned_identity": [
+          2460795,
+          2460795,
+          129879978
+        ],
+        "elapsed_seconds": 1.235,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "durable_samples": 2
+    },
+    {
+      "mode": "monitor-error",
+      "pass": true,
+      "processes": {
+        "pid": 2460825,
+        "pgid": 2460825,
+        "sid": 2460825,
+        "descendant_pid": 2460829,
+        "descendant_pgid": 2460825,
+        "descendant_sid": 2460825
+      },
+      "receipt": {
+        "command": [
+          "nice",
+          "-n",
+          "10",
+          "taskset",
+          "-c",
+          "0,1",
+          "/root/wb-u01-curated-20261026/toolchain/bin/go",
+          "harmless-preflight-placeholder"
+        ],
+        "started_at": "2026-10-26T14:14:00.783516+00:00",
+        "exit": 0,
+        "failure": "RuntimeError: controlled non-ENOENT monitor failure",
+        "stopped_for": [],
+        "completed_before_cleanup": false,
+        "owned_identity": [
+          2460825,
+          2460825,
+          129880041
+        ],
+        "elapsed_seconds": 0.724,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "durable_samples": 1
+    },
+    {
+      "mode": "threshold",
+      "pass": true,
+      "processes": {
+        "pid": 2460879,
+        "pgid": 2460879,
+        "sid": 2460879,
+        "descendant_pid": 2460882,
+        "descendant_pgid": 2460879,
+        "descendant_sid": 2460879
+      },
+      "receipt": {
+        "command": [
+          "nice",
+          "-n",
+          "10",
+          "taskset",
+          "-c",
+          "0,1",
+          "/root/wb-u01-curated-20261026/toolchain/bin/go",
+          "harmless-preflight-placeholder"
+        ],
+        "started_at": "2026-10-26T14:14:01.519211+00:00",
+        "exit": 0,
+        "failure": "RuntimeError: resource threshold: ['memory']",
+        "stopped_for": [
+          "memory"
+        ],
+        "completed_before_cleanup": false,
+        "owned_identity": [
+          2460879,
+          2460879,
+          129880108
+        ],
+        "elapsed_seconds": 0.66,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "durable_samples": 2
+    },
+    {
+      "mode": "signal",
+      "pass": true,
+      "processes": {
+        "pid": 2460906,
+        "pgid": 2460906,
+        "sid": 2460906,
+        "descendant_pid": 2460910,
+        "descendant_pgid": 2460906,
+        "descendant_sid": 2460906
+      },
+      "receipt": {
+        "command": [
+          "nice",
+          "-n",
+          "10",
+          "taskset",
+          "-c",
+          "0,1",
+          "/root/wb-u01-curated-20261026/toolchain/bin/go",
+          "harmless-preflight-placeholder"
+        ],
+        "started_at": "2026-10-26T14:14:02.195784+00:00",
+        "exit": 0,
+        "failure": "Interrupted: supervisor received signal 15",
+        "stopped_for": [],
+        "completed_before_cleanup": false,
+        "owned_identity": [
+          2460906,
+          2460906,
+          129880179
+        ],
+        "elapsed_seconds": 0.698,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "durable_samples": 1
+    }
+  ],
+  "linux_process_apis": "actual, not mocked",
+  "go_commands_executed": 0
+}

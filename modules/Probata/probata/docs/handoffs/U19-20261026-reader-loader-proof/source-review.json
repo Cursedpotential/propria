@@ -1,0 +1,23 @@
+{
+  "base_commit": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "test_commit": "fcfb477f202ff184284c9dc22017b8cfd22f507a",
+  "test_path": "modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs",
+  "base_test_blob": "75e1fe3161d0f17aaf68778014d678e0f65b995a",
+  "test_blob": "2939ff785f0b049bbb9d1c33092c8e385ec37a5b",
+  "product_read_page_blob": "f13a6cbb6491535e56f6417cae4e66c125c69e2a",
+  "all_original_route_assertions_preserved": [
+    "assert.equal(supplied, source);",
+    "assert.match(html, /sms\\+original.xml/);",
+    "assert.match(html, /Readable messages/);",
+    "assert.match(html, /root=b2-salem-data/);"
+  ],
+  "route_fixture_unchanged": {
+    "decoded_source_ref": "b2://salem-data/path with spaces/sms+original.xml",
+    "root": "b2-salem-data",
+    "mode": "LIVE"
+  },
+  "pattern": "existing same-file load(path, dependencies), and real human-context helper loaded by processed-message navigation test",
+  "negative_assertion": "Selecting a synthetic valid human package route must throw must not select package reader. This exercises the guard, not package UI.",
+  "io_review": "Unchanged 48 smoke files plus same 4 opt-in browser skips as preceding C85 audit. Changed test loads existing pure human-context module, adds explicit throwing component dependencies and in-memory LIVE hook. No unmocked external IO introduced.",
+  "scope": "Only assigned test file changed; no product code, assertion suppression, skip additions, broad resolver fallback or UI/browser substitution."
+}

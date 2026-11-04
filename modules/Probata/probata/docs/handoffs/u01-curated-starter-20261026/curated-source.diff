@@ -1,0 +1,3461 @@
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/contracts.go b/modules/Probata/probata/modules/engine/collectionreview/contracts.go
+new file mode 100644
+index 000000000..d5bcc9e8a
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/contracts.go
+@@ -0,0 +1,270 @@
++// Package collectionreview binds optional context review to immutable collection membership.
++// Inputs: authenticated scope and existing source/result references. Outputs: metadata snapshots.
++// Effects: delegated registry I/O only; choose after context storage, never as an ingestion gate.
++package collectionreview
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"strconv"
++	"strings"
++	"time"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/google/uuid"
++)
++
++var (
++	ErrInvalid     = errors.New("invalid collection request")
++	ErrNotFound    = errors.New("collection revision or result not found")
++	ErrConflict    = errors.New("collection revision or replay conflict")
++	ErrUnavailable = errors.New("collection registry unavailable")
++)
++
++// Scope carries identity from the authenticated server boundary, never JSON actor fields.
++// Inputs: trusted actor and fresh canonical case IDs. Outputs: owner scope. Effects: none.
++type Scope struct {
++	OperatingMode   caseidentity.Mode `json:"operating_mode"`
++	ActorSubjectUID string            `json:"actor_subject_uid"`
++	MatterID        string            `json:"matter_id"`
++	CourtCaseID     string            `json:"court_case_id"`
++}
++
++// Member retains an existing unit and exact source generation independently of collection identity.
++// Inputs: source-authority resolved references. Outputs: immutable metadata. Effects: none.
++type Member struct {
++	UnitID           string        `json:"unit_id"`
++	UnitRevision     Revision      `json:"unit_revision"`
++	SourceRef        string        `json:"source_ref"`
++	SourceVersionRef string        `json:"source_version_ref"`
++	SourceVersionID  string        `json:"source_version_id"`
++	Generation       string        `json:"generation"`
++	SupportRef       string        `json:"support_ref"`
++	Kind             MemberKind    `json:"kind,omitempty"`
++	Native           *NativeMember `json:"native,omitempty"`
++}
++
++// Selection identifies an actor-owned source handle and native unit for authoritative resolution.
++// Inputs: existing opaque handle/unit. Outputs: selector only, not proof. Effects: none.
++type Selection struct {
++	SourceHandle string     `json:"source_handle"`
++	UnitID       string     `json:"unit_id"`
++	UnitRevision Revision   `json:"unit_revision"`
++	Kind         MemberKind `json:"kind,omitempty"`
++}
++
++// MembershipResolver verifies selected source ownership and opens exact native unit metadata.
++// Inputs: authenticated scope and bounded selections. Outputs: existing references. Effects: source reads.
++// Choose before registry writes; syntactically valid caller references are not authority.
++type MembershipResolver interface {
++	ResolveMembers(context.Context, Scope, []Selection) ([]Member, error)
++}
++
++// Snapshot is one immutable collection membership revision with a stable collection identity.
++// Inputs: persisted metadata. Outputs: bounded review context. Effects: none; use exact Revision on reopen.
++type Snapshot struct {
++	CollectionID string    `json:"collection_id"`
++	Revision     Revision  `json:"revision"`
++	Title        string    `json:"title"`
++	Members      []Member  `json:"members"`
++	CreatedAt    time.Time `json:"created_at"`
++}
++
++// Change declares an explicit new collection or compare-and-swap membership revision.
++// Inputs: expected revision, key and resolved members. Outputs: registry command. Effects: none.
++// Empty CollectionID with ExpectedRevision zero creates a new domain identity; no source IDs are minted.
++type Change struct {
++	CollectionID     string   `json:"collection_id"`
++	ExpectedRevision Revision `json:"expected_revision"`
++	IdempotencyKey   string   `json:"-"`
++	Title            string   `json:"title"`
++	Members          []Member `json:"members"`
++}
++
++// ResultBinding registers an actual retained producer receipt against exact collection membership.
++// Inputs: trusted producer references, original support and profile. Outputs: immutable metadata.
++// Effects: none; never use caller-provided file paths as authorized result registration.
++type ResultBinding struct {
++	CollectionID       string                `json:"collection_id"`
++	CollectionRevision Revision              `json:"collection_revision"`
++	ResultRef          string                `json:"result_ref"`
++	ResultVersion      string                `json:"result_version"`
++	Profile            string                `json:"profile"`
++	SHA256             string                `json:"sha256"`
++	Bytes              int64                 `json:"bytes"`
++	Generation         string                `json:"generation"`
++	SupportRef         string                `json:"support_ref"`
++	Extractor          string                `json:"extractor"`
++	ExtractorVersion   string                `json:"extractor_version"`
++	ToolRevision       string                `json:"tool_revision"`
++	RequestID          string                `json:"request_id"`
++	Members            []Member              `json:"members"`
++	Native             *NativeResultMetadata `json:"native,omitempty"`
++}
++
++// ResultSelection selects a previously registered immutable result, not an arbitrary URI to open.
++// Inputs: collection revision and result identity. Outputs: bounded lookup. Effects: none.
++type ResultSelection struct {
++	CollectionID       string   `json:"collection_id"`
++	CollectionRevision Revision `json:"collection_revision"`
++	ResultRef          string   `json:"result_ref"`
++	ResultVersion      string   `json:"result_version"`
++}
++
++// Registry persists metadata only and restricts all lookups to the authenticated owner and case.
++// Inputs: trusted scope and explicit revisions. Outputs: cold-readable records. Effects: database I/O.
++type Registry interface {
++	Append(context.Context, Scope, Change) (Snapshot, error)
++	Read(context.Context, Scope, string, Revision) (Snapshot, error)
++	RegisterResult(context.Context, Scope, ResultBinding) error
++	ResolveResult(context.Context, Scope, ResultSelection) (ResultBinding, error)
++}
++
++// ValidateScope rejects substitute cases and missing actor bindings without resolving source ownership.
++// Inputs: trusted scope. Output: error. Effects: none; use at every registry/worker boundary.
++func ValidateScope(s Scope) error {
++	if (s.OperatingMode != caseidentity.ModeLive && s.OperatingMode != caseidentity.ModeDev) || !bounded(s.ActorSubjectUID, 512) || s.MatterID != caseidentity.AuthoritativeMatterID || s.CourtCaseID != caseidentity.AuthoritativeCourtCaseID {
++		return ErrInvalid
++	}
++	return nil
++}
++
++// ValidateChange bounds one metadata revision and disallows duplicate member identities.
++// Inputs: change. Output: error. Effects: none; source authority must already resolve members.
++func ValidateChange(c Change) error {
++	if c.ExpectedRevision < 0 || !bounded(c.IdempotencyKey, 200) || !bounded(c.Title, 300) || len(c.Members) > 200 {
++		return ErrInvalid
++	}
++	if c.CollectionID == "" {
++		if c.ExpectedRevision != 0 {
++			return ErrInvalid
++		}
++	} else if !validID(c.CollectionID) || c.ExpectedRevision < 1 {
++		return ErrInvalid
++	}
++	for _, m := range c.Members {
++		if m.Kind == MemberNativeAI {
++			raw, e := json.Marshal(c.Members)
++			if e != nil || len(raw) > 1<<20 {
++				return ErrInvalid
++			}
++			break
++		}
++	}
++	return ValidateMembers(c.Members)
++}
++
++// ValidateMembers checks bounded exact references without imposing custody hashes on context sources.
++// Inputs: resolved members. Output: error. Effects: none; empty collection membership is legitimate.
++func ValidateMembers(members []Member) error {
++	seen := map[string]bool{}
++	if len(members) > 200 {
++		return ErrInvalid
++	}
++	for _, m := range members {
++		if m.Kind == MemberNativeAI {
++			if validateNativeMember(m) != nil {
++				return ErrInvalid
++			}
++			key := "native_ai\x00" + m.UnitID
++			if seen[key] {
++				return ErrInvalid
++			}
++			seen[key] = true
++			continue
++		}
++		if (m.Kind != "" && m.Kind != MemberDocument) || m.Native != nil {
++			return ErrInvalid
++		}
++		if !bounded(m.UnitID, 300) || m.UnitRevision < 1 || !bounded(m.SourceRef, 2048) || !bounded(m.SourceVersionRef, 2048) || !validID(m.SourceVersionID) || (m.Generation != "" && !bounded(m.Generation, 4096)) || (m.SupportRef != "" && !bounded(m.SupportRef, 4096)) {
++			return ErrInvalid
++		}
++		key := m.SourceVersionRef + "\x00" + m.UnitID
++		if seen[key] {
++			return ErrInvalid
++		}
++		seen[key] = true
++	}
++	return nil
++}
++
++// ValidateResult checks an exact external result receipt and bounded member subset.
++// Inputs: receipt. Output: error. Effects: none; integrity applies to optional analysis, not intake.
++func ValidateResult(r ResultBinding) error {
++	for _, m := range r.Members {
++		if m.Kind == MemberNativeAI || m.Native != nil {
++			return ErrNativeResultUnavailable
++		}
++	}
++	if !validID(r.CollectionID) || r.CollectionRevision < 1 || r.Bytes < 1 || r.Bytes > 32<<20 || len(r.SHA256) != 64 || len(r.Members) == 0 {
++		return ErrInvalid
++	}
++	for _, v := range r.SHA256 {
++		if !(v >= '0' && v <= '9' || v >= 'a' && v <= 'f') {
++			return ErrInvalid
++		}
++	}
++	for _, v := range []string{r.ResultRef, r.ResultVersion, r.Profile, r.Generation, r.SupportRef, r.Extractor, r.ExtractorVersion, r.ToolRevision, r.RequestID} {
++		if !bounded(v, 2048) {
++			return ErrInvalid
++		}
++	}
++	return ValidateMembers(r.Members)
++}
++
++// ValidSelection rejects unbounded or implicit-current result lookups.
++// Inputs: explicit selection. Output: validity. Effects: none; use before registry I/O.
++func ValidSelection(s ResultSelection) bool {
++	return validID(s.CollectionID) && s.CollectionRevision > 0 && bounded(s.ResultRef, 2048) && bounded(s.ResultVersion, 2048)
++}
++
++// validID recognizes explicit nonzero UUID collection-domain identities only.
++// Inputs: ID. Output: bool. Effects: none; does not mint case/source/result identities.
++func validID(s string) bool {
++	id, e := uuid.Parse(s)
++	return e == nil && id != uuid.Nil && id.String() == s
++}
++
++// bounded checks metadata scalars without interpreting paths or identities.
++// Inputs: string/byte ceiling. Output: bool. Effects: none; choose at serialized boundaries.
++func bounded(s string, n int) bool {
++	return len(s) > 0 && len(s) <= n && strings.TrimSpace(s) == s && !strings.ContainsAny(s, "\x00\r\n")
++}
++
++// Revision keeps exact int64 revisions as canonical decimal strings across JSON runtimes.
++// Inputs: database revision. Outputs: lossless string wire representation. Effects: none.
++// Zero is permitted only for a creation expectation; snapshot/selection validators require positive values.
++type Revision int64
++
++// MarshalJSON encodes revisions without browser floating-point conversion.
++// Inputs: nonnegative revision. Outputs: quoted canonical decimal/error. Effects: none.
++func (r Revision) MarshalJSON() ([]byte, error) {
++	if r < 0 {
++		return nil, ErrInvalid
++	}
++	return []byte(strconv.Quote(strconv.FormatInt(int64(r), 10))), nil
++}
++
++// UnmarshalJSON rejects numeric tokens, leading zeros, signs, escapes and overflow.
++// Inputs: canonical quoted decimal. Outputs: exact revision/error. Effects: receiver assignment only.
++func (r *Revision) UnmarshalJSON(raw []byte) error {
++	if len(raw) < 3 || raw[0] != '"' || raw[len(raw)-1] != '"' {
++		return ErrInvalid
++	}
++	s := string(raw[1 : len(raw)-1])
++	if len(s) > 1 && s[0] == '0' {
++		return ErrInvalid
++	}
++	for _, c := range s {
++		if c < '0' || c > '9' {
++			return ErrInvalid
++		}
++	}
++	v, e := strconv.ParseInt(s, 10, 64)
++	if e != nil {
++		return ErrInvalid
++	}
++	*r = Revision(v)
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/native_members.go b/modules/Probata/probata/modules/engine/collectionreview/native_members.go
+new file mode 100644
+index 000000000..322c417f4
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/native_members.go
+@@ -0,0 +1,83 @@
++package collectionreview
++
++import (
++	"errors"
++	"reflect"
++	"regexp"
++)
++
++// MemberKind explicitly selects the independently issued document or native review identity domain.
++// Inputs/outputs: wire discriminator. Effects: none; empty means legacy document only, never inferred from IDs.
++type MemberKind string
++
++const (
++	MemberDocument MemberKind = "document"
++	MemberNativeAI MemberKind = "native_ai"
++)
++
++// ErrNativeResultUnavailable keeps membership from authorizing an unwired native result/graph producer.
++// Inputs: attempted native result binding. Outputs: fixed error. Effects: none.
++var ErrNativeResultUnavailable = errors.New("native collection result association unavailable")
++var memberSHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
++
++// NativeContributor preserves every source-specific association resolved from an issued native revision.
++// Inputs/outputs: registered UUID/receipt plus opaque native locator and component digest. Effects: none; no body.
++type NativeContributor struct {
++	SourceVersionID        string `json:"source_version_id"`
++	RegistrationReceiptRef string `json:"registration_receipt_ref"`
++	SourceLabel            string `json:"source_label"`
++	NativeLocator          string `json:"native_locator"`
++	ComponentSHA256        string `json:"component_sha256"`
++}
++
++// NativeMember binds an exact issued review observation and all contributors without a singular source anchor.
++// Inputs/outputs: server-resolved metadata. Effects: none; observation digest pins full existing native mappings.
++type NativeMember struct {
++	ObservationSHA256 string              `json:"observation_sha256"`
++	Contributors      []NativeContributor `json:"contributors"`
++}
++
++// validateNativeMember rejects mixed identity domains and malformed contributor metadata.
++// Inputs: resolved member. Outputs: error. Effects: none; actual SQL/source authority is checked by the store.
++func validateNativeMember(m Member) error {
++	if !validID(m.UnitID) || m.UnitRevision < 1 || m.Native == nil || !memberSHA.MatchString(m.Native.ObservationSHA256) || len(m.Native.Contributors) < 1 || len(m.Native.Contributors) > 64 {
++		return ErrInvalid
++	}
++	if m.SourceRef != "" || m.SourceVersionRef != "" || m.SourceVersionID != "" || m.Generation != "" || m.SupportRef != "" {
++		return ErrInvalid
++	}
++	seen := map[string]bool{}
++	for _, c := range m.Native.Contributors {
++		key := c.SourceLabel + "\x00" + c.NativeLocator
++		if seen[key] || !validID(c.SourceVersionID) || !validID(c.RegistrationReceiptRef) || !bounded(c.SourceLabel, 300) || !bounded(c.NativeLocator, 2048) || !memberSHA.MatchString(c.ComponentSHA256) {
++			return ErrInvalid
++		}
++		seen[key] = true
++	}
++	return nil
++}
++
++// ValidateMembershipSelection requires an explicit supported kind and exact issued revision.
++// Inputs: selector only. Outputs: error. Effects: none; native selectors cannot carry a document workflow handle.
++func ValidateMembershipSelection(s Selection) error {
++	if !validID(s.UnitID) || s.UnitRevision < 1 {
++		return ErrInvalid
++	}
++	switch s.Kind {
++	case "", MemberDocument:
++		if !bounded(s.SourceHandle, 512) {
++			return ErrInvalid
++		}
++	case MemberNativeAI:
++		if s.SourceHandle != "" {
++			return ErrInvalid
++		}
++	default:
++		return ErrInvalid
++	}
++	return nil
++}
++
++// EqualMember compares exact resolved metadata including native contributors while retaining legacy document equality.
++// Inputs: two members. Outputs: equality. Effects: none; it does not normalize kinds, IDs or revisions.
++func EqualMember(a, b Member) bool { return reflect.DeepEqual(a, b) }
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/native_members_test.go b/modules/Probata/probata/modules/engine/collectionreview/native_members_test.go
+new file mode 100644
+index 000000000..8bd34bff3
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/native_members_test.go
+@@ -0,0 +1,73 @@
++package collectionreview
++
++import (
++	"encoding/json"
++	"errors"
++	"strings"
++	"testing"
++)
++
++// TestCollectionLegacyMemberJSON pins the pre-discriminator document serialization used by stored replay digests.
++// Inputs: legacy member/change. Outputs: exact byte assertions. Effects: none; no semantic normalization of historical JSON.
++func TestCollectionLegacyMemberJSON(t *testing.T) {
++	m := Member{UnitID: "11111111-1111-4111-8111-111111111111", UnitRevision: 2, SourceRef: "source", SourceVersionRef: "22222222-2222-4222-8222-222222222222", SourceVersionID: "22222222-2222-4222-8222-222222222222", Generation: "generation", SupportRef: "support"}
++	want := `{"collection_id":"33333333-3333-4333-8333-333333333333","expected_revision":"1","title":"Legacy","members":[{"unit_id":"11111111-1111-4111-8111-111111111111","unit_revision":"2","source_ref":"source","source_version_ref":"22222222-2222-4222-8222-222222222222","source_version_id":"22222222-2222-4222-8222-222222222222","generation":"generation","support_ref":"support"}]}`
++	change := Change{CollectionID: "33333333-3333-4333-8333-333333333333", ExpectedRevision: 1, IdempotencyKey: "unchanged-key", Title: "Legacy", Members: []Member{m}}
++	raw, e := json.Marshal(change)
++	if e != nil || string(raw) != want {
++		t.Fatalf("legacy replay bytes changed: %s %v", raw, e)
++	}
++	var recovered Change
++	if json.Unmarshal([]byte(want), &recovered) != nil || !EqualMember(recovered.Members[0], m) {
++		t.Fatal("legacy member did not cold reopen unchanged")
++	}
++}
++
++// TestCollectionTypedNativeMembers proves explicit domains, lossless quoted revisions and no implicit result authority.
++// Inputs: metadata-only typed examples. Outputs: positive/negative contract assertions. Effects: none.
++func TestCollectionTypedNativeMembers(t *testing.T) {
++	m := Member{Kind: MemberNativeAI, UnitID: "11111111-1111-4111-8111-111111111111", UnitRevision: 9007199254740993, Native: &NativeMember{ObservationSHA256: strings.Repeat("a", 64), Contributors: []NativeContributor{{SourceVersionID: "22222222-2222-4222-8222-222222222222", RegistrationReceiptRef: "33333333-3333-4333-8333-333333333333", SourceLabel: "opaque:source", NativeLocator: "/mapping/node", ComponentSHA256: strings.Repeat("b", 64)}}}}
++	if ValidateMembers([]Member{m}) != nil {
++		t.Fatal("valid typed member rejected")
++	}
++	raw, _ := json.Marshal(m)
++	var restored Member
++	if json.Unmarshal(raw, &restored) != nil || !EqualMember(m, restored) || !strings.Contains(string(raw), `"unit_revision":"9007199254740993"`) {
++		t.Fatal("typed cold wire changed")
++	}
++	for _, kind := range []MemberKind{"", MemberDocument, "unknown"} {
++		bad := m
++		bad.Kind = kind
++		if ValidateMembers([]Member{bad}) == nil {
++			t.Fatal("native shape accepted under wrong kind", kind)
++		}
++	}
++	bad := m
++	bad.Native = nil
++	if ValidateMembers([]Member{bad}) == nil {
++		t.Fatal("unbound native kind accepted")
++	}
++	bad = m
++	bad.SourceVersionID = m.Native.Contributors[0].SourceVersionID
++	if ValidateMembers([]Member{bad}) == nil {
++		t.Fatal("native member gained singular document anchor")
++	}
++	if ValidateMembers([]Member{m, m}) == nil {
++		t.Fatal("duplicate native identity accepted")
++	}
++	if !errors.Is(ValidateResult(ResultBinding{Members: []Member{m}}), ErrNativeResultUnavailable) {
++		t.Fatal("membership enabled native result authority")
++	}
++	valid := Selection{Kind: MemberNativeAI, UnitID: m.UnitID, UnitRevision: m.UnitRevision}
++	if ValidateMembershipSelection(valid) != nil {
++		t.Fatal("typed native selection rejected")
++	}
++	valid.SourceHandle = "document-workflow"
++	if ValidateMembershipSelection(valid) == nil {
++		t.Fatal("document handle accepted on native selection")
++	}
++	var numeric Selection
++	if json.Unmarshal([]byte(`{"kind":"native_ai","unit_id":"11111111-1111-4111-8111-111111111111","unit_revision":1}`), &numeric) == nil {
++		t.Fatal("numeric revision accepted")
++	}
++}
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/native_results.go b/modules/Probata/probata/modules/engine/collectionreview/native_results.go
+new file mode 100644
+index 000000000..c495a4831
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/native_results.go
+@@ -0,0 +1,78 @@
++package collectionreview
++
++import (
++	"encoding/json"
++	"net/url"
++	"regexp"
++)
++
++const NativeSemanticaProfile = "retained-native-semantica/v1"
++
++// ResultSectionReference identifies a section of the same immutable external result.
++// Inputs/outputs: fixed reference/pointer metadata. Effects: none; never embeds support text.
++type ResultSectionReference struct {
++	ResultRef string `json:"result_ref"`
++	Pointer   string `json:"pointer"`
++}
++
++// NativeResultMetadata records bounded producer identity and native external sections.
++// Inputs: exact worker-inspected bytes. Outputs: registration metadata. Effects: none; no generic JSON or bodies.
++type NativeResultMetadata struct {
++	Request      ResultSectionReference `json:"request"`
++	Support      ResultSectionReference `json:"support"`
++	Coverage     ResultSectionReference `json:"coverage"`
++	ConfigSHA256 string                 `json:"config_sha256"`
++	Python       string                 `json:"python"`
++	Pydantic     string                 `json:"pydantic"`
++}
++
++var nativeRuntimeVersion = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,79}$`)
++
++// ValidateRegisteredResult dispatches native registration without widening the legacy graph validator.
++// Inputs: typed metadata. Outputs: error. Effects: none; authority and actual bytes require private worker checks.
++// Choose only for registry persistence/readback; ValidateResult retains its native refusal for graph consumers.
++func ValidateRegisteredResult(r ResultBinding) error {
++	if r.Native == nil {
++		if r.Profile == NativeSemanticaProfile {
++			return ErrNativeResultUnavailable
++		}
++		return ValidateResult(r)
++	}
++	n := r.Native
++	if r.Profile != NativeSemanticaProfile || r.Extractor != "semantica" || !validID(r.CollectionID) || r.CollectionRevision < 1 || r.Bytes < 1 || r.Bytes > 32<<20 || !memberSHA.MatchString(r.SHA256) || r.ResultVersion != r.SHA256 || !memberSHA.MatchString(r.ToolRevision) || !memberSHA.MatchString(n.ConfigSHA256) || r.Generation != "" || r.SupportRef != "" || len(r.Members) == 0 || !nativeRuntimeVersion.MatchString(n.Python) || !nativeRuntimeVersion.MatchString(n.Pydantic) {
++		return ErrInvalid
++	}
++	for _, s := range []string{r.ResultRef, r.ExtractorVersion, r.RequestID} {
++		if !bounded(s, 2048) {
++			return ErrInvalid
++		}
++	}
++	if !bounded(r.RequestID, 200) {
++		return ErrInvalid
++	}
++	u, e := url.Parse(r.ResultRef)
++	if e != nil || u.Scheme != "file" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" || len(u.Path) < 2 || u.Path[0] != '/' {
++		return ErrInvalid
++	}
++	for _, pair := range []struct {
++		ref     ResultSectionReference
++		pointer string
++	}{{n.Request, "/request"}, {n.Support, "/support"}, {n.Coverage, "/coverage"}} {
++		if pair.ref.ResultRef != r.ResultRef || pair.ref.Pointer != pair.pointer {
++			return ErrInvalid
++		}
++	}
++	for _, m := range r.Members {
++		if m.Kind != MemberNativeAI || m.Native == nil {
++			return ErrInvalid
++		}
++	}
++	if e = ValidateMembers(r.Members); e != nil {
++		return e
++	}
++	raw, e := json.Marshal(r)
++	if e != nil || len(raw) > 1<<20 {
++		return ErrInvalid
++	}
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/native_results_test.go b/modules/Probata/probata/modules/engine/collectionreview/native_results_test.go
+new file mode 100644
+index 000000000..1a0415014
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/native_results_test.go
+@@ -0,0 +1,58 @@
++package collectionreview
++
++import (
++	"encoding/json"
++	"errors"
++	"strings"
++	"testing"
++)
++
++// TestCollectionNativeResultContracts preserves legacy result wire order and the separate graph refusal.
++// Inputs: metadata fixtures. Outputs: contract assertions. Effects: none; actual bytes/SQL tested separately.
++func TestCollectionNativeResultContracts(t *testing.T) {
++	raw, _ := json.Marshal(ResultBinding{})
++	want := `{"collection_id":"","collection_revision":"0","result_ref":"","result_version":"","profile":"","sha256":"","bytes":0,"generation":"","support_ref":"","extractor":"","extractor_version":"","tool_revision":"","request_id":"","members":null}`
++	if string(raw) != want {
++		t.Fatal("legacy result serialization changed", string(raw))
++	}
++	id := "11111111-1111-4111-8111-111111111111"
++	sha := strings.Repeat("a", 64)
++	ref := "file:///private/result.json"
++	m := Member{Kind: MemberNativeAI, UnitID: id, UnitRevision: 9007199254740993, Native: &NativeMember{ObservationSHA256: sha, Contributors: []NativeContributor{{SourceVersionID: id, RegistrationReceiptRef: id, SourceLabel: "source:one", NativeLocator: "/mapping/n", ComponentSHA256: sha}}}}
++	b := ResultBinding{CollectionID: id, CollectionRevision: 9007199254740993, ResultRef: ref, ResultVersion: sha, Profile: NativeSemanticaProfile, SHA256: sha, Bytes: 200, Extractor: "semantica", ExtractorVersion: "actual-v1", ToolRevision: sha, RequestID: "operation", Members: []Member{m}, Native: &NativeResultMetadata{Request: ResultSectionReference{ref, "/request"}, Support: ResultSectionReference{ref, "/support"}, Coverage: ResultSectionReference{ref, "/coverage"}, ConfigSHA256: sha, Python: "3.12.3", Pydantic: "2.13.4"}}
++	if e := ValidateRegisteredResult(b); e != nil {
++		t.Fatal(e)
++	}
++	if !errors.Is(ValidateResult(b), ErrNativeResultUnavailable) {
++		t.Fatal("native registration enabled graph validator")
++	}
++	for _, name := range []string{"missing", "profile", "singular", "pointer", "producer", "version", "mixed"} {
++		encoded, _ := json.Marshal(b)
++		var bad ResultBinding
++		_ = json.Unmarshal(encoded, &bad)
++		switch name {
++		case "missing":
++			bad.Native = nil
++		case "profile":
++			bad.Profile = "retained-window/v2"
++		case "singular":
++			bad.Generation = "fake-document"
++		case "pointer":
++			bad.Native.Support.Pointer = "/entities"
++		case "producer":
++			bad.ToolRevision = "unknown"
++		case "version":
++			bad.ResultVersion = "other"
++		case "mixed":
++			bad.Members[0].Kind = MemberDocument
++		}
++		if ValidateRegisteredResult(bad) == nil {
++			t.Fatal("invalid native registration", name)
++		}
++	}
++	raw, _ = json.Marshal(b)
++	var roundtrip ResultBinding
++	if json.Unmarshal(raw, &roundtrip) != nil || ValidateRegisteredResult(roundtrip) != nil || !strings.Contains(string(raw), `"collection_revision":"9007199254740993"`) {
++		t.Fatal("native quoted revision roundtrip failed")
++	}
++}
+diff --git a/modules/Probata/probata/modules/engine/collectionreview/source_units.go b/modules/Probata/probata/modules/engine/collectionreview/source_units.go
+new file mode 100644
+index 000000000..e6b2f5669
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/collectionreview/source_units.go
+@@ -0,0 +1,116 @@
++// Package collectionreview also defines the separately registered source-unit identity domain.
++// Inputs: authenticated scope and actual registration references. Outputs: immutable unit revisions.
++// Effects: delegated metadata I/O only; source-unit registration does not wait for extraction completion.
++package collectionreview
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"time"
++)
++
++// SourceRegistration carries references read from actor-owned workflow progress and checked against registration receipts.
++// Inputs: original workflow, registered source/version, and successful registration receipt. Outputs: source binding.
++// Effects: none; the persistence adapter must verify every coordinate against context source tables.
++type SourceRegistration struct {
++	SourceWorkflowID       string
++	SourceRef              string
++	SourceVersionRef       string
++	RegistrationReceiptRef string
++}
++
++// SourceUnitPins carries producer references recovered from trusted workflow progress, when available.
++// Inputs: actual generation and retained decoded BodyRef support, or empty values before producers complete.
++// Outputs: revision pins. Effects: none; caller JSON must never populate these fields.
++type SourceUnitPins struct {
++	Generation string
++	SupportRef string
++}
++
++// SourceUnit is one explicitly minted logical unit identity linked to an actual source registration.
++// Inputs: persisted metadata. Outputs: stable unit and exact immutable revision. Effects: none.
++type SourceUnit struct {
++	UnitID                 string    `json:"unit_id"`
++	Revision               Revision  `json:"unit_revision"`
++	SourceWorkflowID       string    `json:"source_workflow_id"`
++	SourceRef              string    `json:"source_ref"`
++	SourceVersionRef       string    `json:"source_version_ref"`
++	SourceVersionID        string    `json:"source_version_id"`
++	RegistrationReceiptRef string    `json:"registration_receipt_ref"`
++	DeclaredFormat         string    `json:"declared_format"`
++	Generation             string    `json:"generation,omitempty"`
++	SupportRef             string    `json:"support_ref,omitempty"`
++	CreatedAt              time.Time `json:"created_at"`
++}
++
++// SourceUnitStore creates/revises and reads source-unit identities independently of collection membership.
++// Inputs: trusted scope, verified registration, expected revision, key and workflow-derived pins. Outputs: exact unit revision.
++// Effects: append-only metadata writes/reads; never changes historical source or producer rows.
++type SourceUnitStore interface {
++	EnsureSourceUnit(context.Context, Scope, SourceRegistration, Revision, string, SourceUnitPins) (SourceUnit, error)
++	ReadSourceUnit(context.Context, Scope, string, Revision) (SourceUnit, error)
++}
++
++// ValidateSourceRegistration bounds exact registration references before persistence or selection.
++// Inputs: workflow and registration references. Outputs: error or nil. Effects: none; database checks remain authoritative.
++func ValidateSourceRegistration(r SourceRegistration) error {
++	if !validID(r.SourceVersionRef) || !validID(r.RegistrationReceiptRef) {
++		return ErrUnsupportedSourceUnit
++	}
++	for _, v := range []string{r.SourceWorkflowID, r.SourceRef, r.SourceVersionRef, r.RegistrationReceiptRef} {
++		if !bounded(v, 2048) {
++			return ErrInvalid
++		}
++	}
++	return nil
++}
++
++// ValidateSourceUnitRequest checks append-only revision coordinates and producer pins.
++// Inputs: expected revision, request key and verified pins. Outputs: error or nil. Effects: none.
++func ValidateSourceUnitRequest(expected Revision, key string, pins SourceUnitPins) error {
++	if expected < 0 || !bounded(key, 200) || (pins.Generation != "" && !bounded(pins.Generation, 4096)) || (pins.SupportRef != "" && !bounded(pins.SupportRef, 4096)) {
++		return ErrInvalid
++	}
++	return nil
++}
++
++// ValidateSourceUnit validates a cold-readable persisted revision without requiring completed extraction.
++// Inputs: unit. Outputs: error or nil. Effects: none; empty generation/support mean explicitly pending producers.
++func ValidateSourceUnit(u SourceUnit) error {
++	if !validID(u.UnitID) || u.Revision < 1 || u.SourceVersionID != u.SourceVersionRef || ValidateSourceRegistration(SourceRegistration{u.SourceWorkflowID, u.SourceRef, u.SourceVersionRef, u.RegistrationReceiptRef}) != nil || (u.DeclaredFormat != "plain_text" && u.DeclaredFormat != "markdown") || (u.Generation != "" && !bounded(u.Generation, 4096)) || (u.SupportRef != "" && !bounded(u.SupportRef, 4096)) || u.CreatedAt.IsZero() {
++		return ErrInvalid
++	}
++	return nil
++}
++
++// Member returns a verified unit revision's exact collection membership without minting a source version.
++// Inputs: database-verified unit. Outputs: member with explicit registered UUID anchor. Effects: none.
++func (u SourceUnit) Member() Member {
++	return Member{UnitID: u.UnitID, UnitRevision: u.Revision, SourceRef: u.SourceRef, SourceVersionRef: u.SourceVersionRef, SourceVersionID: u.SourceVersionID, Generation: u.Generation, SupportRef: u.SupportRef}
++}
++
++// SameSourceUnitPins compares producer coordinates without treating absence as completion.
++// Inputs: two immutable pin sets. Outputs: equality. Effects: none; callers may replay an exact ensure safely.
++func SameSourceUnitPins(a, b SourceUnitPins) bool {
++	return a.Generation == b.Generation && a.SupportRef == b.SupportRef
++}
++
++// ErrUnsupportedSourceUnit marks a source that is not an explicitly registered plain-text document.
++// Inputs: source classification failure. Outputs: stable non-disclosing error. Effects: none.
++var ErrUnsupportedSourceUnit = errors.New("source is not a supported registered document")
++
++// NormalizeSourceWorkflow chooses the original registered workflow from trusted progress, retaining the handle only as lookup input.
++// Inputs: opaque workflow handle and workflow-reported original ID. Outputs: bounded original ID/error. Effects: none.
++func NormalizeSourceWorkflow(handle, original string) (string, error) {
++	if strings.TrimSpace(handle) == "" || len(handle) > 512 {
++		return "", ErrInvalid
++	}
++	if original == "" {
++		original = handle
++	}
++	if !bounded(original, 512) {
++		return "", ErrInvalid
++	}
++	return original, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/nativereview/contracts.go b/modules/Probata/probata/modules/engine/nativereview/contracts.go
+new file mode 100644
+index 000000000..5e9bb4da6
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/nativereview/contracts.go
+@@ -0,0 +1,232 @@
++// Package nativereview enrolls optional native AI review metadata without changing source or catalog contracts.
++// Inputs: authenticated scope and exact portable/contributor pins. Outputs: independent review-unit revisions.
++// Effects: delegated read/metadata operations only; never stores source bodies or promotes evidence.
++package nativereview
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"errors"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/proffer"
++	"github.com/google/uuid"
++	"regexp"
++	"strings"
++	"time"
++)
++
++// Dependency identifies an unavailable binding without including source contents.
++// Inputs: fixed code. Outputs: domain error. Effects: none; enrollment must write nothing on this error.
++type Dependency string
++
++// Error returns the fixed dependency code; input receiver, output safe text, no effects.
++func (d Dependency) Error() string { return string(d) }
++
++var ErrInvalid = errors.New("invalid native review request")
++var sha = regexp.MustCompile(`^[0-9a-f]{64}$`)
++
++// Pin selects one exact portable native unit, preserving its original non-UUID domains.
++// Inputs/outputs: closure and manifest/unit coordinates. Effects: none.
++type Pin struct {
++	Closure        string `json:"closure"`
++	MasterID       string `json:"master_id"`
++	Generation     int64  `json:"generation"`
++	ManifestSHA256 string `json:"manifest_sha256"`
++	ManifestBytes  int64  `json:"manifest_bytes"`
++	NativeUnitID   string `json:"native_unit_id"`
++}
++
++// SourceSelection maps an opaque portable label to an existing original workflow for independent verification.
++// Inputs/outputs: selectors only, never asserted source UUIDs. Effects: none.
++type SourceSelection struct {
++	SourceLabel string `json:"source_label"`
++	WorkflowID  string `json:"workflow_id"`
++}
++
++// Original records actual registration/catalog coordinates recovered through authenticated authority.
++// Inputs/outputs: verified original metadata; effects: none, no source body.
++type Original struct {
++	SourceLabel            string `json:"source_label"`
++	WorkflowID             string `json:"workflow_id"`
++	SourceVersionID        string `json:"source_version_id"`
++	RegistrationReceiptRef string `json:"registration_receipt_ref"`
++	SourceRef              string `json:"source_ref"`
++	ProviderVersionID      string `json:"provider_version_id"`
++	PackageRef             string `json:"package_ref"`
++	SourceFormat           string `json:"source_format"`
++	CatalogOperation       string `json:"catalog_operation"`
++	CatalogSHA256          string `json:"catalog_sha256"`
++	OriginalRef            string `json:"original_ref"`
++	OriginalObjectRef      string `json:"original_object_ref"`
++	OriginalObjectVersion  string `json:"original_object_version"`
++	OriginalSHA256         string `json:"original_sha256"`
++	OriginalBytes          int64  `json:"original_bytes"`
++}
++
++// Contribution preserves a native mapping and its exact source-specific component digest.
++// Inputs/outputs: metadata from real reopen/original comparison. Effects: none; not artifact authority.
++type Contribution struct {
++	Mapping            json.RawMessage `json:"mapping"`
++	SourceLabel        string          `json:"source_label"`
++	NativeLocator      string          `json:"native_locator"`
++	MappingContract    string          `json:"mapping_contract"`
++	NativeValuePointer string          `json:"native_value_pointer"`
++	NativeResolver     string          `json:"native_resolver"`
++	ComponentSHA256    string          `json:"component_sha256"`
++}
++
++// Observation is metadata-only output of the real native inspection operation.
++// Inputs/outputs: immutable source pin and all contributors. Effects: none.
++type Observation struct {
++	Pin           Pin            `json:"pin"`
++	Originals     []Original     `json:"originals"`
++	Contributions []Contribution `json:"contributions"`
++}
++
++// Snapshot names an independent native review unit and one exact immutable revision.
++// Inputs/outputs: persisted metadata. Effects: none; document singular-version semantics do not apply.
++type Snapshot struct {
++	UnitID      string                    `json:"unit_id"`
++	Revision    collectionreview.Revision `json:"unit_revision"`
++	Observation Observation               `json:"observation"`
++	CreatedAt   time.Time                 `json:"created_at"`
++}
++
++// Request carries authenticated scope plus selectors to the worker-only enrollment operation.
++// Inputs/outputs: refs/key/expected revision only. Effects: none; no public raw registration route.
++type Request struct {
++	Scope            collectionreview.Scope    `json:"scope"`
++	Pin              Pin                       `json:"pin"`
++	Sources          []SourceSelection         `json:"sources"`
++	ExpectedRevision collectionreview.Revision `json:"expected_revision"`
++	IdempotencyKey   string                    `json:"idempotency_key"`
++}
++
++// StatusReader reuses the existing memo-verified context starter.
++// Inputs: original workflow ID. Outputs: actual actor-owned progress. Effects: bounded Temporal reads.
++type StatusReader interface {
++	Status(context.Context, string) (proffer.ContextProgress, error)
++}
++
++// Store resolves actual source registration/catalog and persists verified native observations.
++// Inputs: trusted scope and independently observed metadata. Outputs: exact revisions. Effects: database metadata I/O.
++type Store interface {
++	ResolveOriginal(context.Context, collectionreview.Scope, string, string, proffer.ContextProgress) (Original, error)
++	Enroll(context.Context, collectionreview.Scope, Observation, collectionreview.Revision, string) (Snapshot, error)
++	Read(context.Context, collectionreview.Scope, string, collectionreview.Revision) (Snapshot, error)
++}
++
++// Inspector opens actual portable and original files inside the worker, returning no content.
++// Inputs: exact refs and verified original pins. Outputs: contribution metadata. Effects: bounded local reads.
++type Inspector interface {
++	Inspect(context.Context, Pin, []Original) (Observation, error)
++}
++
++// Bounded validates scalar metadata; input string/limit, output bool, no effects.
++func Bounded(v string, n int) bool {
++	return v != "" && len(v) <= n && strings.TrimSpace(v) == v && !strings.ContainsAny(v, "\x00\r\n")
++}
++
++// ValidUUID checks actual UUID wire form without converting opaque portable labels.
++// Inputs: string. Outputs: validity. Effects: none.
++func ValidUUID(v string) bool {
++	u, e := uuid.Parse(v)
++	return e == nil && u != uuid.Nil && u.String() == v
++}
++
++// ValidatePin bounds exact portable coordinates independently of registered source identity.
++// Inputs: pin. Outputs: error. Effects: none.
++func ValidatePin(p Pin) error {
++	if !Bounded(p.Closure, 1024) || !Bounded(p.MasterID, 300) || !Bounded(p.NativeUnitID, 300) || p.Generation < 1 || !sha.MatchString(p.ManifestSHA256) || p.ManifestBytes < 1 || p.ManifestBytes > 16<<20 {
++		return ErrInvalid
++	}
++	return nil
++}
++
++// ValidateObservation requires an exact, bounded contributor set with no singular-source shortcut.
++// Inputs: metadata observation. Outputs: error. Effects: none; database and file checks remain authoritative.
++func ValidateObservation(o Observation) error {
++	if ValidatePin(o.Pin) != nil || len(o.Originals) < 1 || len(o.Originals) > 64 || len(o.Contributions) < 1 || len(o.Contributions) > 64 {
++		return ErrInvalid
++	}
++	labels := map[string]bool{}
++	used := map[string]bool{}
++	seen := map[string]bool{}
++	for _, s := range o.Originals {
++		if labels[s.SourceLabel] || !ValidUUID(s.SourceVersionID) || !ValidUUID(s.RegistrationReceiptRef) || !sha.MatchString(s.CatalogSHA256) || !sha.MatchString(s.OriginalSHA256) || s.OriginalBytes < 1 || s.OriginalBytes > 16<<20 {
++			return ErrInvalid
++		}
++		for _, v := range []string{s.SourceLabel, s.WorkflowID, s.SourceRef, s.CatalogOperation, s.OriginalRef, s.OriginalObjectRef, s.OriginalObjectVersion, s.SourceFormat} {
++			if !Bounded(v, 2048) {
++				return ErrInvalid
++			}
++		}
++		if len(s.ProviderVersionID) > 2048 || len(s.PackageRef) > 2048 {
++			return ErrInvalid
++		}
++		labels[s.SourceLabel] = true
++	}
++	for _, c := range o.Contributions {
++		key := c.SourceLabel + "\x00" + c.NativeLocator
++		if !labels[c.SourceLabel] || seen[key] || !Bounded(c.NativeLocator, 2048) || !sha.MatchString(c.ComponentSHA256) {
++			return ErrInvalid
++		}
++		if c.MappingContract == "ai-master-locator/v1" {
++			if c.NativeValuePointer != "/extensions/propria.native" || c.NativeResolver != "" {
++				return ErrInvalid
++			}
++		} else if c.MappingContract == "ai-master-locator/v2" {
++			if c.NativeValuePointer != "/extensions/propria.contributions" || c.NativeResolver != "source-native-value/v1" {
++				return ErrInvalid
++			}
++		} else {
++			return ErrInvalid
++		}
++		if validateMapping(o.Pin, c) != nil {
++			return ErrInvalid
++		}
++		seen[key] = true
++		used[c.SourceLabel] = true
++	}
++	if len(used) != len(labels) {
++		return ErrInvalid
++	}
++	return nil
++}
++
++// validateMapping preserves the full existing locator JSON while refusing unrelated body-bearing fields.
++// Inputs: exact pin/contribution. Outputs: validity. Effects: none; opaque IDs remain opaque.
++func validateMapping(p Pin, c Contribution) error {
++	var m struct {
++		Contract           string  `json:"contract"`
++		SourceVersionID    string  `json:"source_version_id"`
++		NativeLocator      string  `json:"native_locator"`
++		MasterID           string  `json:"master_id"`
++		Generation         int64   `json:"generation"`
++		UnitID             string  `json:"unit_id"`
++		BranchID           *string `json:"branch_id"`
++		NativeNodeID       *string `json:"native_node_id"`
++		ConversationID     *string `json:"conversation_id"`
++		NativeValuePointer string  `json:"native_value_pointer"`
++		Precision          string  `json:"precision"`
++		NativeResolver     string  `json:"native_resolver"`
++	}
++	if len(c.Mapping) > 16384 {
++		return ErrInvalid
++	}
++	decoder := json.NewDecoder(bytes.NewReader(c.Mapping))
++	decoder.DisallowUnknownFields()
++	if decoder.Decode(&m) != nil {
++		return ErrInvalid
++	}
++	if m.Contract != c.MappingContract || m.SourceVersionID != c.SourceLabel || m.NativeLocator != c.NativeLocator || m.MasterID != p.MasterID || m.Generation != p.Generation || m.UnitID != p.NativeUnitID || m.NativeValuePointer != c.NativeValuePointer || m.NativeResolver != c.NativeResolver || m.Precision != "native_component" {
++		return ErrInvalid
++	}
++	for _, id := range []*string{m.BranchID, m.NativeNodeID, m.ConversationID} {
++		if id != nil && !Bounded(*id, 300) {
++			return ErrInvalid
++		}
++	}
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_collection_native.go b/modules/Probata/probata/modules/engine/postgres/context_collection_native.go
+new file mode 100644
+index 000000000..259576aec
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_collection_native.go
+@@ -0,0 +1,177 @@
++package postgres
++
++import (
++	"context"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++	"github.com/jackc/pgx/v5"
++	"reflect"
++)
++
++// NewMixedContextCollectionRegistry enables typed native membership using the already configured native authority.
++// Inputs: native store with actual workflow reader/private catalog root. Outputs: existing collection registry.
++// Effects: none; uses the same pool, adds no route, Activity registration, migration application or result authority.
++func NewMixedContextCollectionRegistry(native *NativeReviewStore) (*ContextCollectionRegistry, error) {
++	if native == nil || native.db == nil || native.workflows == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &ContextCollectionRegistry{db: native.db, native: native}, nil
++}
++
++// MixedCollectionMembership resolves document and native identities without reclassifying either domain.
++// Inputs: existing native authority. Outputs: complete ordered metadata. Effects: bounded metadata reads only.
++type MixedCollectionMembership struct {
++	native    *NativeReviewStore
++	documents *ContextCollectionUnits
++}
++
++// NewMixedCollectionMembership binds both domains to the same configured authority database.
++// Inputs: native store. Outputs: worker-only resolver/error. Effects: validation only, no new dispatch or registration.
++func NewMixedCollectionMembership(native *NativeReviewStore) (*MixedCollectionMembership, error) {
++	if native == nil || native.db == nil || native.workflows == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &MixedCollectionMembership{native: native, documents: &ContextCollectionUnits{db: native.db}}, nil
++}
++
++// ResolveMembers reopens every exact issued revision in selection order, preserving each domain's source semantics.
++// Inputs: authenticated actor/case and explicit typed selectors. Outputs: all resolved members or no result.
++// Effects: metadata reads; native original workflow/catalog authority is independently rechecked, never inferred from IDs.
++func (r *MixedCollectionMembership) ResolveMembers(ctx context.Context, scope collectionreview.Scope, selections []collectionreview.Selection) ([]collectionreview.Member, error) {
++	if collectionreview.ValidateScope(scope) != nil || len(selections) > 200 {
++		return nil, collectionreview.ErrInvalid
++	}
++	for _, p := range selections {
++		if e := collectionreview.ValidateMembershipSelection(p); e != nil {
++			return nil, e
++		}
++	}
++	out := make([]collectionreview.Member, 0, len(selections))
++	for _, p := range selections {
++		if p.Kind != collectionreview.MemberNativeAI {
++			doc, e := r.documents.ResolveMembers(ctx, scope, []collectionreview.Selection{p})
++			if e != nil {
++				return nil, e
++			}
++			out = append(out, doc[0])
++			continue
++		}
++		snapshot, e := r.native.Read(ctx, scope, p.UnitID, p.UnitRevision)
++		if e != nil {
++			return nil, e
++		}
++		if e = r.native.checkNativeCollectionOriginals(ctx, scope, snapshot); e != nil {
++			return nil, e
++		}
++		out = append(out, nativeCollectionMember(snapshot))
++	}
++	if e := collectionreview.ValidateMembers(out); e != nil {
++		return nil, e
++	}
++	return out, nil
++}
++
++// nativeCollectionMember projects exact issued native metadata into the typed collection branch.
++// Inputs: validated persisted snapshot. Outputs: observation pin and every contributor, no singular source anchor/body.
++// Effects: none; registered UUIDs come from original bindings, never from portable labels or native ordinals.
++func nativeCollectionMember(s nativereview.Snapshot) collectionreview.Member {
++	originals := map[string]nativereview.Original{}
++	for _, o := range s.Observation.Originals {
++		originals[o.SourceLabel] = o
++	}
++	native := &collectionreview.NativeMember{ObservationSHA256: nativeDigest(s.Observation), Contributors: make([]collectionreview.NativeContributor, 0, len(s.Observation.Contributions))}
++	for _, c := range s.Observation.Contributions {
++		o := originals[c.SourceLabel]
++		native.Contributors = append(native.Contributors, collectionreview.NativeContributor{SourceVersionID: o.SourceVersionID, RegistrationReceiptRef: o.RegistrationReceiptRef, SourceLabel: c.SourceLabel, NativeLocator: c.NativeLocator, ComponentSHA256: c.ComponentSHA256})
++	}
++	return collectionreview.Member{Kind: collectionreview.MemberNativeAI, UnitID: s.UnitID, UnitRevision: s.Revision, Native: native}
++}
++
++// checkNativeCollectionOriginals rechecks the actual actor-owned workflows and original catalog bindings.
++// Inputs: trusted scope and issued snapshot. Outputs: error. Effects: read-only workflow/SQL/receipt I/O; no source processing.
++func (s *NativeReviewStore) checkNativeCollectionOriginals(ctx context.Context, scope collectionreview.Scope, snapshot nativereview.Snapshot) error {
++	for _, original := range snapshot.Observation.Originals {
++		progress, e := s.workflows.Status(ctx, original.WorkflowID)
++		if e != nil {
++			return nativereview.Dependency("original_workflow_unavailable")
++		}
++		actual, e := s.ResolveOriginal(ctx, scope, original.SourceLabel, original.WorkflowID, progress)
++		if e != nil {
++			return e
++		}
++		if !reflect.DeepEqual(actual, original) {
++			return nativereview.Dependency("original_authority_changed")
++		}
++	}
++	return nil
++}
++
++// verifyNativeCollectionAuthority validates exact issued membership and every contributor within the collection transaction.
++// Inputs: scoped transaction and server-resolved member. Outputs: error. Effects: metadata reads only before atomic append.
++func (s *ContextCollectionRegistry) verifyNativeCollectionAuthority(ctx context.Context, tx pgx.Tx, scope collectionreview.Scope, member collectionreview.Member) error {
++	if s.native == nil {
++		return collectionreview.ErrUnavailable
++	}
++	snapshot, e := readNativeSnapshot(ctx, tx, member.UnitID, member.UnitRevision)
++	if e != nil {
++		return e
++	}
++	if !collectionreview.EqualMember(nativeCollectionMember(snapshot), member) {
++		return collectionreview.ErrConflict
++	}
++	for _, original := range snapshot.Observation.Originals {
++		if e = verifyNativeOriginal(ctx, tx, scope, original); e != nil {
++			return e
++		}
++	}
++	return nil
++}
++
++// readNativeCollectionBindings checks relational membership plus all immutable native contributors on cold collection reopen.
++// Inputs: actor-scoped transaction/snapshot. Outputs: error. Effects: SELECT only; legacy document snapshots need no new table.
++func readNativeCollectionBindings(ctx context.Context, tx pgx.Tx, snapshot collectionreview.Snapshot) error {
++	expected := map[int]collectionreview.Member{}
++	for ordinal, m := range snapshot.Members {
++		if m.Kind == collectionreview.MemberNativeAI {
++			expected[ordinal] = m
++		}
++	}
++	if len(expected) == 0 {
++		return nil
++	}
++	rows, e := tx.Query(ctx, `SELECT ordinal,native_unit_id::text,native_revision,observation_sha256 FROM context_review.collection_native_member WHERE collection_id=$1::uuid AND revision=$2 ORDER BY ordinal`, snapshot.CollectionID, snapshot.Revision)
++	if e != nil {
++		return collectionError(e)
++	}
++	count := 0
++	for rows.Next() {
++		var ordinal int
++		var id, digest string
++		var revision collectionreview.Revision
++		if rows.Scan(&ordinal, &id, &revision, &digest) != nil {
++			rows.Close()
++			return collectionreview.ErrUnavailable
++		}
++		m, ok := expected[ordinal]
++		if !ok || m.UnitID != id || m.UnitRevision != revision || m.Native.ObservationSHA256 != digest {
++			rows.Close()
++			return collectionreview.ErrUnavailable
++		}
++		count++
++	}
++	e = rows.Err()
++	rows.Close()
++	if e != nil || count != len(expected) {
++		return collectionreview.ErrUnavailable
++	}
++	for _, m := range expected {
++		native, e := readNativeSnapshot(ctx, tx, m.UnitID, m.UnitRevision)
++		if e != nil {
++			return e
++		}
++		if !collectionreview.EqualMember(nativeCollectionMember(native), m) {
++			return collectionreview.ErrUnavailable
++		}
++	}
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_collection_native_results.go b/modules/Probata/probata/modules/engine/postgres/context_collection_native_results.go
+new file mode 100644
+index 000000000..c5b511ccb
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_collection_native_results.go
+@@ -0,0 +1,70 @@
++package postgres
++
++import (
++	"context"
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++	"github.com/jackc/pgx/v5"
++)
++
++// preflightNativeResult checks external workflow/catalog authority without holding a result transaction.
++// Inputs: trusted scope/native metadata. Outputs: error. Effects: bounded reads, never file publication or nested tx.
++func (s *ContextCollectionRegistry) preflightNativeResult(ctx context.Context, scope collectionreview.Scope, b collectionreview.ResultBinding) error {
++	if e := collectionreview.ValidateScope(scope); e != nil {
++		return e
++	}
++	if e := caseidentity.RequireCanonicalWrite(scope.OperatingMode); e != nil {
++		return e
++	}
++	if s.native == nil {
++		return collectionreview.ErrUnavailable
++	}
++	for _, member := range b.Members {
++		snapshot, e := s.native.Read(ctx, scope, member.UnitID, member.UnitRevision)
++		if e != nil {
++			return e
++		}
++		if !collectionreview.EqualMember(nativeCollectionMember(snapshot), member) {
++			return collectionreview.ErrConflict
++		}
++		if e = s.native.checkNativeCollectionOriginals(ctx, scope, snapshot); e != nil {
++			return e
++		}
++	}
++	return nil
++}
++
++// verifyNativeResultTx verifies the exact subset, pin group and every original inside the supplied transaction.
++// Inputs: scoped transaction and registered metadata. Outputs: error. Effects: SQL reads only, no pool reacquisition.
++// The table supplies RLS/FK/size enforcement; these repository checks supply native semantics, not a SQL shape guard.
++func (s *ContextCollectionRegistry) verifyNativeResultTx(ctx context.Context, tx pgx.Tx, scope collectionreview.Scope, b collectionreview.ResultBinding, snapshot collectionreview.Snapshot) error {
++	if s.native == nil {
++		return collectionreview.ErrUnavailable
++	}
++	var group nativereview.Pin
++	for i, member := range b.Members {
++		found := false
++		for _, saved := range snapshot.Members {
++			found = found || collectionreview.EqualMember(saved, member)
++		}
++		if !found {
++			return collectionreview.ErrConflict
++		}
++		if e := s.verifyNativeCollectionAuthority(ctx, tx, scope, member); e != nil {
++			return e
++		}
++		native, e := readNativeSnapshot(ctx, tx, member.UnitID, member.UnitRevision)
++		if e != nil {
++			return e
++		}
++		pin := native.Observation.Pin
++		pin.NativeUnitID = ""
++		if i == 0 {
++			group = pin
++		} else if pin != group {
++			return collectionreview.ErrConflict
++		}
++	}
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_collection_registry.go b/modules/Probata/probata/modules/engine/postgres/context_collection_registry.go
+new file mode 100644
+index 000000000..1ad0aa1a8
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_collection_registry.go
+@@ -0,0 +1,352 @@
++package postgres
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"reflect"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/google/uuid"
++	"github.com/jackc/pgx/v5"
++	"github.com/jackc/pgx/v5/pgconn"
++)
++
++// ContextCollectionRegistry stores optional review metadata in independent append-only tables.
++// Inputs: scoped transaction provider. Outputs: collectionreview.Registry. Effects: SQL only.
++// Choose for collection revisions; never mutate historical placement or store source/result bodies.
++type ContextCollectionRegistry struct {
++	db     SourcePlacementDB
++	native *NativeReviewStore
++}
++
++var _ collectionreview.Registry = (*ContextCollectionRegistry)(nil)
++
++// NewContextCollectionRegistry constructs a repository without applying its additive migration.
++// Inputs: dedicated context_collection_writer pool. Outputs: adapter/error. Effects: none.
++func NewContextCollectionRegistry(db SourcePlacementDB) (*ContextCollectionRegistry, error) {
++	if db == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &ContextCollectionRegistry{db: db}, nil
++}
++
++// collectionError classifies bounded database errors without disclosing query or connection text.
++// Inputs: error. Output: stable public error. Effects: none; uncertain commits remain unavailable.
++func collectionError(e error) error {
++	if e == nil {
++		return nil
++	}
++	if errors.Is(e, pgx.ErrNoRows) {
++		return collectionreview.ErrNotFound
++	}
++	for _, known := range []error{collectionreview.ErrInvalid, collectionreview.ErrNotFound, collectionreview.ErrConflict, collectionreview.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
++		if errors.Is(e, known) {
++			return e
++		}
++	}
++	var p *pgconn.PgError
++	if errors.As(e, &p) {
++		switch p.Code {
++		case "23505", "40001", "40P01":
++			return collectionreview.ErrConflict
++		case "23514", "22P02":
++			return collectionreview.ErrInvalid
++		}
++	}
++	return collectionreview.ErrUnavailable
++}
++
++// beginCollection binds RLS identity transaction-locally and bounds server work.
++// Inputs: trusted canonical scope and read policy. Outputs: transaction/error. Effects: BEGIN/SET LOCAL.
++// Choose for every registry operation, including cold readback; pooled sessions never retain actor scope.
++func (s *ContextCollectionRegistry) beginCollection(ctx context.Context, scope collectionreview.Scope, read bool) (pgx.Tx, error) {
++	if e := collectionreview.ValidateScope(scope); e != nil {
++		return nil, e
++	}
++	if !read {
++		if e := caseidentity.RequireCanonicalWrite(scope.OperatingMode); e != nil {
++			return nil, e
++		}
++	}
++	opts := pgx.TxOptions{}
++	if read {
++		opts.AccessMode = pgx.ReadOnly
++		opts.IsoLevel = pgx.RepeatableRead
++	}
++	tx, e := s.db.BeginTx(ctx, opts)
++	if e != nil {
++		return nil, collectionError(e)
++	}
++	var admitted bool
++	e = tx.QueryRow(ctx, `SELECT pg_has_role(current_user,'context_collection_writer','USAGE') AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole FROM pg_roles WHERE rolname=current_user`).Scan(&admitted)
++	if e != nil || !admitted {
++		_ = tx.Rollback(ctx)
++		return nil, collectionreview.ErrUnavailable
++	}
++	_, e = tx.Exec(ctx, `SELECT set_config('context_review.actor',$1,true),set_config('context_review.matter',$2,true),set_config('context_review.court',$3,true),set_config('statement_timeout','5000',true),set_config('lock_timeout','2000',true)`, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID)
++	if e != nil {
++		_ = tx.Rollback(ctx)
++		return nil, collectionError(e)
++	}
++	return tx, nil
++}
++
++// readCollectionSnapshot decodes one exact historical revision within an actor-scoped transaction.
++// Inputs: transaction and explicit ID/revision. Outputs: snapshot. Effects: SELECT only.
++func readCollectionSnapshot(ctx context.Context, tx pgx.Tx, id string, revision collectionreview.Revision) (collectionreview.Snapshot, error) {
++	var out collectionreview.Snapshot
++	var raw []byte
++	e := tx.QueryRow(ctx, `SELECT collection_id::text,revision,title,members,created_at FROM context_review.collection_revision WHERE collection_id=$1::uuid AND revision=$2`, id, revision).Scan(&out.CollectionID, &out.Revision, &out.Title, &raw, &out.CreatedAt)
++	if e != nil {
++		return out, collectionError(e)
++	}
++	if json.Unmarshal(raw, &out.Members) != nil || collectionreview.ValidateMembers(out.Members) != nil {
++		return out, collectionreview.ErrUnavailable
++	}
++	if e = readNativeCollectionBindings(ctx, tx, out); e != nil {
++		return out, e
++	}
++	return out, nil
++}
++
++// Append creates a stable collection or atomically appends a compare-and-swap membership revision.
++// Inputs: trusted owner/case and source-authority resolved members. Outputs: exact committed snapshot.
++// Effects: metadata transaction only; same key/body replays the original revision after unknown commit.
++func (s *ContextCollectionRegistry) Append(ctx context.Context, scope collectionreview.Scope, c collectionreview.Change) (collectionreview.Snapshot, error) {
++	var zero collectionreview.Snapshot
++	if e := collectionreview.ValidateChange(c); e != nil {
++		return zero, e
++	}
++	if c.Members == nil {
++		c.Members = []collectionreview.Member{}
++	}
++	if c.CollectionID == "" {
++		c.CollectionID = uuid.NewSHA1(uuid.NameSpaceURL, []byte("propria:context-collection:v1\x00"+scope.ActorSubjectUID+"\x00"+scope.MatterID+"\x00"+c.IdempotencyKey)).String()
++	}
++	payload, _ := json.Marshal(c)
++	digest := sha256.Sum256(payload)
++	fingerprint := hex.EncodeToString(digest[:])
++	// Resolve external workflow/receipt authority before holding the collection transaction.
++	// SQL identity, revision and every contributor are checked again inside that transaction.
++	for _, member := range c.Members {
++		if member.Kind != collectionreview.MemberNativeAI {
++			continue
++		}
++		if e := collectionreview.ValidateScope(scope); e != nil {
++			return zero, e
++		}
++		if e := caseidentity.RequireCanonicalWrite(scope.OperatingMode); e != nil {
++			return zero, e
++		}
++		if s.native == nil {
++			return zero, collectionreview.ErrUnavailable
++		}
++		snapshot, e := s.native.Read(ctx, scope, member.UnitID, member.UnitRevision)
++		if e != nil {
++			return zero, e
++		}
++		if !collectionreview.EqualMember(nativeCollectionMember(snapshot), member) {
++			return zero, collectionreview.ErrConflict
++		}
++		if e = s.native.checkNativeCollectionOriginals(ctx, scope, snapshot); e != nil {
++			return zero, e
++		}
++	}
++	tx, e := s.beginCollection(ctx, scope, false)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	if c.ExpectedRevision == 0 {
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.collection(collection_id,actor_subject_uid,matter_id,court_case_id) VALUES($1::uuid,$2,$3::uuid,$4::uuid) ON CONFLICT DO NOTHING`, c.CollectionID, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID)
++		if e != nil {
++			return zero, collectionError(e)
++		}
++	}
++	var current collectionreview.Revision
++	e = tx.QueryRow(ctx, `SELECT current_revision FROM context_review.collection WHERE collection_id=$1::uuid AND actor_subject_uid=$2 AND matter_id=$3::uuid AND court_case_id=$4::uuid FOR UPDATE`, c.CollectionID, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID).Scan(&current)
++	if e != nil {
++		return zero, collectionError(e)
++	}
++	var replayRevision collectionreview.Revision
++	var priorDigest string
++	e = tx.QueryRow(ctx, `SELECT revision,request_sha256 FROM context_review.collection_revision WHERE collection_id=$1::uuid AND request_key=$2`, c.CollectionID, c.IdempotencyKey).Scan(&replayRevision, &priorDigest)
++	if e == nil {
++		if priorDigest != fingerprint {
++			return zero, collectionreview.ErrConflict
++		}
++		for _, member := range c.Members {
++			if member.Kind == collectionreview.MemberNativeAI {
++				if e = s.verifyNativeCollectionAuthority(ctx, tx, scope, member); e != nil {
++					return zero, e
++				}
++			}
++		}
++		out, e := readCollectionSnapshot(ctx, tx, c.CollectionID, replayRevision)
++		return out, e
++	}
++	if !errors.Is(e, pgx.ErrNoRows) {
++		return zero, collectionError(e)
++	}
++	if current != c.ExpectedRevision {
++		return zero, collectionreview.ErrConflict
++	}
++	for _, member := range c.Members {
++		if member.Kind == collectionreview.MemberNativeAI {
++			if e = s.verifyNativeCollectionAuthority(ctx, tx, scope, member); e != nil {
++				return zero, e
++			}
++			continue
++		}
++		unit, e := readSourceUnitRevision(ctx, tx, member.UnitID, member.UnitRevision)
++		if e != nil {
++			return zero, e
++		}
++		expected := unit.Member()
++		expected.Kind = member.Kind
++		if !collectionreview.EqualMember(expected, member) {
++			return zero, collectionreview.ErrConflict
++		}
++	}
++	members, _ := json.Marshal(c.Members)
++	_, e = tx.Exec(ctx, `INSERT INTO context_review.collection_revision(collection_id,revision,expected_revision,request_key,request_sha256,title,members) VALUES($1::uuid,$2,$3,$4,$5,$6,$7::jsonb)`, c.CollectionID, current+1, current, c.IdempotencyKey, fingerprint, c.Title, members)
++	if e != nil {
++		return zero, collectionError(e)
++	}
++	for ordinal, member := range c.Members {
++		if member.Kind != collectionreview.MemberNativeAI {
++			continue
++		}
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.collection_native_member(collection_id,revision,ordinal,native_unit_id,native_revision,observation_sha256) VALUES($1::uuid,$2,$3,$4::uuid,$5,$6)`, c.CollectionID, current+1, ordinal, member.UnitID, member.UnitRevision, member.Native.ObservationSHA256)
++		if e != nil {
++			return zero, collectionError(e)
++		}
++	}
++	_, e = tx.Exec(ctx, `UPDATE context_review.collection SET current_revision=$2 WHERE collection_id=$1::uuid`, c.CollectionID, current+1)
++	if e != nil {
++		return zero, collectionError(e)
++	}
++	out, e := readCollectionSnapshot(ctx, tx, c.CollectionID, current+1)
++	if e != nil {
++		return zero, e
++	}
++	if e = tx.Commit(ctx); e != nil {
++		return zero, collectionError(e)
++	}
++	return out, nil
++}
++
++// Read reopens an explicit revision with owner/case RLS and no implicit latest selection.
++// Inputs: authenticated scope, collection ID and positive revision. Outputs: exact snapshot.
++// Effects: bounded read-only transaction; choose for cold reopen and saved review references.
++func (s *ContextCollectionRegistry) Read(ctx context.Context, scope collectionreview.Scope, id string, revision collectionreview.Revision) (collectionreview.Snapshot, error) {
++	var zero collectionreview.Snapshot
++	if _, e := uuid.Parse(id); e != nil || revision < 1 {
++		return zero, collectionreview.ErrInvalid
++	}
++	tx, e := s.beginCollection(ctx, scope, true)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	return readCollectionSnapshot(ctx, tx, id, revision)
++}
++
++// RegisterResult binds an actual producer receipt to an exact immutable member subset.
++// Inputs: trusted worker receipt and owner scope. Outputs: error. Effects: append-only metadata INSERT.
++// No HTTP route exposes this writer; callers must verify actual result bytes/producer attribution first.
++func (s *ContextCollectionRegistry) RegisterResult(ctx context.Context, scope collectionreview.Scope, b collectionreview.ResultBinding) error {
++	if e := collectionreview.ValidateRegisteredResult(b); e != nil {
++		return e
++	}
++	if b.Native != nil {
++		if e := s.preflightNativeResult(ctx, scope, b); e != nil {
++			return e
++		}
++	}
++	tx, e := s.beginCollection(ctx, scope, false)
++	if e != nil {
++		return e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	snapshot, e := readCollectionSnapshot(ctx, tx, b.CollectionID, b.CollectionRevision)
++	if e != nil {
++		return e
++	}
++	for _, m := range b.Members {
++		found := false
++		for _, registered := range snapshot.Members {
++			if collectionreview.EqualMember(m, registered) {
++				found = true
++				break
++			}
++		}
++		if !found {
++			return collectionreview.ErrConflict
++		}
++	}
++	if b.Native != nil {
++		if e = s.verifyNativeResultTx(ctx, tx, scope, b, snapshot); e != nil {
++			return e
++		}
++	}
++	raw, _ := json.Marshal(b)
++	key := sha256.Sum256([]byte(b.ResultRef + "\x00" + b.ResultVersion))
++	_, e = tx.Exec(ctx, `INSERT INTO context_review.collection_result(collection_id,revision,result_ref,result_version,result_key,binding) VALUES($1::uuid,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING`, b.CollectionID, b.CollectionRevision, b.ResultRef, b.ResultVersion, hex.EncodeToString(key[:]), raw)
++	if e != nil {
++		return collectionError(e)
++	}
++	var prior []byte
++	e = tx.QueryRow(ctx, `SELECT binding FROM context_review.collection_result WHERE collection_id=$1::uuid AND revision=$2 AND result_ref=$3 AND result_version=$4`, b.CollectionID, b.CollectionRevision, b.ResultRef, b.ResultVersion).Scan(&prior)
++	var stored collectionreview.ResultBinding
++	if e != nil {
++		return collectionError(e)
++	}
++	if json.Unmarshal(prior, &stored) != nil || !reflect.DeepEqual(stored, b) {
++		return collectionreview.ErrConflict
++	}
++	return collectionError(tx.Commit(ctx))
++}
++
++// ResolveResult resolves only an exact registered result under the actor's collection revision.
++// Inputs: authenticated scope and immutable result selection. Outputs: authoritative metadata.
++// Effects: read-only SQL; file opening remains inside the worker Activity boundary.
++func (s *ContextCollectionRegistry) ResolveResult(ctx context.Context, scope collectionreview.Scope, p collectionreview.ResultSelection) (collectionreview.ResultBinding, error) {
++	var out collectionreview.ResultBinding
++	if !collectionreview.ValidSelection(p) {
++		return out, collectionreview.ErrInvalid
++	}
++	tx, e := s.beginCollection(ctx, scope, true)
++	if e != nil {
++		return out, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	var raw []byte
++	e = tx.QueryRow(ctx, `SELECT binding FROM context_review.collection_result WHERE collection_id=$1::uuid AND revision=$2 AND result_ref=$3 AND result_version=$4`, p.CollectionID, p.CollectionRevision, p.ResultRef, p.ResultVersion).Scan(&raw)
++	if e != nil {
++		return out, collectionError(e)
++	}
++	if json.Unmarshal(raw, &out) != nil {
++		return out, collectionreview.ErrUnavailable
++	}
++	if e = collectionreview.ValidateRegisteredResult(out); e != nil {
++		return out, collectionreview.ErrUnavailable
++	}
++	if out.Native != nil {
++		if out.CollectionID != p.CollectionID || out.CollectionRevision != p.CollectionRevision || out.ResultRef != p.ResultRef || out.ResultVersion != p.ResultVersion {
++			return out, collectionreview.ErrConflict
++		}
++		snapshot, e := readCollectionSnapshot(ctx, tx, p.CollectionID, p.CollectionRevision)
++		if e != nil {
++			return out, e
++		}
++		if e = s.verifyNativeResultTx(ctx, tx, scope, out, snapshot); e != nil {
++			return out, e
++		}
++	}
++	return out, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_collection_units.go b/modules/Probata/probata/modules/engine/postgres/context_collection_units.go
+new file mode 100644
+index 000000000..d5d472689
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_collection_units.go
+@@ -0,0 +1,345 @@
++// Package postgres persists actor-scoped logical source-unit metadata in append-only context_review tables.
++// Inputs: authenticated scope, verified registration receipt and workflow-derived producer pins. Outputs: immutable unit revisions.
++// Effects: bounded SQL reads/writes only; never changes historical source rows or source bytes.
++package postgres
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"strings"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/google/uuid"
++	"github.com/jackc/pgx/v5"
++	"github.com/jackc/pgx/v5/pgconn"
++)
++
++// ContextCollectionUnits stores new logical document-unit IDs separately from source/version IDs.
++// Inputs: dedicated context_collection_writer transaction provider. Outputs: collectionreview.SourceUnitStore.
++// Effects: SQL metadata only; choose for source-unit enrollment/revision and exact collection selections.
++type ContextCollectionUnits struct{ db SourcePlacementDB }
++
++var _ collectionreview.SourceUnitStore = (*ContextCollectionUnits)(nil)
++
++// NewContextCollectionUnits constructs the source-unit adapter without applying DDL or opening a connection.
++// Inputs: dedicated least-privilege writer pool. Outputs: adapter or unavailable error. Effects: none.
++func NewContextCollectionUnits(db SourcePlacementDB) (*ContextCollectionUnits, error) {
++	if db == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &ContextCollectionUnits{db: db}, nil
++}
++
++// unitStoreError classifies database failures without exposing SQL or connection details.
++// Inputs: SQL error. Outputs: stable domain error. Effects: none; uncertain commits stay unavailable.
++func unitStoreError(err error) error {
++	if err == nil {
++		return nil
++	}
++	if errors.Is(err, pgx.ErrNoRows) {
++		return collectionreview.ErrNotFound
++	}
++	for _, known := range []error{collectionreview.ErrInvalid, collectionreview.ErrNotFound, collectionreview.ErrConflict, collectionreview.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
++		if errors.Is(err, known) {
++			return err
++		}
++	}
++	var p *pgconn.PgError
++	if errors.As(err, &p) {
++		switch p.Code {
++		case "23505", "40001", "40P01":
++			return collectionreview.ErrConflict
++		case "23514", "22P02":
++			return collectionreview.ErrInvalid
++		}
++	}
++	return collectionreview.ErrUnavailable
++}
++
++// beginSourceUnits binds canonical actor/case RLS settings and verifies the dedicated writer role.
++// Inputs: owner scope and read/write intent. Outputs: transaction/error. Effects: transaction-local settings only.
++func (s *ContextCollectionUnits) beginSourceUnits(ctx context.Context, scope collectionreview.Scope, read bool) (pgx.Tx, error) {
++	if e := collectionreview.ValidateScope(scope); e != nil {
++		return nil, e
++	}
++	if !read {
++		if e := caseidentity.RequireCanonicalWrite(scope.OperatingMode); e != nil {
++			return nil, e
++		}
++	}
++	opts := pgx.TxOptions{}
++	if read {
++		opts.AccessMode = pgx.ReadOnly
++		opts.IsoLevel = pgx.RepeatableRead
++	}
++	tx, e := s.db.BeginTx(ctx, opts)
++	if e != nil {
++		return nil, unitStoreError(e)
++	}
++	var admitted bool
++	e = tx.QueryRow(ctx, `SELECT pg_has_role(current_user,'context_collection_writer','USAGE') AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreatedb AND NOT rolcreaterole FROM pg_roles WHERE rolname=current_user`).Scan(&admitted)
++	if e != nil || !admitted {
++		_ = tx.Rollback(ctx)
++		return nil, collectionreview.ErrUnavailable
++	}
++	_, e = tx.Exec(ctx, `SELECT set_config('context_review.actor',$1,true),set_config('context_review.matter',$2,true),set_config('context_review.court',$3,true),set_config('statement_timeout','5000',true),set_config('lock_timeout','2000',true)`, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID)
++	if e != nil {
++		_ = tx.Rollback(ctx)
++		return nil, unitStoreError(e)
++	}
++	return tx, nil
++}
++
++type unitRegistrationRow struct{ sourceRef, workflow, format, matter, court string }
++
++// verifyUnitRegistration checks the supplied handle against the exact successful native registration receipt and scope.
++// Inputs: transaction, trusted scope and registration. Outputs: verified source coordinates. Effects: read-only SQL.
++func verifyUnitRegistration(ctx context.Context, tx pgx.Tx, scope collectionreview.Scope, r collectionreview.SourceRegistration) (unitRegistrationRow, error) {
++	var out unitRegistrationRow
++	versionID, e := uuid.Parse(r.SourceVersionRef)
++	if e != nil {
++		return out, collectionreview.ErrInvalid
++	}
++	receiptID, e := uuid.Parse(r.RegistrationReceiptRef)
++	if e != nil {
++		return out, collectionreview.ErrInvalid
++	}
++	e = tx.QueryRow(ctx, `SELECT s.source_key,v.workflow_id,v.declared_format,v.matter_id::text,v.court_case_id::text
++	FROM context.source_version v JOIN context.source s ON s.id=v.source_id
++	JOIN context.source_metadata m ON m.source_version_id=v.id AND m.metadata_class='record_native' AND m.extractor_id='context-source-registration'
++	JOIN context.activity_receipt ar ON ar.id=m.extraction_activity_receipt_id AND ar.status='success'
++	JOIN context.activity_execution ae ON ae.id=ar.activity_execution_id AND ae.source_version_id=v.id
++	WHERE v.id=$1::uuid AND ar.id=$2::uuid AND ae.workflow_id=$3 AND v.workflow_id=$3
++	AND ae.activity_name='context_register_source_activity'
++	AND ar.result_ref->>'ref_kind'='source_version' AND ar.result_ref->>'ref_id'=v.id::text
++	AND m.metadata->>'workflow_id'=v.workflow_id AND m.metadata->>'source_ref'=s.source_key
++	AND m.metadata->>'declared_format'=v.declared_format AND v.declared_format IN ('plain_text','markdown')
++	AND m.metadata->>'source_kind' IN ('narrative','document','ai_derived_document')
++	AND v.matter_id=$4::uuid AND v.court_case_id=$5::uuid
++	AND m.metadata->>'matter_id'=$4::uuid::text AND m.metadata->>'court_case_id'=$5::uuid::text
++	AND m.metadata->>'request_id'=v.submission_idempotency_key`, versionID, receiptID, r.SourceWorkflowID, scope.MatterID, scope.CourtCaseID).Scan(&out.sourceRef, &out.workflow, &out.format, &out.matter, &out.court)
++	if errors.Is(e, pgx.ErrNoRows) {
++		return out, collectionreview.ErrUnsupportedSourceUnit
++	}
++	if e != nil {
++		return out, unitStoreError(e)
++	}
++	if out.sourceRef != r.SourceRef || out.workflow != r.SourceWorkflowID || out.matter != scope.MatterID || out.court != scope.CourtCaseID {
++		return out, collectionreview.ErrNotFound
++	}
++	return out, nil
++}
++
++// EnsureSourceUnit mints one new logical UUID per actual registration and appends preserved revisions of observed producer pins.
++// Inputs: owner scope, verified registration, expected unit revision, key and trusted pins. Outputs: exact unit revision.
++// Effects: append-only source-unit metadata transaction; expected zero enrolls before processing is complete.
++func (s *ContextCollectionUnits) EnsureSourceUnit(ctx context.Context, scope collectionreview.Scope, r collectionreview.SourceRegistration, expected collectionreview.Revision, key string, pins collectionreview.SourceUnitPins) (collectionreview.SourceUnit, error) {
++	var zero collectionreview.SourceUnit
++	var out collectionreview.SourceUnit
++	if e := collectionreview.ValidateSourceRegistration(r); e != nil {
++		return zero, e
++	}
++	if collectionreview.ValidateSourceUnitRequest(expected, key, pins) != nil {
++		return zero, collectionreview.ErrInvalid
++	}
++	tx, e := s.beginSourceUnits(ctx, scope, false)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	registered, e := verifyUnitRegistration(ctx, tx, scope, r)
++	if e != nil {
++		return zero, e
++	}
++	versionID, _ := uuid.Parse(r.SourceVersionRef)
++	// A transaction-scoped advisory lock serializes enrollment without UPDATE privilege on historical source rows.
++	if _, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, r.SourceVersionRef); e != nil {
++		return zero, unitStoreError(e)
++	}
++	var unitID string
++	var current collectionreview.Revision
++	e = tx.QueryRow(ctx, `SELECT unit_id::text,current_revision FROM context_review.source_unit WHERE source_version_id=$1::uuid FOR UPDATE`, versionID).Scan(&unitID, &current)
++	if errors.Is(e, pgx.ErrNoRows) {
++		if expected != 0 {
++			return zero, collectionreview.ErrConflict
++		}
++		newID := uuid.NewString()
++		generation, support := nullablePin(pins.Generation), nullablePin(pins.SupportRef)
++		digest := unitRequestDigest(r, expected, pins)
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.source_unit(unit_id,actor_subject_uid,matter_id,court_case_id,source_version_id,source_workflow_id,source_ref,registration_receipt_id,declared_format,current_revision) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8::uuid,$9,1)`, newID, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID, versionID, r.SourceWorkflowID, r.SourceRef, r.RegistrationReceiptRef, registered.format)
++		if e != nil {
++			return zero, unitStoreError(e)
++		}
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.source_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,generation_ref,support_ref) VALUES($1::uuid,1,0,$2,$3,$4,$5)`, newID, key, digest, generation, support)
++		if e != nil {
++			return zero, unitStoreError(e)
++		}
++		out, e = readSourceUnitRevision(ctx, tx, newID, 1)
++		if e != nil {
++			return zero, e
++		}
++		if e = tx.Commit(ctx); e != nil {
++			return zero, unitStoreError(e)
++		}
++		return out, nil
++	}
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	var stored collectionreview.SourceRegistration
++	var format string
++	e = tx.QueryRow(ctx, `SELECT source_workflow_id,source_ref,source_version_id::text,registration_receipt_id::text,declared_format FROM context_review.source_unit WHERE unit_id=$1::uuid AND actor_subject_uid=$2 AND matter_id=$3::uuid AND court_case_id=$4::uuid`, unitID, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID).Scan(&stored.SourceWorkflowID, &stored.SourceRef, &stored.SourceVersionRef, &stored.RegistrationReceiptRef, &format)
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	if !sourceUnitRegistrationEqual(stored, r) || format != registered.format {
++		return zero, collectionreview.ErrConflict
++	}
++	digest := unitRequestDigest(r, expected, pins)
++	var replayRev collectionreview.Revision
++	var replayExpected collectionreview.Revision
++	e = tx.QueryRow(ctx, `SELECT revision,expected_revision FROM context_review.source_unit_revision WHERE unit_id=$1::uuid AND request_key=$2`, unitID, key).Scan(&replayRev, &replayExpected)
++	if e == nil {
++		// Producer observations can advance after a lost acknowledgement. The client
++		// request identifies registration + expected revision, not those observed pins.
++		if replayExpected != expected {
++			return zero, collectionreview.ErrConflict
++		}
++		out, e = readSourceUnitRevision(ctx, tx, unitID, replayRev)
++		return out, e
++	}
++	if !errors.Is(e, pgx.ErrNoRows) {
++		return zero, unitStoreError(e)
++	}
++	if expected == 0 || expected != current {
++		return zero, collectionreview.ErrConflict
++	}
++	var priorGeneration, priorSupport *string
++	e = tx.QueryRow(ctx, `SELECT generation_ref,support_ref FROM context_review.source_unit_revision WHERE unit_id=$1::uuid AND revision=$2`, unitID, current).Scan(&priorGeneration, &priorSupport)
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	if !preservesKnownPin(priorGeneration, pins.Generation) || !preservesKnownPin(priorSupport, pins.SupportRef) {
++		return zero, collectionreview.ErrConflict
++	}
++	_, e = tx.Exec(ctx, `INSERT INTO context_review.source_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,generation_ref,support_ref) VALUES($1::uuid,$2,$3,$4,$5,$6,$7)`, unitID, current+1, current, key, digest, nullablePin(pins.Generation), nullablePin(pins.SupportRef))
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	_, e = tx.Exec(ctx, `UPDATE context_review.source_unit SET current_revision=$2 WHERE unit_id=$1::uuid`, unitID, current+1)
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	out, e = readSourceUnitRevision(ctx, tx, unitID, current+1)
++	if e != nil {
++		return zero, e
++	}
++	if e = tx.Commit(ctx); e != nil {
++		return zero, unitStoreError(e)
++	}
++	return out, nil
++}
++
++// ReadSourceUnit opens one explicit actor-owned unit revision without selecting the latest implicitly.
++// Inputs: owner scope, minted unit ID and positive revision. Outputs: immutable metadata snapshot. Effects: read-only SQL.
++func (s *ContextCollectionUnits) ReadSourceUnit(ctx context.Context, scope collectionreview.Scope, id string, revision collectionreview.Revision) (collectionreview.SourceUnit, error) {
++	var zero collectionreview.SourceUnit
++	if _, e := uuid.Parse(id); e != nil || revision < 1 {
++		return zero, collectionreview.ErrInvalid
++	}
++	tx, e := s.beginSourceUnits(ctx, scope, true)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	return readSourceUnitRevision(ctx, tx, id, revision)
++}
++
++// readSourceUnitRevision assembles one source unit and exact revision inside its caller transaction.
++// Inputs: transaction, unit ID and revision. Outputs: snapshot. Effects: SELECT only.
++func readSourceUnitRevision(ctx context.Context, tx pgx.Tx, id string, revision collectionreview.Revision) (collectionreview.SourceUnit, error) {
++	var out collectionreview.SourceUnit
++	var generation, support *string
++	e := tx.QueryRow(ctx, `SELECT u.unit_id::text,r.revision,u.source_workflow_id,u.source_ref,u.source_version_id::text,u.registration_receipt_id::text,u.declared_format,r.generation_ref,r.support_ref,r.created_at FROM context_review.source_unit u JOIN context_review.source_unit_revision r ON r.unit_id=u.unit_id WHERE u.unit_id=$1::uuid AND r.revision=$2`, id, revision).Scan(&out.UnitID, &out.Revision, &out.SourceWorkflowID, &out.SourceRef, &out.SourceVersionRef, &out.RegistrationReceiptRef, &out.DeclaredFormat, &generation, &support, &out.CreatedAt)
++	if e != nil {
++		return out, unitStoreError(e)
++	}
++	if generation != nil {
++		out.Generation = *generation
++	}
++	if support != nil {
++		out.SupportRef = *support
++	}
++	out.SourceVersionID = out.SourceVersionRef // Selected from context_review.source_unit.source_version_id, whose registration was verified.
++	if collectionreview.ValidateSourceUnit(out) != nil {
++		return collectionreview.SourceUnit{}, collectionreview.ErrUnavailable
++	}
++	return out, nil
++}
++
++// unitRequestDigest records the registration and producer observation used to create a revision.
++// Replay compares the verified registration and expected revision, since observations may advance.
++// Inputs: verified source registration, expected revision and producer pins. Outputs: lowercase SHA-256.
++// Effects: none; raw source content is never included.
++func unitRequestDigest(r collectionreview.SourceRegistration, expected collectionreview.Revision, p collectionreview.SourceUnitPins) string {
++	raw, _ := json.Marshal(struct {
++		Source   collectionreview.SourceRegistration
++		Expected collectionreview.Revision
++		Pins     collectionreview.SourceUnitPins
++	}{r, expected, p})
++	sum := sha256.Sum256(raw)
++	return hex.EncodeToString(sum[:])
++}
++
++// nullablePin maps absent producer references to SQL NULL while preserving exact nonempty refs.
++// Inputs: workflow pin. Outputs: SQL argument. Effects: none.
++func nullablePin(v string) any {
++	if v == "" {
++		return nil
++	}
++	return v
++}
++
++// preservesKnownPin permits new observations in new revisions but rejects erasing a known pin.
++// Earlier revisions retain their exact original generation and support references.
++// Inputs: prior nullable pin and current trusted pin. Outputs: whether append-only progression is valid. Effects: none.
++func preservesKnownPin(old *string, next string) bool { return old == nil || next != "" }
++
++// sourceUnitRegistrationEqual compares exact registration references without normalization.
++// Inputs: caller and persisted references. Outputs: equality. Effects: none.
++func sourceUnitRegistrationEqual(a, b collectionreview.SourceRegistration) bool {
++	return strings.Join([]string{a.SourceWorkflowID, a.SourceRef, a.SourceVersionRef, a.RegistrationReceiptRef}, "\x00") == strings.Join([]string{b.SourceWorkflowID, b.SourceRef, b.SourceVersionRef, b.RegistrationReceiptRef}, "\x00")
++}
++
++// ResolveMembers reopens exact issued unit revisions from the authenticated metadata registry.
++// Inputs: original workflow handles, issued unit IDs and explicit revisions. Outputs: exact members.
++// Effects: bounded database reads only; unsupported/unregistered native units cannot become membership.
++func (s *ContextCollectionUnits) ResolveMembers(ctx context.Context, scope collectionreview.Scope, selections []collectionreview.Selection) ([]collectionreview.Member, error) {
++	if len(selections) > 200 {
++		return nil, collectionreview.ErrInvalid
++	}
++	out := make([]collectionreview.Member, 0, len(selections))
++	for _, p := range selections {
++		if p.Kind != "" && p.Kind != collectionreview.MemberDocument {
++			return nil, collectionreview.ErrInvalid
++		}
++		u, e := s.ReadSourceUnit(ctx, scope, p.UnitID, p.UnitRevision)
++		if e != nil {
++			return nil, e
++		}
++		if p.SourceHandle != u.SourceWorkflowID {
++			return nil, collectionreview.ErrNotFound
++		}
++		member := u.Member()
++		member.Kind = p.Kind
++		out = append(out, member)
++	}
++	if e := collectionreview.ValidateMembers(out); e != nil {
++		return nil, e
++	}
++	return out, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_metadata_db.go b/modules/Probata/probata/modules/engine/postgres/context_metadata_db.go
+new file mode 100644
+index 000000000..38bfee35c
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_metadata_db.go
+@@ -0,0 +1,15 @@
++package postgres
++
++import (
++	"context"
++
++	"github.com/jackc/pgx/v5"
++)
++
++// SourcePlacementDB provides a least-privilege transaction connection for context metadata.
++// Inputs: context and transaction policy. Outputs: transaction. Effects: connection I/O.
++// Choose for the existing metadata adapters without importing the placement subsystem.
++// A later placement integration must share this declaration rather than redeclare it.
++type SourcePlacementDB interface {
++	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/context_native_result_read.go b/modules/Probata/probata/modules/engine/postgres/context_native_result_read.go
+new file mode 100644
+index 000000000..b7f901510
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/context_native_result_read.go
+@@ -0,0 +1,81 @@
++package postgres
++
++import (
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"io"
++
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++)
++
++// ResolveNativeResultVersion retrieves one exact historical native binding without accepting a private URI.
++// Inputs: authenticated canonical scope, issued collection ID, exact revision and lowercase SHA256 version.
++// Outputs: fully validated stored binding, not-found, conflict for ambiguity, or safe unavailable.
++// Effects: read-only scoped SQL; choose for metadata GETs, never as proof of current result bytes.
++func (s *ContextCollectionRegistry) ResolveNativeResultVersion(ctx context.Context, scope collectionreview.Scope, id string, revision collectionreview.Revision, version string) (collectionreview.ResultBinding, error) {
++	var zero collectionreview.ResultBinding
++	digest, err := hex.DecodeString(version)
++	if !nativereview.ValidUUID(id) || revision < 1 || err != nil || len(digest) != sha256.Size || hex.EncodeToString(digest) != version {
++		return zero, collectionreview.ErrInvalid
++	}
++	if s == nil || s.db == nil || s.native == nil {
++		return zero, collectionreview.ErrUnavailable
++	}
++	tx, err := s.beginCollection(ctx, scope, true)
++	if err != nil {
++		return zero, err
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	rows, err := tx.Query(ctx, `SELECT result_ref,result_version,result_key,binding FROM context_review.collection_result
++ WHERE collection_id=$1::uuid AND revision=$2 AND result_version=$3 AND binding->>'profile'=$4 LIMIT 2`,
++		id, revision, version, collectionreview.NativeSemanticaProfile)
++	if err != nil {
++		return zero, collectionError(err)
++	}
++	var raw []byte
++	var ref, storedVersion, key string
++	count := 0
++	for rows.Next() {
++		count++
++		if err = rows.Scan(&ref, &storedVersion, &key, &raw); err != nil {
++			rows.Close()
++			return zero, collectionreview.ErrUnavailable
++		}
++	}
++	err = rows.Err()
++	rows.Close()
++	if err != nil {
++		return zero, collectionError(err)
++	}
++	if count == 0 {
++		return zero, collectionreview.ErrNotFound
++	}
++	if count != 1 {
++		return zero, collectionreview.ErrConflict
++	}
++	if len(raw) > 1<<20 {
++		return zero, collectionreview.ErrUnavailable
++	}
++	var binding collectionreview.ResultBinding
++	decoder := json.NewDecoder(bytes.NewReader(raw))
++	decoder.DisallowUnknownFields()
++	if decoder.Decode(&binding) != nil || decoder.Decode(new(any)) != io.EOF || collectionreview.ValidateRegisteredResult(binding) != nil || binding.Native == nil {
++		return zero, collectionreview.ErrUnavailable
++	}
++	expectedKey := sha256.Sum256([]byte(ref + "\x00" + storedVersion))
++	if binding.CollectionID != id || binding.CollectionRevision != revision || binding.ResultRef != ref || binding.ResultVersion != version || storedVersion != version || key != hex.EncodeToString(expectedKey[:]) {
++		return zero, collectionreview.ErrConflict
++	}
++	snapshot, err := readCollectionSnapshot(ctx, tx, id, revision)
++	if err != nil {
++		return zero, err
++	}
++	if err = s.verifyNativeResultTx(ctx, tx, scope, binding, snapshot); err != nil {
++		return zero, err
++	}
++	return binding, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/native_review_authority.go b/modules/Probata/probata/modules/engine/postgres/native_review_authority.go
+new file mode 100644
+index 000000000..77c9f194e
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/native_review_authority.go
+@@ -0,0 +1,204 @@
++package postgres
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"io"
++	"net/url"
++	"os"
++	"path/filepath"
++	"reflect"
++
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++	"github.com/Cursedpotential/probata/engine/proffer"
++	"github.com/jackc/pgx/v5"
++)
++
++// NativeReviewStore verifies existing source/catalog authority and owns only additive native review metadata.
++// Inputs: least-privilege pool, existing memo-verified workflow reader, private catalog receipt root.
++// Outputs: optional native review adapter. Effects: none on construction, no catalog/schema mutation.
++type NativeReviewStore struct {
++	db        SourcePlacementDB
++	workflows nativereview.StatusReader
++	root      string
++}
++
++// NewNativeReviewStore requires actual authority dependencies; no fallback identities or source registration.
++// Inputs: configured DB/workflows/root. Outputs: store/error. Effects: validation only.
++func NewNativeReviewStore(db SourcePlacementDB, workflows nativereview.StatusReader, root string) (*NativeReviewStore, error) {
++	if db == nil || workflows == nil || !filepath.IsAbs(root) {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &NativeReviewStore{db, workflows, root}, nil
++}
++
++// nativeCatalog mirrors the unchanged ai-context-catalog/v1 metadata, never introduces a v2 catalog.
++// Inputs/outputs: existing typed JSON. Effects: none; equality against independent SQL readback is required.
++type nativeCatalog struct {
++	Contract          string                `json:"contract"`
++	Operation         string                `json:"operation"`
++	SourceVersionID   string                `json:"source_version_id"`
++	SourceRef         string                `json:"source_ref"`
++	ProviderVersionID string                `json:"provider_version_id"`
++	SourceFormat      string                `json:"source_format"`
++	OriginalSHA256    string                `json:"original_sha256"`
++	PackageRef        string                `json:"package_ref"`
++	ManifestRef       string                `json:"manifest_ref"`
++	ManifestSHA256    string                `json:"manifest_sha256"`
++	ReceiptRef        string                `json:"receipt_ref"`
++	ReceiptSHA256     string                `json:"receipt_sha256"`
++	Members           []nativeCatalogMember `json:"members"`
++}
++type nativeCatalogMember struct {
++	Path      string `json:"path"`
++	SourceRef string `json:"source_ref"`
++	ObjectRef string `json:"object_ref"`
++	VersionID string `json:"version_id"`
++	SHA256    string `json:"sha256"`
++	Bytes     int64  `json:"bytes"`
++}
++
++// readNativeCatalog opens the exact bounded catalog receipt under the configured private worker root.
++// Inputs: trusted progress reference/digest. Outputs: original v1 payload and digest. Effects: local read only.
++func (s *NativeReviewStore) readNativeCatalog(ref, digest string) (nativeCatalog, string, error) {
++	var zero nativeCatalog
++	u, e := url.Parse(ref)
++	if e != nil || u.Scheme != "file" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" {
++		return zero, "", nativereview.Dependency("catalog_receipt_unavailable")
++	}
++	rel, e := filepath.Rel(s.root, u.Path)
++	if e != nil || !filepath.IsLocal(rel) {
++		return zero, "", nativereview.Dependency("catalog_receipt_outside_root")
++	}
++	root, e := os.OpenRoot(s.root)
++	if e != nil {
++		return zero, "", nativereview.Dependency("catalog_receipt_unavailable")
++	}
++	defer root.Close()
++	f, e := root.Open(rel)
++	if e != nil {
++		return zero, "", nativereview.Dependency("catalog_receipt_unavailable")
++	}
++	defer f.Close()
++	stat, e := f.Stat()
++	if e != nil || !stat.Mode().IsRegular() || stat.Size() > 256<<10 {
++		return zero, "", nativereview.Dependency("catalog_receipt_byte_limit")
++	}
++	raw, e := io.ReadAll(io.LimitReader(f, (256<<10)+1))
++	sum := sha256.Sum256(raw)
++	if e != nil || len(raw) > 256<<10 || hex.EncodeToString(sum[:]) != digest {
++		return zero, "", nativereview.Dependency("catalog_receipt_digest_mismatch")
++	}
++	var receipt struct {
++		Payload       nativeCatalog `json:"payload"`
++		PayloadSHA256 string        `json:"payload_sha256"`
++		Status        string        `json:"status"`
++	}
++	if json.Unmarshal(raw, &receipt) != nil || receipt.Status != "complete" || receipt.Payload.Contract != "ai-context-catalog/v1" {
++		return zero, "", nativereview.Dependency("catalog_receipt_invalid")
++	}
++	return receipt.Payload, receipt.PayloadSHA256, nil
++}
++
++// ResolveOriginal derives original UUID/provider/package coordinates from the actual source and fixed catalog.
++// Inputs: authenticated scope, opaque source label and actor-verified original workflow progress.
++// Outputs: original binding. Effects: read-only SQL/files; no admission or registration for missing inputs.
++func (s *NativeReviewStore) ResolveOriginal(ctx context.Context, scope collectionreview.Scope, label, workflow string, p proffer.ContextProgress) (nativereview.Original, error) {
++	var zero nativereview.Original
++	if collectionreview.ValidateScope(scope) != nil || !nativereview.Bounded(label, 300) || !nativereview.Bounded(workflow, 512) {
++		return zero, collectionreview.ErrInvalid
++	}
++	if p.ActorSubjectUID != scope.ActorSubjectUID {
++		return zero, nativereview.Dependency("original_not_owned")
++	}
++	if !nativereview.ValidUUID(p.SourceVersionRef) || !nativereview.ValidUUID(p.ReceiptRef) {
++		return zero, nativereview.Dependency("registered_original_required")
++	}
++	if p.SourceWorkflowID != "" && p.SourceWorkflowID != workflow {
++		return zero, nativereview.Dependency("original_workflow_required")
++	}
++	if p.Package == nil || !p.Package.Complete || p.Package.CatalogStatus != "complete" {
++		return zero, nativereview.Dependency("original_catalog_required")
++	}
++	catalog, digest, e := s.readNativeCatalog(p.Package.CatalogReceiptRef, p.Package.CatalogReceiptSHA256)
++	if e != nil {
++		return zero, e
++	}
++	if catalog.SourceVersionID != p.SourceVersionRef || catalog.ManifestRef != p.Package.ManifestRef || catalog.ManifestSHA256 != p.Package.ManifestSHA256 || catalog.ReceiptRef != p.Package.ReceiptRef || catalog.ReceiptSHA256 != p.Package.ReceiptSHA256 {
++		return zero, nativereview.Dependency("catalog_progress_mismatch")
++	}
++	name := "original.json"
++	if catalog.SourceFormat == "gemini_markdown" {
++		name = "original.md"
++	}
++	var original nativeCatalogMember
++	count := 0
++	for _, m := range catalog.Members {
++		if m.Path == name {
++			original = m
++			count++
++		}
++	}
++	if count != 1 || original.SHA256 != catalog.OriginalSHA256 {
++		return zero, nativereview.Dependency("catalog_original_required")
++	}
++	out := nativereview.Original{SourceLabel: label, WorkflowID: workflow, SourceVersionID: p.SourceVersionRef, RegistrationReceiptRef: p.ReceiptRef, SourceRef: catalog.SourceRef, ProviderVersionID: catalog.ProviderVersionID, PackageRef: catalog.PackageRef, SourceFormat: catalog.SourceFormat, CatalogOperation: catalog.Operation, CatalogSHA256: digest, OriginalRef: original.SourceRef, OriginalObjectRef: original.ObjectRef, OriginalObjectVersion: original.VersionID, OriginalSHA256: original.SHA256, OriginalBytes: original.Bytes}
++	units := &ContextCollectionUnits{db: s.db}
++	tx, e := units.beginSourceUnits(ctx, scope, true)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	if e = verifyNativeOriginal(ctx, tx, scope, out); e != nil {
++		return zero, e
++	}
++	return out, nil
++}
++
++// verifyNativeOriginal checks actual successful registration and independent unchanged catalog readback.
++// Inputs: transaction, scope and original. Outputs: dependency/error. Effects: SELECT only.
++func verifyNativeOriginal(ctx context.Context, tx pgx.Tx, scope collectionreview.Scope, o nativereview.Original) error {
++	var matched bool
++	e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM context.source_version v JOIN context.source s ON s.id=v.source_id
++ JOIN context.source_metadata m ON m.source_version_id=v.id AND m.metadata_class='record_native' AND m.extractor_id='context-source-registration'
++ JOIN context.activity_receipt ar ON ar.id=m.extraction_activity_receipt_id AND ar.status='success'
++ JOIN context.activity_execution ae ON ae.id=ar.activity_execution_id AND ae.source_version_id=v.id
++ WHERE v.id=$1::uuid AND ar.id=$2::uuid AND v.workflow_id=$3 AND ae.workflow_id=$3
++ AND ae.activity_name='context_register_source_activity' AND ar.result_ref->>'ref_kind'='source_version' AND ar.result_ref->>'ref_id'=v.id::text
++ AND v.matter_id=$4::uuid AND v.court_case_id=$5::uuid AND m.metadata->>'matter_id'=$4::uuid::text AND m.metadata->>'court_case_id'=$5::uuid::text
++ AND s.source_key=$6 AND m.metadata->>'source_ref'=$6 AND m.metadata->>'provider_version_id'=$7 AND m.metadata->>'package_ref'=$8
++ AND v.declared_format=$9 AND m.metadata->>'declared_format'=$9 AND $9 IN ('chatgpt','claude','gemini_markdown')
++ AND m.metadata->>'workflow_id'=$3 AND m.metadata->>'request_id'=v.submission_idempotency_key)`, o.SourceVersionID, o.RegistrationReceiptRef, o.WorkflowID, scope.MatterID, scope.CourtCaseID, o.SourceRef, o.ProviderVersionID, o.PackageRef, o.SourceFormat).Scan(&matched)
++	if e != nil {
++		return collectionreview.ErrUnavailable
++	}
++	if !matched {
++		return nativereview.Dependency("original_registration_coordinates_mismatch")
++	}
++	var raw []byte
++	e = tx.QueryRow(ctx, `SELECT source_occurrence_api.read_ai_context_package($1::text,$2::text)`, o.CatalogOperation, o.CatalogSHA256).Scan(&raw)
++	if e != nil || len(raw) == 0 || len(raw) > 256<<10 {
++		return nativereview.Dependency("catalog_independent_readback_unavailable")
++	}
++	var c nativeCatalog
++	if json.Unmarshal(raw, &c) != nil || c.Contract != "ai-context-catalog/v1" || c.Operation != o.CatalogOperation || c.SourceVersionID != o.SourceVersionID || c.SourceRef != o.SourceRef || c.ProviderVersionID != o.ProviderVersionID || c.PackageRef != o.PackageRef || c.SourceFormat != o.SourceFormat || c.OriginalSHA256 != o.OriginalSHA256 {
++		return nativereview.Dependency("catalog_original_coordinates_mismatch")
++	}
++	expected := nativeCatalogMember{Path: "original.json", SourceRef: o.OriginalRef, ObjectRef: o.OriginalObjectRef, VersionID: o.OriginalObjectVersion, SHA256: o.OriginalSHA256, Bytes: o.OriginalBytes}
++	if o.SourceFormat == "gemini_markdown" {
++		expected.Path = "original.md"
++	}
++	count := 0
++	for _, m := range c.Members {
++		if reflect.DeepEqual(m, expected) {
++			count++
++		}
++	}
++	if count != 1 {
++		return nativereview.Dependency("catalog_original_member_mismatch")
++	}
++	return nil
++}
+diff --git a/modules/Probata/probata/modules/engine/postgres/native_review_store.go b/modules/Probata/probata/modules/engine/postgres/native_review_store.go
+new file mode 100644
+index 000000000..7972b18ea
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/postgres/native_review_store.go
+@@ -0,0 +1,183 @@
++package postgres
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++	"github.com/google/uuid"
++	"github.com/jackc/pgx/v5"
++	"math"
++	"reflect"
++)
++
++// nativeDigest computes an unambiguous metadata fingerprint; input typed value, output hex SHA, no I/O.
++func nativeDigest(v any) string {
++	raw, _ := json.Marshal(v)
++	sum := sha256.Sum256(raw)
++	return hex.EncodeToString(sum[:])
++}
++
++// Enroll atomically appends a fully checked native observation and every contributor association.
++// Inputs: trusted inspector output, authenticated scope, CAS revision and key. Outputs: stable UnitID/exact revision.
++// Effects: reads current actor/source authority then appends native review metadata only; any missing contributor rolls back all rows.
++func (s *NativeReviewStore) Enroll(ctx context.Context, scope collectionreview.Scope, o nativereview.Observation, expected collectionreview.Revision, key string) (nativereview.Snapshot, error) {
++	var zero nativereview.Snapshot
++	if collectionreview.ValidateScope(scope) != nil || nativereview.ValidateObservation(o) != nil || expected < 0 || expected == math.MaxInt64 || !nativereview.Bounded(key, 200) {
++		return zero, nativereview.ErrInvalid
++	}
++	raw, _ := json.Marshal(o)
++	if len(raw) > 256<<10 {
++		return zero, nativereview.ErrInvalid
++	}
++	// Recheck every actual original workflow; metadata syntax alone cannot claim another actor's source.
++	for _, original := range o.Originals {
++		progress, e := s.workflows.Status(ctx, original.WorkflowID)
++		if e != nil {
++			return zero, nativereview.Dependency("original_workflow_unavailable")
++		}
++		actual, e := s.ResolveOriginal(ctx, scope, original.SourceLabel, original.WorkflowID, progress)
++		if e != nil {
++			return zero, e
++		}
++		if !reflect.DeepEqual(actual, original) {
++			return zero, nativereview.Dependency("original_authority_changed")
++		}
++	}
++	units := &ContextCollectionUnits{db: s.db}
++	tx, e := units.beginSourceUnits(ctx, scope, false)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	for _, original := range o.Originals {
++		if e = verifyNativeOriginal(ctx, tx, scope, original); e != nil {
++			return zero, e
++		}
++	}
++	identity := nativeDigest([]string{o.Pin.MasterID, o.Pin.NativeUnitID})
++	if _, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, scope.ActorSubjectUID+identity); e != nil {
++		return zero, unitStoreError(e)
++	}
++	var id string
++	var current collectionreview.Revision
++	e = tx.QueryRow(ctx, `SELECT unit_id::text,current_revision FROM context_review.native_unit WHERE identity_key=$1 FOR UPDATE`, identity).Scan(&id, &current)
++	if errors.Is(e, pgx.ErrNoRows) {
++		if expected != 0 {
++			return zero, collectionreview.ErrConflict
++		}
++		id = uuid.NewString()
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.native_unit(unit_id,actor_subject_uid,matter_id,court_case_id,identity_key,master_id,native_unit_id,current_revision) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5,$6,$7,0)`, id, scope.ActorSubjectUID, scope.MatterID, scope.CourtCaseID, identity, o.Pin.MasterID, o.Pin.NativeUnitID)
++	}
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	digest := nativeDigest(struct {
++		Expected    collectionreview.Revision
++		Observation nativereview.Observation
++	}{expected, o})
++	var replay collectionreview.Revision
++	var priorDigest string
++	e = tx.QueryRow(ctx, `SELECT revision,request_sha256 FROM context_review.native_unit_revision WHERE unit_id=$1::uuid AND request_key=$2`, id, key).Scan(&replay, &priorDigest)
++	if e == nil {
++		if priorDigest != digest {
++			return zero, collectionreview.ErrConflict
++		}
++		return readNativeSnapshot(ctx, tx, id, replay)
++	}
++	if !errors.Is(e, pgx.ErrNoRows) {
++		return zero, unitStoreError(e)
++	}
++	if expected != current {
++		return zero, collectionreview.ErrConflict
++	}
++	_, e = tx.Exec(ctx, `INSERT INTO context_review.native_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,observation) VALUES($1::uuid,$2,$3,$4,$5,$6::jsonb)`, id, current+1, current, key, digest, raw)
++	if e != nil {
++		return zero, unitStoreError(e)
++	}
++	originals := map[string]nativereview.Original{}
++	for _, original := range o.Originals {
++		originals[original.SourceLabel] = original
++	}
++	for i, c := range o.Contributions {
++		original := originals[c.SourceLabel]
++		_, e = tx.Exec(ctx, `INSERT INTO context_review.native_contributor(unit_id,revision,ordinal,source_version_id,registration_receipt_id,source_label,native_locator,component_sha256) VALUES($1::uuid,$2,$3,$4::uuid,$5::uuid,$6,$7,$8)`, id, current+1, i, original.SourceVersionID, original.RegistrationReceiptRef, c.SourceLabel, c.NativeLocator, c.ComponentSHA256)
++		if e != nil {
++			return zero, unitStoreError(e)
++		}
++	}
++	if _, e = tx.Exec(ctx, `UPDATE context_review.native_unit SET current_revision=$2 WHERE unit_id=$1::uuid`, id, current+1); e != nil {
++		return zero, unitStoreError(e)
++	}
++	out, e := readNativeSnapshot(ctx, tx, id, current+1)
++	if e != nil {
++		return zero, e
++	}
++	if e = tx.Commit(ctx); e != nil {
++		return zero, unitStoreError(e)
++	}
++	return out, nil
++}
++
++// Read reopens one explicit native review revision under current actor/case RLS.
++// Inputs: scope/issued UUID/revision. Outputs: metadata snapshot. Effects: read-only SQL.
++func (s *NativeReviewStore) Read(ctx context.Context, scope collectionreview.Scope, id string, revision collectionreview.Revision) (nativereview.Snapshot, error) {
++	var zero nativereview.Snapshot
++	if s == nil || s.db == nil {
++		return zero, collectionreview.ErrUnavailable
++	}
++	if !nativereview.ValidUUID(id) || revision < 1 {
++		return zero, nativereview.ErrInvalid
++	}
++	units := &ContextCollectionUnits{db: s.db}
++	tx, e := units.beginSourceUnits(ctx, scope, true)
++	if e != nil {
++		return zero, e
++	}
++	defer tx.Rollback(context.WithoutCancel(ctx))
++	return readNativeSnapshot(ctx, tx, id, revision)
++}
++
++// readNativeSnapshot verifies JSON metadata and relational contributor membership on cold reopen.
++// Inputs: scoped transaction and exact revision. Outputs: snapshot/error. Effects: SELECT only.
++func readNativeSnapshot(ctx context.Context, tx pgx.Tx, id string, revision collectionreview.Revision) (nativereview.Snapshot, error) {
++	var out nativereview.Snapshot
++	var raw []byte
++	e := tx.QueryRow(ctx, `SELECT unit_id::text,revision,observation,created_at FROM context_review.native_unit_revision WHERE unit_id=$1::uuid AND revision=$2`, id, revision).Scan(&out.UnitID, &out.Revision, &raw, &out.CreatedAt)
++	if e != nil {
++		return out, unitStoreError(e)
++	}
++	if json.Unmarshal(raw, &out.Observation) != nil || nativereview.ValidateObservation(out.Observation) != nil {
++		return out, collectionreview.ErrUnavailable
++	}
++	rows, e := tx.Query(ctx, `SELECT ordinal,source_version_id::text,registration_receipt_id::text,source_label,native_locator,component_sha256 FROM context_review.native_contributor WHERE unit_id=$1::uuid AND revision=$2 ORDER BY ordinal`, id, revision)
++	if e != nil {
++		return out, unitStoreError(e)
++	}
++	defer rows.Close()
++	originals := map[string]nativereview.Original{}
++	for _, o := range out.Observation.Originals {
++		originals[o.SourceLabel] = o
++	}
++	count := 0
++	for rows.Next() {
++		var ordinal int
++		var source, receipt, label, locator, digest string
++		if rows.Scan(&ordinal, &source, &receipt, &label, &locator, &digest) != nil || ordinal != count || count >= len(out.Observation.Contributions) {
++			return out, collectionreview.ErrUnavailable
++		}
++		c := out.Observation.Contributions[count]
++		o := originals[label]
++		if source != o.SourceVersionID || receipt != o.RegistrationReceiptRef || label != c.SourceLabel || locator != c.NativeLocator || digest != c.ComponentSHA256 {
++			return out, collectionreview.ErrUnavailable
++		}
++		count++
++	}
++	if rows.Err() != nil || count != len(out.Observation.Contributions) {
++		return out, collectionreview.ErrUnavailable
++	}
++	return out, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/proffer/context_first.go b/modules/Probata/probata/modules/engine/proffer/context_first.go
+index ad3f7ee3d..77fd1bf47 100644
+--- a/modules/Probata/probata/modules/engine/proffer/context_first.go
++++ b/modules/Probata/probata/modules/engine/proffer/context_first.go
+@@ -28,6 +28,7 @@ const (
+ // Inputs: registration and bounded Activity receipts. Outputs: reference-only status.
+ // Effects: none; choose for context-first imports, not legacy custody results.
+ type ContextSummary struct {
++	SourceWorkflowID string                       `json:"source_workflow_id,omitempty"`
+ 	Human            *HumanContextSummary         `json:"human,omitempty"`
+ 	ReviewSource     *ContextVerifiedReviewSource `json:"review_source,omitempty"`
+ 	CandidateStage   *ContextCandidateStage       `json:"candidate_stage,omitempty"`
+diff --git a/modules/Probata/probata/modules/engine/runtimeapi/context_collections.go b/modules/Probata/probata/modules/engine/runtimeapi/context_collections.go
+new file mode 100644
+index 000000000..124deaca1
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/runtimeapi/context_collections.go
+@@ -0,0 +1,178 @@
++package runtimeapi
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"io"
++	"net/http"
++	"strconv"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++)
++
++// ContextCollectionsHTTPHandler exposes optional actor-owned collection metadata.
++// Inputs: registry, fresh case reader and authoritative member resolver. Outputs: guarded routes.
++// Effects: metadata writes/source reads only; this handler never gates context ingestion/search.
++type ContextCollectionsHTTPHandler struct {
++	registry collectionreview.Registry
++	scopes   caseidentity.ScopeReader
++	members  collectionreview.MembershipResolver
++	token    string
++}
++
++// NewContextCollectionsHTTPHandler requires real authority dependencies before exposing membership writes.
++// Inputs: registry, canonical scope reader, member resolver, mounted token path. Outputs: handler/error.
++// Effects: token validation only; choose on the existing starter, never a separate authentication service.
++func NewContextCollectionsHTTPHandler(registry collectionreview.Registry, scopes caseidentity.ScopeReader, members collectionreview.MembershipResolver, token string) (*ContextCollectionsHTTPHandler, error) {
++	if registry == nil || scopes == nil || members == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	if _, e := loadServiceToken(token); e != nil {
++		return nil, e
++	}
++	return &ContextCollectionsHTTPHandler{registry, scopes, members, token}, nil
++}
++
++// Routes mounts collection creation, revision appends and explicit historical reads.
++// Inputs: trusted proxy requests. Outputs: metadata responses. Effects: route setup only.
++// Actor headers are trusted only behind the existing direct-peer and mounted-token boundary.
++func (h *ContextCollectionsHTTPHandler) Routes() http.Handler {
++	mux := http.NewServeMux()
++	mux.HandleFunc("POST /reference-import/context/collections", overlayAuth(h.token, "context collections", h.change))
++	mux.HandleFunc("POST /reference-import/context/collections/{collection_id}/revisions", overlayAuth(h.token, "context collections", h.change))
++	mux.HandleFunc("GET /reference-import/context/collections/{collection_id}/revisions/{revision}", overlayAuth(h.token, "context collections", h.read))
++	return mux
++}
++
++// scope resolves actor and current case registry identity rather than trusting body case fields.
++// Inputs: authenticated request. Outputs: bounded owner scope/error. Effects: fresh registry read.
++func (h *ContextCollectionsHTTPHandler) scope(r *http.Request) (collectionreview.Scope, error) {
++	var out collectionreview.Scope
++	actor, _, e := authenticatedActor(r)
++	if e != nil {
++		return out, e
++	}
++	mode, e := caseidentity.ParseMode(r.URL.Query().Get("mode"))
++	if e != nil {
++		return out, e
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), caseidentity.ScopeReadTimeout)
++	defer cancel()
++	view, e := h.scopes.ReadScope(ctx, mode)
++	if e != nil {
++		return out, collectionreview.ErrUnavailable
++	}
++	if ctx.Err() != nil || view.Mode != mode || view.CourtCase.MatterID != view.Matter.ID {
++		return out, collectionreview.ErrUnavailable
++	}
++	out = collectionreview.Scope{ActorSubjectUID: actor, MatterID: view.Matter.ID, CourtCaseID: view.CourtCase.ID, OperatingMode: mode}
++	return out, collectionreview.ValidateScope(out)
++}
++
++// change resolves selected existing units before appending one exact membership revision.
++// Inputs: title, expected revision, opaque selections and Idempotency-Key header. Outputs: snapshot.
++// Effects: authorized source reads then metadata CAS; never accepts actor/case/source pins in JSON.
++func (h *ContextCollectionsHTTPHandler) change(w http.ResponseWriter, r *http.Request) {
++	if _, _, e := authenticatedActor(r); e != nil {
++		previewError(w, http.StatusUnauthorized, e)
++		return
++	}
++	scope, e := h.scope(r)
++	if e != nil {
++		collectionHTTPError(w, e)
++		return
++	}
++	var body struct {
++		Title            string                       `json:"title"`
++		ExpectedRevision collectionreview.Revision    `json:"expected_revision"`
++		Selections       []collectionreview.Selection `json:"selections"`
++	}
++	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
++	decoder.DisallowUnknownFields()
++	if e = decoder.Decode(&body); e != nil {
++		collectionHTTPError(w, collectionreview.ErrInvalid)
++		return
++	}
++	var trailing any
++	if decoder.Decode(&trailing) != io.EOF || len(body.Selections) > 200 {
++		collectionHTTPError(w, collectionreview.ErrInvalid)
++		return
++	}
++	change := collectionreview.Change{CollectionID: r.PathValue("collection_id"), ExpectedRevision: body.ExpectedRevision, IdempotencyKey: r.Header.Get("Idempotency-Key"), Title: body.Title}
++	if e = collectionreview.ValidateChange(change); e != nil {
++		collectionHTTPError(w, e)
++		return
++	}
++	resolved := []collectionreview.Member{}
++	if len(body.Selections) > 0 {
++		resolved, e = h.members.ResolveMembers(r.Context(), scope, body.Selections)
++		if e != nil {
++			collectionHTTPError(w, e)
++			return
++		}
++		if len(resolved) != len(body.Selections) {
++			collectionHTTPError(w, collectionreview.ErrConflict)
++			return
++		}
++	}
++	change.Members = resolved
++	out, e := h.registry.Append(r.Context(), scope, change)
++	if e != nil {
++		collectionHTTPError(w, e)
++		return
++	}
++	previewJSON(w, http.StatusOK, out)
++}
++
++// read reopens a saved immutable revision only within the authenticated actor's current case scope.
++// Inputs: collection UUID/revision route values. Outputs: snapshot or hidden absence. Effects: metadata read.
++func (h *ContextCollectionsHTTPHandler) read(w http.ResponseWriter, r *http.Request) {
++	if _, _, e := authenticatedActor(r); e != nil {
++		previewError(w, http.StatusUnauthorized, e)
++		return
++	}
++	scope, e := h.scope(r)
++	if e != nil {
++		collectionHTTPError(w, e)
++		return
++	}
++	revision, e := strconv.ParseInt(r.PathValue("revision"), 10, 64)
++	if e != nil || revision < 1 {
++		collectionHTTPError(w, collectionreview.ErrInvalid)
++		return
++	}
++	if strconv.FormatInt(revision, 10) != r.PathValue("revision") {
++		collectionHTTPError(w, collectionreview.ErrInvalid)
++		return
++	}
++	out, e := h.registry.Read(r.Context(), scope, r.PathValue("collection_id"), collectionreview.Revision(revision))
++	if e != nil {
++		collectionHTTPError(w, e)
++		return
++	}
++	previewJSON(w, http.StatusOK, out)
++}
++
++// collectionHTTPError maps registry conditions without revealing private source or database text.
++// Inputs: classified error. Outputs: HTTP error response. Effects: response write only.
++func collectionHTTPError(w http.ResponseWriter, e error) {
++	status := http.StatusServiceUnavailable
++	safe := collectionreview.ErrUnavailable
++	switch {
++	case errors.Is(e, collectionreview.ErrNotFound):
++		status = http.StatusNotFound
++		safe = collectionreview.ErrNotFound
++	case errors.Is(e, collectionreview.ErrConflict):
++		status = http.StatusConflict
++		safe = collectionreview.ErrConflict
++	case errors.Is(e, collectionreview.ErrInvalid):
++		status = http.StatusUnprocessableEntity
++		safe = collectionreview.ErrInvalid
++	case errors.Is(e, collectionreview.ErrUnsupportedSourceUnit):
++		status = http.StatusUnprocessableEntity
++		safe = collectionreview.ErrUnsupportedSourceUnit
++	}
++	previewError(w, status, safe)
++}
+diff --git a/modules/Probata/probata/modules/engine/runtimeapi/context_collections_test.go b/modules/Probata/probata/modules/engine/runtimeapi/context_collections_test.go
+new file mode 100644
+index 000000000..e3f78bca6
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/runtimeapi/context_collections_test.go
+@@ -0,0 +1,100 @@
++package runtimeapi
++
++import (
++	"context"
++	"net/http"
++	"strings"
++	"testing"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++)
++
++type collectionAPIFixture struct {
++	scope      collectionreview.Scope
++	change     collectionreview.Change
++	writes     int
++	resolveErr error
++}
++
++func (s *collectionAPIFixture) Append(_ context.Context, scope collectionreview.Scope, c collectionreview.Change) (collectionreview.Snapshot, error) {
++	s.scope = scope
++	s.change = c
++	s.writes++
++	return collectionreview.Snapshot{CollectionID: "11111111-1111-4111-8111-111111111111", Revision: 1, Title: c.Title, Members: c.Members}, nil
++}
++func (s *collectionAPIFixture) Read(_ context.Context, scope collectionreview.Scope, id string, r collectionreview.Revision) (collectionreview.Snapshot, error) {
++	s.scope = scope
++	return collectionreview.Snapshot{CollectionID: id, Revision: r}, nil
++}
++func (s *collectionAPIFixture) RegisterResult(context.Context, collectionreview.Scope, collectionreview.ResultBinding) error {
++	return nil
++}
++func (s *collectionAPIFixture) ResolveResult(context.Context, collectionreview.Scope, collectionreview.ResultSelection) (collectionreview.ResultBinding, error) {
++	return collectionreview.ResultBinding{}, nil
++}
++func (s *collectionAPIFixture) ResolveMembers(_ context.Context, _ collectionreview.Scope, selected []collectionreview.Selection) ([]collectionreview.Member, error) {
++	if s.resolveErr != nil {
++		return nil, s.resolveErr
++	}
++	return []collectionreview.Member{{UnitID: selected[0].UnitID, UnitRevision: selected[0].UnitRevision, SourceRef: "verified-source", SourceVersionRef: "verified-version", SourceVersionID: "22222222-2222-4222-8222-222222222222"}}, nil
++}
++func (s *collectionAPIFixture) ReadScope(_ context.Context, mode caseidentity.Mode) (caseidentity.ScopeView, error) {
++	return caseidentity.ScopeView{Mode: mode, Matter: caseidentity.ScopeMatter{ID: caseidentity.AuthoritativeMatterID}, CourtCase: caseidentity.ScopeCourtCase{ID: caseidentity.AuthoritativeCourtCaseID, MatterID: caseidentity.AuthoritativeMatterID}}, nil
++}
++
++// TestContextCollectionHTTPBoundary checks actor/case authority, exact revision strings and source resolution.
++// Inputs: authenticated synthetic requests and injected source resolver. Outputs: response/write assertions.
++// Effects: test HTTP calls only; PostgreSQL behavior is independently covered by the isolated integration test.
++func TestContextCollectionHTTPBoundary(t *testing.T) {
++	fixture := &collectionAPIFixture{}
++	h, e := NewContextCollectionsHTTPHandler(fixture, fixture, fixture, serviceTokenPath(t))
++	if e != nil {
++		t.Fatal(e)
++	}
++	const path = "/reference-import/context/collections"
++	valid := `{"title":"Review","expected_revision":"0","selections":[{"source_handle":"actor-owned-handle","unit_id":"registered-unit","unit_revision":"1"}]}`
++	request := func(body string) *http.Request {
++		r := newPreviewRequest(http.MethodPost, path, []byte(body))
++		r.Header.Set("X-authentik-uid", "authenticated-owner")
++		r.Header.Set("X-authentik-username", "owner")
++		r.Header.Set("Idempotency-Key", "create-collection")
++		return r
++	}
++	r := request(valid)
++	out := servePreviewRequest(h.Routes(), r)
++	if out.Code != 200 || fixture.writes != 1 || fixture.scope.ActorSubjectUID != "authenticated-owner" || fixture.scope.MatterID != caseidentity.AuthoritativeMatterID || fixture.change.Members[0].SourceRef != "verified-source" {
++		t.Fatalf("authority: %d %s %+v", out.Code, out.Body, fixture)
++	}
++	for _, body := range []string{strings.Replace(valid, `"expected_revision":"0"`, `"expected_revision":0`, 1), strings.Replace(valid, `"expected_revision":"0"`, `"expected_revision":"00"`, 1), strings.Replace(valid, `"title":"Review"`, `"title":"Review","actor_subject_uid":"spoof"`, 1), strings.Replace(valid, `"title":"Review"`, `"title":"Review","matter_id":"spoof"`, 1)} {
++		out = servePreviewRequest(h.Routes(), request(body))
++		if out.Code != 422 || fixture.writes != 1 {
++			t.Fatalf("bad request accepted: %d %s", out.Code, out.Body)
++		}
++	}
++	r = request(valid)
++	r.Header.Del("X-authentik-uid")
++	if out = servePreviewRequest(h.Routes(), r); out.Code != 401 {
++		t.Fatalf("missing actor %d", out.Code)
++	}
++	r = request(valid)
++	r.Header.Set("X-Propria-Operating-Mode", "DEV")
++	if out = servePreviewRequest(h.Routes(), r); out.Code != 409 || fixture.writes != 1 {
++		t.Fatalf("DEV wrote: %d", out.Code)
++	}
++	r = request(valid)
++	r.RemoteAddr = "203.0.113.9:4444"
++	if out = servePreviewRequest(h.Routes(), r); out.Code != 401 {
++		t.Fatalf("untrusted peer %d", out.Code)
++	}
++	fixture.resolveErr = collectionreview.ErrNotFound
++	if out = servePreviewRequest(h.Routes(), request(valid)); out.Code != 404 || fixture.writes != 1 {
++		t.Fatalf("unbound source wrote: %d", out.Code)
++	}
++	r = newPreviewRequest(http.MethodGet, path+"/11111111-1111-4111-8111-111111111111/revisions/9007199254740993", nil)
++	r.Header.Set("X-authentik-uid", "authenticated-owner")
++	r.Header.Set("X-authentik-username", "owner")
++	if out = servePreviewRequest(h.Routes(), r); out.Code != 200 || !strings.Contains(out.Body.String(), `"revision":"9007199254740993"`) {
++		t.Fatalf("large revision: %d %s", out.Code, out.Body)
++	}
++}
+diff --git a/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads.go b/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads.go
+new file mode 100644
+index 000000000..9af513854
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads.go
+@@ -0,0 +1,195 @@
++package runtimeapi
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"net/http"
++	"net/url"
++	"strconv"
++	"strings"
++	"time"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	"github.com/Cursedpotential/probata/engine/nativereview"
++)
++
++// NativeUnitReader reads issued revisions without enrolling or processing sources.
++// Inputs: trusted scope and exact selector. Outputs: private stored metadata. Effects: scoped SQL reads.
++type NativeUnitReader interface {
++	Read(context.Context, collectionreview.Scope, string, collectionreview.Revision) (nativereview.Snapshot, error)
++}
++
++// NativeResultVersionReader resolves registered native versions without caller filesystem references.
++// Inputs: trusted scope, collection/revision/version. Outputs: private validated binding. Effects: SQL reads.
++type NativeResultVersionReader interface {
++	ResolveNativeResultVersion(context.Context, collectionreview.Scope, string, collectionreview.Revision, string) (collectionreview.ResultBinding, error)
++}
++
++// NativeUnitRead is the compact issued-unit metadata returned by a historical GET.
++// Inputs: validated snapshot. Outputs: identity/revision/time only. Effects: none; no observation or private paths.
++type NativeUnitRead struct {
++	Kind         collectionreview.MemberKind `json:"kind"`
++	UnitID       string                      `json:"unit_id"`
++	UnitRevision collectionreview.Revision   `json:"unit_revision"`
++	CreatedAt    time.Time                   `json:"created_at"`
++}
++
++// NativeResultRead describes a registered historical result, not a fresh byte verification.
++// Inputs: validated binding. Outputs: bounded identity/digest and selected unit revisions. Effects: none.
++type NativeResultRead struct {
++	CollectionID       string                       `json:"collection_id"`
++	CollectionRevision collectionreview.Revision    `json:"collection_revision"`
++	Profile            string                       `json:"profile"`
++	ResultVersion      string                       `json:"result_version"`
++	SHA256             string                       `json:"sha256"`
++	Bytes              int64                        `json:"bytes"`
++	Selections         []collectionreview.Selection `json:"selections"`
++}
++
++// ContextNativeReadsHTTPHandler exposes only exact metadata reads under existing service admission.
++// Inputs: read-only stores, fresh scope reader and mounted token. Outputs: two GET routes.
++// Effects: SQL reads only; no Temporal client, producer, filesystem opener or writer is held.
++type ContextNativeReadsHTTPHandler struct {
++	units   NativeUnitReader
++	results NativeResultVersionReader
++	scopes  caseidentity.ScopeReader
++	token   string
++}
++
++// NewContextNativeReadsHTTPHandler validates required dependencies without registering or inspecting sources.
++// Inputs: stores, canonical scope reader, service-token path. Outputs: handler/error.
++// Effects: token validation; choose for optional native metadata reads beside document-unit routes.
++func NewContextNativeReadsHTTPHandler(units NativeUnitReader, results NativeResultVersionReader, scopes caseidentity.ScopeReader, token string) (*ContextNativeReadsHTTPHandler, error) {
++	if units == nil || results == nil || scopes == nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	if _, err := loadServiceToken(token); err != nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	return &ContextNativeReadsHTTPHandler{units: units, results: results, scopes: scopes, token: token}, nil
++}
++
++// Routes mounts exact native unit and registered-result version GETs only.
++// Inputs: admitted trusted-proxy requests. Outputs: compact historical metadata.
++// Effects: route setup; POST enrollment/extraction/verification and execution status are deliberately absent.
++func (h *ContextNativeReadsHTTPHandler) Routes() http.Handler {
++	mux := http.NewServeMux()
++	mux.HandleFunc("GET /reference-import/context/native-units/{unit_id}/revisions/{revision}", overlayAuth(h.token, "native reads", h.readUnit))
++	mux.HandleFunc("GET /reference-import/context/native-results/{collection_id}/revisions/{revision}/versions/{result_version}", overlayAuth(h.token, "native reads", h.readResult))
++	return mux
++}
++
++// scope requires one explicit mode and rejects body/query authority before fresh scope resolution.
++// Inputs: authenticated GET. Outputs: canonical owner scope. Effects: one bounded scope read.
++// Unlike legacy routes, blank mode must never reach ParseMode's LIVE default.
++func (h *ContextNativeReadsHTTPHandler) scope(r *http.Request) (collectionreview.Scope, error) {
++	var zero collectionreview.Scope
++	query, err := url.ParseQuery(r.URL.RawQuery)
++	modes := query["mode"]
++	if err != nil || len(query) != 1 || len(modes) != 1 || strings.TrimSpace(modes[0]) == "" || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
++		return zero, collectionreview.ErrInvalid
++	}
++	if _, err = caseidentity.ParseMode(modes[0]); err != nil {
++		return zero, collectionreview.ErrInvalid
++	}
++	scope := ContextCollectionsHTTPHandler{scopes: h.scopes}
++	return scope.scope(r)
++}
++
++// nativeReadRevision parses canonical positive int64 revisions without floating-point conversion.
++// Inputs: route decimal. Outputs: exact revision/error. Effects: none; choose for both native GETs.
++func nativeReadRevision(raw string) (collectionreview.Revision, error) {
++	n, err := strconv.ParseInt(raw, 10, 64)
++	if err != nil || n < 1 || strconv.FormatInt(n, 10) != raw {
++		return 0, collectionreview.ErrInvalid
++	}
++	return collectionreview.Revision(n), nil
++}
++
++// readUnit returns one issued historical selector, never its raw observation.
++// Inputs: exact UUID/revision and explicit mode. Outputs: compact DTO. Effects: bounded metadata read only.
++func (h *ContextNativeReadsHTTPHandler) readUnit(w http.ResponseWriter, r *http.Request) {
++	if _, _, err := authenticatedActor(r); err != nil {
++		previewError(w, 401, errors.New("native read authentication required"))
++		return
++	}
++	scope, err := h.scope(r)
++	if err != nil {
++		nativeReadError(w, err)
++		return
++	}
++	revision, err := nativeReadRevision(r.PathValue("revision"))
++	id := r.PathValue("unit_id")
++	if err != nil || !nativereview.ValidUUID(id) {
++		nativeReadError(w, collectionreview.ErrInvalid)
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
++	defer cancel()
++	snapshot, err := h.units.Read(ctx, scope, id, revision)
++	if err != nil {
++		nativeReadError(w, err)
++		return
++	}
++	if snapshot.UnitID != id || snapshot.Revision != revision || snapshot.CreatedAt.IsZero() || nativereview.ValidateObservation(snapshot.Observation) != nil {
++		nativeReadError(w, collectionreview.ErrUnavailable)
++		return
++	}
++	w.Header().Set("Content-Type", "application/json")
++	_ = json.NewEncoder(w).Encode(NativeUnitRead{collectionreview.MemberNativeAI, id, revision, snapshot.CreatedAt})
++}
++
++// readResult returns a registered native version without selecting a path or verifying bytes.
++// Inputs: exact collection/revision/version and explicit mode. Outputs: compact historical DTO.
++// Effects: bounded scoped SQL; it cannot call extraction, association, verification or Temporal.
++func (h *ContextNativeReadsHTTPHandler) readResult(w http.ResponseWriter, r *http.Request) {
++	if _, _, err := authenticatedActor(r); err != nil {
++		previewError(w, 401, errors.New("native read authentication required"))
++		return
++	}
++	scope, err := h.scope(r)
++	if err != nil {
++		nativeReadError(w, err)
++		return
++	}
++	revision, err := nativeReadRevision(r.PathValue("revision"))
++	id, version := r.PathValue("collection_id"), r.PathValue("result_version")
++	if err != nil || !nativereview.ValidUUID(id) || len(version) != 64 || strings.Trim(version, "0123456789abcdef") != "" {
++		nativeReadError(w, collectionreview.ErrInvalid)
++		return
++	}
++	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
++	defer cancel()
++	binding, err := h.results.ResolveNativeResultVersion(ctx, scope, id, revision, version)
++	if err != nil {
++		nativeReadError(w, err)
++		return
++	}
++	if binding.Native == nil || collectionreview.ValidateRegisteredResult(binding) != nil || binding.CollectionID != id || binding.CollectionRevision != revision || binding.ResultVersion != version {
++		nativeReadError(w, collectionreview.ErrUnavailable)
++		return
++	}
++	selections := make([]collectionreview.Selection, 0, len(binding.Members))
++	for _, member := range binding.Members {
++		selections = append(selections, collectionreview.Selection{Kind: collectionreview.MemberNativeAI, UnitID: member.UnitID, UnitRevision: member.UnitRevision})
++	}
++	w.Header().Set("Content-Type", "application/json")
++	_ = json.NewEncoder(w).Encode(NativeResultRead{id, revision, binding.Profile, version, binding.SHA256, binding.Bytes, selections})
++}
++
++// nativeReadError maps store failures to safe status without private SQL, filesystem or dependency prose.
++// Inputs: internal error. Outputs: fixed public response. Effects: HTTP write only.
++func nativeReadError(w http.ResponseWriter, err error) {
++	status, code := http.StatusServiceUnavailable, "native_metadata_unavailable"
++	switch {
++	case errors.Is(err, collectionreview.ErrNotFound):
++		status, code = 404, "native_metadata_not_found"
++	case errors.Is(err, collectionreview.ErrConflict):
++		status, code = 409, "native_metadata_conflict"
++	case errors.Is(err, collectionreview.ErrInvalid), errors.Is(err, nativereview.ErrInvalid):
++		status, code = 422, "native_request_invalid"
++	}
++	previewError(w, status, errors.New(code))
++}
+diff --git a/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads_integration_test.go b/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads_integration_test.go
+new file mode 100644
+index 000000000..bc2035c80
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/runtimeapi/context_native_reads_integration_test.go
+@@ -0,0 +1,288 @@
++package runtimeapi
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"net/http"
++	"os"
++	"strings"
++	"testing"
++
++	"github.com/Cursedpotential/probata/engine/caseidentity"
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
++	"github.com/Cursedpotential/probata/engine/proffer"
++	"github.com/jackc/pgx/v5"
++	"github.com/jackc/pgx/v5/pgxpool"
++)
++
++// nativeReadNoWorkflow fails any accidental processing-authority call from a metadata GET.
++// Inputs: any workflow ID. Outputs: refusal. Effects: records calls, never contacts Temporal.
++type nativeReadNoWorkflow struct{ calls int }
++
++func (f *nativeReadNoWorkflow) Status(context.Context, string) (proffer.ContextProgress, error) {
++	f.calls++
++	return proffer.ContextProgress{}, errors.New("GET must not read workflow history")
++}
++
++// nativeReadSQL observes production transaction policy while executing real PostgreSQL queries.
++// Inputs: real isolated pool. Outputs: actual transactions. Effects: records read-only policy.
++type nativeReadSQL struct {
++	pool    *pgxpool.Pool
++	calls   int
++	nonRead int
++}
++
++func (f *nativeReadSQL) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
++	f.calls++
++	if opts.AccessMode != pgx.ReadOnly || opts.IsoLevel != pgx.RepeatableRead {
++		f.nonRead++
++	}
++	return f.pool.BeginTx(ctx, opts)
++}
++
++// TestNativeMetadataReadsIsolated proves production HTTP and SQL over a retained synthetic database clone.
++// Inputs: explicit u01_native_read_ database containing prior public fixture registrations.
++// Outputs: historical/RLS/zero-one-many/privacy/no-write assertions. Effects: isolated fixture edits only.
++func TestNativeMetadataReadsIsolated(t *testing.T) {
++	dsn := os.Getenv("U01_NATIVE_READ_DSN")
++	if dsn == "" {
++		t.Skip("explicit isolated native read fixture required")
++	}
++	ctx := context.Background()
++	admin, err := pgxpool.New(ctx, dsn)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer admin.Close()
++	var name string
++	if err = admin.QueryRow(ctx, "SELECT current_database()").Scan(&name); err != nil || !strings.HasPrefix(name, "u01_native_read_") {
++		t.Fatal("refusing non-fixture database")
++	}
++	cfg, err := pgxpool.ParseConfig(dsn)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cfg.MaxConns = 1
++	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
++		_, err := c.Exec(ctx, "SET ROLE context_collection_writer")
++		return err
++	}
++	pool, err := pgxpool.NewWithConfig(ctx, cfg)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer pool.Close()
++	db := &nativeReadSQL{pool: pool}
++	workflows := &nativeReadNoWorkflow{}
++	native, err := platformpostgres.NewNativeReviewStore(db, workflows, "/unmounted-native-read-proof")
++	if err != nil {
++		t.Fatal(err)
++	}
++	registry, err := platformpostgres.NewMixedContextCollectionRegistry(native)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var raw []byte
++	// Deterministic selection of a synthetic fixture row is setup, never the production version lookup.
++	if err = admin.QueryRow(ctx, `SELECT binding FROM context_review.collection_result WHERE binding->>'profile'=$1 ORDER BY collection_id,revision,result_version LIMIT 1`, collectionreview.NativeSemanticaProfile).Scan(&raw); err != nil {
++		t.Fatal(err)
++	}
++	var binding collectionreview.ResultBinding
++	if json.Unmarshal(raw, &binding) != nil || collectionreview.ValidateRegisteredResult(binding) != nil {
++		t.Fatal("invalid retained public fixture")
++	}
++	var actor string
++	if err = admin.QueryRow(ctx, `SELECT actor_subject_uid FROM context_review.collection WHERE collection_id=$1::uuid`, binding.CollectionID).Scan(&actor); err != nil {
++		t.Fatal(err)
++	}
++	scope := collectionreview.Scope{ActorSubjectUID: actor, MatterID: caseidentity.AuthoritativeMatterID, CourtCaseID: caseidentity.AuthoritativeCourtCaseID, OperatingMode: caseidentity.ModeLive}
++	scopes := &collectionAPIFixture{}
++	h, err := NewContextNativeReadsHTTPHandler(native, registry, scopes, serviceTokenPath(t))
++	if err != nil {
++		t.Fatal(err)
++	}
++	routes := h.Routes()
++	resultPath := fmt.Sprintf("/reference-import/context/native-results/%s/revisions/%d/versions/%s", binding.CollectionID, binding.CollectionRevision, binding.ResultVersion)
++	member := binding.Members[0]
++	unitPath := fmt.Sprintf("/reference-import/context/native-units/%s/revisions/%d", member.UnitID, member.UnitRevision)
++	request := func(path string) *http.Request {
++		r := newPreviewRequest(http.MethodGet, path, nil)
++		r.Header.Set("X-authentik-uid", actor)
++		r.Header.Set("X-authentik-username", "synthetic-native-reader")
++		return r
++	}
++	check := func(t *testing.T, path string, want int) string {
++		t.Helper()
++		out := servePreviewRequest(routes, request(path))
++		if out.Code != want {
++			t.Fatalf("status %d want %d: %s", out.Code, want, out.Body)
++		}
++		for _, private := range []string{"file:", "/home/", "observation", "source_label", "native_locator", "result_ref", "support", "extractor_version"} {
++			if strings.Contains(out.Body.String(), private) {
++				t.Fatalf("private field leaked: %s", private)
++			}
++		}
++		return out.Body.String()
++	}
++	t.Run("exact_unit_and_result", func(t *testing.T) {
++		check(t, unitPath+"?mode=LIVE", 200)
++		body := check(t, resultPath+"?mode=LIVE", 200)
++		var got NativeResultRead
++		if json.Unmarshal([]byte(body), &got) != nil || got.CollectionRevision != binding.CollectionRevision || got.ResultVersion != binding.ResultVersion || len(got.Selections) != len(binding.Members) {
++			t.Fatal("compact result mismatch")
++		}
++	})
++	t.Run("historical_after_current_advances", func(t *testing.T) {
++		// Append actual fixture revisions and their relational members before advancing heads.
++		var uc, cc int64
++		if err := admin.QueryRow(ctx, `SELECT current_revision FROM context_review.native_unit WHERE unit_id=$1::uuid`, member.UnitID).Scan(&uc); err != nil {
++			t.Fatal(err)
++		}
++		if err := admin.QueryRow(ctx, `SELECT current_revision FROM context_review.collection WHERE collection_id=$1::uuid`, binding.CollectionID).Scan(&cc); err != nil {
++			t.Fatal(err)
++		}
++		for _, statement := range []string{
++			`INSERT INTO context_review.native_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,observation) SELECT unit_id,$2::bigint,$2::bigint-1,'native-read-history',request_sha256,observation FROM context_review.native_unit_revision WHERE unit_id=$1::uuid AND revision=$3`,
++			`INSERT INTO context_review.native_contributor(unit_id,revision,ordinal,source_version_id,registration_receipt_id,source_label,native_locator,component_sha256) SELECT unit_id,$2,ordinal,source_version_id,registration_receipt_id,source_label,native_locator,component_sha256 FROM context_review.native_contributor WHERE unit_id=$1::uuid AND revision=$3`,
++		} {
++			if _, err := admin.Exec(ctx, statement, member.UnitID, uc+1, member.UnitRevision); err != nil {
++				t.Fatal(err)
++			}
++		}
++		for _, statement := range []string{
++			`INSERT INTO context_review.collection_revision(collection_id,revision,expected_revision,request_key,request_sha256,title,members) SELECT collection_id,$2::bigint,$2::bigint-1,'native-read-history',request_sha256,title,members FROM context_review.collection_revision WHERE collection_id=$1::uuid AND revision=$3`,
++			`INSERT INTO context_review.collection_native_member(collection_id,revision,ordinal,native_unit_id,native_revision,observation_sha256) SELECT collection_id,$2,ordinal,native_unit_id,native_revision,observation_sha256 FROM context_review.collection_native_member WHERE collection_id=$1::uuid AND revision=$3`,
++		} {
++			if _, err := admin.Exec(ctx, statement, binding.CollectionID, cc+1, binding.CollectionRevision); err != nil {
++				t.Fatal(err)
++			}
++		}
++		if _, err := admin.Exec(ctx, `UPDATE context_review.native_unit SET current_revision=$2 WHERE unit_id=$1::uuid`, member.UnitID, uc+1); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := admin.Exec(ctx, `UPDATE context_review.collection SET current_revision=$2 WHERE collection_id=$1::uuid`, binding.CollectionID, cc+1); err != nil {
++			t.Fatal(err)
++		}
++		check(t, unitPath+"?mode=LIVE", 200)
++		check(t, resultPath+"?mode=LIVE", 200)
++	})
++	t.Run("zero_and_scope_isolation", func(t *testing.T) {
++		check(t, strings.Replace(resultPath, binding.ResultVersion, strings.Repeat("0", 64), 1)+"?mode=LIVE", 404)
++		r := request(resultPath + "?mode=LIVE")
++		r.Header.Set("X-authentik-uid", "foreign-native-reader")
++		if out := servePreviewRequest(routes, r); out.Code != 404 {
++			t.Fatalf("foreign result %d", out.Code)
++		}
++		r = request(unitPath + "?mode=LIVE")
++		r.Header.Set("X-authentik-uid", "foreign-native-reader")
++		if out := servePreviewRequest(routes, r); out.Code != 404 {
++			t.Fatalf("foreign unit %d", out.Code)
++		}
++		other := scope
++		other.MatterID = "11111111-1111-4111-8111-111111111111"
++		if _, err := registry.ResolveNativeResultVersion(ctx, other, binding.CollectionID, binding.CollectionRevision, binding.ResultVersion); !errors.Is(err, collectionreview.ErrInvalid) {
++			t.Fatalf("wrong canonical matter: %v", err)
++		}
++		other = scope
++		other.CourtCaseID = "11111111-1111-4111-8111-111111111111"
++		if _, err := native.Read(ctx, other, member.UnitID, member.UnitRevision); !errors.Is(err, collectionreview.ErrInvalid) {
++			t.Fatalf("wrong canonical court: %v", err)
++		}
++	})
++	t.Run("mode_query_body_and_admission", func(t *testing.T) {
++		for _, query := range []string{"", "?mode=", "?mode=%20", "?mode=invalid", "?mode=LIVE&mode=DEV", "?mode=LIVE&result_ref=file:///private", "?mode=LIVE&actor_subject_uid=other", "?mode=LIVE&matter_id=other"} {
++			check(t, resultPath+query, 422)
++		}
++		check(t, resultPath+"?mode=DEV", 200)
++		r := request(resultPath + "?mode=LIVE")
++		r.Header.Del("X-authentik-uid")
++		if out := servePreviewRequest(routes, r); out.Code != 401 {
++			t.Fatalf("actor %d", out.Code)
++		}
++		r = request(resultPath + "?mode=LIVE")
++		r.RemoteAddr = "203.0.113.7:1234"
++		if out := servePreviewRequest(routes, r); out.Code != 401 {
++			t.Fatalf("peer %d", out.Code)
++		}
++		r = request(resultPath + "?mode=LIVE")
++		r.Header.Set("Authorization", "Bearer wrong")
++		if out := servePreviewRequest(routes, r); out.Code != 401 {
++			t.Fatalf("token %d", out.Code)
++		}
++		r = request(resultPath + "?mode=LIVE")
++		r.ContentLength = 2
++		if out := servePreviewRequest(routes, r); out.Code != 422 {
++			t.Fatalf("body %d", out.Code)
++		}
++		check(t, strings.Replace(unitPath, fmt.Sprintf("/revisions/%d", member.UnitRevision), "/revisions/01", 1)+"?mode=LIVE", 422)
++		check(t, strings.Replace(resultPath, binding.ResultVersion, strings.ToUpper(binding.ResultVersion), 1)+"?mode=LIVE", 422)
++	})
++	t.Run("private_binding_identity_and_validation", func(t *testing.T) {
++		for _, mutation := range []string{
++			`jsonb_set(binding,'{collection_revision}','"999"')`,
++			`jsonb_set(binding,'{sha256}','"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"')`,
++			`binding || '{"unexpected_content":"must never be returned"}'::jsonb`,
++			`jsonb_set(binding,'{members}','[]')`,
++		} {
++			if _, err := admin.Exec(ctx, `UPDATE context_review.collection_result SET binding=`+mutation+` WHERE collection_id=$1::uuid AND revision=$2 AND result_version=$3 AND result_ref=$4`, binding.CollectionID, binding.CollectionRevision, binding.ResultVersion, binding.ResultRef); err != nil {
++				t.Fatal(err)
++			}
++			out := servePreviewRequest(routes, request(resultPath+"?mode=LIVE"))
++			if out.Code != 409 && out.Code != 503 {
++				t.Fatalf("corrupt binding accepted %d: %s", out.Code, out.Body)
++			}
++			if _, err := admin.Exec(ctx, `UPDATE context_review.collection_result SET binding=$5::jsonb WHERE collection_id=$1::uuid AND revision=$2 AND result_version=$3 AND result_ref=$4`, binding.CollectionID, binding.CollectionRevision, binding.ResultVersion, binding.ResultRef, raw); err != nil {
++				t.Fatal(err)
++			}
++		}
++	})
++	t.Run("missing_original_registration_is_unavailable", func(t *testing.T) {
++		id := binding.Members[0].Native.Contributors[0].RegistrationReceiptRef
++		var status string
++		if err := admin.QueryRow(ctx, `SELECT status FROM context.activity_receipt WHERE id=$1::uuid`, id).Scan(&status); err != nil {
++			t.Fatal(err)
++		}
++		defer admin.Exec(ctx, `UPDATE context.activity_receipt SET status=$2 WHERE id=$1::uuid`, id, status)
++		if _, err := admin.Exec(ctx, `UPDATE context.activity_receipt SET status='failed' WHERE id=$1::uuid`, id); err != nil {
++			t.Fatal(err)
++		}
++		check(t, resultPath+"?mode=LIVE", 503)
++	})
++	t.Run("two_native_candidates_conflict", func(t *testing.T) {
++		second := binding
++		second.ResultRef = "file:///unmounted-native-read-proof/never-open.json"
++		second.Native = &collectionreview.NativeResultMetadata{Request: collectionreview.ResultSectionReference{ResultRef: second.ResultRef, Pointer: "/request"}, Support: collectionreview.ResultSectionReference{ResultRef: second.ResultRef, Pointer: "/support"}, Coverage: collectionreview.ResultSectionReference{ResultRef: second.ResultRef, Pointer: "/coverage"}, ConfigSHA256: binding.Native.ConfigSHA256, Python: binding.Native.Python, Pydantic: binding.Native.Pydantic}
++		b, _ := json.Marshal(second)
++		sum := sha256.Sum256([]byte(second.ResultRef + "\x00" + second.ResultVersion))
++		if _, err := admin.Exec(ctx, `INSERT INTO context_review.collection_result(collection_id,revision,result_ref,result_version,result_key,binding) VALUES($1::uuid,$2,$3,$4,$5,$6::jsonb)`, second.CollectionID, second.CollectionRevision, second.ResultRef, second.ResultVersion, hex.EncodeToString(sum[:]), b); err != nil {
++			t.Fatal(err)
++		}
++		check(t, resultPath+"?mode=LIVE", 409)
++		// Retain this ambiguity fixture; agents do not delete it.
++	})
++	t.Run("missing_dependency_and_absent_mutations", func(t *testing.T) {
++		if _, err := NewContextNativeReadsHTTPHandler(nil, registry, scopes, serviceTokenPath(t)); err == nil {
++			t.Fatal("nil unit dependency admitted")
++		}
++		legacy, _ := platformpostgres.NewContextCollectionRegistry(db)
++		if _, err := legacy.ResolveNativeResultVersion(ctx, scope, binding.CollectionID, binding.CollectionRevision, binding.ResultVersion); !errors.Is(err, collectionreview.ErrUnavailable) {
++			t.Fatalf("missing native authority %v", err)
++		}
++		for _, path := range []string{unitPath, resultPath, "/reference-import/context/native-extractions", "/reference-import/context/native-verifications", "/reference-import/context/native-operations/unissued"} {
++			r := request(path + "?mode=LIVE")
++			r.Method = http.MethodPost
++			if out := servePreviewRequest(routes, r); out.Code != 404 && out.Code != 405 {
++				t.Fatalf("mutation route exposed %d", out.Code)
++			}
++		}
++	})
++	if db.calls == 0 || db.nonRead != 0 || workflows.calls != 0 {
++		t.Fatalf("GET effects: SQL=%d non-read=%d workflows=%d", db.calls, db.nonRead, workflows.calls)
++	}
++	t.Logf("real PostgreSQL fixture=%s collection=%s revision=%d; all %d store transactions READ ONLY REPEATABLE READ; workflow calls=0", name, binding.CollectionID, binding.CollectionRevision, db.calls)
++}
+diff --git a/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go
+new file mode 100644
+index 000000000..a2646ebd6
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go
+@@ -0,0 +1,119 @@
++package main
++
++import (
++	"context"
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"testing"
++
++	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
++	"github.com/jackc/pgx/v5"
++	"go.temporal.io/sdk/mocks"
++)
++
++// nativeUnavailableDB exercises the actual scope store's dependency refusal.
++// Inputs: production transaction requests. Outputs: unavailable error; no fabricated rows.
++// Effects: counts bounded read-only transactions; never connects to a database.
++type nativeUnavailableDB struct {
++	platformpostgres.DB
++	reads int
++}
++
++// BeginTx rejects the controlled unavailable dependency and verifies the requested policy.
++// Inputs: context/policy. Outputs: error, no rows. Effects: one counter increment only.
++func (d *nativeUnavailableDB) BeginTx(_ context.Context, options pgx.TxOptions) (pgx.Tx, error) {
++	if options.AccessMode != pgx.ReadOnly || options.IsoLevel != pgx.RepeatableRead {
++		panic("metadata composition attempted a non-read transaction")
++	}
++	d.reads++
++	return nil, errors.New("synthetic dependency unavailable")
++}
++
++// TestCuratedNativeReadCompatibility uses actual native and baseline Case scope composition.
++// Inputs: synthetic service token, unavailable SQL boundary and forbidden Temporal client.
++// Outputs: route, authentication, explicit-mode and dependency-failure assertions.
++// Effects: in-process requests and temporary token only; no HTTP server, DB or workflow I/O.
++func TestCuratedNativeReadCompatibility(t *testing.T) {
++	t.Setenv("PROFFER_INTERNAL_SERVICE_CIDRS", "")
++	token := filepath.Join(t.TempDir(), "token")
++	if err := os.WriteFile(token, []byte("curated-synthetic-token-not-a-secret"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	root := filepath.Join(t.TempDir(), "catalog-must-remain-absent")
++	db := &nativeUnavailableDB{}
++	workflows := &mocks.Client{}
++	legacyCalls := 0
++	fallback := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { legacyCalls++; w.WriteHeader(202) })
++	caseRoutes, err := caseIdentityHandler(db, token)
++	if err != nil {
++		t.Fatal(err)
++	}
++	baseline, err := mountCaseIdentityRoutes(fallback, caseRoutes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	request := func(method, path string, authenticated bool) *http.Request {
++		r := httptest.NewRequest(method, path, nil)
++		r.RemoteAddr = "100.91.190.107:4444"
++		if authenticated {
++			r.Header.Set("Authorization", "Bearer curated-synthetic-token-not-a-secret")
++			r.Header.Set("X-authentik-uid", "synthetic-owner")
++			r.Header.Set("X-authentik-username", "synthetic-owner")
++		}
++		return r
++	}
++	for _, flag := range []string{"", "false", "true"} {
++		t.Run("flag_"+flag, func(t *testing.T) {
++			routes, err := mountContextNativeReads(baseline, db, workflows, "proffer-v1", token, func(key string) string {
++				if key == "NATIVE_CONTEXT_READS_ENABLED" {
++					return flag
++				}
++				return root
++			})
++			if err != nil {
++				t.Fatal(err)
++			}
++			for _, tc := range []struct {
++				method, path              string
++				auth                      bool
++				enabledWant, disabledWant int
++			}{
++				{"GET", "/case-identity/scope?mode=LIVE", true, 503, 503},
++				{"GET", "/case-identity/scope?mode=LIVE", false, 401, 401},
++				{"POST", "/reference-import/start", true, 202, 202},
++				{"GET", "/reference-import/context/native-units/id/revisions/1?mode=LIVE", false, 401, 202},
++				{"GET", "/reference-import/context/native-units/id/revisions/1", true, 422, 202},
++				{"GET", "/reference-import/context/native-units/id/revisions/1?mode=LIVE", true, 503, 202},
++				{"GET", "/reference-import/context/native-results/id/revisions/1/versions/version?mode=LIVE", true, 503, 202},
++				{"POST", "/reference-import/context/native-units/id/revisions/1?mode=LIVE", true, 405, 202},
++				{"GET", "/reference-import/context/native-units/unissued", true, 404, 202},
++				{"POST", "/reference-import/context/native-extractions", true, 202, 202},
++				{"POST", "/reference-import/context/collections", true, 202, 202},
++				{"GET", "/reference-import/context/document-units/id/revisions/1", true, 202, 202},
++			} {
++				out := httptest.NewRecorder()
++				routes.ServeHTTP(out, request(tc.method, tc.path, tc.auth))
++				want := tc.disabledWant
++				if flag == "true" {
++					want = tc.enabledWant
++				}
++				if out.Code != want {
++					t.Fatalf("%s %s: got %d want %d: %s", tc.method, tc.path, out.Code, want, out.Body)
++				}
++			}
++		})
++	}
++	if db.reads != 5 {
++		t.Fatalf("fresh scope reads=%d want 5", db.reads)
++	}
++	if legacyCalls == 0 {
++		t.Fatal("baseline fallback was lost")
++	}
++	if _, err := os.Stat(root); !os.IsNotExist(err) {
++		t.Fatalf("synthetic catalog root was touched: %v", err)
++	}
++	workflows.AssertExpectations(t)
++}
+diff --git a/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition.go b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition.go
+new file mode 100644
+index 000000000..a0cbde72c
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition.go
+@@ -0,0 +1,56 @@
++package main
++
++import (
++	"net/http"
++	"strconv"
++	"strings"
++
++	"github.com/Cursedpotential/probata/engine/collectionreview"
++	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
++	"github.com/Cursedpotential/probata/engine/runtimeapi"
++	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
++	"go.temporal.io/sdk/client"
++)
++
++// mountContextNativeReads explicitly enables metadata GETs using existing pool/client/scope authority.
++// Inputs: existing routes, shared dependencies, mounted token and deployment environment getter.
++// Outputs: unchanged routes when disabled, or two native read prefixes; invalid enabled dependencies fail closed.
++// Effects: construction/token validation only, no DDL/dispatch/root inference; document routes remain unchanged.
++func mountContextNativeReads(existing http.Handler, pool platformpostgres.DB, c client.Client, queue, token string, getenv func(string) string) (http.Handler, error) {
++	raw := strings.TrimSpace(getenv("NATIVE_CONTEXT_READS_ENABLED"))
++	if raw == "" {
++		return existing, nil
++	}
++	enabled, err := strconv.ParseBool(raw)
++	if err != nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	if !enabled {
++		return existing, nil
++	}
++	reader, err := platformtemporal.NewContextStarter(c, queue)
++	if err != nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	native, err := platformpostgres.NewNativeReviewStore(pool, reader, strings.TrimSpace(getenv("NATIVE_EXTRACTION_CATALOG_ROOT")))
++	if err != nil {
++		return nil, collectionreview.ErrUnavailable
++	}
++	registry, err := platformpostgres.NewMixedContextCollectionRegistry(native)
++	if err != nil {
++		return nil, err
++	}
++	scopes, err := platformpostgres.NewCaseIdentityStore(pool)
++	if err != nil {
++		return nil, err
++	}
++	reads, err := runtimeapi.NewContextNativeReadsHTTPHandler(native, registry, scopes, token)
++	if err != nil {
++		return nil, err
++	}
++	mux := http.NewServeMux()
++	mux.Handle("/reference-import/context/native-units/", reads.Routes())
++	mux.Handle("/reference-import/context/native-results/", reads.Routes())
++	mux.Handle("/", existing)
++	return mux, nil
++}
+diff --git a/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition_test.go b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition_test.go
+new file mode 100644
+index 000000000..2b881e615
+--- /dev/null
++++ b/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition_test.go
+@@ -0,0 +1,30 @@
++package main
++
++import (
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++// TestNativeReadComposition preserves existing document routes when optional reads are disabled.
++// Inputs: existing HTTP stack and absent/false/invalid settings. Outputs: identity and refusal assertions.
++// Effects: synthetic HTTP only; enabled database routes are exercised against isolated PostgreSQL separately.
++func TestNativeReadComposition(t *testing.T) {
++	existing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
++	for _, value := range []string{"", "false"} {
++		got, err := mountContextNativeReads(existing, nil, nil, "", "", func(string) string { return value })
++		if err != nil {
++			t.Fatal(err)
++		}
++		out := httptest.NewRecorder()
++		got.ServeHTTP(out, httptest.NewRequest("GET", "/reference-import/context/document-units/existing/revisions/1", nil))
++		if out.Code != 204 {
++			t.Fatalf("document route changed: %d", out.Code)
++		}
++	}
++	for _, value := range []string{"invalid", "true"} {
++		if _, err := mountContextNativeReads(existing, nil, nil, "", "", func(string) string { return value }); err == nil {
++			t.Fatalf("invalid enabled composition admitted: %s", value)
++		}
++	}
++}
+diff --git a/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go b/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
+index 790fee82a..3b1a79b34 100644
+--- a/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
++++ b/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
+@@ -207,6 +207,9 @@ func run() error {
+ 	if routes, err = mountConversationExtractionRoutes(routes, conversationRoutes); err != nil {
+ 		return err
+ 	}
++	if routes, err = mountContextNativeReads(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile, os.Getenv); err != nil {
++		return err
++	}
+ 	// Case identity: the Workbench Case page reads and edits registry, the one
+ 	// identity store. Byline: Claude Code · Opus 5.5 · 2026-10-01
+ 	caseIdentityRoutes, err := caseIdentityHandler(pool, serviceTokenFile)

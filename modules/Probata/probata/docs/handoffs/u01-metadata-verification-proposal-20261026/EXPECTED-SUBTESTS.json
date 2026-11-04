@@ -1,0 +1,490 @@
+[
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/unit/role-denied"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/unit/role-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/unit/scope-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/unit/not-found"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/unit/canceled"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/result/role-denied"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/result/role-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/result/scope-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/result/not-found"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataReadAdmission/result/canceled"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/zero"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/duplicate"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/malformed"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/unknown-field"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/trailing"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/oversized"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/wrong-profile"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/wrong-key"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/wrong-collection"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultRejectsCorruptBindings/missing-historical-collection"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/valid"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/malformed-observation"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/missing-contributor"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/extra-contributor"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/reordered-contributors"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataUnitPreservesContributorOrder/wrong-source"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/valid"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/nonmember"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/pin-group"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/changed-observation"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/changed-contributor"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/registration-false"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/registration-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-empty"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-error"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-oversized"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-malformed"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-wrong-source"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-wrong-provider"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-wrong-package"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-wrong-format"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-missing-original"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-duplicate-original"
+  },
+  {
+    "package": "./postgres",
+    "test": "TestNativeMetadataResultAuthorityChain/catalog-wrong-object-version"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestCuratedNativeReadCompatibility/flag_"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestCuratedNativeReadCompatibility/flag_false"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestCuratedNativeReadCompatibility/flag_true"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/GET/reference-import/context/previews/human-actual-version"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/GET/reference-import/context/previews/human-actual-version/content?offset=25"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/POST/reference-import/context/sources"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/GET/reference-import/context/workflows/context-source:actual"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/POST/reference-import/source-preview"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/GET/reference-import/previews/actual"
+  },
+  {
+    "package": "./temporal/cmd/starter",
+    "test": "TestNativeHumanRoutesPreservePrefixOwnership/GET/healthz"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/tailnet-default"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/internal-default-denied"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/internal-explicit"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/second-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/outside-private"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/public-spoof"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/missing-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/bad-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/bad-scheme"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/malformed-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/ipv6-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/invalid-config-tailnet"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/overlay/invalid-config-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/tailnet-default"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/internal-default-denied"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/internal-explicit"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/second-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/outside-private"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/public-spoof"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/missing-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/bad-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/bad-scheme"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/malformed-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/ipv6-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/invalid-config-tailnet"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/extraction/invalid-config-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/tailnet-default"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/internal-default-denied"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/internal-explicit"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/second-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/outside-private"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/public-spoof"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/missing-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/bad-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/bad-scheme"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/malformed-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/ipv6-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/invalid-config-tailnet"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/preview/invalid-config-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/tailnet-default"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/internal-default-denied"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/internal-explicit"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/second-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/outside-private"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/public-spoof"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/missing-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/bad-token"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/bad-scheme"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/malformed-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/ipv6-peer"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/invalid-config-tailnet"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferSharedGateVariants/source-context/invalid-config-internal"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferInternalCaseWritesRetainSafetyGates/valid-live"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferInternalCaseWritesRetainSafetyGates/missing-actor"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferInternalCaseWritesRetainSafetyGates/missing-idempotency"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferInternalCaseWritesRetainSafetyGates/dev-denied"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestProfferInternalCaseWritesRetainSafetyGates/unknown-mode"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/missing"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/foreign-matter"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/foreign-court"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/foreign-parent"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/padded-provider"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/not-found"
+  },
+  {
+    "package": "./runtimeapi",
+    "test": "TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed/unavailable"
+  }
+]

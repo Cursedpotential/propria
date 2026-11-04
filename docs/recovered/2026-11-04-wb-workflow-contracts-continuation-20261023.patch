@@ -1,0 +1,28 @@
+diff --git a/modules/Probata/probata/modules/engine/postgres/native_review_store.go b/modules/Probata/probata/modules/engine/postgres/native_review_store.go
+index 5f356fc30..7972b18ea 100644
+--- a/modules/Probata/probata/modules/engine/postgres/native_review_store.go
++++ b/modules/Probata/probata/modules/engine/postgres/native_review_store.go
+@@ -126,6 +126,9 @@ func (s *NativeReviewStore) Enroll(ctx context.Context, scope collectionreview.S
+ // Inputs: scope/issued UUID/revision. Outputs: metadata snapshot. Effects: read-only SQL.
+ func (s *NativeReviewStore) Read(ctx context.Context, scope collectionreview.Scope, id string, revision collectionreview.Revision) (nativereview.Snapshot, error) {
+ 	var zero nativereview.Snapshot
++	if s == nil || s.db == nil {
++		return zero, collectionreview.ErrUnavailable
++	}
+ 	if !nativereview.ValidUUID(id) || revision < 1 {
+ 		return zero, nativereview.ErrInvalid
+ 	}
+diff --git a/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go b/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
+index 4468f0790..58b687b6b 100644
+--- a/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
++++ b/modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go
+@@ -273,6 +273,9 @@ func run() error {
+ 	if routes, err = mountContextCollectionRegistry(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile); err != nil {
+ 		return err
+ 	}
++	if routes, err = mountContextNativeReads(routes, pool, c, cfg.TemporalTaskQueue, serviceTokenFile, os.Getenv); err != nil {
++		return err
++	}
+ 	// Case identity: the Workbench Case page reads and edits registry, the one
+ 	// identity store. Byline: Claude Code · Opus 5.5 · 2026-10-01
+ 	caseIdentityRoutes, err := caseIdentityHandler(pool, serviceTokenFile)

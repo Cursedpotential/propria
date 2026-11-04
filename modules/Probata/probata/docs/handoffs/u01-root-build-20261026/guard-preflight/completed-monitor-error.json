@@ -1,0 +1,37 @@
+{
+  "mode": "monitor-error",
+  "pass": true,
+  "processes": {
+    "pid": 2460825,
+    "pgid": 2460825,
+    "sid": 2460825,
+    "descendant_pid": 2460829,
+    "descendant_pgid": 2460825,
+    "descendant_sid": 2460825
+  },
+  "receipt": {
+    "command": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "0,1",
+      "/root/wb-u01-curated-20261026/toolchain/bin/go",
+      "harmless-preflight-placeholder"
+    ],
+    "started_at": "2026-10-26T14:14:00.783516+00:00",
+    "exit": 0,
+    "failure": "RuntimeError: controlled non-ENOENT monitor failure",
+    "stopped_for": [],
+    "completed_before_cleanup": false,
+    "owned_identity": [
+      2460825,
+      2460825,
+      129880041
+    ],
+    "elapsed_seconds": 0.724,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "durable_samples": 1
+}

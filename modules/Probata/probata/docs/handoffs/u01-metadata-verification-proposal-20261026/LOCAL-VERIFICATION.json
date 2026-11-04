@@ -1,0 +1,9 @@
+{
+  "current_source_commit": "53077c077a71142c43dcca775c14fd632b60c48d",
+  "independent_review_sha256": "7dfdeb380b8771279bcac047598ec443deb6137f47eace68bb8e86074a5ebad7",
+  "archive_regular_exact_members": 710,
+  "archive_matches_raw_git_manifest": true,
+  "source_files": 5499,
+  "python_parse_only": true,
+  "no_compiler_tests_runtime_or_network": true
+}

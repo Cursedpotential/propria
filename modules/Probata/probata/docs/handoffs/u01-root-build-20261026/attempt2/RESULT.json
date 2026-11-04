@@ -1,0 +1,119 @@
+{
+  "candidate": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+  "tests_executed": true,
+  "build": {
+    "command": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "0,1",
+      "/root/wb-u01-curated-20261026/toolchain/bin/go",
+      "build",
+      "-v",
+      "-p",
+      "2",
+      "-mod=vendor",
+      "-tags",
+      "fts5",
+      "-trimpath",
+      "-ldflags=-s -w",
+      "-o",
+      "/root/wb-u01-curated-20261026/attempt2/proffer-starter",
+      "./temporal/cmd/starter"
+    ],
+    "started_at": "2026-10-26T14:14:27.349973+00:00",
+    "exit": 0,
+    "failure": null,
+    "stopped_for": [],
+    "completed_before_cleanup": true,
+    "owned_identity": [
+      2462762,
+      2462762,
+      129882696
+    ],
+    "elapsed_seconds": 12.269,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "binary": {
+    "bytes": 55989776,
+    "sha256": "a84a19488d54b77f16aa190974a5a409617a0c52032052e9a01d0c0fed3a16c9"
+  },
+  "compatibility": {
+    "command": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "0,1",
+      "/root/wb-u01-curated-20261026/toolchain/bin/go",
+      "test",
+      "-json",
+      "-p",
+      "2",
+      "-mod=vendor",
+      "-tags",
+      "fts5",
+      "-trimpath",
+      "-count=1",
+      "-timeout=180s",
+      "-run",
+      "^(TestCuratedNativeReadCompatibility|TestNativeReadComposition|TestMountCaseIdentityRoutesOwnsOnlyItsExactPaths|TestMountPreviewRoutesOwnsOpaqueStartAndPreservesLegacyFallback|TestMountPreviewRoutesForwardsEveryPreviewRoute|TestMountReviewOverlayRoutesOwnsOnlyItsExactPaths|TestConversationExtractionRoutesMountBesideExistingOnes|TestNativeHumanRoutesPreservePrefixOwnership|TestEntityExtractionRoutesMountBesideExistingOnes|TestLegalContextMountLeavesExistingRoutesAndNonReadMethodsIntact|TestProfferServiceNetworks|TestProfferSharedGateVariants|TestProfferInternalCaseWritesRetainSafetyGates|TestProfferServiceCredentialReload|TestInternalStartProbeRejectsBeforeEffects|TestCaseIdentityReadRequiresTailnetTokenAndMode|TestCaseScopeReadFreshModesReturnOnlyBoundedIdentity|TestCaseScopeReadPreservesExactTailnetAndServiceTokenBoundary|TestCaseScopeUnknownModeAndUnsupportedProviderNeverReadWholePage|TestCaseScopeMissingForeignAndUnavailableApprovalFailClosed|TestCaseScopeCanceledRequestCannotReturnApproval)$",
+      "./runtimeapi",
+      "./temporal/cmd/starter"
+    ],
+    "started_at": "2026-10-26T14:14:39.912204+00:00",
+    "exit": 1,
+    "failure": null,
+    "stopped_for": [],
+    "completed_before_cleanup": true,
+    "owned_identity": [
+      2463448,
+      2463448,
+      129883950
+    ],
+    "elapsed_seconds": 43.985,
+    "log_sha256": "8dfe306763658d55bee7026f16a48a216b13fd97c61b72caed628541a4147632"
+  },
+  "test_counts": {
+    "pass": 79,
+    "fail": 0,
+    "skip": 0
+  },
+  "missing_selected_tests": [
+    "TestConversationExtractionRoutesMountBesideExistingOnes",
+    "TestCuratedNativeReadCompatibility",
+    "TestEntityExtractionRoutesMountBesideExistingOnes",
+    "TestLegalContextMountLeavesExistingRoutesAndNonReadMethodsIntact",
+    "TestMountCaseIdentityRoutesOwnsOnlyItsExactPaths",
+    "TestMountPreviewRoutesForwardsEveryPreviewRoute",
+    "TestMountPreviewRoutesOwnsOpaqueStartAndPreservesLegacyFallback",
+    "TestMountReviewOverlayRoutesOwnsOnlyItsExactPaths",
+    "TestNativeHumanRoutesPreservePrefixOwnership",
+    "TestNativeReadComposition"
+  ],
+  "inputs_after": {
+    "source_files": 5496,
+    "source_bytes": 70064982,
+    "toolchain_entries": 11543,
+    "mismatches": []
+  },
+  "final_resources": {
+    "at": "2026-10-26T14:15:30.477044+00:00",
+    "root_free": 111588737024,
+    "data_free": 1375948800,
+    "task_allocated": 1494634496,
+    "components": {
+      "cache": 1036283904,
+      "tmp": 4096,
+      "outputs": 56000512,
+      "logs": 6594560,
+      "attempt2": 56135680
+    },
+    "du_enoent_diagnostics": [],
+    "MemAvailable": 11076456448,
+    "SwapFree": 249856
+  }
+}

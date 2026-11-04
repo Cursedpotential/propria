@@ -1,0 +1,45 @@
+{
+  "inspected_sources": [
+    {
+      "path": ".local/u01-curated-20261026/stage.py",
+      "bytes": 3441,
+      "sha256": "103823080122e2e1628451e6a9129b00bc745eadfc1e777e98511db5e6e87ac6"
+    },
+    {
+      "path": ".local/u01-curated-20261026/collect.py",
+      "bytes": 3148,
+      "sha256": "2f1793ce857938d48818ca5321a2399e5cfb460e81cc0bf5ab34d2651b4bcfa8"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-root-build-20261026/attempt1-summary.json",
+      "bytes": 1384,
+      "sha256": "0af33303df7670bc0ee8265cfa6294cef13a85ea8e415b5e425bfea1aa1cd2cb"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-root-build-20261026/attempt2/build-receipt.json",
+      "bytes": 691,
+      "sha256": "4cd8c301394f13a1431a36283bb0591dcc76eb8053d92c8a1dddceeb1ccd165e"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-root-build-20261026/linux_guard_preflight.py",
+      "bytes": 4390,
+      "sha256": "2a874603a5f4e51323ea5fb43b5508f0fc0e396a84fe0e1d846056ee49f000a7"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-safe-staging-preparation-20261026/stage.py",
+      "bytes": 25547,
+      "sha256": "6d264f784f6d37406e9b9182afd853e728949b874ce3c075b4006e890795bc87"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-metadata-verification-proposal-20261026/wrapper.py",
+      "bytes": 9833,
+      "sha256": "c6c53d106aa6369d5f1dffbbf2550fe439c4974d0651df33a716930a25f9f0bb"
+    },
+    {
+      "path": "modules/Probata/probata/docs/handoffs/u01-metadata-verification-proposal-20261026/supervisor-metadata.py",
+      "bytes": 12036,
+      "sha256": "6732cbbad6d0a92acd497bb61eebc5114a8ee3dc5b40e0a6c67c49d18370027f"
+    }
+  ],
+  "scope": "read-only local source trace; earlier runtime outcomes do not validate new code"
+}

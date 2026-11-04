@@ -1,0 +1,126 @@
+{
+  "source_commit": "1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+  "source_files": 6155,
+  "raw_git_exact_matches": 6155,
+  "raw_git_differences": [],
+  "distinct_passing_names": [
+    "TestContextCollectionHTTPBoundary",
+    "TestContextDocumentUnitEnsureHidesForeignActorAndRejectsCallerPins",
+    "TestContextDocumentUnitEnsureUsesActorOwnedProgressPinsOnly",
+    "TestNativeMetadataReadsIsolated",
+    "TestNativeMetadataReadsIsolated/exact_unit_and_result",
+    "TestNativeMetadataReadsIsolated/historical_after_current_advances",
+    "TestNativeMetadataReadsIsolated/missing_dependency_and_absent_mutations",
+    "TestNativeMetadataReadsIsolated/missing_original_registration_is_unavailable",
+    "TestNativeMetadataReadsIsolated/mode_query_body_and_admission",
+    "TestNativeMetadataReadsIsolated/private_binding_identity_and_validation",
+    "TestNativeMetadataReadsIsolated/two_native_candidates_conflict",
+    "TestNativeMetadataReadsIsolated/zero_and_scope_isolation",
+    "TestNativeReadComposition"
+  ],
+  "pass_names_count": 13,
+  "skip_markers": [],
+  "original_aggregate_exit": 1,
+  "original_failure": "Historical synthetic INSERT setup: SQLSTATE42P08 inconsistent types for parameter $2",
+  "fix": "Two test-only INSERT SELECT expressions now explicitly cast $2 to bigint",
+  "targeted_recovery_exit": 0,
+  "build_exit": 0,
+  "build_repeated": false,
+  "capacity_failure": "New fixture database creation failed: No space left on device; owned PG /var/lib/postgresql backed by /dev/sdb, 492G size / 487G used / 0 available / 100%; no cleanup or resize",
+  "capacity_recovery": "Reused untouched own clone after all 12 table fingerprints matched prior synthetic template; only historical subtest rerun",
+  "runtime_not_claimed": [
+    "production route mount",
+    "production grants or migrations",
+    "native subprocess/image runtime",
+    "fresh result-byte verification",
+    "UI or browser acceptance",
+    "hosted Temporal execution"
+  ],
+  "files": [
+    {
+      "path": "bigint-fixture-fix.diff",
+      "bytes": 1284,
+      "sha256": "0f70f40b52a729ebd93035f3a40649eccb42250ea5dfaa61e5f4cefdadf5caa0"
+    },
+    {
+      "path": "capacity-createdb-failure.txt",
+      "bytes": 998,
+      "sha256": "f642c18856d8a4876c3ef98f784d5eb41ba0f9a71b7bfd3c1b41059717ebcd06"
+    },
+    {
+      "path": "capacity-filesystem-diagnostic.txt",
+      "bytes": 826,
+      "sha256": "4d37bdd88fc12cc458e68180c54a1703fabba03d9712fd8055552cf186ff10b8"
+    },
+    {
+      "path": "capacity-original-locators.json",
+      "bytes": 2117,
+      "sha256": "cdff5b764201b7af25532a7e5f761feb7bce4cb571074d505d2b62fd1e392d93"
+    },
+    {
+      "path": "committed-source-readback.json.gz",
+      "bytes": 397302,
+      "sha256": "0f1596bf87c5f7e8c045b9afa33d3f5bacbe0e200ebae6bfbe4376bc5029646a"
+    },
+    {
+      "path": "final-source-and-build-readback.json",
+      "bytes": 260,
+      "sha256": "865e60efd6114cda5e3da553a8213e07d0c6ee95ce542ba7309ef3408e5cb106"
+    },
+    {
+      "path": "focused-original-receipt.json",
+      "bytes": 399,
+      "sha256": "62dced929a3aa87bef6c67aab7496120ad02729129fa09f5f407e3d8b9255aa8"
+    },
+    {
+      "path": "focused-original.log",
+      "bytes": 2435,
+      "sha256": "e4dff93dff80c7124b324b47864f9e03f005a1dec37923d343c0663cee1ac034"
+    },
+    {
+      "path": "historical-recovery-receipt.json",
+      "bytes": 2860,
+      "sha256": "d30dcaf6835c0dc8c2f3170194e3b8d2e4d4ea80d09e4236ec283adca02c43db"
+    },
+    {
+      "path": "historical-recovery.log",
+      "bytes": 607,
+      "sha256": "7e74be92819f27fae460b8b009a7a2ff7c154226ee98abc7e539d5e5d8597572"
+    },
+    {
+      "path": "initial-cache-build.log",
+      "bytes": 126,
+      "sha256": "2c19090a075d6ded9d4e64a494af9b2414920238ff50f6b5a6a97039ccbba478"
+    },
+    {
+      "path": "initial-cache-permission.log",
+      "bytes": 373,
+      "sha256": "b48c9d6510eb2fd5bd2275d689486bf2836bc4a16492330fa007e638a9c2572c"
+    },
+    {
+      "path": "initial-cache-receipt.json",
+      "bytes": 399,
+      "sha256": "35c72cf4564661c61191b013981290439053105111be35a8bdbba64706cf4371"
+    },
+    {
+      "path": "source-manifest-final.json.gz",
+      "bytes": 492854,
+      "sha256": "ee095bca6348b9242e006205923790991e687b26326e5b65ef46de2e494bfa12"
+    },
+    {
+      "path": "source-manifest-original.json.gz",
+      "bytes": 493621,
+      "sha256": "c81fcc515b33fb01c582c408ec5b76071dbb40ca9febda16d771dbec7ec3d64b"
+    },
+    {
+      "path": "starter-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "synthetic-clone-before.json",
+      "bytes": 2834,
+      "sha256": "ef39e1d9d24d8505d56c05c2cfddccb8392b97b2c82a0921a7dfcdc3e66b8afb"
+    }
+  ]
+}

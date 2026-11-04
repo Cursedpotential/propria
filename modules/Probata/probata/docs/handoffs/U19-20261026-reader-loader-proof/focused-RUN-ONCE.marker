@@ -1,0 +1,1 @@
+node --test smoke/decoded-reader.contract.test.mjs

@@ -1,0 +1,39 @@
+{
+  "candidate_commit": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+  "baseline": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+  "accepted": "1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+  "raw_git_files": 5497,
+  "raw_git_mismatches": [],
+  "remote_post_test": {
+    "files": 5496,
+    "mismatches": []
+  },
+  "changed": [
+    "modules/Probata/probata/modules/engine/collectionreview/contracts.go",
+    "modules/Probata/probata/modules/engine/collectionreview/native_members.go",
+    "modules/Probata/probata/modules/engine/collectionreview/native_members_test.go",
+    "modules/Probata/probata/modules/engine/collectionreview/native_results.go",
+    "modules/Probata/probata/modules/engine/collectionreview/native_results_test.go",
+    "modules/Probata/probata/modules/engine/collectionreview/source_units.go",
+    "modules/Probata/probata/modules/engine/nativereview/contracts.go",
+    "modules/Probata/probata/modules/engine/postgres/context_collection_native.go",
+    "modules/Probata/probata/modules/engine/postgres/context_collection_native_results.go",
+    "modules/Probata/probata/modules/engine/postgres/context_collection_registry.go",
+    "modules/Probata/probata/modules/engine/postgres/context_collection_units.go",
+    "modules/Probata/probata/modules/engine/postgres/context_metadata_db.go",
+    "modules/Probata/probata/modules/engine/postgres/context_native_result_read.go",
+    "modules/Probata/probata/modules/engine/postgres/native_review_authority.go",
+    "modules/Probata/probata/modules/engine/postgres/native_review_store.go",
+    "modules/Probata/probata/modules/engine/proffer/context_first.go",
+    "modules/Probata/probata/modules/engine/runtimeapi/context_collections.go",
+    "modules/Probata/probata/modules/engine/runtimeapi/context_collections_test.go",
+    "modules/Probata/probata/modules/engine/runtimeapi/context_native_reads.go",
+    "modules/Probata/probata/modules/engine/runtimeapi/context_native_reads_integration_test.go",
+    "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go",
+    "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition.go",
+    "modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_composition_test.go",
+    "modules/Probata/probata/modules/engine/temporal/cmd/starter/main.go"
+  ],
+  "excluded_runtime_file": "modules/Probata/probata/modules/engine/tool-gateway.exe",
+  "excluded_reason": "Tracked Windows build output is not a Linux Go source/dependency input; baseline file preserved unchanged."
+}

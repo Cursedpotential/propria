@@ -1,0 +1,20 @@
+test_durable_partial_samples (__main__.Guards.test_durable_partial_samples) ... ok
+test_enoent_numeric (__main__.Guards.test_enoent_numeric) ... ok
+test_group_mismatch_never_signaled (__main__.Guards.test_group_mismatch_never_signaled) ... ok
+test_malformed_numeric_rejected (__main__.Guards.test_malformed_numeric_rejected) ... ok
+test_monitor_failure_reaps_only_owned_child (__main__.Guards.test_monitor_failure_reaps_only_owned_child) ... ERROR
+test_other_errors_rejected (__main__.Guards.test_other_errors_rejected) ... ok
+test_thresholds (__main__.Guards.test_thresholds) ... ok
+
+======================================================================
+ERROR: test_monitor_failure_reaps_only_owned_child (__main__.Guards.test_monitor_failure_reaps_only_owned_child)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "E:\AI_Workspace\Projects\Propria\_worktrees\wb-native-metadata-release-20261026\.local\u01-root-build-20261026\test_supervisor2.py", line 74, in test_monitor_failure_reaps_only_owned_child
+    raise RuntimeError('controlled monitor failure')
+RuntimeError: controlled monitor failure
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.129s
+
+FAILED (errors=1)

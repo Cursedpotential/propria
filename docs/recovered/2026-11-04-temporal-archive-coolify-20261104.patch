@@ -1,0 +1,1451 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 44c0af563..869ede076 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -2,6 +2,8 @@
+ 
+ Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
+ 
++**Before UI, donor or intake work, read** [docs/DONORS.md](docs/DONORS.md) and [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) (container/package/conversation/party definitions). Don't re-ask the owner (owner, 2026-10-31).
++
+ ## Sections
+ 
+ | # | Section |
+@@ -128,7 +130,8 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
+ **Every source enters context first, without an admission, approval, custody, evidence-promotion, or hashing gate.** Context is usable and searchable before optional review or deeper analysis.
+ 
+ - Keep three distinct source types and parser contracts: first-party human messaging, second-party human messaging, and the owner's conversations with AI.
+-- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats without publishing individual messages as search results.
++- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats as additional searchable records.
++- Search has no source-type barrier (owner correction, 2026-10-31; supersedes the 2026-10-08 wording that kept individual AI messages out of search results). Every record is searchable by any query: human messages, individual AI messages, whole chats, created works, chunks, documents. Source type (SMS, AI chat assistant/user, work product, etc.) is a label and a filter on results, never an exclusion. AI-chat hits are labelled as context, not evidence; each hit opens in its full conversation at that exact message and links to its exact original locator. Applies both before intake (SuperIndex discovery over the vault) and after intake (parsed context).
+ - All three types can feed context analysis. Only qualifying real messages, documents, media or other primary material may later enter a **separate, owner-directed evidence-promotion process**. AI chats remain context and are never evidence.
+ - Do not run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion, or a hash-mandatory context table merely to reuse an older workflow.
+ - Uncertainty becomes context metadata for later work, not a reason to withhold the source from context/search.
+@@ -145,6 +148,8 @@ _Byline: Codex · GPT-6 · 2026-10-08; direct owner correction in this chat._
+ 
+ ### One case identity; independent operating and feature flags (owner, 2026-10-05)
+ 
++> **Superseded in part (owner, 2026-10-31): Dev mode is removed.** There is one operating mode, Live. Delete Dev/Live mode parameters, selectors, guards and blockers; do not add new ones. The single case identity below still holds. Errors are never hidden: a missing setting or failed step returns a clear error that names what to fix, at the point of use, and never stops unrelated services.
++
+ **Live is the normal operating mode. Dev is an explicit operating policy, not a different case, dataset identity, person or source identity.** Every surface uses the same approved matter and court-case identifiers in both modes. Use **Dev / Live** and **Case page** in current product guidance.
+ 
+ - Feature flags are separate, narrowly named controls. Operating mode must not silently flip authentication, evidence guards, retention, rollback or unrelated features together.
+@@ -203,6 +208,14 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
+ 
+ ### Product ownership
+ 
++- **Move to the case vault (owner, 2026-10-31):** the owner can select a file, package or container and move it to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted; a failed verify stops the move and keeps the old copy, with a visible error. This supersedes ADR-0101's "refuse to move or delete marked members" for this owner-directed move only; nothing else moves or deletes originals. A marked package or container moves only whole: every move or delete checks the intake catalog first, and a file that belongs to a package cannot be moved or deleted on its own (the error names the package to move instead).
++- **Stores (owner, 2026-10-31):** Weaviate and Neo4j are dead; don't route new work to them. The one exception is Superindex search: leave its Weaviate data and code alone; the owner will handle it later. Everything else is SurrealDB (data, graph, full-text and vector search), including evidence, which is SurrealDB-only and currently empty. Only if Surreal can't run an advanced graph algorithm, Kuzu may be added alongside to compute it, with results written back to Surreal. That is a possibility, not a plan.
++- **Data boundary (owner, 2026-10-31):** PostgreSQL holds the records about the work: what a unit, container or package is and its members, marks and pinned B2 versions, processing runs, status and receipts (including move and verification receipts). SurrealDB holds the actual data: native records, normalized messages, attachments, chunks, search data, corrections and extracted results. Originals stay in B2 with manifests next to them. Every SurrealDB record carries its unit, source version and processing generation IDs so it traces to its PostgreSQL record; never copy catalog or receipt tables into SurrealDB.
++- **Internal calls (owner, 2026-10-31):** Probata services trust the private tailnet. Never add service-to-service tokens or bearer checks between them.
++- **Stage order (owner, 2026-10-31):** everything is context first, then analysis; it becomes evidence only when the owner flags it. Evidence is empty until then. AI chats are never evidence.
++- **Model calls (owner, 2026-10-31):** Agno is retired. The Workbench's model features (copilot, classification, sentiment, repairs, tools) call models through the LiteLLM proxy on the server (OpenAI-compatible); the web chat uses the Vercel AI SDK against the same proxy. DuckDB is 2.0 everywhere.
++- **One Probata backend (owner, 2026-10-31):** the Workbench is Probata. The Probata Platform API (`modules/Probata/probata/server/`) is the one backend: the Workbench API routes and the Intake (superindex) routes fold into it, giving one Python app and one URL behind the Workbench screen. No relay layer, no service token between them. This supersedes the 2026-09-12 isolation line above for Intake, the Workbench and Probata. Python Activities may still run in a separate worker process from the same codebase.
++
+ - Module-local contracts govern product responsibilities. One Git repository does not merge runtime, credential, storage or evidence authority.
+ - The evidence platform owns accepted evidence.
+ - Advocatio consumes versioned `LegalSourcePackage` references and retains private strategies and working drafts under its existing contracts.
+@@ -372,5 +385,6 @@ cd modules/Consignatio/Intake/backend && uv sync
+ | [docs/agents/data_model.md](docs/agents/data_model.md) | Stores, schemas, data model |
+ | [docs/agents/dependencies.md](docs/agents/dependencies.md) | Dependencies and package managers |
+ | [docs/agents/domain_rules.md](docs/agents/domain_rules.md) | Domain and business rules |
++| [docs/DONORS.md](docs/DONORS.md) | Donor decision per Workbench surface; anti-knockoff rule (mandatory before UI work) |
+ 
+ _End of AGENTS.md_
+diff --git a/modules/Consignatio/Intake/backend/src/casebible_index/investigation/container_api.py b/modules/Consignatio/Intake/backend/src/casebible_index/investigation/container_api.py
+new file mode 100644
+index 000000000..88c2a625c
+--- /dev/null
++++ b/modules/Consignatio/Intake/backend/src/casebible_index/investigation/container_api.py
+@@ -0,0 +1,574 @@
++"""Select and mark containers and packages (ADR-0101) through the existing Intake API.
++
++Inputs: caller identity headers and the selection UI's requests. Outputs: roots,
++a live B2 tree with catalog marks, catalog search, container and package records, and
++ContainerWorkflow
++progress. Effects: B2 listing reads, SurrealDB catalog reads, and Temporal starts/queries. Routes
++never write the catalog or a bucket; the Go ContainerWorkflow does, through Activities.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import os
++from contextlib import suppress
++from datetime import timedelta
++from typing import Annotated, Any
++
++import httpx
++from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
++from pydantic import ValidationError
++
++from ..catalog_source import catalog_dsn
++from ..identity import Identity, caller_with_matter
++from ..object_store import ObjectStore, ObjectStoreError, configured_credentials
++from . import container_catalog as catalog
++from .container_models import (
++    MAX_PACKAGE_BODY_BYTES,
++    ContainerRoot,
++    CreateContainerBody,
++    CreatePackageBody,
++    archive_suffix,
++    clean_path,
++    configured_roots,
++    container_base,
++    container_uuid,
++    package_uuid,
++)
++from .container_tree import (
++    ancestors,
++    catalog_search,
++    catalog_tree,
++    connect_catalog,
++    decode_cursor,
++    encode_cursor,
++    locate_hit,
++    shape_listing,
++)
++from .synapse import canonical
++from .synapse_activity import graph_session
++from .unit_catalog import SCOPE, identity, temporal_client
++
++WORKFLOW_NAME = "ContainerWorkflow"
++CONTAINER_PREFIX, PACKAGE_PREFIX = "container-", "package-"
++router = APIRouter(prefix="/context/containers", tags=["containers"])
++Id = Annotated[str, Path(min_length=1, max_length=256)]
++Caller = Annotated[Identity, Depends(caller_with_matter)]
++
++
++def root_of(root_id: str) -> ContainerRoot:
++    """Look up a configured B2 root or answer 422."""
++    try:
++        root = configured_roots().get(root_id)
++    except ValueError:
++        raise HTTPException(503, "Source roots are misconfigured") from None
++    if root is None:
++        raise HTTPException(422, "Unknown or unavailable source root")
++    return root
++
++
++def read_store(root: ContainerRoot, client: httpx.AsyncClient) -> ObjectStore:
++    """Build the read-only store for a root or answer 503 when its credential is absent."""
++    try:
++        return ObjectStore(configured_credentials(root.scheme), root.bucket, client)
++    except ObjectStoreError:
++        raise HTTPException(503, "Object store credential is not configured") from None
++
++
++@router.get("/roots")
++async def roots(who: Caller) -> list[dict]:
++    """List selectable roots: configured B2 roots, plus the Superindex catalog when it is
++    configured.
++
++    Inputs: caller identity. Output: [{id, label, kind: "b2"|"catalog"}]. Effects: environment
++    read only. Choose it first; its ids are what tree, search and container creation accept.
++    """
++    try:
++        items = [
++            {"id": r.root_id, "label": r.label, "kind": "b2"} for r in configured_roots().values()
++        ]
++    except ValueError:
++        raise HTTPException(503, "Source roots are misconfigured") from None
++    if catalog_dsn():
++        items.append({"id": "catalog", "label": "Superindex catalog", "kind": "catalog"})
++    return items
++
++
++async def join_marks(
++    request_scope: Identity,
++    root_id: str,
++    prefix: str,
++    entries: list[dict],
++    *,
++    scattered: bool = False,
++) -> None:
++    """Attach catalog marks to listed entries in place (container covering and package members).
++
++    Inputs: caller identity, root ID, the listed folder prefix, entries whose ``path`` is relative
++    to the root, and ``scattered``. Output: none. Effects: two indexed reads. A listing shares one
++    folder, so that folder's ancestors cover every entry; with ``scattered`` (search hits from
++    many folders) each entry's own ancestors are added so a container above any hit is found.
++    """
++    subject, matter = request_scope
++    paths = [e["path"] for e in entries]
++    if not paths:
++        return
++    covering = {*ancestors(prefix), *paths}
++    if scattered:
++        covering.update(a for path in paths for a in ancestors(path))
++    async with graph_session(subject) as (cs, _, _):
++        marks = await catalog.marks_for(cs, matter, root_id, paths, sorted(covering))
++    for entry in entries:
++        entry["marks"] = marks.get(entry["path"], [])
++
++
++@router.get("/tree")
++async def tree(
++    who: Caller,
++    root: Annotated[str, Query(min_length=1, max_length=128)],
++    prefix: Annotated[str, Query(max_length=1024)] = "",
++    cursor: Annotated[str, Query(max_length=2048)] = "",
++) -> dict:
++    """List one folder level of a root, live from B2 (or from the catalog for the catalog root).
++
++    Inputs: root ID, folder prefix and an opaque cursor. Output: {root, prefix, entries[{name,
++    path, kind: folder|file|archive, size?, modified?, b2_version?, marks[]}], next_cursor}.
++    Effects:
++    one B2 ListObjectVersions (or one catalog query) and one marks read. Choose it to browse; the
++    live listing is the truth and carries exact versions, the catalog root may lag the bucket.
++    """
++    scope = who
++    try:
++        folder = clean_path(prefix, allow_empty=True)
++    except ValueError as exc:
++        raise HTTPException(422, str(exc)) from None
++    if root == "catalog":
++        # The catalog pages by entry name; only B2 cursors carry encoded version markers.
++        dsn = catalog_dsn()
++        buckets = {r.bucket for r in configured_roots().values()}
++        if not dsn or len(buckets) != 1:
++            raise HTTPException(503, "The Superindex catalog is not configured for one bucket")
++        con = await asyncio.to_thread(connect_catalog, dsn)
++        try:
++            entries, nxt = await asyncio.to_thread(
++                catalog_tree, con, next(iter(buckets)), folder + "/" if folder else "", after=cursor
++            )
++        finally:
++            con.close()
++        return {"root": root, "prefix": folder, "entries": entries, "next_cursor": nxt}
++    try:
++        key_marker, version_marker = decode_cursor(cursor)
++    except ValueError as exc:
++        raise HTTPException(422, str(exc)) from None
++    chosen = root_of(root)
++    async with httpx.AsyncClient(timeout=60) as client:
++        store = read_store(chosen, client)
++        try:
++            page = await store.list_versions(
++                chosen.key(folder + "/" if folder else ""),
++                key_marker=key_marker,
++                version_id_marker=version_marker,
++            )
++        except ObjectStoreError:
++            raise HTTPException(502, "Bucket listing failed") from None
++    entries = shape_listing(chosen, folder, page)
++    await join_marks(scope, chosen.root_id, folder, entries)
++    return {
++        "root": root,
++        "prefix": folder,
++        "entries": entries,
++        "next_cursor": encode_cursor(page.next_key_marker, page.next_version_marker),
++    }
++
++
++@router.get("/search")
++async def search(
++    who: Caller,
++    q: Annotated[str, Query(min_length=2, max_length=256)],
++    root: Annotated[str, Query(max_length=128)] = "",
++    cursor: Annotated[str, Query(max_length=4096)] = "",
++) -> dict:
++    """Search catalog object keys, optionally inside one root.
++
++    Inputs: query text (literal, case-insensitive), optional root ID and the cursor from the
++    previous page. Output: {root, entries[], next_cursor} (null at the end; pass it back as
++    ``cursor`` to read the next page, so no hit is silently dropped) in the tree entry shape with
++    marks. Scoped to a root, ``path`` is relative to that root.
++    Unscoped, ``root`` is "catalog" and ``path`` is the full bucket key; each entry also has
++    ``root`` (the configured root ID that holds the key, or null) and ``root_path`` (the path
++    relative to that root, or null), and marks are joined for the matched ones. A hit with null
++    ``root`` lies outside every configured root and cannot be marked. Effects: one read-only catalog
++    query and one marks read per matched root. A hit is a pointer from the Superindex, not an
++    ingestion decision; use the live tree for versions.
++    """
++    scope = who
++    dsn = catalog_dsn()
++    if not dsn:
++        raise HTTPException(503, "The Superindex catalog is not configured")
++    available = configured_roots()
++    chosen = available.get(root) if root and root != "catalog" else None
++    if root and root != "catalog" and chosen is None:
++        raise HTTPException(422, "Unknown or unavailable source root")
++    buckets = [chosen.bucket] if chosen else sorted({r.bucket for r in available.values()})
++    con = await asyncio.to_thread(connect_catalog, dsn)
++    try:
++        try:
++            entries, next_cursor = await asyncio.to_thread(
++                catalog_search, con, buckets, chosen.prefix if chosen else "", q, after=cursor
++            )
++        except ValueError as exc:
++            raise HTTPException(422, str(exc)) from None
++    finally:
++        con.close()
++    if chosen:
++        for entry in entries:
++            entry.pop("bucket", None)
++            entry["path"] = entry["path"][len(chosen.prefix) :]
++        await join_marks(scope, chosen.root_id, "", entries, scattered=True)
++        return {"root": root, "entries": entries, "next_cursor": next_cursor}
++    await place_hits(scope, list(available.values()), entries)
++    return {"root": "catalog", "entries": entries, "next_cursor": next_cursor}
++
++
++async def place_hits(scope: Identity, roots: list[ContainerRoot], entries: list[dict]) -> None:
++    """Add ``root`` and ``root_path`` to unscoped search hits and join their marks, in place.
++
++    Inputs: caller identity, the configured roots, and hits that carry ``bucket`` and a full key as
++    ``path``. Output: none. Effects: sets ``root`` (root ID or None) and ``root_path`` (path
++    relative to that root or None) on every hit, removes ``bucket``, and reads marks once per
++    matched root. ``path`` keeps the full bucket key. Choose it for a search that names no root,
++    so the caller can mark a hit under the root and path the tree uses.
++    """
++    by_root: dict[str, list[dict]] = {}
++    for entry in entries:
++        located = locate_hit(roots, entry.pop("bucket", ""), entry["path"])
++        entry["root"], entry["root_path"] = (
++            (located[0].root_id, located[1]) if located else (None, None)
++        )
++        if located:
++            by_root.setdefault(located[0].root_id, []).append(entry)
++    for root_id, hits in by_root.items():
++        relative = [{"path": hit["root_path"]} for hit in hits]
++        await join_marks(scope, root_id, "", relative, scattered=True)
++        for hit, joined in zip(hits, relative, strict=True):
++            hit["marks"] = joined["marks"]
++
++
++async def start_workflow(prefix: str, key: list[str], payload: dict[str, Any]) -> str:
++    """Start (or join, for the same key) the Go ContainerWorkflow and return its workflow ID."""
++    from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
++    from temporalio.exceptions import WorkflowAlreadyStartedError
++
++    queue = os.environ.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "")
++    if len(canonical(payload).encode()) > MAX_PACKAGE_BODY_BYTES + 64 * 1024:
++        raise HTTPException(
++            413, "Command exceeds its bound; select folders instead of listing files"
++        )
++    client = await temporal_client()
++    workflow_id = prefix + identity([SCOPE, *key])
++    with suppress(WorkflowAlreadyStartedError):
++        await client.start_workflow(
++            WORKFLOW_NAME,
++            payload,
++            id=workflow_id,
++            task_queue=queue,
++            execution_timeout=timedelta(hours=12),
++            rpc_timeout=timedelta(seconds=5),
++            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
++            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
++        )
++    return workflow_id
++
++
++@router.post("", status_code=202)
++async def create_container(who: Caller, body: CreateContainerBody) -> dict:
++    """Mark a folder or archive as a container and start ContainerWorkflow.
++
++    Inputs: {root, path, label?, request_key}; path is a folder or an archive. Output:
++    {container_id, workflow_id}. Effects: one Temporal start. The workflow pins each member's B2
++    version, inventories an archive, writes the manifest next to the files and records the mark;
++    it also refuses a path that holds nothing or a selection that would split or nest inside
++    a marked container, and that error shows on the progress card. Marking moves, copies and
++    deletes nothing. Selecting the same export again is a refresh; it never drops a mark.
++    """
++    subject, matter = who
++    root = root_of(body.root)
++    base = container_base(body.path)
++    path_kind = "archive" if archive_suffix(body.path) else "folder"
++    container_id = container_uuid(subject, matter, root.root_id, base)
++    label = (body.label or "").strip() or base.rsplit("/", 1)[-1]
++    payload = {
++        "kind": "container",
++        "mode": "LIVE",  # the Go workflow still expects the field
++        "subject": subject,
++        "matter_id": matter,
++        "request_key": body.request_key,
++        "container_id": container_id,
++        "root": root.root_id,
++        "path": body.path,
++        "base": base,
++        "path_kind": path_kind,
++        "label": label,
++        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
++    }
++    workflow_id = await start_workflow(
++        CONTAINER_PREFIX, [subject, matter, container_id, body.request_key], payload
++    )
++    return {"container_id": container_id, "workflow_id": workflow_id}
++
++
++def list_view(row: dict, packages: int) -> dict:
++    """Project a container row to the list shape."""
++    return {
++        "container_id": row["container_id"],
++        "label": row["label"],
++        "root": row["root"],
++        "path": row["path"],
++        "member_count": row["member_count"],
++        "package_count": packages,
++        "manifest_status": row["manifest_status"],
++    }
++
++
++@router.get("")
++async def list_containers(who: Caller, cursor: Annotated[str, Query(max_length=512)] = "") -> dict:
++    """Page the marked containers.
++
++    Inputs: opaque cursor. Output: {items[{container_id, label, root, path, member_count,
++    package_count, manifest_status}], next_cursor}. Effects: hosted reads only.
++    """
++    subject, matter = who
++    async with graph_session(subject) as (cs, _, _):
++        rows, nxt = await catalog.list_containers(cs, matter, after=cursor)
++        items = [
++            list_view(
++                r,
++                await catalog.count_rows(
++                    cs,
++                    "context_unit_catalog",
++                    matter,
++                    "container_id = $cid",
++                    cid=r["container_id"],
++                ),
++            )
++            for r in rows
++        ]
++    return {"items": items, "next_cursor": nxt}
++
++
++def member_view(row: dict) -> dict:
++    """Project a member row to the API shape: path, pinned size and B2 version, mapping, status."""
++    view = {k: row[k] for k in ("path", "size", "b2_version", "status")}
++    if row.get("archive_entry"):
++        view["archive_entry"] = row["archive_entry"]
++    if row.get("mismatch"):
++        view["mismatch"] = row["mismatch"]
++    return view
++
++
++@router.get("/{container_id}")
++async def read_container(
++    who: Caller,
++    container_id: Id,
++    members_cursor: Annotated[str, Query(max_length=1024)] = "",
++) -> dict:
++    """Reopen one container with its packages, manifest outcome and a page of members.
++
++    Inputs: container ID and a members cursor (the last path of the previous page). Output:
++    {container, packages[], manifest{status: pending|written|credential_missing|failed, path?,
++    revision?, mismatches[]}, members[{path, size, b2_version, archive_entry?, status:
++    ok|changed|missing}], members_next_cursor}. Effects: hosted reads. Members are paged, so a
++    container of any size reopens in bounded responses.
++    """
++    subject, matter = who
++    async with graph_session(subject) as (cs, _, _):
++        row = await catalog.get_container(cs, matter, container_id)
++        if row is None:
++            raise HTTPException(404, "Container is unavailable in the selected scope")
++        packages = await catalog.packages_of(cs, matter, container_id)
++        members, nxt = await catalog.page_members(cs, matter, container_id, after=members_cursor)
++    detail = {
++        k: v
++        for k, v in row.items()
++        if k not in {"manifest", "mismatches", "scope", "actor", "matter_id"}
++    }
++    manifest = {k: v for k, v in (row.get("manifest") or {}).items() if v not in (None, "")}
++    return {
++        "container": {**detail, "package_count": len(packages)},
++        "packages": packages,
++        "manifest": {
++            **manifest,
++            "mismatch_count": row.get("mismatch_count", 0),
++            "mismatches": row.get("mismatches", []),
++        },
++        "members": [member_view(m) for m in members],
++        "members_next_cursor": nxt,
++    }
++
++
++async def read_package_body(request: Request) -> CreatePackageBody:
++    """Read the package request with a bound that Temporal can carry, or answer 413/422."""
++    raw = bytearray()
++    async for chunk in request.stream():
++        raw.extend(chunk)
++        if len(raw) > MAX_PACKAGE_BODY_BYTES:
++            raise HTTPException(
++                413,
++                "Package request is too large; select folders ending in / instead of every file",
++            )
++    try:
++        return CreatePackageBody.model_validate_json(raw)
++    except ValidationError as exc:
++        raise HTTPException(422, "Invalid package request: " + str(exc)) from None
++
++
++@router.post("/{container_id}/packages", status_code=202)
++async def create_package(who: Caller, container_id: Id, request: Request) -> dict:
++    """Mark a package inside a container and start ContainerWorkflow for it.
++
++    Inputs: {name, members[{path}], request_key}; a member path is a container member, or a folder
++    ending in / that selects every member beneath it, so the body stays small for a large package.
++    Output: {package_id, workflow_id}; package_id is the unit ID. Effects: reads the container
++    row, then one Temporal start. The workflow checks every member lies inside the container and
++    that error shows on the progress card. Packages may overlap without copying; a package never
++    spans containers; names are unique per container (409).
++    """
++    subject, matter = who
++    body = await read_package_body(request)
++    package_id = package_uuid(subject, matter, container_id, body.request_key)
++    fingerprint = identity([canonical(body.model_dump(exclude={"request_key"}))])
++    async with graph_session(subject) as (cs, _, _):
++        row = await catalog.get_container(cs, matter, container_id)
++        if row is None:
++            raise HTTPException(
++                404, "Container is unavailable in the selected scope (mark it first)"
++            )
++        existing = await catalog.packages_of(cs, matter, container_id)
++        if any(p["name"] == body.name and p["package_id"] != package_id for p in existing):
++            raise HTTPException(
++                409, f"A package named {body.name!r} already exists in this container"
++            )
++        if any(p["package_id"] == package_id and p["fingerprint"] != fingerprint for p in existing):
++            raise HTTPException(409, "Request key already identifies a different package")
++    payload = {
++        "kind": "package",
++        "mode": "LIVE",  # the Go workflow still expects the field
++        "subject": subject,
++        "matter_id": matter,
++        "request_key": body.request_key,
++        "container_id": container_id,
++        "root": row["root"],
++        "path": row["path"],
++        "base": row["base"],
++        "path_kind": row["kind"],
++        "label": row["label"],
++        "package_id": package_id,
++        "package_name": body.name,
++        "fingerprint": fingerprint,
++        "members": [m.model_dump() for m in body.members],
++        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
++    }
++    workflow_id = await start_workflow(
++        PACKAGE_PREFIX, [subject, matter, container_id, body.request_key, fingerprint], payload
++    )
++    return {"package_id": package_id, "workflow_id": workflow_id}
++
++
++async def queue_pollers(client: Any, task_queue: str, activity: bool = False) -> int | None:
++    """Count the workers currently polling a Temporal task queue, or None when it cannot be read.
++
++    Inputs: a connected Temporal client, the queue name, and whether to ask about Activity (not
++    workflow) pollers. Output: the poller count, where 0 truly means no worker is listening, or
++    None if the lookup failed. Effects: one DescribeTaskQueue call. A failure is never reported as
++    0.
++    """
++    from temporalio.api.enums.v1 import TaskQueueType
++    from temporalio.api.taskqueue.v1 import TaskQueue
++    from temporalio.api.workflowservice.v1 import DescribeTaskQueueRequest
++
++    if not task_queue:
++        return None
++    try:
++        response = await client.workflow_service.describe_task_queue(
++            DescribeTaskQueueRequest(
++                namespace=client.namespace,
++                task_queue=TaskQueue(name=task_queue),
++                task_queue_type=TaskQueueType.TASK_QUEUE_TYPE_ACTIVITY
++                if activity
++                else TaskQueueType.TASK_QUEUE_TYPE_WORKFLOW,
++            )
++        )
++        return len(response.pollers)
++    except Exception:
++        return None
++
++
++@router.get("/{container_id}/workflow/{workflow_id}")
++async def read_workflow(who: Caller, container_id: Id, workflow_id: Id) -> dict:
++    """Report live or final progress of one ContainerWorkflow run.
++
++    Inputs: container ID and the workflow ID returned by a create call. Output: {state, steps[{name,
++    state, detail?}]} from the workflow's `progress` query while it runs, or its final result once
++    closed, plus `pollers` (workers polling the workflow's task queue) and `activity_pollers`
++    (the Activity queue). Each is an integer from DescribeTaskQueue, or null when that lookup
++    failed; 0 means no worker is listening and the run will not advance. Effects: one Temporal
++    describe, one query and two DescribeTaskQueue calls; 404 when the workflow is unknown or
++    belongs to another container.
++    """
++    from temporalio.client import WorkflowExecutionStatus
++    from temporalio.service import RPCError, RPCStatusCode
++
++    if not workflow_id.startswith((CONTAINER_PREFIX, PACKAGE_PREFIX)):
++        raise HTTPException(404, "Workflow is unavailable")
++    client = await temporal_client()
++    handle = client.get_workflow_handle(workflow_id)
++    status, queue = None, ""
++    try:
++        description = await handle.describe()
++        status, queue = description.status, description.task_queue
++        progress = await (
++            handle.query("progress")
++            if status == WorkflowExecutionStatus.RUNNING
++            else handle.result()
++        )
++    except RPCError as exc:
++        if exc.status == RPCStatusCode.NOT_FOUND:
++            raise HTTPException(404, "Workflow is unavailable") from None
++        raise HTTPException(503, "Workflow service is unavailable") from None
++    except Exception as exc:  # closed without a result (failure, cancel, timeout)
++        cause = getattr(exc, "cause", None) or exc
++        return {
++            "state": "failed",
++            "steps": [],
++            "error": str(cause)[:500],
++            "temporal_status": status.name if status else "UNKNOWN",
++            "pollers": await queue_pollers(client, queue),
++        }
++    if progress.get("container_id") != container_id:
++        raise HTTPException(404, "Workflow is unavailable")
++    return {
++        **progress,
++        "temporal_status": status.name,
++        "pollers": await queue_pollers(client, queue),
++        "activity_pollers": await queue_pollers(
++            client, os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"), activity=True
++        ),
++    }
++
++
++@router.post("/guard")
++async def guard(who: Caller, body: dict) -> dict:
++    """Say whether paths may be moved, deleted or split: marked members are refused.
++
++    Inputs: {root, paths[], operation}. Output: {blocked, reasons[{path, container_id, container,
++    rule}]}. Effects: hosted reads only. Every path in the request is checked; none is skipped.
++    A path is blocked if it is, or lies under, a marked container's folder or archive, or is its
++    manifest or manifest folder. Call it before any operation that would move or delete
++    originals; it changes nothing itself.
++    """
++    subject, matter = who
++    root = root_of(str(body.get("root", "")))
++    paths = [clean_path(str(p)) for p in body.get("paths", [])]
++    async with graph_session(subject) as (cs, _, _):
++        containers = await catalog.containers_in_root(cs, matter, root.root_id)
++    return catalog.blocked_paths(containers, paths, str(body.get("operation", "")))
+diff --git a/modules/Consignatio/Intake/backend/tests/test_container_api.py b/modules/Consignatio/Intake/backend/tests/test_container_api.py
+new file mode 100644
+index 000000000..a043fc85f
+--- /dev/null
++++ b/modules/Consignatio/Intake/backend/tests/test_container_api.py
+@@ -0,0 +1,591 @@
++"""Container routes: identity, tree with marks, creation, packages, guard, progress.
++
++The catalog is real embedded SurrealDB and the bucket an S3-compatible fake. Only Temporal is stood
++in
++for, because no Temporal server runs in a test: the start call is recorded and the pollers lookup is
++driven with a minimal service object.
++"""
++
++from __future__ import annotations
++
++import duckdb
++import httpx
++import pytest
++import pytest_asyncio
++from container_fixtures import (
++    PREFIX,
++    FakeBucket,
++    command,
++    embedded_store,
++    install_bucket,
++    make_zip,
++    mark,
++    patch_sessions,
++)
++from fastapi import FastAPI
++
++from casebible_index.investigation import container_activities, container_api, container_tree
++from casebible_index.investigation.container_api import queue_pollers
++
++pytestmark = pytest.mark.asyncio
++HEADERS = {
++    "X-Propria-Subject": "owner",
++    "X-Propria-Matter-Id": "matter-1",
++}
++
++
++@pytest_asyncio.fixture
++async def api(monkeypatch, tmp_path):
++    """The container router over a seeded bucket and catalog; yields (client, bucket, started)."""
++    real_async = httpx.AsyncClient
++    bucket = FakeBucket()
++    entries = {"message_1.json": b"{}" * 10, "photos/a.jpg": b"x" * 50}
++    bucket.put(PREFIX + "Exports/FB.zip", make_zip(entries))
++    for name, data in entries.items():
++        bucket.put(PREFIX + "Exports/FB/" + name, data)
++    bucket.put(PREFIX + "Exports/Other/readme.txt", b"hi")
++    monkeypatch.setenv("INTAKE_SPOOL_DIR", str(tmp_path))
++    install_bucket(monkeypatch, tmp_path, bucket)
++    started: list[dict] = []
++
++    async def start(prefix, key, payload):
++        started.append({"prefix": prefix, "payload": payload})
++        return prefix + "workflow-1"
++
++    monkeypatch.setattr(container_api, "start_workflow", start)
++    app = FastAPI()
++    app.include_router(container_api.router)
++    async with embedded_store() as store:
++        patch_sessions(monkeypatch, store)
++        async with real_async(
++            transport=httpx.ASGITransport(app=app), base_url="http://test"
++        ) as client:
++            yield client, bucket, started
++
++
++async def test_every_route_needs_the_subject_and_matter_headers(api):
++    client, _, _ = api
++    missing = await client.get("/context/containers/roots")
++    assert missing.status_code == 403 and "X-Propria-Subject" in missing.json()["detail"]
++    no_matter = await client.get(
++        "/context/containers/roots", headers={"X-Propria-Subject": "owner"}
++    )
++    assert no_matter.status_code == 403 and "X-Propria-Matter-Id" in no_matter.json()["detail"]
++    clash = await client.get(
++        "/context/containers/roots", headers={**HEADERS, "X-authentik-uid": "someone-else"}
++    )
++    assert clash.status_code == 403
++
++
++async def test_roots_lists_the_b2_root_and_the_catalog_only_when_configured(api, monkeypatch):
++    client, _, _ = api
++    monkeypatch.delenv("INTAKE_CATALOG_DSN", raising=False)
++    assert (await client.get("/context/containers/roots", headers=HEADERS)).json() == [
++        {"id": "b2-vault", "label": "B2 / Casevault", "kind": "b2"}
++    ]
++    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
++    kinds = [
++        r["kind"] for r in (await client.get("/context/containers/roots", headers=HEADERS)).json()
++    ]
++    assert kinds == ["b2", "catalog"]
++
++
++async def test_tree_lists_live_b2_with_versions_and_joins_marks(api, monkeypatch):
++    client, _, _ = api
++    top = (
++        await client.get(
++            "/context/containers/tree",
++            params={"root": "b2-vault", "prefix": "Exports"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert [(e["name"], e["kind"]) for e in top["entries"]] == [
++        ("FB", "folder"),
++        ("Other", "folder"),
++        ("FB.zip", "archive"),
++    ]
++    assert (
++        top["entries"][2]["b2_version"]
++        and top["entries"][2]["size"] > 0
++        and top["next_cursor"] is None
++    )
++    await mark(command())
++    inside = (
++        await client.get(
++            "/context/containers/tree",
++            params={"root": "b2-vault", "prefix": "Exports/FB"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert [e["name"] for e in inside["entries"]] == ["photos", "message_1.json"]
++    assert all(
++        e["marks"] == [{"kind": "container", "id": "c-fb", "name": "FB export"}]
++        for e in inside["entries"]
++    )
++    assert inside["entries"][1]["b2_version"]
++    beside = (
++        await client.get(
++            "/context/containers/tree",
++            params={"root": "b2-vault", "prefix": "Exports"},
++            headers=HEADERS,
++        )
++    ).json()
++    marked = {e["name"]: e["marks"] for e in beside["entries"]}
++    assert marked["FB"] and marked["FB.zip"] and marked["Other"] == []
++
++
++async def test_tree_pages_with_a_cursor_and_rejects_escapes(api):
++    client, bucket, _ = api
++    for i in range(5):
++        bucket.put(PREFIX + f"Paged/f{i}.txt", b"x")
++    first = (
++        await client.get(
++            "/context/containers/tree",
++            params={"root": "b2-vault", "prefix": "Paged"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert len(first["entries"]) == 5
++    for bad in ("../x", "/abs", "a//b"):
++        r = await client.get(
++            "/context/containers/tree", params={"root": "b2-vault", "prefix": bad}, headers=HEADERS
++        )
++        assert r.status_code == 422
++    assert (
++        await client.get("/context/containers/tree", params={"root": "nope"}, headers=HEADERS)
++    ).status_code == 422
++    assert (
++        await client.get(
++            "/context/containers/tree", params={"root": "b2-vault", "cursor": "!!"}, headers=HEADERS
++        )
++    ).status_code == 422
++
++
++async def test_creating_a_container_starts_the_workflow_with_a_stable_id(api):
++    client, _, started = api
++    body = {"root": "b2-vault", "path": "Exports/FB.zip", "request_key": "rk-1"}
++    first = await client.post(
++        "/context/containers", json=body, headers={**HEADERS, "Idempotency-Key": "rk-1"}
++    )
++    assert first.status_code == 202
++    again = await client.post("/context/containers", json=body, headers=HEADERS)
++    assert first.json()["container_id"] == again.json()["container_id"]
++    folder = await client.post(
++        "/context/containers", json={**body, "path": "Exports/FB"}, headers=HEADERS
++    )
++    assert folder.json()["container_id"] == first.json()["container_id"], (
++        "folder and archive are one container"
++    )
++    payload = started[0]["payload"]
++    assert (
++        payload["kind"] == "container"
++        and payload["path_kind"] == "archive"
++        and payload["base"] == "Exports/FB"
++    )
++    assert first.json()["workflow_id"] == "container-workflow-1"
++
++
++async def test_creation_rejects_bad_requests_before_dispatch(api):
++    client, _, started = api
++    ok = {"root": "b2-vault", "path": "Exports/FB", "request_key": "k"}
++    assert (
++        await client.post("/context/containers", json={**ok, "path": "../x"}, headers=HEADERS)
++    ).status_code == 422
++    assert (
++        await client.post("/context/containers", json={**ok, "root": "r2"}, headers=HEADERS)
++    ).status_code == 422
++    assert started == []
++
++
++async def test_creation_leaves_existence_and_nesting_checks_to_the_activity(api):
++    """The route does no bucket or catalog pre-flight: a missing or nested path still starts."""
++    client, bucket, started = api
++    await mark(command())
++    before = len(bucket.requests)
++    ok = {"root": "b2-vault", "request_key": "k"}
++    for path in ("Exports/Missing", "Exports/FB/photos"):
++        created = await client.post(
++            "/context/containers", json={**ok, "path": path}, headers=HEADERS
++        )
++        assert created.status_code == 202
++    assert len(started) == 2 and len(bucket.requests) == before
++
++
++async def test_a_folder_whose_first_key_is_deleted_still_counts_as_existing(api, monkeypatch):
++    """Delete markers are filtered, so the first page can be empty while a later one is not."""
++    _, bucket, _ = api
++    for name in ("a-gone.txt", "b-gone.txt"):
++        bucket.put(PREFIX + "Exports/Mixed/" + name, b"old")
++        bucket.remove(PREFIX + "Exports/Mixed/" + name)
++    bucket.put(PREFIX + "Exports/Mixed/c-live.txt", b"live")
++    # One key per page, so the first two pages hold nothing but delete markers.
++    monkeypatch.setattr(container_activities, "EXISTENCE_PAGE", 1)
++    cmd = command("Exports/Mixed", container_id="c-mixed")
++    pinned = await container_activities.container_members_activity({"command": cmd})
++    assert pinned["member_count"] == 1
++    # A folder whose every key is deleted is refused by the Activity.
++    bucket.remove(PREFIX + "Exports/Mixed/c-live.txt")
++    other = command("Exports/Mixed", container_id="c-mixed-2")
++    with pytest.raises(Exception, match="Nothing exists"):
++        await container_activities.container_members_activity({"command": other})
++
++
++async def test_any_under_follows_the_cursor_past_many_filtered_pages(api):
++    _, bucket, _ = api
++    for number in range(250):
++        key = PREFIX + f"Exports/Wide/{number:04d}.txt"
++        bucket.put(key, b"old")
++        bucket.remove(key)
++    bucket.put(PREFIX + "Exports/Wide/9999.txt", b"live")
++    root = container_api.root_of("b2-vault")
++    async with httpx.AsyncClient() as http:
++        store = container_api.read_store(root, http)
++        assert await container_activities.any_under(store, root, "Exports/Wide/") is True
++        assert await container_activities.any_under(store, root, "Exports/Nothing/") is False
++
++
++async def test_a_mode_parameter_from_an_older_client_is_ignored(api):
++    client, _, started = api
++    for mode in ("DEV", "TEST", "dev"):
++        r = await client.post(
++            "/context/containers",
++            params={"mode": mode},
++            json={"root": "b2-vault", "path": "Exports/FB", "request_key": "k"},
++            headers=HEADERS,
++        )
++        assert r.status_code == 202
++    assert len(started) == 3
++    assert (
++        await client.get("/context/containers", params={"mode": "DEV"}, headers=HEADERS)
++    ).status_code == 200
++
++
++async def test_list_and_read_page_members_and_report_the_manifest(api):
++    client, _, _ = api
++    await mark(command())
++    listing = (await client.get("/context/containers", headers=HEADERS)).json()
++    assert listing["items"] == [
++        {
++            "container_id": "c-fb",
++            "label": "FB export",
++            "root": "b2-vault",
++            "path": "Exports/FB",
++            "member_count": 2,
++            "package_count": 0,
++            "manifest_status": "credential_missing",
++        }
++    ]
++    assert listing["next_cursor"] is None
++    detail = (await client.get("/context/containers/c-fb", headers=HEADERS)).json()
++    assert detail["container"]["archive_state"] == "extracted" and detail["packages"] == []
++    assert detail["manifest"]["status"] == "credential_missing"
++    assert (
++        detail["manifest"]["path"] == "Exports/FB.propria.json"
++        and detail["manifest"]["mismatches"] == []
++    )
++    assert [(m["path"], m["status"]) for m in detail["members"]] == [
++        ("Exports/FB/message_1.json", "ok"),
++        ("Exports/FB/photos/a.jpg", "ok"),
++    ]
++    assert (
++        detail["members"][0]["archive_entry"] == "message_1.json"
++        and detail["members"][0]["b2_version"]
++    )
++    assert detail["members_next_cursor"] is None
++    assert (await client.get("/context/containers/nope", headers=HEADERS)).status_code == 404
++
++
++async def test_package_creation_needs_a_marked_container_and_leaves_member_checks_to_the_activity(
++    api,
++):
++    client, _, started = api
++    await mark(command())
++    body = {
++        "name": "Chats",
++        "request_key": "p1",
++        "members": [{"path": "Exports/Other/readme.txt"}, {"path": "Exports/FB/nothing/"}],
++    }
++    assert (
++        await client.post("/context/containers/missing/packages", json=body, headers=HEADERS)
++    ).status_code == 404
++    assert (
++        await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
++    ).status_code == 202
++    started.clear()
++    ok = {
++        "name": "Chats",
++        "request_key": "p1",
++        "members": [{"path": "Exports/FB/"}, {"path": "Exports/FB/message_1.json"}],
++    }
++    good = await client.post("/context/containers/c-fb/packages", json=ok, headers=HEADERS)
++    assert good.status_code == 202 and good.json()["workflow_id"] == "package-workflow-1"
++    sent = started[0]["payload"]
++    assert sent["package_id"] == good.json()["package_id"] and sent["kind"] == "package"
++    assert sent["members"] == ok["members"]
++    again = await client.post("/context/containers/c-fb/packages", json=ok, headers=HEADERS)
++    assert again.json()["package_id"] == good.json()["package_id"]
++
++
++async def test_oversized_package_bodies_are_refused_and_folders_keep_them_small(api):
++    client, _, _ = api
++    await mark(command())
++    huge = {
++        "name": "n",
++        "request_key": "k",
++        "members": [{"path": "Exports/FB/" + "x" * 900 + str(i)} for i in range(2000)],
++    }
++    assert (
++        await client.post("/context/containers/c-fb/packages", json=huge, headers=HEADERS)
++    ).status_code == 413
++
++
++async def test_package_name_and_request_key_conflicts(api):
++    client, _, _ = api
++    from casebible_index.investigation import container_catalog as catalog
++
++    await mark(command())
++    store = await _store()
++    await catalog.write_package_row(
++        store,
++        "matter-1",
++        "pkg-existing",
++        "c-fb",
++        {
++            "category": "unknown",
++            "unit_slug": "Chats",
++            "metadata": {"fingerprint": "fp"},
++            "member_count": 1,
++        },
++        "Chats",
++    )
++    body = {"name": "Chats", "request_key": "new-key", "members": [{"path": "Exports/FB/"}]}
++    taken = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
++    assert taken.status_code == 409 and "already exists" in taken.json()["detail"]
++
++
++async def _store():
++    """The embedded store the patched sessions yield."""
++    import casebible_index.investigation.container_api as module
++
++    async with module.graph_session("owner") as (store, _, _):
++        return store
++
++
++async def test_guard_refuses_marked_members_manifests_and_archives(api):
++    client, _, _ = api
++    await mark(command())
++    paths = [
++        "Exports/FB/photos/a.jpg",
++        "Exports/FB.zip",
++        "Exports/FB.propria.json",
++        "Exports/FB.packages/x.propria.json",
++        "Exports/Other/readme.txt",
++    ]
++    r = (
++        await client.post(
++            "/context/containers/guard",
++            json={"root": "b2-vault", "paths": paths, "operation": "delete"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert r["blocked"] and [x["path"] for x in r["reasons"]] == paths[:4]
++    assert r["reasons"][0]["rule"] == "inside a marked container"
++    free = (
++        await client.post(
++            "/context/containers/guard",
++            json={"root": "b2-vault", "paths": paths[4:], "operation": "move"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert free["blocked"] is False
++
++
++async def test_workflow_progress_rejects_foreign_ids(api):
++    client, _, _ = api
++    assert (
++        await client.get("/context/containers/c-fb/workflow/process-unit-x", headers=HEADERS)
++    ).status_code == 404
++
++
++class _Service:
++    """A minimal Temporal workflow service: it answers DescribeTaskQueue like the real one."""
++
++    def __init__(self, pollers=None, fail=False):
++        self.pollers, self.fail, self.asked = pollers, fail, []
++
++    async def describe_task_queue(self, request):
++        self.asked.append((request.task_queue.name, request.task_queue_type))
++        if self.fail:
++            raise RuntimeError("temporal unavailable")
++        return type("Response", (), {"pollers": [object()] * self.pollers})()
++
++
++class _Client:
++    namespace = "default"
++
++    def __init__(self, service):
++        self.workflow_service = service
++
++
++async def test_pollers_are_counted_and_a_failed_lookup_is_null_never_zero():
++    assert await queue_pollers(_Client(_Service(3)), "proffer-desktop-v1") == 3
++    assert await queue_pollers(_Client(_Service(0)), "proffer-desktop-v1") == 0
++    assert await queue_pollers(_Client(_Service(fail=True)), "proffer-desktop-v1") is None
++    assert await queue_pollers(_Client(_Service(1)), "") is None
++    service = _Service(2)
++    await queue_pollers(_Client(service), "superindex", activity=True)
++    assert service.asked == [("superindex", 2)]  # TASK_QUEUE_TYPE_ACTIVITY
++
++
++async def test_catalog_search_and_tree_use_literal_matching_over_the_catalog_view():
++    con = duckdb.connect()
++    con.execute("ATTACH ':memory:' AS catalog")
++    con.execute("CREATE SCHEMA catalog.si")
++    con.execute(
++        "CREATE TABLE catalog.si.si_superindex_source_current (key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"  # noqa: E501
++    )
++    rows = [
++        ("consignatio/casevault/Exports/FB.zip", 9, "salem-data"),
++        ("consignatio/casevault/Exports/FB/a_b.json", 3, "salem-data"),
++        ("consignatio/casevault/Exports/FB/axb.json", 3, "salem-data"),
++        ("elsewhere/x.txt", 1, "other"),
++    ]
++    con.executemany(
++        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, ?, ?, '2026-01-01')",
++        rows,
++    )
++    hits, nxt = container_tree.catalog_search(con, ["salem-data"], PREFIX, "A_B")
++    assert nxt is None
++    assert [h["path"] for h in hits] == ["consignatio/casevault/Exports/FB/a_b.json"], (
++        "_ is not a wildcard"
++    )
++    assert (
++        container_tree.catalog_search(con, ["salem-data"], PREFIX, "zip")[0][0]["kind"] == "archive"
++    )
++    first, cursor = container_tree.catalog_search(con, ["salem-data"], PREFIX, "FB", limit=1)
++    second, last = container_tree.catalog_search(
++        con, ["salem-data"], PREFIX, "FB", after=cursor, limit=5
++    )
++    assert len(first) == 1 and cursor and len(second) == 2 and last is None, (
++        "search pages on, nothing is dropped"
++    )
++    entries, nxt = container_tree.catalog_tree(con, "salem-data", PREFIX + "Exports/")
++    assert [(e["name"], e["kind"]) for e in entries] == [
++        ("FB", "folder"),
++        ("FB.zip", "archive"),
++    ] and nxt is None
++
++
++async def test_catalog_tree_accepts_its_own_name_cursor(api, monkeypatch):
++    """The catalog root pages by entry name; that cursor must not go through the B2 decoder."""
++    client, _, _ = api
++    con = duckdb.connect()
++    con.execute("ATTACH ':memory:' AS catalog")
++    con.execute("CREATE SCHEMA catalog.si")
++    con.execute(
++        "CREATE TABLE catalog.si.si_superindex_source_current "
++        "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
++    )
++    con.executemany(
++        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, 1, 'salem-data', '2026-01-01')",  # noqa: E501
++        [(PREFIX + "Exports/a.json",), (PREFIX + "Exports/b.json",)],
++    )
++    from casebible_index.investigation import container_api
++
++    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
++    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
++    response = await client.get(
++        "/context/containers/tree",
++        params={"root": "catalog", "prefix": "consignatio/casevault/Exports", "cursor": "a.json"},
++        headers=HEADERS,
++    )
++    assert response.status_code == 200, response.text
++    assert [e["name"] for e in response.json()["entries"]] == ["b.json"]
++
++
++def _search_catalog(rows: list[tuple[str, str]]) -> duckdb.DuckDBPyConnection:
++    """A catalog view holding (bucket, key) rows, each 1 byte."""
++    con = duckdb.connect()
++    con.execute("ATTACH ':memory:' AS catalog")
++    con.execute("CREATE SCHEMA catalog.si")
++    con.execute(
++        "CREATE TABLE catalog.si.si_superindex_source_current "
++        "(key VARCHAR, size BIGINT, bucket VARCHAR, modtime VARCHAR)"
++    )
++    con.executemany(
++        "INSERT INTO catalog.si.si_superindex_source_current VALUES (?, 1, ?, '2026-01-01')",
++        [(key, bucket) for bucket, key in rows],
++    )
++    return con
++
++
++async def test_unscoped_search_maps_each_hit_to_its_root_and_a_selectable_path(api, monkeypatch):
++    """Hits come back as full bucket keys; the UI must be able to mark them under a real root."""
++    client, _, _ = api
++    await mark(command())
++    con = _search_catalog(
++        [
++            ("salem-data", PREFIX + "Exports/FB/message_1.json"),
++            ("salem-data", PREFIX + "Exports/Other/message_1.txt"),
++            ("salem-data", "elsewhere/message_1.json"),  # same bucket, outside every root
++            ("other-bucket", PREFIX + "Exports/message_1.json"),  # no configured root: bucket
++        ]
++    )
++    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
++    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
++    page = (
++        await client.get("/context/containers/search", params={"q": "message_1"}, headers=HEADERS)
++    ).json()
++    assert page["root"] == "catalog"
++    by_key = {e["path"]: e for e in page["entries"]}
++    inside = by_key[PREFIX + "Exports/FB/message_1.json"]
++    assert (inside["root"], inside["root_path"]) == ("b2-vault", "Exports/FB/message_1.json")
++    assert inside["marks"] == [{"kind": "container", "id": "c-fb", "name": "FB export"}]
++    assert by_key[PREFIX + "Exports/Other/message_1.txt"]["marks"] == []
++    outside = by_key["elsewhere/message_1.json"]
++    assert (outside["root"], outside["root_path"]) == (None, None)
++    assert PREFIX + "Exports/message_1.json" not in by_key, "buckets of no configured root"
++    assert all("bucket" not in e for e in page["entries"]), "the bucket is not exposed"
++
++
++async def test_unscoped_search_prefers_the_longest_matching_root_prefix(api, monkeypatch):
++    client, _, _ = api
++    monkeypatch.setenv(
++        "SOURCE_ROOTS_JSON",
++        '[{"id":"wide","label":"Wide","url":"b2://salem-data/consignatio/casevault/"},'
++        '{"id":"narrow","label":"Narrow","url":"b2://salem-data/consignatio/casevault/Exports/"}]',
++    )
++    con = _search_catalog([("salem-data", PREFIX + "Exports/FB/a.json")])
++    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
++    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
++    page = (
++        await client.get("/context/containers/search", params={"q": "a.json"}, headers=HEADERS)
++    ).json()
++    (hit,) = page["entries"]
++    assert (hit["root"], hit["root_path"]) == ("narrow", "FB/a.json")
++
++
++async def test_scoped_search_keeps_root_relative_paths_and_hides_the_bucket(api, monkeypatch):
++    client, _, _ = api
++    con = _search_catalog([("salem-data", PREFIX + "Exports/FB/a.json")])
++    monkeypatch.setenv("INTAKE_CATALOG_DSN", "postgres://configured")
++    monkeypatch.setattr(container_api, "connect_catalog", lambda dsn: con)
++    page = (
++        await client.get(
++            "/context/containers/search",
++            params={"q": "a.json", "root": "b2-vault"},
++            headers=HEADERS,
++        )
++    ).json()
++    assert page["root"] == "b2-vault"
++    assert [e["path"] for e in page["entries"]] == ["Exports/FB/a.json"]
++    assert all("bucket" not in e and "root_path" not in e for e in page["entries"])
++
++
++def test_default_root_is_the_whole_bucket(monkeypatch):
++    """Unset SOURCE_ROOTS_JSON browses salem-data from its root, not only the Casevault (owner, 2026-11-01)."""
++    from casebible_index.investigation.container_models import configured_roots
++
++    monkeypatch.delenv("SOURCE_ROOTS_JSON", raising=False)
++    root = configured_roots()["b2-vault"]
++    assert (root.bucket, root.prefix) == ("salem-data", "")
+diff --git a/modules/Consignatio/casebible/catalog_reconcile/publish_backup_platform.py b/modules/Consignatio/casebible/catalog_reconcile/publish_backup_platform.py
+index 59ed878c8..837603129 100644
+--- a/modules/Consignatio/casebible/catalog_reconcile/publish_backup_platform.py
++++ b/modules/Consignatio/casebible/catalog_reconcile/publish_backup_platform.py
+@@ -22,16 +22,16 @@ def main():
+     write_records(ROOT/'message-occurrences.parquet',({'backup_sha256':b,'ordinal':i,'fingerprint':f} for b,i,f in occurrences))
+     schema="""BEGIN;
+ SET LOCAL lock_timeout='5s';
+-CREATE TABLE raw_duck.backup_manifests_20260920 (backup_sha256 text PRIMARY KEY, name text NOT NULL, sms_count bigint NOT NULL, mms_count bigint NOT NULL, payload jsonb NOT NULL);
+-CREATE TABLE raw_duck.backup_message_records_20260920 (fingerprint text PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('sms','mms')), payload jsonb NOT NULL);
+-CREATE TABLE raw_duck.backup_message_occurrences_20260920 (backup_sha256 text REFERENCES raw_duck.backup_manifests_20260920, ordinal integer NOT NULL, fingerprint text REFERENCES raw_duck.backup_message_records_20260920, PRIMARY KEY(backup_sha256,ordinal));
+-CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES raw_duck.backup_manifests_20260920, retained_sha256 text REFERENCES raw_duck.backup_manifests_20260920, status text NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(older_sha256,retained_sha256));
++CREATE TABLE si.si_backup_manifests_20260920 (backup_sha256 text PRIMARY KEY, name text NOT NULL, sms_count bigint NOT NULL, mms_count bigint NOT NULL, payload jsonb NOT NULL);
++CREATE TABLE si.si_backup_message_records_20260920 (fingerprint text PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('sms','mms')), payload jsonb NOT NULL);
++CREATE TABLE si.si_backup_message_occurrences_20260920 (backup_sha256 text REFERENCES si.si_backup_manifests_20260920, ordinal integer NOT NULL, fingerprint text REFERENCES si.si_backup_message_records_20260920, PRIMARY KEY(backup_sha256,ordinal));
++CREATE TABLE si.si_backup_containment_20260920 (older_sha256 text REFERENCES si.si_backup_manifests_20260920, retained_sha256 text REFERENCES si.si_backup_manifests_20260920, status text NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(older_sha256,retained_sha256));
+ """
+     artifact=ROOT/'platform-publication.sql.gz'
+     with artifact.open('xb') as binary,gzip.GzipFile(fileobj=binary,mode='wb') as stream:
+         stream.write(schema.encode())
+         def copy(table,rows):
+-            stream.write(('COPY raw_duck.'+table+' FROM STDIN WITH (FORMAT CSV);\n').encode())
++            stream.write(('COPY si.si_'+table+' FROM STDIN WITH (FORMAT CSV);\n').encode())
+             for row in rows:
+                 buf=io.StringIO(newline='');csv.writer(buf,lineterminator='\n').writerow(row);stream.write(buf.getvalue().encode())
+             stream.write(b'\\.\n')
+@@ -40,7 +40,7 @@ CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES
+         copy('backup_message_occurrences_20260920',occurrences)
+         copy('backup_containment_20260920',((r['older_sha256'],r['retained_sha256'],r['status'],json.dumps(r)) for r in result['comparisons']))
+         for short in ('backup_manifests','backup_message_records','backup_message_occurrences','backup_containment'):
+-            stream.write(('CREATE VIEW catalog_reconcile.'+short+' AS SELECT * FROM raw_duck.'+short+'_20260920;\n').encode())
++            stream.write(('CREATE VIEW catalog_reconcile.'+short+' AS SELECT * FROM si.si_'+short+'_20260920;\n').encode())
+         stream.write(b'COMMIT;\n')
+     pg=Postgres();proc=subprocess.Popen(pg.command(writable=True),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+     with gzip.open(artifact,'rb') as stream:
+@@ -48,13 +48,13 @@ CREATE TABLE raw_duck.backup_containment_20260920 (older_sha256 text REFERENCES
+     proc.stdin.close();output=proc.stdout.read();error=proc.stderr.read()
+     if proc.wait():raise RuntimeError(error.decode(errors='replace')[:500])
+     count=0
+-    for row in pg.rows('SELECT fingerprint,kind,payload FROM raw_duck.backup_message_records_20260920'):
++    for row in pg.rows('SELECT fingerprint,kind,payload FROM si.si_backup_message_records_20260920'):
+         expected=unique[row['fingerprint']];assert row['kind']==expected['kind'] and row['payload']==expected['record'];count+=1
+     assert count==len(unique)
+-    back={(r['backup_sha256'],r['ordinal'],r['fingerprint']) for r in pg.rows('SELECT * FROM raw_duck.backup_message_occurrences_20260920')}
++    back={(r['backup_sha256'],r['ordinal'],r['fingerprint']) for r in pg.rows('SELECT * FROM si.si_backup_message_occurrences_20260920')}
+     assert back==set(occurrences)
+-    assert {r['backup_sha256']:r['payload'] for r in pg.rows('SELECT backup_sha256,payload FROM raw_duck.backup_manifests_20260920')}=={r['sha256']:r for r in assessments}
+-    assert {r['older_sha256']:r['payload'] for r in pg.rows('SELECT older_sha256,payload FROM raw_duck.backup_containment_20260920')}=={r['older_sha256']:r for r in result['comparisons']}
++    assert {r['backup_sha256']:r['payload'] for r in pg.rows('SELECT backup_sha256,payload FROM si.si_backup_manifests_20260920')}=={r['sha256']:r for r in assessments}
++    assert {r['older_sha256']:r['payload'] for r in pg.rows('SELECT older_sha256,payload FROM si.si_backup_containment_20260920')}=={r['older_sha256']:r for r in result['comparisons']}
+     save_json(ROOT/'platform-published.json',{'verified_at':now(),'backups':len(assessments),'unique_record_fingerprints':len(unique),'message_occurrences':len(occurrences),'containment_comparisons':len(result['comparisons']),'all_rows_readback_equal':True,'publication_sha256':sha256_file(artifact)})
+     print((ROOT/'platform-published.json').read_text())
+ 
+diff --git a/modules/Consignatio/casebible/tools/catalog_registry_build.py b/modules/Consignatio/casebible/tools/catalog_registry_build.py
+index 43c65a34e..59fc930cd 100644
+--- a/modules/Consignatio/casebible/tools/catalog_registry_build.py
++++ b/modules/Consignatio/casebible/tools/catalog_registry_build.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Build raw_duck.catalog_registry: one row per catalog relation and per outside object (bucket, Worker, ledger, folder).
++"""Build si.si_catalog_registry: one row per catalog relation and per outside object (bucket, Worker, ledger, folder).
+ 
+ Byline: Claude Code · Opus 5.5 · 2026-10-02.
+ Owner 2026-10-02 19:16 EDT "consolidate all of this somewhere so it stops being forgotten that it exists"; 19:30 option A:
+@@ -8,7 +8,7 @@ a registry table in the catalog, the map at the top of docs/URGENT-TODO.md, stal
+ Input: the read-only classification TSV (schema, table, est_rows, size, kind, covers, as_of, status, superseded_by,
+ made_by, evidence, suggested_name) and this file's EXTERNAL list. Output: a SQL script on stdout that, in ONE transaction,
+   1. moves superseded tables that no live code reads into schema raw_duck_superseded (KEEP_IN_PLACE are still read),
+-  2. (re)creates raw_duck.catalog_registry and fills it,
++  2. (re)creates si.si_catalog_registry and fills it,
+   3. prefixes every relation's COMMENT with its registry status, and corrects the schema comments.
+ Usage: catalog_registry_build.py <registry.tsv> > build.sql ; then run it with psql -v ON_ERROR_STOP=1.
+ """
+@@ -19,13 +19,13 @@ import sys
+ #   b2_objects  - Probata engine postgres/catalog_versions.go, tools/contacts_manifest.py, catalog_reconcile/run.py
+ #   vault_objects - catalog_reconcile/run.py; scrambled_survey_20261002_*.sql (today)
+ #   vault_content_v0 - catalog_reconcile/run.py
+-#   raw_duck_d.r2_files - name shared with live readers of raw_duck.r2_files; left for a separate check
+-KEEP_IN_PLACE = {("raw_duck", "b2_objects"), ("raw_duck", "vault_objects"), ("raw_duck", "vault_content_v0"),
++#   si.si_raw_duck_d_r2_files - name shared with live readers of si.si_r2_files; left for a separate check
++KEEP_IN_PLACE = {("si", "b2_objects"), ("si", "vault_objects"), ("si", "vault_content_v0"),
+                  ("raw_duck_d", "r2_files")}
+ 
+ EXTERNAL = [  # object_schema, object_name, object_type, kind, covers, as_of, status, superseded_by, made_by, evidence
+-    ("b2", "salem-data", "bucket", "storage", "Backblaze B2 bucket: the canonical home of the corpus (consignatio/intake, vault/v1, casevault, _system/lake, reconciliation, recovery, timeline_mvp_20260918)", "2026-10-02", "current", "", "", "listed whole 2026-10-02 into raw_duck.bucket_objects"),
+-    ("b2", "salem-data/consignatio/_system/lake/", "lake_folder", "export_snapshot", "Parquet copy of the catalog published beside the payloads (LATEST names the date); every object recorded in raw_duck.lake_publish_<date>", "2026-09-27", "current", "", "lake_publish_20260927.sh", "raw_duck.lake_publish_20260927"),
++    ("b2", "salem-data", "bucket", "storage", "Backblaze B2 bucket: the canonical home of the corpus (consignatio/intake, vault/v1, casevault, _system/lake, reconciliation, recovery, timeline_mvp_20260918)", "2026-10-02", "current", "", "", "listed whole 2026-10-02 into si.si_bucket_objects"),
++    ("b2", "salem-data/consignatio/_system/lake/", "lake_folder", "export_snapshot", "Parquet copy of the catalog published beside the payloads (LATEST names the date); every object recorded in si.si_lake_publish_<date>", "2026-09-27", "current", "", "lake_publish_20260927.sh", "si.si_lake_publish_20260927"),
+     ("r2", "casebible-quarantine", "bucket", "storage", "Cloudflare R2 bucket, retiring (owner 2026-09-28): older corpus copy", "2026-10-02", "historical", "b2:salem-data", "", "listing 2026-10-02 /data/consignatio/listings/r2-all-20261002/"),
+     ("r2", "casebible-raw", "bucket", "storage", "Cloudflare R2 bucket, retiring: raw upload area of the 2026-06 corpus", "2026-10-02", "historical", "b2:salem-data", "", "listing 2026-10-02"),
+     ("r2", "casebible-sorted", "bucket", "storage", "Cloudflare R2 bucket, retiring: 2026-06/07 sorted corpus", "2026-10-02", "historical", "b2:salem-data", "", "listing 2026-10-02"),
+@@ -36,11 +36,11 @@ EXTERNAL = [  # object_schema, object_name, object_type, kind, covers, as_of, st
+     ("r2", "nexus", "bucket", "storage", "Cloudflare R2 bucket 'nexus' (2026-01)", "2026-10-02", "unknown", "", "", "listing 2026-10-02"),
+     ("r2", "r2-explorer-bucket", "bucket", "storage", "Cloudflare R2 bucket of the r2-explorer template Worker (2026-08-08)", "2026-10-02", "unknown", "", "", "listing 2026-10-02"),
+     ("cloudflare", "casebible-r2-hasher", "worker", "tool", "Read-only Worker: POST /hash {bucket, keys} streams R2 objects through SHA-1 + SHA-256 (R2 -> B2 nothing-lost proof); secret HASHER_TOKEN in ovh-files /data/consignatio/secrets/r2-hasher.env", "2026-10-02", "current", "", "casebible/tools/r2_hash_worker/", "5/5 test SHA-1 = B2 SHA-1"),
+-    ("cloudflare", "casebible-format-sniffer", "worker", "tool", "Read-only Worker (not yet deployed): POST /sniff {provider, bucket, keys} range-reads the first 64 KiB of B2/R2 objects and returns the detected format + confidence by the Proffer/AI-chat signature rules; results land in raw_duck.cf_format_sniff_20261002 via engine/cfjobs SniffFormatsWorkflow", "2026-10-02", "built", "", "casebible/tools/cf_workers/format_sniffer/", "node tests pass; wrangler dry-run bundles"),
+-    ("cloudflare", "casebible-zip-lister", "worker", "tool", "Read-only Worker (not yet deployed): POST /list lists ZIP members from the end record + central directory only (ZIP64 too), no download; results land in raw_duck.cf_zip_archives_20261002 / cf_zip_members_20261002 via engine/cfjobs ListZipMembersWorkflow", "2026-10-02", "built", "", "casebible/tools/cf_workers/zip_lister/", "node tests incl. Python-zipfile cross-check pass"),
+-    ("cloudflare", "casebible-b2-hasher", "worker", "tool", "Read-only Worker (not yet deployed): POST /hash streams B2 objects through SHA-1 + SHA-256 (NDJSON); results land in raw_duck.cf_b2_hashes_20261002 via engine/cfjobs BackfillB2HashesWorkflow; target = B2 objects with no SHA-1 in the listing (37, 338.7 GB)", "2026-10-02", "built", "", "casebible/tools/cf_workers/b2_hasher/", "local workerd run: digests equal Python hashlib on a 40 MiB object"),
++    ("cloudflare", "casebible-format-sniffer", "worker", "tool", "Read-only Worker (not yet deployed): POST /sniff {provider, bucket, keys} range-reads the first 64 KiB of B2/R2 objects and returns the detected format + confidence by the Proffer/AI-chat signature rules; results land in si.si_cf_format_sniff_20261002 via engine/cfjobs SniffFormatsWorkflow", "2026-10-02", "built", "", "casebible/tools/cf_workers/format_sniffer/", "node tests pass; wrangler dry-run bundles"),
++    ("cloudflare", "casebible-zip-lister", "worker", "tool", "Read-only Worker (not yet deployed): POST /list lists ZIP members from the end record + central directory only (ZIP64 too), no download; results land in si.si_cf_zip_archives_20261002 / cf_zip_members_20261002 via engine/cfjobs ListZipMembersWorkflow", "2026-10-02", "built", "", "casebible/tools/cf_workers/zip_lister/", "node tests incl. Python-zipfile cross-check pass"),
++    ("cloudflare", "casebible-b2-hasher", "worker", "tool", "Read-only Worker (not yet deployed): POST /hash streams B2 objects through SHA-1 + SHA-256 (NDJSON); results land in si.si_cf_b2_hashes_20261002 via engine/cfjobs BackfillB2HashesWorkflow; target = B2 objects with no SHA-1 in the listing (37, 338.7 GB)", "2026-10-02", "built", "", "casebible/tools/cf_workers/b2_hasher/", "local workerd run: digests equal Python hashlib on a 40 MiB object"),
+     ("cloudflare", "casebible-sha256-backfill", "worker", "tool", "Self-listing cron Worker that hashed casebible-sorted with SHA-256 into casebible-hash-ledger (complete 2026-08-17)", "2026-08-17", "superseded", "casebible-r2-hasher", "source not in git (bundled copy readable via the Cloudflare connector)", "ledger _state complete"),
+-    ("ovh-files", "/data/consignatio/listings/", "vps_folder", "listing", "Raw rclone listings that feed raw_duck.bucket_objects (b2-salem-data-<date>/, r2-all-<date>/)", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
++    ("ovh-files", "/data/consignatio/listings/", "vps_folder", "listing", "Raw rclone listings that feed si.si_bucket_objects (b2-salem-data-<date>/, r2-all-<date>/)", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
+     ("ovh-files", "/data/consignatio/migrations/", "vps_folder", "receipt", "Per-run copy lists, rclone logs and verify receipts of the 2026-09 consolidation (inputs to the catalog, not curated)", "2026-09-16", "historical", "", "", "docs/LOG.md 2026-09-15 map"),
+     ("ovh-files", "/data/consignatio/court-ready-20261001/", "vps_folder", "receipt", "2026-10-01 runs: R2 -> B2 copy (6,060 files, byte-checked), version restores, zero-file quarantine, hash pass, twin compare", "2026-10-01", "historical", "", "r2_to_b2_20261001.sh, b2_version_ops_20261001.py, hash_pass_20261001.py", "copy/r2.log"),
+     ("repo", "modules/Consignatio/docs/receipts/", "repo_folder", "receipt", "Human-readable receipts, catalog exports, hash ledgers (payloads gitignored)", "2026-10-02", "current", "", "", ""),
+@@ -52,15 +52,15 @@ EXTERNAL = [  # object_schema, object_name, object_type, kind, covers, as_of, st
+ ]
+ 
+ NEW_RELATIONS = [  # created today; not in the classification TSV
+-    ("raw_duck", "bucket_objects", "table", "listing", "Every object of every bucket (B2 salem-data whole bucket; R2 buckets as loaded), one row per object per listing generation", "2026-10-02", "current", "", "bucket_objects_load.py", "B2 567,757 objects loaded 2026-10-02 23:07Z"),
+-    ("raw_duck", "bucket_objects_current", "view", "listing", "Newest listing generation of each (provider, bucket) in bucket_objects - START HERE for 'what exists in which bucket'", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
+-    ("raw_duck", "catalog_registry", "table", "reference", "This registry: what every catalog relation and outside object is, as of when, current or superseded", "2026-10-02", "current", "", "catalog_registry_build.py", "owner 2026-10-02 19:30 option A"),
++    ("si", "bucket_objects", "table", "listing", "Every object of every bucket (B2 salem-data whole bucket; R2 buckets as loaded), one row per object per listing generation", "2026-10-02", "current", "", "bucket_objects_load.py", "B2 567,757 objects loaded 2026-10-02 23:07Z"),
++    ("si", "bucket_objects_current", "view", "listing", "Newest listing generation of each (provider, bucket) in bucket_objects - START HERE for 'what exists in which bucket'", "2026-10-02", "current", "", "bucket_objects_load.py", ""),
++    ("si", "catalog_registry", "table", "reference", "This registry: what every catalog relation and outside object is, as of when, current or superseded", "2026-10-02", "current", "", "catalog_registry_build.py", "owner 2026-10-02 19:30 option A"),
+ ]
+ 
+ SCHEMA_COMMENTS = {
+-    "raw_duck": "The live Case Bible catalog (lakehouse working copy; published to B2 _system/lake/). Every relation is described in raw_duck.catalog_registry - check its status there before using it. Start with raw_duck.bucket_objects_current (what exists in which bucket), source_occurrences (where each file came from), vault_keep_v7/vault_delete_v7 (vault lineage).",
+-    "raw_duck_superseded": "Catalog tables replaced by newer ones, moved here 2026-10-02 so they are not used by mistake. Nothing deleted; raw_duck.catalog_registry names each one's replacement.",
+-    "inventory": "Atomic-unit detection (export packages, Takeout parts). Most tables empty; see raw_duck.catalog_registry.",
++    "si": "The live Case Bible catalog (lakehouse working copy; published to B2 _system/lake/). Every relation is described in si.si_catalog_registry - check its status there before using it. Start with si.si_bucket_objects_current (what exists in which bucket), source_occurrences (where each file came from), vault_keep_v7/vault_delete_v7 (vault lineage).",
++    "raw_duck_superseded": "Catalog tables replaced by newer ones, moved here 2026-10-02 so they are not used by mistake. Nothing deleted; si.si_catalog_registry names each one's replacement.",
++    "inventory": "Atomic-unit detection (export packages, Takeout parts). Most tables empty; see si.si_catalog_registry.",
+ }
+ OLD_SUPERSEDED_NOTE = "SUPERSEDED BY inventory.*"
+ 
+@@ -78,8 +78,8 @@ def main() -> int:
+     for s, t in move:
+         out.append(f"alter table {s}.\"{t}\" set schema raw_duck_superseded;")
+     out.append("""
+-drop table if exists raw_duck.catalog_registry;
+-create table raw_duck.catalog_registry (
++drop table if exists si.si_catalog_registry;
++create table si.si_catalog_registry (
+   object_schema text not null,   -- PG schema, or b2 / r2 / cloudflare / ovh-files / repo / weaviate for outside objects
+   object_name   text not null,
+   object_type   text not null,   -- table | view | foreign_table | bucket | worker | vps_folder | repo_file | ...
+@@ -101,8 +101,8 @@ create table raw_duck.catalog_registry (
+         s, t = r["schema"], r["table"]
+         moved = (s, t) in move
+         sup = r["superseded_by"]
+-        if t == "b2_objects" and s == "raw_duck":
+-            sup = "raw_duck.bucket_objects_current (all of B2, 2026-10-02); " + sup
++        if t == "b2_objects" and s == "si":
++            sup = "si.si_bucket_objects_current (all of B2, 2026-10-02); " + sup
+         note = r["evidence"] + (f" | suggested name: {r['suggested_name']}" if r.get("suggested_name") else "")
+         est = r["est_rows"] if r["est_rows"].lstrip("-").isdigit() else "null"
+         vals.append("(" + ", ".join([q("raw_duck_superseded" if moved else s), q(t), "'relation'", q(r["kind"]),
+@@ -110,18 +110,18 @@ create table raw_duck.catalog_registry (
+                     q(r["size"]), q(s if moved else "")]) + ")")
+     for e in NEW_RELATIONS + EXTERNAL:
+         vals.append("(" + ", ".join([q(x) for x in e] + ["null", "''", "''"]) + ")")
+-    out.append("insert into raw_duck.catalog_registry (object_schema, object_name, object_type, kind, covers, as_of, "
++    out.append("insert into si.si_catalog_registry (object_schema, object_name, object_type, kind, covers, as_of, "
+                "status, superseded_by, made_by, evidence, est_rows, size, moved_from) values\n" + ",\n".join(vals) + ";")
+     # real relkind for PG relations
+     out.append("""
+-update raw_duck.catalog_registry g set object_type = case c.relkind when 'r' then 'table' when 'p' then 'table'
++update si.si_catalog_registry g set object_type = case c.relkind when 'r' then 'table' when 'p' then 'table'
+   when 'v' then 'view' when 'm' then 'materialized_view' when 'f' then 'foreign_table' else c.relkind::text end
+ from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = g.object_schema and c.relname = g.object_name;
+ do $$
+ declare r record; old text; kw text;
+ begin
+-  for r in select g.*, c.oid, c.relkind from raw_duck.catalog_registry g
++  for r in select g.*, c.oid, c.relkind from si.si_catalog_registry g
+            join pg_namespace n on n.nspname = g.object_schema
+            join pg_class c on c.relnamespace = n.oid and c.relname = g.object_name loop
+     old := obj_description(r.oid, 'pg_class');
+@@ -129,7 +129,7 @@ begin
+     old := regexp_replace(coalesce(old, ''), '^.*?\\| previous: ', '');
+     kw := case r.relkind when 'v' then 'view' when 'm' then 'materialized view' when 'f' then 'foreign table' else 'table' end;
+     execute format('comment on %s %I.%I is %L', kw, r.object_schema, r.object_name,
+-      format('[registry: %s, as of %s] %s%s. See raw_duck.catalog_registry.%s',
++      format('[registry: %s, as of %s] %s%s. See si.si_catalog_registry.%s',
+              upper(r.status), coalesce(nullif(r.as_of, ''), '?'), coalesce(r.covers, ''),
+              case when coalesce(r.superseded_by, '') <> '' then ' Superseded by: ' || r.superseded_by else '' end,
+              case when old <> '' then ' | previous: ' || old else '' end));
+@@ -142,14 +142,14 @@ do $$
+ declare s record;
+ begin
+   for s in select nspname, obj_description(oid, 'pg_namespace') d from pg_namespace
+-           where obj_description(oid, 'pg_namespace') like '%{OLD_SUPERSEDED_NOTE}%' and nspname not in ('raw_duck', 'inventory') loop
++           where obj_description(oid, 'pg_namespace') like '%{OLD_SUPERSEDED_NOTE}%' and nspname not in ('si', 'inventory') loop
+     execute format('comment on schema %I is %L', s.nspname,
+-      replace(replace(s.d, 'SUPERSEDED BY inventory.*. DO NOT READ for analysis.', 'Historical import; see raw_duck.catalog_registry.'),
+-              'SUPERSEDED BY inventory.*', 'Historical import; see raw_duck.catalog_registry'));
++      replace(replace(s.d, 'SUPERSEDED BY inventory.*. DO NOT READ for analysis.', 'Historical import; see si.si_catalog_registry.'),
++              'SUPERSEDED BY inventory.*', 'Historical import; see si.si_catalog_registry'));
+   end loop;
+ end $$;
+ commit;
+-select status, count(*) from raw_duck.catalog_registry group by 1 order by 2 desc;
++select status, count(*) from si.si_catalog_registry group by 1 order by 2 desc;
+ select count(*) as moved_to_raw_duck_superseded from pg_tables where schemaname = 'raw_duck_superseded';""")
+     print("\n".join(out))
+     return 0
+diff --git a/modules/Probata/probata/modules/engine/postgres/toolkit_recovery_catalog_test.go b/modules/Probata/probata/modules/engine/postgres/toolkit_recovery_catalog_test.go
+index a1b4e67b8..b3661efe2 100644
+--- a/modules/Probata/probata/modules/engine/postgres/toolkit_recovery_catalog_test.go
++++ b/modules/Probata/probata/modules/engine/postgres/toolkit_recovery_catalog_test.go
+@@ -324,12 +324,12 @@ func TestToolkitRecoveryMigrationContract(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ 	sql := string(raw)
+-	for _, required := range []string{"CREATE TABLE IF NOT EXISTS casebible_recovery.toolkit_registration", "PRIMARY KEY(operation_id,original_ref)", "catalog_reconcile.toolkit_recovered_originals", "GRANT INSERT ON casebible_recovery.toolkit_registration", "IS TRUE", "NOLOGIN", "not_assessed", "not_refreshed"} {
++	for _, required := range []string{"CREATE TABLE IF NOT EXISTS casebible_recovery.toolkit_registration", "PRIMARY KEY(operation_id,original_ref)", "si.si_catalog_reconcile_toolkit_recovered_originals", "GRANT INSERT ON casebible_recovery.toolkit_registration", "IS TRUE", "NOLOGIN", "not_assessed", "not_refreshed"} {
+ 		if !strings.Contains(sql, required) {
+ 			t.Fatalf("missing migration contract: %s", required)
+ 		}
+ 	}
+-	for _, forbidden := range []string{"UPDATE catalog_reconcile.", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE catalog_reconcile.", "CREATE TABLE IF NOT EXISTS catalog_reconcile.current_generation"} {
++	for _, forbidden := range []string{"UPDATE catalog_reconcile.", "DELETE FROM ", "DROP ", "GRANT ALL", "ALTER TABLE catalog_reconcile.", "CREATE TABLE IF NOT EXISTS si.si_catalog_reconcile_current_generation"} {
+ 		if strings.Contains(sql, forbidden) {
+ 			t.Fatalf("unexpected mutation: %s", forbidden)
+ 		}

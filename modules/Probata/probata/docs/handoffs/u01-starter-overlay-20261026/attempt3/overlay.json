@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "/root/wb-u01-curated-20261026/source/modules/Probata/probata/modules/engine/temporal/cmd/starter/context_native_read_compatibility_test.go": "/root/wb-u01-curated-20261026/attempt3/input/context_native_read_compatibility_test.go"
+  }
+}

@@ -1,0 +1,15 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb        492G  487G     0 100% /var/lib/postgresql
+null
+total 148424
+drwxr-xr-x 2 root root        60 Oct 26 11:56 recovery-1793015794571041884
+-rw-r--r-- 1 root root      3099 Oct 26 11:56 recover.py
+-rw-r--r-- 1 root root     14838 Oct 26 11:56 context_native_reads_integration_test-fixed.go
+drwxr-xr-x 2 root root       100 Oct 26 10:01 1793008255828500355
+-rw-r--r-- 1 root root      3235 Oct 26 09:50 run.py
+-rw-r--r-- 1 root root   1796133 Oct 26 09:50 source-manifest.json
+-rw-r--r-- 1 root root     61440 Oct 26 09:50 delta.tar
+-rw-r--r-- 1 root root       399 Oct 26 09:47 receipt.json
+-rw-r--r-- 1 root root       126 Oct 26 09:47 go-build.log
+-rw-r--r-- 1 root root       373 Oct 26 09:47 go-tests.log
+-rw-r--r-- 1 root root 150087680 Oct 26 09:46 source.tar

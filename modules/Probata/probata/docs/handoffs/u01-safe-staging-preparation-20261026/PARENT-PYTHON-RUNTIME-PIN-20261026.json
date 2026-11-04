@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-26T16:21:28.600754+00:00",
+  "host": "ovh-files",
+  "machine_id_sha256": "838c29ae2852b579e8ff37ce44b07652b3b558d4bdf883bff1bcae335d7beb43",
+  "requested_path": "/usr/bin/python3",
+  "symlink_target": "python3.14",
+  "resolved_path": "/usr/bin/python3.14",
+  "bytes": 7477160,
+  "sha256": "52e0a13e60a981d8c4b6478be2ba5176f69da07948a056bf49cf6f077e30cb41",
+  "mode": "0o755",
+  "device": 2049,
+  "inode": 9024,
+  "mtime_ns": 1787222518000000000,
+  "interpreter_executed": true,
+  "observer_note": "Python executed only this bounded read-only metadata observer; no proposal/stager/wrapper/compiler/test/application imported or executed."
+}

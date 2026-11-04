@@ -1,0 +1,44 @@
+{
+  "synthetic_test_data": true,
+  "turns": [
+    {
+      "id": "t1",
+      "text": "Synthetic rover Atlas uses the violet relay.",
+      "observed_at": "2026-01-01T00:00:00Z",
+      "source": "fixture://memory-ab/t1"
+    },
+    {
+      "id": "t2",
+      "text": "Synthetic rover Atlas now uses the amber relay; violet was replaced.",
+      "observed_at": "2026-02-01T00:00:00Z",
+      "source": "fixture://memory-ab/t2"
+    }
+  ],
+  "checks": [
+    {
+      "id": "current",
+      "query": "Which relay does synthetic rover Atlas use?",
+      "current_markers": [
+        "amber"
+      ],
+      "prior_markers": [
+        "violet"
+      ],
+      "provenance_markers": []
+    },
+    {
+      "id": "valid-january",
+      "query": "Which relay does synthetic rover Atlas use?",
+      "valid_as_of": "2026-01-15T00:00:00Z",
+      "current_markers": [
+        "violet"
+      ]
+    },
+    {
+      "id": "known-january",
+      "query": "Which relay does synthetic rover Atlas use?",
+      "knowledge_as_of": "2026-01-15T00:00:00Z",
+      "diagnostic": true
+    }
+  ]
+}

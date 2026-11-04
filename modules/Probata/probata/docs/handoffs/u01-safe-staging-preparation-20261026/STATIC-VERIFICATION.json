@@ -1,0 +1,23 @@
+{
+  "verification": "local file hashing, source inspection and ast.parse only; no helper import/execution",
+  "stage_sha256": "6d264f784f6d37406e9b9182afd853e728949b874ce3c075b4006e890795bc87",
+  "stage_bytes": 25547,
+  "stage_lines": 414,
+  "assert_nodes": 0,
+  "top_level_docstrings_present": true,
+  "destructive_or_general_extraction_calls": [],
+  "accepted_outer_manifest_unchanged": true,
+  "accepted_artifacts_verified": 20,
+  "engine_unchanged": true,
+  "parent_runtime_receipt_sha256": "396348ca832a7f47362f6c53737a78b884b21ac8422eb36f4d2d438a0266a445",
+  "guards_not_runtime_tested": [
+    "exclusive mkdir",
+    "O_PATH and dirfd behavior",
+    "partial failure receipt",
+    "8GiB/4GiB resource gates",
+    "optimization refusal",
+    "exact archive validation",
+    "original and final identity comparison",
+    "execve of unchanged wrapper"
+  ]
+}

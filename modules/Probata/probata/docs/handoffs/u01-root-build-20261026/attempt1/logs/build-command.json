@@ -1,0 +1,43 @@
+{
+  "command": [
+    "nice",
+    "-n",
+    "10",
+    "taskset",
+    "-c",
+    "0,1",
+    "/root/wb-u01-curated-20261026/toolchain/bin/go",
+    "build",
+    "-v",
+    "-p",
+    "2",
+    "-mod=vendor",
+    "-tags",
+    "fts5",
+    "-trimpath",
+    "-ldflags=-s -w",
+    "-o",
+    "/root/wb-u01-curated-20261026/out/proffer-starter",
+    "./temporal/cmd/starter"
+  ],
+  "cwd": "/root/wb-u01-curated-20261026/source/modules/Probata/probata/modules/engine",
+  "environment": {
+    "PATH": "/root/wb-u01-curated-20261026/toolchain/bin:/usr/bin:/bin",
+    "LANG": "C.UTF-8",
+    "GOROOT": "/root/wb-u01-curated-20261026/toolchain",
+    "GOCACHE": "/root/wb-u01-curated-20261026/cache",
+    "GOMODCACHE": "/root/wb-u01-curated-20261026/module-cache",
+    "GOTMPDIR": "/root/wb-u01-curated-20261026/tmp",
+    "TMPDIR": "/root/wb-u01-curated-20261026/tmp",
+    "GOENV": "off",
+    "GOWORK": "off",
+    "GOTOOLCHAIN": "local",
+    "GOPROXY": "off",
+    "GOSUMDB": "off",
+    "CGO_ENABLED": "1",
+    "CC": "/usr/bin/x86_64-linux-gnu-gcc-15",
+    "GOMAXPROCS": "2",
+    "GOMEMLIMIT": "1024MiB",
+    "GOFLAGS": "-mod=vendor"
+  }
+}

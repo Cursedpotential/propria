@@ -1,0 +1,80 @@
+{
+  "candidate_commit": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+  "handoff": {
+    "path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-curated-native-starter.md",
+    "bytes": 10584,
+    "sha256": "c10b0347e3ae9076fe2d09c31bc1a85aaf8c6eef383ca4fef39b859108aac054"
+  },
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 95,
+      "sha256": "d4738d9f951900d43d5687a7458a62226b4567f0dbb6be6108ab5e351f5346f0"
+    },
+    {
+      "path": "CONTRACT-TEST-initial-plan-gate.json",
+      "bytes": 729,
+      "sha256": "903bade9435821ece8e0431ea6c74f4aea2edf233bad0d4b6858fb593aa98998"
+    },
+    {
+      "path": "contract-test-plan.log.gz",
+      "bytes": 50093,
+      "sha256": "c59673afed386444e5c2e2eb643d67b8c9e6431b3630aabbfaab6412ba53a73d"
+    },
+    {
+      "path": "CONTRACT-TEST.json",
+      "bytes": 935,
+      "sha256": "b4e36709b203de811efbbb19c13b4f122756a530f714edcd21d4ae0afba74626"
+    },
+    {
+      "path": "contract-tests.log",
+      "bytes": 360,
+      "sha256": "e47ff886fd883e701d1731b6c2d028a8865afbc1753bb49e20c5a31008baaa3b"
+    },
+    {
+      "path": "contracts.py",
+      "bytes": 2187,
+      "sha256": "baeb4b9045c2da099ab779ec1b04db172948322cc7cd164f70347c27801d84ff"
+    },
+    {
+      "path": "curated-source.diff",
+      "bytes": 161705,
+      "sha256": "b52dc3ddfa3a2c187cecdd8cbecafae0400850622b1b06d687a3b1594eaf2d3d"
+    },
+    {
+      "path": "package.py",
+      "bytes": 2992,
+      "sha256": "37b51328e3125b843132b9ed2450caf675793288710159220a7ad5d284a087f8"
+    },
+    {
+      "path": "production-build-plan.log.gz",
+      "bytes": 146205,
+      "sha256": "9813ea8591a9baa682461ac5723a27385c57c60a0147af6dce991518a4beecd3"
+    },
+    {
+      "path": "RAW-GIT-CHECK.json",
+      "bytes": 2617,
+      "sha256": "96181753b19040be5bdfbd0442d567e04718d22d2efaa42e649ae8e4d09dbf70"
+    },
+    {
+      "path": "SOURCE-MANIFEST-v2.json.gz",
+      "bytes": 451180,
+      "sha256": "d13b8c7814e98b6abd406e9cb7e129ecce28aebbf72c399220b22de8bf945423"
+    },
+    {
+      "path": "stage.py",
+      "bytes": 3441,
+      "sha256": "103823080122e2e1628451e6a9129b00bc745eadfc1e777e98511db5e6e87ac6"
+    },
+    {
+      "path": "STAGING-INITIAL-FAILURE.json",
+      "bytes": 327,
+      "sha256": "ac482ef10ddac48d477440ba85c0fe4fb80b6f8a579db37015137c56425a5753"
+    },
+    {
+      "path": "STAGING.json",
+      "bytes": 890,
+      "sha256": "d1d67a1af138c3897c8d78776424ce02ebdccb16d6ed7f2c6ccd6fb403c3d3c2"
+    }
+  ]
+}

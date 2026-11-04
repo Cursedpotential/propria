@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-26T17:30:22.302103+00:00",
+  "path": "C:/Windows/System32/OpenSSH/ssh.exe",
+  "regular": true,
+  "symlink": false,
+  "reparse": false,
+  "nlink": 2,
+  "device": 11856867683839386624,
+  "inode": 844424936522940,
+  "mode": 33279,
+  "bytes": 1256448,
+  "mtime_ns": 1792213945138646900,
+  "ctime_ns": 1792213945035563900,
+  "file_attributes": 32,
+  "observation": "metadata-only lstat; no executable/key/credential bytes read; no supplied helper imported or executed"
+}

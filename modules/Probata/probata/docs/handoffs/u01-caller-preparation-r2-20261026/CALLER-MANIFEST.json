@@ -1,0 +1,64 @@
+{
+  "status": "inert successor F1 correction only; not runtime PASS",
+  "supersedes_local_caller_commit": "a8e2815291ad5803773e1ba16ce671edba55d20f",
+  "accepted_staging_commit": "d3914638ded7a7f64c01efa27700834bb298728d",
+  "accepted_proposal_commit": "f8606feb836bbc4ffcd1081773d88c24bed317ef",
+  "source_commit": "53077c077a71142c43dcca775c14fd632b60c48d",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 20,
+      "sha256": "e97602ab9cac70102245345c5ab0fc9830df8b17f1072b188265a662a3a547ae"
+    },
+    {
+      "path": "COLLECTOR-CHANGE.diff",
+      "bytes": 4410,
+      "sha256": "51c32dbaff072632ceb21840c264d3a3851917254a6ce6847941d26d6318720a"
+    },
+    {
+      "path": "collector.py",
+      "bytes": 15852,
+      "sha256": "2be96fed490e39269a68e13d3b32238c0dcaf3ada41d1de21e807caf66d00ed2"
+    },
+    {
+      "path": "guard_harness.py",
+      "bytes": 10430,
+      "sha256": "b021830d1ba068b774449bd9d0eeb9c10cdbdd833bd18617733e0630d7dc0788"
+    },
+    {
+      "path": "INVOCATIONS.json",
+      "bytes": 2369,
+      "sha256": "3167955b101d4246dae4091b871d11a2e454bf38aaf553f9c08cc10517ef667f"
+    },
+    {
+      "path": "PRIOR-PROPOSAL.md",
+      "bytes": 13522,
+      "sha256": "5544590e995a38f0dba09955f102102aed992cd069e4584684434dec866b4e32"
+    },
+    {
+      "path": "PROPOSAL.md",
+      "bytes": 6614,
+      "sha256": "4f547831d920503a2e0e32e80c553f6dff56d61ce5ca233063806ef2276a842b"
+    },
+    {
+      "path": "remote.py",
+      "bytes": 23672,
+      "sha256": "9f536bb8d9bd20268149cf42427e2acfa8f8a4bfda75c01113905b2d85a1e6c4"
+    },
+    {
+      "path": "SIBLINGS.json",
+      "bytes": 1864,
+      "sha256": "7fc3e4cd6f07b85e32edb8d7e06321dbda1df083c5010f8a32b1ec8cc894ca3c"
+    },
+    {
+      "path": "SSH-METADATA.json",
+      "bytes": 501,
+      "sha256": "ced08653e3bb02ba88c17b1360d1d17debd239c4e43004b31e84aee15dce47eb"
+    },
+    {
+      "path": "STATIC-VERIFICATION.json",
+      "bytes": 11052,
+      "sha256": "336a5bf50d1c190899e54d06cde147a13334ab0255c027fd8e5099b1f5e54f0d"
+    }
+  ]
+}

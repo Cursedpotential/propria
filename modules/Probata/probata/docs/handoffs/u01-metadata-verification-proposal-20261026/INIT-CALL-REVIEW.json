@@ -1,0 +1,757 @@
+[
+  {
+    "path": "vendor/golang.org/x/sys/unix/syscall_zos_s390x.go",
+    "line": 36,
+    "body": "{\n\tinitZosLibVec()\n\tr0, _, _ := CallLeFuncWithPtrReturn(GetZosLibVec()+SYS_____GETENV_A<<4, uintptr(unsafe.Pointer(&([]byte(\"__ZOS_XSYSTRACE\\x00\"))[0])))\n\tif r0 != 0 {\n\t\tn, _, _ := CallLeFuncWithPtrReturn(GetZosLibVec()+SYS___ATOI_A<<4, r0)\n\t\tZosTraceLevel = int(n)\n\t\tr0, _, _ := CallLeFuncWithPtrReturn(GetZosLibVec()+SYS_____GETENV_A<<4, uintptr(unsafe.Pointer(&([]byte(\"__ZOS_XSYSTRACEFD\\x00\"))[0])))\n\t\tif r0 != 0 {\n\t\t\tfd, _, _ := CallLeFuncWithPtrReturn(GetZosLibVec()+SYS___ATOI_A<<4, r0)\n\t\t\tf := os.NewFile(fd, \"zostracefile\")\n\t\t\tif f != nil {\n\t\t\t\tZosTracefile = f\n\t\t\t}\n\t\t}\n\n\t}\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/clientconn.go",
+    "line": 778,
+    "body": "{\n\tcfg := parseServiceConfig(\"{}\", defaultMaxCallAttempts)\n\tif cfg.Err != nil {\n\t\tpanic(fmt.Sprintf(\"impossible error parsing empty service config: %v\", cfg.Err))\n\t}\n\temptyServiceConfig = cfg.Config.(*ServiceConfig)\n\n\tinternal.SubscribeToConnectivityStateChanges = func(cc *ClientConn, s grpcsync.Subscriber) func() {\n\t\treturn cc.csMgr.pubSub.Subscribe(s)\n\t}\n\tinternal.EnterIdleModeForTesting = func(cc *ClientConn) {\n\t\tcc.idlenessMgr.EnterIdleModeForTesting()\n\t}\n\tinternal.ExitIdleModeForTesting = func(cc *ClientConn) {\n\t\tcc.idlenessMgr.ExitIdleMode()\n\t}\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/dialoptions.go",
+    "line": 46,
+    "body": "{\n\tinternal.AddGlobalDialOptions = func(opt ...DialOption) {\n\t\tglobalDialOptions = append(globalDialOptions, opt...)\n\t}\n\tinternal.ClearGlobalDialOptions = func() {\n\t\tglobalDialOptions = nil\n\t}\n\tinternal.AddGlobalPerTargetDialOptions = func(opt any) {\n\t\tif ptdo, ok := opt.(perTargetDialOption); ok {\n\t\t\tglobalPerTargetDialOptions = append(globalPerTargetDialOptions, ptdo)\n\t\t}\n\t}\n\tinternal.ClearGlobalPerTargetDialOptions = func() {\n\t\tglobalPerTargetDialOptions = nil\n\t}\n\tinternal.WithBinaryLogger = withBinaryLogger\n\tinternal.JoinDialOptions = newJoinDialOption\n\tinternal.DisableGlobalDialOptions = newDisableGlobalDialOptions\n\tinternal.WithBufferPool = withBufferPool\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/server.go",
+    "line": 72,
+    "body": "{\n\tinternal.GetServerCredentials = func(srv *Server) credentials.TransportCredentials {\n\t\treturn srv.opts.creds\n\t}\n\tinternal.IsRegisteredMethod = func(srv *Server, method string) bool {\n\t\treturn srv.isRegisteredMethod(method)\n\t}\n\tinternal.ServerFromContext = serverFromContext\n\tinternal.AddGlobalServerOptions = func(opt ...ServerOption) {\n\t\tglobalServerOptions = append(globalServerOptions, opt...)\n\t}\n\tinternal.ClearGlobalServerOptions = func() {\n\t\tglobalServerOptions = nil\n\t}\n\tinternal.BinaryLogger = binaryLogger\n\tinternal.JoinServerOptions = newJoinServerOption\n\tinternal.BufferPool = bufferPool\n\tinternal.MetricsRecorderForServer = func(srv *Server) estats.MetricsRecorder {\n\t\treturn istats.NewMetricsRecorderList(srv.opts.statsHandlers)\n\t}\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/mem/buffer_pool.go",
+    "line": 52,
+    "body": "{\n\tvar err error\n\tdefaultBufferPool, err = NewBinaryTieredBufferPool(defaultBufferPoolSizeExponents...)\n\tif err != nil {\n\t\tpanic(fmt.Sprintf(\"Failed to create default buffer pool: %v\", err))\n\t}\n\n\tinternal.SetDefaultBufferPool = func(pool BufferPool) {\n\t\tdefaultBufferPool = pool\n\t}\n\n\tinternal.SetBufferPoolingThresholdForTesting = func(threshold int) {\n\t\tbufferPoolingThreshold = threshold\n\t}\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/net/http2/http2.go",
+    "line": 52,
+    "body": "{\n\te := os.Getenv(\"GODEBUG\")\n\tif strings.Contains(e, \"http2debug=1\") {\n\t\tVerboseLogs = true\n\t}\n\tif strings.Contains(e, \"http2debug=2\") {\n\t\tVerboseLogs = true\n\t\tlogFrameWrites = true\n\t\tlogFrameReads = true\n\t}\n\tif strings.Contains(e, \"http2xconnect=1\") {\n\t\tdisableExtendedConnectProtocol = false\n\t}\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/internal/binarylog/binarylog.go",
+    "line": 75,
+    "body": "{\n\tconst envStr = \"GRPC_BINARY_LOG_FILTER\"\n\tconfigStr := os.Getenv(envStr)\n\tbinLogger = NewLoggerFromConfigString(configStr)\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/encoding/encoding.go",
+    "line": 41,
+    "body": "{\n\tinternal.RegisterCompressorForTesting = func(c Compressor) func() {\n\t\tname := c.Name()\n\t\tcurCompressor, found := registeredCompressor[name]\n\t\tRegisterCompressor(c)\n\t\treturn func() {\n\t\t\tif found {\n\t\t\t\tregisteredCompressor[name] = curCompressor\n\t\t\t\treturn\n\t\t\t}\n\t\t\tdelete(registeredCompressor, name)\n\t\t\tgrpcutil.RegisteredCompressorNames = slices.DeleteFunc(grpcutil.RegisteredCompressorNames, func(s string) bool {\n\t\t\t\treturn s == name\n\t\t\t})\n\t\t}\n\t}\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/balancer/pickfirst/pickfirst.go",
+    "line": 48,
+    "body": "{\n\tbalancer.Register(pickfirstBuilder{})\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/encoding/proto/proto.go",
+    "line": 35,
+    "body": "{\n\tencoding.RegisterCodecV2(&codecV2{})\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/internal/resolver/dns/dns_resolver.go",
+    "line": 64,
+    "body": "{\n\tresolver.Register(NewBuilder())\n\tinternal.TimeAfterFunc = time.After\n\tinternal.TimeNowFunc = time.Now\n\tinternal.TimeUntilFunc = time.Until\n\tinternal.NewNetResolver = newNetResolver\n\tinternal.AddressDialer = addressDialer\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/internal/resolver/unix/unix.go",
+    "line": 75,
+    "body": "{\n\tresolver.Register(&builder{scheme: unixScheme})\n\tresolver.Register(&builder{scheme: unixAbstractScheme})\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/internal/resolver/passthrough/passthrough.go",
+    "line": 62,
+    "body": "{\n\tresolver.Register(&passthroughBuilder{})\n}"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/balancer/roundrobin/roundrobin.go",
+    "line": 39,
+    "body": "{\n\tbalancer.Register(builder{})\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/proto/duration_gogo.go",
+    "line": 47,
+    "body": "{\n\tRegisterType((*duration)(nil), \"gogo.protobuf.proto.duration\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/proto/timestamp_gogo.go",
+    "line": 47,
+    "body": "{\n\tRegisterType((*timestamp)(nil), \"gogo.protobuf.proto.timestamp\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/proto/wrappers_gogo.go",
+    "line": 103,
+    "body": "{\n\tRegisterType((*float64Value)(nil), \"gogo.protobuf.proto.DoubleValue\")\n\tRegisterType((*float32Value)(nil), \"gogo.protobuf.proto.FloatValue\")\n\tRegisterType((*int64Value)(nil), \"gogo.protobuf.proto.Int64Value\")\n\tRegisterType((*uint64Value)(nil), \"gogo.protobuf.proto.UInt64Value\")\n\tRegisterType((*int32Value)(nil), \"gogo.protobuf.proto.Int32Value\")\n\tRegisterType((*uint32Value)(nil), \"gogo.protobuf.proto.UInt32Value\")\n\tRegisterType((*boolValue)(nil), \"gogo.protobuf.proto.BoolValue\")\n\tRegisterType((*stringValue)(nil), \"gogo.protobuf.proto.StringValue\")\n\tRegisterType((*bytesValue)(nil), \"gogo.protobuf.proto.BytesValue\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/any.pb.go",
+    "line": 195,
+    "body": "{\n\tproto.RegisterType((*Any)(nil), \"google.protobuf.Any\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/any.pb.go",
+    "line": 199,
+    "body": "{ proto.RegisterFile(\"google/protobuf/any.proto\", fileDescriptor_b53526c13ae22eb4) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/api.pb.go",
+    "line": 408,
+    "body": "{\n\tproto.RegisterType((*Api)(nil), \"google.protobuf.Api\")\n\tproto.RegisterType((*Method)(nil), \"google.protobuf.Method\")\n\tproto.RegisterType((*Mixin)(nil), \"google.protobuf.Mixin\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/api.pb.go",
+    "line": 414,
+    "body": "{ proto.RegisterFile(\"google/protobuf/api.proto\", fileDescriptor_a2ec32096296c143) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/duration.pb.go",
+    "line": 155,
+    "body": "{\n\tproto.RegisterType((*Duration)(nil), \"google.protobuf.Duration\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/duration.pb.go",
+    "line": 159,
+    "body": "{ proto.RegisterFile(\"google/protobuf/duration.proto\", fileDescriptor_23597b2ebd7ac6c5) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/empty.pb.go",
+    "line": 79,
+    "body": "{\n\tproto.RegisterType((*Empty)(nil), \"google.protobuf.Empty\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/empty.pb.go",
+    "line": 83,
+    "body": "{ proto.RegisterFile(\"google/protobuf/empty.proto\", fileDescriptor_900544acb223d5b8) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/field_mask.pb.go",
+    "line": 277,
+    "body": "{\n\tproto.RegisterType((*FieldMask)(nil), \"google.protobuf.FieldMask\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/field_mask.pb.go",
+    "line": 281,
+    "body": "{ proto.RegisterFile(\"google/protobuf/field_mask.proto\", fileDescriptor_5158202634f0da48) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/source_context.pb.go",
+    "line": 81,
+    "body": "{\n\tproto.RegisterType((*SourceContext)(nil), \"google.protobuf.SourceContext\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/source_context.pb.go",
+    "line": 85,
+    "body": "{\n\tproto.RegisterFile(\"google/protobuf/source_context.proto\", fileDescriptor_b686cdb126d509db)\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/struct.pb.go",
+    "line": 324,
+    "body": "{\n\tproto.RegisterEnum(\"google.protobuf.NullValue\", NullValue_name, NullValue_value)\n\tproto.RegisterType((*Struct)(nil), \"google.protobuf.Struct\")\n\tproto.RegisterMapType((map[string]*Value)(nil), \"google.protobuf.Struct.FieldsEntry\")\n\tproto.RegisterType((*Value)(nil), \"google.protobuf.Value\")\n\tproto.RegisterType((*ListValue)(nil), \"google.protobuf.ListValue\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/struct.pb.go",
+    "line": 332,
+    "body": "{ proto.RegisterFile(\"google/protobuf/struct.proto\", fileDescriptor_df322afd6c9fb402) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/timestamp.pb.go",
+    "line": 177,
+    "body": "{\n\tproto.RegisterType((*Timestamp)(nil), \"google.protobuf.Timestamp\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/timestamp.pb.go",
+    "line": 181,
+    "body": "{ proto.RegisterFile(\"google/protobuf/timestamp.proto\", fileDescriptor_292007bbfe81227e) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/type.pb.go",
+    "line": 634,
+    "body": "{\n\tproto.RegisterEnum(\"google.protobuf.Syntax\", Syntax_name, Syntax_value)\n\tproto.RegisterEnum(\"google.protobuf.Field_Kind\", Field_Kind_name, Field_Kind_value)\n\tproto.RegisterEnum(\"google.protobuf.Field_Cardinality\", Field_Cardinality_name, Field_Cardinality_value)\n\tproto.RegisterType((*Type)(nil), \"google.protobuf.Type\")\n\tproto.RegisterType((*Field)(nil), \"google.protobuf.Field\")\n\tproto.RegisterType((*Enum)(nil), \"google.protobuf.Enum\")\n\tproto.RegisterType((*EnumValue)(nil), \"google.protobuf.EnumValue\")\n\tproto.RegisterType((*Option)(nil), \"google.protobuf.Option\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/type.pb.go",
+    "line": 645,
+    "body": "{ proto.RegisterFile(\"google/protobuf/type.proto\", fileDescriptor_dd271cc1e348c538) }"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/wrappers.pb.go",
+    "line": 523,
+    "body": "{\n\tproto.RegisterType((*DoubleValue)(nil), \"google.protobuf.DoubleValue\")\n\tproto.RegisterType((*FloatValue)(nil), \"google.protobuf.FloatValue\")\n\tproto.RegisterType((*Int64Value)(nil), \"google.protobuf.Int64Value\")\n\tproto.RegisterType((*UInt64Value)(nil), \"google.protobuf.UInt64Value\")\n\tproto.RegisterType((*Int32Value)(nil), \"google.protobuf.Int32Value\")\n\tproto.RegisterType((*UInt32Value)(nil), \"google.protobuf.UInt32Value\")\n\tproto.RegisterType((*BoolValue)(nil), \"google.protobuf.BoolValue\")\n\tproto.RegisterType((*StringValue)(nil), \"google.protobuf.StringValue\")\n\tproto.RegisterType((*BytesValue)(nil), \"google.protobuf.BytesValue\")\n}"
+  },
+  {
+    "path": "vendor/github.com/gogo/protobuf/types/wrappers.pb.go",
+    "line": 535,
+    "body": "{ proto.RegisterFile(\"google/protobuf/wrappers.proto\", fileDescriptor_5377b62bda767935) }"
+  },
+  {
+    "path": "vendor/google.golang.org/grpc/encoding/gzip/gzip.go",
+    "line": 40,
+    "body": "{\n\tc := &compressor{}\n\tc.poolCompressor.New = func() any {\n\t\treturn &writer{Writer: gzip.NewWriter(io.Discard), pool: &c.poolCompressor}\n\t}\n\tencoding.RegisterCompressor(c)\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/chatgpt_json_importer.go",
+    "line": 248,
+    "body": "{ RegisterImporter(chatgptJSONImporter{}) }"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/email_importers.go",
+    "line": 500,
+    "body": "{\n\tRegisterImporter(mboxImporter{})\n\tRegisterImporter(emlImporter{})\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/facebook_json_importer.go",
+    "line": 752,
+    "body": "{ RegisterImporter(facebookJSONImporter{}) }"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/google_chat_importer.go",
+    "line": 264,
+    "body": "{ RegisterImporter(googleChatImporter{}) }"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/google_voice_html_importer.go",
+    "line": 205,
+    "body": "{ RegisterImporter(googleVoiceHTMLImporter{}) }"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/messaging_csv_importer.go",
+    "line": 308,
+    "body": "{ RegisterImporter(messagingCSVImporter{}) }"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/messaging_html_importers.go",
+    "line": 468,
+    "body": "{\n\tRegisterImporter(imessageHTMLImporter{})\n\tRegisterImporter(facebookHTMLImporter{})\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/messaging_txt_importers.go",
+    "line": 241,
+    "body": "{\n\tRegisterImporter(imessageTXTImporter{})\n\tRegisterImporter(transcriptImporter{})\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/ndjson_importer.go",
+    "line": 245,
+    "body": "{\n\tRegisterImporter(ndjsonImporter{})\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/sbv/internal/sms_xml_importer.go",
+    "line": 868,
+    "body": "{\n\tRegisterImporter(smsXMLImporter{})\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/net/http2/h2c/h2c.go",
+    "line": 51,
+    "body": "{\n\te := os.Getenv(\"GODEBUG\")\n\tif strings.Contains(e, \"http2debug=1\") || strings.Contains(e, \"http2debug=2\") {\n\t\thttp2VerboseLogs = true\n\t}\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/crypto/acme/autocert/autocert.go",
+    "line": 52,
+    "body": "{\n\tsrc := mathrand.NewSource(time.Now().UnixNano())\n\tpseudoRand = &lockedMathRand{rnd: mathrand.New(src)}\n}"
+  },
+  {
+    "path": "vendor/github.com/lowcarbdev/libheif-go/image_api.go",
+    "line": 82,
+    "body": "{\n\timage.RegisterFormat(\"heif\", \"????ftypheic\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftypheim\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftypheis\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftypheix\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftyphevc\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftyphevm\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftyphevs\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"heif\", \"????ftypmif1\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"avif\", \"????ftypavif\", decodeImage, decodeConfig)\n\timage.RegisterFormat(\"avif\", \"????ftypavis\", decodeImage, decodeConfig)\n}"
+  },
+  {
+    "path": "vendor/github.com/mattn/go-sqlite3/sqlite3.go",
+    "line": 336,
+    "body": "{\n\tif driverName != \"\" {\n\t\tsql.Register(driverName, &SQLiteDriver{})\n\t}\n}"
+  },
+  {
+    "path": "vendor/github.com/mattn/go-sqlite3/static_mock.go",
+    "line": 19,
+    "body": "{\n\tsql.Register(\"sqlite3\", &SQLiteDriver{})\n}"
+  },
+  {
+    "path": "vendor/github.com/jackc/pgx/v5/internal/iobufpool/iobufpool.go",
+    "line": 13,
+    "body": "{\n\tfor i := range pools {\n\t\tbufLen := 1 << (minPoolExpOf2 + i)\n\t\tpools[i] = &sync.Pool{\n\t\t\tNew: func() any {\n\t\t\t\tbuf := make([]byte, bufLen)\n\t\t\t\treturn &buf\n\t\t\t},\n\t\t}\n\t}\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/text/cases/map.go",
+    "line": 40,
+    "body": "{\n\ttags := []language.Tag{}\n\tfor _, s := range strings.Split(supported, \" \") {\n\t\ttags = append(tags, language.MustParse(s))\n\t}\n\tmatcher = internal.NewInheritanceMatcher(tags)\n\tSupported = language.NewCoverage(tags)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/wgengine/netstack/netstack.go",
+    "line": 470,
+    "body": "{\n\t// Please take care to avoid exporting clientmetrics with the same metric\n\t// names as the ones used by Impl.ExpVar. Both get exposed via the same HTTP\n\t// endpoint, and name collisions will result in Prometheus scraping errors.\n\tclientmetric.NewCounterFunc(\"netstack_tcp_forward_dropped_attempts\", func() int64 {\n\t\tvar total uint64\n\t\tfor ns := range stacksForMetrics.Keys() {\n\t\t\tdelta := ns.ipstack.Stats().TCP.ForwardMaxInFlightDrop.Value()\n\t\t\tif total+delta > math.MaxInt64 {\n\t\t\t\ttotal = math.MaxInt64\n\t\t\t\tbreak\n\t\t\t}\n\t\t\ttotal += delta\n\t\t}\n\t\treturn int64(total)\n\t})\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/assert_ts_toolchain_match.go",
+    "line": 14,
+    "body": "{\n\ttsRev, ok := tailscaleToolchainRev()\n\tif !ok {\n\t\tpanic(\"binary built with tailscale_go build tag but failed to read build info or find tailscale.toolchain.rev in build info\")\n\t}\n\twant := strings.TrimSpace(GoToolchainRev)\n\t// Also permit the \"next\" toolchain rev, which is used in the main branch and will eventually become the new \"current\" rev.\n\t// This allows building with TS_GO_NEXT=1 and then running the resulting binary without TS_GO_NEXT=1.\n\twantAlt := strings.TrimSpace(GoToolchainNextRev)\n\tif tsRev != want && tsRev != wantAlt {\n\t\tif os.Getenv(\"TS_PERMIT_TOOLCHAIN_MISMATCH\") == \"1\" {\n\t\t\tfmt.Fprintf(os.Stderr, \"tailscale.toolchain.rev = %q, want %q; but ignoring due to TS_PERMIT_TOOLCHAIN_MISMATCH=1\\n\", tsRev, want)\n\t\t\treturn\n\t\t}\n\t\tpanic(fmt.Sprintf(\"binary built with tailscale_go build tag but Go toolchain %q doesn't match github.com/tailscale/tailscale expected value %q; override this failure with TS_PERMIT_TOOLCHAIN_MISMATCH=1\", tsRev, want))\n\t}\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/crypto/blake2b/register.go",
+    "line": 12,
+    "body": "{\n\tnewHash256 := func() hash.Hash {\n\t\th, _ := New256(nil)\n\t\treturn h\n\t}\n\tnewHash384 := func() hash.Hash {\n\t\th, _ := New384(nil)\n\t\treturn h\n\t}\n\n\tnewHash512 := func() hash.Hash {\n\t\th, _ := New512(nil)\n\t\treturn h\n\t}\n\n\tcrypto.RegisterHash(crypto.BLAKE2b_256, newHash256)\n\tcrypto.RegisterHash(crypto.BLAKE2b_384, newHash384)\n\tcrypto.RegisterHash(crypto.BLAKE2b_512, newHash512)\n}"
+  },
+  {
+    "path": "vendor/github.com/go-json-experiment/json/v1/inject.go",
+    "line": 21,
+    "body": "{\n\tinternal.TransformMarshalError = transformMarshalError\n\tinternal.TransformUnmarshalError = transformUnmarshalError\n\tinternal.NewMarshalerError = func(val any, err error, funcName string) error {\n\t\treturn &MarshalerError{reflect.TypeOf(val), err, funcName}\n\t}\n\n\tinternal.NewRawNumber = func() any { return new(Number) }\n\tinternal.RawNumberOf = func(b []byte) any { return Number(b) }\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/accept_mutex.go",
+    "line": 61,
+    "body": "{\n\tacceptinitLockNames()\n\tacceptprefixIndex = locking.NewMutexClass(reflect.TypeFor[acceptMutex](), acceptlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/dispatcher_mutex.go",
+    "line": 61,
+    "body": "{\n\tdispatcherinitLockNames()\n\tdispatcherprefixIndex = locking.NewMutexClass(reflect.TypeFor[dispatcherMutex](), dispatcherlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/ep_queue_mutex.go",
+    "line": 61,
+    "body": "{\n\tepQueueinitLockNames()\n\tepQueueprefixIndex = locking.NewMutexClass(reflect.TypeFor[epQueueMutex](), epQueuelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/forwarder_mutex.go",
+    "line": 61,
+    "body": "{\n\tforwarderinitLockNames()\n\tforwarderprefixIndex = locking.NewMutexClass(reflect.TypeFor[forwarderMutex](), forwarderlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/forwarder_request_mutex.go",
+    "line": 61,
+    "body": "{\n\tforwarderRequestinitLockNames()\n\tforwarderRequestprefixIndex = locking.NewMutexClass(reflect.TypeFor[forwarderRequestMutex](), forwarderRequestlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/hasher_mutex.go",
+    "line": 61,
+    "body": "{\n\thasherinitLockNames()\n\thasherprefixIndex = locking.NewMutexClass(reflect.TypeFor[hasherMutex](), hasherlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/keepalive_mutex.go",
+    "line": 61,
+    "body": "{\n\tkeepaliveinitLockNames()\n\tkeepaliveprefixIndex = locking.NewMutexClass(reflect.TypeFor[keepaliveMutex](), keepalivelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/last_error_mutex.go",
+    "line": 61,
+    "body": "{\n\tlastErrorinitLockNames()\n\tlastErrorprefixIndex = locking.NewMutexClass(reflect.TypeFor[lastErrorMutex](), lastErrorlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/pending_processing_mutex.go",
+    "line": 61,
+    "body": "{\n\tpendingProcessinginitLockNames()\n\tpendingProcessingprefixIndex = locking.NewMutexClass(reflect.TypeFor[pendingProcessingMutex](), pendingProcessinglockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/protocol_mutex.go",
+    "line": 93,
+    "body": "{\n\tprotocolinitLockNames()\n\tprotocolprefixIndex = locking.NewMutexClass(reflect.TypeFor[protocolRWMutex](), protocollockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/rcv_queue_mutex.go",
+    "line": 61,
+    "body": "{\n\trcvQueueinitLockNames()\n\trcvQueueprefixIndex = locking.NewMutexClass(reflect.TypeFor[rcvQueueMutex](), rcvQueuelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/rtt_mutex.go",
+    "line": 61,
+    "body": "{\n\trttinitLockNames()\n\trttprefixIndex = locking.NewMutexClass(reflect.TypeFor[rttMutex](), rttlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/segment_queue_mutex.go",
+    "line": 61,
+    "body": "{\n\tsegmentQueueinitLockNames()\n\tsegmentQueueprefixIndex = locking.NewMutexClass(reflect.TypeFor[segmentQueueMutex](), segmentQueuelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/snd_queue_mutex.go",
+    "line": 61,
+    "body": "{\n\tsndQueueinitLockNames()\n\tsndQueueprefixIndex = locking.NewMutexClass(reflect.TypeFor[sndQueueMutex](), sndQueuelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcp/tcp_state_autogen.go",
+    "line": 1893,
+    "body": "{\n\tstate.Register((*acceptQueue)(nil))\n\tstate.Register((*handshake)(nil))\n\tstate.Register((*cubicState)(nil))\n\tstate.Register((*epQueue)(nil))\n\tstate.Register((*processor)(nil))\n\tstate.Register((*dispatcher)(nil))\n\tstate.Register((*jenkinsHasher)(nil))\n\tstate.Register((*SACKInfo)(nil))\n\tstate.Register((*ReceiveErrors)(nil))\n\tstate.Register((*SendErrors)(nil))\n\tstate.Register((*Stats)(nil))\n\tstate.Register((*sndQueueInfo)(nil))\n\tstate.Register((*Endpoint)(nil))\n\tstate.Register((*keepalive)(nil))\n\tstate.Register((*protocol)(nil))\n\tstate.Register((*rackControl)(nil))\n\tstate.Register((*receiver)(nil))\n\tstate.Register((*renoState)(nil))\n\tstate.Register((*renoRecovery)(nil))\n\tstate.Register((*sackRecovery)(nil))\n\tstate.Register((*SACKScoreboard)(nil))\n\tstate.Register((*segment)(nil))\n\tstate.Register((*segmentQueue)(nil))\n\tstate.Register((*sender)(nil))\n\tstate.Register((*protectedWriteList)(nil))\n\tstate.Register((*rtt)(nil))\n\tstate.Register((*TCPCubicState)(nil))\n\tstate.Register((*TCPRACKState)(nil))\n\tstate.Register((*TCPEndpointID)(nil))\n\tstate.Register((*TCPFastRecoveryState)(nil))\n\tstate.Register((*TCPReceiverState)(nil))\n\tstate.Register((*TCPRTTState)(nil))\n\tstate.Register((*TCPSenderState)(nil))\n\tstate.Register((*TCPSACKInfo)(nil))\n\tstate.Register((*RcvBufAutoTuneParams)(nil))\n\tstate.Register((*TCPRcvBufState)(nil))\n\tstate.Register((*TCPSndBufState)(nil))\n\tstate.Register((*TCPEndpointStateInner)(nil))\n\tstate.Register((*TCPEndpointState)(nil))\n\tstate.Register((*endpointList)(nil))\n\tstate.Register((*endpointEntry)(nil))\n\tstate.Register((*segmentList)(nil))\n\tstate.Register((*segmentEntry)(nil))\n\tstate.Register((*segmentRefs)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/tcpip_state_autogen.go",
+    "line": 3249,
+    "body": "{\n\tstate.Register((*ErrAborted)(nil))\n\tstate.Register((*ErrAddressFamilyNotSupported)(nil))\n\tstate.Register((*ErrAlreadyBound)(nil))\n\tstate.Register((*ErrAlreadyConnected)(nil))\n\tstate.Register((*ErrAlreadyConnecting)(nil))\n\tstate.Register((*ErrBadAddress)(nil))\n\tstate.Register((*ErrBadBuffer)(nil))\n\tstate.Register((*ErrBadLocalAddress)(nil))\n\tstate.Register((*ErrBroadcastDisabled)(nil))\n\tstate.Register((*ErrClosedForReceive)(nil))\n\tstate.Register((*ErrClosedForSend)(nil))\n\tstate.Register((*ErrConnectStarted)(nil))\n\tstate.Register((*ErrConnectionAborted)(nil))\n\tstate.Register((*ErrConnectionRefused)(nil))\n\tstate.Register((*ErrConnectionReset)(nil))\n\tstate.Register((*ErrDestinationRequired)(nil))\n\tstate.Register((*ErrDuplicateAddress)(nil))\n\tstate.Register((*ErrDuplicateNICID)(nil))\n\tstate.Register((*ErrInvalidNICID)(nil))\n\tstate.Register((*ErrInvalidEndpointState)(nil))\n\tstate.Register((*ErrInvalidOptionValue)(nil))\n\tstate.Register((*ErrInvalidPortRange)(nil))\n\tstate.Register((*ErrMalformedHeader)(nil))\n\tstate.Register((*ErrMessageTooLong)(nil))\n\tstate.Register((*ErrNetworkUnreachable)(nil))\n\tstate.Register((*ErrNoBufferSpace)(nil))\n\tstate.Register((*ErrNoPortAvailable)(nil))\n\tstate.Register((*ErrHostUnreachable)(nil))\n\tstate.Register((*ErrHostDown)(nil))\n\tstate.Register((*ErrNoNet)(nil))\n\tstate.Register((*ErrNoSuchFile)(nil))\n\tstate.Register((*ErrNotConnected)(nil))\n\tstate.Register((*ErrNotPermitted)(nil))\n\tstate.Register((*ErrNotSupported)(nil))\n\tstate.Register((*ErrPortInUse)(nil))\n\tstate.Register((*ErrQueueSizeNotSupported)(nil))\n\tstate.Register((*ErrTimeout)(nil))\n\tstate.Register((*ErrUnknownDevice)(nil))\n\tstate.Register((*ErrUnknownNICID)(nil))\n\tstate.Register((*ErrUnknownProtocol)(nil))\n\tstate.Register((*ErrUnknownProtocolOption)(nil))\n\tstate.Register((*ErrWouldBlock)(nil))\n\tstate.Register((*ErrMissingRequiredFields)(nil))\n\tstate.Register((*ErrMulticastInputCannotBeOutput)(nil))\n\tstate.Register((*ErrEndpointBusy)(nil))\n\tstate.Register((*RouteList)(nil))\n\tstate.Register((*RouteEntry)(nil))\n\tstate.Register((*sockErrorList)(nil))\n\tstate.Register((*sockErrorEntry)(nil))\n\tstate.Register((*SocketOptions)(nil))\n\tstate.Register((*LocalSockError)(nil))\n\tstate.Register((*SockError)(nil))\n\tstate.Register((*stdClock)(nil))\n\tstate.Register((*MonotonicTime)(nil))\n\tstate.Register((*Address)(nil))\n\tstate.Register((*AddressMask)(nil))\n\tstate.Register((*Subnet)(nil))\n\tstate.Register((*FullAddress)(nil))\n\tstate.Register((*SendableControlMessages)(nil))\n\tstate.Register((*ReceivableControlMessages)(nil))\n\tstate.Register((*LinkPacketInfo)(nil))\n\tstate.Register((*TCPSendBufferSizeRangeOption)(nil))\n\tstate.Register((*TCPReceiveBufferSizeRangeOption)(nil))\n\tstate.Register((*ICMPv6Filter)(nil))\n\tstate.Register((*TpacketReq)(nil))\n\tstate.Register((*TpacketStats)(nil))\n\tstate.Register((*LingerOption)(nil))\n\tstate.Register((*IPPacketInfo)(nil))\n\tstate.Register((*IPv6PacketInfo)(nil))\n\tstate.Register((*SendBufferSizeOption)(nil))\n\tstate.Register((*ReceiveBufferSizeOption)(nil))\n\tstate.Register((*Route)(nil))\n\tstate.Register((*StatCounter)(nil))\n\tstate.Register((*MultiCounterStat)(nil))\n\tstate.Register((*ICMPv4PacketStats)(nil))\n\tstate.Register((*ICMPv4SentPacketStats)(nil))\n\tstate.Register((*ICMPv4ReceivedPacketStats)(nil))\n\tstate.Register((*ICMPv4Stats)(nil))\n\tstate.Register((*ICMPv6PacketStats)(nil))\n\tstate.Register((*ICMPv6SentPacketStats)(nil))\n\tstate.Register((*ICMPv6ReceivedPacketStats)(nil))\n\tstate.Register((*ICMPv6Stats)(nil))\n\tstate.Register((*ICMPStats)(nil))\n\tstate.Register((*IGMPPacketStats)(nil))\n\tstate.Register((*IGMPSentPacketStats)(nil))\n\tstate.Register((*IGMPReceivedPacketStats)(nil))\n\tstate.Register((*IGMPStats)(nil))\n\tstate.Register((*IPForwardingStats)(nil))\n\tstate.Register((*IPStats)(nil))\n\tstate.Register((*ARPStats)(nil))\n\tstate.Register((*TCPStats)(nil))\n\tstate.Register((*UDPStats)(nil))\n\tstate.Register((*NICNeighborStats)(nil))\n\tstate.Register((*NICPacketStats)(nil))\n\tstate.Register((*IntegralStatCounterMap)(nil))\n\tstate.Register((*MultiIntegralStatCounterMap)(nil))\n\tstate.Register((*NICStats)(nil))\n\tstate.Register((*Stats)(nil))\n\tstate.Register((*ReceiveErrors)(nil))\n\tstate.Register((*SendErrors)(nil))\n\tstate.Register((*ReadErrors)(nil))\n\tstate.Register((*WriteErrors)(nil))\n\tstate.Register((*TransportEndpointStats)(nil))\n\tstate.Register((*AddressWithPrefix)(nil))\n\tstate.Register((*ProtocolAddress)(nil))\n\tstate.Register((*jobInstance)(nil))\n\tstate.Register((*Job)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/waiter/waiter_state_autogen.go",
+    "line": 123,
+    "body": "{\n\tstate.Register((*Entry)(nil))\n\tstate.Register((*Queue)(nil))\n\tstate.Register((*waiterList)(nil))\n\tstate.Register((*waiterEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/atomicbitops/atomicbitops_32bit_state_autogen.go",
+    "line": 89,
+    "body": "{\n\tstate.Register((*Int32)(nil))\n\tstate.Register((*Uint32)(nil))\n\tstate.Register((*Bool)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/atomicbitops/atomicbitops_32bit_unsafe_state_autogen.go",
+    "line": 70,
+    "body": "{\n\tstate.Register((*Int64)(nil))\n\tstate.Register((*Uint64)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/atomicbitops/atomicbitops_64bit_state_autogen.go",
+    "line": 139,
+    "body": "{\n\tstate.Register((*Int32)(nil))\n\tstate.Register((*Uint32)(nil))\n\tstate.Register((*Bool)(nil))\n\tstate.Register((*Int64)(nil))\n\tstate.Register((*Uint64)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/atomicbitops/atomicbitops_state_autogen.go",
+    "line": 41,
+    "body": "{\n\tstate.Register((*Float64)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/cpuid/cpuid_amd64_state_autogen.go",
+    "line": 106,
+    "body": "{\n\tstate.Register((*FeatureSet)(nil))\n\tstate.Register((*In)(nil))\n\tstate.Register((*Out)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/cpuid/cpuid_arm64_state_autogen.go",
+    "line": 57,
+    "body": "{\n\tstate.Register((*FeatureSet)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/cpuid/cpuid_state_autogen.go",
+    "line": 39,
+    "body": "{\n\tstate.Register((*hwCap)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/buffer/buffer_state_autogen.go",
+    "line": 180,
+    "body": "{\n\tstate.Register((*Buffer)(nil))\n\tstate.Register((*chunk)(nil))\n\tstate.Register((*chunkRefs)(nil))\n\tstate.Register((*View)(nil))\n\tstate.Register((*ViewList)(nil))\n\tstate.Register((*ViewEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/buffer/chunk.go",
+    "line": 47,
+    "body": "{\n\tfor i := 0; i < numPools; i++ {\n\t\tchunkSize := baseChunkSize * (1 << i)\n\t\tchunkPools[i].New = func() any {\n\t\t\treturn &chunk{\n\t\t\t\tdata: make([]byte, chunkSize),\n\t\t\t}\n\t\t}\n\t}\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/internal/tcp/tcp_state_autogen.go",
+    "line": 36,
+    "body": "{\n\tstate.Register((*TSOffset)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/header/header_state_autogen.go",
+    "line": 116,
+    "body": "{\n\tstate.Register((*TCPSynOptions)(nil))\n\tstate.Register((*SACKBlock)(nil))\n\tstate.Register((*TCPOptions)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/address_state_mutex.go",
+    "line": 93,
+    "body": "{\n\taddressStateinitLockNames()\n\taddressStateprefixIndex = locking.NewMutexClass(reflect.TypeFor[addressStateRWMutex](), addressStatelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/addressable_endpoint_state_mutex.go",
+    "line": 93,
+    "body": "{\n\taddressableEndpointStateinitLockNames()\n\taddressableEndpointStateprefixIndex = locking.NewMutexClass(reflect.TypeFor[addressableEndpointStateRWMutex](), addressableEndpointStatelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/bridge_mutex.go",
+    "line": 93,
+    "body": "{\n\tbridgeinitLockNames()\n\tbridgeprefixIndex = locking.NewMutexClass(reflect.TypeFor[bridgeRWMutex](), bridgelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/bucket_mutex.go",
+    "line": 95,
+    "body": "{\n\tbucketinitLockNames()\n\tbucketprefixIndex = locking.NewMutexClass(reflect.TypeFor[bucketRWMutex](), bucketlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/cleanup_endpoints_mutex.go",
+    "line": 61,
+    "body": "{\n\tcleanupEndpointsinitLockNames()\n\tcleanupEndpointsprefixIndex = locking.NewMutexClass(reflect.TypeFor[cleanupEndpointsMutex](), cleanupEndpointslockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conn_mutex.go",
+    "line": 93,
+    "body": "{\n\tconninitLockNames()\n\tconnprefixIndex = locking.NewMutexClass(reflect.TypeFor[connRWMutex](), connlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/conn_track_mutex.go",
+    "line": 93,
+    "body": "{\n\tconnTrackinitLockNames()\n\tconnTrackprefixIndex = locking.NewMutexClass(reflect.TypeFor[connTrackRWMutex](), connTracklockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/endpoints_by_nic_mutex.go",
+    "line": 93,
+    "body": "{\n\tendpointsByNICinitLockNames()\n\tendpointsByNICprefixIndex = locking.NewMutexClass(reflect.TypeFor[endpointsByNICRWMutex](), endpointsByNIClockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/iptables_mutex.go",
+    "line": 93,
+    "body": "{\n\tipTablesinitLockNames()\n\tipTablesprefixIndex = locking.NewMutexClass(reflect.TypeFor[ipTablesRWMutex](), ipTableslockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/multi_port_endpoint_mutex.go",
+    "line": 93,
+    "body": "{\n\tmultiPortEndpointinitLockNames()\n\tmultiPortEndpointprefixIndex = locking.NewMutexClass(reflect.TypeFor[multiPortEndpointRWMutex](), multiPortEndpointlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/neighbor_cache_mutex.go",
+    "line": 93,
+    "body": "{\n\tneighborCacheinitLockNames()\n\tneighborCacheprefixIndex = locking.NewMutexClass(reflect.TypeFor[neighborCacheRWMutex](), neighborCachelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/neighbor_entry_mutex.go",
+    "line": 93,
+    "body": "{\n\tneighborEntryinitLockNames()\n\tneighborEntryprefixIndex = locking.NewMutexClass(reflect.TypeFor[neighborEntryRWMutex](), neighborEntrylockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/nic_mutex.go",
+    "line": 93,
+    "body": "{\n\tnicinitLockNames()\n\tnicprefixIndex = locking.NewMutexClass(reflect.TypeFor[nicRWMutex](), niclockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_endpoint_list_mutex.go",
+    "line": 93,
+    "body": "{\n\tpacketEndpointListinitLockNames()\n\tpacketEndpointListprefixIndex = locking.NewMutexClass(reflect.TypeFor[packetEndpointListRWMutex](), packetEndpointListlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packet_eps_mutex.go",
+    "line": 93,
+    "body": "{\n\tpacketEPsinitLockNames()\n\tpacketEPsprefixIndex = locking.NewMutexClass(reflect.TypeFor[packetEPsRWMutex](), packetEPslockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/packets_pending_link_resolution_mutex.go",
+    "line": 61,
+    "body": "{\n\tpacketsPendingLinkResolutioninitLockNames()\n\tpacketsPendingLinkResolutionprefixIndex = locking.NewMutexClass(reflect.TypeFor[packetsPendingLinkResolutionMutex](), packetsPendingLinkResolutionlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/route_mutex.go",
+    "line": 93,
+    "body": "{\n\trouteinitLockNames()\n\trouteprefixIndex = locking.NewMutexClass(reflect.TypeFor[routeRWMutex](), routelockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/route_stack_mutex.go",
+    "line": 93,
+    "body": "{\n\trouteStackinitLockNames()\n\trouteStackprefixIndex = locking.NewMutexClass(reflect.TypeFor[routeStackRWMutex](), routeStacklockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/stack_mutex.go",
+    "line": 93,
+    "body": "{\n\tstackinitLockNames()\n\tstackprefixIndex = locking.NewMutexClass(reflect.TypeFor[stackRWMutex](), stacklockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/stack_state_autogen.go",
+    "line": 2420,
+    "body": "{\n\tstate.Register((*addressStateRefs)(nil))\n\tstate.Register((*AddressableEndpointState)(nil))\n\tstate.Register((*AddressableEndpointStateOptions)(nil))\n\tstate.Register((*bridgePort)(nil))\n\tstate.Register((*BridgeEndpoint)(nil))\n\tstate.Register((*tuple)(nil))\n\tstate.Register((*tupleID)(nil))\n\tstate.Register((*conn)(nil))\n\tstate.Register((*ConnTrack)(nil))\n\tstate.Register((*bucket)(nil))\n\tstate.Register((*ICMPRateLimiter)(nil))\n\tstate.Register((*AcceptTarget)(nil))\n\tstate.Register((*DropTarget)(nil))\n\tstate.Register((*RejectIPv4Target)(nil))\n\tstate.Register((*RejectIPv6Target)(nil))\n\tstate.Register((*ErrorTarget)(nil))\n\tstate.Register((*UserChainTarget)(nil))\n\tstate.Register((*ReturnTarget)(nil))\n\tstate.Register((*DNATTarget)(nil))\n\tstate.Register((*RedirectTarget)(nil))\n\tstate.Register((*SNATTarget)(nil))\n\tstate.Register((*MasqueradeTarget)(nil))\n\tstate.Register((*IPTables)(nil))\n\tstate.Register((*Table)(nil))\n\tstate.Register((*Rule)(nil))\n\tstate.Register((*IPHeaderFilter)(nil))\n\tstate.Register((*dynamicCacheEntry)(nil))\n\tstate.Register((*neighborCacheMu)(nil))\n\tstate.Register((*neighborCache)(nil))\n\tstate.Register((*NeighborEntry)(nil))\n\tstate.Register((*timer)(nil))\n\tstate.Register((*neighborEntryMu)(nil))\n\tstate.Register((*neighborEntry)(nil))\n\tstate.Register((*neighborEntryList)(nil))\n\tstate.Register((*neighborEntryEntry)(nil))\n\tstate.Register((*linkResolver)(nil))\n\tstate.Register((*nic)(nil))\n\tstate.Register((*packetEndpointList)(nil))\n\tstate.Register((*delegatingQueueingDiscipline)(nil))\n\tstate.Register((*sharedStats)(nil))\n\tstate.Register((*multiCounterNICPacketStats)(nil))\n\tstate.Register((*multiCounterNICNeighborStats)(nil))\n\tstate.Register((*multiCounterNICStats)(nil))\n\tstate.Register((*NUDConfigurations)(nil))\n\tstate.Register((*nudStateMu)(nil))\n\tstate.Register((*NUDState)(nil))\n\tstate.Register((*PacketBuffer)(nil))\n\tstate.Register((*headerInfo)(nil))\n\tstate.Register((*PacketData)(nil))\n\tstate.Register((*PacketBufferList)(nil))\n\tstate.Register((*packetBufferRefs)(nil))\n\tstate.Register((*pendingPacket)(nil))\n\tstate.Register((*packetsPendingLinkResolution)(nil))\n\tstate.Register((*TransportEndpointID)(nil))\n\tstate.Register((*NetworkPacketInfo)(nil))\n\tstate.Register((*PacketMMapOpts)(nil))\n\tstate.Register((*AddressLifetimes)(nil))\n\tstate.Register((*UnicastSourceAndMulticastDestination)(nil))\n\tstate.Register((*DADConfigurations)(nil))\n\tstate.Register((*GSOType)(nil))\n\tstate.Register((*GSO)(nil))\n\tstate.Register((*routeInfo)(nil))\n\tstate.Register((*RouteInfo)(nil))\n\tstate.Register((*transportProtocolState)(nil))\n\tstate.Register((*Stack)(nil))\n\tstate.Register((*TransportEndpointInfo)(nil))\n\tstate.Register((*protocolIDs)(nil))\n\tstate.Register((*transportEndpoints)(nil))\n\tstate.Register((*endpointsByNIC)(nil))\n\tstate.Register((*transportDemuxer)(nil))\n\tstate.Register((*multiPortEndpoint)(nil))\n\tstate.Register((*tupleList)(nil))\n\tstate.Register((*tupleEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/state_conn_mutex.go",
+    "line": 93,
+    "body": "{\n\tstateConninitLockNames()\n\tstateConnprefixIndex = locking.NewMutexClass(reflect.TypeFor[stateConnRWMutex](), stateConnlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/transport_endpoints_mutex.go",
+    "line": 93,
+    "body": "{\n\ttransportEndpointsinitLockNames()\n\ttransportEndpointsprefixIndex = locking.NewMutexClass(reflect.TypeFor[transportEndpointsRWMutex](), transportEndpointslockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/ports/ports_state_autogen.go",
+    "line": 157,
+    "body": "{\n\tstate.Register((*Flags)(nil))\n\tstate.Register((*FlagCounter)(nil))\n\tstate.Register((*portDescriptor)(nil))\n\tstate.Register((*destination)(nil))\n\tstate.Register((*PortManager)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/tcpconntrack/tcpconntrack_state_autogen.go",
+    "line": 88,
+    "body": "{\n\tstate.Register((*TCB)(nil))\n\tstate.Register((*stream)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/raw/raw_state_autogen.go",
+    "line": 215,
+    "body": "{\n\tstate.Register((*rawPacket)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*EndpointFactory)(nil))\n\tstate.Register((*CreateOnlyFactory)(nil))\n\tstate.Register((*rawPacketList)(nil))\n\tstate.Register((*rawPacketEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/packet/endpoint_mutex.go",
+    "line": 93,
+    "body": "{\n\tendpointinitLockNames()\n\tendpointprefixIndex = locking.NewMutexClass(reflect.TypeFor[endpointRWMutex](), endpointlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/packet/endpoint_rcv_mutex.go",
+    "line": 61,
+    "body": "{\n\trcvinitLockNames()\n\trcvprefixIndex = locking.NewMutexClass(reflect.TypeFor[rcvMutex](), rcvlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/packet/last_error_mutex.go",
+    "line": 61,
+    "body": "{\n\tlastErrorinitLockNames()\n\tlastErrorprefixIndex = locking.NewMutexClass(reflect.TypeFor[lastErrorMutex](), lastErrorlockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/packet/packet_mmap_mutex.go",
+    "line": 93,
+    "body": "{\n\tpacketMmapinitLockNames()\n\tpacketMmapprefixIndex = locking.NewMutexClass(reflect.TypeFor[packetMmapRWMutex](), packetMmaplockNames)\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/packet/packet_state_autogen.go",
+    "line": 176,
+    "body": "{\n\tstate.Register((*packet)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*packetList)(nil))\n\tstate.Register((*packetEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/internal/noop/noop_state_autogen.go",
+    "line": 39,
+    "body": "{\n\tstate.Register((*endpoint)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/internal/network/network_state_autogen.go",
+    "line": 121,
+    "body": "{\n\tstate.Register((*Endpoint)(nil))\n\tstate.Register((*multicastMembership)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/sleep/sleep_unsafe_state_autogen.go",
+    "line": 105,
+    "body": "{\n\tstate.Register((*Sleeper)(nil))\n\tstate.Register((*Waker)(nil))\n\tstate.Register((*wakerState)(nil))\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/wgengine/netstack/gro/gro_default.go",
+    "line": 20,
+    "body": "{\n\tgroPool.New = func() any {\n\t\tg := &GRO{}\n\t\tg.gro.Init(true)\n\t\treturn g\n\t}\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/stack/gro/gro_state_autogen.go",
+    "line": 172,
+    "body": "{\n\tstate.Register((*groBucket)(nil))\n\tstate.Register((*groPacket)(nil))\n\tstate.Register((*GRO)(nil))\n\tstate.Register((*groPacketList)(nil))\n\tstate.Register((*groPacketEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/hostinfo/hostinfo_plan9.go",
+    "line": 15,
+    "body": "{\n\tRegisterHostinfoNewHook(func(hi *tailcfg.Hostinfo) {\n\t\tif isPlan9V86() {\n\t\t\thi.DeviceModel = copyV86DeviceModel\n\t\t}\n\t})\n}"
+  },
+  {
+    "path": "vendor/golang.org/x/crypto/blake2s/blake2s.go",
+    "line": 59,
+    "body": "{\n\tcrypto.RegisterHash(crypto.BLAKE2s_256, func() hash.Hash {\n\t\th, _ := New256(nil)\n\t\treturn h\n\t})\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/wgengine/filter/filter.go",
+    "line": 333,
+    "body": "{\n\tif envknob.String(\"TS_DEBUG_FILTER_RATE_LIMIT_LOGS\") != \"all\" {\n\t\treturn\n\t}\n\n\tacceptBucket = rate.NewLimiter(rate.Every(time.Millisecond), 10)\n\tdropBucket = rate.NewLimiter(rate.Every(time.Millisecond), 10)\n}"
+  },
+  {
+    "path": "vendor/github.com/mdlayher/netlink/debug.go",
+    "line": 14,
+    "body": "{\n\t// Is netlink debugging enabled?\n\ts := os.Getenv(\"NLDEBUG\")\n\tif s == \"\" {\n\t\treturn\n\t}\n\n\tdebugArgs = strings.Split(s, \",\")\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/health/health.go",
+    "line": 212,
+    "body": "{\n\tfor _, s := range []Subsystem{SysRouter, SysDNS, SysDNSManager, SysTKA} {\n\t\tw := Register(&Warnable{\n\t\t\tCode:     WarnableCode(s),\n\t\t\tSeverity: SeverityMedium,\n\t\t\tText: func(args Args) string {\n\t\t\t\treturn args[legacyErrorArgKey]\n\t\t\t},\n\t\t})\n\t\tsubsystemsWarnables[s] = w\n\t}\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/net/dns/resolver/debug.go",
+    "line": 19,
+    "body": "{\n\tif !buildfeatures.HasDNS {\n\t\treturn\n\t}\n\thealth.RegisterDebugHandler(\"dnsfwd\", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tn, _ := strconv.Atoi(r.FormValue(\"n\"))\n\t\tif n <= 0 {\n\t\t\tn = 100\n\t\t} else if n > 10000 {\n\t\t\tn = 10000\n\t\t}\n\t\tfl := fwdLogAtomic.Load()\n\t\tif fl == nil || n != len(fl.ent) {\n\t\t\tfl = &fwdLog{ent: make([]fwdLogEntry, n)}\n\t\t\tfwdLogAtomic.Store(fl)\n\t\t}\n\t\tfl.ServeHTTP(w, r)\n\t}))\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/ipnlocal/c2n.go",
+    "line": 38,
+    "body": "{\n\tc2nHandlers = map[methodAndPath]c2nHandler{}\n\tif buildfeatures.HasC2N {\n\t\t// Echo is the basic \"ping\" handler as used by the control plane to probe\n\t\t// whether a node is reachable. In particular, it's important for\n\t\t// high-availability subnet routers for the control plane to probe which of\n\t\t// several candidate nodes is reachable and actually alive.\n\t\tRegisterC2N(\"/echo\", handleC2NEcho)\n\t}\n\tif buildfeatures.HasLogTail {\n\t\tRegisterC2N(\"POST /logtail/flush\", handleC2NLogtailFlush)\n\t}\n\tif buildfeatures.HasDebug {\n\t\tRegisterC2N(\"POST /sockstats\", handleC2NSockStats)\n\n\t\t// pprof:\n\t\t// we only expose a subset of typical pprof endpoints for security.\n\t\tRegisterC2N(\"/debug/pprof/heap\", handleC2NPprof)\n\t\tRegisterC2N(\"/debug/pprof/allocs\", handleC2NPprof)\n\n\t\tRegisterC2N(\"/debug/goroutines\", handleC2NDebugGoroutines)\n\t\tRegisterC2N(\"/debug/prefs\", handleC2NDebugPrefs)\n\t\tRegisterC2N(\"/debug/metrics\", handleC2NDebugMetrics)\n\t\tRegisterC2N(\"/debug/component-logging\", handleC2NDebugComponentLogging)\n\t\tRegisterC2N(\"/debug/logheap\", handleC2NDebugLogHeap)\n\t\tRegisterC2N(\"/debug/netmap\", handleC2NDebugNetMap)\n\t\tRegisterC2N(\"/debug/health\", handleC2NDebugHealth)\n\t}\n\tif runtime.GOOS == \"linux\" && buildfeatures.HasOSRouter {\n\t\tRegisterC2N(\"POST /netfilter-kind\", handleC2NSetNetfilterKind)\n\t}\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/ipnlocal/cert.go",
+    "line": 64,
+    "body": "{\n\tRegisterC2N(\"GET /tls-cert-status\", func(b *LocalBackend, w http.ResponseWriter, r *http.Request) {\n\t\tif f, ok := HookHandleC2NTLSCertStatus.GetOk(); ok {\n\t\t\tf(b, w, r)\n\t\t\treturn\n\t\t}\n\t\tw.Header().Set(\"Content-Type\", \"application/json\")\n\t\tio.WriteString(w, `{\"Missing\":true}`) // a minimal tailcfg.C2NTLSCertInfo\n\t})\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/ipnlocal/serve.go",
+    "line": 55,
+    "body": "{\n\thookServeTCPHandlerForVIPService.Set((*LocalBackend).tcpHandlerForVIPService)\n\thookTCPHandlerForServe.Set((*LocalBackend).tcpHandlerForServe)\n\thookServeUpdateServeTCPPortNetMapAddrListenersLocked.Set((*LocalBackend).updateServeTCPPortNetMapAddrListenersLocked)\n\n\thookServeSetTCPPortsInterceptedFromNetmapAndPrefsLocked.Set(serveSetTCPPortsInterceptedFromNetmapAndPrefsLocked)\n\thookServeClearVIPServicesTCPPortsInterceptedLocked.Set(func(b *LocalBackend) {\n\t\tb.setVIPServicesTCPPortsInterceptedLocked(nil)\n\t})\n\n\thookMaybeMutateHostinfoLocked.Add(maybeUpdateHostinfoServicesHashLocked)\n\thookMaybeMutateHostinfoLocked.Add(maybeUpdateHostinfoFunnelLocked)\n\n\tRegisterC2N(\"GET /vip-services\", handleC2NVIPServicesGet)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/ipnlocal/serve.go",
+    "line": 1476,
+    "body": "{\n\tRegisterPeerAPIHandler(\"/v0/ingress\", handleServeIngress)\n\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/udp/udp_state_autogen.go",
+    "line": 219,
+    "body": "{\n\tstate.Register((*udpPacket)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*protocol)(nil))\n\tstate.Register((*udpPacketList)(nil))\n\tstate.Register((*udpPacketEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/transport/icmp/icmp_state_autogen.go",
+    "line": 198,
+    "body": "{\n\tstate.Register((*icmpPacket)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*icmpPacketList)(nil))\n\tstate.Register((*icmpPacketEntry)(nil))\n\tstate.Register((*protocol)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/network/ipv6/ipv6_state_autogen.go",
+    "line": 1015,
+    "body": "{\n\tstate.Register((*icmpv6DestinationUnreachableSockError)(nil))\n\tstate.Register((*icmpv6DestinationNetworkUnreachableSockError)(nil))\n\tstate.Register((*icmpv6DestinationPortUnreachableSockError)(nil))\n\tstate.Register((*icmpv6DestinationAddressUnreachableSockError)(nil))\n\tstate.Register((*icmpv6PacketTooBigSockError)(nil))\n\tstate.Register((*endpointMu)(nil))\n\tstate.Register((*dadMu)(nil))\n\tstate.Register((*endpointDAD)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*OpaqueInterfaceIdentifierOptions)(nil))\n\tstate.Register((*protocolMu)(nil))\n\tstate.Register((*protocol)(nil))\n\tstate.Register((*Options)(nil))\n\tstate.Register((*MLDOptions)(nil))\n\tstate.Register((*mldState)(nil))\n\tstate.Register((*NDPConfigurations)(nil))\n\tstate.Register((*timer)(nil))\n\tstate.Register((*offLinkRoute)(nil))\n\tstate.Register((*ndpState)(nil))\n\tstate.Register((*offLinkRouteState)(nil))\n\tstate.Register((*onLinkPrefixState)(nil))\n\tstate.Register((*tempSLAACAddrState)(nil))\n\tstate.Register((*stableAddrState)(nil))\n\tstate.Register((*slaacPrefixState)(nil))\n\tstate.Register((*Stats)(nil))\n\tstate.Register((*sharedStats)(nil))\n\tstate.Register((*multiCounterICMPv6PacketStats)(nil))\n\tstate.Register((*multiCounterICMPv6SentPacketStats)(nil))\n\tstate.Register((*multiCounterICMPv6ReceivedPacketStats)(nil))\n\tstate.Register((*multiCounterICMPv6Stats)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/network/internal/ip/ip_state_autogen.go",
+    "line": 412,
+    "body": "{\n\tstate.Register((*dadState)(nil))\n\tstate.Register((*DADOptions)(nil))\n\tstate.Register((*DAD)(nil))\n\tstate.Register((*ErrMessageTooLong)(nil))\n\tstate.Register((*ErrNoMulticastPendingQueueBufferSpace)(nil))\n\tstate.Register((*multicastGroupState)(nil))\n\tstate.Register((*GenericMulticastProtocolOptions)(nil))\n\tstate.Register((*GenericMulticastProtocolState)(nil))\n\tstate.Register((*MultiCounterIPForwardingStats)(nil))\n\tstate.Register((*MultiCounterIPStats)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/network/internal/multicast/multicast_state_autogen.go",
+    "line": 129,
+    "body": "{\n\tstate.Register((*RouteTable)(nil))\n\tstate.Register((*InstalledRoute)(nil))\n\tstate.Register((*PendingRoute)(nil))\n\tstate.Register((*Config)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/network/internal/fragmentation/fragmentation_state_autogen.go",
+    "line": 239,
+    "body": "{\n\tstate.Register((*FragmentID)(nil))\n\tstate.Register((*Fragmentation)(nil))\n\tstate.Register((*hole)(nil))\n\tstate.Register((*reassembler)(nil))\n\tstate.Register((*reassemblerList)(nil))\n\tstate.Register((*reassemblerEntry)(nil))\n}"
+  },
+  {
+    "path": "vendor/gvisor.dev/gvisor/pkg/tcpip/network/ipv4/ipv4_state_autogen.go",
+    "line": 760,
+    "body": "{\n\tstate.Register((*icmpv4DestinationUnreachableSockError)(nil))\n\tstate.Register((*icmpv4DestinationHostUnreachableSockError)(nil))\n\tstate.Register((*icmpv4DestinationNetUnreachableSockError)(nil))\n\tstate.Register((*icmpv4DestinationPortUnreachableSockError)(nil))\n\tstate.Register((*icmpv4DestinationProtoUnreachableSockError)(nil))\n\tstate.Register((*icmpv4SourceRouteFailedSockError)(nil))\n\tstate.Register((*icmpv4SourceHostIsolatedSockError)(nil))\n\tstate.Register((*icmpv4DestinationHostUnknownSockError)(nil))\n\tstate.Register((*icmpv4FragmentationNeededSockError)(nil))\n\tstate.Register((*IGMPOptions)(nil))\n\tstate.Register((*igmpState)(nil))\n\tstate.Register((*endpoint)(nil))\n\tstate.Register((*protocol)(nil))\n\tstate.Register((*Options)(nil))\n\tstate.Register((*Stats)(nil))\n\tstate.Register((*sharedStats)(nil))\n\tstate.Register((*multiCounterICMPv4PacketStats)(nil))\n\tstate.Register((*multiCounterICMPv4SentPacketStats)(nil))\n\tstate.Register((*multiCounterICMPv4ReceivedPacketStats)(nil))\n\tstate.Register((*multiCounterICMPv4Stats)(nil))\n\tstate.Register((*multiCounterIGMPPacketStats)(nil))\n\tstate.Register((*multiCounterIGMPSentPacketStats)(nil))\n\tstate.Register((*multiCounterIGMPReceivedPacketStats)(nil))\n\tstate.Register((*multiCounterIGMPStats)(nil))\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/store/stores.go",
+    "line": 34,
+    "body": "{\n\tRegister(\"mem:\", mem.New)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/cert.go",
+    "line": 20,
+    "body": "{\n\tRegister(\"cert/\", (*Handler).serveCert)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/debug.go",
+    "line": 33,
+    "body": "{\n\tRegister(\"component-debug-logging\", (*Handler).serveComponentDebugLogging)\n\tRegister(\"debug\", (*Handler).serveDebug)\n\tRegister(\"debug-rotate-disco-key\", (*Handler).serveDebugRotateDiscoKey)\n\tRegister(\"dev-set-state-store\", (*Handler).serveDevSetStateStore)\n\tRegister(\"debug-bus-events\", (*Handler).serveDebugBusEvents)\n\tRegister(\"debug-bus-graph\", (*Handler).serveEventBusGraph)\n\tRegister(\"debug-bus-queues\", (*Handler).serveDebugBusQueues)\n\tRegister(\"debug-derp-region\", (*Handler).serveDebugDERPRegion)\n\tRegister(\"debug-dial-types\", (*Handler).serveDebugDialTypes)\n\tRegister(\"debug-log\", (*Handler).serveDebugLog)\n\tRegister(\"debug-packet-filter-matches\", (*Handler).serveDebugPacketFilterMatches)\n\tRegister(\"debug-packet-filter-rules\", (*Handler).serveDebugPacketFilterRules)\n\tRegister(\"debug-peer-endpoint-changes\", (*Handler).serveDebugPeerEndpointChanges)\n\tRegister(\"debug-optional-features\", (*Handler).serveDebugOptionalFeatures)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/localapi.go",
+    "line": 99,
+    "body": "{\n\tif buildfeatures.HasAppConnectors {\n\t\tRegister(\"appc-route-info\", (*Handler).serveGetAppcRouteInfo)\n\t}\n\tif buildfeatures.HasAdvertiseRoutes {\n\t\tRegister(\"check-ip-forwarding\", (*Handler).serveCheckIPForwarding)\n\t\tRegister(\"check-udp-gro-forwarding\", (*Handler).serveCheckUDPGROForwarding)\n\t\tRegister(\"set-udp-gro-forwarding\", (*Handler).serveSetUDPGROForwarding)\n\t}\n\tif buildfeatures.HasClientMetrics {\n\t\tRegister(\"upload-client-metrics\", (*Handler).serveUploadClientMetrics)\n\t}\n\tif buildfeatures.HasClientUpdate {\n\t\tRegister(\"update/check\", (*Handler).serveUpdateCheck)\n\t}\n\tif buildfeatures.HasUseExitNode {\n\t\tRegister(\"suggest-exit-node\", (*Handler).serveSuggestExitNode)\n\t\tRegister(\"set-use-exit-node-enabled\", (*Handler).serveSetUseExitNodeEnabled)\n\t}\n\tif buildfeatures.HasACME {\n\t\tRegister(\"set-dns\", (*Handler).serveSetDNS)\n\t}\n\tif buildfeatures.HasDebug {\n\t\tRegister(\"bugreport\", (*Handler).serveBugReport)\n\t\tRegister(\"pprof\", (*Handler).servePprof)\n\t}\n\tif buildfeatures.HasIPNBus {\n\t\tRegister(\"watch-ipn-bus\", (*Handler).serveWatchIPNBus)\n\t}\n\tif buildfeatures.HasDNS {\n\t\tRegister(\"dns-osconfig\", (*Handler).serveDNSOSConfig)\n\t\tRegister(\"dns-query\", (*Handler).serveDNSQuery)\n\t}\n\tif buildfeatures.HasUserMetrics {\n\t\tRegister(\"usermetrics\", (*Handler).serveUserMetrics)\n\t}\n\tif buildfeatures.HasServe {\n\t\tRegister(\"query-feature\", (*Handler).serveQueryFeature)\n\t}\n\tif buildfeatures.HasOutboundProxy || buildfeatures.HasSSH {\n\t\tRegister(\"dial\", (*Handler).serveDial)\n\t}\n\tif buildfeatures.HasClientMetrics || buildfeatures.HasDebug {\n\t\tRegister(\"metrics\", (*Handler).serveMetrics)\n\t}\n\tif buildfeatures.HasDebug || buildfeatures.HasAdvertiseRoutes {\n\t\tRegister(\"disconnect-control\", (*Handler).disconnectControl)\n\t}\n\t// Alpha/experimental/debug features. These should be moved to\n\t// their own features if/when they graduate.\n\tif buildfeatures.HasDebug {\n\t\tRegister(\"id-token\", (*Handler).serveIDToken)\n\t\tRegister(\"alpha-set-device-attrs\", (*Handler).serveSetDeviceAttrs) // see tailscale/corp#24690\n\t\tRegister(\"handle-push-message\", (*Handler).serveHandlePushMessage)\n\t\tRegister(\"set-push-device-token\", (*Handler).serveSetPushDeviceToken)\n\t}\n\tif buildfeatures.HasDebug || runtime.GOOS == \"windows\" || runtime.GOOS == \"darwin\" {\n\t\tRegister(\"set-gui-visible\", (*Handler).serveSetGUIVisible)\n\t}\n\tif buildfeatures.HasLogTail {\n\t\t// TODO(bradfitz): separate out logtail tap functionality from upload\n\t\t// functionality to make this possible? But seems unlikely people would\n\t\t// want just this. They could \"tail -f\" or \"journalctl -f\" their logs\n\t\t// themselves.\n\t\tRegister(\"logtap\", (*Handler).serveLogTap)\n\t}\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/localapi_drive.go",
+    "line": 20,
+    "body": "{\n\tRegister(\"drive/fileserver-address\", (*Handler).serveDriveServerAddr)\n\tRegister(\"drive/shares\", (*Handler).serveShares)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/serve.go",
+    "line": 21,
+    "body": "{\n\tRegister(\"serve-config\", (*Handler).serveServeConfig)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/syspolicy_api.go",
+    "line": 19,
+    "body": "{\n\tRegister(\"policy/\", (*Handler).servePolicy)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/ipn/localapi/tailnetlock.go",
+    "line": 20,
+    "body": "{\n\tRegister(\"tka/affected-sigs\", (*Handler).serveTKAAffectedSigs)\n\tRegister(\"tka/cosign-recovery-aum\", (*Handler).serveTKACosignRecoveryAUM)\n\tRegister(\"tka/disable\", (*Handler).serveTKADisable)\n\tRegister(\"tka/force-local-disable\", (*Handler).serveTKALocalDisable)\n\tRegister(\"tka/generate-recovery-aum\", (*Handler).serveTKAGenerateRecoveryAUM)\n\tRegister(\"tka/init\", (*Handler).serveTKAInit)\n\tRegister(\"tka/log\", (*Handler).serveTKALog)\n\tRegister(\"tka/modify\", (*Handler).serveTKAModify)\n\tRegister(\"tka/sign\", (*Handler).serveTKASign)\n\tRegister(\"tka/status\", (*Handler).serveTKAStatus)\n\tRegister(\"tka/submit-recovery-aum\", (*Handler).serveTKASubmitRecoveryAUM)\n\tRegister(\"tka/verify-deeplink\", (*Handler).serveTKAVerifySigningDeeplink)\n\tRegister(\"tka/wrap-preauth-key\", (*Handler).serveTKAWrapPreauthKey)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/feature/portmapper/portmapper.go",
+    "line": 17,
+    "body": "{\n\tfeature.Register(\"portmapper\")\n\tportmappertype.HookNewPortMapper.Set(newPortMapper)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/feature/oauthkey/oauthkey.go",
+    "line": 21,
+    "body": "{\n\tfeature.Register(\"oauthkey\")\n\ttailscale.HookResolveAuthKey.Set(resolveAuthKey)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/feature/netlog/netlog.go",
+    "line": 21,
+    "body": "{\n\tfeature.Register(\"netlog\")\n\twgengine.HookNewNetLogger.Set(newNetLogger)\n}"
+  },
+  {
+    "path": "vendor/tailscale.com/feature/acme/acme.go",
+    "line": 42,
+    "body": "{\n\tfeature.Register(featureName)\n\tipnext.RegisterExtension(featureName, newExtension)\n\n\tipnlocal.HookGetCertPEM.Set(getCertPEMHook)\n\tipnlocal.HookGetACMETLSALPNCert.Set(getACMETLSALPNCertHook)\n\tipnlocal.HookGetACMETLSALPNProto.Set(getACMETLSALPNProtoHook)\n\tipnlocal.HookUpdateCertRefreshLoop.Set(updateCertRefreshLoopHook)\n\tipnlocal.HookShutdownCertRefreshLoop.Set(shutdownCertRefreshLoopHook)\n\tipnlocal.HookConfigureCertsForTest.Set(configureCertsForTestHook)\n\tipnlocal.HookHandleC2NTLSCertStatus.Set(handleC2NTLSCertStatus)\n}"
+  }
+]
