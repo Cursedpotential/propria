@@ -1,0 +1,167 @@
+/** Container Studio's Unit API as the Workbench reads and writes it (plan D9, phase C3).
+ * The Probata Platform API mounts the kit at `/api/studio`, so every kit route `/api/<route>` answers at `/api/studio/api/<route>`,
+ * same origin, no token (root AGENTS.md: internal calls trust the tailnet). The routes and shapes are the standalone app's
+ * (`modules/Consignatio/ContainerStudio/web/src/api.ts`); only the base path differs. Writes here are scan, reassemble and triage:
+ * all change Container Studio's working tables only, never a source file.
+ */
+import type { QueryClient } from "@tanstack/react-query";
+
+/** Where the Platform API mounts the kit's own `/api` routes. */
+export const STUDIO_API_BASE = "/api/studio/api";
+
+/** One container a scan proposed (`cs_container`). */
+export interface StudioContainer {
+  unit_id: string;
+  container_id: string;
+  provider: string;
+  export_key: string;
+  account_id: string | null;
+  confidence: string;
+  member_count: number;
+  indexed_at: string;
+  source_label: string;
+  payload: {
+    archives?: string[];
+    members?: string[];
+    extracted_roots?: string[];
+    completeness?: string;
+    evidence?: Array<Record<string, unknown>>;
+    identity_basis?: string;
+    [key: string]: unknown;
+  };
+}
+/** The triage choice on a package; `pending` until the owner decides. */
+export type StudioSelection = "keep" | "exclude" | "review" | "priority" | "pending";
+/** The choices the triage buttons offer, in button order. */
+export const TRIAGE_ACTIONS: ReadonlyArray<Exclude<StudioSelection, "pending">> = ["keep", "priority", "review", "exclude"];
+/** One package inside a container (`cs_package`). */
+export interface StudioPackage {
+  unit_id: string;
+  container_id: string;
+  group_key: string;
+  kind: string;
+  selection: StudioSelection;
+  representation: string;
+  confidence: string;
+  member_count: number;
+  message_count: number;
+  indexed_at: string;
+  payload: {
+    id?: string;
+    members?: Array<{ path: string; role: string; uri?: string; record_pointer?: string | null }>;
+    identity?: Record<string, unknown>;
+    stats?: Record<string, unknown>;
+    unresolved?: Array<Record<string, unknown>>;
+    [key: string]: unknown;
+  };
+}
+/** One unresolved finding (`cs_finding`): a missing part, an unmatched member or a structural irregularity, always scoped. */
+export interface StudioFinding { unit_id: string; code: string; container_id?: string; payload: Record<string, unknown> }
+/** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
+export interface StudioContainerView { container: StudioContainer; packages: StudioPackage[]; findings: StudioFinding[]; merged_from?: string | null }
+/** An authorized scan root (`GET /scan-roots`). */
+export interface StudioScanRoot { id: string; name: string; exists: boolean }
+/** One folder or file in a root (`GET /tree`). */
+export interface StudioTreeEntry { name: string; path: string; kind: "dir" | "file"; size: number | null }
+export interface StudioTreeListing { root: string; path: string; entries: StudioTreeEntry[]; truncated: boolean; count: number }
+/** Whether catalog-first discovery (the Superindex, with reassembly) is configured. */
+export interface StudioSuperindexStatus { configured: boolean; prefixes: Record<string, string> }
+/** A finding that belongs to no container, returned with a scan. */
+export interface StudioScopeFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
+/** What a scan or a reassembly found (`POST /scans`, `POST /reassemble`). */
+export interface StudioScanResult {
+  containers: number; packages: number; unresolved: number; source_label: string;
+  container_ids: string[]; scope_findings: StudioScopeFinding[];
+  stats?: Record<string, unknown>;
+}
+/** How a folder is listed for a scan: from the Superindex catalog with reassembly, or from the read-only vault mount. */
+export type StudioListing = "si" | "mount";
+/** The scan form's choices. `recursive` and `inspectZip` apply to mount scans only (the kit's reassembly reads the whole folder). */
+export interface StudioScanRequest { rootId: string; subpath: string; provider: string; listing: StudioListing; recursive: boolean; inspectZip: boolean }
+
+/** A failed Container Studio call with the server's status and its own detail text. */
+export class StudioApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) { super(message); this.name = "StudioApiError"; this.status = status; }
+}
+
+/** Call one kit route under the mount and return its JSON. Errors carry the kit's own `detail`, which names what to fix. */
+async function studioRequest<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const method = init.method ?? "GET";
+  const response = await fetch(`${STUDIO_API_BASE}${path}`, {
+    method,
+    headers: method === "POST" ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" },
+    credentials: "same-origin",
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    signal: init.signal,
+  });
+  const raw = await response.text();
+  let body: unknown = null;
+  try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
+  if (!response.ok) {
+    const detail = body && typeof body === "object" && "detail" in body ? (body as { detail: unknown }).detail : null;
+    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Container Studio request failed (${response.status})`);
+  }
+  return body as T;
+}
+
+/** The kit's Unit API, one function per route. Every read is a GET; `scan`, `reassemble` and `triage` are the only writes. */
+export const studioApi = {
+  /** List the authorized scan roots. */
+  roots: (signal?: AbortSignal) => studioRequest<StudioScanRoot[]>("/scan-roots", { signal }),
+  /** List one folder of a root, subfolders first. Read-only, one directory read. */
+  tree: (root: string, path: string, signal?: AbortSignal) =>
+    studioRequest<StudioTreeListing>(`/tree?${new URLSearchParams({ root, path })}`, { signal }),
+  /** Say whether catalog-first discovery is configured. */
+  superindex: (signal?: AbortSignal) => studioRequest<StudioSuperindexStatus>("/superindex", { signal }),
+  /** Scan a folder: from the Superindex with reassembly (`POST /reassemble`) or from the mount (`POST /scans`). Writes cs_* rows only. */
+  scan: (request: StudioScanRequest) => request.listing === "si"
+    ? studioRequest<StudioScanResult>("/reassemble", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider } })
+    : studioRequest<StudioScanResult>("/scans", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider, inspect_zip: request.inspectZip, recursive: request.recursive } }),
+  /** List every proposed container. */
+  containers: (signal?: AbortSignal) => studioRequest<StudioContainer[]>("/containers", { signal }),
+  /** Read a container with its packages and findings; 404 when it was removed. */
+  containerView: (id: string, signal?: AbortSignal) => studioRequest<StudioContainerView>(`/containers/${encodeURIComponent(id)}/view`, { signal }),
+  /** List packages, optionally of one container. */
+  packages: (containerId?: string, signal?: AbortSignal) =>
+    studioRequest<StudioPackage[]>(`/packages${containerId ? `?${new URLSearchParams({ container_id: containerId })}` : ""}`, { signal }),
+  /** List every unresolved finding. */
+  findings: (signal?: AbortSignal) => studioRequest<StudioFinding[]>("/findings", { signal }),
+  /** Set the triage choice on packages. Reversible; never touches a source. */
+  triage: (packageIds: string[], action: StudioSelection) =>
+    studioRequest<{ changed_count: number }>("/triage", { method: "POST", body: { package_ids: packageIds, action, actor: "workbench-sources" } }),
+};
+
+/** TanStack Query key root for every Container Studio read; invalidating it refreshes the whole Intake mode. */
+export const STUDIO_KEY = ["studio"] as const;
+export const studioKeys = {
+  roots: () => [...STUDIO_KEY, "roots"] as const,
+  superindex: () => [...STUDIO_KEY, "superindex"] as const,
+  tree: (root: string, path: string) => [...STUDIO_KEY, "tree", root, path] as const,
+  containers: () => [...STUDIO_KEY, "containers"] as const,
+  containerView: (id: string) => [...STUDIO_KEY, "container-view", id] as const,
+  packages: () => [...STUDIO_KEY, "packages"] as const,
+  findings: () => [...STUDIO_KEY, "findings"] as const,
+};
+
+/** Container Studio working tables whose changes make an open Intake view stale. Occurrences and edges are left out: a scan
+ * writes thousands of them, and the container, package and finding rows written with them already carry the change. */
+export const STUDIO_LIVE_TABLES: ReadonlySet<string> = new Set(["cs_container", "cs_package", "cs_finding", "cs_outbox"]);
+
+/** One change pushed by `/api/live` (plan D10): `{source, table, action, id, record, at}`. */
+export interface StudioLiveEvent { source?: string; table?: string; action?: string; id?: string; record?: Record<string, unknown>; [key: string]: unknown }
+
+/** Mark Container Studio reads stale after a pushed change so open views refetch without a reload.
+ * Inputs: the shared query client and one live event. Output: whether the event touched Container Studio. Effects: invalidates the
+ * container list, package list and findings; a container or package change also invalidates that container's view. Folder listings
+ * are left alone: they are the vault, not the working tables. Choose it as the live channel's Intake handler.
+ */
+export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
+  if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
+  for (const key of [studioKeys.containers(), studioKeys.packages(), studioKeys.findings()]) void client.invalidateQueries({ queryKey: key });
+  const record = event.record ?? {};
+  const containerId = typeof record.container_id === "string" ? record.container_id : event.table === "cs_container" && typeof record.unit_id === "string" ? record.unit_id : "";
+  if (containerId) void client.invalidateQueries({ queryKey: studioKeys.containerView(containerId) });
+  else void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "container-view"] });
+  return true;
+}

@@ -13,29 +13,27 @@ import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
+import { IntakeMode } from "@/components/studio/intake-mode";
+import { useSourcesLive } from "@/components/studio/use-sources-live";
 import "./workspace.css";
 
-/** Container Studio, the hosted source-intake app (owner, 2026-11-04): it replaces the retired Sources screen. */
-const CONTAINER_STUDIO_URL = import.meta.env.VITE_CONTAINER_STUDIO_URL || "https://ovh-files.tilapia-skilift.ts.net:8767";
-
 /** The Source Package card body, in two modes (plan D11). Intake: Container Studio (find, reassemble, triage, accept containers and packages);
- * today the hosted app in an iframe until its screens move in. Catalog: the Dremio view of accepted containers and packages (`CatalogMode`).
- * The mode lives in the URL (`source_mode=catalog`); Intake is the default. Collapsed: a short description and Open for each mode. */
+ * its screens as Workbench components on /api/studio (`IntakeMode`, phase C3). Catalog: the Dremio view of accepted containers and packages (`CatalogMode`).
+ * The mode lives in the URL (`source_mode=catalog`); Intake is the default. Collapsed: a short description and Open for each mode.
+ * While expanded, one /api/live stream keeps both modes current (`useSourcesLive`, plan D10). */
 function ContainerStudioPanel({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const mode = params.get("source_mode") === "catalog" ? "catalog" : "intake";
   const setMode = (next: "intake" | "catalog") => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next === "catalog" ? "catalog" : null }));
+  useSourcesLive(expanded);
   if (expanded) {
     const modeSwitch = <div className="source-mode-switch" role="group" aria-label="Source Package mode">
       <button type="button" aria-pressed={mode === "intake"} onClick={() => setMode("intake")}>Intake</button>
       <button type="button" aria-pressed={mode === "catalog"} onClick={() => setMode("catalog")}>Catalog</button>
     </div>;
     if (mode === "catalog") return <div className="flex min-h-0 flex-col"><div className="flex px-2 pb-2">{modeSwitch}</div><CatalogMode /></div>;
-    return <div className="flex min-h-0 flex-col" style={{ height: "calc(100vh - 230px)" }}>
-      <div className="flex justify-between px-2 pb-2">{modeSwitch}<a className="pw-button" href={CONTAINER_STUDIO_URL} target="_blank" rel="noopener noreferrer"><FolderOpen size={16} /> Open in a new tab</a></div>
-      <iframe title="Container Studio" src={CONTAINER_STUDIO_URL} className="min-h-0 w-full flex-1 rounded border-0" />
-    </div>;
+    return <div className="flex min-h-0 flex-col"><div className="flex px-2 pb-2">{modeSwitch}</div><IntakeMode /></div>;
   }
   return <div className="pw-empty"><div className="pw-empty-symbol"><Box size={29} strokeWidth={1.25} /></div><h3>Container Studio</h3>
     <p>Find containers and packages in the vault, put split exports back together, triage and accept them. Catalog shows what has been accepted.</p>

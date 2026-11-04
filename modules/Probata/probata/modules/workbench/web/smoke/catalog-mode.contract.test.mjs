@@ -104,7 +104,7 @@ test("Source Package card has Intake and Catalog modes, one tree, honest empty s
   const page = text("../src/app/unit-workspace/page.tsx");
   assert.match(page, /source_mode/);
   assert.match(page, /<CatalogMode \/>/);
-  assert.match(page, /<iframe title="Container Studio"/, "Intake mode stays Container Studio");
+  assert.match(page, /<IntakeMode \/>/, "Intake mode is Container Studio's screens (phase C3)");
   const mode = text("../src/components/catalog/catalog-mode.tsx");
   assert.equal((mode.match(/<ResourceTree\b/g) ?? []).length, 1, "exactly one tree");
   assert.doesNotMatch(mode, /FinderNav/, "no separate Roots/Containers navigation beside the tree");
