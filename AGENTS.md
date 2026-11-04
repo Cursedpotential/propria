@@ -129,6 +129,8 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
 - Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
 - Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. No feature-branch deploys. Retiring worktrees is a separate, later task.
+- Never work without a task list (owner, 2026-11-04, hard rule for every chat and sub-agent): put every task, including ones the owner mentions in passing, on the session's task list (TaskCreate/TaskUpdate) as soon as it comes up. Keep its status current. Mark it done only after a live check.
+- Never search with grep when a search tool can answer (owner, 2026-11-04). Use the semantic and structural search tools first: propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Superindex search, Context7 for library docs. Fall back to the Grep tool only when no search tool covers the question. Never cap results at 3; ask for 10 or more.
 
 ### Context-first ingestion is the current operating rule (owner, 2026-10-08)
 
