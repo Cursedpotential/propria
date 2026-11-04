@@ -131,6 +131,12 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.post("/api/scans")
     def scan(request: ScanRequest):
+        """Scan one authorized folder read-only, persist the result and return what it found.
+
+        Input: ScanRequest. Output: counts, ``container_ids`` (open each with GET /api/containers/{id}/view)
+        and ``scope_findings`` (findings that belong to no container, such as unassigned files).
+        Side effect: writes cs_* rows in the working database; never touches source files.
+        """
         target = roots.get(request.root_id)
         if target is None:
             raise HTTPException(403, detail="Source root not authorized; configure CS_SCAN_ROOTS_JSON")
@@ -139,7 +145,10 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         report = discover(LocalStorage(target), provider=request.provider, inspect_zip=request.inspect_zip)
         outcome = available().save_report(report, source_label=request.root_id)
         return {"containers": len(report.containers), "packages": len(report.packages),
-            "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False}
+            "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
+            "source_label": request.root_id, "container_ids": [c.id for c in report.containers],
+            "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
+                               if not row.get("container_id")]}
 
     @app.get("/api/containers")
     def containers(limit: int = Query(1000, ge=1, le=5000)):
@@ -151,6 +160,14 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if not item:
             raise HTTPException(404, detail="Unknown container")
         return item
+
+    @app.get("/api/containers/{container_id}/view")
+    def container_view(container_id: str):
+        """Return a container with its packages and findings for the Discovery results and the detail page."""
+        try:
+            return available().container_view(container_id)
+        except KeyError as exc:
+            raise HTTPException(404, detail=str(exc)) from exc
 
     @app.get("/api/packages")
     def packages(container_id: str | None = None, selection: str | None = None,

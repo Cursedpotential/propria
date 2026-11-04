@@ -537,6 +537,21 @@ class SurrealWorkspace:
                 "scoped_unresolved": len(bundle["findings"])}}
 
     @serialized
+    def container_view(self, container_id: str) -> dict:
+        """Return one container with its packages and its findings, the record the Discovery and detail screens show.
+
+        Input: container ID. Output: ``{"container", "packages", "findings"}``; raises KeyError when unknown.
+        Read-only. Pick it over get_container when the screen needs the packages and findings too.
+        """
+        container = self.get_container(container_id)
+        if container is None:
+            raise KeyError("Unknown container")
+        packages = self.list_packages(container_id=container_id, limit=10000)
+        findings = [self._strip(r) for r in self._list("cs_finding", where="container_id = $container_id",
+                                                       variables={"container_id": container_id}, limit=5000)]
+        return {"container": container, "packages": packages, "findings": findings}
+
+    @serialized
     def list_findings(self, *, limit: int = 2000) -> list[dict]:
         return [self._strip(r) for r in self._list("cs_finding", limit=limit)]
 

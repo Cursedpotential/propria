@@ -70,3 +70,9 @@ export interface Finding {
 }
 export interface ScanRoot { id: string; name: string; exists: boolean }
 export interface OutboxItem { outbox_id: string; container_id: string; state: string; created_at: string; contract: string; bundle_hash: string }
+export interface ContainerView { container: ContainerUnit; packages: PackageUnit[]; findings: Finding[] }
+export interface ScanFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
+export interface ScanResult {
+  containers: number; packages: number; unresolved: number; source_label: string
+  container_ids: string[]; scope_findings: ScanFinding[]
+}

@@ -148,6 +148,10 @@ def test_api_contract_and_remote_never_written(phone_files,tmp_path):
         r=client.post('/api/scans',json={'root_id':'Phone fixtures','provider':'phone','inspect_zip':True})
         assert r.status_code==200,r.text
         assert r.json()['containers']==1
+        view=client.get(f"/api/containers/{r.json()['container_ids'][0]}/view").json()
+        assert view['container']['provider']=='phone' and len(view['packages'])>=1
+        assert all(f['container_id']==view['container']['unit_id'] for f in view['findings'])
+        assert client.get('/api/containers/missing/view').status_code==404
         pkg=client.get('/api/packages').json()[0]
         c=client.get('/api/containers').json()[0]
         assert pkg['selection']=='pending'

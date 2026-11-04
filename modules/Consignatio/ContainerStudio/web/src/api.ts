@@ -1,4 +1,4 @@
-import type { ContainerUnit, Finding, OutboxItem, PackageUnit, RosterEntry, ScanRoot, Settings } from './types'
+import type { ContainerUnit, ContainerView, ScanResult, Finding, OutboxItem, PackageUnit, RosterEntry, ScanRoot, Settings } from './types'
 
 import { apiFetch } from './transport'
 
@@ -17,10 +17,11 @@ export const api = {
   settings: () => request<Settings>('/settings'),
   containers: () => request<ContainerUnit[]>('/containers'),
   packages: (containerId?: string) => request<PackageUnit[]>('/packages' + (containerId ? `?container_id=${encodeURIComponent(containerId)}` : '')),
+  containerView: (id: string) => request<ContainerView>(`/containers/${encodeURIComponent(id)}/view`),
   roster: () => request<RosterEntry[]>('/roster'),
   findings: () => request<Finding[]>('/findings'),
   roots: () => request<ScanRoot[]>('/scan-roots'),
-  scan: (root_id: string, provider: string, inspect_zip: boolean) => request<{containers: number;packages: number;unresolved: number}>('/scans', { method: 'POST', body: JSON.stringify({root_id,provider,inspect_zip}) }),
+  scan: (root_id: string, provider: string, inspect_zip: boolean) => request<ScanResult>('/scans', { method: 'POST', body: JSON.stringify({root_id,provider,inspect_zip}) }),
   triage: (package_ids: string[], action: PackageUnit['selection']) => request<{changed_count: number}>('/triage', { method: 'POST', body: JSON.stringify({package_ids,action,actor:'container-studio-ui'}) }),
   outbox: () => request<OutboxItem[]>('/platform/outbox'),
   stage: (id: string) => request<{outbox_id:string;state:string;idempotent:boolean}>(`/platform/stage/${encodeURIComponent(id)}`, { method:'POST' }),
