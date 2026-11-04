@@ -514,20 +514,31 @@ def blocked_paths(containers: list[dict], paths: list[str], operation: str) -> d
     Inputs: the containers of one root, the root-relative paths asked about, the operation name.
     Output: {operation, blocked, reasons[{path, container_id, container, rule}]}. Effects: none.
     A path is protected when it is, or lies under, a marked container's folder, is the archive,
-    or is the container's manifest or manifest folder. The operation does not change the answer:
-    move, delete, overwrite and split are all refused.
+    or is the container's manifest or manifest folder. A folder that holds any of those (an
+    ancestor, or ``""`` for the whole root) is protected too, because moving or deleting it
+    recursively takes the marked files with it (Codex P1, PR 49). The operation does not change
+    the answer: move, delete, overwrite and split are all refused.
     """
+
+    def holds(folder: str, key: str) -> bool:
+        return folder == "" or key.startswith(folder + "/")
+
     reasons = []
     for path in paths:
         for row in containers:
             base, keys = row["base"], manifest_keys(row["base"])
+            protected = [base, *row.get("mark_paths", []), keys.container, keys.package_dir[:-1]]
             rule = None
             if path == base or path.startswith(base + "/"):
                 rule = "inside a marked container"
             elif path in row.get("mark_paths", []):
                 rule = "the marked container's archive"
-            elif path == keys.container or path.startswith(keys.package_dir):
+            elif path in (keys.container, keys.package_dir[:-1]) or path.startswith(
+                keys.package_dir
+            ):
                 rule = "a container or package manifest"
+            elif any(holds(path, p) for p in protected):
+                rule = "holds a marked container"
             if rule:
                 reasons.append(
                     {

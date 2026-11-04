@@ -525,6 +525,30 @@ async def test_guard_refuses_marked_members_manifests_and_archives(api):
     assert free["blocked"] is False
 
 
+async def test_guard_refuses_folders_that_hold_a_marked_container(api):
+    client, _, _ = api
+    await mark(command())
+
+    async def check(paths):
+        response = await client.post(
+            "/context/containers/guard",
+            json={"root": "b2-vault", "paths": paths, "operation": "delete"},
+            headers=HEADERS,
+        )
+        return response
+
+    held = (await check(["Exports", "Exports/", ""])).json()
+    assert [x["path"] for x in held["reasons"]] == ["Exports", "Exports", ""]
+    assert {x["rule"] for x in held["reasons"]} == {"holds a marked container"}
+    # A sibling whose name only shares a prefix holds nothing marked.
+    near = (await check(["Exp", "Exports/F", "Exports/FB.packagesX", "Exports/Other"])).json()
+    assert near["blocked"] is False
+    assert (await check(["Exports/FB.packages"])).json()["reasons"][0]["rule"] == (
+        "a container or package manifest"
+    )
+    assert (await check(["../escape"])).status_code == 422
+
+
 async def test_workflow_progress_rejects_foreign_ids(api):
     client, _, _ = api
     assert (

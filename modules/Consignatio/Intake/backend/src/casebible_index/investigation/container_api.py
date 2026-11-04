@@ -650,12 +650,17 @@ async def guard(who: Caller, body: dict) -> dict:
     Inputs: {root, paths[], operation}. Output: {blocked, reasons[{path, container_id, container,
     rule}]}. Effects: hosted reads only. Every path in the request is checked; none is skipped.
     A path is blocked if it is, or lies under, a marked container's folder or archive, or is its
-    manifest or manifest folder. Call it before any operation that would move or delete
-    originals; it changes nothing itself.
+    manifest or manifest folder, or if it is a folder that holds any of those (an ancestor, or ""
+    for the whole root). 422 for a path that escapes the root. Call it before any operation that
+    would move or delete originals; it changes nothing itself.
     """
     subject, matter = who
     root = root_of(str(body.get("root", "")))
-    paths = [clean_path(str(p)) for p in body.get("paths", [])]
+    try:
+        # "" is the whole root: it holds every container, so it is checked rather than refused.
+        paths = [clean_path(str(p), allow_empty=True) for p in body.get("paths", [])]
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
     async with graph_session(subject) as (cs, _, _):
         containers = await catalog.containers_in_root(cs, matter, root.root_id)
     return catalog.blocked_paths(containers, paths, str(body.get("operation", "")))
