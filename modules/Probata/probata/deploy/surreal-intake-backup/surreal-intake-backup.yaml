@@ -1,12 +1,17 @@
-# surreal-intake-backup: daily export of the Consignatio Intake SurrealDB (ns consignatio, db intake) into B2.
+# surreal-intake-backup: daily export of every real SurrealDB database in surreal-case into B2.
 # Owner, 2026-11-04: moved into Coolify from the host units consignatio-surreal-intake-backup.{service,timer}
-# (/opt/consignatio/surreal-intake-backup/backup.sh), which wrote to /data/consignatio/backups on server disk.
-# Same mechanism as before: `docker exec` into the running surreal-intake container, so the database credentials
-# stay inside that container and are never copied here. Output goes to /mnt/b2 (the b2-mount app = the bucket):
-#   /mnt/b2/backups/consignatio/surreal-intake/consignatio-intake-<UTC>.surql + .sha256 + events.jsonl
-# Retention: exports older than BACKUP_RETENTION_DAYS are deleted (owner rule: delete means delete; no quarantine).
+# (/opt/consignatio/surreal-intake-backup/backup.sh). The Intake database (ns consignatio, db intake) now lives in
+# surreal-case, the consolidated SurrealDB, so this job exports from there. It exports every namespace and database
+# it finds (INFO FOR ROOT / INFO FOR NS), so new databases are covered without editing this file. The
+# restore_drill_* namespaces are test leftovers and are skipped.
+# Credentials: `docker exec` into the running surreal-case container, whose own SURREAL_USER/SURREAL_PASS the CLI
+# reads, so no database credential is copied here. Each export streams straight into the bucket mount; nothing is
+# staged on server disk:
+#   /mnt/b2/backups/surrealdb/surreal-case/<UTC>/<ns>.<db>.surql + .sha256, and events.jsonl beside the runs.
+# Verification: the export must exit 0, and the sha256 taken while streaming must match a re-read of the stored file.
+# Retention: runs older than BACKUP_RETENTION_DAYS are deleted (owner rule: delete means delete; no quarantine).
 # Schedule: daily at BACKUP_AT_UTC (default 08:15 UTC = 03:15 New York in winter, 04:15 in summer).
-# Requires: b2-mount running on this host (the job refuses to write if /mnt/b2 is not the bucket mount).
+# Requires: b2-mount on this host (the job refuses to write if /mnt/b2 is not the bucket mount).
 services:
   surreal-intake-backup:
     image: docker:29-cli
@@ -22,36 +27,52 @@ services:
       - sh
       - -c
       - |
-        set -eu
-        OUT=/mnt/b2/backups/consignatio/surreal-intake
-        LABEL=com.docker.compose.service=surreal-intake
-        log() { printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}" | tee -a "$$OUT/events.jsonl"; }
+        set -u
+        ROOT=/mnt/b2/backups/surrealdb/surreal-case
+        LABEL=com.docker.compose.service=surreal-case
+        EP=http://127.0.0.1:8000
+        log() { mkdir -p "$$ROOT"; printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}" | tee -a "$$ROOT/events.jsonl"; }
+        q() { echo "$$2" | docker exec -i "$$1" /surreal sql --endpoint "$$EP" --auth-level root --json --hide-welcome; }
         run() {
           grep -q ' /mnt/b2 fuse' /proc/mounts || { echo "refusing: /mnt/b2 is not the bucket mount"; return 1; }
-          mkdir -p "$$OUT"
           c=$$(docker ps --filter "label=$$LABEL" --filter status=running --format '{{.ID}}')
           [ "$$(echo "$$c" | grep -c .)" = 1 ] || { log error container_selection_failed "matches=$$(echo "$$c" | grep -c .)"; return 1; }
-          docker exec "$$c" /surreal is-ready --endpoint http://127.0.0.1:8000 >/dev/null
-          name="consignatio-intake-$$(date -u +%Y%m%dT%H%M%SZ)"
-          tmp=/tmp/$$name.surql
-          docker exec -i "$$c" /surreal export --log none --endpoint http://127.0.0.1:8000 --auth-level root \
-            --namespace consignatio --database intake - > "$$tmp"
-          [ -s "$$tmp" ] || { log error empty_export "$$name"; rm -f "$$tmp"; return 1; }
-          sum=$$(sha256sum "$$tmp" | cut -d' ' -f1); bytes=$$(stat -c %s "$$tmp")
-          cp "$$tmp" "$$OUT/$$name.surql" && rm -f "$$tmp"
-          printf '%s  %s\n' "$$sum" "$$name.surql" > "$$OUT/$$name.sha256"
-          [ "$$(sha256sum "$$OUT/$$name.surql" | cut -d' ' -f1)" = "$$sum" ] || { log error verify_failed "$$name"; return 1; }
-          log info backup_completed "$$name.surql bytes=$$bytes sha256=$$sum"
-          find "$$OUT" -maxdepth 1 -type f \( -name 'consignatio-intake-*.surql' -o -name 'consignatio-intake-*.sha256' \) \
-            -mtime +"$$BACKUP_RETENTION_DAYS" -print -delete | while read -r f; do log info retention_deleted "$$f"; done
+          docker exec "$$c" /surreal is-ready --endpoint "$$EP" >/dev/null || { log error not_ready ""; return 1; }
+          run_at=$$(date -u +%Y%m%dT%H%M%SZ); dir="$$ROOT/$$run_at"; mkdir -p "$$dir"
+          nss=$$(q "$$c" 'INFO FOR ROOT;' | grep -o '"[A-Za-z0-9_]*":"DEFINE NAMESPACE' | cut -d'"' -f2 | grep -v '^restore_drill_')
+          [ -n "$$nss" ] || { log error no_namespaces "$$run_at"; return 1; }
+          ok=0; bad=0
+          for ns in $$nss; do
+            dbs=$$(q "$$c" "USE NS $$ns; INFO FOR NS;" | grep -o '"[A-Za-z0-9_]*":"DEFINE DATABASE' | cut -d'"' -f2)
+            for db in $$dbs; do
+              f="$$ns.$$db.surql"
+              rcf=/tmp/export.rc; echo 1 > "$$rcf"
+              sum=$$( { docker exec -i "$$c" /surreal export --log none --endpoint "$$EP" --auth-level root \
+                  --namespace "$$ns" --database "$$db" -; echo $$? > "$$rcf"; } | tee "$$dir/$$f" | sha256sum | cut -d' ' -f1)
+              rc=$$(cat "$$rcf"); bytes=$$(stat -c %s "$$dir/$$f" 2>/dev/null || echo 0)
+              if [ "$$rc" = 0 ] && [ "$$bytes" -gt 0 ] && [ "$$(sha256sum "$$dir/$$f" | cut -d' ' -f1)" = "$$sum" ]; then
+                printf '%s  %s\n' "$$sum" "$$f" > "$$dir/$$f.sha256"; ok=$$((ok + 1))
+                log info exported "$$run_at/$$f bytes=$$bytes sha256=$$sum"
+              else
+                bad=$$((bad + 1)); log error export_failed "$$run_at/$$f exit=$$rc bytes=$$bytes"
+              fi
+            done
+          done
+          log info run_completed "$$run_at exported=$$ok failed=$$bad"
+          # Only dated run folders directly under ROOT are ever deleted.
+          find /mnt/b2/backups/surrealdb/surreal-case -mindepth 1 -maxdepth 1 -type d -name '20*Z' \
+            -mtime +"$$BACKUP_RETENTION_DAYS" -print -exec rm -r {} + | while read -r old; do
+            log info retention_deleted "$$old"
+          done
+          [ "$$bad" = 0 ]
         }
-        [ "$$RUN_ON_START" = true ] && { run || echo "first run failed"; }
+        [ "$$RUN_ON_START" = true ] && { run || echo "first run had failures"; }
         while :; do
           now=$$(date -u +%s); h=$${BACKUP_AT_UTC%:*}; m=$${BACKUP_AT_UTC#*:}
-          next=$$(( $$(date -u -d "$$(date -u +%Y-%m-%d) $$h:$$m:00" +%s 2>/dev/null || echo 0) ))
+          next=$$(date -u -d "$$(date -u +%Y-%m-%d) $$h:$$m:00" +%s 2>/dev/null || echo 0)
           [ "$$next" -le "$$now" ] && next=$$((next + 86400))
           sleep $$((next - now))
-          run || echo "backup run failed; next attempt tomorrow"
+          run || echo "backup run had failures; next attempt tomorrow"
         done
     healthcheck:
       test: ["CMD-SHELL", "grep -q ' /mnt/b2 fuse' /proc/mounts"]
