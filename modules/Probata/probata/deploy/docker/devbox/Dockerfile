@@ -72,8 +72,10 @@ RUN curl -fsSL https://syncthing.net/release-key.gpg | gpg --dearmor -o /usr/sha
 
 # DuckDB CLI (owner's preferred bulk-scan engine) — direct release zip into /usr/local/bin
 # (the install.duckdb.org script ignores --install-dir and drops into $HOME, which is a runtime mount)
-RUN curl -fsSL https://github.com/duckdb/duckdb/releases/latest/download/duckdb_cli-linux-amd64.zip -o /tmp/duckdb.zip \
-    && unzip -o /tmp/duckdb.zip -d /usr/local/bin && chmod +x /usr/local/bin/duckdb && rm /tmp/duckdb.zip
+# DuckDB 2.0 ships the CLI as a .tar.gz (the old latest/duckdb_cli-linux-amd64.zip URL now 404s); pinned.
+RUN curl -fsSL https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-linux-amd64.tar.gz -o /tmp/duckdb.tgz \
+    && tar -xzf /tmp/duckdb.tgz -C /usr/local/bin duckdb && chmod +x /usr/local/bin/duckdb && rm /tmp/duckdb.tgz \
+    && duckdb --version
 
 # uv system-wide (uv-managed Python everywhere, never bare pip); installed as root because
 # /home/kasm-user is not writable at build time and is overlaid at runtime anyway
