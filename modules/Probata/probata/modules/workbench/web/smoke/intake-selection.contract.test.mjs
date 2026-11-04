@@ -329,7 +329,8 @@ test("the Source Package card mounts the new surface and the old picker and unit
   assert.doesNotMatch(workspace, /VaultUnitPicker|LogicalUnitBrowser/);
   for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx"]) assert.throws(() => text(gone), /ENOENT/);
   const page = text("../src/app/unit-workspace/page.tsx");
-  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("IntakeCompactCard"));
+  // 2026-11-04: the Source Package card opens Container Studio; the old intake surface is retired from the workspace.
+  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("ContainerStudioPanel") && !page.includes("IntakeCompactCard"));
   const progress = text("../src/components/units/unit-process-progress.tsx");
   assert.ok(progress.includes("PackageProcessPanel") && progress.includes("readOnly"));
 });

@@ -5,11 +5,11 @@ import { api } from '../api'
 
 const nav = [
   {to: '/', label: 'Overview', icon: Boxes},
+  {to: '/discover', label: 'Discovery', icon: FolderSearch},
   {to: '/containers', label: 'Containers', icon: Layers3},
   {to: '/packages', label: 'Packages & triage', icon: ListFilter},
   {to: '/roster', label: 'People roster', icon: ChartNetwork},
   {to: '/findings', label: 'Missing links', icon: SearchCheck},
-  {to: '/discover', label: 'Discovery', icon: FolderSearch},
   {to: '/platform', label: 'Platform bridge', icon: Waypoints},
   {to: '/settings', label: 'Settings', icon: Settings},
 ] as const

@@ -53,11 +53,20 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
     for name, value in obj.items():
         if not isinstance(name, str) or not isinstance(value, str) or not name.strip():
             raise ValueError("Invalid scan root name/path")
-        path = Path(value).expanduser()
+        # A value ending in "/*" adds one root per immediate subfolder, named "<name>/<subfolder>", so a large
+        # tree (vault/v1) can be scanned one export folder at a time (owner, 2026-11-04).
+        expand = value.endswith("/*")
+        path = Path(value[:-2] if expand else value).expanduser()
         if not path.is_absolute():
             raise ValueError("Scan roots must be absolute")
         path = path.resolve()
-        roots[name] = path
+        if expand:
+            if path.is_dir():
+                for child in sorted(path.iterdir(), key=lambda item: item.name.lower()):
+                    if child.is_dir():
+                        roots[f"{name}/{child.name}"] = child.resolve()
+        else:
+            roots[name] = path
     return roots
 
 

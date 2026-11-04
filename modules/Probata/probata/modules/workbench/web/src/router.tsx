@@ -103,7 +103,8 @@ const desktopTree = desktopRoute.addChildren([
   // Sources replaces Intake as the front door (ratified 2026-09-22). /intake
   // stays reachable as a deep link while Activity and Read land.
   applicationRoute("datasets", () => import("@/app/datasets/page")),
-  applicationRoute("sources", () => import("@/app/sources/page")),
+  // The old Sources screen is retired (owner, 2026-11-04): sources open in Container Studio from the workspace.
+  createRoute({ getParentRoute: () => desktopRoute, path: "sources", beforeLoad: () => { throw redirect({ href: "/workspace", replace: true }); } }),
   applicationRoute("surreal", () => import("@/app/surreal/page")),
   applicationRoute("tools", () => import("@/app/tools/page")),
   // Unnamed numbers (placeholder people), most frequent first (Claude Code · Sonnet · 2026-10-02).

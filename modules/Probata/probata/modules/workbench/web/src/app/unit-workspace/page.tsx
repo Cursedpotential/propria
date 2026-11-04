@@ -10,9 +10,18 @@ import { AppLink, useBrowserSearchParams, useCurrentPath } from "@/lib/router-co
 import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
-import { IntakeCompactCard } from "@/components/intake/intake-compact-card";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import "./workspace.css";
+
+/** Container Studio, the hosted source-intake app (owner, 2026-11-04): it replaces the retired Sources screen. */
+const CONTAINER_STUDIO_URL = import.meta.env.VITE_CONTAINER_STUDIO_URL || "http://100.91.190.107:8766";
+
+/** The Source Package card body: Container Studio is where containers and packages are found, triaged and accepted. */
+function ContainerStudioPanel() {
+  return <div className="pw-empty"><div className="pw-empty-symbol"><Box size={29} strokeWidth={1.25} /></div><h3>Sources open in Container Studio</h3>
+    <p>Find containers and packages in the vault, put split exports back together, triage and accept them.</p>
+    <a className="pw-button pw-primary" href={CONTAINER_STUDIO_URL} target="_blank" rel="noopener noreferrer"><FolderOpen size={16} /> Open Container Studio</a></div>;
+}
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
   { id: "package", title: "Source Package", icon: Box, empty: "Open a source to begin", detail: "The original package, its files and attachments stay together here." },
@@ -54,11 +63,11 @@ export function SelectedUnitWorkspace() {
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
         <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><AppLink href="/sources" className="pw-button"><FolderOpen size={16} /> Open Source</AppLink><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-top-actions"><a href={CONTAINER_STUDIO_URL} target="_blank" rel="noopener noreferrer" className="pw-button"><FolderOpen size={16} /> Open Source</a><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
-        <AppLink href="/sources"><FileText size={20} /><span>Sources</span></AppLink>
+        <a href={CONTAINER_STUDIO_URL} target="_blank" rel="noopener noreferrer"><FileText size={20} /><span>Sources</span></a>
         {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
           const section = sections.find((entry) => entry.id === id)!;
           const Icon = section.icon;
@@ -76,10 +85,9 @@ export function SelectedUnitWorkspace() {
             const Icon = section.icon;
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
               <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              {expanded === section.id && section.id === "package" ? <UnitIntakeWorkspace embedded initialView="units" />
+              {section.id === "package" ? <ContainerStudioPanel />
                 : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
-                : section.id === "package" ? <IntakeCompactCard onOpen={() => setExpanded("package")} />
                 : section.id === "workflow" ? <UnitProcessProgress />
                 : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p></div>}
 

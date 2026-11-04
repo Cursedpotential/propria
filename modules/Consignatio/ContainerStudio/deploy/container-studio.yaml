@@ -61,7 +61,7 @@ services:
       CS_DB_USERNAME: container_studio
       CS_DB_PASSWORD: ${CS_DB_PASSWORD}
       CS_DB_AUTH_LEVEL: database
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1"}'
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
     volumes:
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
     ports:

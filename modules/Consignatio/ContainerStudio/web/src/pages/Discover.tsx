@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, Loading } from '../components/State'
 export function Discover(){
  const client=useQueryClient(); const {data:roots,isPending,error}=useQuery({queryKey:['roots'],queryFn:api.roots})
  const [root,setRoot]=useState(''),[provider,setProvider]=useState('auto'),[zip,setZip]=useState(false)
- const mutation=useMutation({mutationFn:()=>api.scan(root,provider,zip),onSuccess:async()=>{await client.invalidateQueries({queryKey:['containers']});await client.invalidateQueries({queryKey:['packages']});await client.invalidateQueries({queryKey:['findings']});await client.invalidateQueries({queryKey:['roster']})}})
+ const mutation=useMutation({mutationFn:()=>api.scan(root||roots?.[0]?.id||'',provider,zip),onSuccess:async()=>{await client.invalidateQueries({queryKey:['containers']});await client.invalidateQueries({queryKey:['packages']});await client.invalidateQueries({queryKey:['findings']});await client.invalidateQueries({queryKey:['roster']})}})
  if(isPending)return <Loading/>
  if(error)return <ErrorState error={error}/>
  const selected=root||roots?.[0]?.id||''
