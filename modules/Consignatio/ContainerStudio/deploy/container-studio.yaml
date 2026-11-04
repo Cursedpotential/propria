@@ -1,0 +1,68 @@
+# Container Studio, hosted on ovh-files (owner, 2026-11-04: "deploy the Container Studio").
+# Coolify "Docker Compose" app, repository Cursedpotential/propria @ main, base directory /modules/Consignatio/ContainerStudio,
+# compose file /deploy/container-studio.yaml. Plan: docs/planning/container-studio-20261104/PLAN.html.
+#
+# - container-studio: Unit API + UI on http://100.91.190.107:8766 (tailnet only; the tailnet has no login by design).
+#   Working database: hosted SurrealDB surreal-case (8473), namespace container_studio, database workspace, with the
+#   database-scoped login container_studio proven in phase C1. Password: Coolify env CS_DB_PASSWORD
+#   (source /data/probata/secrets/container-studio/password on ovh-files).
+# - vault-v1: read-only rclone mount of b2:salem-data/consignatio/vault/v1 at /mnt/b2-vault-v1 on the host, the origin
+#   tree Container Studio scans (D3). Read-only: Container Studio never changes or deletes originals.
+#   Credentials: the scoped key /data/probata/secrets/casebible-b2.json (never the master key).
+services:
+  vault-v1:
+    image: rclone/rclone:1.74
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        k=/run/secrets/b2.json
+        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
+        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
+        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
+        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
+        if grep -q ' /mnt/b2-vault-v1 fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-vault-v1 2>/dev/null || true; fi
+        mkdir -p /mnt/b2-vault-v1
+        exec rclone mount "B:salem-data/consignatio/vault/v1" /mnt/b2-vault-v1 --read-only --allow-other --allow-non-empty \
+          --vfs-cache-mode off --dir-cache-time 10m --log-level NOTICE
+    volumes:
+      - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rshared
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/b2-vault-v1 fuse' /proc/mounts"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  container-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      vault-v1:
+        condition: service_healthy
+    environment:
+      CS_DB_MODE: hosted
+      CS_DB_URL: ${CS_DB_URL:-ws://100.91.190.107:8473/rpc}
+      CS_DB_INSECURE_REMOTE_OK: "true"
+      CS_DB_NAMESPACE: container_studio
+      CS_DB_DATABASE: workspace
+      CS_DB_USERNAME: container_studio
+      CS_DB_PASSWORD: ${CS_DB_PASSWORD}
+      CS_DB_AUTH_LEVEL: database
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1"}'
+    volumes:
+      - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
+    ports:
+      - "100.91.190.107:8766:8766"
