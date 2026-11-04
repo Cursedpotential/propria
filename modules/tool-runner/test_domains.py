@@ -45,6 +45,55 @@ class DomainTests(unittest.IsolatedAsyncioTestCase):
         r=await self.client.post('/admin/mcp',headers={'Authorization':'Bearer invalid'},json={'jsonrpc':'2.0','id':1,'method':'tools/list'})
         self.assertEqual(r.status_code,401)
         self.assertIn('/.well-known/oauth-protected-resource/admin/mcp',r.headers['www-authenticate'])
+    async def test_docstore_request_exact_byte_boundary(self):
+        """Accept the authenticated Docstore cap and reject one extra streamed byte."""
+        prefix=b'{"jsonrpc":"2.0","id":1,"method":"ping","padding":"'
+        suffix=b'"}'
+        for size,status in ((domains.DOCSTORE_INPUT_BYTES,200),(domains.DOCSTORE_INPUT_BYTES+1,413)):
+            with self.subTest(size=size):
+                async def body():
+                    yield prefix
+                    remaining=size-len(prefix)-len(suffix)
+                    while remaining:
+                        chunk=min(remaining,65536)
+                        yield b'x'*chunk
+                        remaining-=chunk
+                    yield suffix
+                response=await self.client.post('/docstore/mcp',
+                    headers={'Authorization':'Bearer synthetic-owner'},content=body())
+                self.assertEqual(response.status_code,status)
+                if status==200:self.assertEqual(response.json()['result'],{})
+
+    async def test_other_domains_keep_original_input_limit(self):
+        """Keep all non-Docstore routes, including hub, at 64,000 bytes."""
+        prefix=b'{"jsonrpc":"2.0","id":1,"method":"ping","params":{"domain":"docstore","padding":"'
+        suffix=b'"}}'
+        for domain in ['hub']+[d for d in domains.DOMAINS if d!='docstore']:
+            path='/mcp' if domain=='hub' else '/'+domain+'/mcp'
+            for size,status in ((64000,200),(64001,413)):
+                with self.subTest(domain=domain,size=size):
+                    body=prefix+b'x'*(size-len(prefix)-len(suffix))+suffix
+                    response=await self.client.post(path,
+                        headers={'Authorization':'Bearer synthetic-owner'},content=body)
+                    self.assertEqual(response.status_code,status)
+
+    async def test_docstore_authentication_precedes_body_read(self):
+        """Reject missing and invalid credentials without consuming a request body."""
+        for headers in ({},{'Authorization':'Bearer invalid'}):
+            with self.subTest(headers=headers):
+                async def unread_body():
+                    raise AssertionError('Unauthenticated request body was consumed')
+                    yield b''
+                response=await self.client.post('/docstore/mcp',headers=headers,content=unread_body())
+                self.assertEqual(response.status_code,401)
+
+    async def test_docstore_large_request_keeps_json_validation(self):
+        """Retain JSON syntax/object checks under the larger authenticated route cap."""
+        for body in (b' '*64001+b'{',b' '*64001+b'[]'):
+            response=await self.client.post('/docstore/mcp',
+                headers={'Authorization':'Bearer synthetic-owner'},content=body)
+            self.assertEqual(response.status_code,400)
+
     async def test_agent_initial_surface_is_small(self):
         for domain in domains.DOMAINS:
             r=await self.rpc('/'+domain+'/mcp','tools/list')

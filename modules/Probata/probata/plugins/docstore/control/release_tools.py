@@ -108,7 +108,8 @@ def register(mcp,request,read):
         return await request('POST','/context/pack',payload={'rows':rows,'limit':limit,'budget':budget})
 
     @mcp.tool(annotations=read)
-    async def docstore_source_plan(files:list[dict],roots:list[str]|None=None) -> dict:
+    async def docstore_source_plan(files:list[dict],roots:list[str]|None=None,
+                                   receipt_mode:Literal['full','compact']='full') -> dict:
         """Plan hashed docs with optional seven-root identity coverage; return a receipt without writes.
 
         Like source_apply, roots declares approved projects independently of
@@ -118,16 +119,22 @@ def register(mcp,request,read):
         requires an exact existing mirror hash checked under the worker lock;
         it cannot create or replace a source and uses no body-upload budget.
         The receipt binds full incoming hashes, retention mode and declared
-        roots into plan_id. Choose this nonmutating preflight before apply.
+        roots into plan_id. Optional receipt_mode=compact returns all changed
+        and retracted details with complete-manifest digests/counts, omitting
+        repeated unchanged hash maps only. Full remains the default; plan IDs
+        do not change with presentation. Choose this preflight before apply.
         Byline: Codex / GPT-6.1 / 2026-10-07.
         """
         payload={'files':files}
         if roots is not None:
             payload['roots']=roots
+        if receipt_mode != 'full':
+            payload['receipt_mode']=receipt_mode
         return await request('POST','/sources/plan',payload=payload)
 
     @mcp.tool(annotations=write)
-    async def docstore_source_apply(files:list[dict],plan_id:str,retract:list[str]|None=None,roots:list[str]|None=None) -> dict:
+    async def docstore_source_apply(files:list[dict],plan_id:str,retract:list[str]|None=None,roots:list[str]|None=None,
+                                    receipt_mode:Literal['full','compact']='full') -> dict:
         """Apply an exact hashed plan with optional roots; return a verified receipt without indexing.
 
         Like source_plan, independent roots permit empty/held projects. Replaced
@@ -138,13 +145,18 @@ def register(mcp,request,read):
         their bytes in place and cannot create, replace or retract a source.
         Changing retention mode requires a new plan even for identical bytes.
         Body limits remain 1 MiB each and 32 MiB total. The receipt includes full
-        incoming and verified actual hashes; apply never starts indexing.
+        incoming and verified actual hashes by default. receipt_mode=compact
+        returns complete-manifest digests/counts and every changed/retracted
+        detail; the persisted journal still contains all hashes. Presentation
+        does not change plan binding. Apply never starts indexing.
         Choose only after reviewing source_plan and naming all retractions.
         Byline: Codex / GPT-6.1 / 2026-10-07.
         """
         payload={'files':files,'plan_id':plan_id,'retract':retract or []}
         if roots is not None:
             payload['roots']=roots
+        if receipt_mode != 'full':
+            payload['receipt_mode']=receipt_mode
         return await request('POST','/sources/apply',payload=payload)
 
     @mcp.tool(annotations=read)

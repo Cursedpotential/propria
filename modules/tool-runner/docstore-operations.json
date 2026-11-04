@@ -1175,7 +1175,7 @@
                 "type": "string"
               },
               "agent": {
-                "description": "Who writes it, e.g. \"Claude Code · Opus 5.5\".",
+                "description": "Who writes it, e.g. \"Claude Code \u00b7 Opus 5.5\".",
                 "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
@@ -2055,7 +2055,7 @@
     {
       "operation": "docstore_source_apply",
       "group": "index",
-      "description": "Apply an exact hashed plan with optional roots; return a verified receipt without indexing.\n\nLike source_plan, independent roots permit empty/held projects. Replaced\nfiles are quarantined; every retraction must still be explicitly named.\nInputs include the exact plan_id and files entries with project/path/\nsha256 plus either content or retain_existing:true with content absent.\nRetention rechecks exact existing hashes under the worker lock, leaves\ntheir bytes in place and cannot create, replace or retract a source.\nChanging retention mode requires a new plan even for identical bytes.\nBody limits remain 1 MiB each and 32 MiB total. The receipt includes full\nincoming and verified actual hashes; apply never starts indexing.\nChoose only after reviewing source_plan and naming all retractions.\nByline: Codex / GPT-6.1 / 2026-10-07.",
+      "description": "Apply an exact hashed plan with optional roots; return a verified receipt without indexing.\n\nLike source_plan, independent roots permit empty/held projects. Replaced\nfiles are quarantined; every retraction must still be explicitly named.\nInputs include the exact plan_id and files entries with project/path/\nsha256 plus either content or retain_existing:true with content absent.\nRetention rechecks exact existing hashes under the worker lock, leaves\ntheir bytes in place and cannot create, replace or retract a source.\nChanging retention mode requires a new plan even for identical bytes.\nBody limits remain 1 MiB each and 32 MiB total. The receipt includes full\nincoming and verified actual hashes by default. receipt_mode=compact\nreturns complete-manifest digests/counts and every changed/retracted\ndetail; the persisted journal still contains all hashes. Presentation\ndoes not change plan binding. Apply never starts indexing.\nChoose only after reviewing source_plan and naming all retractions.\nByline: Codex / GPT-6.1 / 2026-10-07.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -2096,6 +2096,14 @@
               }
             ],
             "default": null
+          },
+          "receipt_mode": {
+            "default": "full",
+            "enum": [
+              "full",
+              "compact"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2112,7 +2120,7 @@
     {
       "operation": "docstore_source_plan",
       "group": "index",
-      "description": "Plan hashed docs with optional seven-root identity coverage; return a receipt without writes.\n\nLike source_apply, roots declares approved projects independently of\nempty/held files; legacy files-only callers retain full coverage checks.\nEach files entry supplies project/path/sha256 and either a UTF-8 content\nbody or retain_existing:true with the content key absent. Retention\nrequires an exact existing mirror hash checked under the worker lock;\nit cannot create or replace a source and uses no body-upload budget.\nThe receipt binds full incoming hashes, retention mode and declared\nroots into plan_id. Choose this nonmutating preflight before apply.\nByline: Codex / GPT-6.1 / 2026-10-07.",
+      "description": "Plan hashed docs with optional seven-root identity coverage; return a receipt without writes.\n\nLike source_apply, roots declares approved projects independently of\nempty/held files; legacy files-only callers retain full coverage checks.\nEach files entry supplies project/path/sha256 and either a UTF-8 content\nbody or retain_existing:true with the content key absent. Retention\nrequires an exact existing mirror hash checked under the worker lock;\nit cannot create or replace a source and uses no body-upload budget.\nThe receipt binds full incoming hashes, retention mode and declared\nroots into plan_id. Optional receipt_mode=compact returns all changed\nand retracted details with complete-manifest digests/counts, omitting\nrepeated unchanged hash maps only. Full remains the default; plan IDs\ndo not change with presentation. Choose this preflight before apply.\nByline: Codex / GPT-6.1 / 2026-10-07.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -2136,6 +2144,14 @@
               }
             ],
             "default": null
+          },
+          "receipt_mode": {
+            "default": "full",
+            "enum": [
+              "full",
+              "compact"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2310,5 +2326,13 @@
       "invoke": "docstore_query",
       "default_mode": "read"
     }
-  ]
+  ],
+  "source_overrides": {
+    "operations": [
+      "docstore_source_plan",
+      "docstore_source_apply"
+    ],
+    "generated_date": "2026-11-04",
+    "source": "modules/Probata/probata/plugins/docstore/control/release_tools.py via docstore_capabilities (offline)"
+  }
 }

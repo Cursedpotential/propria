@@ -28,6 +28,10 @@ from response_projection import catalog_page, normalize
 from discovery_metadata import catalog as source_catalog, frontmatter
 import docstore_operations
 LIMIT=12000
+DEFAULT_INPUT_BYTES=64000
+# Match the authenticated source worker transport cap; its per-document and total
+# source-content limits remain independently enforced downstream.
+DOCSTORE_INPUT_BYTES=40*1024*1024
 HOST=None
 
 
@@ -297,7 +301,7 @@ def skill(domain):
     return text
 
 
-async def bounded_json(request,limit=64000):
+async def bounded_json(request,limit=DEFAULT_INPUT_BYTES):
     """Read bounded JSON without loading oversized requests or resolving arbitrary URLs."""
     raw=bytearray()
     async for chunk in request.stream():
@@ -482,7 +486,9 @@ async def progressive(request):
     value={'access_token':token,'expires':time.time()+600,'refresh_lock':asyncio.Lock()}
     # The gateway validates issuer, audience and access. Never trust mere presence of a JWT.
     await HOST.mcp(value,'ping',endpoint=target(domain))
-    data=await bounded_json(request)
+    # Select by authenticated route, not untrusted body fields. The hub and every
+    # other domain retain their original cap, even when selecting Docstore tools.
+    data=await bounded_json(request,DOCSTORE_INPUT_BYTES if domain=='docstore' else DEFAULT_INPUT_BYTES)
     method=data.get('method');rid=data.get('id');params=data.get('params') or {}
     if method=='notifications/initialized':return Response(status_code=202)
     if method=='initialize':result={'protocolVersion':'2025-06-18','capabilities':{'tools':{},'resources':{},**({'prompts':{}} if DOMAINS.get(domain,{}).get('native_prompts_enabled') else {})},'serverInfo':{'name':'propria-'+domain,'version':'0.2.4'},'instructions':'VIP Memsearch/Search, Family Court Toolkit and Docstore expose complete native tools, with existing skills/resources preserved. Docstore operations are discovered from its capability wrappers; inspect the chosen operation before read or execute. Other domains use discover/inspect/read/execute. Native calls preserve source schemas and results. Use execute or a native VIP tool name for normal read/write operations, including memory writes. Original permissions and input contracts apply. Gateway confirmation fields are not required; optional request_id enables replay protection. Human runner shows all tools. Preserve manual Think selections and methodology.'}

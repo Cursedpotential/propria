@@ -50,6 +50,39 @@ class OperationRouteTests(unittest.IsolatedAsyncioTestCase):
         return await self.client.post('/'+domain+'/mcp', headers={'Authorization': 'Bearer operation-test-owner'},
                                       json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params or {}})
 
+    async def test_complete_source_manifest_passes_native_and_wrapper_routes(self):
+        """Forward a manifest larger than the old cap intact through supported routes."""
+        arguments={'files':[{'project':'propria','path':'docs/source.md',
+                            'sha256':'a'*64,'content':'x'*407656}]}
+        query={'operation':'docstore_source_plan','arguments':arguments,'mode':'read'}
+        for params in (
+            {'name':'docstore-source-plan','arguments':arguments},
+            {'name':'docstore-query','arguments':query},
+            {'name':'read','arguments':{'name':'docstore-source-plan','arguments':arguments}},
+            {'name':'execute','arguments':{'name':'docstore-query','arguments':query}},
+        ):
+            with self.subTest(route=params['name']):
+                response=await self.rpc('docstore','tools/call',params)
+                self.assertEqual(response.status_code,200,response.text)
+                self.assertEqual(self.native.calls[-1],('docstore-query',query))
+
+    async def test_native_source_routes_forward_compact_receipt_mode(self):
+        """Validate generated source schemas and forward compact mode unchanged."""
+        for operation,extra,mode in (
+            ('docstore_source_plan',{},'read'),
+            ('docstore_source_apply',{'plan_id':'exact-plan','retract':[]},'write'),
+        ):
+            arguments={'files':[],'receipt_mode':'compact',**extra}
+            for params in (
+                {'name':operation.replace('_','-'),'arguments':arguments},
+                {'name':'execute','arguments':{'name':operation.replace('_','-'),'arguments':arguments}},
+            ):
+                with self.subTest(operation=operation,route=params['name']):
+                    response=await self.rpc('docstore','tools/call',params)
+                    self.assertEqual(response.status_code,200,response.text)
+                    self.assertEqual(self.native.calls[-1],('docstore-query',{
+                        'operation':operation,'arguments':arguments,'mode':mode}))
+
     async def test_vip_native_surface_retains_controls_without_eager_operation_calls(self):
         """Expose the configured native catalog and controls without executing discovery wrappers."""
         result = await self.rpc('docstore', 'tools/list')

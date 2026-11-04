@@ -117,6 +117,37 @@ def read(payload):
         return {'files':files,'missing':missing,'remaining':remaining}
 
 
+
+def receipt(result, mode):
+    """Present full receipts or exact change details without repeating retained hashes.
+
+    Inputs: the complete internal plan/apply result and a validated receipt mode.
+    Output: the unchanged full result, or a compact view with every changed and
+    retracted source plus digests/counts covering all source identities. Effects:
+    none; the exact plan ID and full persisted journal are never transformed.
+    Choose compact for cloud transports whose result envelope duplicates JSON.
+    Byline: Codex / 2026-11-04.
+    """
+    if mode == 'full':
+        return result
+    omitted = {'incoming_hashes', 'retained_hashes', 'actual_hashes'}
+    compact = {key: value for key, value in result.items() if key not in omitted}
+    incoming = result['incoming_hashes']
+    retained = result.get('retained_hashes', {})
+    compact.update({
+        'receipt_mode': 'compact',
+        'incoming_hash_count': len(incoming),
+        'retained_hash_count': len(retained),
+        'retained_digest': digest(retained),
+        'changed_hashes': {key: incoming[key] for key in result['changed']},
+    })
+    if 'actual_hashes' in result:
+        actual = result['actual_hashes']
+        compact.update({'actual_hash_count': len(actual), 'actual_digest': digest(actual),
+                        'changed_actual_hashes': {key: actual[key] for key in result['changed']}})
+    return compact
+
+
 def operation(action,payload):
     """Plan/apply an exact hashed projection, or read named mirror files.
 
@@ -130,11 +161,17 @@ def operation(action,payload):
     Retention mode and the full incoming hashes are bound into the exact plan;
     verified apply receipts include the final actual hashes. Retained entries
     cannot create, replace or retract sources and consume no body-upload budget.
+    Optional receipt_mode=compact omits repeated unchanged hash maps from the
+    response only; changed/retracted details, exact plan binding and full journal
+    remain intact. Full receipts stay the default for existing clients.
     Pick plan/read for inspection and apply only for its exact approved plan.
     Byline: Codex / GPT-6.1 / 2026-10-07.
     """
     if action=='read':
         return read(payload)
+    receipt_mode=payload.get('receipt_mode', 'full')
+    if receipt_mode not in ('full', 'compact'):
+        raise ValueError('receipt_mode must be full or compact')
     declared_roots=payload.get('roots')
     files=validated(payload.get('files'),declared_roots)
     lock=Path(os.environ.get('DOCSTORE_SYNC_LOCK','/data/state/sync.lock'))
@@ -164,7 +201,7 @@ def operation(action,payload):
             plan['roots']=sorted(declared_roots)
         plan['plan_id']=digest(plan)
         if action=='plan':
-            return plan
+            return receipt(plan, receipt_mode)
         if action!='apply' or payload.get('plan_id')!=plan['plan_id']:
             raise ValueError('Upload plan changed; re-plan before apply')
         # 0.8.1-r3 retraction guard (owner order 2026-09-26): an apply never retracts a document the caller
@@ -214,5 +251,5 @@ def operation(action,payload):
             raise RuntimeError('Projection verification failed; indexing must not start')
         journal.write_text(json.dumps({'state':'verified','generation':generation,'digest':digest(actual),
                                        'plan':plan,'actual_hashes':actual,'preserved':preserved}),encoding='utf-8')
-        return {**plan,'applied':True,'generation':generation,'verified':True,'index_started':False,
-                'actual_hashes':actual,'preserved':preserved}
+        return receipt({**plan,'applied':True,'generation':generation,'verified':True,'index_started':False,
+                        'actual_hashes':actual,'preserved':preserved}, receipt_mode)
