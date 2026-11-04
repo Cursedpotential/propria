@@ -1,0 +1,60 @@
+# surreal-intake-backup: daily export of the Consignatio Intake SurrealDB (ns consignatio, db intake) into B2.
+# Owner, 2026-11-04: moved into Coolify from the host units consignatio-surreal-intake-backup.{service,timer}
+# (/opt/consignatio/surreal-intake-backup/backup.sh), which wrote to /data/consignatio/backups on server disk.
+# Same mechanism as before: `docker exec` into the running surreal-intake container, so the database credentials
+# stay inside that container and are never copied here. Output goes to /mnt/b2 (the b2-mount app = the bucket):
+#   /mnt/b2/backups/consignatio/surreal-intake/consignatio-intake-<UTC>.surql + .sha256 + events.jsonl
+# Retention: exports older than BACKUP_RETENTION_DAYS are deleted (owner rule: delete means delete; no quarantine).
+# Schedule: daily at BACKUP_AT_UTC (default 08:15 UTC = 03:15 New York in winter, 04:15 in summer).
+# Requires: b2-mount running on this host (the job refuses to write if /mnt/b2 is not the bucket mount).
+services:
+  surreal-intake-backup:
+    image: docker:29-cli
+    restart: unless-stopped
+    environment:
+      BACKUP_AT_UTC: ${BACKUP_AT_UTC:-08:15}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      RUN_ON_START: ${RUN_ON_START:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/b2:/mnt/b2:rslave
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -eu
+        OUT=/mnt/b2/backups/consignatio/surreal-intake
+        LABEL=com.docker.compose.service=surreal-intake
+        log() { printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}" | tee -a "$$OUT/events.jsonl"; }
+        run() {
+          grep -q ' /mnt/b2 fuse' /proc/mounts || { echo "refusing: /mnt/b2 is not the bucket mount"; return 1; }
+          mkdir -p "$$OUT"
+          c=$$(docker ps --filter "label=$$LABEL" --filter status=running --format '{{.ID}}')
+          [ "$$(echo "$$c" | grep -c .)" = 1 ] || { log error container_selection_failed "matches=$$(echo "$$c" | grep -c .)"; return 1; }
+          docker exec "$$c" /surreal is-ready --endpoint http://127.0.0.1:8000 >/dev/null
+          name="consignatio-intake-$$(date -u +%Y%m%dT%H%M%SZ)"
+          tmp=/tmp/$$name.surql
+          docker exec -i "$$c" /surreal export --log none --endpoint http://127.0.0.1:8000 --auth-level root \
+            --namespace consignatio --database intake - > "$$tmp"
+          [ -s "$$tmp" ] || { log error empty_export "$$name"; rm -f "$$tmp"; return 1; }
+          sum=$$(sha256sum "$$tmp" | cut -d' ' -f1); bytes=$$(stat -c %s "$$tmp")
+          cp "$$tmp" "$$OUT/$$name.surql" && rm -f "$$tmp"
+          printf '%s  %s\n' "$$sum" "$$name.surql" > "$$OUT/$$name.sha256"
+          [ "$$(sha256sum "$$OUT/$$name.surql" | cut -d' ' -f1)" = "$$sum" ] || { log error verify_failed "$$name"; return 1; }
+          log info backup_completed "$$name.surql bytes=$$bytes sha256=$$sum"
+          find "$$OUT" -maxdepth 1 -type f \( -name 'consignatio-intake-*.surql' -o -name 'consignatio-intake-*.sha256' \) \
+            -mtime +"$$BACKUP_RETENTION_DAYS" -print -delete | while read -r f; do log info retention_deleted "$$f"; done
+        }
+        [ "$$RUN_ON_START" = true ] && { run || echo "first run failed"; }
+        while :; do
+          now=$$(date -u +%s); h=$${BACKUP_AT_UTC%:*}; m=$${BACKUP_AT_UTC#*:}
+          next=$$(( $$(date -u -d "$$(date -u +%Y-%m-%d) $$h:$$m:00" +%s 2>/dev/null || echo 0) ))
+          [ "$$next" -le "$$now" ] && next=$$((next + 86400))
+          sleep $$((next - now))
+          run || echo "backup run failed; next attempt tomorrow"
+        done
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/b2 fuse' /proc/mounts"]
+      interval: 5m
+      timeout: 5s
+      retries: 2
