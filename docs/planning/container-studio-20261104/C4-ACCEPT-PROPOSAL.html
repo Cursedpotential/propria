@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C4 Accept Proposal</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1c1a;--mut:#5f5f58;--line:#deded6;--acc:#2f5d8a;--box:#f1f1ec;--warn:#8a5a12}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#e7e6e1;--mut:#a3a29b;--line:#34353a;--acc:#86b3e0;--box:#202125;--warn:#e0b066}}
+:root[data-theme="dark"]{--bg:#17181a;--fg:#e7e6e1;--mut:#a3a29b;--line:#34353a;--acc:#86b3e0;--box:#202125;--warn:#e0b066}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;padding:24px 16px}
+main{max-width:920px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.meta{color:var(--mut);font-size:.88rem}
+code{background:var(--box);padding:1px 4px;border-radius:3px;font-size:.88em}
+pre{background:var(--box);padding:10px 12px;border-radius:6px;overflow-x:auto;font-size:.84rem;line-height:1.45}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:8px 0}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--box)}
+.q{border-left:3px solid var(--warn);padding:6px 12px;margin:10px 0;background:var(--box)}
+.q b{color:var(--warn)}
+ol li,ul li{margin:3px 0}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body><main>
+<h1>C4 · Accept: platform import endpoint, catalog record, si mark</h1>
+<p class="meta">Proposal for owner review, then for agreement with propria-5c (plan line: "the accept/import endpoint … agreed between the two sessions before either builds"). Nothing built. 2026-11-04. Basis: <code>PLAN.html</code> D1, D7, D9, D10, §2 Accept, §4 layout; kit <code>workspace.py</code> <code>unit_bundle</code>/<code>stage_for_platform</code>/<code>acknowledge_outbox</code>, <code>publisher.py</code>; Intake <code>unit_catalog.py</code>, <code>unit_models.py</code>, <code>container_catalog.py</code>; Workbench <code>catalog-adapter.ts</code>; Platform API <code>server/studio/</code>.</p>
+
+<h2>1. What already exists (reused, not rebuilt)</h2>
+<div class="wrap"><table>
+<tr><th>Piece</th><th>Where</th><th>State</th></tr>
+<tr><td>UnitBundle v1: container, kept packages, occurrences (with pinned B2 version IDs), findings, relationships</td><td>kit <code>unit_bundle()</code>, <code>GET /api/units/{id}/bundle</code></td><td>Done</td></tr>
+<tr><td>Outbox: SHA-256 of canonical JSON, <code>outbox_id = digest(container_id, hash)</code>, idempotent stage</td><td>kit <code>stage_for_platform()</code>, <code>POST /api/platform/stage/{id}</code></td><td>Done</td></tr>
+<tr><td>Ack: refuses unless receipt echoes the exact hash and a <code>platform_record_id</code>; conflicting second ack refused</td><td>kit <code>acknowledge_outbox()</code></td><td>Done</td></tr>
+<tr><td>Publisher: POSTs <code>{bundle_hash, bundle}</code>, headers <code>Idempotency-Key</code>, <code>X-Unit-Contract</code>, <code>X-Unit-Bundle-SHA256</code></td><td>kit <code>publisher.py</code></td><td>Done; needs a target</td></tr>
+<tr><td>Package as a unit: <code>UnitDeclaration</code> (boundary <code>atomic-package</code>, <code>container_id</code>, <code>member_count</code>, <code>home</code>, <code>source_root</code>), CAS revisions, request-key idempotency, source lookups</td><td>Intake <code>register_declaration</code> Activity → <code>context_unit_catalog</code>, <code>context_unit_source_lookup</code> in <code>intake/context</code></td><td>Done; Go <code>IntakeUnitWorkflow</code> drives it</td></tr>
+<tr><td>Container row and paged members</td><td><code>context_container_catalog</code>, <code>context_container_member</code>, <code>context_package_member</code> (PR 49 tables, same DB)</td><td>Tables exist; the PR 49 marking flow around them is retired</td></tr>
+<tr><td>Catalog view: groups by <code>container_id</code>, places by <code>declaration.home</code> key under <code>containers/&lt;type&gt;[/&lt;subtype&gt;]/&lt;container&gt;/</code></td><td>Workbench <code>catalog-adapter.ts</code> (CC)</td><td>Done; waiting on C4 field names</td></tr>
+<tr><td>Live push of <code>context_unit_catalog</code> changes</td><td><code>GET /api/live</code> (D10)</td><td>Done</td></tr>
+<tr><td>si intake mark</td><td>—</td><td><b>Missing.</b> No si table records "these copies became package Y in container X".</td></tr>
+<tr><td>Platform import endpoint</td><td>—</td><td><b>Missing.</b> Plan: "new work on the platform side".</td></tr>
+</table></div>
+
+<h2>2. Proposed shape</h2>
+<h3>2.1 Entry points (one function, two doors)</h3>
+<p>Since D9 runs the kit inside the Platform API, Accept does not need HTTP to itself.</p>
+<ul>
+<li><b>In-process (embedded, the normal path):</b> <code>server.studio.accept.import_bundle(bundle, bundle_hash, outbox_id)</code>. The kit's Accept button calls <code>POST /api/studio/api/platform/accept/{container_id}</code> = stage + import in one click.</li>
+<li><b>HTTP (desktop Tauri build):</b> <code>POST /api/platform/units/import</code> on the Platform API, body and headers exactly what <code>publisher.py</code> already sends. No bearer token (tailnet trust, owner 2026-10-31). The publisher's HTTPS rule is met by the tailnet HTTPS name.</li>
+</ul>
+
+<h3>2.2 Request checks (fail before any write, each error names what to fix)</h3>
+<ol>
+<li><code>contract == UNIT_CONTRACT</code>; <code>X-Unit-Contract</code> matches.</li>
+<li>Recompute SHA-256 over <code>json.dumps(bundle, sort_keys=True, separators=(",",":"), ensure_ascii=False)</code>; must equal <code>bundle_hash</code> and the header.</li>
+<li><code>Idempotency-Key</code> = <code>outbox_id</code>; seen before with the same hash → return the stored receipt (accept twice → one row). Same key, different hash → 409.</li>
+<li>Every kept package has at least one member occurrence with a B2 key and <code>object_version_id</code>. Missing members are allowed (plan §2a: "accepted incomplete; the gap stays visible").</li>
+</ol>
+
+<h3>2.3 What gets written</h3>
+<div class="wrap"><table>
+<tr><th>Store</th><th>Record</th><th>Key / identity</th></tr>
+<tr><td>PostgreSQL (journal)</td><td>Import run: outbox_id, hash, container_id, state, receipt</td><td>outbox_id</td></tr>
+<tr><td>SurrealDB <code>intake/context</code></td><td>Container row: provider, export_key, identity basis, confidence, planned home, member count, missing count, findings summary, kit revision, source bundle hash</td><td><code>context_container_catalog</code>, key = kit <code>ctr_…</code> (container ID fixed at accept, H3)</td></tr>
+<tr><td>SurrealDB</td><td>Members, paged (250/batch): v1 key, B2 version ID, size, sha1, member role, planned destination (<code>compressed/</code> or <code>uncompressed/…</code>)</td><td><code>context_container_member</code>, <code>context_package_member</code></td></tr>
+<tr><td>SurrealDB</td><td>One unit row per kept package via the existing <code>register_declaration</code>: boundary <code>atomic-package</code>, <code>container_id</code>, <code>member_count</code>, <code>source_root</code> = v1 prefix, <code>home</code> = planned Case Vault key, <code>category</code> = type folder</td><td><code>context_unit_catalog</code>; <code>request_key</code> = kit package ID → Go's UUIDv5 unit ID is deterministic</td></tr>
+<tr><td>si (<code>casebible</code>)</td><td>New <code>si.si_intake_mark</code>: one row per copy that became a member: bucket, key, version ID → container_id, package unit_id, destination key, outbox_id, accepted_at. Leftover duplicates get no mark.</td><td>(key, version_id)</td></tr>
+</table></div>
+<p>Destination is derived, never typed: <code>casevault/containers/&lt;type&gt;/&lt;subtype&gt;/&lt;readable-name&gt;__&lt;6 of ctr id&gt;/</code> (plan §4), with archives under <code>compressed/</code> and other originals under <code>uncompressed/</code>. Before C5 it's the <i>planned</i> home; C5 confirms it with the move receipt.</p>
+
+<h3>2.4 Orchestration</h3>
+<pre>Accept click
+ └─ stage_for_platform(ctr)            kit, idempotent → outbox_id, hash
+ └─ import_bundle(...)                 checks 2.2, journal row "started"
+     └─ Go ContainerAcceptWorkflow     workflow ID = "accept-" + outbox_id (Temporal dedupes)
+         1 write_container_rows        Activity, idempotent upserts, paged members
+         2 register_declaration × N    existing Activity, one per kept package
+         3 mark_superindex             Activity, upsert si_intake_mark rows
+         4 acknowledge                 kit.acknowledge_outbox(receipt) in-process
+     → 202 {outbox_id, workflow_id, state:"submitted"}
+Live channel (D10) pushes container + unit rows; the Catalog view updates on its own.</pre>
+<p>Receipt that step 4 hands the kit: <code>{bundle_hash, platform_record_id: ctr id, unit_ids:{pkg→unit}, si_marked: n, catalog_revision}</code>. The kit only flips to <code>acknowledged</code> after all three writes landed, so it never acknowledges a speculative success.</p>
+
+<h2>3. Re-accept and later pieces</h2>
+<ul>
+<li>Same bundle again → same outbox_id → stored receipt, no writes.</li>
+<li>Re-triage after accept (a package added/excluded, a found-elsewhere member confirmed) → new hash → new outbox_id → same container key, container revision +1, affected package declarations get <code>member_revision</code> +1. Matches plan §2a: a late piece joins the container that is already home and never makes a second container.</li>
+<li>Excluded package after accept: its unit row stays with <code>active:false</code> on its source lookups (the existing lookup deactivation); nothing deleted.</li>
+</ul>
+
+<h2>4. Decisions I need from you</h2>
+<div class="q"><b>Q1 · Container row table.</b> Recommend reusing the existing <code>context_container_catalog</code> + member tables (same DB, already paged, sized for 30k-member Takeouts). You trashed the PR 49 <i>marking flow</i>, not necessarily its tables. Alternative: store the container as a special row in <code>context_unit_catalog</code>, which means one table, but it stretches <code>UnitDeclaration</code> (it allows only <code>independent</code> or <code>atomic-package</code>).</div>
+<div class="q"><b>Q2 · Go workflow or straight write.</b> Recommend a Go <code>ContainerAcceptWorkflow</code>, because AGENTS.md says Go/Temporal owns ingestion orchestration and <code>register_declaration</code> is already a Go-driven Activity. Alternative: the Platform API writes directly in one request. That's faster to build, but it bypasses Temporal and the retry story for big containers.</div>
+<div class="q"><b>Q3 · si write login.</b> <code>si_intake_mark</code> needs a write login on <code>casebible</code>; <code>metabase_ro</code> is read-only. Recommend a narrow role (<code>si_intake_writer</code>) with INSERT/UPDATE on that one table only, created via <code>platform_dba</code>-style admin on casebible-pg.</div>
+<div class="q"><b>Q4 · When si gets marked.</b> Plan says at accept, with the derived destination. Recommend that: the mark records the <i>planned</i> destination, and after C5 the Superindex's normal listing refresh sees the new copy at that key. The alternative is to mark only after the move lands.</div>
+
+<h2>5. Proof for C4 (plan acceptance line: "Accept twice and get one row; si shows the mark")</h2>
+<ol>
+<li>Accept one real Phone Records container (<code>+19062044529</code>, the plan's acceptance case) from the embedded UI.</li>
+<li>Read back: one <code>context_container_catalog</code> row, N unit rows with that <code>container_id</code>, si mark rows for each surviving copy, kit outbox <code>acknowledged</code>.</li>
+<li>Accept again → identical receipt, row counts unchanged.</li>
+<li>Catalog mode shows it without reload (D10).</li>
+<li>Purge the test rows (SurrealDB, si marks, journal) and read back zero.</li>
+</ol>
+
+<h2>6. Lane split with propria-5c</h2>
+<div class="wrap"><table>
+<tr><th>This session (C4)</th><th>propria-5c / CP</th></tr>
+<tr><td>Kit Accept route, stage+import wiring, receipt handling, Go workflow + Activities 1 and 3, <code>si_intake_mark</code> DDL, tests, live proof</td><td>Confirm the Intake <code>unit_catalog</code> router and its Activities are folded into the Platform API (CP), mount <code>POST /api/platform/units/import</code> beside <code>/api/studio</code>, CC adapter reads the agreed container fields</td></tr>
+</table></div>
+</main></body></html>
