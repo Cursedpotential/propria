@@ -148,7 +148,7 @@ There are two ways, and both need sign-off.
 - Already public and token-gated.
 - Cloud sessions get MCP tools through the claude.ai connectors on the account, which sign in through the tool-runner addresses below. A ContextForge network secret is only needed for code that calls ContextForge directly.
 
-## MCP sign-in for any client: use the tool-runner addresses (verified 2026-11-04 06:00 EST)
+## MCP sign-in for any client: short addresses, or raw addresses with the client entered by hand (2026-11-04)
 
 **The working design already exists.** `propria-tool-runner` (`modules/tool-runner/oauth_bridge.py`, routed by `modules/tool-runner/compose.yaml`) sits in front of ContextForge at `https://mcp.mitechconsult.com`.
 - For each domain it runs FastMCP's `OAuthProxy`, which handles:
@@ -160,11 +160,15 @@ There are two ways, and both need sign-off.
 
 `/mcp` (hub) · `/n8n/mcp` · `/docstore/mcp` · `/storage/mcp` · `/platform/mcp` · `/court/mcp` · `/think/mcp` · `/search/mcp` · `/admin/mcp` · `/codex/mcp` · `/cloudflare-docs/mcp` · `/n8n-docs/mcp` · `/context7/mcp` · `/glide/mcp` · `/memsearch/mcp` · `/surrealdb/mcp` · `/atomic/mcp` · `/advocatio/mcp` · `/coolify/mcp` · `/dev-docs/mcp` · `/processing/mcp`
 
-**Why some targets fail: the raw ContextForge addresses (`/servers/<uuid>/mcp`).**
-- Their protected-resource documents send the client straight to Authentik's `propria-gateway` provider.
-- Authentik offers no anonymous registration, and its own DCR needs a token with the `goauthentik.io/oidc/dcr` scope. Tested 05:52 EST.
-- So a client given a `/servers/<uuid>/mcp` address cannot set itself up. Give clients the short addresses above instead.
-- A DCR configuration was briefly enabled on Authentik provider 12 for that test (05:50 EST). It was removed at 06:00 EST: the working design doesn't use it, and discovery no longer lists a registration endpoint.
+**Raw ContextForge addresses (`/servers/<uuid>/mcp`) work with the client entered by hand (checked 2026-11-04 08:05 EST).**
+- Their protected-resource documents point at Authentik's `propria-gateway` provider (pk 12, client ID `3Ag5NHvDHdGfDPbERK-YnMKPUrhuwCTYS_WcqKbW3Xc`, confidential). Authentik serves its metadata at `/.well-known/oauth-authorization-server/application/o/propria-gateway/` (200, S256 listed).
+- Authentik does not offer self-registration without a token (its DCR returns 401 `invalid_token` when the Bearer token is missing, per Authentik's DCR docs). Self-registration is not needed:
+  - Claude: when adding the custom connector, under **OAuth client** pick **Use your own OAuth client** (Advanced settings: OAuth Client ID and Secret) and enter the `propria-gateway` client ID and secret. Source: Claude help article 11175166 and claude.com/docs/connectors/building/authentication.
+  - ChatGPT: under Authentication choose **OAuth** and enter the same client ID and secret; ChatGPT uses entered credentials before CIMD or DCR. Source: developers.openai.com/api/docs/guides/custom-mcp-server.
+- Provider 12 already lists both callbacks: `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, `https://chatgpt.com/connector_platform_oauth_redirect` and the `https://chatgpt.com/connector/oauth/<id>` pattern.
+- The secret is in Authentik (provider 12) and never goes in Git.
+- The short addresses above are the option that needs nothing entered by hand; both routes reach the same ContextForge servers.
+- A DCR configuration was briefly enabled on provider 12 for a test (05:50 EST) and removed at 06:00 EST.
 
 **Not covered by this check:**
 - A full registration and sign-in from a fresh client. Each registration leaves a stored client record on the server, so it wasn't run as a test.
