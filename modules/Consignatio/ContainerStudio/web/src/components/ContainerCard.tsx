@@ -89,7 +89,7 @@ export function FindingList({ findings }: { findings: Array<{ code: string; payl
 function PackageRow({ p }: { p: PackageUnit }) {
   const issues = p.payload.unresolved || []
   return <details className="package-row">
-    <summary><Database size={14} /><strong>{p.group_key}</strong><small>{p.kind.replaceAll('_', ' ')} · {p.representation} · {p.member_count} members{p.message_count ? ` · ${p.message_count} messages` : ''}</small>
+    <summary><Database size={14} /><Link className="package-link" to="/packages/$packageId" params={{ packageId: p.unit_id }} title="Open package view"><strong>{p.group_key}</strong></Link><small>{p.kind.replaceAll('_', ' ')} · {p.representation} · {p.member_count} members{p.message_count ? ` · ${p.message_count} messages` : ''}</small>
       <Tag tone={p.confidence === 'probable' ? 'teal' : 'neutral'}>{p.confidence}</Tag>{issues.length > 0 && <Tag tone="yellow">{issues.length} open</Tag>}</summary>
     <MemberTree paths={p.payload.members.map(m => m.path)} max={500} />
     {issues.length > 0 && <FindingList findings={issues.map(x => ({ code: String(x.code ?? 'unresolved'), payload: x }))} />}

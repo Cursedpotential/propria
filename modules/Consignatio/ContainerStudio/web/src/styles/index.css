@@ -39,3 +39,42 @@ a.item-row,a.container-tile{color:inherit;text-decoration:none}
 .discovery-form .discovery-intro{display:flex;gap:12px;align-items:center}.discovery-form h2{margin:0;font-size:15px}
 .selected-path{margin:4px 0 0;font-size:12px;color:#63d2c7;overflow-wrap:anywhere}
 .root-pick{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12px}
+
+/* Package view */
+.package-link{color:inherit}.package-link:hover strong{color:#9be5d7;text-decoration:underline}
+a.name-button:hover{text-decoration:underline}
+.link-button{background:none;border:0;padding:0;color:#63d2c7;font-size:inherit}.link-button:hover{text-decoration:underline}
+.pv-page{display:flex;flex-direction:column;gap:14px}
+.pv-header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.pv-header-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pv-back{display:inline-flex;align-items:center;gap:2px;font-size:12px;color:#97a8bf;overflow-wrap:anywhere}.pv-back:hover{color:#63d2c7}
+.pv-title{font-size:24px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.pv-pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pv-repr{font-size:11px}
+.pv-totals{color:#c5d3e2;font-size:13px;white-space:nowrap}
+.pv-panel{display:grid;grid-template-columns:380px minmax(0,1fr);min-height:min(72vh,820px);padding:0;overflow:hidden}
+@media (max-width:900px){.pv-panel{grid-template-columns:1fr}.pv-aside{border-right:0;border-bottom:1px solid #243145;max-height:46vh}}
+.pv-aside{display:flex;flex-direction:column;gap:8px;padding:12px;border-right:1px solid #243145;min-height:0;max-height:min(72vh,820px)}
+.pv-filter{width:100%;min-width:0}.pv-filter input{min-width:0;width:100%}
+.pv-tree{flex:1;min-height:0;overflow:auto;font-size:12px}
+.pv-row{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;color:#c5d3e2;background:none;border:0;border-left:2px solid transparent;text-align:left;white-space:nowrap;border-radius:0 4px 4px 0}
+.pv-row:hover{background:#18233a}.pv-row:focus-visible{outline:2px solid #63d2c7;outline-offset:-2px}
+.pv-row.selected{background:#153c43;border-left-color:#63d2c7;color:#e8eef7}
+.pv-gap{width:13px;flex-shrink:0}.pv-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pv-row small{margin-left:auto;padding-left:10px;color:#6f839b;font-size:10px;flex-shrink:0}
+.pv-more{background:none;border:0;color:#63d2c7;font-size:11px;padding:4px 8px;text-align:left}.pv-more:hover{text-decoration:underline}
+.pv-empty{padding:10px 6px;font-size:12px}.pv-note{font-size:11px}
+.pv-unreadable{font-size:11px;color:#e7bf74;display:flex;flex-direction:column;gap:4px}.pv-unreadable p{display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
+.pv-preview{display:flex;flex-direction:column;min-width:0;min-height:0}
+.pv-preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #243145}
+.pv-preview-title{display:flex;flex-direction:column;gap:3px;min-width:0}.pv-preview-title strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-preview-title small{color:#8ea3ba;font-size:11px}
+.pv-pager{display:flex;gap:6px;flex-shrink:0}.pv-pager .secondary-action{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:12px}
+.pv-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;background:#0f1622}
+.pv-text{margin:0;padding:14px 16px;font-size:12px;line-height:1.5;color:#d6e1ee;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+.pv-frame{flex:1;width:100%;min-height:60vh;border:0;background:#fff}
+.pv-image{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;background:repeating-conic-gradient(#141c29 0 25%,#101823 0 50%) 0 0/20px 20px}
+.pv-image img{max-width:100%;max-height:70vh;object-fit:contain}
+.pv-media{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}.pv-media video{max-width:100%;max-height:68vh}.pv-media audio{width:min(520px,100%)}
+.pv-message{margin:auto;display:flex;align-items:center;gap:10px;padding:24px;color:#97a8bf;font-size:13px;max-width:520px}
+.pv-error{color:#e9a2ab;align-items:flex-start}.pv-error p{margin-top:4px;color:#c9d6e4;overflow-wrap:anywhere}
+.pv-footer{font-size:11px;text-align:right}

@@ -7,6 +7,7 @@ import { Overview } from './pages/Overview'
 import { Containers } from './pages/Containers'
 import { ContainerDetail } from './pages/ContainerDetail'
 import { Packages } from './pages/Packages'
+import { PackageDetail } from './pages/PackageDetail'
 import { Roster } from './pages/Roster'
 import { Findings } from './pages/Findings'
 import { Discover } from './pages/Discover'
@@ -18,7 +19,7 @@ import { inDesktop } from './transport'
 const rootRoute = createRootRoute({ component: Layout })
 const page = <const P extends string>(path: P, component: () => React.JSX.Element) => createRoute({getParentRoute:()=>rootRoute,path,component})
 const routeTree = rootRoute.addChildren([
-  page('/', Overview), page('/containers',Containers), page('/containers/$containerId',ContainerDetail), page('/packages',Packages),
+  page('/', Overview), page('/containers',Containers), page('/containers/$containerId',ContainerDetail), page('/packages',Packages), page('/packages/$packageId',PackageDetail),
   page('/roster',Roster), page('/findings',Findings),page('/discover',Discover),
   page('/platform',Platform),page('/settings',Settings)
 ])

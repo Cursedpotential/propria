@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef, type RowSelectionState, type SortingState } from '@tanstack/react-table'
 import { Archive, CheckCheck, Download, ChevronDown, FileText, Filter, PackageOpen, Search, X } from 'lucide-react'
@@ -16,7 +17,7 @@ export function Packages(){
   const rows=useMemo(()=>(data||[]).filter(x=>(status==='all'||x.selection===status)&&`${x.group_key} ${x.kind} ${x.representation} ${x.container_id}`.toLowerCase().includes(query.toLowerCase())),[data,query,status])
   const columns=useMemo<ColumnDef<PackageUnit>[]>(()=>[
     {id:'select',header:({table})=><input type="checkbox" aria-label="Select all visible packages" checked={table.getIsAllPageRowsSelected()} onChange={table.getToggleAllPageRowsSelectedHandler()}/>,cell:({row})=><input type="checkbox" aria-label={'Select '+row.original.group_key} checked={row.getIsSelected()} onChange={row.getToggleSelectedHandler()}/>,enableSorting:false},
-    {accessorKey:'group_key',header:'PACKAGE / CONVERSATION',cell:({row})=><div className="table-name"><span className="table-icon"><PackageOpen size={17}/></span><div><button className="name-button" onClick={()=>setFocused(row.original)}>{row.original.group_key}</button><small><ShortId id={row.original.unit_id}/></small></div></div>,sortingFn:'alphanumeric'},
+    {accessorKey:'group_key',header:'PACKAGE / CONVERSATION',cell:({row})=><div className="table-name"><span className="table-icon"><PackageOpen size={17}/></span><div><Link className="name-button" to="/packages/$packageId" params={{packageId:row.original.unit_id}}>{row.original.group_key}</Link><small><ShortId id={row.original.unit_id}/> · <button type="button" className="link-button" onClick={()=>setFocused(row.original)} aria-label={'Quick look at '+row.original.group_key}>Quick look</button></small></div></div>,sortingFn:'alphanumeric'},
     {accessorKey:'representation',header:'FORMAT',cell:({getValue})=><span className="mono lowercase">{String(getValue())}</span>},
     {accessorKey:'member_count',header:'FILES',cell:({getValue})=><span className="mono">{Number(getValue()).toLocaleString()}</span>},
     {accessorKey:'message_count',header:'RECORDS',cell:({getValue})=><span className="mono">{Number(getValue()).toLocaleString()}</span>},
