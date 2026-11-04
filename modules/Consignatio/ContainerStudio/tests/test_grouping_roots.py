@@ -30,3 +30,19 @@ def test_claude_settings_folder_is_unclassified_not_snapchat():
 def test_real_snapchat_markers_still_detect():
     assert infer_provider(['json/chat_history.json', 'memories/memories.html']) == 'snapchat'
     assert infer_provider(['mydata~123/json/account.json']) == 'snapchat'
+
+
+def test_same_number_in_two_export_forms_is_linked(tmp_path):
+    """A +number transcript set and an iMessage export folder for the same number point at each other."""
+    from propria_containerkit.engine import discover
+    from propria_containerkit.storage import LocalStorage
+    (tmp_path / '+18102689630.txt').write_text('hello', encoding='utf-8')
+    folder = tmp_path / 'Messages with Katrina' / 'imessage exports' / '+18102689630'
+    folder.mkdir(parents=True)
+    (folder / 'messages.html').write_text('<html></html>', encoding='utf-8')
+    report = discover(LocalStorage(tmp_path), root_name='Phone Records')
+    phones = [c for c in report.containers if c.export_key == '+18102689630']
+    assert len(phones) == 2
+    links = [f for f in report.unresolved if f['code'] == 'same_number_other_container']
+    assert {f['container_id'] for f in links} == {c.id for c in phones}
+    assert any(r['type'] == 'SAME_CONVERSATION_CANDIDATE' for r in report.relationships)

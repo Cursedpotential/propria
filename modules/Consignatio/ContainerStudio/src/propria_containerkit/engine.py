@@ -45,6 +45,22 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
         report.packages.extend(packages)
         report.unresolved.extend([{**x,'container_id':container.id} for x in issues])
         for p in packages:report.relationships.extend(p.relationships)
+    # Same phone number in different export forms (a +number transcript set and an iMessage
+    # export folder) are separate containers; link them as candidates and show it as a finding.
+    by_number=defaultdict(list)
+    for c in report.containers:
+        if c.provider=='phone':by_number[c.export_key].append(c)
+    for number,group in by_number.items():
+        if len(group)<2:continue
+        for c in group:
+            others=[o for o in group if o.id!=c.id]
+            report.relationships.extend({'type':'SAME_CONVERSATION_CANDIDATE','from':c.id,'to':o.id,
+                'basis':'same phone number in another export form; contents not compared','confidence':'candidate'}
+                for o in others if c.id<o.id)
+            report.unresolved.append({'code':'same_number_other_container','container_id':c.id,'number':number,
+                'detail':'The same number has another container in this scan (a different export form); '
+                         'they may be one conversation. Contents not compared.',
+                'paths':[f"{o.id}: {(o.extracted_roots or o.members[:1] or [''])[0]}" for o in others]})
     # Cross-source CONVERSATION matching by exact native thread/group key is a
     # candidate link, never identity/byte-equivalence proof.
     groups=defaultdict(list)
