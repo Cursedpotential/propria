@@ -55,6 +55,11 @@ Read back: `docstore-search` (domain `infra`) ranks the PostgreSQL inventory fir
 - **Deployed:** n8js5fdpsykgilgy8anbacfj, container `20261104T125307`, healthy. Live after deploy: `docstore-flags` returns flags, `docstore-search` reports `critical_context.status: active`, `docstore-verify-index` runs, `docstore-memory-recall` works.
 - **The native server sends no session id** under the protocol SDK 2.3 negotiates, so session cleanup reports `no_session`. Asked for the older protocol (`2025-06-18`), the same server does send one.
 
-## Found, not fixed
+## Multi-root tool paths, fixed
 
-- `docstore-verify-index` builds the stored path as `docs/` + the given path. Everything under the mounted root is stored as `propria/docs/...` (see `scripts/docstore/scope.py` `ROOTS`), so it reports those files `missing`. Selected admission (`admission.py`) also requires `docs/` paths. Both predate this deploy; they are a multi-root gap in the control tools.
+- **Bug (older than this deploy):** the control tools built the stored path as `docs/` + the given path, the single-root rule. Everything outside Probata is stored under its project prefix (`propria/docs/...`, `consignatio/docs/...`), so `docstore-verify-index` reported those files `missing`. Index execute/selected, the selected-update plan, revision capture and the worker API also refused or mis-sent non-`docs/` paths. dot reproduced it with three path forms.
+- **Fix:** commit `b10100815`. `scripts/docstore/source_paths.py` is now the one resolver. It takes the stored path or a docs-root-relative path and returns the canonical stored path, using the same registry roots, prefixes and patterns as the worker's snapshot. All the tools above use it.
+- **Verified:**
+  - Linux: control tests 350 passed (including a real seven-root registry test), retention policy 30 passed, retention probe verified.
+  - Deployed as 2jqewmz6mobjlhv2nxsianms, container `20261104T131540`, healthy.
+  - Live `docstore-verify-index`: all six reports `hash_match` in both forms, chunk counts 5/4/11/23/16/5, no broken links. `probata/PROJECT_CANON.md` resolves to `docs/PROJECT_CANON.md` (`hash_match`, 29 chunks). A nonexistent form (`propria/reviews/...`) is still refused.
