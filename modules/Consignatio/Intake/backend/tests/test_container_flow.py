@@ -129,6 +129,52 @@ async def test_manifest_is_written_next_to_the_files_and_revisions_are_b2_versio
     assert [p["key"] for p in bucket.puts] == [key, key]
 
 
+async def test_concurrent_publishes_of_one_manifest_path_never_share_a_spool(
+    world, monkeypatch, tmp_path
+):
+    import asyncio
+    import hashlib
+
+    bucket, _, spool = world
+    install_bucket(monkeypatch, tmp_path, bucket, write=True)
+    root = act.configured_roots()["b2-vault"]
+    started = asyncio.Event()
+
+    async def pages(tag: str, first: bool):
+        yield [{"path": f"{tag}-0"}]
+        if first:
+            started.set()
+        else:
+            await started.wait()
+        await asyncio.sleep(0.01)  # the other publish writes while this one is mid-file
+        yield [{"path": f"{tag}-1"}]
+
+    results = await asyncio.gather(
+        act.publish(
+            root,
+            "Exports/Same.propria.json",
+            {"w": "a"},
+            [("rows", pages("a", True))],
+            {"kind": "t"},
+        ),
+        act.publish(
+            root,
+            "Exports/Same.propria.json",
+            {"w": "b"},
+            [("rows", pages("b", False))],
+            {"kind": "t"},
+        ),
+    )
+    assert [r["status"] for r in results] == ["written", "written"]
+    stored = {v["version"]: v["data"] for v in bucket.objects[PREFIX + "Exports/Same.propria.json"]}
+    for result in results:
+        data = stored[result["b2_version"]]
+        assert hashlib.sha256(data).hexdigest() == result["sha256"]
+        body = json.loads(data)
+        assert [r["path"] for r in body["rows"]] == [f"{body['w']}-0", f"{body['w']}-1"]
+    assert not list(spool.glob("manifest-*")), "each publish removes only its own spool"
+
+
 async def test_a_foreign_object_at_the_manifest_name_is_never_overwritten(
     world, monkeypatch, tmp_path
 ):

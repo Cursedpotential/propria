@@ -440,6 +440,7 @@ async def publish(
     Output: {status: written|credential_missing|failed, path, b2_version, sha256, size, detail}.
     A missing write credential is a loud ``credential_missing`` status naming what is needed; it
     is returned, not raised, so marking still records the selection with the manifest pending.
+    Each call spools to its own unique file and removes only that file.
     """
     capability = write_capability()
     if capability["status"] != "ready":
@@ -449,7 +450,11 @@ async def publish(
             "detail": capability["detail"],
             "needed": capability["needed"],
         }
-    spool = spool_dir() / f"manifest-{os.getpid()}-{abs(hash(relative))}.json"
+    # One file per invocation: two publishes of the same manifest path in one worker must never
+    # share (truncate or unlink) each other's spool (Codex P2, PR 49).
+    handle, name = tempfile.mkstemp(prefix="manifest-", suffix=".json", dir=spool_dir())
+    os.close(handle)
+    spool = Path(name)
     try:
         sha256, size = await spool_manifest(spool, header, sections, footer)
         async with httpx.AsyncClient(timeout=120) as client:
