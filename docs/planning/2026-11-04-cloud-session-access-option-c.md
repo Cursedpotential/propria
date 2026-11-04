@@ -134,7 +134,11 @@ There are two ways, and both need sign-off.
 - tool-gateway listens only on its own Tailscale address (tsnet).
 - Its HTTP layer rejects any caller that is not a tailnet device, in every mode (`modules/engine/cmd/tool-gateway/main.go`, `buildListener` comment). This is by design, under the owner's "tsnet per service, tailnet-only bind" rule.
 - So a Traefik route would always be rejected.
-- Its tools are already reachable without Tailscale through ContextForge's `atomic-tools` virtual server (58 tools, live 2026-11-04) at `mcp.mitechconsult.com`, using the ContextForge token.
+- Its tools are already reachable without Tailscale through ContextForge. Verified end to end 2026-11-04 05:40 EST over the public address:
+  - ContextForge gateway `atomic-tools` points at `https://tool-gateway.tilapia-skilift.ts.net/mcp` and is reachable;
+  - the virtual server `atomic-tools` (id `85016c5244f6440eb665e2e9c9338eb1`) is at `https://mcp.mitechconsult.com/servers/85016c5244f6440eb665e2e9c9338eb1/mcp`;
+  - it answers 401 without the ContextForge token; with the token, `initialize` and `tools/list` return 200, and its one router tool runs all 58 tools.
+- So cloud sessions without Tailscale already reach tool-gateway's tools with the ContextForge token as a network secret. Only its plain HTTP API (`/tools`, `/tools/{id}/run`) stays tailnet-only.
 - Options:
   - **(a), default:** keep tool-gateway tailnet-only. Cloud sessions use the tailnet join for its HTTP API, and ContextForge (token as a network secret for `mcp.mitechconsult.com`) for its tools.
   - **(b):** add a second listener that accepts the bearer token without a tailnet check, for Traefik only. That is a code change in the engine, and it reverses the tailnet-only rule for this service.
