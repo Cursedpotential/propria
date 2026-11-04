@@ -231,3 +231,26 @@ Sources: official docs (features, terminology, tags, reverse-proxy, rest-passthr
 **Still asked:** D8 renames via `customName` (they change tool names and break saved allowlists).
 
 **Blocked:** ContextForge write calls are refused by this session's auto-mode safety check ("Modify Shared Resources"). The owner must allow ContextForge changes before any of the above is applied.
+
+### 8. Execution record (plan "Serve ContextForge MCP servers directly", approved 11:07 EST)
+
+The approved plan supersedes the domain-address design above: every virtual server is served by ContextForge itself on its own HTTPS host, `<name>.mcp.mitechconsult.com/mcp`, through Traefik labels on the ContextForge container; the tool-runner leaves the MCP path. Plan file: `C:\Users\matts\.claude\plans\by-the-way-traffic-pure-bee.md` (session-local); the repo copies of its results are the commits below.
+
+| Done (live-checked) | Evidence |
+|---|---|
+| Backup before writes | `docs/receipts/contextforge/2026-11-04-export-before-catalog-cleanup.json` (`GET /export`, AES-encrypted auth, 21 servers, 28 gateways) plus raw servers/tools/gateways snapshots beside it |
+| Server `atomic-tools` renamed `tools` (D7) | `PUT /servers/85016c52…` 200, 11:12 EST |
+| ContextForge build: `ENVIRONMENT=production`, `SECURE_COOKIES=true`, `ENABLE_METRICS`, `DOCS_ALLOW_BASIC_AUTH`, catalog file, 15 per-host Traefik routers, plugins ToonEncoder / CachedToolResult / OutputLengthGuard / JSONRepair / RetryWithBackoff (read-only lookups only) in enforce mode | commits `93890cc9b`, `98ab88d51`, `14637096e` on main; deploys `9bwewo5k…` and `cvh1bpyn…` finished; `/version` 1.1.0, `/admin/plugins/stats` 9 enabled (4 audit, 5 enforce), `/metrics/prometheus` 200 |
+| Catalog file live | `GET /v1/catalog` lists 18 entries, all registered |
+| Pilot host `context7.mcp.mitechconsult.com` (tested with `--resolve`, no DNS yet) | `POST /mcp` → 401 with `resource_metadata` on the context7 host; `/.well-known/oauth-protected-resource` → 200 with `resource` on that host and `authorization_servers` = propria-gateway; with `CF_MCP_CLIENT_TOKEN`: `tools/list` 2 tools, `context7-resolve-library-id` answered. `coolify` and `docstore` hosts answered the same way (docstore result unchanged JSON). |
+| Rewrite labels | Coolify doubles `$` in labels, so the first build's `$1` back-reference reached Traefik as `$$1`; replaced by literal `/mcp` and `/sse` rewrites (`14637096e`). |
+| Docs site app | Coolify app `contextforge-docs` (`zaykmh4yvtvivwpkxbjs6cde`), base `/modules/Probata/probata`, compose `/deploy/contextforge-docs.yaml`; first deploy failed on the missing base directory, repointed, second deploy in progress at the time of writing |
+
+| Open | Why |
+|---|---|
+| Catalog cleanup writes (delete `propria-docstore`, `admin`, `storage`, `platform`, `propria`; create `hugging-face`, `context-awesome`, `remote-mcp` servers; retool `surrealdb`, `advocatio`, `coolify-write`, `search`, `dev-docs`; delete the `agno-docs` gateway) | The session's safety check refuses these writes; the owner runs `scripts/contextforge/catalog_cleanup.py --apply` (dry run without the flag). After it, add Traefik blocks for the three new servers. |
+| DNS `*.mcp.mitechconsult.com` A 40.160.5.19, DNS-only | Owner step. Until then the new hosts serve Traefik's default certificate (seen in the pilot) and don't resolve publicly. |
+| Authentik OAuth sign-in on a per-host address from a real client (Claude / ChatGPT connector) | Needs an interactive sign-in; the owner's test. The docs say the audience is the Authentik client ID, so no blocker is expected. |
+| Client cutover and tool-runner trim (plan step 5) | After DNS and the cleanup writes. |
+| `/docs` Basic auth | The gate is live (`401 Invalid credentials` with the desktop's `CF_BASIC_AUTH_PASSWORD`, 28 chars); Coolify holds a different value (26 chars, set 2026-10-30). The desktop secrets file is stale; use the Coolify value. |
+| TOON conversion not yet observed on a text-JSON result (`n8n-search-workflows`, 2.6 KB) | Plugin enabled and hooked (`/admin/plugins`); under investigation. |
