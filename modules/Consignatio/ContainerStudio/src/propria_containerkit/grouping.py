@@ -12,8 +12,9 @@ from .models import Container, Evidence
 from .paths import stable_id, safe_key
 
 PHONE = re.compile(r"^(\+\d{8,15})(?=\.|\s*[-(]|$)")
-# takeout-<timestamp>-<part>.zip or takeout-<timestamp>-<n>-<part>.zip; the timestamp names the whole export.
-TAKEOUT = re.compile(r"^takeout-(\d{8}T\d{6}Z)(?:-(\d+))?-(\d+)(?:\s*\(copy \d+\))?\.zip$", re.I)
+# takeout-<stamp>-<job>-<part>.zip|.tgz (or takeout-<stamp>-<part>); stamp plus job names one export.
+# A "(copy N)" of a part is the same part (owner, 2026-09-20 bulk-intake requirements 3, 7, 8).
+TAKEOUT = re.compile(r"^takeout-(\d{8}T\d{6}Z)(?:-(\d+))?-(\d+)(?:\s*\(copy \d+\))?\.(?:zip|tgz)$", re.I)
 
 
 def takeout_part(name: str) -> tuple[str, str, int] | None:
@@ -130,9 +131,11 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             basename=PurePosixPath(path).name
             match=TAKEOUT.match(basename)
             if match:
-                # One export = every part sharing the timestamp, wherever in the scan it sits.
-                date=match.group(1)
-                add('takeout-series:'+date, path, 'google_takeout', 'takeout_multipart_filename', 'takeout-'+date)
+                # One export = every part sharing stamp and job, wherever in the scan it sits; the
+                # folder is recorded per member, never in the key (parts were scattered across vault/v1).
+                date, job = match.group(1), match.group(2) or ''
+                add('takeout-series:'+date+':'+job, path, 'google_takeout', 'takeout_multipart_filename',
+                    date+('-'+job if job else ''))
             elif basename.lower() == 'archive_browser.html' or path.split('/')[0].lower().startswith('takeout'):
                 prefix=path.split('/')[0] if '/' in path else (root_name or 'source-root')
                 add('takeout-extracted:'+prefix, path, 'google_takeout', 'takeout_extracted_candidate', prefix)

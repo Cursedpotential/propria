@@ -73,14 +73,14 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
     out = []
     for c in report.containers:
         for summary in c.metadata.get("takeout_parts", []):
-            stem, series = summary["stem"], summary["series"]
+            stem, series = summary["stem"], summary["job"]
             here = {}
             for path in c.members:
                 hit = takeout_part(PurePosixPath(path).name)
                 if hit and hit[0] == stem and hit[1] == series:
                     here[hit[2]] = path
             elsewhere = {}
-            for row in catalog.find_name_prefix(f"takeout-{stem}-"):
+            for row in catalog.find_name_prefix(f"takeout-{stem}-{series}-" if series else f"takeout-{stem}-"):
                 hit = takeout_part(row["key"].rsplit("/", 1)[-1])
                 if not hit or hit[1] != series or row["key"].startswith(scope_prefix):
                     continue
@@ -89,7 +89,7 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
             missing = [n for n in range(1, top + 1) if n not in here and n not in elsewhere]
             width = 3
             name = lambda n: f"takeout-{stem}{'-' + series if series else ''}-{n:0{width}d}.zip"
-            out.append({"code": "takeout_set", "container_id": c.id, "stem": stem, "series": series,
+            out.append({"code": "takeout_set", "container_id": c.id, "stem": stem, "job": series,
                         "parts_here": len(here), "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
                         "highest_part": top, "missing_parts": [name(n) for n in missing],
                         "paths": [f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys]

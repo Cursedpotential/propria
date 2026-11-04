@@ -59,8 +59,23 @@ def test_takeout_parts_group_by_timestamp_and_list_missing(tmp_path):
             z.writestr(f'Takeout/Mail/part{n}.mbox', 'x')
     report = discover(LocalStorage(tmp_path), root_name='vault')
     takeouts = [c for c in report.containers if c.provider == 'google_takeout']
-    assert len(takeouts) == 1 and takeouts[0].export_key == 'takeout-20250821T181249Z'
+    assert len(takeouts) == 1 and takeouts[0].export_key == '20250821T181249Z-1'
     assert len(takeouts[0].members) == 3
+    meta = takeouts[0].metadata['takeout_parts'][0]
+    assert meta['parts_found'] == 3 and meta['folders'] == ['a', 'b'] and meta['account_confirmed'] is False
+    assert {s['part'] for s in meta['suspect_parts']} == {1, 2, 4}  # test zips are tiny
+    assert any(f['code'] == 'takeout_account_unconfirmed' for f in report.unresolved)
     missing = [f for f in report.unresolved if f['code'] == 'takeout_parts_missing']
     assert missing and missing[0]['filenames'] == ['takeout-20250821T181249Z-1-003.zip']
     assert any(p.group_key == 'Mail' for p in report.packages)
+
+
+def test_takeout_copy_counts_once_and_jobs_stay_apart(tmp_path):
+    """A '(copy 1)' of a part is the same part; a different job number is a different export."""
+    from propria_containerkit.grouping import group_containers
+    keys = ['x/takeout-20250720T014513Z-1-001.zip', 'y/takeout-20250720T014513Z-1-001 (copy 1).zip',
+            'x/takeout-20250720T014513Z-1-002.tgz', 'x/takeout-20250720T014513Z-2-001.zip']
+    result = group_containers(keys, source_identity='t')
+    keyed = {c.export_key: c for c in result.containers}
+    assert set(keyed) == {'20250720T014513Z-1', '20250720T014513Z-2'}
+    assert len(keyed['20250720T014513Z-1'].members) == 3
