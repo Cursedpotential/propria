@@ -115,3 +115,22 @@ def test_triage_and_platform_stage_persist(tmp_path, phone_files):
         )
         assert acked["state"] == "acknowledged"
         assert ws.get_outbox(row["outbox_id"])["state"] == "acknowledged"
+
+
+def test_merged_container_keeps_old_links_working(tmp_path, phone_files):
+    """Deleting a duplicate with merged_into leaves an alias; an unknown ID says it no longer exists."""
+    import pytest as _pytest
+    report = discover(LocalStorage(phone_files), provider="phone", source_id="a")
+    other = discover(LocalStorage(phone_files), provider="phone", source_id="b")
+    with workspace(tmp_path) as ws:
+        ws.save_report(report)
+        ws.save_report(other)
+        old, new = report.containers[0].id, other.containers[0].id
+        assert old != new
+        removed = ws.delete_container(old, merged_into=new, reason="test")
+        assert removed["occurrences"] > 0 and ws.get_container(old) is None
+        assert not ws._query("SELECT * FROM cs_package WHERE container_id = $c;", {"c": old})
+        view = ws.container_view(old)
+        assert view["container"]["unit_id"] == new and view["merged_from"] == old
+        with _pytest.raises(KeyError, match="no longer exists"):
+            ws.container_view("ctr_missing")

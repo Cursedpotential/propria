@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, CircleAlert, Database, File, Folder, FolderOpen, ExternalLink } from 'lucide-react'
-import { api } from '../api'
+import { api, ApiError } from '../api'
 import type { ContainerView, Finding, PackageUnit } from '../types'
-import { ErrorState, Loading, ShortId, Tag } from './State'
+import { EmptyState, ErrorState, Loading, ShortId, Tag } from './State'
 
 export const providerNames: Record<string, string> = {
   google_takeout: 'Google Takeout', facebook: 'Facebook / Meta', snapchat: 'Snapchat', phone: 'Phone messages', generic: 'Unclassified'
@@ -129,6 +129,9 @@ export function ContainerBody({ view, full = false }: { view: ContainerView; ful
 export function ContainerCard({ id, full = false }: { id: string; full?: boolean }) {
   const { data, isPending, error } = useQuery({ queryKey: ['container-view', id], queryFn: () => api.containerView(id) })
   if (isPending) return <Loading message="Loading container…" />
+  if (error instanceof ApiError && error.status === 404) return <div className="surface pad">
+    <EmptyState title="This container no longer exists" subtitle="It was merged into another container or removed." />
+    <p className="muted" style={{ textAlign: 'center' }}><Link className="quiet-link" to="/containers">All containers</Link></p></div>
   if (error) return <ErrorState error={error} />
-  return <ContainerBody view={data} full={full} />
+  return <>{data.merged_from && <p role="status" className="inline-note">The container you opened ({data.merged_from}) was merged into this one.</p>}<ContainerBody view={data} full={full} /></>
 }

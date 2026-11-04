@@ -371,7 +371,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         try:
             return available().container_view(container_id)
         except KeyError as exc:
-            raise HTTPException(404, detail=str(exc)) from exc
+            raise HTTPException(404, detail=exc.args[0] if exc.args else "Unknown container") from exc
 
     @app.get("/api/packages")
     def packages(container_id: str | None = None, selection: str | None = None,

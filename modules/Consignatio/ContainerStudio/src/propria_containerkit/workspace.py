@@ -27,7 +27,8 @@ from .workspace_lock import EmbeddedWorkspaceLock, WorkspaceLocked
 
 SCHEMA_VERSION = "1.0.0"
 UNIT_CONTRACT = "container-studio.unit/v1"
-TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding", "cs_audit", "cs_outbox", "cs_meta")
+TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding", "cs_audit", "cs_outbox", "cs_meta",
+          "cs_alias")
 SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
 _ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -576,19 +577,59 @@ class SurrealWorkspace:
                 "scoped_unresolved": len(bundle["findings"])}}
 
     @serialized
+    def resolve_container(self, container_id: str) -> str | None:
+        """Follow merge aliases from an old container ID to the one that holds it now, or None if it is gone."""
+        seen = set()
+        current = container_id
+        while current and current not in seen and len(seen) < 10:
+            seen.add(current)
+            if self._read("cs_container", current):
+                return current
+            alias = self._read("cs_alias", current)
+            current = alias.get("to") if alias else None
+        return None
+
+    @serialized
+    def delete_container(self, container_id: str, *, merged_into: str | None = None, reason: str = "") -> dict:
+        """Remove one container with its packages, occurrences, findings and edges; optionally leave a merge alias.
+
+        Inputs: the container ID; ``merged_into`` names the surviving container, so old links keep
+        opening it. Output: counts removed. Never touches source files. Package triage choices are
+        not carried over; callers merge only containers whose packages are all pending.
+        """
+        packages = [r["unit_id"] for r in self._query(
+            "SELECT unit_id FROM cs_package WHERE container_id = $c;", {"c": container_id}) or []]
+        occurrences = [r["unit_id"] for r in self._query(
+            "SELECT unit_id FROM cs_occurrence WHERE container_id = $c;", {"c": container_id}) or []]
+        rids = ([self._rid("cs_container", container_id)] + [self._rid("cs_package", p) for p in packages]
+                + [self._rid("cs_occurrence", o) for o in occurrences])
+        for i in range(0, len(rids), 500):
+            self._query("DELETE cs_edge WHERE in IN $r OR out IN $r;", {"r": rids[i:i + 500]})
+        for table in ("cs_occurrence", "cs_package", "cs_finding"):
+            self._query(f"DELETE {table} WHERE container_id = $c;", {"c": container_id})
+        self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
+        if merged_into:
+            self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
+                                                   "reason": reason, "at": utcnow()})
+        return {"packages": len(packages), "occurrences": len(occurrences)}
+
+    @serialized
     def container_view(self, container_id: str) -> dict:
         """Return one container with its packages and its findings, the record the Discovery and detail screens show.
 
         Input: container ID. Output: ``{"container", "packages", "findings"}``; raises KeyError when unknown.
         Read-only. Pick it over get_container when the screen needs the packages and findings too.
         """
+        requested = container_id
+        container_id = self.resolve_container(container_id) or container_id
         container = self.get_container(container_id)
         if container is None:
-            raise KeyError("Unknown container")
+            raise KeyError("This container no longer exists (merged or removed)")
         packages = self.list_packages(container_id=container_id, limit=10000)
         findings = [self._strip(r) for r in self._list("cs_finding", where="container_id = $container_id",
                                                        variables={"container_id": container_id}, limit=5000)]
-        return {"container": container, "packages": packages, "findings": findings}
+        return {"container": container, "packages": packages, "findings": findings,
+                "merged_from": requested if requested != container_id else None}
 
     @serialized
     def list_findings(self, *, limit: int = 2000) -> list[dict]:
@@ -650,9 +691,11 @@ class SurrealWorkspace:
 
     @serialized
     def unit_bundle(self, container_id: str, *, kept_only: bool = True) -> dict:
+        requested = container_id
+        container_id = self.resolve_container(container_id) or container_id
         container = self.get_container(container_id)
         if container is None:
-            raise KeyError("Unknown container")
+            raise KeyError("This container no longer exists (merged or removed)")
         packages = self.list_packages(container_id=container_id, limit=10000)
         if kept_only:
             packages = [p for p in packages if p["selection"] == "keep"]
