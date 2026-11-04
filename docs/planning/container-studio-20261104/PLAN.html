@@ -41,19 +41,31 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <ul>
 <li>AI-chat exports are containers too, at <code>containers/ai-chats/&lt;platform&gt;/</code>. <code>KnowledgeBase/</code> keeps research, notes, legal, reference and personal history.</li>
 <li>Phone sets (<code>+number.zip/.txt/.pdf</code> plus the <code>- Contact/</code> folder) go to <code>containers/messaging/phone-transcripts/</code>.</li>
-<li>Duplicates in <code>v1</code>: every copy is shown. Survivors are pre-selected by the retention rule (up to two per same-source set: the oldest credible date and the richest metadata), and the owner confirms them. Only survivors move. Leftover copies stay in <code>v1</code>, with their locations recorded, until the owner decides what happens to them.</li>
+<li>Duplicates in <code>v1</code> (owner confirmed 2026-11-04): every copy is shown. Survivors are pre-selected by the retention rule (up to two per same-source set: the oldest credible date and the richest metadata), and the owner confirms them. Only survivors move. Leftover copies stay in <code>v1</code>, with their locations recorded, and are never deleted automatically.</li>
+<li><strong>Reassembly</strong> (owner, 2026-11-04): many containers and packages in <code>v1</code> were split, stripped and moved apart, so they must be put back together (§2a). Survivors are therefore chosen <em>per member file</em>, and the container is rebuilt from the best copy of each member.</li>
 </ul>
 
 <h2>2. Flow</h2>
 <ol>
 <li><strong>Find.</strong> Container Studio reads the <code>si</code> rows for <code>vault/v1/</code> (catalog first, no byte reads), then groups them into proposed containers and packages with the provider plugins.</li>
 <li><strong>Confirm bytes.</strong> Only for what will move: ranged ZIP central-directory reads and index parsing on B2, and nothing beyond that.</li>
+<li><strong>Reassemble</strong> (§2a).</li>
 <li><strong>Triage.</strong> In the Workbench Sources screen (embedded) or the desktop app: containers, packages, the people roster, findings and duplicate sets. Keep / Exclude / Review / Priority, with group-chat overrides. Nothing is kept automatically.</li>
 <li><strong>Accept.</strong> The container ID is fixed at acceptance (v1 hazard H3). An idempotent record goes to the platform intake catalog. <code>si</code> is marked: these copies are container X, package Y.</li>
 <li><strong>Move.</strong> B2 server-side copy into <code>casevault/containers/&lt;type&gt;/&lt;subtype&gt;/&lt;container&gt;/</code>, verified, receipts written, original deleted (§5).</li>
 <li><strong>Process.</strong> The existing Go/Temporal <code>PackageProcessWorkflow</code> runs, pinned to the new B2 versions. Data goes to SurrealDB; receipts go to PostgreSQL. Processing refuses a container that hasn't reached its vault home yet (v1 hazard H2).</li>
 <li><strong>View.</strong> Catalog views of containers and packages only, opening into the nine-card unit workspace. No file tree.</li>
 </ol>
+
+<h3>2a. Reassembly</h3>
+<ul>
+<li><strong>Expected inventory comes from the export's own indexes</strong>: the ZIP central directory, the phone TXT's attachment list, Snapchat's four indexes, Takeout's export-wide <code>archive_browser.html</code>, and Facebook's thread segments and media references.</li>
+<li><strong>Members are searched for across all of <code>v1</code></strong> through <code>si</code>, not only in the container's own folder. Kit relations: <code>FOUND_ELSEWHERE</code>, <code>EXPECTED_BY_INDEX</code>, <code>POSSIBLE_COMPANION</code>, <code>MEDIA_REFERENCED_BY</code>.</li>
+<li><strong>A file becomes a member only on evidence</strong>: an index reference, an archive-entry match, or a hash match. Name plus size alone stays a candidate until the owner confirms it. Nothing is merged by filename, folder count or date.</li>
+<li><strong>Survivors are chosen per member.</strong> Where a member exists several times, the retention rule pre-selects the copy and the owner confirms.</li>
+<li><strong>Missing parts are flagged with their scope</strong> ("not found in the <code>v1</code> listing of &lt;date&gt;"), never as lost. A container can be accepted incomplete; the gap stays visible in its manifest and catalog row.</li>
+<li><strong>The move gathers members from their scattered <code>v1</code> paths into one container folder.</strong> The manifest records each member's original <code>v1</code> path and version, so the reassembly can be traced and reversed.</li>
+</ul>
 
 <h2>3. Stores and records</h2>
 <div class="wrap"><table>
@@ -115,9 +127,24 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <tr><td>B2-to-B2 move</td><td>Missing; only <code>promote-local</code> (copy to local disk, no delete)</td><td>New: §5</td></tr>
 <tr><td>Marking <code>si</code></td><td>Missing</td><td>New</td></tr>
 <tr><td>Platform import endpoint</td><td>Kit side done (bundle and outbox); platform side missing</td><td>New, in the one Probata backend</td></tr>
-<tr><td>Embedded UI in the Workbench</td><td>Kit web UI exists (TanStack); Workbench Sources screen exists (P1 deployed)</td><td>Mount Container Studio views in the existing Sources layout and Dremio-style tree</td></tr>
+<tr><td>UI, both versions</td><td>Dremio PART components already ported (<code>workbench/web/src/donors/dremio/</code>: tree, listing, wiki, labels, details panel; pin <code>dremio-oss</code> 26.0.5 <code>799ccbda</code>). The kit's own TanStack UI exists.</td><td>One UI built from the donor components (§6a), used in the Workbench Sources screen and in the Tauri desktop shell. Container Studio supplies data and actions through its API.</td></tr>
 <tr><td>Desktop (Tauri)</td><td>0.3.2a1 Rust source and sidecar build script; not compiled</td><td>Build and check on Cursed-WS (Windows)</td></tr>
 </table></div>
+<h3>6a. UI donors (DONORS.md, owner 2026-10-27 and 2026-10-30; confirmed 2026-11-04)</h3>
+<ul>
+<li><strong>Dremio, mode PART.</strong> Its management UI (Spaces and folder tree, dataset pages, wiki, labels, details, lineage) is transplanted behind an adapter that serves Dremio REST shapes from Container Studio and the platform catalog. The Dremio engine is never run.</li>
+<li><strong>Proposed mapping</strong>:
+<ul>
+<li>Space: type folder (<code>exports/facebook</code>, …).</li>
+<li>Folder: container.</li>
+<li>Virtual dataset: package.</li>
+<li>Containers and packages both get wiki, labels, details and lineage.</li>
+</ul>
+Open question 6 below.</li>
+<li><strong>The kit's own TanStack UI</strong> becomes a functional spec and a fallback, not the shipped UI (anti-knockoff rule: transplant the donor, never ship an imitation).</li>
+<li><strong>Other surfaces keep their DONORS.md donors</strong>: SBV for reading messages, RAGFlow for chunks, Timesketch for the timeline, INITE Brain for claims.</li>
+<li>Triage controls (Keep / Exclude / Review / Priority, duplicate sets, reassembly candidates) have no Dremio equivalent. They are built in the shared dark tokens and checked against the kit's UI as the functional spec.</li>
+</ul>
 <h3>Merge into the monorepo</h3>
 <p>Target <code>modules/Consignatio/ContainerStudio/</code>. Base 0.3.2a1. Port from the desktop copy:</p>
 <ul>
@@ -132,7 +159,7 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <tr><th>Phase</th><th>Work</th><th>Proof</th></tr>
 <tr><td>C0</td><td>Merge the kit into the repo (§6); full test suite green, including the real-engine tests</td><td>Tests pass in CI and locally; web builds</td></tr>
 <tr><td>C1</td><td>Hosted mode on 8473, namespace <code>container_studio</code></td><td>Scan one fixture, read every table back, purge</td></tr>
-<tr><td>C2</td><td>Read <code>si</code> for <code>vault/v1/</code>, catalog-only proposals; B2 byte confirmation for one container</td><td>The <code>+19062044529</code> phone set, one Facebook export and one Snapchat folder from <code>v1</code> match the kit's acceptance cases</td></tr>
+<tr><td>C2</td><td>Read <code>si</code> for <code>vault/v1/</code>, catalog-only proposals, reassembly across <code>v1</code> (§2a); B2 byte confirmation for one container</td><td>The <code>+19062044529</code> phone set, one Facebook export and one Snapchat folder from <code>v1</code> match the kit's acceptance cases. At least one split container is reassembled with every member's evidence shown.</td></tr>
 <tr><td>C3</td><td>Triage in the Workbench Sources screen (current layout), including duplicate sets and survivor pre-selection</td><td>The owner's choices survive a reload; nothing calls the old marks routes</td></tr>
 <tr><td>C4</td><td>Accept: platform import endpoint, platform catalog row, <code>si</code> mark</td><td>Accept twice and get one row; <code>si</code> shows the mark</td></tr>
 <tr><td>C5</td><td>B2 move (§5)</td><td>One real container moved; every member's bytes match; receipts in <code>.propria/</code>, the platform catalog and <code>si</code>; original removed only after verification</td></tr>
@@ -149,6 +176,7 @@ pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:
 <li><strong>Leftover duplicates in <code>v1</code></strong> after the survivors move: left for the owner, or deleted (and kept where: B2 versioning or the owner's deleted-objects bucket)? Default: left in place.</li>
 <li><strong>Deleted-objects bucket</strong>: the owner said anything deleted from B2 goes to another bucket. Which bucket, and is it a copy or B2 versioning? Needed before C5 deletes anything.</li>
 <li><strong>Phone-set and AI-chat folders</strong>: the defaults in §1 hold until the owner says otherwise.</li>
+<li><strong>Dremio mapping</strong>: is a container a folder holding package datasets (proposed), or is the container itself the dataset with its packages shown inside it? The UI code is the same either way; only the adapter mapping changes.</li>
 <li><strong>The <code>si</code> cleanup</strong> (<code>si-reconciliation-20261102.md</code>, not started): C2 reads today's <code>si</code> tables. If the cleanup changes them, the column mapping follows; it doesn't block C0 or C1.</li>
 </ol>
 </div>
