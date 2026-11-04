@@ -1,0 +1,511 @@
+{
+  "version": 5,
+  "title": "Stacks",
+  "description": "One row per stack. A stack is healthy only when Coolify reports it running and healthy, all its parts were seen in the last minutes, none restarted recently and it is not logging errors. Click a stack to open its detail.",
+  "role": "",
+  "owner": "admin@propria.local",
+  "tabs": [
+    {
+      "tabId": "default",
+      "name": "Default",
+      "panels": [
+        {
+          "id": "Panel_ID_1",
+          "type": "table",
+          "title": "Needs attention \u2014 Coolify last known state (checked every 30 min)",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, host, status, to_timestamp_micros(_timestamp) AS checked_at FROM stack_status WHERE stack <> '_selftest' AND healthy = 0 AND _timestamp = (SELECT max(_timestamp) FROM stack_status) ORDER BY host, stack",
+              "customQuery": true,
+              "fields": {
+                "stream": "stack_status",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 96,
+            "h": 9,
+            "i": 1
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_2",
+          "type": "table",
+          "title": "Restarts in this window",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, part, host, count(distinct value) - 1 AS restarts FROM container_start_time_seconds WHERE stack IS NOT NULL GROUP BY stack, part, host HAVING count(distinct value) > 1 ORDER BY restarts DESC",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_start_time_seconds",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 9,
+            "w": 32,
+            "h": 10,
+            "i": 2
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_3",
+          "type": "table",
+          "title": "Error log lines \u2014 ovh-files",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, count(*) AS errors FROM logs_ovh_files WHERE (body ILIKE '%error%' OR body ILIKE '%fatal%' OR body ILIKE '%panic%') GROUP BY stack ORDER BY errors DESC LIMIT 25",
+              "customQuery": true,
+              "fields": {
+                "stream": "logs_ovh_files",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 32,
+            "y": 9,
+            "w": 32,
+            "h": 10,
+            "i": 3
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_4",
+          "type": "table",
+          "title": "Error log lines \u2014 ovh-app",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, count(*) AS errors FROM logs_ovh_app WHERE (body ILIKE '%error%' OR body ILIKE '%fatal%' OR body ILIKE '%panic%') GROUP BY stack ORDER BY errors DESC LIMIT 25",
+              "customQuery": true,
+              "fields": {
+                "stream": "logs_ovh_app",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 64,
+            "y": 9,
+            "w": 32,
+            "h": 10,
+            "i": 4
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_5",
+          "type": "table",
+          "title": "All stacks \u2014 Coolify state and live parts",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, host, status, healthy, to_timestamp_micros(_timestamp) AS checked_at FROM stack_status WHERE stack <> '_selftest' AND _timestamp = (SELECT max(_timestamp) FROM stack_status) ORDER BY healthy, host, stack",
+              "customQuery": true,
+              "fields": {
+                "stream": "stack_status",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 19,
+            "w": 48,
+            "h": 22,
+            "i": 5
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_6",
+          "type": "table",
+          "title": "Live parts per stack (seen in this window)",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": [
+              {
+                "name": "Open stack",
+                "type": "byDashboard",
+                "targetBlank": false,
+                "findBy": "name",
+                "data": {
+                  "folder": "default",
+                  "dashboard": "Stack detail",
+                  "tab": "Default",
+                  "passAllVariables": false,
+                  "variables": [
+                    {
+                      "name": "stack",
+                      "value": "${row.field.stack}"
+                    }
+                  ],
+                  "url": ""
+                }
+              }
+            ]
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT stack, host, count(distinct part) AS parts, to_timestamp_micros(max(_timestamp)) AS last_seen FROM container_last_seen WHERE stack IS NOT NULL GROUP BY stack, host ORDER BY host, stack",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_last_seen",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 48,
+            "y": 19,
+            "w": 48,
+            "h": 22,
+            "i": 6
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "list": [],
+    "showDynamicFilters": false
+  },
+  "defaultDatetimeDuration": {
+    "type": "relative",
+    "relativeTimePeriod": "15m",
+    "startTime": 0,
+    "endTime": 0
+  }
+}
