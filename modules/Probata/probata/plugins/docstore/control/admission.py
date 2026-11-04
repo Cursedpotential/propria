@@ -28,12 +28,12 @@ class SelectedFile(BaseModel):
     @field_validator('source_path')
     @classmethod
     def canonical_source(cls,value):
-        path=PurePosixPath(value)
-        if (path.is_absolute() or '\\' in value or ':' in value or '..' in path.parts
-                or value!=path.as_posix() or not value.startswith('docs/')
-                or path.suffix.lower()!='.md'):
-            raise ValueError('Use a canonical repository-relative docs/*.md path')
-        if path.parts[1]=='private' or 'to_be_deleted' in path.parts[1:]:
+        # Any registered project prefix (scope.ROOTS), not only Probata's docs/ (2026-11-04).
+        from source_paths import is_canonical, relative_to_prefix
+        if not is_canonical(value):
+            raise ValueError('Use a canonical stored source path (project prefix + relative *.md path)')
+        parts=PurePosixPath(relative_to_prefix(value)).parts
+        if parts[0]=='private' or 'to_be_deleted' in parts:
             raise ValueError('Path is excluded by the Docstore worker')
         return value
 
@@ -76,11 +76,14 @@ def candidate_identity():
 
 
 def stable_read(config,source_path):
-    relative=source_path.removeprefix('docs/')
-    absolute=(config.source_root.resolve()/Path(relative)).resolve()
+    from source_paths import resolve_source
+    try: canonical,absolute=resolve_source(source_path,config.source_root)
+    except (LookupError,ValueError): raise ToolError('Selected source missing or unreadable; no indexing started') from None
+    if canonical!=source_path:
+        raise ToolError('Selected source path is not the stored path of that file; use '+canonical)
     try: before=absolute.stat()
     except OSError: raise ToolError('Selected source missing or unreadable; no indexing started') from None
-    content=read_selected(config.source_root,relative)
+    content=read_selected(absolute.parent,absolute.name)
     try: after=absolute.stat()
     except OSError: raise ToolError('Selected source changed while planning; retry') from None
     fields=('st_size','st_mtime_ns','st_ino')

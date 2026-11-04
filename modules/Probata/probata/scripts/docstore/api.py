@@ -44,6 +44,7 @@ import sq  # noqa: E402
 from run_support import read_current_status  # noqa: E402
 from cdc_verify import snapshot_sources, verify_projection  # noqa: E402
 from scope import ROOTS  # noqa: E402
+from source_paths import is_canonical  # noqa: E402
 
 TOKEN = os.environ.get("DOCSTORE_API_TOKEN")
 RUN_STATUS = pathlib.Path(os.environ.get(
@@ -244,9 +245,8 @@ def start_run(payload: dict, authorization: str | None = Header(default=None)) -
     if tracking_rebuild and (scope != "full" or not full_reprocess):
         raise HTTPException(status_code=400, detail="tracking rebuild requires full scope and full reprocess")
     if scope == "selected" and (not 1 <= len(paths) <= 20 or len(set(paths)) != len(paths)
-                                or any(not isinstance(path, str) or not path.startswith("docs/")
-                                       or ".." in pathlib.PurePosixPath(path).parts for path in paths)):
-        raise HTTPException(status_code=400, detail="selected scope requires 1-20 unique docs/... paths")
+                                or any(not isinstance(path, str) or not is_canonical(path) for path in paths)):
+        raise HTTPException(status_code=400, detail="selected scope requires 1-20 unique canonical stored source paths")
     if (not isinstance(retract_paths, list) or len(retract_paths) > 1000
             or any(not isinstance(path, str) or not path or "\n" in path for path in retract_paths)):
         raise HTTPException(status_code=400, detail="retract_paths must list up to 1000 stored source paths")

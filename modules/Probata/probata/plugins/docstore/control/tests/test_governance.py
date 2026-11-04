@@ -268,11 +268,12 @@ async def test_direct_verification_path_limits_before_reads(monkeypatch, count):
 
 
 @pytest.mark.parametrize("count", [1, 20])
-async def test_direct_verification_accepts_boundary_path_counts(monkeypatch, count):
-    monkeypatch.setattr(v, "read_selected", lambda *_: b"# Synthetic")
+async def test_direct_verification_accepts_boundary_path_counts(tmp_path, count):
+    # A real file: paths now resolve through source_paths before reading (2026-11-04).
+    (tmp_path / "note.md").write_bytes(b"# Synthetic")
     async def execute(*_):
         return {"documents": [], "chunks": []}
-    result = await v.verify(SimpleNamespace(source_root=Path(".")), ["note.md"] * count, execute)
+    result = await v.verify(SimpleNamespace(source_root=tmp_path), ["note.md"] * count, execute)
     assert len(result["files"]) == count
     assert result["all_cdc_verified"] is False
 

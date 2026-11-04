@@ -439,18 +439,22 @@ def build_server(config: Config, transport=None) -> FastMCP:
         full_reprocess: bool = False,
         index_kind: Literal["docs"] = "docs",
     ) -> dict:
-        """Start full-source CocoIndex reconciliation; selected docs are exact verification targets."""
-        selected = paths or []
+        """Start full-source CocoIndex reconciliation; selected docs are exact verification targets.
+
+        paths: up to 20 Markdown files, each either the stored path (`propria/docs/reviews/x.md`, as
+        search shows it) or a path relative to the docs root (`reviews/x.md`). Each is resolved through
+        the source registry to its canonical stored path before the worker sees it.
+        """
+        from source_paths import resolve_source
         api_paths = []
-        root = config.source_root.resolve()
-        for name in selected:
-            relative = Path(name)
-            if relative.is_absolute() or ".." in relative.parts or relative.suffix.lower() != ".md":
-                raise ToolError("Selected indexing paths must be Markdown below the configured source root")
-            path = (root / relative).resolve()
-            if not path.is_relative_to(root) or not path.is_file():
-                raise ToolError("Selected indexing path is unavailable")
-            api_paths.append("docs/" + relative.as_posix())
+        for name in paths or []:
+            try:
+                canonical, _ = resolve_source(name, config.source_root)
+            except LookupError:
+                raise ToolError(f"Selected indexing path is not an indexed source: {name}") from None
+            except ValueError as exc:
+                raise ToolError(f"Selected indexing path {name!r}: {exc}") from None
+            api_paths.append(canonical)
         return await request("POST", "/runs", payload={
             "scope": "selected" if api_paths else "full", "paths": api_paths,
             "full_reprocess": full_reprocess, "index_kind": index_kind})

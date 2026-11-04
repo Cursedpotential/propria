@@ -101,12 +101,20 @@ async def verify(config, paths: list[str], execute=query):
             return await verify(config, paths, execute=partial(query, client=client))
     files = []
     for name in paths:
-        content = read_selected(config.source_root, name)
+        # Stored or docs-root-relative path -> canonical stored path through the source registry
+        # (multi-root); the old "docs/" + path matched only Probata (Claude Code · Opus 5.5 · 2026-11-04).
+        from source_paths import resolve_source
+        try:
+            source, path = resolve_source(name, config.source_root)
+        except LookupError:
+            raise ToolError("Selected source missing or unreadable; no indexing started") from None
+        except ValueError as exc:
+            raise ToolError(str(exc)) from None
+        content = read_selected(path.parent, path.name)
         try:
             expected = fingerprint(content)
         except UnicodeDecodeError:
             raise ToolError("Source is not UTF-8; cannot reproduce worker fingerprint") from None
-        source = "docs/" + Path(name).as_posix()
         result = await execute(config, VERIFY_QUERY, {"source": source})
         if isinstance(result, list) and len(result) == 1:
             result = result[0]

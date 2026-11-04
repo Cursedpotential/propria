@@ -31,9 +31,12 @@ class CaptureRevision(BaseModel):
     @field_validator('source_path')
     @classmethod
     def canonical_path(cls, value):
+        # Any registered project prefix (scope.ROOTS), not only Probata's docs/ (2026-11-04).
+        from source_paths import CANONICAL_PREFIXES
         path = PurePosixPath(value)
-        if path.is_absolute() or '\\' in value or ':' in value or '..' in path.parts or value != path.as_posix() or not value.startswith('docs/'):
-            raise ValueError('Use a canonical relative docs/ source path')
+        if (path.is_absolute() or '\\' in value or ':' in value or '..' in path.parts or value != path.as_posix()
+                or not any(value.startswith(p) and len(value) > len(p) for p in CANONICAL_PREFIXES)):
+            raise ValueError('Use a canonical stored source path (a registered project prefix + relative path)')
         return value
 
 class ApproveRevision(BaseModel):
