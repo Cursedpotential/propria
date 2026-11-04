@@ -1,14 +1,7 @@
-"""Container Studio Accept on the platform side (plan C4): store the bundle, start the Go workflow, acknowledge.
+"""Stage Container Studio Accept through the imported library and dispatch the Go move workflow.
 
-Design: docs/planning/container-studio-20261104/C4-ACCEPT-PROPOSAL.html (owner approved 2026-11-04). Two doors to one
-function: the embedded kit's Accept button calls ``AcceptService.import_bundle`` in-process (no HTTP to itself), and
-the desktop build's ``PlatformPublisher`` POSTs the same body to ``/v1/units/import`` (tailnet-open, no token).
-
-Flow: check contract, SHA-256 and outbox ID → store the bundle once in SurrealDB intake/context
-(``context_container_import``, keyed by outbox ID) → start Go ``ContainerAcceptWorkflow`` with ID ``accept-<outbox>``
-(Temporal de-duplicates) → when it completes, acknowledge the kit's outbox with the workflow's receipt. Accepting the
-same bundle twice returns the same receipt and writes nothing new. Every missing setting is a clear error at the
-point of use; nothing here stops the rest of the Platform API.
+The workflow marks and moves the container before it publishes to Intake. Acknowledge
+Studio only when the verified transfer and catalog receipt returns.
 """
 
 from __future__ import annotations
@@ -20,19 +13,18 @@ import logging
 import os
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 
-from server.studio.live import catalog_source
-
 log = logging.getLogger(__name__)
 
 UNIT_CONTRACT = "container-studio.unit/v1"
-IMPORTS = "context_container_import"
-WORKFLOW = "ContainerAcceptWorkflow"
+WORKFLOW = "ContainerAcceptWorkflowV2"
 MAX_BODY = 256 * 1024 * 1024
+B2_BUCKET = "salem-data"
+B2_OUTBOX_PREFIX = "consignatio/.propria/runtime/container-studio/outbox/"
 
 
 class AcceptError(Exception):
@@ -43,10 +35,60 @@ class AcceptError(Exception):
         self.status = status
 
 
+def bundle_bytes(bundle: dict) -> bytes:
+    """Encode the exact bytes whose SHA-256 identifies the Studio outbox bundle."""
+    return json.dumps(bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 def bundle_hash(bundle: dict) -> str:
-    """Return the SHA-256 the kit computes for a bundle (sorted keys, compact separators, UTF-8, non-ASCII kept)."""
-    text = json.dumps(bundle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    """Return the SHA-256 the kit computes for a bundle."""
+    return hashlib.sha256(bundle_bytes(bundle)).hexdigest()
+
+
+def retain_worker_bundle(bundle: dict, digest: str, outbox_id: str) -> str:
+    """Publish an exact-version B2 handoff from Studio to the existing worker.
+
+    Inputs: validated bundle metadata and outbox pins. Output: exact B2 version. Effects:
+    reads or creates one internal object, then hashes a versioned readback. Use after the
+    authoritative Studio outbox has been saved. No source bytes or Intake rows are written.
+    """
+    body = bundle_bytes(bundle)
+    if len(body) > MAX_BODY:
+        raise AcceptError(413, "Container Studio bundle metadata exceeds the handoff limit")
+    if hashlib.sha256(body).hexdigest() != digest:
+        raise AcceptError(409, "The staged Studio bundle differs from the requested checksum")
+    from app.repo.object_store_client import get_store_client
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    key = f"{B2_OUTBOX_PREFIX}{outbox_id}/{digest}.json"
+    try:
+        client = get_store_client("b2")
+        try:
+            result = client.head_object(Bucket=B2_BUCKET, Key=key)
+        except ClientError as exc:
+            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
+                raise
+            result = client.put_object(
+                Bucket=B2_BUCKET,
+                Key=key,
+                Body=body,
+                ContentType="application/json",
+            )
+        version = result.get("VersionId")
+        if not version or version == "null":
+            raise AcceptError(503, "B2 did not return the staged bundle's exact version")
+        response = client.get_object(Bucket=B2_BUCKET, Key=key, VersionId=version)
+        with response["Body"] as stream:
+            readback = hashlib.sha256()
+            if response.get("VersionId") != version or response.get("ContentLength") != len(body):
+                raise AcceptError(409, "B2 bundle handoff length or version differs from the Studio outbox")
+            while chunk := stream.read(1024 * 1024):
+                readback.update(chunk)
+        if readback.hexdigest() != digest:
+            raise AcceptError(409, "B2 bundle handoff checksum differs from the Studio outbox")
+        return version
+    except (BotoCoreError, ClientError, OSError, ValueError) as exc:
+        raise AcceptError(503, "Cannot stage the worker bundle through the existing Case Bible B2 binding") from exc
 
 
 def outbox_id_for(container_id: str, digest: str) -> str:
@@ -87,35 +129,6 @@ def matter_id() -> str:
         raise AcceptError(503, str(exc)) from None
 
 
-async def write_import(db: Any, outbox_id: str, digest: str, bundle: dict, subject: str) -> bool:
-    """Store a bundle in intake/context under its outbox ID, once. Output: True when written, False when present.
-
-    Inputs: a connected SurrealDB client (SDK 3: ``query`` returns one result per statement), outbox ID, hash,
-    bundle, subject. Side effects: defines ``context_container_import`` if missing and creates one record; the
-    Accept Activities read the bundle from it. A different bundle under the same outbox ID raises AcceptError 409.
-    """
-    from surrealdb import RecordID
-
-    await db.query(f"DEFINE TABLE IF NOT EXISTS {IMPORTS} SCHEMALESS;")
-    rid = RecordID(IMPORTS, outbox_id)
-    old = (await db.query("SELECT bundle_hash FROM ONLY $id;", {"id": rid}))[0]
-    if old:
-        if old.get("bundle_hash") != digest:
-            raise AcceptError(409, "This outbox ID already holds a different bundle")
-        return False
-    document = {
-        "outbox_id": outbox_id,
-        "bundle_hash": digest,
-        "container_id": bundle["container"]["id"],
-        "contract": UNIT_CONTRACT,
-        "received_at": datetime.now(UTC).isoformat(),
-        "received_from": subject,
-        "bundle_json": json.dumps(bundle, ensure_ascii=False),
-    }
-    await db.query("CREATE $id CONTENT $doc;", {"id": rid, "doc": document})
-    return True
-
-
 @dataclass
 class AcceptService:
     """Accept for the Platform API: stores bundles, starts ContainerAcceptWorkflow, acknowledges the kit outbox.
@@ -128,17 +141,14 @@ class AcceptService:
     env: dict[str, str] = field(default_factory=lambda: dict(os.environ))
     _waiters: dict[str, asyncio.Task] = field(default_factory=dict, repr=False)
 
-    async def _store_import(self, outbox_id: str, digest: str, bundle: dict, subject: str) -> None:
-        """Connect to intake/context with the catalog login and write the bundle once (see ``write_import``)."""
-        from surrealdb import AsyncSurreal
-
-        source = catalog_source(self.env)
-        if isinstance(source, str):
-            raise AcceptError(503, "Platform catalog " + source)
-        async with AsyncSurreal(source.endpoint) as db:
-            await db.signin(dict(source.signin))
-            await db.use(source.namespace, source.database)
-            await write_import(db, outbox_id, digest, bundle, subject)
+    async def _stage_bundle(self, outbox_id: str, digest: str) -> str:
+        """Read the library's staged bundle and return its exact B2 handoff version."""
+        if self.workspace is None or not self.workspace.runtime_status()["connected"]:
+            raise AcceptError(503, "Container Studio library workspace is unavailable")
+        stored = await asyncio.to_thread(self.workspace.get_outbox, outbox_id)
+        if not stored or stored["bundle_hash"] != digest:
+            raise AcceptError(409, "Stage this exact container bundle in the hosted Studio outbox before Accept")
+        return await asyncio.to_thread(retain_worker_bundle, stored["payload"], digest, outbox_id)
 
     async def _client(self):
         """Connect to Temporal, or raise AcceptError 503 naming TEMPORAL_ADDRESS / PROPRIA_WORKSPACE_WORKFLOW_QUEUE."""
@@ -156,7 +166,7 @@ class AcceptService:
 
         Inputs: the UnitBundle, its SHA-256, the kit outbox ID (the idempotency key) and the signed-in subject.
         Output: {state: "accepted", receipt} when the workflow has finished, else {state: "submitted", workflow_id}.
-        Side effects: one import record in intake/context, one ContainerAcceptWorkflow start (existing run reused),
+        Side effects: Studio outbox and version-pinned B2 handoff, one ContainerAcceptWorkflow start (existing run reused),
         and a background wait that acknowledges the kit outbox when the workflow completes. Raises AcceptError.
         Use it for the embedded Accept button; ``/v1/units/import`` wraps it for the desktop build.
         """
@@ -167,14 +177,15 @@ class AcceptService:
             raise AcceptError(403, "Send X-Propria-Subject (or X-authentik-uid) with the signed-in subject")
         container_id = check_bundle(bundle, digest, outbox_id)
         matter = matter_id()
-        await self._store_import(outbox_id, digest, bundle, subject)
+        bundle_version = await self._stage_bundle(outbox_id, digest)
         client = await self._client()
-        workflow_id = "accept-" + outbox_id
+        workflow_id = "accept-v2-" + outbox_id
         command = {
             "subject": subject,
             "matter_id": matter,
             "outbox_id": outbox_id,
             "bundle_hash": digest,
+            "bundle_version": bundle_version,
             "container_id": container_id,
             "activity_task_queue": self.env.get("TEMPORAL_TASK_QUEUE", "superindex"),
         }
@@ -183,7 +194,7 @@ class AcceptService:
             command,
             id=workflow_id,
             task_queue=self.env["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
-            execution_timeout=timedelta(hours=2),
+            execution_timeout=timedelta(hours=24),
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
             rpc_timeout=timedelta(seconds=10),
@@ -191,6 +202,8 @@ class AcceptService:
         status = (await handle.describe()).status
         if status == WorkflowExecutionStatus.COMPLETED:
             receipt = await handle.result()
+            if not receipt.get("transfer_version"):
+                raise AcceptError(503, "Accept returned no verified Case Vault transfer receipt")
             await self.acknowledge(outbox_id, receipt)
             return {"state": "accepted", "outbox_id": outbox_id, "workflow_id": workflow_id, "receipt": receipt}
         if outbox_id not in self._waiters or self._waiters[outbox_id].done():
@@ -205,7 +218,7 @@ class AcceptService:
         The kit refuses an acknowledgement that does not echo the exact bundle hash and a platform record ID, so a
         speculative success is impossible. An already-acknowledged outbox with the same receipt is a no-op.
         """
-        if self.workspace is None:
+        if self.workspace is None or not receipt.get("transfer_version"):
             return
         await asyncio.to_thread(self.workspace.acknowledge_outbox, outbox_id, receipt)
 
@@ -280,5 +293,4 @@ __all__ = [
     "check_bundle",
     "outbox_id_for",
     "register_accept",
-    "write_import",
 ]

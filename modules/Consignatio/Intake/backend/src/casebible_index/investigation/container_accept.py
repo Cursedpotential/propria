@@ -1,13 +1,6 @@
-"""Temporal Activities that record a Container Studio Accept: platform catalog rows, then the si
-mark.
+"""Mark and move a Container Studio bundle before publishing its Intake catalog rows.
 
-Inputs: ContainerAcceptWorkflow commands naming a staged bundle by outbox ID and hash (plan C4,
-docs/planning/container-studio-20261104/C4-ACCEPT-PROPOSAL.html). Outputs: small summaries. Effects:
-SurrealDB intake/context writes (container, members, package members, one unit row per kept package)
-and si.si_intake_mark upserts in the Superindex. Never moves or reads bytes (the move is C5) and
-never
-starts processing. The bundle is read from the import record the Platform API stored at Accept
-(``context_container_import``), so large containers never travel through Temporal history.
+Commands use the Studio outbox's versioned B2 handoff. Only the final Activity opens Intake.
 """
 
 from __future__ import annotations
@@ -22,15 +15,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 
-from surrealdb import RecordID
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from . import container_catalog as catalog
+from . import container_move
+from .container_manifest import write_credentials
 from .synapse_activity import graph_session
 from .unit_catalog import SCOPE
 
-IMPORTS = "context_container_import"
 UNIT_CONTRACT = "container-studio.unit/v1"
 REFUSED = "ContainerAcceptRefused"
 BATCH = catalog.BATCH
@@ -40,6 +33,8 @@ ARCHIVE = re.compile(r"\.(zip|7z|tar|tgz|gz|bz2|xz|rar)$", re.I)
 # Provider name fragments → Case Vault type folder (plan §4). First match wins; order matters
 # ("facebook" before the generic messaging match). An unclassified container has no home yet.
 TYPE_FOLDERS: tuple[tuple[str, str], ...] = (
+    ("ai_chat", "ai-chats/unknown"),
+    ("ai-chats", "ai-chats/unknown"),
     ("phone", "messaging/phone-transcripts"),
     ("sms", "messaging/phone-transcripts"),
     ("messenger", "messaging/facebook-messenger"),
@@ -96,6 +91,38 @@ def type_folder(provider: str) -> str:
     return next((folder for fragment, folder in TYPE_FOLDERS if fragment in name), "")
 
 
+def ai_chat_platform(container: dict, packages: list[dict] | None = None) -> str:
+    """Resolve an AI platform from content-confirmed container and package metadata.
+
+    Inputs: container and its kept packages. Output: the platform or "unknown". Effects: none.
+    File names and the detector's unqualified home hint are not proof; absent, conflicting or
+    unconfirmed metadata stays unknown, independently of the container's type folder.
+    """
+    identities = [package.get("identity") or {} for package in (packages or [])]
+    metadata = container.get("metadata") or {}
+    if metadata.get("platform_basis") == "content":
+        identities.append(metadata)
+    platforms = {
+        str(identity.get("platform") or "unknown").lower()
+        for identity in identities
+        if identity.get("platform_basis") == "content"
+    }
+    platform = next(iter(platforms)) if len(platforms) == 1 else "unknown"
+    known = {"chatgpt", "claude", "gemini", "perplexity", "qwen", "venice"}
+    return platform if platform in known else "unknown"
+
+
+def container_type_folder(container: dict, packages: list[dict] | None = None) -> str:
+    """Return the type folder, with a content-confirmed AI platform or explicit unknown."""
+    folder = type_folder(container.get("provider", ""))
+    all_ai = bool(packages) and all(
+        package.get("kind") == "ai_conversation" for package in packages
+    )
+    if folder == "ai-chats/unknown" or (not folder and all_ai):
+        return "ai-chats/" + ai_chat_platform(container, packages)
+    return folder
+
+
 def folder_name(container: dict) -> str:
     """Return the container folder name: readable label plus six characters of the pinned ID (plan
     §4).
@@ -114,14 +141,15 @@ def folder_name(container: dict) -> str:
     return f"{label[:80]}__{short}"
 
 
-def destination(container: dict) -> str:
+def destination(container: dict, packages: list[dict] | None = None) -> str:
     """Return the planned Case Vault folder of a container, or refuse when it has no type yet.
 
-    Inputs: bundle container payload. Output: ``consignatio/casevault/containers/<type>/<name>/``.
+    Inputs: bundle container payload and kept packages for content-confirmed AI platform metadata.
+    Output: ``consignatio/casevault/containers/<type>/<name>/``.
     Effects: none. Raises the non-retryable refusal naming what to fix for an unclassified
     container.
     """
-    folder = type_folder(container.get("provider", ""))
+    folder = container_type_folder(container, packages)
     if not folder:
         raise refuse(
             f"Container {container.get('id')} has provider '{container.get('provider')}', "
@@ -157,7 +185,7 @@ def member_rows(bundle: dict, dest: str) -> list[dict]:
         bucket, key = split_uri(occ.get("uri") or "")
         path = str(occ.get("path") or "")
         name = path.rsplit("/", 1)[-1]
-        place = "compressed/" + name if ARCHIVE.search(name) else "uncompressed/" + path
+        place = ("compressed/" if ARCHIVE.search(name) else "uncompressed/") + path
         version = payload.get("version_id") or ""
         rows[path] = {
             "path": path,
@@ -182,7 +210,27 @@ def package_declaration(
     Inputs: bundle package and container payloads, destination, member count, bundle hash.
     Output: declaration dict as context_unit_catalog stores it. Effects: none.
     """
-    folder = type_folder(container.get("provider", ""))
+    folder = container_type_folder(container, [package])
+    identity = dict(package.get("identity") or {})
+    metadata = {
+        "container_studio_package_id": package["id"],
+        "kind": package.get("kind"),
+        "confidence": package.get("confidence"),
+        "selection": package.get("selection"),
+        "unresolved": len(package.get("unresolved") or []),
+        "identity": identity,
+    }
+    if package.get("kind") == "ai_conversation":
+        platform = ai_chat_platform(container, [package])
+        metadata.update(
+            source_kind="ai_conversation",
+            platform=platform,
+            platform_basis=(
+                "content" if platform != "unknown" else identity.get("platform_basis", "none")
+            ),
+            context_only=True,
+            evidence_eligible=False,
+        )
     return {
         "unit_id": None,
         "unit_slug": str(package.get("group_key") or package["id"])[:512],
@@ -199,19 +247,16 @@ def package_declaration(
             or container["id"]
         ),
         "home": {"provider": "b2", "bucket": "salem-data", "key": dest, "version_id": ""},
-        "metadata": {
-            "container_studio_package_id": package["id"],
-            "kind": package.get("kind"),
-            "confidence": package.get("confidence"),
-            "selection": package.get("selection"),
-            "unresolved": len(package.get("unresolved") or []),
-        },
+        "metadata": metadata,
     }
 
 
 def package_members(bundle: dict, package_id: str, pinned: dict[str, dict]) -> list[dict]:
-    """Return a package's member references with the version each pins (from the container's
-    members)."""
+    """Return package references with physical source pins, roles and exact record pointers.
+
+    Inputs: bundle, package ID and pinned physical container members. Output: references retaining
+    the original URI/version, never a URI synthesized from a record pointer. Effects: none.
+    """
     out, seen = [], set()
     for occ in bundle.get("occurrences", []):
         if occ.get("package_id") != package_id or occ.get("path") in seen:
@@ -224,6 +269,9 @@ def package_members(bundle: dict, package_id: str, pinned: dict[str, dict]) -> l
                 "b2_version": pin.get("b2_version", ""),
                 "size": pin.get("size"),
                 "ordinal": len(out),
+                "source_ref": pin.get("uri", ""),
+                "record_pointer": occ.get("record_pointer"),
+                "role": occ.get("role") or "",
             }
         )
     return out
@@ -240,27 +288,85 @@ def check_command(command: dict) -> tuple[str, str, str, str, str]:
     return values  # type: ignore[return-value]
 
 
-async def read_import(store, outbox_id: str, digest: str, container_id: str) -> dict:
-    """Read the stored bundle for an outbox ID and re-check its hash and container.
+async def read_import(outbox_id: str, digest: str, container_id: str, version: str) -> dict:
+    """Read the exact staged bundle from existing B2 without opening either Surreal database."""
+    import httpx
 
-    Inputs: store, outbox ID, expected hash and container. Output: the bundle. Effects: one keyed
-    read.
-    Refuses (non-retryably) a missing record, a hash mismatch or a different container.
-    """
-    row = (await store._query("SELECT * FROM ONLY $id;", {"id": RecordID(IMPORTS, outbox_id)}))[0]
-    if not row:
-        raise refuse(
-            f"No import record for outbox {outbox_id}; "
-            "the Platform API stores it before starting Accept"
-        )
-    bundle = json.loads(row["bundle_json"])
-    if row.get("bundle_hash") != digest or bundle_hash(bundle) != digest:
+    if (
+        not re.fullmatch(r"[0-9a-f]{32}", outbox_id)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        or not version
+    ):
+        raise refuse("Accept requires a valid outbox ID, bundle SHA-256 and exact B2 version")
+    key = f"consignatio/.propria/runtime/container-studio/outbox/{outbox_id}/{digest}.json"
+    async with httpx.AsyncClient(timeout=90) as client:
+        vault = container_move.CaseVaultStore(write_credentials(), container_move.BUCKET, client)
+        head = await vault.head_optional(key, version)
+        if not head or not 0 < head["size"] <= 256 * 1024 * 1024:
+            raise refuse("Staged B2 bundle is missing or exceeds the metadata limit")
+        bundle = await vault.read_document(key, version)
+    if not isinstance(bundle, dict) or bundle_hash(bundle) != digest:
         raise refuse("Stored bundle does not match the accepted SHA-256")
     if (bundle.get("container") or {}).get("id") != container_id:
         raise refuse("Stored bundle names a different container")
     if bundle.get("contract") != UNIT_CONTRACT:
         raise refuse(f"Unsupported unit contract {bundle.get('contract')!r}")
     return bundle
+
+
+def move_plan(bundle: dict, matter: str, outbox_id: str, digest: str) -> tuple[dict, list[dict]]:
+    """Bind the full marked inventory and canonical destination to one immutable bundle."""
+    container = bundle["container"]
+    home = destination(container, bundle.get("packages") or [])
+    members = member_rows(bundle, home)
+    if len(members) != sum(occ.get("role") == "container_source" for occ in bundle["occurrences"]):
+        raise refuse("Duplicate source paths must be resolved before moving the container")
+    try:
+        container_move.validate_plan(home, members)
+    except ValueError as exc:
+        raise refuse(str(exc)) from exc
+    pins = {member["path"]: member for member in members}
+    for package in bundle["packages"]:
+        refs = package_members(bundle, package["id"], pins)
+        if not refs or any(ref["path"] not in pins for ref in refs):
+            raise refuse(
+                "Every kept package must reference a pinned member of the marked container"
+            )
+    if container.get("members") and set(container["members"]) != {
+        member["path"] for member in members
+    }:
+        raise refuse("Container inventory does not match the complete marked member set")
+    return {
+        "contract": "propria.container-transfer/v1",
+        "container_id": container["id"],
+        "matter_id": matter,
+        "outbox_id": outbox_id,
+        "bundle_hash": digest,
+        "home": home,
+    }, members
+
+
+@activity.defn(name="intake_accept_container_move_activity")
+async def accept_container_move(command: dict) -> str:
+    """Move the marked whole container and return the exact B2 receipt version.
+
+    Input: the same Accept command as the preceding Superindex mark. Output: the receipt version.
+    Effects: server-side B2 copy, readback, sidecars and removal of the exact copied old versions.
+    Choose after the mark and before catalog publication. A retry reuses recorded copies.
+    """
+    import httpx
+
+    _, matter, outbox_id, digest, container_id = check_command(command)
+    bundle = await read_import(outbox_id, digest, container_id, command.get("bundle_version", ""))
+    identity, members = move_plan(bundle, matter, outbox_id, digest)
+    try:
+        async with httpx.AsyncClient(timeout=90) as client:
+            vault = container_move.CaseVaultStore(
+                write_credentials(), container_move.BUCKET, client
+            )
+            return await container_move.move(vault, identity, members, bundle, beat)
+    except ValueError as exc:
+        raise refuse(str(exc)) from exc
 
 
 @activity.defn(name="intake_accept_container_rows_activity")
@@ -276,17 +382,57 @@ async def accept_container_rows(command: dict) -> dict:
     keyed by the
     kit's ctr_ ID (fixed at acceptance, v1 hazard H3). A re-accept of a changed bundle advances the
     container
-    revision and keeps every earlier member row. Pick it as Accept's first step; ContainerWorkflow
-    (PR 49) is retired.
+    revision. Pick it only after the whole-container Case Vault move has been verified.
     """
+    import httpx
+
     subject, matter, outbox_id, digest, container_id = check_command(command)
+    transfer_version = str(command.get("transfer_version") or "")
+    if not transfer_version:
+        raise refuse(
+            "Move and verify the whole container before publishing its Intake catalog entry"
+        )
     async with graph_session(subject) as (store, _, _):
-        bundle = await read_import(store, outbox_id, digest, container_id)
+        bundle = await read_import(
+            outbox_id, digest, container_id, command.get("bundle_version", "")
+        )
         container = bundle["container"]
-        dest = destination(container)
-        members = member_rows(bundle, dest)
+        identity, original_members = move_plan(bundle, matter, outbox_id, digest)
+        dest = identity["home"]
+        async with httpx.AsyncClient(timeout=90) as client:
+            vault = container_move.CaseVaultStore(
+                write_credentials(), container_move.BUCKET, client
+            )
+            receipt = await vault.read_document(container_move.receipt_key(dest), transfer_version)
+            moved = container_move.receipt_members(receipt, identity, original_members)
+            for row in moved:
+                current = await vault.head_optional(row["destination"])
+                if not current or current["version"] != row["destination_version"]:
+                    raise refuse("The Case Vault key changed after move verification")
+                if row["key"] != row["destination"] and await vault.head_optional(
+                    row["key"], row["b2_version"]
+                ):
+                    raise refuse(
+                        "The marked source version has not been moved to its canonical home"
+                    )
+                beat()
+        members = [
+            {
+                **row,
+                "original_uri": row["uri"],
+                "original_b2_version": row["b2_version"],
+                "uri": f"b2://{container_move.BUCKET}/{quote(row['destination'], safe='/')}",
+                "key": row["destination"],
+                "b2_version": row["destination_version"],
+            }
+            for row in moved
+        ]
         old = await catalog.get_container(store, matter, container_id)
-        same = bool(old) and old.get("bundle_hash") == digest
+        same = (
+            bool(old)
+            and old.get("bundle_hash") == digest
+            and old.get("transfer_version") == transfer_version
+        )
         revision = int(old["revision"]) if same else int(old["revision"]) + 1 if old else 1
         for start in range(0, len(members), BATCH):
             page = members[start : start + BATCH]
@@ -342,7 +488,9 @@ async def accept_container_rows(command: dict) -> dict:
                 "classification": container.get("classification"),
                 "completeness": container.get("completeness"),
                 "planned_home": dest,
-                "home_state": "planned",
+                "home_state": "verified",
+                "transfer_version": transfer_version,
+                "transfer_receipt": f"b2://{container_move.BUCKET}/{container_move.receipt_key(dest)}",
                 "member_count": len(members),
                 "unpinned_count": sum(1 for m in members if not m["b2_version"]),
                 "missing_count": len(
@@ -431,6 +579,20 @@ def sql_text(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def attach_mark_database(con) -> None:
+    """Connect the existing DuckDB PostgreSQL extension to the Superindex mark."""
+    import duckdb
+
+    con.execute("INSTALL postgres")
+    con.execute("LOAD postgres")
+    try:
+        con.execute("ATTACH " + sql_text(mark_dsn()) + " AS si_pg (TYPE postgres)")
+    except duckdb.Error:
+        raise ApplicationError(
+            "Could not attach casebible for the Intake mark; check INTAKE_SI_MARK_DSN and role"
+        ) from None
+
+
 def upsert_sql(rows: list[tuple]) -> str:
     """Build one INSERT … ON CONFLICT statement for si.si_intake_mark from mark_rows tuples.
 
@@ -454,9 +616,11 @@ def upsert_sql(rows: list[tuple]) -> str:
         "outbox_id, matter_id) VALUES\n"
         + values
         + "\nON CONFLICT (bucket, key, version_id) DO UPDATE SET "
-        "container_id = EXCLUDED.container_id, unit_ids = EXCLUDED.unit_ids, "
-        "destination = EXCLUDED.destination, "
-        "outbox_id = EXCLUDED.outbox_id, matter_id = EXCLUDED.matter_id, marked_at = now()"
+        "unit_ids = EXCLUDED.unit_ids "
+        "WHERE si_intake_mark.container_id = EXCLUDED.container_id "
+        "AND si_intake_mark.matter_id = EXCLUDED.matter_id "
+        "AND si_intake_mark.outbox_id = EXCLUDED.outbox_id "
+        "AND si_intake_mark.destination = EXCLUDED.destination"
     )
 
 
@@ -470,39 +634,37 @@ async def accept_superindex_mark(command: dict) -> dict:
     Superindex reads
     with), keyed (bucket, key, version_id); idempotent. Leftover duplicate copies get no mark. Pick
     it as
-    Accept's second step, after the catalog rows; it is si's one intake job (plan D1).
+    Accept's first step, before the Case Vault move; it is si's one intake job (plan D1).
     """
     import duckdb
 
-    subject, matter, outbox_id, digest, container_id = check_command(command)
-    async with graph_session(subject) as (store, _, _):
-        bundle = await read_import(store, outbox_id, digest, container_id)
-    members = member_rows(bundle, destination(bundle["container"]))
+    _, matter, outbox_id, digest, container_id = check_command(command)
+    bundle = await read_import(outbox_id, digest, container_id, command.get("bundle_version", ""))
+    _, members = move_plan(bundle, matter, outbox_id, digest)
     rows = mark_rows(bundle, matter, outbox_id, members)
-    dsn = mark_dsn()
+    if len(rows) != len(members):
+        raise refuse("The mark must cover every member of the container")
+    statements = ["DECLARE marked bigint; BEGIN"]
+    for start in range(0, len(rows), BATCH):
+        page = rows[start : start + BATCH]
+        statements.extend(
+            (
+                upsert_sql(page) + ";",
+                "GET DIAGNOSTICS marked = ROW_COUNT;",
+                f"IF marked <> {len(page)} THEN",
+                "RAISE EXCEPTION 'member already marked by another operation'; END IF;",
+            )
+        )
+    statements.append("END;")
     con = duckdb.connect()
     try:
-        con.execute("INSTALL postgres")
-        con.execute("LOAD postgres")
-        try:
-            con.execute(f"ATTACH '{dsn.replace(chr(39), chr(39) * 2)}' AS si_pg (TYPE postgres)")
-        except duckdb.Error:
-            raise ApplicationError(
-                "Could not attach casebible for the si mark; check INTAKE_SI_MARK_DSN host, "
-                "role and network"
-            ) from None
-        for start in range(0, len(rows), BATCH):
-            sql = upsert_sql(rows[start : start + BATCH])
-            # postgres_execute runs the statement in PostgreSQL itself, so ON CONFLICT is native.
-            con.execute("CALL postgres_execute('si_pg', ?)", [sql])
-            beat(start + len(rows[start : start + BATCH]))
+        attach_mark_database(con)
+        # A single PostgreSQL statement rolls back all marks if any member conflicts.
+        con.execute("CALL postgres_execute('si_pg', ?)", ["DO " + sql_text(" ".join(statements))])
+        beat(len(rows))
     finally:
         con.close()
-    unmarked = len(members) - len(rows)
-    detail = f"{len(rows)} copies marked" + (
-        f"; {unmarked} without a b2:// key and version" if unmarked else ""
-    )
-    return {"marked": len(rows), "unmarked": unmarked, "detail": detail}
+    return {"marked": len(rows), "unmarked": 0, "detail": f"{len(rows)} copies marked"}
 
 
-ACTIVITIES = [accept_container_rows, accept_superindex_mark]
+ACTIVITIES = [accept_container_rows, accept_superindex_mark, accept_container_move]

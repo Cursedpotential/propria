@@ -191,12 +191,16 @@ services:
     memswap_limit: 4g
     cpus: 3
     volumes: *superindex-volumes
+    secrets:
+      - si-intake-writer
     networks: [coolify]
     environment:
       <<: *superindex-env
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: superindex
+      INTAKE_SI_MARK_DSN: ${INTAKE_SI_MARK_DSN:-}
+      INTAKE_SI_MARK_PASSWORD_FILE: ${INTAKE_SI_MARK_PASSWORD_FILE:-}
       SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-16}
       INTAKE_EXTRACT_RSS_LIMIT_MB: ${INTAKE_EXTRACT_RSS_LIMIT_MB:-3000}
       INTAKE_EXTRACT_TIME_BUDGET_S: ${INTAKE_EXTRACT_TIME_BUDGET_S:-0}
@@ -206,6 +210,10 @@ services:
       INTAKE_SUMMARY_MAX_DOCS_PER_PASS: ${INTAKE_SUMMARY_MAX_DOCS_PER_PASS:-200}
       INTAKE_SUMMARY_EXTENSIONS: ${INTAKE_SUMMARY_EXTENSIONS:-}
       OMP_NUM_THREADS: "3"
+
+secrets:
+  si-intake-writer:
+    file: /data/probata/secrets/casebible/si-intake-writer
 
 networks:
   # Docker's shared Coolify network, where casebible-pg answers by name.

@@ -17,8 +17,15 @@ from fastapi.testclient import TestClient
 pytest.importorskip("propria_containerkit", reason="Container Studio kit is not installed in this environment")
 
 from propria_containerkit.workspace import UNIT_CONTRACT, digest_id
-
-from server.studio.accept import AcceptError, AcceptService, bundle_hash, check_bundle, outbox_id_for, register_accept
+from server.studio.accept import (
+    AcceptError,
+    AcceptService,
+    bundle_hash,
+    check_bundle,
+    outbox_id_for,
+    register_accept,
+    retain_worker_bundle,
+)
 
 
 def _bundle() -> dict:
@@ -80,9 +87,17 @@ def test_check_bundle_refuses_a_tampered_bundle_and_a_foreign_key() -> None:
         check_bundle(bundle, digest, "not-the-outbox")
 
 
+def test_worker_handoff_refuses_tampered_staging_before_opening_b2() -> None:
+    bundle = _bundle()
+    digest = bundle_hash(bundle)
+    with pytest.raises(AcceptError, match="requested checksum") as caught:
+        retain_worker_bundle({**bundle, "note": "edited"}, digest, outbox_id_for("ctr_1", digest))
+    assert caught.value.status == 409
+
+
 def _client(monkeypatch: pytest.MonkeyPatch, **env: str) -> TestClient:
     for name in list(os.environ):
-        if name.startswith(("PROPRIA_CONTEXT_SURREAL_", "TEMPORAL_", "PROFFER_MATTER_ID", "PROPRIA_WORKSPACE_")):
+        if name.startswith(("INTAKE_SI_MARK_", "TEMPORAL_", "PROFFER_MATTER_ID", "PROPRIA_WORKSPACE_")):
             monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -97,11 +112,11 @@ def test_import_names_the_missing_matter_setting(monkeypatch: pytest.MonkeyPatch
     assert response.status_code == 503 and "PROFFER_MATTER_ID" in response.json()["detail"]
 
 
-def test_import_names_the_missing_catalog_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_import_names_the_missing_studio_library_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     body, headers = _body(_bundle())
     client = _client(monkeypatch, PROFFER_MATTER_ID="8c1d3c55-0000-4000-8000-000000000001")
     response = client.post("/v1/units/import", content=body, headers=headers)
-    assert response.status_code == 503 and "PROPRIA_CONTEXT_SURREAL_URL" in response.json()["detail"]
+    assert response.status_code == 503 and "Container Studio library workspace" in response.json()["detail"]
 
 
 def test_import_refuses_before_any_write(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,26 +131,3 @@ def test_import_refuses_before_any_write(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     assert client.post("/v1/units/import", content=body, headers={**headers, "Idempotency-Key": "x"}).status_code == 422
     assert client.post("/v1/units/import", content=b"{", headers=headers).status_code == 422
-
-
-def test_write_import_stores_once_and_refuses_a_different_bundle_under_the_same_key() -> None:
-    import asyncio
-
-    from surrealdb import AsyncSurreal
-
-    from server.studio.accept import write_import
-
-    async def run() -> None:
-        async with AsyncSurreal("mem://") as db:
-            await db.use("intake", "context")
-            bundle = _bundle()
-            digest = bundle_hash(bundle)
-            key = outbox_id_for("ctr_1", digest)
-            assert await write_import(db, key, digest, bundle, "subject_test") is True
-            assert await write_import(db, key, digest, bundle, "subject_test") is False
-            rows = (await db.query("SELECT * FROM context_container_import;"))[0]
-            assert len(rows) == 1 and json.loads(rows[0]["bundle_json"]) == bundle
-            with pytest.raises(AcceptError, match="different bundle"):
-                await write_import(db, key, "f" * 64, bundle, "subject_test")
-
-    asyncio.run(run())

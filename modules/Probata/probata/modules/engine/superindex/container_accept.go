@@ -10,26 +10,39 @@ import (
 )
 
 // ContainerAcceptWorkflowName identifies Container Studio's Accept (plan C4): record an accepted container in the
-// platform catalog and mark its copies in the Superindex. Inputs: none. Outputs: the registered name. Effects: none.
+// platform catalog after marking and moving its copies. Inputs: none. Outputs: the registered name. Effects: none.
 const ContainerAcceptWorkflowName = "ContainerAcceptWorkflow"
+
+// ContainerAcceptV2WorkflowName is reserved for workers that can move before publishing.
+const ContainerAcceptV2WorkflowName = "ContainerAcceptWorkflowV2"
+
+// ContainerAcceptV2Workflow runs the move-first contract under a distinct Temporal name.
+// Inputs: exact staged bundle reference. Output: transfer and Intake catalog receipt.
+// Effects: same Activities as ContainerAcceptWorkflow; use for new Studio Accept calls.
+func ContainerAcceptV2Workflow(ctx workflow.Context, command ContainerAcceptCommand) (ContainerAcceptReceipt, error) {
+	return ContainerAcceptWorkflow(ctx, command)
+}
 
 // Python Activity names for Accept (registered by the Intake worker beside register_declaration).
 const (
 	containerAcceptRowsActivity = "intake_accept_container_rows_activity"
 	containerAcceptMarkActivity = "intake_accept_superindex_mark_activity"
+	containerAcceptMoveActivity = "intake_accept_container_move_activity"
 )
 
 // ContainerAcceptCommand names one staged Container Studio bundle by its outbox ID and hash.
 // Inputs: trusted actor and matter, the kit outbox ID and bundle SHA-256, the Python Activity queue. Outputs:
-// workflow payload. Effects: none. The bundle itself stays in the platform catalog's import record
-// (context_container_import), so a 30,000-member Takeout never travels through Temporal history.
+// workflow payload. Effects: none. The Studio outbox bundle reaches the worker through its exact
+// B2 handoff version, so the complete bundle never travels through Temporal history.
 type ContainerAcceptCommand struct {
 	Subject           string `json:"subject"`
 	MatterID          string `json:"matter_id"`
 	OutboxID          string `json:"outbox_id"`
 	BundleHash        string `json:"bundle_hash"`
+	BundleVersion     string `json:"bundle_version,omitempty"`
 	ContainerID       string `json:"container_id"`
 	ActivityTaskQueue string `json:"activity_task_queue"`
+	TransferVersion   string `json:"transfer_version,omitempty"`
 }
 
 // ContainerAcceptReceipt is what Accept hands back to Container Studio to acknowledge its outbox.
@@ -46,6 +59,7 @@ type ContainerAcceptReceipt struct {
 	SuperindexMarked int64             `json:"si_marked"`
 	SuperindexSkip   int64             `json:"si_unmarked"`
 	SuperindexDetail string            `json:"si_detail"`
+	TransferVersion  string            `json:"transfer_version,omitempty"`
 }
 
 // containerAcceptRows is the catalog Activity's result.
@@ -63,12 +77,10 @@ type containerAcceptMark struct {
 	Detail   string `json:"detail"`
 }
 
-// ContainerAcceptWorkflow writes one accepted container to the platform catalog, then marks its copies in si.
-// Inputs: ContainerAcceptCommand. Outputs: ContainerAcceptReceipt. Effects: two Python Activities in order —
-// catalog rows in SurrealDB intake/context (container, members, package members, one unit row per kept package),
-// then si.si_intake_mark rows. Both are idempotent, so the workflow ID "accept-"+outbox_id makes a second Accept
-// return the same receipt. Pick it over ContainerWorkflow (the retired PR 49 marking flow) for anything Container
-// Studio accepts; it never moves bytes (that is C5) and never starts processing.
+// ContainerAcceptWorkflow marks the container, verifies its Case Vault move, then publishes the Intake catalog.
+// Inputs: ContainerAcceptCommand. Output: ContainerAcceptReceipt with the B2 transfer receipt version.
+// Effects: durable Superindex mark, version-pinned B2 move, then Intake rows. Processing starts separately.
+// Choose this for Container Studio Accept. The version marker keeps older histories replayable.
 func ContainerAcceptWorkflow(ctx workflow.Context, command ContainerAcceptCommand) (ContainerAcceptReceipt, error) {
 	var receipt ContainerAcceptReceipt
 	for name, value := range map[string]string{"subject": command.Subject, "matter_id": command.MatterID,
@@ -88,16 +100,43 @@ func ContainerAcceptWorkflow(ctx workflow.Context, command ContainerAcceptComman
 			NonRetryableErrorTypes: []string{"ContainerAcceptRefused"}},
 	})
 	var rows containerAcceptRows
-	if err := workflow.ExecuteActivity(ctx, containerAcceptRowsActivity, command).Get(ctx, &rows); err != nil {
-		return receipt, err
-	}
 	var mark containerAcceptMark
-	if err := workflow.ExecuteActivity(ctx, containerAcceptMarkActivity, command).Get(ctx, &mark); err != nil {
-		return receipt, fmt.Errorf("catalog rows written, Superindex mark failed: %w", err)
+	if workflow.GetVersion(ctx, "container-mark-move-catalog", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		if err := workflow.ExecuteActivity(ctx, containerAcceptRowsActivity, command).Get(ctx, &rows); err != nil {
+			return receipt, err
+		}
+		if err := workflow.ExecuteActivity(ctx, containerAcceptMarkActivity, command).Get(ctx, &mark); err != nil {
+			return receipt, fmt.Errorf("legacy catalog rows written, Superindex mark failed: %w", err)
+		}
+	} else {
+		if command.BundleVersion == "" {
+			return receipt, temporal.NewNonRetryableApplicationError("Accept needs the exact B2 bundle version", "ContainerAcceptRefused", nil)
+		}
+		if err := workflow.ExecuteActivity(ctx, containerAcceptMarkActivity, command).Get(ctx, &mark); err != nil {
+			return receipt, fmt.Errorf("container mark failed: %w", err)
+		}
+		if mark.Marked == 0 || mark.Unmarked != 0 {
+			return receipt, temporal.NewNonRetryableApplicationError("whole container must be marked before move", "ContainerAcceptRefused", nil)
+		}
+		moveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			TaskQueue: queue, ScheduleToStartTimeout: PythonScheduleToStart, StartToCloseTimeout: 12 * time.Hour,
+			HeartbeatTimeout: 2 * time.Minute,
+			RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second,
+				MaximumAttempts: 5, NonRetryableErrorTypes: []string{"ContainerAcceptRefused"}},
+		})
+		if err := workflow.ExecuteActivity(moveCtx, containerAcceptMoveActivity, command).Get(ctx, &command.TransferVersion); err != nil {
+			return receipt, fmt.Errorf("Case Vault move failed before catalog publication: %w", err)
+		}
+		if command.TransferVersion == "" {
+			return receipt, temporal.NewNonRetryableApplicationError("Case Vault move returned no pinned receipt", "ContainerAcceptRefused", nil)
+		}
+		if err := workflow.ExecuteActivity(ctx, containerAcceptRowsActivity, command).Get(ctx, &rows); err != nil {
+			return receipt, fmt.Errorf("container moved; Intake catalog publication failed: %w", err)
+		}
 	}
 	receipt = ContainerAcceptReceipt{BundleHash: command.BundleHash, PlatformRecordID: command.ContainerID,
 		ContainerID: command.ContainerID, CatalogRevision: rows.CatalogRevision, UnitIDs: rows.UnitIDs,
 		MemberCount: rows.MemberCount, Destination: rows.Destination, SuperindexMarked: mark.Marked,
-		SuperindexSkip: mark.Unmarked, SuperindexDetail: mark.Detail}
+		SuperindexSkip: mark.Unmarked, SuperindexDetail: mark.Detail, TransferVersion: command.TransferVersion}
 	return receipt, nil
 }

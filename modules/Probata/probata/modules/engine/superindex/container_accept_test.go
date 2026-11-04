@@ -12,7 +12,7 @@ import (
 
 func acceptCommand() ContainerAcceptCommand {
 	return ContainerAcceptCommand{Subject: "owner", MatterID: "m", OutboxID: "o1", BundleHash: "h1",
-		ContainerID: "ctr_1", ActivityTaskQueue: "superindex"}
+		BundleVersion: "bundle-version", ContainerID: "ctr_1", ActivityTaskQueue: "superindex"}
 }
 
 type acceptStubs struct {
@@ -21,7 +21,7 @@ type acceptStubs struct {
 	err    error
 }
 
-// register installs stand-ins for the two Python Activities, recording their order.
+// register exercises the Temporal scheduling contract independently of provider I/O.
 func (s *acceptStubs) register(env *testsuite.TestWorkflowEnvironment) {
 	env.RegisterActivityWithOptions(func(_ context.Context, in ContainerAcceptCommand) (containerAcceptRows, error) {
 		s.order = append(s.order, containerAcceptRowsActivity)
@@ -36,11 +36,18 @@ func (s *acceptStubs) register(env *testsuite.TestWorkflowEnvironment) {
 		if s.failOn == containerAcceptMarkActivity {
 			return containerAcceptMark{}, s.err
 		}
-		return containerAcceptMark{Marked: 4, Unmarked: 1, Detail: "4 copies marked"}, nil
+		return containerAcceptMark{Marked: 5, Detail: "5 copies marked"}, nil
 	}, activity.RegisterOptions{Name: containerAcceptMarkActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, in ContainerAcceptCommand) (string, error) {
+		s.order = append(s.order, containerAcceptMoveActivity)
+		if s.failOn == containerAcceptMoveActivity {
+			return "", s.err
+		}
+		return "receipt-version", nil
+	}, activity.RegisterOptions{Name: containerAcceptMoveActivity})
 }
 
-func TestContainerAcceptWritesCatalogThenMarksSuperindex(t *testing.T) {
+func TestContainerAcceptMarksMovesAndThenPublishesCatalog(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	stubs := &acceptStubs{}
@@ -53,12 +60,13 @@ func TestContainerAcceptWritesCatalogThenMarksSuperindex(t *testing.T) {
 	if err := env.GetWorkflowResult(&receipt); err != nil {
 		t.Fatal(err)
 	}
-	if len(stubs.order) != 2 || stubs.order[0] != containerAcceptRowsActivity || stubs.order[1] != containerAcceptMarkActivity {
+	if len(stubs.order) != 3 || stubs.order[0] != containerAcceptMarkActivity || stubs.order[1] != containerAcceptMoveActivity || stubs.order[2] != containerAcceptRowsActivity {
 		t.Fatalf("wrong order: %v", stubs.order)
 	}
 	// The kit acknowledges only a receipt echoing the exact hash and a platform record ID.
 	if receipt.BundleHash != "h1" || receipt.PlatformRecordID != "ctr_1" || receipt.UnitIDs["pkg"] != "u1" ||
-		receipt.SuperindexMarked != 4 || receipt.SuperindexSkip != 1 || receipt.MemberCount != 5 {
+		receipt.SuperindexMarked != 5 || receipt.SuperindexSkip != 0 || receipt.MemberCount != 5 ||
+		receipt.TransferVersion != "receipt-version" {
 		t.Fatalf("unexpected receipt: %+v", receipt)
 	}
 }
@@ -80,17 +88,17 @@ func TestContainerAcceptRefusesMissingFields(t *testing.T) {
 	}
 }
 
-func TestContainerAcceptStopsBeforeMarkWhenCatalogRefuses(t *testing.T) {
+func TestContainerAcceptStopsBeforeCatalogWhenMoveRefuses(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	stubs := &acceptStubs{failOn: containerAcceptRowsActivity,
-		err: temporal.NewNonRetryableApplicationError("no type folder", "ContainerAcceptRefused", nil)}
+	stubs := &acceptStubs{failOn: containerAcceptMoveActivity,
+		err: temporal.NewNonRetryableApplicationError("hash verification failed", "ContainerAcceptRefused", nil)}
 	stubs.register(env)
 	env.ExecuteWorkflow(ContainerAcceptWorkflow, acceptCommand())
 	if env.GetWorkflowError() == nil {
 		t.Fatal("expected the refusal to fail the workflow")
 	}
-	if len(stubs.order) != 1 {
-		t.Fatalf("the si mark must not run after a catalog refusal: %v", stubs.order)
+	if len(stubs.order) != 2 || stubs.order[1] != containerAcceptMoveActivity {
+		t.Fatalf("catalog publication ran after a failed move: %v", stubs.order)
 	}
 }

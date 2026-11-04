@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from contextlib import suppress
 from typing import Annotated
+from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import JSONResponse
@@ -21,7 +22,7 @@ from temporalio.exceptions import ApplicationError
 from ..context.models import SourceVersion
 from ..identity import Identity, caller_with_matter
 from . import container_catalog as catalog
-from .container_models import configured_roots
+from .container_models import ContainerRoot, configured_roots
 from .synapse_activity import graph_session
 from .unit_catalog import identity, read_unit_payload, temporal_client
 from .unit_catalog import project as project_unit_source
@@ -99,32 +100,99 @@ def declared_member_count(unit: dict) -> int:
     return int((unit.get("declaration") or {}).get("member_count") or 0)
 
 
-async def container_members(subject: str, matter: str, package_id: str) -> list[dict]:
+def member_source_ref(row: dict, roots: dict[str, ContainerRoot]) -> str:
+    """Resolve a catalog pin inside configured roots without guessing from its display path.
+
+    Inputs: authoritative package-member row and allowed roots. Output: exact original URI.
+    Effects: none. Accept's display path is export-relative and its catalog namespace is not a
+    source root. A pinned URI therefore takes precedence; legacy rows still use root plus path.
+    Both forms must stay within a configured B2 bucket and prefix before detection reads bytes.
+    """
+    ref = row.get("source_ref")
+    if ref is None or ref == "":
+        root = roots.get(row.get("root"))
+        if root is None:
+            raise ApplicationError(
+                "Unknown or unavailable source root for a package member",
+                non_retryable=True,
+            )
+        ref = root.uri(row["path"])
+    if not isinstance(ref, str):
+        raise ApplicationError("Invalid pinned member source URI", non_retryable=True)
+    try:
+        location = urlsplit(ref)
+        key = unquote(location.path.removeprefix("/"))
+        allowed = (
+            location.scheme == "b2"
+            and not location.query
+            and not location.fragment
+            and not location.username
+            and not location.password
+            and bool(key)
+            and "\\" not in key
+            and not any(part in {"", ".", ".."} for part in key.split("/"))
+            and not any(ord(char) < 32 for char in key)
+            and any(
+                location.netloc == root.bucket and key.startswith(root.prefix)
+                for root in roots.values()
+                if root.scheme == "b2"
+            )
+        )
+    except ValueError:
+        allowed = False
+    if not allowed:
+        raise ApplicationError(
+            "Pinned member source is outside configured B2 roots", non_retryable=True
+        )
+    return ref
+
+
+async def container_members(
+    subject: str, matter: str, package_id: str, container_id: str
+) -> list[dict]:
     """Page every member reference of a container package into the workflow's member shape.
 
     Inputs: trusted subject, matter and package ID. Output: one dict per member in selection
-    order: path, member_id (= path), b2_version, source_ref (the B2 URI built from the member's
-    root), byte_length (= the pinned size), source_kind "" and empty occurrence_id/version_id,
+    order: path, member_id (= path), b2_version, source_ref (the exact pinned B2 URI, or the
+    legacy root-relative URI), byte_length (= the pinned size), source_kind "" and empty
+    occurrence_id/version_id,
     because the member is not registered as a source until the Go workflow has detected its
     format. Effects: keyed paged reads of ``context_package_member`` (no member cap, MEMBER_PAGE
-    rows a page). Raises a non-retryable error when a member names a root that is not
-    configured. Choose it for a package whose declaration carries a container_id; a direct unit
+    rows a page). Raises a non-retryable error when a member's source is outside configured
+    roots. Choose it for a package whose declaration carries a container_id; a direct unit
     uses members_of.
     """
     members: list[dict] = []
     roots = configured_roots()
     async with graph_session(subject) as (store, _, _):
+        container = await catalog.get_container(store, matter, container_id)
+        if not container:
+            raise ApplicationError("Intake catalog has no published container", non_retryable=True)
+        studio = container.get("source") == "container-studio"
+        if studio and not (
+            container.get("home_state") == "verified" and container.get("transfer_version")
+        ):
+            raise ApplicationError(
+                "Move and verify the Container Studio container before processing",
+                non_retryable=True,
+            )
         after = -1
         while True:
             page = await catalog.page_package_members(
                 store, matter, package_id, after_ordinal=after, limit=MEMBER_PAGE
             )
             for row in page:
-                root = roots.get(row["root"])
-                if root is None:
+                source_ref = member_source_ref(row, roots)
+                if studio and not (
+                    row.get("source_ref")
+                    and row["b2_version"]
+                    and unquote(urlsplit(source_ref).path).startswith(
+                        "/" + container["planned_home"]
+                    )
+                    and urlsplit(source_ref).netloc == "salem-data"
+                ):
                     raise ApplicationError(
-                        "Unknown or unavailable source root for a package member",
-                        non_retryable=True,
+                        "Intake member lacks its canonical B2 version", non_retryable=True
                     )
                 members.append(
                     {
@@ -133,7 +201,7 @@ async def container_members(subject: str, matter: str, package_id: str) -> list[
                         "occurrence_id": "",
                         "version_id": "",
                         "b2_version": row["b2_version"],
-                        "source_ref": root.uri(row["path"]),
+                        "source_ref": source_ref,
                         "byte_length": row["size"],
                         "source_kind": "",
                     }
@@ -167,7 +235,7 @@ async def resolve_members(request: dict) -> dict:
         raise ApplicationError(str(exc.detail), non_retryable=exc.status_code < 500) from None
     if container_of(unit):
         members = await container_members(
-            request["subject"], request["matter_id"], request["package_id"]
+            request["subject"], request["matter_id"], request["package_id"], container_of(unit)
         )
     else:
         members = members_of(unit)
@@ -215,7 +283,11 @@ async def register_member_source(request: dict) -> dict:
         raise ApplicationError("Exact member source required: byte_length", non_retryable=True)
     if request["source_kind"] not in SOURCE_KINDS:
         raise ApplicationError("Unknown source kind for a member source", non_retryable=True)
-    subject, matter, package_id = request["subject"], request["matter_id"], request["package_id"]
+    subject, matter, package_id = (
+        request["subject"],
+        request["matter_id"],
+        request["package_id"],
+    )
     async with graph_session(subject) as (store, _, _):
         row = (
             await store._query(
@@ -225,23 +297,35 @@ async def register_member_source(request: dict) -> dict:
         )[0]
         if row is None or row.get("b2_version") != request["b2_version"]:
             raise ApplicationError(
-                "Member is not pinned by this package at that B2 version", non_retryable=True
+                "Member is not pinned by this package at that B2 version",
+                non_retryable=True,
             )
+        source_ref = member_source_ref(row, configured_roots())
+        if request["source_ref"] != source_ref or size != row.get("size"):
+            raise ApplicationError(
+                "Member source URI or size differs from its package pin",
+                non_retryable=True,
+            )
+        metadata = {
+            "byte_length": size,
+            "path": request["path"],
+            "container_id": row["container_id"],
+        }
+        # Only authoritative catalog data may select a record from the shared original.
+        for key in ("record_pointer", "role"):
+            if key in row and row[key] is not None:
+                metadata[key] = row[key]
         occurrence_id = member_occurrence_id(package_id, request["path"])
         source = SourceVersion(
             matter_id=matter,
             unit_id=package_id,
             occurrence_id=occurrence_id,
             version_id=request["b2_version"],
-            source_ref=request["source_ref"],
+            source_ref=source_ref,
             provider_version_id=request["b2_version"],
             source_kind=request["source_kind"],
             attribution="unknown",
-            metadata={
-                "byte_length": size,
-                "path": request["path"],
-                "container_id": row["container_id"],
-            },
+            metadata=metadata,
         )
         await store.register_source(source)
     await project_unit_source(
@@ -305,6 +389,16 @@ async def start_processing(
 
     subject, matter = who
     unit = await read_unit_payload(subject, matter, package_id)
+    if container_id := container_of(unit):
+        async with graph_session(subject) as (store, _, _):
+            container = await catalog.get_container(store, matter, container_id)
+        if not container or (
+            container.get("source") == "container-studio"
+            and not (
+                container.get("home_state") == "verified" and container.get("transfer_version")
+            )
+        ):
+            raise HTTPException(409, "Move and verify the container before processing its packages")
     if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
         raise HTTPException(422, "Package has no received members to process")
     client = await temporal_client()

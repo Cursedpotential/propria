@@ -438,6 +438,11 @@ async def write_package_members(store, matter: str, package: dict, rows: list[di
                 "b2_version": r["b2_version"],
                 "size": r["size"],
                 "ordinal": r["ordinal"],
+                **{
+                    key: r[key]
+                    for key in ("source_ref", "record_pointer", "role")
+                    if key in r
+                },
             },
         )
         for r in rows
