@@ -28,7 +28,7 @@ import { TagList } from "./tag-list";
 import { formatMessage } from "./messages";
 import { fullPathText, type DremioNode } from "./resource-tree-utils";
 
-export type ListingColumnId = "name" | "size" | "modified" | "status" | "actions";
+export type ListingColumnId = "name" | "type" | "size" | "modified" | "status" | "actions";
 /** Dremio's `CATALOG_LISTING_COLUMNS` with Size, Modified and Status in place of Jobs, Datasets and Created. */
 export const LISTING_COLUMNS: Array<{ id: ListingColumnId; label: string; sortable: boolean; className: string }> = [
   { id: "name", label: formatMessage("Common.Name"), sortable: true, className: "name-column" },
@@ -37,6 +37,8 @@ export const LISTING_COLUMNS: Array<{ id: ListingColumnId; label: string; sortab
   { id: "status", label: "Status", sortable: true, className: "status-column" },
   { id: "actions", label: "", sortable: false, className: "leantable-row-hover-visibility actions-column" },
 ];
+/** The Type column (folder, archive, pdf, image, ...), inserted after Name when the caller passes `typeOf` (owner, 2026-11-04). */
+const TYPE_COLUMN = { id: "type" as const, label: "Type", sortable: true, className: "type-column" };
 
 type SortState = { column: ListingColumnId; direction: "asc" | "desc" } | null;
 
@@ -54,6 +56,7 @@ function sortValue(node: DremioNode, column: ListingColumnId): string | number {
     case "size": return typeof meta.size === "number" ? meta.size : -1;
     case "modified": return typeof meta.modified === "string" ? meta.modified : "";
     case "status": return statusOf(node);
+    case "type": return String(node.meta?.typeLabel ?? "").toLowerCase();
     default: return "";
   }
 }
@@ -99,9 +102,11 @@ export interface ListingSelection { isChecked: (node: DremioNode) => boolean; is
  * Inputs: header `title` node (icon and breadcrumbs), the rows, selection and callbacks (`onOpen`, `onDetails`, `onTagClick`, `onFilter`, `onLoadMore`).
  * Output: the listing. Effects: callbacks only; Ctrl+F inside the listing focuses the filter. Choose it for the center pane of the Source Package card.
  */
-export default function CatalogListingView({ title, rows, isLoading = false, error, onRetry, onFilter, rightHeaderButtons, leftHeaderButtons, showButtonDivider, selectedId, onOpen, onDetails, onTagClick, selection, emptyTitle = formatMessage("Common.NoResults"), hasMore, loadingMore, onLoadMore, renderStatus }: {
+export default function CatalogListingView({ title, rows, isLoading = false, error, onRetry, onFilter, rightHeaderButtons, leftHeaderButtons, showButtonDivider, selectedId, onOpen, onDetails, onTagClick, selection, emptyTitle = formatMessage("Common.NoResults"), hasMore, loadingMore, onLoadMore, renderStatus, typeOf }: {
   /** Native status cell (icon plus text) supplied by the Workbench; Dremio's listing has no status column. */
   renderStatus?: (node: DremioNode) => ReactNode;
+  /** Type cell text; when given, a sortable Type column follows Name and sorts on `meta.typeLabel`. */
+  typeOf?: (node: DremioNode) => string;
   title: ReactNode; rows: DremioNode[]; isLoading?: boolean; error?: string; onRetry?: () => void; onFilter?: (filter: string) => void;
   rightHeaderButtons?: ReactNode; leftHeaderButtons?: ReactNode; showButtonDivider?: boolean; selectedId?: string;
   onOpen: (node: DremioNode) => void; onDetails?: (node: DremioNode) => void; onTagClick?: (tag: string, node: DremioNode) => void; selection?: ListingSelection;
@@ -116,6 +121,7 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
   useEffect(() => { if (searchExpanded) searchRef.current?.focus(); }, [searchExpanded]);
 
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
+  const columns = useMemo(() => (typeOf ? [LISTING_COLUMNS[0], TYPE_COLUMN, ...LISTING_COLUMNS.slice(1)] : LISTING_COLUMNS), [typeOf]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (onFilter && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); setSearchExpanded(true); searchRef.current?.focus(); }
   };
@@ -154,7 +160,7 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
             <thead>
               <tr>
                 {selection && <th className="select-column" scope="col" />}
-                {LISTING_COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <th key={column.id} scope="col" className={column.className} aria-sort={sort?.column === column.id ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}>
                     {column.sortable ? (
                       <button type="button" className="sortable-header" onClick={() => toggleSort(column.id)}>
@@ -170,7 +176,7 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
                 ? Array.from({ length: 6 }, (_, index) => (
                   <tr key={`skeleton-${index}`} className="leantable__body-row skeleton-row" aria-hidden>
                     {selection && <td />}
-                    {LISTING_COLUMNS.map((column) => <td key={column.id}><span className="skeleton" style={{ width: column.id === "name" ? "20ch" : "8ch" }} /></td>)}
+                    {columns.map((column) => <td key={column.id}><span className="skeleton" style={{ width: column.id === "name" ? "20ch" : "8ch" }} /></td>)}
                   </tr>
                 ))
                 : sorted.map((node) => {
@@ -193,6 +199,7 @@ export default function CatalogListingView({ title, rows, isLoading = false, err
                           {node.tags && node.tags.length > 0 && <TagList tags={node.tags} style={{ flex: 1, minWidth: 0, marginLeft: "1%", position: "relative" }} onTagClick={onTagClick ? (tag) => onTagClick(tag, node) : undefined} />}
                         </div>
                       </td>
+                      {typeOf && <td className="type-column">{typeOf(node)}</td>}
                       <td className="size-column"><SizeCell value={node.meta?.size} /></td>
                       <td className="modified-column"><UploadedCell value={node.meta?.modified} /></td>
                       <td className="status-column">{status && (renderStatus ? renderStatus(node) : <span className={cx("status-badge", `status-badge--${status}`)}>{status.replace(/_/g, " ")}</span>)}</td>
