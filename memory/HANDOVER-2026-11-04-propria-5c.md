@@ -189,3 +189,14 @@ Codex and CodeRabbit sometimes skip reviews for lack of quota or credits; that's
 - Copy scripts to servers with scp. Piping through "tr > file && nohup" produced empty files. Detach with setsid -f.
 - Alloy needs cgroup: host and the containerd socket for per-container metrics on Docker 29.
 - Shell quoting through PowerShell to ssh breaks easily: write a script file and pipe it with Get-Content -Raw.
+
+## STATUS 2026-11-04 07:35Z (Priority 0 done)
+- PR 49 squash-merged to main as 492ffe2d. All 13 apps build from main and are redeployed. Branch claude/charming-keller-5cs88s deleted.
+- SuperIndex chat: CLEARED to pull main, commit deploy/casebible-pg.yaml (pg_duckdb retirement) to main, then redeploy casebible-pg. The direct message failed (session inactive), so this note is the go-ahead.
+- surreal-intake-backup (uxi5cmgxztxwq3gfbse4drgv) now exports every surreal-case db (skips restore_drill_*) to
+  /mnt/b2/backups/surrealdb/surreal-case/<UTC>/. First run 20261104T061551Z: exported=16 failed=0, sha256 readback passed.
+  consignatio.intake.surql 231,441,199 B, sha256 b135381a…4fe7. RUN_ON_START=false. Daily 08:15Z. No restore drill yet.
+- Old host units consignatio-surreal-intake-backup.{service,timer} and /opt/consignatio/surreal-intake-backup are deleted (ovh-files).
+- Open owner decisions:
+  - devbox installs memsearch/cocoindex-code from PyPI. The forks are the private repos Cursedpotential/memsearch and Cursedpotential/cocoindex-code; the fix needs a read-only token as a Coolify build secret.
+  - coolify-mcp still builds from propria-plugins branch codex/coolify-read-20261018.
