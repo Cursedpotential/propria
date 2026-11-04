@@ -1,0 +1,122 @@
+// Contract checks for the Intake mode of the Source Package card (plan D9 to D11, phase C3): the /api/studio client (routes,
+// bodies, error detail), live-event invalidation, the adapter (vault tree nodes, member tree, findings, scan summary, triage
+// filter, URL views) and the page wiring. No browser, no network, no live services.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const require = createRequire(import.meta.url);
+
+const text = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
+function load(relative, globals = {}) {
+  const code = ts.transpileModule(text(relative), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  runInNewContext(code, { module, exports: module.exports, URLSearchParams, JSON, ...globals, require });
+  return module.exports;
+}
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const adapter = load("../src/components/studio/studio-adapter.ts");
+const ok = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body) });
+
+test("client calls the kit's own routes under /api/studio/api", async () => {
+  const seen = [];
+  const fetch = async (url, init) => { seen.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined }); return ok([]); };
+  const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
+  await studioApi.roots();
+  await studioApi.tree("vault", "v1/_Incoming");
+  await studioApi.superindex();
+  await studioApi.containers();
+  await studioApi.containerView("c 1");
+  await studioApi.packages("c1");
+  await studioApi.findings();
+  assert.deepEqual(seen.map((call) => call.url), [
+    "/api/studio/api/scan-roots", "/api/studio/api/tree?root=vault&path=v1%2F_Incoming", "/api/studio/api/superindex", "/api/studio/api/containers",
+    "/api/studio/api/containers/c%201/view", "/api/studio/api/packages?container_id=c1", "/api/studio/api/findings",
+  ]);
+  assert.ok(seen.every((call) => call.method === "GET"), "reads are GETs");
+});
+
+test("scan goes to /reassemble for the Superindex listing and /scans for the mount, with the kit's field names", async () => {
+  const seen = [];
+  const fetch = async (url, init) => { seen.push({ url, method: init.method, body: JSON.parse(init.body) }); return ok({ containers: 0 }); };
+  const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
+  await studioApi.scan({ rootId: "vault", subpath: "v1/x", provider: "auto", listing: "si", recursive: false, inspectZip: true });
+  await studioApi.scan({ rootId: "vault", subpath: "", provider: "phone", listing: "mount", recursive: false, inspectZip: true });
+  await studioApi.triage(["p1", "p2"], "keep");
+  assert.deepEqual(plain(seen), [
+    { url: "/api/studio/api/reassemble", method: "POST", body: { root_id: "vault", subpath: "v1/x", provider: "auto" } },
+    { url: "/api/studio/api/scans", method: "POST", body: { root_id: "vault", subpath: "", provider: "phone", inspect_zip: true, recursive: false } },
+    { url: "/api/studio/api/triage", method: "POST", body: { package_ids: ["p1", "p2"], action: "keep", actor: "workbench-sources" } },
+  ]);
+});
+
+test("client reports the kit's own error detail and status", async () => {
+  const fetch = async () => ({ ok: false, status: 503, text: async () => JSON.stringify({ detail: "Catalog-first discovery needs CS_SUPERINDEX_DSN" }) });
+  const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
+  await assert.rejects(studioApi.scan({ rootId: "v", subpath: "", provider: "auto", listing: "si", recursive: true, inspectZip: false }), (error) => error.status === 503 && /CS_SUPERINDEX_DSN/.test(error.message));
+});
+
+test("a pushed working-table change invalidates the Intake reads; occurrences and other tables are ignored", () => {
+  const client = load("../src/lib/studio-client.ts", { fetch: async () => { throw new Error("no fetch"); } });
+  const calls = [];
+  const queryClient = { invalidateQueries: async (filter) => { calls.push(plain(filter.queryKey)); } };
+  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_occurrence" }), false);
+  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "context_unit_catalog" }), false);
+  assert.equal(calls.length, 0);
+  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_package", record: { container_id: "c1" } }), true);
+  assert.deepEqual(calls, [["studio", "containers"], ["studio", "packages"], ["studio", "findings"], ["studio", "container-view", "c1"]]);
+  const live = text("../src/components/studio/use-sources-live.ts");
+  assert.match(live, /applyCatalogLiveEvent/, "one stream serves the Catalog mode too");
+});
+
+test("vault tree: roots are SOURCEs, folders FOLDERs, archives ARCHIVEs, files FILEs", () => {
+  const root = adapter.rootNode({ id: "vault", name: "vault", exists: true });
+  assert.equal(root.type, "SOURCE");
+  assert.equal(adapter.rootNode({ id: "x", name: "x", exists: false }).state.status, "bad");
+  const kinds = [{ name: "v1", path: "v1", kind: "dir", size: null }, { name: "+1906.zip", path: "+1906.zip", kind: "file", size: 9 }, { name: "a.txt", path: "a.txt", kind: "file", size: 1 }]
+    .map((entry) => adapter.entryNode(entry, "vault", root));
+  assert.deepEqual(plain(kinds.map((node) => [node.type, node.fullPath.join("/"), node.meta.path])), [["FOLDER", "vault/v1", "v1"], ["ARCHIVE", "vault/+1906.zip", "+1906.zip"], ["FILE", "vault/a.txt", "a.txt"]]);
+  assert.equal(adapter.studioNodeId("vault", "v1"), kinds[0].id);
+});
+
+test("member tree groups paths into folders with file counts, folders first", () => {
+  const tree = adapter.memberTree(["b/x.json", "b/c/y.jpg", "a.zip", "b/x.json"], "t");
+  assert.deepEqual(plain(tree.map((node) => [node.type, node.name, node.meta.files ?? null])), [["FOLDER", "b", 2], ["ARCHIVE", "a.zip", null]]);
+  assert.deepEqual(plain(tree[0].resources.map((node) => node.name)), ["c", "x.json"]);
+});
+
+test("findings and scan summaries keep the kit's wording; missing parts list candidates", () => {
+  assert.equal(adapter.findingTitle("expected_not_found"), "expected not found");
+  assert.equal(adapter.findingText({ detail: "gap", unresolved_count: 2, expected_count: 5, expected_by: "index.txt" }), "gap · 2 missing of 5 · expected by index.txt");
+  assert.deepEqual(plain(adapter.missingParts({ candidates: [{ key: "v1/a.jpg", size: 3, sha1: "ab" }] })), ["v1/a.jpg  (3 bytes, sha1 ab)"]);
+  assert.deepEqual(plain(adapter.missingParts({ references: ["r1"] })), ["r1"]);
+  assert.equal(adapter.scanSummary({ containers: 1, packages: 2, unresolved: 3, stats: { rows: 10, objects_read: 1, expected_found_elsewhere: 0, expected_not_found: 4 } }),
+    "1 containers · 2 packages · 3 unresolved findings · 10 catalog rows · 1 files read · 0 found elsewhere · 4 not found");
+  assert.equal(adapter.evidenceText({ payload: { identity_basis: "matching_phone_stem", evidence: [{ rule: "stem", strength: 0.9 }] } }), "Files share one +number stem · stem · strength 0.9");
+});
+
+test("triage filter and URL views", () => {
+  const pkgs = [{ unit_id: "1", group_key: "Katrina", kind: "human_conversation", representation: "sms_xml", container_id: "c", selection: "keep" }, { unit_id: "2", group_key: "Mom", kind: "x", representation: "y", container_id: "c", selection: "pending" }];
+  assert.deepEqual(plain(adapter.filterPackages(pkgs, "keep", "").map((p) => p.unit_id)), ["1"]);
+  assert.deepEqual(plain(adapter.filterPackages(pkgs, "all", "mom").map((p) => p.unit_id)), ["2"]);
+  assert.equal(adapter.intakeView(new URLSearchParams("")), "discover");
+  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=packages")), "packages");
+  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=packages&studio_container=c1")), "containers");
+  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=bogus")), "discover");
+});
+
+test("the card's Intake mode is Workbench components, not an iframe or a second app", () => {
+  const page = text("../src/app/unit-workspace/page.tsx");
+  assert.match(page, /<IntakeMode \/>/);
+  assert.doesNotMatch(page, /<iframe/);
+  assert.match(page, /useSourcesLive\(expanded\)/);
+  const mode = text("../src/components/studio/intake-mode.tsx");
+  assert.match(mode, /@\/donors\/dremio\/resource-tree/, "the vault tree is the ported Dremio tree");
+  assert.match(mode, /@\/donors\/dremio\/catalog-listing/, "the container list is the ported Dremio listing");
+  assert.doesNotMatch(mode, /@\/components\/intake\//, "nothing calls the retiring marks screens");
+  for (const file of ["intake-mode.tsx", "package-triage.tsx", "container-panel.tsx", "use-studio-tree.ts"]) {
+    assert.doesNotMatch(text(`../src/components/studio/${file}`), /(?<![.\w])fetch\(|\/api\/intake/, `${file} reads only through studio-client`);
+  }
+});

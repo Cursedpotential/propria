@@ -4,7 +4,7 @@
  * standalone app (`modules/Consignatio/ContainerStudio/web/src/components/ContainerCard.tsx`), its functional spec. No I/O.
  */
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
-import type { StudioContainer, StudioScanResult, StudioScanRoot, StudioTreeEntry } from "@/lib/studio-client";
+import type { StudioContainer, StudioPackage, StudioScanResult, StudioScanRoot, StudioSelection, StudioTreeEntry } from "@/lib/studio-client";
 
 /** Display names of the kit's provider plugins. */
 export const PROVIDER_NAMES: Readonly<Record<string, string>> = {
@@ -158,3 +158,33 @@ export function containerRow(container: StudioContainer, packageCount: number | 
 
 /** Shorten a long id to its head and tail for display; the full id stays in the title. */
 export function shortId(id: string): string { return id.length > 26 ? `${id.slice(0, 14)}…${id.slice(-7)}` : id; }
+
+/** The Intake mode's screens, as in the standalone app: Discovery, Containers, Packages & triage, Missing links. */
+export const INTAKE_VIEWS = [
+  { id: "discover", label: "Discover" },
+  { id: "containers", label: "Containers" },
+  { id: "packages", label: "Packages" },
+  { id: "findings", label: "Missing links" },
+] as const;
+export type IntakeView = (typeof INTAKE_VIEWS)[number]["id"];
+/** URL parameters that hold the Intake mode's place, so a reload or a shared link returns to it. */
+export const INTAKE_PARAMS = { view: "studio_view", container: "studio_container", root: "studio_root", path: "studio_path" } as const;
+
+/** Read the open Intake screen from the URL; an open container means the Containers screen. */
+export function intakeView(params: URLSearchParams): IntakeView {
+  if (params.get(INTAKE_PARAMS.container)) return "containers";
+  const view = params.get(INTAKE_PARAMS.view);
+  return INTAKE_VIEWS.some((entry) => entry.id === view) ? (view as IntakeView) : "discover";
+}
+
+/** Button text for each triage choice. */
+export const TRIAGE_LABELS: Readonly<Record<StudioSelection, string>> = { keep: "Keep", priority: "Priority", review: "Review", exclude: "Exclude", pending: "Pending" };
+/** Every selection value, in the filter's order. */
+export const SELECTIONS: StudioSelection[] = ["pending", "keep", "priority", "review", "exclude"];
+
+/** Keep only packages whose selection matches (`all` keeps every one) and whose name, kind, format or container contains the text. */
+export function filterPackages(packages: readonly StudioPackage[], selection: string, text: string): StudioPackage[] {
+  const needle = text.trim().toLowerCase();
+  return packages.filter((pkg) => (selection === "all" || pkg.selection === selection)
+    && (!needle || `${pkg.group_key} ${pkg.kind} ${pkg.representation} ${pkg.container_id} ${pkg.unit_id}`.toLowerCase().includes(needle)));
+}

@@ -4,19 +4,7 @@ import { ChevronDown, ChevronRight, ExternalLink, PackageOpen, X } from "lucide-
 import { STUDIO_KEY, studioApi, TRIAGE_ACTIONS, type StudioPackage, type StudioSelection } from "@/lib/studio-client";
 import { StudioFindingList } from "./findings";
 import { StudioMemberTree } from "./member-tree";
-import { isStrongMatch, shortId } from "./studio-adapter";
-
-/** Button text for each triage choice. */
-export const TRIAGE_LABELS: Readonly<Record<StudioSelection, string>> = { keep: "Keep", priority: "Priority", review: "Review", exclude: "Exclude", pending: "Pending" };
-/** Every selection value, in the filter's order. */
-const SELECTIONS: StudioSelection[] = ["pending", "keep", "priority", "review", "exclude"];
-
-/** Keep only packages whose selection matches (`all` keeps every one) and whose name, kind, format or container contains the text. */
-export function filterPackages(packages: readonly StudioPackage[], selection: string, text: string): StudioPackage[] {
-  const needle = text.trim().toLowerCase();
-  return packages.filter((pkg) => (selection === "all" || pkg.selection === selection)
-    && (!needle || `${pkg.group_key} ${pkg.kind} ${pkg.representation} ${pkg.container_id} ${pkg.unit_id}`.toLowerCase().includes(needle)));
-}
+import { filterPackages, isStrongMatch, SELECTIONS, shortId, TRIAGE_LABELS } from "./studio-adapter";
 
 /** Packages with triage: Keep, Priority, Review or Exclude on the checked rows (the kit's Packages screen and container package list).
  * Inputs: the packages; `filterable` adds search and a selection filter; `showContainer` adds a Container column whose click calls

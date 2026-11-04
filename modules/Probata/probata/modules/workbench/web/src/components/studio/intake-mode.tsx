@@ -14,26 +14,8 @@ import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanR
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
 import { PackageTriageTable } from "./package-triage";
-import { containerRow, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
+import { containerRow, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
-
-/** The Intake mode's screens, as in the standalone app: Discovery, Containers, Packages & triage, Missing links. */
-export const INTAKE_VIEWS = [
-  { id: "discover", label: "Discover" },
-  { id: "containers", label: "Containers" },
-  { id: "packages", label: "Packages" },
-  { id: "findings", label: "Missing links" },
-] as const;
-export type IntakeView = (typeof INTAKE_VIEWS)[number]["id"];
-/** URL parameters that hold the Intake mode's place, so a reload or a shared link returns to it. */
-export const INTAKE_PARAMS = { view: "studio_view", container: "studio_container", root: "studio_root", path: "studio_path" } as const;
-
-/** Read the open Intake screen from the URL; an open container means the Containers screen. */
-export function intakeView(params: URLSearchParams): IntakeView {
-  if (params.get(INTAKE_PARAMS.container)) return "containers";
-  const view = params.get(INTAKE_PARAMS.view);
-  return INTAKE_VIEWS.some((entry) => entry.id === view) ? (view as IntakeView) : "discover";
-}
 
 /** Intake mode of the Source Package card: Container Studio inside the Workbench (plan D9 to D11, phase C3).
  * Inputs: URL state (`studio_view`, `studio_container`, `studio_root`, `studio_path`). Output: the screen tabs and the open screen.
