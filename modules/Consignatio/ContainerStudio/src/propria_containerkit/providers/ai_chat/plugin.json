@@ -1,0 +1,17 @@
+{
+  "api_version": "1.0",
+  "name": "ai_chat",
+  "version": "1.0.0",
+  "module": "propria_containerkit.detectors.ai_chat",
+  "class_name": "AiChatDetector",
+  "package_kinds": [
+    "ai_conversation"
+  ],
+  "source_indexes": [
+    "conversations.json"
+  ],
+  "record_strategy": "one_context_only_package_per_conversation_with_record_pointers_into_shared_exports",
+  "rules_global_by_default": false,
+  "status": "implemented_detector_not_registered",
+  "run_tests": "pytest -q tests/test_ai_chat_detector.py"
+}
