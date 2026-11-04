@@ -338,6 +338,36 @@ class SurrealWorkspace:
         self._execute_write(self._client.upsert(self._rid(table, key), doc))
 
     @serialized
+    def _write_many(self, table: str, items: list[tuple[str, dict]], *, chunk: int = 500) -> None:
+        """Upsert many records of one table in chunks, one round trip per chunk instead of per record.
+
+        A scan of the vault/v1 root wrote about 28,000 occurrences one call at a time (live, 2026-11-04).
+        """
+        for start in range(0, len(items), chunk):
+            rows = []
+            for key, payload in items[start:start + chunk]:
+                doc = dict(json_safe(payload))
+                doc.pop("id", None)
+                rows.append({"rid": self._rid(table, key), "doc": doc})
+            self._query("FOR $r IN $rows { UPSERT $r.rid CONTENT $r.doc; };", {"rows": rows})
+
+    @serialized
+    def _write_edges(self, edges: list[tuple[str, str, str, str, str, dict]], *, chunk: int = 500) -> None:
+        """Insert many cs_edge relations in chunks; edge IDs derive from both endpoints, so they never move."""
+        for start in range(0, len(edges), chunk):
+            records = []
+            for from_table, from_id, to_table, to_id, relation, props in edges[start:start + chunk]:
+                edge_id = digest_id("edge", from_table, from_id, to_table, to_id, relation)
+                records.append({"id": self._rid("cs_edge", edge_id), "unit_id": edge_id,
+                                "in": self._rid(from_table, from_id), "out": self._rid(to_table, to_id),
+                                "relation": relation, "evidence": json_safe(props)})
+            self._query(
+                "INSERT RELATION INTO cs_edge $edges "
+                "ON DUPLICATE KEY UPDATE unit_id = $input.unit_id, "
+                "relation = $input.relation, evidence = $input.evidence RETURN NONE;",
+                {"edges": records})
+
+    @serialized
     def _read(self, table: str, key: str) -> dict | None:
         obj = self._client.select(self._rid(table, key))
         if hasattr(obj, "execute"):
@@ -408,6 +438,8 @@ class SurrealWorkspace:
         # Preserve reviewed selections across repeated read-only scans.
         stamp = utcnow()
         saved = {"containers": 0, "packages": 0, "occurrences": 0, "findings": 0, "edges": 0}
+        occurrences: list[tuple[str, dict]] = []
+        edges: list[tuple[str, str, str, str, str, dict]] = []
         for c in report.containers:
             self._write("cs_container", c.id, {"unit_id": c.id, "container_id": c.id, "provider": c.provider,
                 "export_key": c.export_key, "account_id": c.account_id, "confidence": c.confidence,
@@ -430,35 +462,37 @@ class SurrealWorkspace:
                 package_doc["manifest_yaml"] = yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False)
             self._write("cs_package", p.id, package_doc)
             saved["packages"] += 1
-            self._edge("cs_container", p.container_id, "cs_package", p.id, "CONTAINS_PACKAGE", {})
-            saved["edges"] += 1
+            edges.append(("cs_container", p.container_id, "cs_package", p.id, "CONTAINS_PACKAGE", {}))
             for m in p.members:
                 # Source locators are preserved as strings; no filesystem writes.
                 eid = digest_id(p.id, m.uri, m.record_pointer or "", m.role)
-                self._write("cs_occurrence", eid, {"unit_id": eid, "container_id": p.container_id,
+                occurrences.append((eid, {"unit_id": eid, "container_id": p.container_id,
                     "package_id": p.id, "uri": m.uri, "path": m.path, "role": m.role,
-                    "record_pointer": m.record_pointer, "payload": json_safe(m.__dict__)})
-                saved["occurrences"] += 1
-                self._edge("cs_package", p.id, "cs_occurrence", eid, "HAS_MEMBER", {"role": m.role})
-                saved["edges"] += 1
+                    "record_pointer": m.record_pointer, "payload": json_safe(m.__dict__)}))
+                edges.append(("cs_package", p.id, "cs_occurrence", eid, "HAS_MEMBER", {"role": m.role}))
         for i, row in enumerate(report.unresolved):
             fid = digest_id("issue", row.get("container_id", "global"), json.dumps(json_safe(row), sort_keys=True))
             self._write("cs_finding", fid, {"unit_id": fid, "container_id": row.get("container_id"),
                  "code": row.get("code", "unresolved"), "indexed_at": stamp, "payload": row})
             saved["findings"] += 1
+        files = {}
+        for row in report.inventory:
+            if row.kind == "file":
+                files.setdefault(row.path, []).append(row)
         for c in report.containers:
             # Some indexed physical files are not selected package members.
-            for row in report.inventory:
-                if row.kind != "file" or row.path not in c.members:
-                    continue
-                eid = digest_id("physical", c.id, row.uri, row.path, row.version_id or "")
-                self._write("cs_occurrence", eid, {"unit_id": eid, "container_id": c.id,
-                    "package_id": None, "uri": row.uri, "path": row.path,
-                    "role": "container_source", "record_pointer": row.record_pointer,
-                    "payload": row.as_dict()})
-                saved["occurrences"] += 1
-                self._edge("cs_container", c.id, "cs_occurrence", eid, "HAS_SOURCE", {})
-                saved["edges"] += 1
+            for path in c.members:
+                for row in files.get(path, []):
+                    eid = digest_id("physical", c.id, row.uri, row.path, row.version_id or "")
+                    occurrences.append((eid, {"unit_id": eid, "container_id": c.id,
+                        "package_id": None, "uri": row.uri, "path": row.path,
+                        "role": "container_source", "record_pointer": row.record_pointer,
+                        "payload": row.as_dict()}))
+                    edges.append(("cs_container", c.id, "cs_occurrence", eid, "HAS_SOURCE", {}))
+        self._write_many("cs_occurrence", occurrences)
+        saved["occurrences"] = len(occurrences)
+        self._write_edges(edges)
+        saved["edges"] = len(edges)
         return {"saved": saved, "source_files_modified": False, "namespace": self.config.namespace, "database": self.config.database}
 
     @serialized

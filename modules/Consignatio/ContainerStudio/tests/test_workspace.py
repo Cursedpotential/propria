@@ -19,10 +19,18 @@ class FakeQuery:
 
     def first(self):
         if self.sql.startswith('INSERT RELATION INTO cs_edge '):
-            row = dict(self.params['edge'])
-            row['id'] = str(row['id'])
-            self.db.items[row['id']] = row
-            return [row]
+            batch = self.params.get('edges') or [self.params['edge']]
+            out = []
+            for edge in batch:
+                row = dict(edge)
+                row['id'] = str(row['id'])
+                self.db.items[row['id']] = row
+                out.append(row)
+            return out
+        if self.sql.startswith('FOR $r IN $rows'):
+            for r in self.params['rows']:
+                self.db.upsert(r['rid'], r['doc'])
+            return []
         if not self.sql.startswith('SELECT * FROM '):
             return []
         table=re.match(r'SELECT \* FROM ([a-z_]+)',self.sql).group(1)

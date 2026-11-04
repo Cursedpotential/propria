@@ -52,6 +52,8 @@ def test_graph_edge_is_a_real_relation(tmp_path, phone_files):
         assert edges and all(e["relation"] for e in edges)
         traversed = ws._query("SELECT ->cs_edge->cs_occurrence AS occurrences FROM cs_container LIMIT 1;")
         assert traversed and traversed[0].get("occurrences")
+        stored = ws._query("SELECT count() AS n FROM cs_occurrence GROUP ALL;")
+        assert stored[0]["n"] == outcome["saved"]["occurrences"]  # batched upserts land every row
 
 
 def test_rescan_does_not_duplicate_edges(tmp_path, phone_files):
