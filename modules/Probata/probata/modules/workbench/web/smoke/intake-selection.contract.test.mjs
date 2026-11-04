@@ -29,6 +29,7 @@ test("every call uses the contract path, method and query", async () => {
   await api.listIntakeRoots();
   await api.readIntakeTree({ root: "b2:vault", prefix: "Messenger/inbox/", cursor: "c1" });
   await api.searchIntake({ q: "katrina sms", root: "b2:vault" });
+  await api.searchIntake({ q: "katrina sms", cursor: "s2" });
   await api.listIntakeContainers("k2");
   await api.readIntakeContainer("c/1", "m3");
   await api.readContainerWorkflow("c/1", "wf 1");
@@ -37,6 +38,7 @@ test("every call uses the contract path, method and query", async () => {
     "/api/intake/roots",
     "/api/intake/tree?root=b2%3Avault&prefix=Messenger%2Finbox%2F&cursor=c1",
     "/api/intake/search?q=katrina+sms&root=b2%3Avault",
+    "/api/intake/search?q=katrina+sms&cursor=s2",
     "/api/intake/containers?cursor=k2",
     "/api/intake/containers/c%2F1?members_cursor=m3",
     "/api/intake/containers/c%2F1/workflow/wf%201",
@@ -367,4 +369,15 @@ test("no-worker warning and declared counts follow the backend fields", () => {
   assert.deepEqual(plain(api.recordCountText({ record_count: 1199, native_count: 1200 })), { text: "1,199 of 1,200 declared", mismatch: true });
   assert.deepEqual(plain(api.recordCountText({ record_count: 5 })), { text: "5", mismatch: false });
   assert.deepEqual(plain(api.recordCountText({})), { text: "—", mismatch: false });
+});
+
+test("search follows next_cursor: the box offers more matches instead of presenting page one as complete", () => {
+  const page = text("../src/components/intake/intake-source-package.tsx");
+  assert.match(page, /searchIntake\(\{ q, cursor \}/);
+  assert.match(page, /page\.next_cursor/);
+  assert.match(page, /next: next \? \(nextSignal\) => read\(next, nextSignal\) : undefined/);
+  const box = text("../src/donors/dremio/resource-tree.tsx");
+  assert.match(box, /export interface SearchResultsPage \{ results: DremioNode\[\]; next\?:/);
+  assert.match(box, /More matches/);
+  assert.match(box, /\[\.\.\.previous\.results, \.\.\.page\.results\]/, "the next page is appended, never replacing what was shown");
 });

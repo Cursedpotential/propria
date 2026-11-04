@@ -54,13 +54,20 @@ function SortDropDownMenu({ menuList, sortValue, setSortValue }: { menuList: Sor
   );
 }
 
+/** One page of search results. `next`, when present, reads the following page; its absence means the results are complete. */
+export interface SearchResultsPage { results: DremioNode[]; next?: (signal: AbortSignal) => Promise<SearchResultsPage> }
+/** What a `search` callback may return: every result, or a page that says more remain. */
+export type SearchResults = DremioNode[] | SearchResultsPage;
+const asPage = (value: SearchResults): SearchResultsPage => (Array.isArray(value) ? { results: value } : value);
+
 /** Search box with a results popover: debounced input, clear button, rows showing each result with its parent path (Dremio `SearchDatasetsPopover`).
- * Inputs: `search(text, signal)` returning matching nodes and `onSelect(node)`. Output: the box and popover.
- * Effects: calls `search` after the delay, aborting the previous call; shows an explicit error if the search fails. Choose it in the tree heading.
+ * Inputs: `search(text, signal)` returning matching nodes, or a page with `next` when more remain, and `onSelect(node)`. Output: the box and popover.
+ * Effects: calls `search` after the delay, aborting the previous call; a "More matches" button reads the next page and appends it, so a long result
+ * list is never shown as complete when it is not. Shows an explicit error if a read fails. Choose it in the tree heading.
  */
-export function SearchDatasetsPopover({ search, onSelect }: { search: (text: string, signal: AbortSignal) => Promise<DremioNode[]>; onSelect: (node: DremioNode) => void }) {
+export function SearchDatasetsPopover({ search, onSelect }: { search: (text: string, signal: AbortSignal) => Promise<SearchResults>; onSelect: (node: DremioNode) => void }) {
   const [filter, setFilter] = useState("");
-  const [state, setState] = useState<{ status: "idle" | "loading" | "done" | "error"; results: DremioNode[]; error?: string }>({ status: "idle", results: [] });
+  const [state, setState] = useState<{ status: "idle" | "loading" | "more" | "done" | "error"; results: DremioNode[]; next?: SearchResultsPage["next"]; error?: string }>({ status: "idle", results: [] });
   const [visible, setVisible] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setVisible(false));
   const abort = useRef<AbortController | null>(null);
@@ -75,13 +82,24 @@ export function SearchDatasetsPopover({ search, onSelect }: { search: (text: str
       setState((previous) => ({ ...previous, status: "loading", error: undefined }));
       setVisible(true);
       search(text, controller.signal).then(
-        (results) => { if (!controller.signal.aborted) setState({ status: "done", results }); },
+        (value) => { if (!controller.signal.aborted) { const page = asPage(value); setState({ status: "done", results: page.results, next: page.next }); } },
         (error: unknown) => { if (!controller.signal.aborted) setState({ status: "error", results: [], error: error instanceof Error ? error.message : "Search failed" }); },
       );
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [filter, search]);
   useEffect(() => () => abort.current?.abort(), []);
+  const loadMore = () => {
+    const next = state.next;
+    if (!next) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setState((previous) => ({ ...previous, status: "more", error: undefined }));
+    next(controller.signal).then(
+      (page) => { if (!controller.signal.aborted) setState((previous) => ({ status: "done", results: [...previous.results, ...page.results], next: page.next })); },
+      (error: unknown) => { if (!controller.signal.aborted) setState((previous) => ({ ...previous, status: "done", error: error instanceof Error ? error.message : "Search failed" })); },
+    );
+  };
 
   return (
     <div className="resource-tree" ref={ref} role="search">
@@ -102,6 +120,12 @@ export function SearchDatasetsPopover({ search, onSelect }: { search: (text: str
               <span className="datasetItemLabel-item__content"><span className="datasetItemLabel-name">{node.name}</span><span className="datasetItemLabel-path">{node.fullPath.slice(0, -1).join(" / ")}</span></span>
             </button>
           ))}
+          {state.status === "done" && state.error && state.results.length > 0 && <p role="alert" className="search-status search-status--error">{state.error}</p>}
+          {(state.status === "more" || (state.status === "done" && state.next)) && (
+            <button type="button" className="datasetItemLabel-item search-more" disabled={state.status === "more"} onClick={loadMore}>
+              {state.status === "more" ? "Loading more matches…" : "More matches"}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -113,7 +137,7 @@ export interface ResourceTreeProps extends Omit<TreeNodeProps, "node" | "level" 
   onRangeSelect?: (ids: string[]) => void;
   resourceTree: DremioNode[];
   /** Search callback; when absent the search box is not shown. */
-  search?: (text: string, signal: AbortSignal) => Promise<DremioNode[]>;
+  search?: (text: string, signal: AbortSignal) => Promise<SearchResults>;
   onSearchSelect?: (node: DremioNode) => void;
   isLoading?: boolean;
   loadError?: string;

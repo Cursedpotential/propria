@@ -121,9 +121,11 @@ export function readIntakeTree(args: { root: string; prefix?: string; cursor?: s
   return intakeCall(`/tree${query({ root: args.root, prefix: args.prefix, cursor: args.cursor })}`, { signal });
 }
 
-/** Search entries by name or label within a root (or all roots when `root` is omitted). Read only. */
-export function searchIntake(args: { q: string; root?: string }, signal?: AbortSignal): Promise<IntakeSearchPage> {
-  return intakeCall(`/search${query({ q: args.q, root: args.root })}`, { signal });
+/** Search entries by name or label within a root (or all roots when `root` is omitted). Read only.
+ * A page holds at most the server's page size; pass its `next_cursor` back as `cursor` for the next page (null at the end).
+ */
+export function searchIntake(args: { q: string; root?: string; cursor?: string }, signal?: AbortSignal): Promise<IntakeSearchPage> {
+  return intakeCall(`/search${query({ q: args.q, root: args.root, cursor: args.cursor })}`, { signal });
 }
 
 /** Mark a folder or archive as a container.

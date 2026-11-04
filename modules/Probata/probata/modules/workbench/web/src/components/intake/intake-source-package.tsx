@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import BreadCrumbs from "@/donors/dremio/bread-crumbs";
 import CatalogListingView from "@/donors/dremio/catalog-listing";
 import FinderNav, { type FinderNavEntry } from "@/donors/dremio/finder-nav";
-import ResourceTree from "@/donors/dremio/resource-tree";
+import ResourceTree, { type SearchResultsPage } from "@/donors/dremio/resource-tree";
 import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import { entryToNode, nodeId, pathSegments, rootToNode, treeNodeExpandable } from "@/donors/dremio/adapter";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
@@ -168,17 +168,23 @@ export function IntakeSourcePackage() {
 
   // An unscoped search returns full bucket keys under root "catalog". Each hit is mapped back to the B2 root that holds it, with that root's prefix removed,
   // so the checked path is the one Mark accepts. A hit outside every configured B2 root stays visible but cannot be checked, and says why.
-  const search = useCallback(async (q: string, signal: AbortSignal): Promise<DremioNode[]> => {
-    const page = await searchIntake({ q }, signal);
+  // A page that ends with a next_cursor offers the next page ("More matches"), so a long result list is never presented as complete.
+  const search = useCallback((q: string, signal: AbortSignal): Promise<SearchResultsPage> => {
     const known = roots ?? [];
     const catalogRoot = known.find((root) => root.kind === "catalog") ?? known[0];
-    return page.entries.flatMap((hit) => {
-      const placed = placeSearchHit(hit, page.root, known);
-      const root = placed.root ?? catalogRoot;
-      if (!root) return [];
-      const parent = { id: nodeId(root.id, ""), fullPath: [root.label, ...pathSegments(placed.entry.path).slice(0, -1)], meta: { ancestors: [] as string[] } };
-      return [entryToNode(placed.entry, root, parent, placed.root ? {} : { unselectableReason: S.hitOutsideRoots })];
-    });
+    const read = async (cursor: string | undefined, readSignal: AbortSignal): Promise<SearchResultsPage> => {
+      const page = await searchIntake({ q, cursor }, readSignal);
+      const results = page.entries.flatMap((hit) => {
+        const placed = placeSearchHit(hit, page.root, known);
+        const root = placed.root ?? catalogRoot;
+        if (!root) return [];
+        const parent = { id: nodeId(root.id, ""), fullPath: [root.label, ...pathSegments(placed.entry.path).slice(0, -1)], meta: { ancestors: [] as string[] } };
+        return [entryToNode(placed.entry, root, parent, placed.root ? {} : { unselectableReason: S.hitOutsideRoots })];
+      });
+      const next = page.next_cursor;
+      return { results, next: next ? (nextSignal) => read(next, nextSignal) : undefined };
+    };
+    return read(undefined, signal);
   }, [roots]);
   const onSearchSelect = useCallback((node: DremioNode) => {
     const mark = containerMarkOf(node);
