@@ -73,6 +73,9 @@ class StudioMount:
             from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
         except ImportError as exc:
             return cls._failed(f"Container Studio package (propria_containerkit) is not installed in this image: {exc}")
+        except (ValueError, OSError) as exc:
+            # propria_containerkit.api builds a module-level app from the environment on import.
+            return cls._failed(f"Container Studio configuration is invalid: {exc}")
         try:
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
