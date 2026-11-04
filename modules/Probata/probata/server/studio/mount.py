@@ -1,0 +1,154 @@
+"""Mount Container Studio's Unit API in the Platform API and keep its working database connected.
+
+The kit (``propria_containerkit``, modules/Consignatio/ContainerStudio) is imported as a library. Its routes keep
+their own /api/... paths under /api/studio. The backend serves no kit UI: the Workbench Source Package card owns
+those screens (plan C3). Config is the kit's own CS_DB_* and CS_SCAN_ROOTS_JSON environment; the backend
+requires CS_DB_MODE=hosted, since the shared working database is the hosted SurrealDB (plan D2).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+if TYPE_CHECKING:
+    from server.studio.live import LiveHub
+
+log = logging.getLogger(__name__)
+
+RETRY_DELAYS = (2.0, 5.0, 10.0, 30.0, 60.0)
+
+
+def unavailable_app(error: str) -> FastAPI:
+    """Build a stand-in app that answers every /api/studio path with 503 and the reason.
+
+    Inputs: the error text naming what to fix. Output: a FastAPI app. Side effects: none. Used when the kit is
+    not installed or its configuration is invalid, so the Platform API still starts and the caller sees why.
+    """
+    stand_in = FastAPI(title="Container Studio (unavailable)")
+
+    @stand_in.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    async def studio_unavailable(path: str) -> JSONResponse:
+        """Answer any Container Studio path with 503 and the configuration or install error."""
+        return JSONResponse({"status": "unavailable", "error": error, "path": "/" + path}, status_code=503)
+
+    return stand_in
+
+
+@dataclass
+class StudioMount:
+    """The mounted kit app plus the background task that connects (and reconnects) its workspace."""
+
+    app: FastAPI
+    workspace: Any = None
+    target: str = ""
+    error: str | None = None
+    _task: asyncio.Task[None] | None = field(default=None, repr=False)
+    _stopping: bool = field(default=False, repr=False)
+
+    @classmethod
+    def from_environment(cls, environ: dict[str, str] | None = None) -> StudioMount:
+        """Build the mount from CS_* environment, or a 503 stand-in that names what is missing.
+
+        Inputs: environment mapping (default ``os.environ``). Output: a StudioMount. Side effects: imports the
+        kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``).
+        """
+        env = dict(os.environ if environ is None else environ)
+        mode = (env.get("CS_DB_MODE") or "").strip().lower()
+        if mode != "hosted":
+            return cls._failed(
+                "Container Studio is not configured in the Platform API: set CS_DB_MODE=hosted, CS_DB_URL, "
+                "CS_DB_USERNAME, CS_DB_PASSWORD and CS_SCAN_ROOTS_JSON"
+            )
+        try:
+            from propria_containerkit.api import configured_roots, create_app
+            from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
+        except ImportError as exc:
+            return cls._failed(f"Container Studio package (propria_containerkit) is not installed in this image: {exc}")
+        try:
+            config = WorkspaceConfig.load(env)
+            workspace = SurrealWorkspace(config)
+            app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env))
+        except ValueError as exc:
+            return cls._failed(f"Container Studio configuration is invalid: {exc}")
+        target = f"{config.url} ({config.namespace}/{config.database})"
+        app.state.database_error = f"Container Studio is connecting to its working database at {target}"
+        return cls(app=app, workspace=workspace, target=target)
+
+    @classmethod
+    def _failed(cls, error: str) -> StudioMount:
+        """Return a mount whose app is the 503 stand-in carrying ``error``."""
+        log.warning("container studio mount unavailable: %s", error)
+        return cls(app=unavailable_app(error), error=error)
+
+    def start(self) -> None:
+        """Start the background connect loop. No-op for a stand-in mount. Never blocks startup."""
+        if self.workspace is not None and self._task is None:
+            self._stopping = False
+            self._task = asyncio.create_task(self._connect_loop(), name="container-studio-connect")
+
+    async def _connect_loop(self) -> None:
+        """Connect the kit's workspace, retrying with backoff; publish each failure as the kit's 503 reason."""
+        from propria_containerkit.workspace import WorkspaceUnavailable
+
+        attempt = 0
+        while not self._stopping:
+            try:
+                await asyncio.to_thread(self.workspace.connect)
+            except WorkspaceUnavailable as exc:
+                delay = RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)]
+                self.app.state.database_error = (
+                    f"Container Studio working database at {self.target} is unavailable: {exc} "
+                    f"(retrying in {delay:.0f}s)"
+                )
+                log.warning("container studio connect failed: %s", exc)
+                attempt += 1
+                await asyncio.sleep(delay)
+            else:
+                self.app.state.database_error = None
+                log.info("container studio connected to %s", self.target)
+                return
+
+    async def stop(self) -> None:
+        """Stop the connect loop and close the workspace, bounded so shutdown never hangs on the database."""
+        self._stopping = True
+        if self._task is not None:
+            self._task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await self._task
+            self._task = None
+        if self.workspace is not None:
+            with suppress(Exception):
+                await asyncio.wait_for(asyncio.to_thread(self.workspace.close), timeout=10)
+
+
+def chain_lifespan(app: FastAPI, studio: StudioMount, hub: LiveHub) -> None:
+    """Wrap the app's existing lifespan so the studio connect loop and live hub start and stop with it.
+
+    Inputs: the Platform API app, the studio mount, the live hub. Output: none. Side effects: replaces
+    ``app.router.lifespan_context`` with one that runs the original first and then starts both background
+    tasks; on shutdown they stop before the original exits.
+    """
+    original: Callable[[Any], AbstractAsyncContextManager[Any]] = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(target: Any) -> AsyncIterator[Any]:
+        """Run the original lifespan, then start Container Studio and the live hub in the background."""
+        async with original(target) as state:
+            studio.start()
+            hub.start()
+            try:
+                yield state
+            finally:
+                await hub.stop()
+                await studio.stop()
+
+    app.router.lifespan_context = lifespan
