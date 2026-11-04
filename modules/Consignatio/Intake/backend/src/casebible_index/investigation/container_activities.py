@@ -472,6 +472,24 @@ async def publish(
             spool.unlink()
 
 
+async def package_member_count(cs, matter: str, request: dict) -> int:
+    """Return a package's member count: from the resolve step, or from its stored member rows.
+
+    Inputs: catalog session, matter, the Activity request. Output: the count. Effects: one count
+    read only when no resolve step ran (a ``package_manifest`` republish keeps the pinned rows).
+    """
+    resolved = request.get("members") or {}
+    if "member_count" in resolved:
+        return int(resolved["member_count"])
+    return await catalog.count_rows(
+        cs,
+        catalog.PACKAGE_MEMBERS,
+        matter,
+        "package_id = $pid",
+        pid=request["command"]["package_id"],
+    )
+
+
 @activity.defn(name="intake_write_manifest_activity")
 async def write_manifest_activity(request: dict) -> dict:
     """Write the container or package manifest next to the files as a new B2 version.
@@ -485,7 +503,10 @@ async def write_manifest_activity(request: dict) -> dict:
     when INTAKE_MANIFEST_WRITE_CREDENTIALS is not configured (fails loudly, writes nothing).
     Effects: spooled local file, then one B2 PUT of a manifest name only; earlier revisions stay as
     B2
-    versions. Choose after inventory; it never moves, copies or deletes anything else.
+    versions. Choose after inventory; it never moves, copies or deletes anything else. For a
+    ``package_manifest`` republish there is no ``members`` input: the stored package member rows
+    are read as they are, so pins never change. A package result also carries
+    ``container_manifest_b2_version``, the container manifest it referenced.
     """
     command = request["command"]
     root, subject, matter, container_id = resolve(command)
@@ -495,7 +516,7 @@ async def write_manifest_activity(request: dict) -> dict:
     async with graph_session(subject) as (cs, _, _):
         container = await catalog.get_container(cs, matter, container_id)
         previous = (container or {}).get("manifest") or {}
-        if command["kind"] == "package":
+        if command["kind"] in ("package", "package_manifest"):
             package_id = command["package_id"]
             relative = keys.package(command["package_name"])
             header = {
@@ -530,10 +551,13 @@ async def write_manifest_activity(request: dict) -> dict:
                     ]
 
             footer = {
-                "member_count": request["members"]["member_count"],
+                "member_count": await package_member_count(cs, matter, request),
                 "kind": "package-manifest",
             }
-            return await publish(root, relative, header, [("members", rows())], footer)
+            if not footer["member_count"]:
+                raise refuse("Package has no stored members; mark it again")
+            result = await publish(root, relative, header, [("members", rows())], footer)
+            return {**result, "container_manifest_b2_version": previous.get("b2_version")}
         revision = request["members"]["target_revision"]
         archive = request["members"].get("archive")
         header = {
@@ -798,10 +822,14 @@ async def mark_package_activity(request: dict) -> dict:
     Inputs: {command, members, manifest, marked_at}. Output: {package_id, revision,
     manifest_status}. Effects: validates a UnitDeclaration carrying container_id and a member count
     (no inline members), then one CAS write to ``context_unit_catalog``; the package ID is the
-    unit ID, so the existing unit routes see it. Choose after the package manifest step.
+    unit ID, so the existing unit routes see it. Choose after the package manifest step. A
+    ``package_manifest`` republish carries the package's original request key and fingerprint and no
+    ``members`` input; the count comes from the stored member rows.
     """
     command, manifest = request["command"], request["manifest"]
     root, subject, matter, container_id = resolve(command)
+    async with graph_session(subject) as (cs, _, _):
+        member_count = await package_member_count(cs, matter, request)
     declaration = UnitDeclaration.model_validate(
         {
             "unit_id": command["package_id"],
@@ -812,13 +840,16 @@ async def mark_package_activity(request: dict) -> dict:
             "member_revision": 1,
             "revision": 1,
             "container_id": container_id,
-            "member_count": request["members"]["member_count"],
+            "member_count": member_count,
             "source_root": root.uri(command["base"] + "/"),
             "metadata": {
                 "package_manifest": {
                     "status": manifest["status"],
                     "path": manifest.get("path"),
                     "b2_version": manifest.get("b2_version"),
+                    "container_manifest_b2_version": manifest.get("container_manifest_b2_version"),
+                    "detail": manifest.get("detail", ""),
+                    "needed": manifest.get("needed", ""),
                 },
                 "marked_by": subject,
                 "marked_at": request["marked_at"],

@@ -219,6 +219,43 @@ func TestPackageRunsResolveManifestMark(t *testing.T) {
 	}
 }
 
+func packageManifestCommand() ContainerCommand {
+	c := packageCommand()
+	c.Kind, c.Members = ContainerKindPackageManifest, nil
+	return c
+}
+
+// TestPackageManifestRepublishWritesAndMarksWithoutResolvingMembers keeps the pinned members: no resolve step runs.
+func TestPackageManifestRepublishWritesAndMarksWithoutResolvingMembers(t *testing.T) {
+	s := &containerStubs{manifest: map[string]interface{}{"status": "written", "path": "Exports/FB.packages/Chats.propria.json"}}
+	out, err := runContainer(t, packageManifestCommand(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.order) != 2 || s.order[0] != containerManifestActivity || s.order[1] != packageMarkActivity {
+		t.Fatalf("order %v, want manifest then package mark", s.order)
+	}
+	if out.PackageID != "p1" || out.State != ContainerStateCompleted || len(out.Steps) != 2 ||
+		out.Steps[0].Name != "write_manifest" || out.Steps[1].Name != "mark_catalog" {
+		t.Fatalf("unexpected %+v", out)
+	}
+	if s.inputs[containerManifestActivity].Members != nil || s.inputs[packageMarkActivity].Manifest["status"] != "written" {
+		t.Fatalf("republish inputs: %+v", s.inputs)
+	}
+}
+
+// TestPackageManifestRepublishStillWarnsWhenTheCredentialIsMissing keeps the blocked step loud.
+func TestPackageManifestRepublishStillWarnsWhenTheCredentialIsMissing(t *testing.T) {
+	s := &containerStubs{manifest: map[string]interface{}{"status": "credential_missing", "detail": "set INTAKE_MANIFEST_WRITE_CREDENTIALS"}}
+	out, err := runContainer(t, packageManifestCommand(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.State != ContainerStateCompletedWithWarning || stepStates(out)["write_manifest"] != ContainerStepBlocked {
+		t.Fatalf("unexpected %+v", out)
+	}
+}
+
 // TestInvalidCommandsFailBeforeAnyActivity covers the guards.
 func TestInvalidCommandsFailBeforeAnyActivity(t *testing.T) {
 	bad := map[string]func(*ContainerCommand){
@@ -240,6 +277,12 @@ func TestInvalidCommandsFailBeforeAnyActivity(t *testing.T) {
 	s := &containerStubs{}
 	if _, err := runContainer(t, noMembers, s); err == nil || len(s.order) != 0 {
 		t.Fatalf("package without selectors: err=%v ran=%v", err, s.order)
+	}
+	withSelectors := packageManifestCommand()
+	withSelectors.Members = json.RawMessage(`[{"path":"Exports/FB/"}]`)
+	s = &containerStubs{}
+	if _, err := runContainer(t, withSelectors, s); err == nil || len(s.order) != 0 {
+		t.Fatalf("republish with selectors: err=%v ran=%v", err, s.order)
 	}
 }
 

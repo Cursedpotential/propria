@@ -483,6 +483,31 @@ async def packages_of(store, matter: str, container_id: str) -> list[dict]:
     return packages
 
 
+async def get_package(store, matter: str, container_id: str, package_id: str) -> dict | None:
+    """Read one package of a container, or None when it is absent or belongs to another container.
+
+    Inputs: store, trusted scope, container ID, package (unit) ID. Output: {package_id, name,
+    revision, member_count, request_key, fingerprint, manifest{status, path, b2_version,
+    container_manifest_b2_version, ...}}. Effects: one keyed read. Choose it to act on one package
+    (manifest republish); ``packages_of`` lists them.
+    """
+    record = RecordID("context_unit_catalog", identity([SCOPE, matter, package_id]))
+    row = (await store._query("SELECT * FROM ONLY $id;", {"id": record}))[0]
+    if not row or row.get("container_id") != container_id:
+        return None
+    declaration = json.loads(row["payload_json"]).get("declaration") or {}
+    metadata = declaration.get("metadata") or {}
+    return {
+        "package_id": row["unit_id"],
+        "name": declaration.get("unit_slug", ""),
+        "revision": row["revision"],
+        "member_count": declaration.get("member_count", 0),
+        "request_key": metadata.get("request_key", ""),
+        "fingerprint": metadata.get("fingerprint", ""),
+        "manifest": metadata.get("package_manifest") or {},
+    }
+
+
 def blocked_paths(containers: list[dict], paths: list[str], operation: str) -> dict:
     """Refuse to split, move or delete marked members (ADR-0101 section 3).
 

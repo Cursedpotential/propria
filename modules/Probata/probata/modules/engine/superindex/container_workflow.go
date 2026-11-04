@@ -22,6 +22,8 @@ const ContainerProgressQuery = "progress"
 const (
 	ContainerKindContainer = "container"
 	ContainerKindPackage   = "package"
+	// ContainerKindPackageManifest republishes an existing package's manifest from its stored member rows.
+	ContainerKindPackageManifest = "package_manifest"
 
 	ContainerStepPending   = "pending"
 	ContainerStepRunning   = "running"
@@ -119,8 +121,15 @@ func (c ContainerCommand) validate() error {
 		if strings.TrimSpace(c.PackageID) == "" || strings.TrimSpace(c.PackageName) == "" || len(c.Members) == 0 {
 			return errors.New("package needs an id, a name and member selectors")
 		}
+	case ContainerKindPackageManifest:
+		if strings.TrimSpace(c.PackageID) == "" || strings.TrimSpace(c.PackageName) == "" {
+			return errors.New("package manifest republish needs the package id and name")
+		}
+		if len(c.Members) != 0 {
+			return errors.New("package manifest republish keeps the pinned members; send no member selectors")
+		}
 	default:
-		return errors.New("kind must be container or package")
+		return errors.New("kind must be container, package or package_manifest")
 	}
 	return nil
 }
@@ -152,7 +161,10 @@ func resultDetail(result map[string]interface{}) string {
 // an archive: zip central directory by ranged GET, tar.gz streamed, entries mapped to extracted files with every
 // mismatch recorded), intake_write_manifest_activity (the `.propria.json` next to the files, as a new B2
 // version) and intake_mark_container_activity. A package runs intake_package_members_activity,
-// intake_write_manifest_activity and intake_mark_package_activity. A manifest that cannot be written for want
+// intake_write_manifest_activity and intake_mark_package_activity. A package_manifest run (republish after a
+// manifest that could not be written) skips member resolution: the Activities read the package's stored
+// member rows, so the package keeps its ID and pinned members, and it runs only intake_write_manifest_activity
+// and intake_mark_package_activity. A manifest that cannot be written for want
 // of the write credential is a `blocked` step, never a silent success: the mark is still recorded with the
 // manifest explicitly pending and the run ends completed_with_warnings. Marking moves, copies and deletes
 // nothing. Choose it to select an export; processing is a separate later workflow.
@@ -168,8 +180,11 @@ func ContainerWorkflow(ctx workflow.Context, in ContainerCommand) (ContainerProg
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact LIVE container selection required: "+err.Error(), "ContainerSelection", nil)
 	}
 	names := []string{"pin_members", "archive_inventory", "write_manifest", "mark_catalog"}
-	if in.Kind == ContainerKindPackage {
+	switch in.Kind {
+	case ContainerKindPackage:
 		names = []string{"resolve_members", "write_manifest", "mark_catalog"}
+	case ContainerKindPackageManifest:
+		names = []string{"write_manifest", "mark_catalog"}
 	}
 	for _, name := range names {
 		progress.Steps = append(progress.Steps, ContainerStep{Name: name, State: ContainerStepPending})
@@ -212,7 +227,16 @@ func ContainerWorkflow(ctx workflow.Context, in ContainerCommand) (ContainerProg
 	}
 	var manifest map[string]interface{}
 	var err error
-	if in.Kind == ContainerKindPackage {
+	if in.Kind == ContainerKindPackageManifest {
+		// No Members: the Activities count the stored package member rows instead of re-resolving selectors.
+		if manifest, err = manifestStep(0, step); err != nil {
+			return progress.snapshot(), err
+		}
+		step.Manifest = manifest
+		if _, err = run(1, packageMarkActivity, step); err != nil {
+			return progress.snapshot(), err
+		}
+	} else if in.Kind == ContainerKindPackage {
 		if step.Members, err = run(0, packageMembersActivity, step); err != nil {
 			return progress.snapshot(), err
 		}

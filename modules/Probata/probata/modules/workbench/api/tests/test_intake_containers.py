@@ -60,6 +60,13 @@ def intake(monkeypatch):
             return JSONResponse({"detail": {"detail": "Members must lie inside the container", "outside": ["x"]}}, 422)
         return JSONResponse({"package_id": "p1", "workflow_id": "package-x"}, status_code=202)
 
+    @upstream.post("/context/containers/{container_id}/packages/{package_id}/manifest")
+    async def republish(request: Request, container_id: str, package_id: str):
+        await record(request)
+        if package_id == "current":
+            return JSONResponse({"package_id": package_id, "workflow_id": None, "status": "current"}, 200)
+        return JSONResponse({"package_id": package_id, "workflow_id": "package-m", "status": "started"}, 202)
+
     @upstream.get("/context/containers/{container_id}/workflow/{workflow_id}")
     async def progress(request: Request, container_id: str, workflow_id: str):
         await record(request)
@@ -124,6 +131,17 @@ async def test_package_statuses_and_error_bodies_pass_through_unchanged(intake):
     refused = await client.post("/api/intake/containers/outside/packages", content=b"{}")
     assert refused.status_code == 422 and refused.json()["detail"]["outside"] == ["x"]
     assert (await client.get("/api/intake/containers/missing")).status_code == 404
+
+
+async def test_package_manifest_republish_relays_path_and_both_statuses(intake):
+    calls, client = intake
+    started = await client.post("/api/intake/containers/c1/packages/p1/manifest")
+    assert started.status_code == 202 and started.json()["workflow_id"] == "package-m"
+    current = await client.post("/api/intake/containers/c1/packages/current/manifest")
+    assert current.status_code == 200 and current.json()["status"] == "current"
+    assert [(m, p, b) for m, p, _, _, b in calls] == [
+        ("POST", "/context/containers/c1/packages/p1/manifest", b""),
+        ("POST", "/context/containers/c1/packages/current/manifest", b"")]
 
 
 async def test_progress_keeps_null_pollers_null_and_zero_zero(intake):

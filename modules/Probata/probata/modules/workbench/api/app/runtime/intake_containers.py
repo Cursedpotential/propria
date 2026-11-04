@@ -172,6 +172,20 @@ async def create_package(container_id: str, request: Request) -> Response:
                         body=await _body(request))
 
 
+@router.post("/containers/{container_id}/packages/{package_id}/manifest")
+async def republish_package_manifest(container_id: str, package_id: str, request: Request) -> Response:
+    """Publish an existing package's manifest again, keeping its package ID and pinned members.
+
+    Inputs: container ID and package ID; no body. Output: Intake's answer unchanged: 202 {package_id,
+    workflow_id, status: "started", manifest} when a manifest run started (follow it with the
+    workflow route), 200 {..., workflow_id: null, status: "current"} when the manifest is already
+    written, 404 when the package is not in that container. Effects: one hosted call. Choose it for a
+    package whose manifest is blocked or failed; marking it again with a new key would 409 on the name.
+    """
+    return await _relay(request, "POST", "/context/containers/" + _ref(container_id) + "/packages/"
+                        + _ref(package_id) + "/manifest")
+
+
 @router.get("/containers/{container_id}/workflow/{workflow_id}")
 async def read_workflow(container_id: str, workflow_id: str, request: Request) -> Response:
     """Read live or final progress of one marking run.

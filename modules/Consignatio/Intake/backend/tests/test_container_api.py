@@ -8,6 +8,9 @@ driven with a minimal service object.
 
 from __future__ import annotations
 
+import json
+import os
+
 import duckdb
 import httpx
 import pytest
@@ -49,7 +52,7 @@ async def api(monkeypatch, tmp_path):
     started: list[dict] = []
 
     async def start(prefix, key, payload):
-        started.append({"prefix": prefix, "payload": payload})
+        started.append({"prefix": prefix, "key": key, "payload": payload})
         return prefix + "workflow-1"
 
     monkeypatch.setattr(container_api, "start_workflow", start)
@@ -365,6 +368,124 @@ async def test_package_name_and_request_key_conflicts(api):
     body = {"name": "Chats!", "request_key": "other-key", "members": [{"path": "Exports/FB/"}]}
     same_slug = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
     assert same_slug.status_code == 409 and "manifest name 'Chats'" in same_slug.json()["detail"]
+
+
+async def _package_marked_without_a_manifest(client, started) -> tuple[str, dict]:
+    """Mark the FB container and a package through the route, running the package Activities with
+    no manifest write credential, as production did. Returns (package_id, package command)."""
+    await mark(command())
+    body = {"name": "Chats", "request_key": "p1", "members": [{"path": "Exports/FB/"}]}
+    created = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
+    assert created.status_code == 202
+    cmd = started.pop()["payload"]
+    resolved = await container_activities.package_members_activity({"command": cmd})
+    base = {"command": cmd, "members": resolved, "marked_at": "2026-11-04T10:00:00Z"}
+    manifest = await container_activities.write_manifest_activity(base)
+    assert manifest["status"] == "credential_missing"
+    await container_activities.mark_package_activity({**base, "manifest": manifest})
+    return created.json()["package_id"], cmd
+
+
+async def _run_republish(payload: dict) -> dict:
+    """Run a package_manifest command's two steps as ContainerWorkflow does: no members input."""
+    base = {"command": payload, "marked_at": "2026-11-04T11:00:00Z"}
+    manifest = await container_activities.write_manifest_activity(base)
+    await container_activities.mark_package_activity({**base, "manifest": manifest})
+    return manifest
+
+
+async def test_a_package_whose_manifest_was_blocked_is_republished_with_the_same_id_and_pins(
+    api, monkeypatch
+):
+    client, bucket, started = api
+    from casebible_index.investigation import container_catalog as catalog
+
+    package_id, original = await _package_marked_without_a_manifest(client, started)
+    store = await _store()
+    pins = await catalog.page_package_members(store, "matter-1", package_id)
+    # Re-submitting with a new key mints a new package ID and hits the name check: the dead end.
+    retry = {"name": "Chats", "request_key": "p2", "members": [{"path": "Exports/FB/"}]}
+    blocked = await client.post("/context/containers/c-fb/packages", json=retry, headers=HEADERS)
+    assert blocked.status_code == 409
+
+    url = f"/context/containers/c-fb/packages/{package_id}/manifest"
+    first = await client.post(url, headers=HEADERS)
+    assert first.status_code == 202 and first.json()["status"] == "started"
+    assert first.json()["package_id"] == package_id
+    assert first.json()["manifest"]["status"] == "credential_missing"
+    sent = started[-1]
+    assert sent["prefix"] == container_api.PACKAGE_PREFIX
+    payload = sent["payload"]
+    assert payload["kind"] == "package_manifest" and "members" not in payload
+    assert payload["package_id"] == package_id and payload["package_name"] == "Chats"
+    assert payload["request_key"] == original["request_key"]
+    assert payload["fingerprint"] == original["fingerprint"]
+    # A second click while that run is in flight asks for the same workflow ID (joined).
+    await client.post(url, headers=HEADERS)
+    assert started[-1]["key"] == sent["key"]
+
+    # Still no credential: the run records the blocked manifest again, and a new attempt is allowed.
+    still = await _run_republish(payload)
+    assert still["status"] == "credential_missing"
+    again = await client.post(url, headers=HEADERS)
+    assert again.status_code == 202 and started[-1]["key"] != sent["key"]
+
+    monkeypatch.setenv(
+        "INTAKE_MANIFEST_WRITE_CREDENTIALS", os.environ["INTAKE_OBJECT_STORE_CREDENTIALS"]
+    )
+    written = await _run_republish(started[-1]["payload"])
+    assert written["status"] == "written"
+    assert written["path"] == "Exports/FB.packages/Chats.propria.json"
+    body = json.loads(bucket.latest(PREFIX + written["path"])["data"])
+    assert body["package_id"] == package_id
+    assert [(m["path"], m["b2_version"]) for m in body["members"]] == [
+        (p["path"], p["b2_version"]) for p in pins
+    ]
+    assert await catalog.page_package_members(store, "matter-1", package_id) == pins
+    packages = await catalog.packages_of(store, "matter-1", "c-fb")
+    assert [(p["package_id"], p["member_count"], p["fingerprint"]) for p in packages] == [
+        (package_id, len(pins), original["fingerprint"])
+    ]
+    # The original request key still names the same package, so re-submitting it is not a 409.
+    same = {"name": "Chats", "request_key": "p1", "members": [{"path": "Exports/FB/"}]}
+    rejoin = await client.post("/context/containers/c-fb/packages", json=same, headers=HEADERS)
+    assert rejoin.status_code == 202 and rejoin.json()["package_id"] == package_id
+
+    count = len(started)
+    current = await client.post(url, headers=HEADERS)
+    assert current.status_code == 200 and current.json()["status"] == "current"
+    assert current.json()["workflow_id"] is None
+    assert current.json()["manifest"]["b2_version"] == written["b2_version"]
+    assert len(started) == count, "a current manifest starts nothing"
+
+
+async def test_package_manifest_republish_answers_404_outside_its_container(api):
+    client, _, started = api
+    package_id, _ = await _package_marked_without_a_manifest(client, started)
+    missing_container = await client.post(
+        f"/context/containers/nope/packages/{package_id}/manifest", headers=HEADERS
+    )
+    assert missing_container.status_code == 404
+    missing_package = await client.post(
+        "/context/containers/c-fb/packages/nope/manifest", headers=HEADERS
+    )
+    assert missing_package.status_code == 404
+    other_matter = await client.post(
+        f"/context/containers/c-fb/packages/{package_id}/manifest",
+        headers={**HEADERS, "X-Propria-Matter-Id": "matter-2"},
+    )
+    assert other_matter.status_code == 404
+    assert started == []
+
+
+def test_a_package_manifest_is_stale_once_the_container_manifest_moves():
+    written = {"manifest": {"status": "written", "container_manifest_b2_version": "v1"}}
+    assert container_api.manifest_current(written, {"manifest": {"b2_version": "v1"}})
+    assert not container_api.manifest_current(written, {"manifest": {"b2_version": "v2"}})
+    blocked = {"manifest": {"status": "credential_missing"}}
+    assert not container_api.manifest_current(blocked, {"manifest": {}})
+    orphan = {"manifest": {"status": "written"}}
+    assert container_api.manifest_current(orphan, {"manifest": {"status": "credential_missing"}})
 
 
 async def _store():

@@ -16,7 +16,7 @@ from datetime import timedelta
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import ValidationError
 
 from ..catalog_source import catalog_dsn
@@ -479,6 +479,86 @@ async def create_package(who: Caller, container_id: Id, request: Request) -> dic
         PACKAGE_PREFIX, [subject, matter, container_id, body.request_key, fingerprint], payload
     )
     return {"package_id": package_id, "workflow_id": workflow_id}
+
+
+def manifest_current(package: dict, container: dict) -> bool:
+    """Say whether a package's manifest is written and references the container's current manifest.
+
+    Inputs: the package (``get_package``) and container rows. Output: True when nothing needs
+    republishing. Effects: none. A package written before the container manifest existed (or
+    before the container manifest moved to a new B2 version) is stale and gets republished.
+    """
+    manifest = package.get("manifest") or {}
+    container_version = ((container.get("manifest") or {}).get("b2_version")) or None
+    return manifest.get("status") == "written" and (
+        (manifest.get("container_manifest_b2_version") or None) == container_version
+    )
+
+
+@router.post("/{container_id}/packages/{package_id}/manifest")
+async def republish_package_manifest(
+    who: Caller, container_id: Id, package_id: Id, response: Response
+) -> dict:
+    """Publish an existing package's manifest again, keeping its package ID and pinned members.
+
+    Inputs: container ID and package ID (no body). Output: {package_id, workflow_id, status:
+    started|current, manifest}. ``started`` (202) means a ContainerWorkflow run of kind
+    ``package_manifest`` was started (or joined while one is running): it writes
+    ``<container>.packages/<name>.propria.json`` from the stored member rows through
+    intake_write_manifest_activity, then re-records the mark. ``current`` (200, workflow_id null)
+    means the manifest is already written against the container's current manifest and nothing was
+    started. Effects: catalog reads and at most one Temporal start; members are never re-resolved.
+    404 when the container or package is unknown in the caller's scope. Choose it to recover a
+    package whose manifest was blocked (credential missing) or failed; marking the package again
+    with a new request key would mint a new package ID and hit the name 409.
+    """
+    subject, matter = who
+    async with graph_session(subject) as (cs, _, _):
+        row = await catalog.get_container(cs, matter, container_id)
+        if row is None:
+            raise HTTPException(404, "Container is unavailable in the selected scope")
+        package = await catalog.get_package(cs, matter, container_id, package_id)
+    if package is None:
+        raise HTTPException(404, "Package is unavailable in this container")
+    if manifest_current(package, row):
+        response.status_code = 200
+        return {
+            "package_id": package_id,
+            "workflow_id": None,
+            "status": "current",
+            "manifest": package["manifest"],
+        }
+    payload = {
+        "kind": "package_manifest",
+        "mode": "LIVE",  # the Go workflow still expects the field
+        "subject": subject,
+        "matter_id": matter,
+        "request_key": package["request_key"] or package_id,
+        "container_id": container_id,
+        "root": row["root"],
+        "path": row["path"],
+        "base": row["base"],
+        "path_kind": row["kind"],
+        "label": row["label"],
+        "package_id": package_id,
+        "package_name": package["name"],
+        "fingerprint": package["fingerprint"],
+        "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+    }
+    # The package row's revision moves on every recorded run, so each completed attempt frees a new
+    # ID while concurrent clicks during one run join it.
+    workflow_id = await start_workflow(
+        PACKAGE_PREFIX,
+        ["manifest", subject, matter, container_id, package_id, str(package["revision"])],
+        payload,
+    )
+    response.status_code = 202
+    return {
+        "package_id": package_id,
+        "workflow_id": workflow_id,
+        "status": "started",
+        "manifest": package["manifest"],
+    }
 
 
 async def queue_pollers(client: Any, task_queue: str, activity: bool = False) -> int | None:
