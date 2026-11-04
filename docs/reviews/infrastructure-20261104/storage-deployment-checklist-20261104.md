@@ -23,7 +23,7 @@ The same root contract requires main-only commits/deployment and no new infrastr
 ## Known live dependencies from this investigation
 
 - `rclone-openlist` is still consumed by SuperIndex API/worker and intake-engine; preserve mount location, read/write intent and propagation before any replacement.
-- The Intake backup replacement's first observed run failed container selection despite healthy status. Verify actual exports, object readback and restore/coverage before retiring the old schedule.
+- Intake backup status updated 06:48 UTC: replacement deployed 06:15:50; run completed 06:19:55 with 16 exports and zero failures. Independent mounted readback at 06:48:05 verified all 16 SHA-256 values, totaling 1,352,773,937 bytes. Old service/timer are not-found/inactive. Direct B2 API durability and a restore test remain unverified; mounted-file hashes do not establish either. The host inventory retains the earlier failed-run history.
 - Temporal archive-sync was still verified as the host timer at the observation time. Coordinate with its existing owner and avoid two concurrent movers.
 - PostgreSQL consolidation must retain both distinct `casebible` datasets until an approved explicit mapping and tested cutover are ready. The separate SuperIndex store exception above matters before choosing a target.
 
