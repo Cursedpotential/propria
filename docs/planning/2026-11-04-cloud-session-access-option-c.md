@@ -1,7 +1,7 @@
 # Cloud-session access, option C: tailnet join plus selected public APIs
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-04_
-> Status: proposal for owner sign-off. Nothing has been made public or changed in the tailnet policy.
+> Status (05:40 EST): the owner chose the Traefik + Cloudflare route (2026-11-04 02:54). LiteLLM's route is written and waits on two owner steps; tool-gateway is blocked on an owner decision. Nothing is public yet. See "Progress" at the end.
 
 ## What the owner chose
 
@@ -108,3 +108,38 @@ There are two ways, and both need sign-off.
 - The rule for a candidate: it refuses every call without a credential, and its credential is a header the network-secrets proxy can add.
 - Classing surreal, infisical, coolify, authentik, devbox and kasm as "never public" even though they require a login.
 - Defaulting to the Traefik + Cloudflare route over Funnel.
+
+## Progress (2026-11-04, after the owner chose Traefik + Cloudflare)
+
+### LiteLLM: route written, waiting on two owner steps
+
+- Route: `modules/Probata/probata/deploy/proxy-dynamic/ovh-app-litellm-public.yaml`, a Traefik dynamic configuration.
+  - Host `llm.mitechconsult.com`, inference paths only (`/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/rerank`, `/v1/models`, plus the forms without `/v1`).
+  - `/ui` and the key, user, model and spend management paths are not routed.
+  - Target: LiteLLM's existing tailnet port `100.72.169.40:4110`.
+- The LiteLLM service (`rikoni2ph5wcyv4zfedj0yve`) was **not** edited. Its compose holds provider keys and the salt key inline. A patch built from the plugin's redacted copy would have overwritten them with redaction text.
+- Owner steps:
+  1. **DNS:** in the Cloudflare dashboard, add `llm` to `mitechconsult.com`: A record, `40.160.5.19`, DNS only (grey cloud). The automated attempt was refused by the session's safety check on DNS changes. No Cloudflare DNS token remains in `~/.secrets` anyway.
+  2. **Route:** Coolify, Servers, ovh-app, Proxy, Dynamic Configurations: add `litellm-public.yaml` with the file's contents. Coolify's API can only replace the proxy's whole compose, not add one route.
+  3. **Key:** create a LiteLLM virtual key for cloud sessions in LiteLLM's UI (`https://litellm.tilapia-skilift.ts.net/ui`, Keys). Do not use the master key, which can create keys and change models.
+  4. **Cloud environment:** add a network secret for host `llm.mitechconsult.com` holding that virtual key.
+- Verification after steps 1 and 2:
+  - `https://llm.mitechconsult.com/v1/models` answers 401 without a key;
+  - `/ui` answers 404;
+  - one chat call with the virtual key succeeds.
+  - Not yet done. Also unproven: that the coolify-proxy container can reach `100.72.169.40:4110`. A container on the `probata` bridge reached the same host's tailnet address on 2026-09-20.
+
+### tool-gateway: blocked on an owner decision
+
+- tool-gateway listens only on its own Tailscale address (tsnet).
+- Its HTTP layer rejects any caller that is not a tailnet device, in every mode (`modules/engine/cmd/tool-gateway/main.go`, `buildListener` comment). This is by design, under the owner's "tsnet per service, tailnet-only bind" rule.
+- So a Traefik route would always be rejected.
+- Its tools are already reachable without Tailscale through ContextForge's `atomic-tools` virtual server (58 tools, live 2026-11-04) at `mcp.mitechconsult.com`, using the ContextForge token.
+- Options:
+  - **(a), default:** keep tool-gateway tailnet-only. Cloud sessions use the tailnet join for its HTTP API, and ContextForge (token as a network secret for `mcp.mitechconsult.com`) for its tools.
+  - **(b):** add a second listener that accepts the bearer token without a tailnet check, for Traefik only. That is a code change in the engine, and it reverses the tailnet-only rule for this service.
+
+### ContextForge
+
+- Already public and token-gated.
+- Owner step: add the ContextForge token as a network secret for `mcp.mitechconsult.com` in the cloud environment.

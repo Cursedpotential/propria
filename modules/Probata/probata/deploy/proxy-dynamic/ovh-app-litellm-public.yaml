@@ -1,0 +1,38 @@
+# Public route for LiteLLM's inference API (option C, owner 2026-11-04: "Traefik + Cloudflare").
+# Byline: Claude Code · Opus 5.5 · 2026-11-04
+#
+# Where it goes: Coolify -> Servers -> ovh-app -> Proxy -> Dynamic Configurations -> Add,
+# file name `litellm-public.yaml`, paste this file. Coolify's API cannot add a dynamic
+# configuration (it can only replace the proxy's whole compose), so this is a UI step.
+# Needs the DNS record first: llm.mitechconsult.com A 40.160.5.19, DNS-only (not proxied),
+# so the Let's Encrypt challenge for the certificate can reach Traefik.
+#
+# What it exposes: only the inference endpoints. The admin UI (/ui), key, user, model and
+# spend management stay unrouted, so the public name returns 404 for them. LiteLLM itself
+# still requires a key on every routed path (401 without one, checked 2026-11-04).
+# Cloud sessions use a LiteLLM virtual key (not the master key), held as a network secret
+# for llm.mitechconsult.com in the cloud environment.
+#
+# Target: LiteLLM's published tailnet port on ovh-app (service litellm-model-gateway,
+# rikoni2ph5wcyv4zfedj0yve, 100.72.169.40:4110 -> 4000). The service itself is unchanged.
+
+http:
+  routers:
+    litellm-public:
+      rule: >-
+        Host(`llm.mitechconsult.com`) && (
+        PathPrefix(`/v1/chat/completions`) || PathPrefix(`/chat/completions`) ||
+        PathPrefix(`/v1/completions`) || PathPrefix(`/completions`) ||
+        PathPrefix(`/v1/embeddings`) || PathPrefix(`/embeddings`) ||
+        PathPrefix(`/v1/rerank`) || PathPrefix(`/rerank`) ||
+        Path(`/v1/models`) || Path(`/models`) )
+      entryPoints:
+        - https
+      service: litellm-public
+      tls:
+        certResolver: letsencrypt
+  services:
+    litellm-public:
+      loadBalancer:
+        servers:
+          - url: "http://100.72.169.40:4110"
