@@ -306,15 +306,11 @@ Every brief carries these, or the agent cannot comply:
 
 ### Setup
 
-Derived from the module manifests; not a documented owner command.
+`scripts/setup/session-start.sh` brings every module's dependencies up to date. It runs as a SessionStart hook in local and cloud sessions; run it by hand with `bash scripts/setup/session-start.sh`. It syncs only what changed since its last run and logs to `<git-dir>/propria-env/session-start.log`. _Claude Code · Opus 5.5 · 2026-11-04_
 
-```sh
-cd modules/Probata/probata && uv sync
-cd modules/Probata/probata/modules/workbench/web && npm ci
-cd modules/Consignatio/Intake && npm install
-cd modules/Consignatio/Intake/backend && uv sync
-```
-
+- Cloud sessions: paste `scripts/setup/cloud-setup.sh` into the cloud environment's **Setup script** field. It installs the toolchains the cloud image lacks (Go 1.26.6, Python 3.12/3.13); the session-start script installs the project dependencies.
+- Use `uv sync --frozen --extra dev --inexact`, not plain `uv sync`. Plain `uv sync` uninstalls the `dev` extra (pytest, ruff) and any package added by hand (verified 2026-11-04).
+- The script runs `npm ci` only where `node_modules` is missing. If a lockfile changes later, it reports this instead, because `npm ci` deletes `node_modules` under any session using a shared checkout.
 - CI installs workbench web with `npm ci --no-audit --no-fund`.
 - `backend:test` and `backend:lint` need the Intake backend venv from `uv sync`.
 - `modules/Legal-desktop` has its own `uv.lock`.
