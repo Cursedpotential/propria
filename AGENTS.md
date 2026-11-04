@@ -126,6 +126,7 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
 - Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
 - Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
+- Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. No feature-branch deploys. Retiring worktrees is a separate, later task.
 
 ### Context-first ingestion is the current operating rule (owner, 2026-10-08)
 
