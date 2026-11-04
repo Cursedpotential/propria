@@ -759,3 +759,24 @@ def test_default_root_is_the_whole_bucket(monkeypatch):
     monkeypatch.delenv("SOURCE_ROOTS_JSON", raising=False)
     root = configured_roots()["b2-vault"]
     assert (root.bucket, root.prefix) == ("salem-data", "")
+
+
+def test_postgres_catalog_sql_quotes_every_value_and_bounds_the_prefix(monkeypatch):
+    """On the real catalog the SQL runs inside PostgreSQL; every value must arrive as a literal."""
+    seen: list[str] = []
+    monkeypatch.setattr(container_tree, "_on_postgres", lambda con: True)
+
+    def rows(con, sql):
+        seen.append(sql)
+        return []
+
+    monkeypatch.setattr(container_tree, "_pg_rows", rows)
+    container_tree.catalog_tree(None, "salem-data", "a'b/", after="x'y")
+    assert "si.si_catalog_children('salem-data', 'a''b/', 'x''y', 201)" in seen[-1]
+    container_tree.catalog_search(None, ["salem-data"], "consignatio/", "o'neil_%")
+    sql = seen[-1]
+    assert "key >= 'consignatio/' AND key < 'consignatio0'" in sql
+    assert "LIKE '%o''neil\\_\\%%' ESCAPE '\\'" in sql
+    assert container_tree._pg_upper("consignatio/") == "consignatio0"
+    with pytest.raises(ValueError):
+        container_tree._pg_text("bad\x00")

@@ -22,6 +22,36 @@ from ..object_store import VersionPage
 from .container_models import ContainerRoot, archive_suffix
 
 CATALOG_VIEW = "catalog.si.si_superindex_source_current"
+# On the real catalog (PostgreSQL), tree and search run inside PostgreSQL against the byte-ordered
+# copy and its folder walk (casebible/tools/si_catalog_current_20261104.sql). Reading the view
+# through DuckDB and filtering afterwards pulled all 2.45M current rows per request (23-25 s).
+PG_CATALOG = "si.si_catalog_current"
+PG_CHILDREN = "si.si_catalog_children"
+
+
+def _on_postgres(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether ``catalog`` is the attached PostgreSQL catalog (False for an in-process stand-in)."""
+    row = con.execute(
+        "SELECT type FROM duckdb_databases() WHERE database_name = 'catalog'"
+    ).fetchone()
+    return bool(row) and row[0] == "postgres"
+
+
+def _pg_text(value: str) -> str:
+    """Quote a value as a PostgreSQL string literal (standard_conforming_strings is on)."""
+    if "\x00" in value:
+        raise ValueError("text must not contain NUL")
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _pg_upper(prefix: str) -> str:
+    """The first byte-order string past every key that starts with ``prefix`` (prefix non-empty)."""
+    return prefix[:-1] + chr(ord(prefix[-1]) + 1)
+
+
+def _pg_rows(con: duckdb.DuckDBPyConnection, sql: str) -> list[tuple]:
+    """Run ``sql`` inside the attached PostgreSQL catalog and return its rows."""
+    return con.execute("SELECT * FROM postgres_query('catalog', ?)", [sql]).fetchall()
 
 
 def entry_kind(path: str, folder: bool) -> str:
@@ -121,6 +151,13 @@ def catalog_tree(
     when the owner browses the catalog root; it can lag the live bucket and carries no versions.
     """
     start = len(key_prefix) + 1
+    if _on_postgres(con):
+        rows = _pg_rows(
+            con,
+            f"SELECT seg, has_children, size, modified FROM {PG_CHILDREN}("
+            f"{_pg_text(bucket)}, {_pg_text(key_prefix)}, {_pg_text(after)}, {int(limit) + 1})",
+        )
+        return _tree_entries(rows, key_prefix, limit)
     rows = con.execute(
         f"""SELECT split_part(substr(key, ?), '/', 1) AS seg,
                    bool_or(strpos(substr(key, ?), '/') > 0) AS has_children,
@@ -131,6 +168,13 @@ def catalog_tree(
             ORDER BY seg LIMIT ?""",
         [start, start, bucket, key_prefix, after, limit + 1],
     ).fetchall()
+    return _tree_entries(rows, key_prefix, limit)
+
+
+def _tree_entries(
+    rows: list, key_prefix: str, limit: int
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Shape (segment, has_children, size, modified) rows into tree entries and the next cursor."""
     entries = []
     for seg, has_children, size, modified in rows[:limit]:
         path = key_prefix + seg
@@ -167,6 +211,24 @@ def catalog_search(
     """
     marks = ",".join("?" for _ in buckets)
     last_bucket, last_key = _decode_hit_cursor(after)
+    if _on_postgres(con):
+        if not buckets:
+            return [], None
+        span = (
+            f" AND key >= {_pg_text(key_prefix)} AND key < {_pg_text(_pg_upper(key_prefix))}"
+            if key_prefix
+            else ""
+        )
+        rows = _pg_rows(
+            con,
+            f"SELECT key, size, modtime::text, bucket FROM {PG_CATALOG}"
+            f" WHERE bucket IN ({', '.join(_pg_text(b) for b in buckets)}){span}"
+            f' AND lower(key COLLATE "default") LIKE {_pg_text("%" + _like(query.lower()) + "%")}'
+            " ESCAPE '\\'"
+            f" AND (bucket, key) > ({_pg_text(last_bucket)}, {_pg_text(last_key)})"
+            f" ORDER BY bucket, key LIMIT {int(limit) + 1}",
+        )
+        return _search_entries(rows, limit)
     rows = con.execute(
         f"""SELECT key, size, CAST(modtime AS VARCHAR), bucket FROM {CATALOG_VIEW}
             WHERE bucket IN ({marks}) AND starts_with(key, ?)
@@ -175,6 +237,11 @@ def catalog_search(
             ORDER BY bucket, key LIMIT ?""",
         [*buckets, key_prefix, "%" + _like(query.lower()) + "%", last_bucket, last_key, limit + 1],
     ).fetchall()
+    return _search_entries(rows, limit)
+
+
+def _search_entries(rows: list, limit: int) -> tuple[list[dict[str, Any]], str | None]:
+    """Shape (key, size, modified, bucket) rows into search entries and the next cursor."""
     entries = [
         {
             "name": PurePosixPath(key).name,

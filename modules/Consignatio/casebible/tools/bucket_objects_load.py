@@ -289,6 +289,9 @@ def load_sql(receipt: dict, tsv: Path) -> str:
     values += [str(r['object_count']), str(r['object_bytes']), literal(r['raw_sha256']), str(r['raw_bytes']), literal(json.dumps(r)) + '::jsonb']
     sql += 'INSERT INTO si.si_bucket_listing_receipts(provider,bucket,listed_at,generation_id,status,scope,object_count,object_bytes,raw_sha256,raw_bytes,receipt) VALUES (' + ','.join(values) + ') ON CONFLICT DO NOTHING;\n'
     sql += "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM si.si_bucket_listing_receipts WHERE " + where + ' AND generation_id=' + literal(r['generation_id']) + ' AND status=' + literal(r['status']) + ") THEN RAISE EXCEPTION 'Receipt collision'; END IF; END $$;\nCOMMIT;\n"
+    # Keep the Superindex's fast tree/search copy in step with the new listing (2026-11-04,
+    # si_catalog_current_20261104.sql). Skipped where that object does not exist yet.
+    sql += "DO $$ BEGIN IF to_regprocedure('si.si_refresh_catalog_current()') IS NOT NULL THEN PERFORM si.si_refresh_catalog_current(); END IF; END $$;\n"
     sql += "SELECT json_build_object('provider',provider,'bucket',bucket,'listed_at',listed_at,'status',status,'objects',object_count,'bytes',object_bytes,'generation_id',generation_id) FROM si.si_bucket_listing_receipts WHERE " + where + ';\n'
     return sql
 
