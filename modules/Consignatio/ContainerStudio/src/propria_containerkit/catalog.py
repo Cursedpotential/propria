@@ -232,6 +232,31 @@ class SuperindexCatalog:
             })
         return out
 
+    NAME_SQL = (
+        "SELECT key, size, object_version_id, sha1 FROM si.si_catalog_current"
+        " WHERE bucket = %(bucket)s AND lower(key COLLATE \"default\") LIKE %(pattern)s ESCAPE '\\'"
+        " ORDER BY key LIMIT %(limit)s"
+    )
+
+    @staticmethod
+    def _like(text: str) -> str:
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+    def find_name(self, name: str, *, limit: int = 20) -> list[dict]:
+        """Every current object in the bucket whose file name is ``name`` (case-insensitive).
+
+        Inputs: a bare file name. Output: [{key, size, object_version_id, sha1}], at most
+        ``limit``. Effects: one indexed read-only query; the whole bucket is searched, not just
+        this reader's prefix, so pieces moved elsewhere (including into the Case Vault) are found.
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+        if not name or "/" in name:
+            raise ValueError("a bare file name is required")
+        pattern = "%/" + self._like(name.lower())
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
+            return list(conn.execute(self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}))
+
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
         """Page through the prefix by key; never claims the listing is newer than its inventory."""
         try:

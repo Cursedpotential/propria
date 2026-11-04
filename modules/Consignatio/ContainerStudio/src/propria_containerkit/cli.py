@@ -93,6 +93,10 @@ def parser():
     d.add_argument('--prefix',default='consignatio/vault/v1/',help='Superindex key prefix to scan (default: the vault/v1 origin)')
     d.add_argument('--save',action='store_true',help='Save the proposals to the configured workspace database')
     d.add_argument('--provider',default='auto');d.add_argument('--limit',type=int,default=100000)
+    ra=sub.add_parser('reassemble',help='Confirm Superindex proposals from their own indexes and look bucket-wide for what they expect')
+    ra.add_argument('--prefix',required=True,help='Superindex key prefix, e.g. consignatio/vault/v1/Evidence/Phone Records/')
+    ra.add_argument('--provider',default='auto');ra.add_argument('--details',action='store_true')
+    ra.add_argument('--save',action='store_true',help='Save the confirmed proposals to the configured workspace')
     p=sub.add_parser('promote-local',help='Explicit COPY-only verified promotion into a new Vault')
     _add_source(p);p.add_argument('--destination',required=True)
     p.add_argument('--approve-copy',action='store_true',help='Explicit copy and SHA-256 verification; never delete source')
@@ -221,6 +225,28 @@ def main(argv=None):
                 with SurrealWorkspace(WorkspaceConfig.load()) as ws:
                     saved=ws.save_report(report,source_label='superindex-catalog-scan')['saved']
             _dump({'summary':_summary(report),'saved':saved,'note':'Content and package bytes were not inspected'})
+        elif args.cmd=='reassemble':
+            import os
+            from .catalog import SuperindexCatalog
+            from .reassembly import reassemble
+            from .storage import S3Storage
+            dsn=os.environ.get('CS_SUPERINDEX_DSN','')
+            region=os.environ.get('CS_B2_REGION','')
+            if not dsn or not region:raise ValueError('Set CS_SUPERINDEX_DSN and CS_B2_REGION; B2 keys come from the AWS_* credential chain')
+            cat=SuperindexCatalog(dsn=dsn,key_prefix=args.prefix)
+            rows=list(cat.scan(CatalogQuery(limit=10_000_000)))
+            b2=S3Storage.b2(bucket=cat.bucket,region=region,prefix=args.prefix.rstrip('/'))
+            report,stats=reassemble(rows,opener=b2.open,lookup=cat.find_name,scope='superindex:'+args.prefix,
+                                    provider=args.provider,identity='superindex:'+args.prefix)
+            saved=None
+            if args.save:
+                from .workspace import SurrealWorkspace,WorkspaceConfig
+                with SurrealWorkspace(WorkspaceConfig.load()) as ws:
+                    saved=ws.save_report(report,source_label='superindex-reassemble')['saved']
+            found=[r for r in report.relationships if r.get('type')=='FOUND_ELSEWHERE_CANDIDATE']
+            _dump({'stats':stats,'summary':_summary(report),'saved':saved,
+                   'found_elsewhere':found if args.details else found[:20],
+                   'not_found':[u for u in report.unresolved if u.get('code')=='expected_not_found'][:50]})
         elif args.cmd=='plugins':
             _dump({'implemented':[{'name':p.name,'version':p.version,'capabilities':getattr(p,'capabilities',{})} for p in DETECTORS.values()],
                    'planned_only':['instagram','whatsapp','sms_mms','chatgpt','claude','perplexity']})
