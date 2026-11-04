@@ -308,6 +308,7 @@ from cocoindex.resources.file import FileLike, PatternFilePathMatcher
 from numpy.typing import NDArray
 from source_registry import SourceSpec, load_sources
 from retention import RetainingConnection
+from source_presence import DeclaredSourcePresence
 from cdc_verify import decode_markdown
 from chunk_batching import group_for_batching
 from nim_input import embed_input
@@ -881,14 +882,18 @@ class DocstoreConnectionFactory(surrealdb.ConnectionFactory):
     `_connect` mirrors cocoindex 1.1.0's own body with only the constructor arguments added;
     re-check it when cocoindex is upgraded.
 
-    `acquire` hands the connector a RetainingConnection (retention.py), so a document the
-    source no longer declares is retracted, never deleted. It is a ConnectionFactory subclass
+    `acquire` hands the connector a RetainingConnection (retention.py): a source that disappears
+    is held unless named in DOCSTORE_RETRACT_PATHS, and a named document is retracted, never
+    deleted. It is a ConnectionFactory subclass
     because cocoindex 1.1.0 type-checks the context value (a plain wrapper object fails with
     "expected ConnectionFactory"). Byline: Claude Code · Opus 5.5 · 2026-11-04.
     """
 
     async def acquire(self):
-        return RetainingConnection(await super().acquire())
+        # Retract paths are read per acquire so they belong to this run's request (worker api.py sets
+        # DOCSTORE_RETRACT_PATHS for the ingest child only when retract_paths were named).
+        retract = frozenset(filter(None, os.environ.get("DOCSTORE_RETRACT_PATHS", "").split("\n")))
+        return RetainingConnection(await super().acquire(), DeclaredSourcePresence(SOURCE_SPECS), retract)
 
     async def _connect(self):
         from surrealdb import AsyncSurreal

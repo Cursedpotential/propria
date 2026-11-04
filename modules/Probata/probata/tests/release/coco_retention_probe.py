@@ -101,12 +101,39 @@ async def main():
     original = root / ROOTS["probata"][0] / "test.md"
     quarantine = root / "to_be_deleted"
     quarantine.mkdir(exist_ok=True)
+    before = rows(await db.query("SELECT status, source_path FROM document:docs_test_md;"))[0]
+    chunks_before = rows(await db.query("SELECT count() AS n FROM chunk WHERE source_path = $p GROUP ALL;",
+                                        {"p": before["source_path"]}))[0]["n"]
+    edges_before = rows(await db.query("SELECT count() AS n FROM chunk_of WHERE out = document:docs_test_md GROUP ALL;"))[0]["n"]
     original.replace(quarantine / "test.md")
-    await flow._run_checked()
+
+    # Unnamed removal: the run must FAIL (RetractionHeld) and nothing about the document may change.
+    # Byline: Claude Code · Opus 5.5 · 2026-11-04 (policy: dot's retention_policy.py).
+    try:
+        await flow._run_checked()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("an unnamed missing source was not held")
+    held = rows(await db.query("SELECT status, body FROM document:docs_test_md;"))[0]
+    chunks_held = rows(await db.query("SELECT count() AS n FROM chunk WHERE source_path = $p GROUP ALL;",
+                                      {"p": before["source_path"]}))[0]["n"]
+    edges_held = rows(await db.query("SELECT count() AS n FROM chunk_of WHERE out = document:docs_test_md GROUP ALL;"))[0]["n"]
+    assert held["status"] == before["status"] != "retracted" and held["body"], held
+    assert (chunks_held, edges_held) == (chunks_before, edges_before) and chunks_before > 0, (chunks_held, edges_held)
+
+    # Named removal: retracted, body kept.
+    os.environ["DOCSTORE_RETRACT_PATHS"] = before["source_path"]
+    try:
+        await flow._run_checked()
+    finally:
+        os.environ.pop("DOCSTORE_RETRACT_PATHS", None)
     retained = rows(await db.query("SELECT * FROM document:docs_test_md;"))
     assert retained[0]["status"] == "retracted" and retained[0]["body"]
     print(
-        f"COCOINDEX_RETENTION_VERIFIED: {len(ROOTS)} documents, real connector, removed source retained, zero model calls"
+        f"COCOINDEX_RETENTION_VERIFIED: {len(ROOTS)} documents, real connector; unnamed removal held "
+        f"({chunks_held} chunks, {edges_held} chunk_of kept, run failed); named removal retracted with body; "
+        "zero model calls"
     )
     await db.close()
 
