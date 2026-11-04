@@ -184,3 +184,29 @@ def test_live_channel_emits_change_for_scratch_insert() -> None:
         server.server.should_exit = True
         server.join(10)
         asyncio.run(admin("REMOVE TABLE IF EXISTS cs_live_probe;"))
+
+
+def test_password_file_is_read_when_password_unset(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """CS_DB_PASSWORD_FILE supplies the password to both the mount and the live channel; a missing file is named."""
+    from server.studio.live import studio_source, with_password_file
+
+    secret = tmp_path / "password"
+    secret.write_text("s3cret\n", encoding="utf-8")
+    env = {
+        "CS_DB_MODE": "hosted",
+        "CS_DB_URL": "ws://127.0.0.1:1/rpc",
+        "CS_DB_USERNAME": "container_studio",
+        "CS_DB_PASSWORD_FILE": str(secret),
+    }
+    resolved = with_password_file(env)
+    assert isinstance(resolved, dict) and resolved["CS_DB_PASSWORD"] == "s3cret"
+    source = studio_source(env)
+    assert isinstance(source, LiveSource) and source.signin["password"] == "s3cret"
+    missing = with_password_file({**env, "CS_DB_PASSWORD_FILE": str(tmp_path / "absent")})
+    assert isinstance(missing, str) and "CS_DB_PASSWORD_FILE is unreadable" in missing
+    _env(monkeypatch, **env, CS_DATA_DIR=str(tmp_path))
+    app = FastAPI()
+    register_studio(app)
+    with TestClient(app) as client:
+        body = client.get("/api/studio/api/health").json()
+        assert body["status"] == "database_unavailable", body

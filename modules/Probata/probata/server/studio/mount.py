@@ -62,12 +62,17 @@ class StudioMount:
         kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``). ``accept`` is
         the Platform API's in-process Accept (AcceptService.import_bundle), handed to the kit's Accept route (C4).
         """
-        env = dict(os.environ if environ is None else environ)
+        from server.studio.live import with_password_file
+
+        resolved = with_password_file(os.environ if environ is None else environ)
+        if isinstance(resolved, str):
+            return cls._failed(f"Container Studio configuration is invalid: {resolved}")
+        env = resolved
         mode = (env.get("CS_DB_MODE") or "").strip().lower()
         if mode != "hosted":
             return cls._failed(
                 "Container Studio is not configured in the Platform API: set CS_DB_MODE=hosted, CS_DB_URL, "
-                "CS_DB_USERNAME, CS_DB_PASSWORD and CS_SCAN_ROOTS_JSON"
+                "CS_DB_USERNAME, CS_DB_PASSWORD (or CS_DB_PASSWORD_FILE) and CS_SCAN_ROOTS_JSON"
             )
         try:
             from propria_containerkit.api import configured_roots, create_app

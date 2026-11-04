@@ -84,6 +84,23 @@ class LiveSource:
         return self.url.rstrip("/").removesuffix("/rpc")
 
 
+def with_password_file(env: Mapping[str, str]) -> dict[str, str] | str:
+    """Return the environment with CS_DB_PASSWORD read from CS_DB_PASSWORD_FILE, or the reason it can't be read.
+
+    Inputs: environment. Output: a copy of it, or an error string. Side effects: reads one secret file, only when
+    CS_DB_PASSWORD is unset and CS_DB_PASSWORD_FILE is set. Lets the Platform API mount the secret file from
+    /data/probata/secrets instead of carrying the password in Coolify env.
+    """
+    out = dict(env)
+    path = out.get("CS_DB_PASSWORD_FILE") or ""
+    if not out.get("CS_DB_PASSWORD") and path:
+        try:
+            out["CS_DB_PASSWORD"] = Path(path).read_text(encoding="utf-8").rstrip("\r\n")
+        except OSError as exc:
+            return f"CS_DB_PASSWORD_FILE is unreadable: {exc}"
+    return out
+
+
 def studio_source(env: Mapping[str, str]) -> LiveSource | str:
     """Build the Container Studio source from CS_DB_* settings, or return the reason it is not configured.
 
@@ -92,10 +109,14 @@ def studio_source(env: Mapping[str, str]) -> LiveSource | str:
     """
     if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
         return "not configured: set CS_DB_MODE=hosted and CS_DB_URL"
+    resolved = with_password_file(env)
+    if isinstance(resolved, str):
+        return resolved
+    env = resolved
     url = (env.get("CS_DB_URL") or "").strip()
     user, password = env.get("CS_DB_USERNAME") or "", env.get("CS_DB_PASSWORD") or ""
     if not url or not user or not password:
-        return "not configured: set CS_DB_URL, CS_DB_USERNAME and CS_DB_PASSWORD"
+        return "not configured: set CS_DB_URL, CS_DB_USERNAME and CS_DB_PASSWORD (or CS_DB_PASSWORD_FILE)"
     namespace = env.get("CS_DB_NAMESPACE") or "container_studio"
     database = env.get("CS_DB_DATABASE") or "workspace"
     level = (env.get("CS_DB_AUTH_LEVEL") or "database").lower()
