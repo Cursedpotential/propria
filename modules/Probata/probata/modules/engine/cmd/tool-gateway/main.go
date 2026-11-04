@@ -97,7 +97,7 @@ func run() error {
 		return err
 	}
 
-	resolver, schemes, err := buildResolver()
+	resolver, opener, schemes, err := buildResolver()
 	if err != nil {
 		return err
 	}
@@ -107,6 +107,7 @@ func run() error {
 			Runner:         runner,
 			Resolve:        resolver,
 			MaterializeDir: materializeDir,
+			Open:           opener,
 		},
 		Index: toolIndexFunc(runtimeBaseURL),
 	}
@@ -158,25 +159,25 @@ func run() error {
 }
 
 // buildResolver assembles the scheme router from whatever credentials are
-// mounted. An unregistered scheme fails closed rather than silently falling
-// back to some default provider.
-func buildResolver() (platformpostgres.ImmutableAcquisitionResolver, []string, error) {
-	sealRoot, err := requireEnv("TOOL_GATEWAY_SEAL_DIR")
-	if err != nil {
-		return nil, nil, fmt.Errorf("%w (the directory this gateway seals fetched objects into)", err)
-	}
+// mounted, plus the opener for the references it returns. An unregistered scheme
+// fails closed rather than silently falling back to some default provider.
+// Owner, 2026-11-04: the gateway keeps no copy of any source. Bucket objects and
+// remote uploads are hashed while streaming and referenced where they live; the
+// only bytes on this host are the short-lived materialized copy a tool reads.
+func buildResolver() (platformpostgres.ImmutableAcquisitionResolver, acquisition.Opener, []string, error) {
 	resolvers := map[string]platformpostgres.ImmutableAcquisitionResolver{}
+	openers := map[string]acquisition.Opener{}
 	var schemes []string
 
-	// Local sealed objects, when the gateway shares a host with an object store.
+	// Local objects, when the gateway shares a host with the upload store.
 	if dir := env("SOURCE_OBJECT_DIR"); dir != "" {
 		fsResolver, err := runtimeapi.NewFilesystemImmutableAcquisitionResolver(dir)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		uploadResolver, err := acquisition.NewUploadIngressResolver(dir)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		resolvers["file"] = fsResolver
 		resolvers["upload"] = uploadResolver
@@ -184,17 +185,18 @@ func buildResolver() (platformpostgres.ImmutableAcquisitionResolver, []string, e
 	}
 
 	// D-132: upload:// objects live on the host that accepted them (the Proffer
-	// starter). Off that host, fetch by digest and re-hash before trusting.
+	// starter). Off that host, stream by digest and re-hash before trusting.
 	if origin := env("UPLOAD_ORIGIN_URL"); origin != "" && resolvers["upload"] == nil {
 		maxBytes, err := strconv.ParseInt(env("PROFFER_UPLOAD_MAX_BYTES"), 10, 64)
 		if err != nil || maxBytes <= 0 {
-			return nil, nil, errors.New("tool gateway: UPLOAD_ORIGIN_URL requires PROFFER_UPLOAD_MAX_BYTES (positive integer, same bound as the starter)")
+			return nil, nil, nil, errors.New("tool gateway: UPLOAD_ORIGIN_URL requires PROFFER_UPLOAD_MAX_BYTES (positive integer, same bound as the starter)")
 		}
-		remote, err := acquisition.NewRemoteUploadResolver(sealRoot, origin, maxBytes, &http.Client{Timeout: 10 * time.Minute})
+		remote, open, err := acquisition.NewStreamingRemoteUploadResolver(origin, maxBytes, &http.Client{Timeout: 10 * time.Minute})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		resolvers["upload"] = remote
+		openers[strings.TrimRight(origin, "/")+acquisition.UploadObjectPathPrefix] = open
 		schemes = append(schemes, "upload")
 	}
 
@@ -202,28 +204,29 @@ func buildResolver() (platformpostgres.ImmutableAcquisitionResolver, []string, e
 	// (OBJECT_STORES_JSON): any S3-compatible provider, under the scheme it is given.
 	stores, err := objectstores.StoresFromEnv()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	storeResolvers, err := acquisition.ObjectStoreResolvers(sealRoot, stores, map[string]string{
+	storeResolvers, storeOpen, err := acquisition.StreamingObjectStoreResolvers(stores, map[string]string{
 		"r2": env("CASEBIBLE_R2_CONFIG_PATH"),
 		"b2": env("B2_CONFIG_PATH"),
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for scheme, resolver := range storeResolvers {
 		resolvers[scheme] = resolver
+		openers[scheme+"://"] = storeOpen
 		schemes = append(schemes, scheme)
 	}
 
 	if len(resolvers) == 0 {
-		return nil, nil, errors.New("tool gateway: no acquisition resolvers configured — set SOURCE_OBJECT_DIR, UPLOAD_ORIGIN_URL and/or OBJECT_STORES_JSON")
+		return nil, nil, nil, errors.New("tool gateway: no acquisition resolvers configured — set SOURCE_OBJECT_DIR, UPLOAD_ORIGIN_URL and/or OBJECT_STORES_JSON")
 	}
 	router, err := acquisition.NewSchemeRouter(resolvers)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return router, schemes, nil
+	return router, acquisition.CombineOpeners(openers), schemes, nil
 }
 
 // buildListener gives the gateway its own Tailscale identity.
