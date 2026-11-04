@@ -34,6 +34,10 @@
 # the tools we use", just a long list of them.)
 # Byline: Claude Code · Sonnet 5 · 2026-09-08 (fifth live build iteration: SurrealDB CLI install
 # path fixed twice, pinta dropped for lack of an apt candidate/PPA/Linux binary on Noble).
+# LEAN REBUILD 2026-11-04 (owner: "no reason for it to be that"): dropped VS Code, LibreOffice, GIMP, Obsidian,
+# pgAdmin, Surrealist, ghostwriter/qpdfview, kitty/ghostty, synaptic, syncthing, Ollama (models go through LiteLLM),
+# Rust/Tauri build stack, Playwright firefox+webkit, glances (OpenObserve replaces it) and OpenCode (deleted).
+# Anything needed back is one apt line; older history comments below describe what used to be here.
 FROM kasmweb/core-ubuntu-noble:1.17.0
 
 USER root
@@ -56,12 +60,12 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o 
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
     && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/packages.microsoft.gpg \
     && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main" > /etc/apt/sources.list.d/vscode.list \
-    && apt-get update && apt-get install -y --no-install-recommends gh code && apt-get clean && rm -r /var/lib/apt/lists
+    && apt-get update && apt-get install -y --no-install-recommends gh && apt-get clean && rm -r /var/lib/apt/lists
 
 # xrdp (backup access via Windows mstsc over the tailnet) + Syncthing (two-way file link)
 RUN curl -fsSL https://syncthing.net/release-key.gpg | gpg --dearmor -o /usr/share/keyrings/syncthing-archive-keyring.gpg \
     && echo "deb [signed-by=/usr/share/keyrings/syncthing-archive-keyring.gpg] https://apt.syncthing.net/ syncthing stable" > /etc/apt/sources.list.d/syncthing.list \
-    && apt-get update && apt-get install -y --no-install-recommends xrdp xorgxrdp dbus-x11 syncthing synaptic \
+    && apt-get update && apt-get install -y --no-install-recommends xrdp xorgxrdp dbus-x11 \
     && apt-get clean && rm -r /var/lib/apt/lists \
     && adduser xrdp ssl-cert \
     && echo 'startxfce4' > /home/kasm-user/.xsession && chown 1000:1000 /home/kasm-user/.xsession
@@ -101,9 +105,9 @@ COPY deploy/docker/devbox/mise-config.toml /etc/mise/config.toml
 # it a per-project dep; noted, not re-litigated (harmless as a global, still installable per-project too).
 RUN npm install -g pnpm \
     && curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash \
-    && npm install -g @anthropic-ai/claude-code opencode-ai @sprisa/localhost wrangler @openai/codex \
-       @opencode-ai/sdk agent-browser mcporter defuddle diff2html-cli n8n-mcp context-mode command-code \
-    && npm cache clean --force
+    && npm install -g @anthropic-ai/claude-code @sprisa/localhost wrangler @openai/codex \
+       agent-browser mcporter defuddle diff2html-cli n8n-mcp context-mode command-code \
+    && npm cache clean --force && rm -rf /root/.npm /tmp/*
 # @sprisa/localhost = reserve HTTPS-on-tailnet proxy (owner 17:30: Tailscale certs are the direction; keep this as a tool)
 
 # Go (latest stable tarball from go.dev's own JSON index — never hardcode a version)
@@ -114,14 +118,6 @@ ENV PATH=/usr/local/go/bin:$PATH
 
 # Rust via rustup, system-wide install (not under a user home, which is a runtime mount), plus
 # tauri-cli and its Linux GTK/WebKit deps (owner 11:51 "anything needed from the current environment")
-ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo
-ENV PATH=/usr/local/cargo/bin:$PATH
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
-    && apt-get clean && rm -r /var/lib/apt/lists \
-    && curl -fsSL https://sh.rustup.rs -o /tmp/rustup.sh && sh /tmp/rustup.sh -y --profile minimal && rm /tmp/rustup.sh \
-    && cargo install tauri-cli --locked \
-    && chmod -R a+rX /usr/local/rustup /usr/local/cargo
 
 # Docker CLI client only — no daemon/socket in this image (owner 11:48: containers are created
 # through Coolify, not from inside the sandbox)
@@ -152,10 +148,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean && rm -r /var/lib/apt/lists
 
 # Monitoring: btop (terminal) + glances with its web UI via uv (owner 11:52 "dashboard monitor")
-RUN apt-get update && apt-get install -y --no-install-recommends btop \
-    && apt-get clean && rm -r /var/lib/apt/lists \
-    && UV_TOOL_DIR=/opt/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python 3.12 "glances[web]" \
-    && chmod -R a+rX /opt/uv-tools
 
 # Misc CLI utilities from the desktop-parity scan (owner 11:52, 11:55) — yq has no noble apt
 # package, so pull the mikefarah static binary; everything else is apt
@@ -196,12 +188,9 @@ RUN curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_a
     && sed -i 's#^Exec=.*#Exec=/usr/local/bin/google-chrome %U#' /usr/share/applications/google-chrome.desktop || true
 
 # LibreOffice (owner 12:09 "libreoffice is fine" — OpenOffice was the thing to avoid, not this)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libreoffice-writer libreoffice-calc libreoffice-impress \
-    && apt-get clean && rm -r /var/lib/apt/lists
 
 # Documents / PDF stack (owner additions 11:54-12:02)
-RUN apt-get update && apt-get install -y --no-install-recommends pandoc ghostwriter qpdf qpdfview poppler-utils \
+RUN apt-get update && apt-get install -y --no-install-recommends pandoc qpdf poppler-utils \
     && apt-get clean && rm -r /var/lib/apt/lists
 
 # EXIF / image stack (owner: exiv2, gimp, pinta replace PhotoScape — no snapd in Docker and the
@@ -212,47 +201,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends pandoc ghostwri
 # packaging gap PhotoScape had. GIMP remains as the raster editor; owner can revisit a
 # from-source Pinta build later if actually wanted.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        imagemagick libimage-exiftool-perl exiv2 gimp ffmpeg tesseract-ocr tesseract-ocr-eng \
+        imagemagick libimage-exiftool-perl exiv2 ffmpeg tesseract-ocr tesseract-ocr-eng \
     && apt-get clean && rm -r /var/lib/apt/lists
 
 # Obsidian — latest GitHub release THAT HAS a .deb asset (the newest tag can lag its deb build)
-RUN URL=$(curl -fsSL "https://api.github.com/repos/obsidianmd/obsidian-releases/releases?per_page=10" \
-        | jq -r '[.[] | select(.assets[]?.name | test("amd64\\.deb$"))][0].assets[] | select(.name | test("amd64\\.deb$")) | .browser_download_url') \
-    && curl -fsSL "$URL" -o /tmp/obsidian.deb \
-    && apt-get update && apt-get install -y --no-install-recommends /tmp/obsidian.deb \
-    && apt-get clean && rm -r /var/lib/apt/lists && rm /tmp/obsidian.deb \
-    && sed -i 's#^Exec=obsidian#Exec=obsidian --no-sandbox#' /usr/share/applications/obsidian.desktop || true
 
 # pgAdmin 4 desktop
-RUN curl -fsSL https://www.pgadmin.org/static/packages_pgadmin_org.pub | gpg --dearmor -o /usr/share/keyrings/pgadmin.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/pgadmin.gpg] https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/noble pgadmin4 main" > /etc/apt/sources.list.d/pgadmin4.list \
-    && apt-get update && apt-get install -y --no-install-recommends pgadmin4-desktop \
-    && apt-get clean && rm -r /var/lib/apt/lists
 
 # Surrealist — latest GitHub release .deb (owner 11:51 "anything needed from the current environment")
-RUN URL=$(curl -fsSL "https://api.github.com/repos/surrealdb/surrealist/releases/latest" \
-        | jq -r '.assets[] | select(.name | test("amd64\\.deb$")) | .browser_download_url') \
-    && curl -fsSL "$URL" -o /tmp/surrealist.deb \
-    && apt-get update && apt-get install -y --no-install-recommends /tmp/surrealist.deb \
-    && apt-get clean && rm -r /var/lib/apt/lists && rm /tmp/surrealist.deb
 
 # Terminals: kitty from apt, ghostty from the community Ubuntu .deb (noble = 24.04). ghostty uses
 # OpenGL — under KasmVNC that's llvmpipe software rendering; kitty is the fallback if it won't start.
-RUN apt-get update && apt-get install -y --no-install-recommends kitty \
-    && apt-get clean && rm -r /var/lib/apt/lists \
-    && URL=$(curl -fsSL "https://api.github.com/repos/mkasberg/ghostty-ubuntu/releases/latest" \
-        | jq -r '.assets[] | select(.name | test("amd64_24\\.04\\.deb$")) | .browser_download_url') \
-    && curl -fsSL "$URL" -o /tmp/ghostty.deb \
-    && apt-get update && apt-get install -y --no-install-recommends /tmp/ghostty.deb \
-    && apt-get clean && rm -r /var/lib/apt/lists && rm /tmp/ghostty.deb
 
 # ollama (CPU-only box, no models baked — owner: official install script is enough; no systemd in
 # a container so it warns on the service unit, the /usr/local/bin/ollama binary is all we need)
-RUN curl -fsSL https://ollama.com/install.sh | sh || true
 
 # Playwright browsers under /opt so they survive being a root-owned build layer, not a user mount
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright npx -y playwright@latest install --with-deps chromium firefox webkit \
+RUN PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright npx -y playwright@latest install --with-deps chromium \
     && chmod -R a+rX /opt/ms-playwright
 
 # Passwordless sudo for the desktop user: needed for xrdp daemons at session start; the
@@ -300,11 +266,10 @@ COPY deploy/docker/devbox/claude-terminal.sh /usr/local/bin/claude-terminal
 RUN chmod +x /dockerstartup/custom_startup.sh /usr/local/bin/claude-rc /usr/local/bin/claude-terminal
 
 # Desktop launchers for the agent CLIs (codex added devbox v2, same pattern as claude/opencode)
-RUN for a in claude opencode codex; do printf '[Desktop Entry]\nType=Application\nName=%s\nExec=xfce4-terminal -e %s\nTerminal=false\nCategories=Development;\n' "$a" "$a" > "/usr/share/applications/$a.desktop"; done
+RUN for a in claude codex; do printf '[Desktop Entry]\nType=Application\nName=%s\nExec=xfce4-terminal -e %s\nTerminal=false\nCategories=Development;\n' "$a" "$a" > "/usr/share/applications/$a.desktop"; done
 
 # Desktop launcher for Synaptic (owner addition 2026-09-08 11:46): container runs as root, so no
 # pkexec/PolicyKit prompt is needed or wanted — launch it directly, not via `sudo synaptic`.
-RUN printf '[Desktop Entry]\nType=Application\nName=Synaptic Package Manager\nExec=synaptic\nIcon=synaptic\nTerminal=false\nCategories=System;PackageManager;\n' > /usr/share/applications/synaptic.desktop
 
 # mise/uv/npm write under ~/.local and ~/.config at first use — make sure the image's home is owned by
 # the desktop user (Kasm ships parts of it root-owned; seen as "tracked-configs: Permission denied")

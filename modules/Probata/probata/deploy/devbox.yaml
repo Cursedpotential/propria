@@ -70,7 +70,6 @@ services:
       - "${BIND_IP:-127.0.0.1}:7681:7681"   # ttyd web terminal landing in `claude` (P-3) — tailnet-only
       - "${BIND_IP:-127.0.0.1}:8384:8384"   # Syncthing UI — desktop<->devbox file link (owner 16:22)
       - "${BIND_IP:-127.0.0.1}:22000:22000" # Syncthing sync
-      - "${BIND_IP:-127.0.0.1}:61208:61208" # glances web dashboard (owner 11:52 "dashboard monitor")
     environment:
       VNC_PW: ${VNC_PW:?set VNC_PW in Coolify env}
       OPENLIST_URL: ${OPENLIST_URL:-http://openlist:5244}      # service DNS on the probata network
