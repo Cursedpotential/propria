@@ -1,0 +1,59 @@
+{
+  "at": "2026-10-25T07:44:09.240388+00:00",
+  "operation": "Governed docstore_source_plan -> source_apply -> independent source_read",
+  "plan_id": "45ade71755cd176b482bb920c8a7414cc2344d740e8f9488a4cc5951969efc20",
+  "generation": "12333fcc78504a1fa3b3e3264d08a40e",
+  "source_mirror": {
+    "stored": true,
+    "readback": true,
+    "exact_bodies": [
+      {
+        "key": "propria/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+        "sha256": "8f1e1381d37f880253cfe3cdc78c3c7b150a8a9bbc6dcbdf4487c3964224727b",
+        "bytes": 21768,
+        "response_encoding_recovered": true
+      },
+      {
+        "key": "propria/planning/workbench-rebuild-20261018/dispatch/BATCHES.md",
+        "sha256": "e0c89cf0dc068a1f58713783aae1601804de451a0d580793b953e7722f1206ab",
+        "bytes": 4630,
+        "response_encoding_recovered": true
+      },
+      {
+        "key": "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261025T0730Z.md",
+        "sha256": "f0c81de080fad0c002d98d1a1d7599d792a9de063b84bd7b3782e4aae3029f3b",
+        "bytes": 6642,
+        "response_encoding_recovered": true
+      }
+    ],
+    "complete_files": 1646,
+    "retained_unchanged": 1643,
+    "retractions": 0
+  },
+  "indexing": {
+    "started": false,
+    "confirmed": false,
+    "reason": "New source apply is separate from indexing; no unverified remote LLM enrichment run requested"
+  },
+  "governance_related_updates": "403 Forbidden; independent source mirror capabilities succeeded",
+  "path_echo": {
+    "retained_only_pairs": 23,
+    "requests_unchanged": true,
+    "bijective_hash_equality": true,
+    "receipt": "retained-path-echo-comparison.json"
+  },
+  "limits": [
+    "No governed note/handoff record ID claimed",
+    "Earlier ten-document indexing receipt applies only to those dated revisions",
+    "No application deployment/acceptance follows from documentation source storage"
+  ],
+  "independent_stored_file_hashes": {
+    "matched": 3,
+    "receipt": "independent-mirror-file-hashes.json",
+    "scope": "Exact named public source mirror files; no database access"
+  },
+  "response_encoding": {
+    "raw_response_preserved": true,
+    "text": "Returned source strings have reversible UTF8/cp1252 mojibake; decoded bytes match request, source-reported SHA and independently computed actual mirror-file SHA. No existing source renamed or body changed."
+  }
+}

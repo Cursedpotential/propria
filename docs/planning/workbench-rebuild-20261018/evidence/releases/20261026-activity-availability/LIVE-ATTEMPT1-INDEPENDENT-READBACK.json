@@ -1,0 +1,149 @@
+{
+  "actualProcessExitCode": 0,
+  "actualRunOrdinal": 1,
+  "artifactResolutionPerformed": false,
+  "authCalls": 0,
+  "authSourceSpecific403AndNormal200Verified": true,
+  "browserLaunches": 0,
+  "checks": [
+    {
+      "focusedLocalFilter": true,
+      "focusedRefreshEnter": true,
+      "initialDetail200Schema": true,
+      "initialTechnicalAttemptMatched": true,
+      "noDocumentOverflow": true,
+      "passed": true,
+      "refreshedListAuthoritative": true,
+      "reopenDetail200Schema": true,
+      "reopenTechnicalAttemptMatched": true,
+      "reopenedExactSelection": true,
+      "selectedAttemptOpened": true,
+      "selectedHandleInRefreshedList": true,
+      "selectedRenderedRowMatched": true,
+      "selectionJourneyPerformed": true,
+      "selectionStatus": "PERFORMED",
+      "successfulListRead": true,
+      "width": 390
+    },
+    {
+      "focusedLocalFilter": true,
+      "focusedRefreshEnter": true,
+      "initialDetail200Schema": true,
+      "initialTechnicalAttemptMatched": true,
+      "noDocumentOverflow": true,
+      "passed": true,
+      "refreshedListAuthoritative": true,
+      "reopenDetail200Schema": true,
+      "reopenTechnicalAttemptMatched": true,
+      "reopenedExactSelection": true,
+      "selectedAttemptOpened": true,
+      "selectedHandleInRefreshedList": true,
+      "selectedRenderedRowMatched": true,
+      "selectionJourneyPerformed": true,
+      "selectionStatus": "PERFORMED",
+      "successfulListRead": true,
+      "width": 1440
+    }
+  ],
+  "cleanupClosed": true,
+  "fullU19Acceptance": false,
+  "hashes": {
+    "FINAL-INVENTORY.private.json": "ab28e49ff7218fc6edf1014b3922fe7549d4562eef572c1f8fe96e5a51fec4c3",
+    "cleanup.private.json": "9b7f297b231a825e4b4cf740e3b92a242939207d8cccc8444ea5bfafedf9ec42",
+    "execution.private.json": "9404939be27efade5d0b3327126294dd88ca0286e6a80ee46e4b17febf20cc46",
+    "process-readback.private.json": "b89e3ab6b24d35dc3d80a2d4682e603fe4f348efde13201eb253174e382be030",
+    "report.json": "d48c641ae6fbf064f86bcd2bac3a8b033e7195ce328d958e119b8f74480c36e7",
+    "transport.private.json": "4b9438b78ec336e781a45552cf799ccb556d6fdd4d517673559f7247a6532cc1"
+  },
+  "httpErrorCount": 0,
+  "independentThirdOwnedAbsenceCheck": {
+    "atUtc": "2026-10-26T09:49:26.811434+00:00",
+    "exactOwnedIdentityAvailable": true,
+    "ownedPidAbsent": true,
+    "ownedProfileProcessesAbsent": true
+  },
+  "intermediateInteractionChecks": "SEALED_RUNNER_ASSERTIONS_NOT_REPLAYED",
+  "inventoryAllMembersExact": true,
+  "inventoryMembersRehashed": 37,
+  "mutationAttempts": 0,
+  "nonProfileFileSetComplete": true,
+  "physicalPhoneClaim": false,
+  "priorTwoOwnedAbsenceChecksPassed": true,
+  "privateValuesExported": false,
+  "proofDirectorySha256": "5d6f13d49587d79074c462b4fd2974a18ca85412eee52491eb3f7cada92c1a4a",
+  "readLikePostCount": 0,
+  "remoteApplicationHttpRequests": 0,
+  "reportPassed": true,
+  "retainedListResponses": 6,
+  "retry": false,
+  "savedApiAndFinalDomIdentityCorrelated": true,
+  "screenshotsRetainedPrivate": 2,
+  "selectedDetailResponseCounts": [
+    4,
+    4
+  ],
+  "status": "PASS_INDEPENDENT_ACTUAL_PROOF_AUDIT",
+  "transportMethodCounts": {
+    "GET": 65
+  },
+  "visualScreenshotInspection": false,
+  "localSafeOutcomeSha256": "30f1d2f413e8f32af78275137c7b8534a3ed3e843e760bbff063f538594e48d9",
+  "wrapperSha256": "736dfd11f18c0149afafdedce06ee81e32d8528583df21f38f6402524da75f62",
+  "runtimeInputSha256": "de20ebd987d8a9149af8d91d1f57077b07679244b59b09f4142c4fa9008e56c0",
+  "freshRuntimeAtUtc": "2026-10-26T09:45:08.153824+00:00",
+  "freshRuntime129RawAndSixSourcePinsVerified": true,
+  "runtime": {
+    "staticFiles": 129,
+    "staticInventorySha256": "8a662fe8dc635802e403c850e0de7442d3b05f144067376592fbae05c54a4b62",
+    "source": [
+      {
+        "path": "api/app/runtime/proffer.py",
+        "via": "backend_file",
+        "bytes": 13341,
+        "sha256": "cce05130ae657788d94b566c062dd7227b113fbd4d976b0ad2bcc24e2c5967ec"
+      },
+      {
+        "path": "api/app/service/proffer_operations.py",
+        "via": "backend_file",
+        "bytes": 1311,
+        "sha256": "6a9441f6b22e13024b6e5a516d4fe6107eb06bb2989b63fd61ae414d5734ab2f"
+      },
+      {
+        "path": "api/app/types/proffer_operations.py",
+        "via": "backend_file",
+        "bytes": 2659,
+        "sha256": "89e4496955a73ae04f60291e80d8118f6116e5f94cdc9c90b76d38fcab0c11dc"
+      },
+      {
+        "path": "web/src/components/activity/activity-operations-ledger.tsx",
+        "via": "source_map",
+        "bytes": 22837,
+        "sha256": "1bfca46dea25c50ae5314b7cb51340cc061317d4a214adac5d1aa5aa1a08cd41"
+      },
+      {
+        "path": "web/src/lib/api-client.ts",
+        "via": "source_map",
+        "bytes": 65700,
+        "sha256": "f81c376e557267a4741eb7db1b497b50a55beffe7954090733f1420ef0777b02"
+      },
+      {
+        "path": "web/src/lib/shared/types.ts",
+        "via": "source_map",
+        "bytes": 65551,
+        "sha256": "af8f31cfba2674f9b357e15b3ad0838e039990bcaa2a43ab469f3db8a43cc483"
+      }
+    ],
+    "exactStaticBytes": true,
+    "exactSelectedSource": true,
+    "containerId": "e3ce428cdb6c9b1a46d41517021d1dbecd4b6e111c4b772b797b54728f1b52af",
+    "image": "sha256:fe6c3254ccd1b7fec58993ed1fc0fbd015f3a1bd962675dc3bbf833d8ab70d09",
+    "health": "healthy",
+    "sourceCommit": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+    "applicationUuid": "xjbuo6drbwjfby75lalk8bk7",
+    "atUtc": "2026-10-26T09:45:08.153824+00:00",
+    "applicationHTTPRequests": 0
+  },
+  "devboxContainerId": "f70000374076588cf7cedc455ece96c28f34e881514dbfc478b3af7d6eaeb355",
+  "originalV4RawGate": "FAIL_PRESERVED",
+  "qualifiedMapDifferenceCount": 39
+}

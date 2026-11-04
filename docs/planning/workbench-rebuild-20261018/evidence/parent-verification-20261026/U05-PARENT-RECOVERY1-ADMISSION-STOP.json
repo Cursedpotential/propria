@@ -1,0 +1,75 @@
+{
+  "saved_at": "2026-10-26T17:26:48.163403+00:00",
+  "scope_record": "document:3a0ie1kieh5w32k0pjyl",
+  "actual_read_only_admission": {
+    "phase": "before transfer; read-only admission",
+    "time": "2026-10-26T17:23:59.938042+00:00",
+    "checks": {},
+    "mutations": false,
+    "initial_capacity": {
+      "root_free": 111425527808,
+      "data_free": 973504512,
+      "MemAvailable": 11312570368,
+      "pass": false
+    },
+    "status": "STOP",
+    "failure": "initial admission capacity below threshold"
+  },
+  "actual_transport": {
+    "phase": "admission",
+    "pid": 38108,
+    "started_at": "2026-10-26T17:23:59.970641+00:00",
+    "finished_at": "2026-10-26T17:24:01.484781+00:00",
+    "exit_code": 23,
+    "timeout": false,
+    "failure": null,
+    "script_sha256": "a5b28961b27c210b4f1bf4746570bc36ffd1b3d3b7fc59c1e786f24465cdbcee",
+    "stdout_sha256": "e7bb37299864d0f3e396ce046b5e5607970c910cf0525241fbfbb243e57f8ca7",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "remote_stop_claim": false,
+    "scope_record": "document:3a0ie1kieh5w32k0pjyl"
+  },
+  "transport_receipt": {
+    "path": ".local/wb-supervision-20261026/u05-linux-execution-20261026-r2-recovery1/admission-transport.json",
+    "bytes": 548,
+    "sha256": "e4b749bfc38d179247858c25a6ebe8152282a7018b97e8ab3d15e1b92887678c"
+  },
+  "stdout": {
+    "path": ".local/wb-supervision-20261026/u05-linux-execution-20261026-r2-recovery1/admission.stdout",
+    "bytes": 356,
+    "sha256": "e7bb37299864d0f3e396ce046b5e5607970c910cf0525241fbfbb243e57f8ca7"
+  },
+  "stderr": {
+    "path": ".local/wb-supervision-20261026/u05-linux-execution-20261026-r2-recovery1/admission.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "phase_manifest": {
+    "path": ".local/wb-supervision-20261026/u05-linux-execution-20261026-r2-recovery1/PHASE-MANIFEST.json",
+    "bytes": 3117,
+    "sha256": "bd6a2ef45a139c3eacd0fa2f11420aafa2ac95b0ad390b51add79792b6062a2e"
+  },
+  "approval": {
+    "path": ".local/wb-supervision-20261026/u05-linux-execution-20261026-r2-recovery1/PARENT-APPROVAL.json",
+    "bytes": 950,
+    "sha256": "ebe50fed11f0cb892db29cd7d4a157495972047a04147286342e5d327162e506"
+  },
+  "approval_closed_after_admission_stop": true,
+  "no_remaining_remote_execution_grant": true,
+  "transfer_invoked": false,
+  "supervisor_invoked": false,
+  "container_created": false,
+  "all_six_commands": "NOT RUN",
+  "eight_real_SQL_cases": "NOT COLLECTED / NOT RUN",
+  "fresh_host_name_dependency_checks": "not reached after first capacity gate",
+  "data_minimum_required": 1124073472,
+  "data_shortfall_bytes": 150568960,
+  "data_below_continuous_1GiB_floor_bytes": 100237312,
+  "no_repoll_to_pass_or_retry": true,
+  "no_cleanup_or_service_action": true,
+  "remaining_blocker": "Owner capacity/remediation decision for ovh-files /data; no files or unrelated services may be cleaned/stopped by this grant",
+  "heavy_slot": "released from conditional U05 grant; no new remote workload assigned",
+  "module_complete": false,
+  "deployed": false,
+  "owner_accepted": false
+}

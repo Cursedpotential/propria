@@ -1,0 +1,65 @@
+{
+  "at": "2026-10-25T09:59:04.993740+00:00",
+  "gate": "actual isolated Go schema probe PASS; independent remote receipt and binary hash readback",
+  "source": "6a3af34842ef845760df9cf4034750b05173ebff",
+  "source_probe_sha256": "3efe408a2324c3f86c2969577e2863fe49305a00b21ed3b6158229f638fa7b58",
+  "package_manifest_sha256": "c1043d362329ce4143d4e7de2b8537f22c40392645b5eca9dc39b89e8a3170c2",
+  "selected_build_inputs": 3315,
+  "before_after_equal": true,
+  "toolchain": "go version go1.27.1 linux/amd64",
+  "binary": {
+    "bytes": 34643818,
+    "sha256": "e00bf0549e5d0560c8070be1c54433c6de652fbf32938b8930824a4226f55725",
+    "git_blob_sha1": "d1008b4f43cd1e5a62bbabb05ac1f629d2e8bc18"
+  },
+  "wrapper": {
+    "bytes": 3737,
+    "sha256": "24f5864920e93a6ac07b2468b0254ecf77e025a6d0e03a75ba15b73386999f30",
+    "git_blob_sha1": "011914208dbc8ab5f85966ba0d0dc826d95d17fb"
+  },
+  "actual_linux_path_guard_checks": 9,
+  "actual_probe_invocations": 1,
+  "database": "platform",
+  "role": "platform_runtime",
+  "host": "ovh-files",
+  "isolated_pg_container": "df32eb6a9c17f50ed16fe388b5712fc47469e2eaef7a6e5545a5d1b92499c043",
+  "private_socket": "10.253.244.10:5432",
+  "remote_receipt": "/data/probata/acceptance/API-probe-20261025/receipts/probe-1792922196650238264.json",
+  "remote_receipt_sha256": "6a38cadc97df17e99dcf92f2b5b745ccad3c5affa6547a66bdc0f54dce1ce693",
+  "readonly": true,
+  "role_assumption": false,
+  "canonical_writes": 0,
+  "api_started_at_this_gate": false,
+  "limits": [
+    "Real pinned ProbeProfferSchema linked into a static wrapper; not the full worker process.",
+    "No extra SQL reproduction, DDL, fabricated migration ledger, Temporal or provider request.",
+    "Full authenticated API phase separately authorized after this independent readback; its success is not implied."
+  ],
+  "local_receipts": [
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/preflight.json",
+      "bytes": 1195,
+      "sha256": "13bcf0898552eca5aeab4666b631bad66e109a7f72587248d7e3ba76656caf73"
+    },
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/build-receipt.json",
+      "bytes": 787,
+      "sha256": "3f45852ce79e8328d4b1b6e2e99d18279ea17da99a33d5f229d1032bb10efcdf"
+    },
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/linux-guards.json",
+      "bytes": 1169,
+      "sha256": "b741753cc43a040b1496a226ed7a88974842649955414fdb2eab4943f2a34460"
+    },
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/stage-probe.json",
+      "bytes": 194,
+      "sha256": "43b522b2b12b1bf68867d85466b5d74543c1f6262304148ceba1aa0e92b3a6b1"
+    },
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/one-probe.json",
+      "bytes": 784,
+      "sha256": "6156200d6e27f601c32a1e298af49ab18f0a3be1cc5a10801e29de2db84752a1"
+    }
+  ]
+}

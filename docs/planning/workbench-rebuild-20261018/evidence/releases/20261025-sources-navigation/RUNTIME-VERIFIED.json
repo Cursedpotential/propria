@@ -1,0 +1,95 @@
+{
+  "at": "2026-10-25T09:44:12.585220+00:00",
+  "deployed_sha": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "container": "workbench-xjbuo6drbwjfby75lalk8bk7-20261025T093414",
+  "container_id": "4f491c714f8a1b73c67b28a9753fa75809e409b8de458531cdc708ae99ef3a54",
+  "image": "sha256:966358b791ce7deded77e0981b9fd5650a933a225094d062494c1654ceea10de",
+  "health": "healthy",
+  "actual": {
+    "source_matches": [
+      {
+        "path": "web/src/components/sources/source-navigation.ts",
+        "matched": true,
+        "via": "deployed sourcemap",
+        "bytes": 7224,
+        "sha256": "5a5a1dbfff072ed543223acfa3e8df94c2243d4aa56c5c1a6917e2394fdab0fd"
+      },
+      {
+        "path": "web/src/components/sources/source-rows-grid.tsx",
+        "matched": true,
+        "via": "deployed sourcemap",
+        "bytes": 9916,
+        "sha256": "ff3fd716c498102569c9c1fbffd0c077fde849db43f09a472dcc062cb475f952"
+      },
+      {
+        "path": "web/src/components/sources/sources-screen.tsx",
+        "matched": true,
+        "via": "deployed sourcemap",
+        "bytes": 54143,
+        "sha256": "fb84b6a8e9e5fc898e62ee9e05c585c03a6c955b38915e0b198b0992713f43e3"
+      },
+      {
+        "path": "web/src/components/read/read-conversation.tsx",
+        "matched": true,
+        "via": "deployed sourcemap",
+        "bytes": 10207,
+        "sha256": "798deac5524be16a79f4f3fc5f197286c8939e8458a8377c5f44027a6b1e225d"
+      },
+      {
+        "path": "api/main.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 11408,
+        "sha256": "2bc76e6db543b42bc72e0360817683a0e9136569fb10a339ed7204d563326802"
+      },
+      {
+        "path": "api/app/runtime/auth.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 9076,
+        "sha256": "9411c998f5db5f67da17df6af98ef92664160561931247ed4b1a382636ec2dfa"
+      },
+      {
+        "path": "api/app/runtime/intake_discovery.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 5231,
+        "sha256": "b61a9d8bf7c75fdae1195548efc02173f2646dc7bdc9a2abf58450387c636f55"
+      },
+      {
+        "path": "api/app/repo/intake_discovery.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 13184,
+        "sha256": "5eadc721ab313a8aeef63549e7f9d87d2ce0391de3161ebab3672c387e08e399"
+      },
+      {
+        "path": "api/app/runtime/proffer_decoded.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 3142,
+        "sha256": "5bd515d30df90028e15214264fbe926d504f77f0e7df3cbf89995d420fcbe96e"
+      },
+      {
+        "path": "api/app/service/proffer_decoded_exists.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 1967,
+        "sha256": "84fc364e76f17f523584ba26d763a814e1902621efda9410374983bc851d4f8b"
+      },
+      {
+        "path": "api/app/repo/proffer_media_store.py",
+        "matched": true,
+        "via": "actual backend source",
+        "bytes": 4042,
+        "sha256": "952fa5b840fc32b66bb66b7b7d3471aa14d2b6893639a8619ec9c61467bcc32c"
+      }
+    ],
+    "dist_files": 129,
+    "dist_bytes": 9291254,
+    "dist_inventory_sha256": "a3095e860fdf32a596fd3eedfb4e4b20516cbd2c1a06c1c3921ea09d172b06ed",
+    "retained_dist_inventory_equal": false
+  },
+  "browser_live_verified": false,
+  "owner_accepted": false
+}

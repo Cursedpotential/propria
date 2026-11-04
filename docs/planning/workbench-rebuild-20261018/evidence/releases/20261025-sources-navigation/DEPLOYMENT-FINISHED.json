@@ -1,0 +1,13 @@
+{
+  "at": "2026-10-25 10:09:46 UTC",
+  "deployment_uuid": "sdt61o3sqeviwqig1lzjnfn3",
+  "status": "finished",
+  "application_id": "50",
+  "server_id": 1,
+  "log_line_count": 271,
+  "raw_logs_available": true,
+  "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+  "source": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "runtime_binding": "Separate actual container/application label, SOURCE_COMMIT, image and source byte proof in RUNTIME-VERIFIED.json; no deployment UUID Docker-label claim",
+  "raw_logs_published": false
+}

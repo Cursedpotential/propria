@@ -1,0 +1,22 @@
+{
+  "saved_at": "2026-10-26T17:50:29.190535+00:00",
+  "status": "bounded successor SOURCE PASS; F1 source closed, runtime held",
+  "commit": "3844a968bbd916ba637dfe52a60a49fa44fede68",
+  "report": {
+    "path": ".local/wb-supervision-20261026/u01-caller-review/R2-INDEPENDENT-SUPPLEMENT-20261026.md",
+    "bytes": 7090,
+    "sha256": "3cc012b75b121fdbf15e5c0e30951035dadc542b6daec9a335897050c581943d"
+  },
+  "machine_pins": {
+    "path": ".local/wb-supervision-20261026/u01-caller-review/R2-INDEPENDENT-PINS-20261026.json",
+    "bytes": 5738,
+    "sha256": "9484c7a0eab046c0d5ba03de1c73744980ce1e17fd2942d106f9e4068bb79448"
+  },
+  "parent_read_full_report_and_actual_delta": true,
+  "raw_git_files": 12,
+  "prior_files_preserved": 37,
+  "source_commit": "53077c077a71142c43dcca775c14fd632b60c48d",
+  "executable_or_key_bytes_read": false,
+  "runtime_executed": false,
+  "module_complete": false
+}

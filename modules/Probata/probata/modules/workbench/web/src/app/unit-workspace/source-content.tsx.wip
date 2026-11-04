@@ -1,0 +1,79 @@
+import { useQuery } from "@tanstack/react-query";
+import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
+import { SourceMediaPreview } from "@/components/sources/source-media-preview";
+import { getProfferSourceText } from "@/lib/api-client";
+import type { ProfferSourcePreview } from "@/lib/shared/types";
+
+/** Read one inspected original through the existing version-pinned source readers.
+ * Inputs: server-returned inspection metadata. Output: actual original content or an
+ * explicit unsupported/error state. Effects: bounded original reads and existing
+ * message-preview requests only; no import, processing, hashing or evidence mutation.
+ * Adapted from the deployed SourceMetadataPanel reader dispatch at 6818b9dc3.
+ */
+export function SourceContent({ inspection }: { inspection: ProfferSourcePreview }) {
+  const identity = JSON.stringify([
+    inspection.root_id, inspection.key, inspection.source_ref, inspection.etag,
+    inspection.byte_length, inspection.provider_version_id,
+  ]);
+  return <OriginalContent key={identity} inspection={inspection} identity={identity} />;
+}
+
+/** Isolate the selected source session so changed versions cannot inherit reader state. */
+function OriginalContent({ inspection, identity }: {
+  inspection: ProfferSourcePreview; identity: string;
+}) {
+  const messages = inspection.parser_preflight.declared_format === "sms_export_xml";
+  return <div className="min-w-0 space-y-3 p-4" aria-label="Selected original content">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <strong className="break-all text-sm">{inspection.name}</strong>
+      {inspection.preview_url && <a className="text-sm underline" href={inspection.preview_url}
+        target="_blank" rel="noopener noreferrer">Open original version</a>}
+    </div>
+    {messages ? <SourceMessagePreview selection={inspection} />
+      : ["image", "audio", "video"].includes(inspection.preview_kind) && inspection.preview_url
+        ? <SourceMediaPreview inspection={inspection} />
+        : inspection.preview_kind === "pdf" && inspection.preview_url
+          ? <iframe className="h-[65vh] w-full rounded border bg-white" src={inspection.preview_url}
+            title={`Original PDF: ${inspection.name}`} />
+          : inspection.preview_kind === "text" && inspection.preview_url
+            ? <OriginalText inspection={inspection} identity={identity} />
+            : <p role="status" className="text-sm text-slate-400">
+              {inspection.preview_url
+                ? "This format has no inline reader. Open the original version to inspect its content."
+                : "The source service did not return an original reader URL."}
+            </p>}
+    <p className="break-all text-xs text-slate-400">
+      {inspection.content_type} · {inspection.provider_version_id
+        ? `Provider version ${inspection.provider_version_id}`
+        : "Provider version unavailable; original reads use the returned ETag and length."}
+    </p>
+  </div>;
+}
+
+/** Read a bounded text/JSON original with range/version checks and cancellable retries.
+ * Input: exact inspected source. Output: actual text and explicit coverage limit.
+ * Effects: one Range GET through the retained source reader; no browser-side parsing.
+ */
+function OriginalText({ inspection, identity }: {
+  inspection: ProfferSourcePreview; identity: string;
+}) {
+  const query = useQuery({
+    queryKey: ["workspace-original-text", identity],
+    queryFn: ({ signal }) => getProfferSourceText(inspection, signal),
+    retry: false, gcTime: 0, staleTime: Infinity,
+  });
+  if (query.isPending) return <p role="status" className="text-sm">Reading original text…</p>;
+  if (query.isError) return <div role="alert" className="space-y-2 text-sm">
+    <p>{query.error.message}</p>
+    <button type="button" className="pw-button" disabled={query.isFetching}
+      onClick={() => void query.refetch()}>Retry original read</button>
+  </div>;
+  return <div className="space-y-2">
+    <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded border p-3 text-xs leading-5">
+      {query.data.text || "Empty file."}
+    </pre>
+    {query.data.truncated && <p role="status" className="text-xs text-slate-400">
+      Showing the first 250 KB. Open the original version to read the whole file.
+    </p>}
+  </div>;
+}

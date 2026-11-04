@@ -1,0 +1,31 @@
+{
+  "source": "6aefde2d47dd698d99f888f124cfa1f2aef08fae",
+  "proof": "f289ab2b56e5c0f72ca16bd56bb0fa03c29a19b8",
+  "gate": "Sources navigation bounded source/browser PASS; parent adaptation assigned",
+  "reviewer": "parent-delegated independent reader_release_assembly",
+  "raw_git_files": 474,
+  "receipt_files": 21,
+  "focused_tests": 59,
+  "browser_cases": 9,
+  "fixture_http_requests": 213,
+  "pinned_starts": 2,
+  "unexpected_writes": 0,
+  "smoke": {
+    "passed": 297,
+    "failed": 1,
+    "skipped": 8,
+    "baseline_failure": "decoded-reader.contract custom alias loader missing ai-context-package-workspace; same failure on untouched57965"
+  },
+  "source_archive_sha256": "c4c0410c6751035a9d0bab6f816946044b142e3b051674568777b48be886db76",
+  "proof_sha256": "600c79bcf224c89341b9ca0565bb96ebeb315ee9dc10a274df64e84717773299",
+  "limits": [
+    "Use final-source-raw.tar; other similarly named local archives differ.",
+    "390px three-pane layout cramped/clipped; keyboard evidence is not comprehensive Tab/touch/mobile acceptance.",
+    "Surgical adaptation to parent6a/221 assigned; preserve DocumentContextEntry and parent folder contract, no R5/placement wholesale transplant.",
+    "No donor/dependency adoption change or deployed/module acceptance."
+  ],
+  "observed_at": "2026-10-25T08:58:15.681572+00:00",
+  "module_complete": false,
+  "canonical_writes": 0,
+  "deployed": false
+}

@@ -1,0 +1,30 @@
+{
+  "at": "2026-10-26T08:47:57.914487+00:00",
+  "candidate": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "parent": "7f6bb498905c26709134bcefeaffb0031e73c152",
+  "product_source_and_build": "independent bounded PASS",
+  "private_receipt": ".local/wb-supervision-20261026/u19-release-review/PRODUCT-COMPOSITION-INDEPENDENT.json",
+  "private_receipt_sha256": "83798b520c10584537c3d474f666151f9958781ac8a4a5625b132e54dea192bd",
+  "raw_Git_inputs_exact": 346,
+  "dependency_files_unchanged": 30869,
+  "contracts_passed": 13,
+  "fixture_widths": [
+    390,
+    1440
+  ],
+  "fixture_GETs": 42,
+  "dist_files": 129,
+  "storybook_files": 54,
+  "deployed": false,
+  "live_harness": "MUST-FIX, no actual run occurred",
+  "live_harness_gates": [
+    "Activity-scoped exact owned-profile lifecycle helper; old contact-only helper rejected before signaling",
+    "Successful exact selected detail200/schema and technical Attempt identity; wait settled reopen; relevant HTTP errors prevent PASS",
+    "Use refreshed actual list membership and rendered expanded row; empty selection NOT_PERFORMED",
+    "Parent source/static/runtime/script attestation, actual process exit and final owned cleanup gate"
+  ],
+  "new_version_preparation_assigned": true,
+  "canonical_or_production_mutations": false,
+  "module_complete": false,
+  "owner_accepted": false
+}

@@ -1,0 +1,125 @@
+{
+  "observed_at": "2026-10-26T12:30:51.128380+00:00",
+  "disposition": "PARENT_QUALIFIED_SOURCE_TEST_PASS",
+  "source_commit": "1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+  "proposal_commit": "98890c5b93ebe572c7d4c8f9e0bfbfc52d1ac114",
+  "final_proof_commit": "be751b19f6a258957510229af728acc15206bf33",
+  "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+  "host_id": "local",
+  "worktree": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-workflow-contracts-continuation-20261023",
+  "handoff_path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-metadata-reads.md",
+  "handoff_sha256": "7fc595b7b571233c08259d3ad3687a4bb60b997b0ae9a34d4a9f684a4bae8db0",
+  "handoff_bytes": 10960,
+  "implementation": {
+    "authenticated_registered_unit_historical_GET": true,
+    "exact_registered_native_result_GET": true,
+    "explicit_single_nonblank_mode": true,
+    "fresh_canonical_actor_case_scope": true,
+    "readonly_repeatable_read": true,
+    "metadata_only": true,
+    "missing_404": true,
+    "ambiguous_409": true,
+    "private_paths_or_raw_bodies_returned": false,
+    "enrollment_or_processing_or_workflow_calls": false,
+    "fresh_retained_bytes_verified": false,
+    "existing_document_routes_preserved": true,
+    "optional_enabled_composition_fails_closed": true,
+    "new_donor_or_dependency": false
+  },
+  "independent_review": {
+    "receipts": [
+      {
+        "path": ".local/wb-supervision-20261026/u01-native-reads-review/INDEPENDENT-REVIEW-20261026.md",
+        "sha256": "0c79416673738af5fec89ef4e5b9407fa586a1ba9fffced69dbae11ad1c21153"
+      },
+      {
+        "path": ".local/wb-supervision-20261026/u01-native-reads-review/SOURCE-PROVENANCE-CHECK.json",
+        "sha256": "62aa089b9690a516671ae85f42ac26d11512240581ca5531a73e266bc57bc872"
+      },
+      {
+        "path": ".local/wb-supervision-20261026/u01-native-reads-review/PROOF-READBACK-CHECK.json",
+        "sha256": "9c066072d466660895f0eb2558c4c0fb5cadfbf1975dbf52dcbc62d6cfe07db2"
+      },
+      {
+        "path": ".local/wb-supervision-20261026/u01-native-reads-review/CAPACITY-PROVENANCE-SUPPLEMENT-20261026.md",
+        "sha256": "2b6c54f8f6bf10050bc9b21134dd7464b3163b03eb866ff298dbc2b475189e07"
+      },
+      {
+        "path": ".local/wb-supervision-20261026/u01-native-reads-review/CAPACITY-PROVENANCE-SUPPLEMENT-CHECK-20261026.json",
+        "sha256": "42cb28f09501fd7ba930d0214dbbdf7dcc5354df2d875a4c3718f4378e0ee336"
+      }
+    ],
+    "all_delivered_source_files_exact": 6155,
+    "proof_manifest_artifacts_parent_rechecked": 17,
+    "proof_tracked_files_including_manifest": 18,
+    "final_verification_sha256": "b1a549654680996109ffe437623a39822d19554610d1844c8e11940ec3b33b77",
+    "independent_suite_rerun": false,
+    "production_source_unchanged_after_build": true
+  },
+  "actual_checks": {
+    "go_version": "1.26.9 linux/amd64",
+    "starter_build_exit": 0,
+    "starter_binary_sha256": "5e082558be3615b18608a8feacb5dfb4240b3299fd87525d8a620aefe24f7d5e",
+    "starter_binary_bytes": 83845072,
+    "original_focused_aggregate_exit": 1,
+    "original_failure": "Historical synthetic fixture SQLSTATE42P08; retained unchanged",
+    "recovery_change": "Exactly two test-only bigint casts",
+    "targeted_historical_recovery_exit": 0,
+    "distinct_passing_names": 13,
+    "skip_markers": 0,
+    "new_aggregate_pass_claimed": false,
+    "original_GET_readonly_repeatable_read_transactions": 12,
+    "recovery_GET_readonly_repeatable_read_transactions": 2,
+    "workflow_calls": 0,
+    "reused_untouched_owned_synthetic_clone": true,
+    "before_fingerprints_exact": 12,
+    "production_Case_API_scope_tested": false
+  },
+  "capacity": {
+    "original_capacity_records_independently_recovered": true,
+    "original_failure_at": "2026-10-26T11:56:41.083Z",
+    "original_zero_available_at": "2026-10-26T11:57:33.314Z",
+    "fresh_observation_at": "2026-10-26T12:29Z",
+    "host": "ovh-files",
+    "isolated_container": "u01-pg-collections-20261024",
+    "command": "docker exec u01-pg-collections-20261024 df -B1 /var/lib/postgresql",
+    "command_exit": 0,
+    "filesystem": "/dev/sdb",
+    "container_mount": "/var/lib/postgresql",
+    "size_bytes": 527295578112,
+    "used_bytes": 520199254016,
+    "available_bytes": 1710837760,
+    "reported_use_percent": 100,
+    "qualification": "Fresh available bytes are nonzero; historical ENOSPC is not asserted current. Severe pressure remains on this filesystem; host-wide exhaustion is not established.",
+    "cleanup": false,
+    "resize": false,
+    "new_allocation": false,
+    "lifecycle_action": false
+  },
+  "module_docstore": {
+    "record_id": "document:59sggi7ycn647xqt7rdk",
+    "source_commit": "1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+    "proof_commit": "be751b19f6a258957510229af728acc15206bf33",
+    "raw_Git_body_sha256": "7fc595b7b571233c08259d3ad3687a4bb60b997b0ae9a34d4a9f684a4bae8db0",
+    "bytes": 10960,
+    "exact_raw_Git_body_readback": true,
+    "semantic_indexed": false
+  },
+  "accepted": {
+    "source_test_increment": true,
+    "runtime_integration": false,
+    "deployed": false,
+    "indexed": false,
+    "browser_or_physical_phone": false,
+    "full_module_complete": false,
+    "owner_acceptance": false
+  },
+  "held_gates": [
+    "Actual optional route mount, production role/grants/migration suitability and final starter/worker/Python runtime closure.",
+    "Explicit catalog/root authority mounts and six Go-child manifest bindings.",
+    "Public enrollment requires retained-selection issuer and complete immutable source/contributor pins.",
+    "Mutation/Verify start requires explicit replay/retention or durable marker contract; no invented ledger.",
+    "Status requires trusted issued-operation authority; no status stub.",
+    "Native UI, graph/result/exact artifact/assertion support and live journey remain separate."
+  ]
+}

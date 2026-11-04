@@ -1,0 +1,12 @@
+BEGIN
+ database |                 conname                 | chatgpt_present | facebook_preserved | claude_already_present | patchable_check 
+----------+-----------------------------------------+-----------------+--------------------+------------------------+-----------------
+ platform | handler_detected_format_format_id_check | t               | t                  | f                      | t
+(1 row)
+
+ claude_already_present | patchable_template_seam 
+------------------------+-------------------------
+ f                      | t
+(1 row)
+
+ROLLBACK

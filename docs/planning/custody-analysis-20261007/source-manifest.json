@@ -1,0 +1,21 @@
+{
+  "manifest_version": 1,
+  "created_local": "2026-10-07",
+  "preservation": "Byte-identical snapshots; source files remain unmodified.",
+  "sources": [
+    {
+      "target": "docs/planning/custody-analysis-20261007/sources/decision-register.md",
+      "sha256": "10CCCF08EA4AA5C87F7647410363BD086CB4CD54952F89B47065BC166D0756FB",
+      "source": "F:/Users/matts/Downloads/Pre-Implementation Decision Register for the Custody Analysis Agent.md",
+      "id": "decision_register",
+      "bytes": 29187
+    },
+    {
+      "target": "docs/planning/custody-analysis-20261007/sources/system-design.md",
+      "sha256": "9B821F7DD616AC19205D89EA7FDF82C4CB5F109B609B4B6CF83425E04DD01197",
+      "source": "F:/Users/matts/Downloads/Complete Custody-Analysis Graph and Agent System Design.md",
+      "id": "system_design",
+      "bytes": 75219
+    }
+  ]
+}

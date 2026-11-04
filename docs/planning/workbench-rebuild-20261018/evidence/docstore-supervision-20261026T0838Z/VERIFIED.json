@@ -1,0 +1,94 @@
+{
+  "at": "2026-10-26T08:42:48.140287+00:00",
+  "gate": "governed source plan/apply/independent strict UTF-8 readback PASS",
+  "transport": "existing authenticated native control MCP client for complete preservation manifest; no raw database",
+  "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261026T081537",
+  "plan_id": "5a9fc63dc6330785ae083850b3a3303d5c19c8472b07635829111a7c7f61824a",
+  "generation": "2277f95409b54c4c9ddc280662f6d39f",
+  "source_count": 1650,
+  "unchanged_retained": 1647,
+  "retractions": 0,
+  "documents": [
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+      "bytes": 37002,
+      "sha256": "8c53cf532205e0f94e4cf89eb4539aa217c0d3a102f90c7c8ecfae4982ffd563",
+      "exact": true
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/BATCHES.md",
+      "bytes": 7067,
+      "sha256": "5845d978e93ee18a625a9d0e089cab011322bc5017bac37a590567a1e752780d",
+      "exact": true
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261026T0838Z.md",
+      "bytes": 14544,
+      "sha256": "139cacb2bf412bc91fb851b3b47df85556f1d745e7cd466d29e5486a1c8ce1f0",
+      "exact": true
+    }
+  ],
+  "index_started": false,
+  "indexed_current_bodies": false,
+  "related_updates": "Supported governance query restored26Oct; earlier403 retained as history",
+  "governed_handoff_record_id": "document:58l4gaslgjub7uq69cia",
+  "private_receipts": [
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-plan-request.json",
+      "bytes": 421928,
+      "sha256": "a5a470aca88d28e33ec69f68259530cc245970fdf165b71fc51f76a75374fadb"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-plan-result.json",
+      "bytes": 544256,
+      "sha256": "58ead816b94c79dad0af66c2e08c8951b19d0f5a91ba3194597589d559dbcf7e"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-apply-request.json",
+      "bytes": 422024,
+      "sha256": "d7ba02cd2acf458373c463fc6e823b1d0b737f53e1ac70cd9959a02c9581ea05"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-apply-result.json",
+      "bytes": 817040,
+      "sha256": "b3704bdc6f461b1ee2124ce851b1eb46453194d22cff49deea2fce24ea1edf67"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-read-request.json",
+      "bytes": 309,
+      "sha256": "4ac36e50d2dd6601869fcc9ca1149c5d7ef3cbf9d30552946c1b9a2c54ddd895"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/docstore-20261026T0838Z/source-read-result.json",
+      "bytes": 60064,
+      "sha256": "97ecfdbc1e609aa1a45705d931659560012aa08f7dcd7ccfd6bd286e3187f420"
+    }
+  ],
+  "limits": [
+    "Exactly three new current source bodies verified; retained hashes do not assert that every local changed proof/dispatch file was uploaded.",
+    "No indexing, enrichment or retraction invoked. Native handoff write/readback is separate."
+  ],
+  "governed_handoff_exact_sent_payload": true,
+  "governed_handoff_payload_sha256": "37458f29913d08cf33e9dc4c349925da6c355b97d6a708975a4891bbe2032884",
+  "source_checkpoint_sha256": "139cacb2bf412bc91fb851b3b47df85556f1d745e7cd466d29e5486a1c8ce1f0",
+  "governed_handoff_source_difference": "Sent payload uses LF text from Windows universal-newline read plus trailing newline removal. Exact frozen CRLF source bytes were independently verified by source_read; do not equate the two hashes.",
+  "source_checkpoint_CRLF_count": 47,
+  "governed_handoff_indexing_triggered": false,
+  "governed_handoff_superseded": [],
+  "source_plan_transport_attempts": [
+    {
+      "at": "2026-10-26T08:40:26.181127+00:00",
+      "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261025T112837",
+      "result": "No such container; no source plan/apply executed",
+      "native_control_bypassed": false
+    },
+    {
+      "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261026T081537",
+      "selection": "Fresh exact Coolify application UUID label read; healthy actual container"
+    }
+  ],
+  "initial_native_comparison_failure": "Raw CRLF bytes were initially compared to LF textual payload and correctly rejected; strict UTF-8 universal-newline payload comparison now exact.",
+  "memory_delivery_receipt": "evidence/parent-verification-20261026/MEMORY-DELIVERY.json",
+  "memsearch_hosted_visibility_verified": true,
+  "Engram_exact_concise_readback_verified": true
+}

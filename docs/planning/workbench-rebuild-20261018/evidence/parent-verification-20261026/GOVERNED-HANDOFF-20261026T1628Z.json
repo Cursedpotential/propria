@@ -1,0 +1,14 @@
+{
+  "saved_at": "2026-10-26T16:32:58.138264+00:00",
+  "record_id": "document:mxlixxsnvh58l2qx6ql4",
+  "source": "dispatch/SUPERVISION-CHECKPOINT-20261026T1628Z.md",
+  "source_bytes": 4219,
+  "source_sha256": "38286706a2796928df6a20483c0316296c2f0883e9ad5a67e8da2855f05e1a80",
+  "sent_bytes": 4218,
+  "sent_sha256": "343826675ae51864ed1d0da6f7bb83aaff57f7d598385646d4e9b1a75de9247e",
+  "independent_get_readback_exact": true,
+  "semantic_indexing": "unverified",
+  "indexing_triggered": false,
+  "source_mirrors_republished": false,
+  "private_native_receipt": ".local/wb-supervision-20261026/checkpoint-20261026T1628Z-native-delivery.json"
+}

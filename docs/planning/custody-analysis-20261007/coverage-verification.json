@@ -1,0 +1,112 @@
+{
+  "verified_at_utc": "2026-10-07T11:53:41.223056+00:00",
+  "method": "Byte-slice comparison to original source plus SHA-256 and ordered concatenation; line/byte continuity; unique section IDs; exact one-lane assignment; packet-reference existence; all seven lane files present.",
+  "checks": {
+    "source_original_equals_snapshot": true,
+    "source_sha256_matches": true,
+    "contiguous_byte_coverage": true,
+    "contiguous_line_coverage": true,
+    "section_bytes_equal_source_slices": true,
+    "exact_recombination": true,
+    "no_duplicate_section_ids": true,
+    "no_duplicate_or_missing_packet_assignments": true,
+    "every_section_referenced_by_its_lane_packet": true,
+    "all_seven_packets_present": true,
+    "max_section_chars": 4705,
+    "max_section_tokens_est_char_div_4": 1177,
+    "max_limits_passed": true
+  },
+  "sources": [
+    {
+      "source_id": "decision-register",
+      "original_path": "F:/Users/matts/Downloads/Pre-Implementation Decision Register for the Custody Analysis Agent.md",
+      "snapshot_path": "docs/planning/custody-analysis-20261007/sources/decision-register.md",
+      "line_count": 745,
+      "byte_length": 29187,
+      "sha256": "10cccf08ea4aa5c87f7647410363bd086cb4cd54952f89b47065bc166d0756fb",
+      "section_count": 50,
+      "first_line": 1,
+      "last_line": 745,
+      "byte_coverage": "0..end, contiguous/non-overlapping",
+      "exact_reconstruction": true
+    },
+    {
+      "source_id": "system-design",
+      "original_path": "F:/Users/matts/Downloads/Complete Custody-Analysis Graph and Agent System Design.md",
+      "snapshot_path": "docs/planning/custody-analysis-20261007/sources/system-design.md",
+      "line_count": 2050,
+      "byte_length": 75219,
+      "sha256": "9b821f7dd616ac19205d89ea7fdf82c4cb5f109b609b4b6cf83425e04dd01197",
+      "section_count": 113,
+      "first_line": 1,
+      "last_line": 2050,
+      "byte_coverage": "0..end, contiguous/non-overlapping",
+      "exact_reconstruction": true
+    }
+  ],
+  "packet_counts": {
+    "foundation-authorization": {
+      "packet_file_bytes": 10107,
+      "packet_file_chars": 9891,
+      "packet_file_tokens_est": 2473,
+      "section_count": 33,
+      "linked_source_section_bytes": 24548,
+      "linked_source_section_tokens_est": 6118,
+      "combined_read_tokens_est": 8591
+    },
+    "imports-corrections": {
+      "packet_file_bytes": 5870,
+      "packet_file_chars": 5745,
+      "packet_file_tokens_est": 1437,
+      "section_count": 14,
+      "linked_source_section_bytes": 8898,
+      "linked_source_section_tokens_est": 2218,
+      "combined_read_tokens_est": 3655
+    },
+    "temporal-agent-retrieval": {
+      "packet_file_bytes": 6562,
+      "packet_file_chars": 6427,
+      "packet_file_tokens_est": 1607,
+      "section_count": 18,
+      "linked_source_section_bytes": 12400,
+      "linked_source_section_tokens_est": 3084,
+      "combined_read_tokens_est": 4691
+    },
+    "communication-geo": {
+      "packet_file_bytes": 7177,
+      "packet_file_chars": 7030,
+      "packet_file_tokens_est": 1758,
+      "section_count": 20,
+      "linked_source_section_bytes": 10572,
+      "linked_source_section_tokens_est": 2645,
+      "combined_read_tokens_est": 4403
+    },
+    "behavioral-legal": {
+      "packet_file_bytes": 9813,
+      "packet_file_chars": 9610,
+      "packet_file_tokens_est": 2403,
+      "section_count": 30,
+      "linked_source_section_bytes": 21727,
+      "linked_source_section_tokens_est": 5439,
+      "combined_read_tokens_est": 7842
+    },
+    "review-handoff-ui": {
+      "packet_file_bytes": 4941,
+      "packet_file_chars": 4841,
+      "packet_file_tokens_est": 1211,
+      "section_count": 11,
+      "linked_source_section_bytes": 6136,
+      "linked_source_section_tokens_est": 1536,
+      "combined_read_tokens_est": 2747
+    },
+    "deployment-acceptance": {
+      "packet_file_bytes": 11265,
+      "packet_file_chars": 11041,
+      "packet_file_tokens_est": 2761,
+      "section_count": 37,
+      "linked_source_section_bytes": 20125,
+      "linked_source_section_tokens_est": 5037,
+      "combined_read_tokens_est": 7798
+    }
+  }
+}

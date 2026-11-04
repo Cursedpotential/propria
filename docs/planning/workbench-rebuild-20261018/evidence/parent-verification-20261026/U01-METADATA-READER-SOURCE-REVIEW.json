@@ -1,0 +1,55 @@
+{
+  "at": "2026-10-26T15:24:50.390375+00:00",
+  "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+  "product_source": "b46e92ed3a220d411f802811655eb919c155fafd",
+  "baseline": "2b7d56bceb262fa9cf2f4bed1f8f74c68831aba6",
+  "gate": "Bounded product source and specific test-preparation PASS; ready for later focused compilation/execution, no runtime PASS",
+  "changed_paths": 10,
+  "production_paths": 7,
+  "test_paths": 3,
+  "protected_raw_Git_files_equal": 6,
+  "unchanged_old_function_bodies": 11,
+  "extracted_bodies_equal_after_declared_substitutions": 4,
+  "production_weakening_found": false,
+  "review": {
+    "path": ".local/wb-supervision-20261026/u01-metadata-reader-independent-review/INDEPENDENT-REVIEW-20261026.md",
+    "bytes": 11908,
+    "sha256": "4b2d4f611c56fd5283ef00368c2a799c375ddea514cfe0523faff1e6830c9e00"
+  },
+  "source_pins": {
+    "path": ".local/wb-supervision-20261026/u01-metadata-reader-independent-review/INDEPENDENT-SOURCE-PINS-20261026.json",
+    "bytes": 9287,
+    "sha256": "fe567fef5e4d5c013e7e75b04d1ff9fa405b26b6fe34401107e2c7b0f13315c4"
+  },
+  "prepared_test_gap": "Registered-result cases stopped before valid collection/member/every-original registration/catalog chain through new concrete reader; old realSQL fixtures still instantiate old mixed store",
+  "precise_local_only_fix_requested": true,
+  "test_only_response": {
+    "commit": "94ba4d9671b55e7a22200d37bf835d1579721941",
+    "delivery": "53077c077a71142c43dcca775c14fd632b60c48d",
+    "path": "modules/Probata/probata/modules/engine/postgres/context_native_metadata_result_authority_test.go",
+    "bytes": 15913,
+    "sha256": "0d87e69aa53c1ab6c29bcf461cf19b08a5152e0ff3d95204c1498ee76a88298f",
+    "raw_Git_pin_and_single_file_addition_independently_verified": true,
+    "prepared_subcases_reported": 18,
+    "coverage_review": "Independent specific prepared-coverage gap closed; no further preparation finding",
+    "handoff_sha256": "9744ca4910e92daa50181e7afa7c3ae23cd624d606e49353a1fb9b0ae6f308f7"
+  },
+  "new_source_compiled": false,
+  "new_source_tests_run": false,
+  "actual_SQL_verified": false,
+  "previous_build_PASS_transferred": false,
+  "production_deployed": false,
+  "module_complete": false,
+  "test_preparation_supplement": [
+    {
+      "path": ".local/wb-supervision-20261026/u01-metadata-reader-independent-review/AUTHORITY-TEST-PREPARATION-SUPPLEMENT-20261026.md",
+      "sha256": "7dfdeb380b8771279bcac047598ec443deb6137f47eace68bb8e86074a5ebad7"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u01-metadata-reader-independent-review/AUTHORITY-TEST-PINS-20261026.json",
+      "sha256": "f31b2ef4133676e48b2baecc7631b974d1860ec1c10b698a236cd44190efe38c"
+    }
+  ],
+  "prepared_new_postgres_parents": 6,
+  "prepared_new_postgres_subcases": 44
+}

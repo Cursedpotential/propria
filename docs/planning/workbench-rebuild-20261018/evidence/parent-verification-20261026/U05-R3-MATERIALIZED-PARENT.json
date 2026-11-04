@@ -1,0 +1,43 @@
+{
+  "saved_at": "2026-10-26T17:05:13.771328+00:00",
+  "unit": "U05",
+  "status": "bounded preparation and qualified retained offline evidence PASS; corrected Linux result unverified",
+  "parent_read_full_review": true,
+  "review": {
+    "path": ".local/wb-supervision-20261026/u05-linux-helper-review/R3-MATERIALIZED-REVIEW.md",
+    "bytes": 5286,
+    "sha256": "f2fed34cdb65b53629117b3e7f0b74aa92b761ee6aa126b2049ddaa0e0a0f7ea"
+  },
+  "machine_readback": {
+    "path": ".local/wb-supervision-20261026/u05-linux-helper-review/R3-MATERIALIZED-READBACK.json",
+    "bytes": 23245,
+    "sha256": "6c8f372d8065206f1d4e2bd60dc9eaef73a26fc236b65f91d26ba862bd7203f7"
+  },
+  "end_manifest": {
+    "path": ".local/wb-supervision-20261026/u05-linux-helper-review/R3-MATERIALIZED-END-MANIFEST.json",
+    "bytes": 5946,
+    "sha256": "f8689781be0257c06eb3338f38995401ca04ad39cd7b5ccd09631350b773dfb3"
+  },
+  "seal_sha256": "15be4013a62c5189fde2cc8d39cf89f2fbac59707509e28a2f132b7c62520375",
+  "sealed_members": 23,
+  "complete_transfer_files": 24,
+  "complete_transfer_bytes": 18636892,
+  "prior_preserved_files": 95,
+  "offline": {
+    "actual_cases_passed": 20,
+    "invocations": 1,
+    "controller_exit": 0,
+    "timeout": false,
+    "original_parser_count": 16,
+    "original_incomplete_count_preserved": true,
+    "additive_accounting_sealed": true,
+    "raw_stderr_and_source_method_set_match": true,
+    "all_dispatchers_mocked": true,
+    "no_executable_gate_consumes_incomplete_count": true,
+    "repeat_performed": false
+  },
+  "new_linux_commands": "no outcome yet independently verified",
+  "real_SQL_authorized": false,
+  "module_complete": false,
+  "deployed": false
+}

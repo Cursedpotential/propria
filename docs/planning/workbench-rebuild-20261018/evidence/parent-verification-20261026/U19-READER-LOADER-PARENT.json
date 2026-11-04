@@ -1,0 +1,97 @@
+{
+  "at": "2026-10-26T12:36:18.854227+00:00",
+  "disposition": "PARENT_QUALIFIED_SOURCE_TEST_PASS",
+  "review": {
+    "verdict": "QUALIFIED_SOURCE_TEST_PASS",
+    "sourceCommit": "fcfb477f202ff184284c9dc22017b8cfd22f507a",
+    "proofCommit": "b079907e3b3e61cdf8b4ed533cb72b5bf545b532",
+    "productionBaseline": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+    "changedPaths": [
+      "modules/Probata/probata/modules/workbench/web/smoke/decoded-reader.contract.test.mjs"
+    ],
+    "sourceFilesRawGitVerified": 346,
+    "dependencyFilesBeforeAfterEqual": 30869,
+    "dependencyInventoryMatchesPriorC85": true,
+    "distFilesEqualRetainedTestedC85": 129,
+    "summary": {
+      "focused": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "smoke": {
+        "tests": 221,
+        "pass": 217,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 4,
+        "todo": 0
+      }
+    },
+    "originalAssertionsPreserved": true,
+    "newUnselectedSiblingGuardsThrow": true,
+    "packageNegativeAssertionPresent": true,
+    "productionSourceUnchanged": true,
+    "testRawSha256": "242d11a4c3f1bb69f87f707e73d4b2d41ce97cda049b273c852452aca24bd311",
+    "focusedLogSha256": "88e981878743370bb3ba017163e7f7134edfd64ead550f7c11f4d03105435ef9",
+    "smokeLogSha256": "e79c2fdeef63f9d9232e6e32c50d94c9379f9af6d4d58d189557387dac116f8e",
+    "verificationSha256": "cca9ec2096d0cee88423870c7abebdfcc6606cae46763fc193e852fa01709f8d",
+    "proofInventorySha256": "a3597006ae289f9a229dabe3bcecea2c3ae718e1ac7feb9ac970f098e9e8e57f",
+    "handoffSha256": "d61cfebbd981a05611f9df72a6c0d9d1ca508fa7afc333a817cb5a7ea398a46a",
+    "reviewRuntimeExecutions": 0
+  },
+  "private_review_sha256": "94143a83e20ea9ceca26870e93867cfcddb699c71bc7759ad585eb9f7b868023",
+  "parent_rechecked_raw_proof_entries": 22,
+  "original_smoke": {
+    "pass_count": 216,
+    "fail_count": 1,
+    "skip_count": 4,
+    "exit": 1,
+    "preserved": true
+  },
+  "corrected_smoke": {
+    "pass_count": 217,
+    "fail_count": 0,
+    "skip_count": 4,
+    "exit": 0
+  },
+  "product_source_unchanged": true,
+  "test_only_not_deployed": true,
+  "live_deployed_source": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "child_publication_claim": {
+    "docstore": {
+      "document_key": "document:u19_reader_loader_repair_20261026",
+      "record_id": "docstore_document:5e9b4e510bb8523495e22d7e8b8e9b04847b420be93d4fd35f24de4e62ccd541",
+      "generation": 1,
+      "body_sha256": "d61cfebbd981a05611f9df72a6c0d9d1ca508fa7afc333a817cb5a7ea398a46a",
+      "body_bytes": 5404,
+      "exact_readback": true,
+      "indexing_triggered": false,
+      "search_projection_updated": false,
+      "related_parent_record": "document:srltrsjdbdvi8job4vde"
+    },
+    "memsearch": {
+      "source": "C:/Users/matts/.memsearch/memory/handoffs/2026-10-26-u19-reader-loader-repair.md",
+      "exact_file_readback": true,
+      "hosted_search_visible": true,
+      "collection": "agent_session_memory_nemotron3",
+      "chunks": [
+        "d3925cf2568c5fb5",
+        "389975e8cbaf0d0a"
+      ],
+      "index_triggered_by_this_chat": false
+    },
+    "engram": {
+      "conversation_id": "conv_3M2hlErMxdeUYLXKSM430",
+      "message_id": "msg_VqVGg9PEGUNFSOUSoLaUi",
+      "exact_message_readback": true
+    }
+  },
+  "child_docstore_independent_parent_readback": false,
+  "child_docstore_parent_limit": "Legacy docstore_get did not resolve supplied document key; no missing-record or indexing conclusion inferred across operation contracts.",
+  "full_module_complete": false,
+  "owner_accepted": false
+}

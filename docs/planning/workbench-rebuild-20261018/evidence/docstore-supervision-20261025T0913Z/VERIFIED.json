@@ -1,0 +1,74 @@
+{
+  "at": "2026-10-25T09:18:54.513362+00:00",
+  "gate": "governed source plan/apply/independent exact source readback PASS",
+  "container": "docstore-ywo2qvc5catoa79zgdur5o2j-20261025T081542",
+  "previous_container_absent": true,
+  "reported_container_health": "unhealthy; supported source operations succeeded",
+  "plan_id": "24babcd02a10406fff15d70411dbed03f0972b2f1d0dcaae7d84d8ae47acbccf",
+  "generation": "c2e1423ca48c47d5ac2abc719360837a",
+  "source_count": 1648,
+  "unchanged_retained": 1645,
+  "retractions": 0,
+  "documents": [
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+      "bytes": 22009,
+      "sha256": "1beeed332e27292a18aa49eb1702af827b066f9b6f78972f82d99ad4ffe17511",
+      "content_exact": true
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/BATCHES.md",
+      "bytes": 5773,
+      "sha256": "ca157ed02100bc9ddf0901bc60b424cadd6839f442bf05601b25c56af59ab785",
+      "content_exact": true
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261025T0913Z.md",
+      "bytes": 5541,
+      "sha256": "56e28daa2877fe1a8ed4171aa5707ee12a4b3f1ce2122d0dc7b5503164467afa",
+      "content_exact": true
+    }
+  ],
+  "verification_encoding": "strict UTF-8; no alias/path/body transforms",
+  "index_started": false,
+  "indexed_current_bodies": false,
+  "related_updates": "403 Forbidden",
+  "governed_handoff_record_id": null,
+  "private_receipts": [
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-plan-request.json",
+      "bytes": 396018,
+      "sha256": "af87e60ebc18decc729a696ae224e7465f219b0e551bb6ff61f1042dec8079d1"
+    },
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-plan-result.json",
+      "bytes": 543580,
+      "sha256": "49f84a187d97b6ea77c7de06217163183f4761d50d3d1ed1548ecb49bd32356e"
+    },
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-apply-request.json",
+      "bytes": 396114,
+      "sha256": "36fe5a91dad0645f78df63726c5ba860070567745babf0ea1e64efd688b4862a"
+    },
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-apply-result.json",
+      "bytes": 816026,
+      "sha256": "6826d89a07bb12e9106268478859a93e9217c1d2a9cae1f659c157b11b79820f"
+    },
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-read-request.json",
+      "bytes": 309,
+      "sha256": "f11139d130163bb0bd2885cc098fdb2a3c3f2f0bc0dffe6d6f08ae7720ae9638"
+    },
+    {
+      "path": ".local/wb-supervision-20261025/docstore-20261025T0913Z/source-read-result.json",
+      "bytes": 34602,
+      "sha256": "5ba9da512430916b5e8292d66cb6f867863c6975ddc862d5cd0155e94906dbdd"
+    }
+  ],
+  "limits": [
+    "Exact three current source bodies verified; no new index run or enrichment invoked.",
+    "Earlier index receipts confirm only their dated bodies; no current indexing claim.",
+    "Governance note/handoff permission remains separate from supported governed source operations."
+  ]
+}

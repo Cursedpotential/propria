@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-25T07:52:04.820749+00:00",
+  "corrects": "Previous VERIFIED.json response_encoding/path_echo explanation",
+  "cause": "Parent Windows Python read_text() omitted encoding, so local cp1252 default misread valid UTF8 JSON receipts. This was a local verification-reader error, not Docstore server corruption or a control response encoding defect.",
+  "raw_receipts_unchanged": true,
+  "strict_utf8_result": {
+    "incoming_hashes_exact": 1646,
+    "retained": 1643,
+    "aliases_or_normalization_used": 0,
+    "source_bodies_exact": 3,
+    "independent_actual_mirror_file_hashes_exact": 3,
+    "retractions": 0
+  },
+  "effect": "Source storage/readback conclusion unchanged and now established directly without conversion. Indexing remains not requested/unconfirmed.",
+  "prior_receipt_preserved": "revisions/previous-local-decoding-note/VERIFIED.json"
+}

@@ -1,0 +1,23 @@
+{
+  "at": "2026-10-25T09:13:09.095014+00:00",
+  "active_units": [
+    "U01",
+    "U15",
+    "U17",
+    "U02",
+    "U11"
+  ],
+  "previous_checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261025T0858Z.md",
+  "U13_parked_incomplete": true,
+  "U11_thread": "01a17251-d7d0-7210-94c0-3e418ef896fc",
+  "U02_unvalidated": "4e3468ece208b1b84b7ec476d64802da57c21334",
+  "U01_unvalidated": "98230c24ec03a932b893696d2f64a7ea2e1382b6",
+  "docstore": {
+    "source_stored": true,
+    "source_readback": true,
+    "indexed": false,
+    "receipt": "evidence/docstore-supervision-20261025T0913Z/VERIFIED.json",
+    "plan_id": "24babcd02a10406fff15d70411dbed03f0972b2f1d0dcaae7d84d8ae47acbccf",
+    "generation": "c2e1423ca48c47d5ac2abc719360837a"
+  }
+}

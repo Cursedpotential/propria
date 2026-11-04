@@ -1,0 +1,571 @@
+--- /dev/null
++++ b/modules/Probata/probata/scripts/docstore/retention_policy.py
+@@ -0,0 +1,121 @@
++"""Validate CocoIndex 1.1 typed retirements before its transaction is submitted.
++
++This read-only gate complements the connector's document-to-retraction rewrite.
++It must run on the ORIGINAL dels list, before moving document IDs into unf.
++Held batches raise instead of reporting success: CocoIndex must retain its
++tracking state so the exact attempted deletions can be retried safely later.
++"""
++from __future__ import annotations
++
++from collections.abc import Callable, Mapping
++
++
++class RetractionHeld(RuntimeError):
++    """A batch contains source retirements that were not explicitly named."""
++
++    def __init__(self, paths):
++        self.paths = tuple(sorted(set(paths)))
++        preview = ', '.join(self.paths[:20])
++        suffix = ' ...' if len(self.paths) > 20 else ''
++        super().__init__(
++            f'Retraction held before target writes: {len(self.paths)} source(s). '
++            f'Restore the originals or explicitly name retract_paths: {preview}{suffix}'
++        )
++
++
++def _table(record) -> str:
++    """Validate the typed record IDs expected from the Docstore connector."""
++    table = getattr(record, 'table_name', None)
++    key = getattr(record, 'id', None)
++    if table not in {'document', 'chunk', 'chunk_of'} or not isinstance(key, str) or not key:
++        raise ValueError('Unknown Docstore retirement target; no transaction submitted')
++    return table
++
++
++async def validate_batch_retirements(connection, parameters: Mapping,
++                                     source_present: Callable[[str], bool],
++                                     retract_paths: frozenset[str] = frozenset()) -> None:
++    """Read target identities and refuse unnamed missing-source deletions.
++
++    Inputs: native connection, original typed batch parameters, a current
++    filesystem-presence predicate, and the run's explicitly named source paths.
++    Output: None or RetractionHeld. Effects: one bounded SELECT and filesystem
++    reads only. The caller submits no part of this batch until validation passes.
++    Existing-source chunk cleanup and separate relation replacements are left
++    unchanged. Canonical documents always require explicit named retraction.
++    """
++    if not isinstance(parameters, Mapping):
++        raise ValueError('Docstore batch parameters must be a mapping')
++    if not isinstance(retract_paths, (set, frozenset)) or any(
++            not isinstance(path, str) or not path or '\n' in path or '\r' in path
++            for path in retract_paths):
++        raise ValueError('Retraction approval must be an exact set of canonical source paths')
++    deletes = parameters.get('dels')
++    if not isinstance(deletes, list):
++        raise ValueError('Unknown CocoIndex retirement batch shape; no transaction submitted')
++    if not deletes:
++        return
++    tables = {str(record): _table(record) for record in deletes}
++    result = await connection.query(
++        'SELECT id, source_path, in.source_path AS chunk_source_path, '
++        'out.source_path AS document_source_path FROM $targets;',
++        {'targets': deletes},
++    )
++    while isinstance(result, list) and len(result) == 1 and isinstance(result[0], list):
++        result = result[0]
++    if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
++        raise ValueError('Unexpected retention lookup response; no transaction submitted')
++    held = set()
++    presence = {}
++    seen = set()
++    for row in result:
++        identity = str(row.get('id'))
++        if identity not in tables or identity in seen:
++            raise ValueError('Unexpected retention lookup identity; no transaction submitted')
++        seen.add(identity)
++        table = tables[identity]
++        paths = [row.get('source_path')] if table != 'chunk_of' else [
++            row.get('document_source_path'), row.get('chunk_source_path')]
++        paths = [path for path in paths if isinstance(path, str) and path]
++        if not paths or len(set(paths)) != 1:
++            raise ValueError('Missing or conflicting target source identity; no transaction submitted')
++        path = paths[0]
++        if path in retract_paths:
++            continue
++        if table == 'document':
++            held.add(path)
++            continue
++        if path not in presence:
++            presence[path] = source_present(path)
++        if not presence[path]:
++            held.add(path)
++    # A target already absent is an idempotent no-op. Missing source identity
++    # on a PRESENT target, by contrast, failed closed above.
++    if held:
++        raise RetractionHeld(held)
++
++
++async def prepare_retained_batch(connection, parameters: Mapping,
++                                 source_present: Callable[[str], bool],
++                                 retract_paths: frozenset[str] = frozenset()) -> dict:
++    """Validate the original retirement set, then retain approved document rows.
++
++    Input/output: CocoIndex 1.1's exact five-list typed parameter mapping. Effects:
++    read-only preflight; returns a copy that moves approved document deletions to
++    the existing unf UPDATE/MERGE lane. Other deletes and every upsert/relation
++    replacement remain unchanged. Call before the native query_raw submission.
++    """
++    keys = {'ups', 'flds', 'unf', 'rels', 'dels'}
++    if not isinstance(parameters, Mapping) or set(parameters) != keys or any(
++            not isinstance(parameters[key], list) for key in keys):
++        raise ValueError('Unknown CocoIndex typed batch shape; no transaction submitted')
++    await validate_batch_retirements(connection, parameters, source_present, retract_paths)
++    retained = dict(parameters)
++    retained['dels'] = []
++    retained['unf'] = list(parameters['unf'])
++    for target in parameters['dels']:
++        if _table(target) == 'document':
++            retained['unf'].append({'id': target, 'c': {'status': 'retracted'}})
++        else:
++            retained['dels'].append(target)
++    return retained
+--- /dev/null
++++ b/modules/Probata/probata/scripts/docstore/source_presence.py
+@@ -0,0 +1,69 @@
++"""Check current source eligibility at the connector's deletion boundary.
++
++Inputs are the app's complete SourceSpecs and a stored canonical source path.
++Outputs are read-only presence decisions; no cache outlives a deletion batch.
++Use this for retention, not to choose a new corpus or change source identity.
++"""
++from __future__ import annotations
++
++from pathlib import Path, PurePosixPath
++
++from cdc_verify import _fold_non_bmp, _matches, decode_markdown
++from source_registry import SourceSpec
++
++
++class DeclaredSourcePresence:
++    """Resolve a stored identity to a current, eligible nonblank source file.
++
++    Ordinary paths require one direct read. Folded non-BMP names are not
++    invertible, so only those paths require a matching-root filename walk.
++    Ambiguous identities and I/O failures raise before any target mutation.
++    """
++
++    def __init__(self, sources: tuple[SourceSpec, ...]):
++        self.sources = sources
++
++    @staticmethod
++    def _eligible_file(source: SourceSpec, path: Path) -> bool:
++        try:
++            resolved = path.resolve(strict=True)
++        except FileNotFoundError:
++            return False
++        if not resolved.is_relative_to(source.root.resolve()):
++            return False
++        for item in (path, *path.parents):
++            if item == source.root:
++                break
++            if item.is_symlink():
++                return False
++        if not path.is_file():
++            return False
++        relative = path.relative_to(source.root).as_posix()
++        return _matches(relative, source)
++
++    def __call__(self, source_path: str) -> bool:
++        """Return current eligibility, raising on an ambiguous folded filename."""
++        if not isinstance(source_path, str) or not source_path:
++            return False
++        candidates: list[Path] = []
++        for source in self.sources:
++            if not source_path.startswith(source.canonical_prefix):
++                continue
++            relative = source_path[len(source.canonical_prefix):]
++            parts = PurePosixPath(relative)
++            if not relative or parts.is_absolute() or '..' in parts.parts or '\\' in relative:
++                continue
++            # Unicode-name folding inserts colons; a literal colon may also
++            # collide with a folded filename. Never guess which original wins.
++            paths = source.root.rglob('*.md') if ':' in relative else (source.root / relative,)
++            for path in paths:
++                if not self._eligible_file(source, path):
++                    continue
++                canonical = _fold_non_bmp(source.canonical_prefix + path.relative_to(source.root).as_posix())
++                if canonical == source_path:
++                    candidates.append(path)
++        if len(candidates) > 1:
++            raise ValueError('Stored source path resolves to multiple current originals; re-plan before indexing')
++        if not candidates:
++            return False
++        return bool(_fold_non_bmp(decode_markdown(candidates[0].read_bytes())).strip())
+--- /dev/null
++++ b/modules/Probata/probata/tests/release/test_retention_policy.py
+@@ -0,0 +1,314 @@
++"""Real embedded-engine tests for the read-only typed-retirement gate.
++
++No production endpoint, mocked service, credentials, or infrastructure container.
++The external wrapper's exact deployment wiring remains a separate acceptance check.
++"""
++from __future__ import annotations
++import sys
++from pathlib import Path
++
++import pytest
++import pytest_asyncio
++from surrealdb import AsyncSurreal, RecordID
++
++SCRIPTS = Path(__file__).resolve().parents[2] / 'scripts/docstore'
++sys.path.insert(0, str(SCRIPTS))
++from retention_policy import RetractionHeld, validate_batch_retirements
++from source_presence import DeclaredSourcePresence
++from source_registry import SourceSpec
++
++
++@pytest_asyncio.fixture
++async def db():
++    connection = AsyncSurreal('mem://')
++    await connection.connect()
++    await connection.use('retention_policy', 'isolated')
++    await connection.query('DEFINE TABLE document SCHEMALESS; DEFINE TABLE chunk SCHEMALESS; DEFINE TABLE chunk_of TYPE RELATION SCHEMALESS;')
++    yield connection
++    await connection.close()
++
++
++def source(root):
++    return SourceSpec('probata', root, 'docs/', ('docs',), ('**/*.md',),
++                      ('private/**', '**/to_be_deleted/**', '**/node_modules/**'), 'current-full-source')
++
++
++def present(root):
++    return DeclaredSourcePresence((source(root),))
++
++
++def batch(*ids):
++    return {'ups': [], 'flds': [], 'unf': [], 'rels': [],
++            'dels': [RecordID(table, key) for table, key in ids]}
++
++
++async def seed(db, name='removed', path='docs/removed.md'):
++    await db.query('CREATE $doc CONTENT {source_path:$path,status:"active",body:"Keep original"}; '
++                   'CREATE $chunk CONTENT {source_path:$path,status:"active",text:"Keep chunk"}; '
++                   'RELATE $chunk -> $edge -> $doc;',
++                   {'doc': RecordID('document', name), 'chunk': RecordID('chunk', name+'_c0'),
++                    'edge': RecordID('chunk_of', name+'_edge'), 'path': path})
++
++
++async def rows(db, table):
++    result = await db.query('SELECT * FROM '+table+';')
++    while isinstance(result, list) and len(result) == 1 and isinstance(result[0], list):
++        result = result[0]
++    return result
++
++
++@pytest.mark.asyncio
++async def test_missing_source_batch_is_held_before_any_write(db, tmp_path):
++    await seed(db)
++    parameters = batch(('chunk_of','removed_edge'),('chunk','removed_c0'),('document','removed'))
++    with pytest.raises(RetractionHeld, match='docs/removed.md'):
++        await validate_batch_retirements(db, parameters, present(tmp_path))
++        await db.query('DELETE $ids;', {'ids': parameters['dels']})
++    assert len(await rows(db, 'chunk_of')) == 1
++    assert len(await rows(db, 'chunk')) == 1
++    assert (await rows(db, 'document'))[0]['status'] == 'active'
++
++
++@pytest.mark.asyncio
++async def test_child_only_batch_is_held_without_document_delete(db, tmp_path):
++    await seed(db)
++    parameters = batch(('chunk_of','removed_edge'),('chunk','removed_c0'))
++    with pytest.raises(RetractionHeld):
++        await validate_batch_retirements(db, parameters, present(tmp_path))
++        await db.query('DELETE $ids;', {'ids': parameters['dels']})
++    assert len(await rows(db, 'chunk')) == 1
++    assert len(await rows(db, 'chunk_of')) == 1
++
++
++@pytest.mark.asyncio
++async def test_existing_source_stale_chunks_delete_normally(db, tmp_path):
++    await seed(db, 'edited', 'docs/edited.md')
++    (tmp_path/'edited.md').write_text('# Current shorter body')
++    parameters = batch(('chunk_of','edited_edge'),('chunk','edited_c0'))
++    await validate_batch_retirements(db, parameters, present(tmp_path))
++    await db.query('DELETE $ids;', {'ids': parameters['dels']})
++    assert await rows(db, 'chunk') == []
++    assert await rows(db, 'chunk_of') == []
++    assert (await rows(db, 'document'))[0]['status'] == 'active'
++
++
++@pytest.mark.asyncio
++async def test_named_retraction_is_allowed_without_losing_original(db, tmp_path):
++    await seed(db)
++    parameters = batch(('chunk_of','removed_edge'),('chunk','removed_c0'),('document','removed'))
++    await validate_batch_retirements(db, parameters, present(tmp_path), frozenset({'docs/removed.md'}))
++    # Exercise the approved downstream state transition against the real engine.
++    # The existing owner's query_raw rewrite supplies this retraction operation.
++    await db.query('BEGIN; DELETE chunk_of:removed_edge; DELETE chunk:removed_c0; '
++                   'UPDATE document:removed SET status="retracted"; COMMIT;')
++    doc = (await rows(db, 'document'))[0]
++    assert doc['status'] == 'retracted' and doc['body'] == 'Keep original'
++    assert await rows(db, 'chunk') == []
++
++
++@pytest.mark.asyncio
++async def test_unrelated_approval_does_not_authorize_missing_source(db, tmp_path):
++    await seed(db)
++    with pytest.raises(RetractionHeld):
++        await validate_batch_retirements(db, batch(('document','removed')), present(tmp_path),
++                                         frozenset({'docs/someone-else.md'}))
++
++
++@pytest.mark.asyncio
++async def test_document_delete_requires_approval_even_if_source_exists(db, tmp_path):
++    await seed(db)
++    (tmp_path/'removed.md').write_text('# Present')
++    with pytest.raises(RetractionHeld):
++        await validate_batch_retirements(db, batch(('document','removed')), present(tmp_path))
++
++
++@pytest.mark.asyncio
++async def test_blank_source_holds_old_chunk(db, tmp_path):
++    await seed(db)
++    (tmp_path/'removed.md').write_text(' \n\t')
++    with pytest.raises(RetractionHeld):
++        await validate_batch_retirements(db, batch(('chunk','removed_c0')), present(tmp_path))
++
++
++@pytest.mark.asyncio
++async def test_excluded_source_holds_old_chunk(db, tmp_path):
++    await seed(db, 'blocked', 'docs/node_modules/generated.md')
++    (tmp_path/'node_modules').mkdir()
++    (tmp_path/'node_modules/generated.md').write_text('# Present but excluded')
++    with pytest.raises(RetractionHeld):
++        await validate_batch_retirements(db, batch(('chunk','blocked_c0')), present(tmp_path))
++
++
++@pytest.mark.asyncio
++async def test_missing_target_is_an_idempotent_noop(db, tmp_path):
++    await validate_batch_retirements(db, batch(('document','already_missing')), present(tmp_path))
++
++
++@pytest.mark.asyncio
++async def test_missing_source_identity_fails_closed(db, tmp_path):
++    await db.query('CREATE chunk:unknown CONTENT {text:"Unknown source"};')
++    with pytest.raises(ValueError, match='source identity'):
++        await validate_batch_retirements(db, batch(('chunk','unknown')), present(tmp_path))
++    assert len(await rows(db, 'chunk')) == 1
++
++
++@pytest.mark.asyncio
++async def test_conflicting_relation_sources_fail_closed(db, tmp_path):
++    await seed(db)
++    await db.query('UPDATE chunk:removed_c0 SET source_path="docs/other.md";')
++    with pytest.raises(ValueError, match='conflicting'):
++        await validate_batch_retirements(db, batch(('chunk_of','removed_edge')), present(tmp_path))
++
++
++@pytest.mark.asyncio
++async def test_relation_replacement_batch_has_no_retirements(db, tmp_path):
++    parameters = batch()
++    parameters['rels'] = [{'id':RecordID('chunk_of','edge'), 'f':RecordID('chunk','c'),
++                            't':RecordID('document','d'), 'c':{}}]
++    before = dict(parameters)
++    await validate_batch_retirements(db, parameters, present(tmp_path))
++    assert parameters == before
++
++
++@pytest.mark.asyncio
++async def test_unknown_table_fails_closed(db, tmp_path):
++    with pytest.raises(ValueError, match='Unknown Docstore retirement target'):
++        await validate_batch_retirements(db, batch(('other','x')), present(tmp_path))
++
++
++def test_source_presence_tracks_changes_without_stale_cache(tmp_path):
++    check = present(tmp_path)
++    path = tmp_path/'new.md'
++    assert not check('docs/new.md')
++    path.write_text('# Added')
++    assert check('docs/new.md')
++    path.write_text(' \n')
++    assert not check('docs/new.md')
++
++
++def test_folded_non_bmp_source_presence(tmp_path):
++    (tmp_path/'note-😀.md').write_text('# Emoji')
++    assert present(tmp_path)('docs/note-:grinning_face:.md')
++
++
++def test_ambiguous_folded_source_identity_fails_closed(tmp_path):
++    (tmp_path/'note-😀.md').write_text('# Emoji')
++    (tmp_path/'note-:grinning_face:.md').write_text('# Literal name')
++    with pytest.raises(ValueError, match='multiple current originals'):
++        present(tmp_path)('docs/note-:grinning_face:.md')
++
++
++def test_outside_root_and_symlink_are_not_present(tmp_path):
++    (tmp_path/'target.md').write_text('# Source')
++    (tmp_path/'link.md').symlink_to(tmp_path/'target.md')
++    assert not present(tmp_path)('docs/link.md')
++    assert not present(tmp_path)('docs/../target.md')
++    assert not present(tmp_path)('unapproved/target.md')
++
++
++class BatchBoundary:
++    """Exercise the production policy helper at the real upstream query_raw call.
++
++    This tiny adapter forwards to the actual embedded engine, not a fake service.
++    It is an integration reference, not proof of the unpublished owner's wiring.
++    """
++    def __init__(self, db, presence, allowed=frozenset()):
++        self.db, self.presence, self.allowed = db, presence, allowed
++
++    async def query_raw(self, sql, params):
++        from retention_policy import prepare_retained_batch
++        return await self.db.query_raw(sql, await prepare_retained_batch(
++            self.db, params, self.presence, self.allowed))
++
++
++def action(table, key, value=None, *, endpoints=None):
++    from cocoindex.connectors.surrealdb._target import _RecordAction
++    return _RecordAction(table, table == 'chunk_of', key, value,
++                         endpoints[0] if endpoints else None,
++                         endpoints[1] if endpoints else None)
++
++
++async def apply_real_upstream(connection, actions):
++    from cocoindex.connectors.surrealdb._target import _SharedRecordApplier
++    # _apply_chunk itself only needs its supplied connection; no fake factory
++    # is constructed or used. This is the installed 1.1.0 connector implementation.
++    await _SharedRecordApplier._apply_chunk(None, connection, actions)
++
++
++@pytest.mark.asyncio
++async def test_real_coco_110_missing_source_is_held_and_retry_is_possible(db, tmp_path):
++    await seed(db)
++    actions = [action('chunk_of','removed_edge'), action('chunk','removed_c0'),
++               action('document','removed')]
++    with pytest.raises(RetractionHeld):
++        await apply_real_upstream(BatchBoundary(db, present(tmp_path)), actions)
++    assert (await rows(db, 'document'))[0]['status'] == 'active'
++    assert len(await rows(db, 'chunk')) == 1
++    assert len(await rows(db, 'chunk_of')) == 1
++    await apply_real_upstream(BatchBoundary(db, present(tmp_path),
++                              frozenset({'docs/removed.md'})), actions)
++    assert (await rows(db, 'document'))[0]['status'] == 'retracted'
++    assert (await rows(db, 'document'))[0]['body'] == 'Keep original'
++    assert await rows(db, 'chunk') == []
++    assert await rows(db, 'chunk_of') == []
++
++
++@pytest.mark.asyncio
++async def test_real_coco_110_existing_source_chunk_cleanup_and_relation_upsert(db, tmp_path):
++    await seed(db, 'edited', 'docs/edited.md')
++    (tmp_path/'edited.md').write_text('# Present')
++    boundary = BatchBoundary(db, present(tmp_path))
++    await apply_real_upstream(boundary, [action('chunk_of','edited_edge', {},
++        endpoints=(('chunk','edited_c0'),('document','edited')))])
++    assert len(await rows(db, 'chunk_of')) == 1
++    await apply_real_upstream(boundary, [action('chunk_of','edited_edge'),action('chunk','edited_c0')])
++    assert await rows(db, 'chunk') == []
++    assert (await rows(db, 'document'))[0]['status'] == 'active'
++
++
++@pytest.mark.asyncio
++async def test_real_coco_110_unrelated_upsert_not_applied_in_held_batch(db, tmp_path):
++    await seed(db)
++    actions = [action('document','unrelated', {'body':'Must not be committed'}),
++               action('chunk','removed_c0')]
++    with pytest.raises(RetractionHeld):
++        await apply_real_upstream(BatchBoundary(db, present(tmp_path)), actions)
++    assert len(await rows(db, 'document')) == 1
++    assert len(await rows(db, 'chunk')) == 1
++
++
++@pytest.mark.asyncio
++async def test_prepared_parameters_do_not_mutate_caller_and_retain_other_lanes(db, tmp_path):
++    from retention_policy import prepare_retained_batch
++    await seed(db)
++    parameters = batch(('document','removed'))
++    parameters['unf'].append({'id': RecordID('chunk','x'), 'c': {'old_field': None}})
++    original_deletes = list(parameters['dels'])
++    original_unf = list(parameters['unf'])
++    result = await prepare_retained_batch(db, parameters, present(tmp_path),
++                                          frozenset({'docs/removed.md'}))
++    assert parameters['dels'] == original_deletes
++    assert parameters['unf'] == original_unf
++    assert result['dels'] == []
++    assert result['unf'][:-1] == original_unf
++    assert result['unf'][-1]['c'] == {'status': 'retracted'}
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize('invalid', [
++    'docs/removed.md.extra', {'docs/removed.md': True}, ['docs/removed.md'],
++    frozenset({42}), frozenset({''}), frozenset({'docs/removed.md\nother'}),
++])
++async def test_malformed_approval_never_grants_substring_or_mapping_membership(db, tmp_path, invalid):
++    from retention_policy import prepare_retained_batch
++    await seed(db)
++    with pytest.raises(ValueError, match='exact set'):
++        await prepare_retained_batch(db, batch(('document','removed')), present(tmp_path), invalid)
++    assert (await rows(db, 'document'))[0]['status'] == 'active'
++
++
++@pytest.mark.asyncio
++async def test_real_coco_110_missing_document_retraction_does_not_create_stub(db, tmp_path):
++    await apply_real_upstream(BatchBoundary(db, present(tmp_path)),
++                              [action('document', 'already_missing')])
++    assert await rows(db, 'document') == []
+--- /dev/null
++++ b/modules/Probata/probata/tests/release/test_cocoindex_completion.py
+@@ -0,0 +1,55 @@
++"""Exercise the real checked-update helper with installed CocoIndex 1.1.
++
++Extracting this function avoids flow_docs import-time network/config effects;
++the tested app/runtime/statistics are real and use temporary local tracking.
++"""
++from __future__ import annotations
++
++import ast
++import os
++from pathlib import Path
++
++import cocoindex as coco
++import pytest
++
++
++@coco.fn
++async def succeeds():
++    return None
++
++
++@coco.fn
++async def fails():
++    raise RuntimeError('Deliberate isolated component failure')
++
++
++def checked_runner(app):
++    flow = Path(__file__).resolve().parents[2] / 'scripts/docstore/flow_docs.py'
++    tree = ast.parse(flow.read_text())
++    helper = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef)
++                  and node.name == '_run_checked')
++    module = ast.Module(body=[helper], type_ignores=[])
++    namespace = {'app': app, 'os': os}
++    exec(compile(module, str(flow), 'exec'), namespace)
++    return namespace['_run_checked']
++
++
++@pytest.mark.asyncio
++async def test_real_cocoindex_success_is_accepted_by_current_checked_runner(tmp_path):
++    environment = coco.Environment(coco.Settings(db_path=tmp_path/'tracking'))
++    app = coco.App(coco.AppConfig(name='CompletionProbe', environment=environment), succeeds)
++    try:
++        await checked_runner(app)()
++    finally:
++        environment.close()
++
++
++@pytest.mark.asyncio
++async def test_real_cocoindex_component_failure_is_not_reported_as_success(tmp_path):
++    environment = coco.Environment(coco.Settings(db_path=tmp_path/'tracking'))
++    app = coco.App(coco.AppConfig(name='CompletionProbe', environment=environment), fails)
++    try:
++        with pytest.raises(Exception):
++            await checked_runner(app)()
++    finally:
++        environment.close()

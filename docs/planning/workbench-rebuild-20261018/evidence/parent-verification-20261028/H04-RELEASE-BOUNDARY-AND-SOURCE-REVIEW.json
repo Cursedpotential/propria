@@ -1,0 +1,73 @@
+{
+  "saved_at": "2026-10-28T13:29:23.751927+00:00",
+  "boundary": "dispatch/H04-RELEASE-BOUNDARY-20261028.md",
+  "source_record": "document:kcu0f6bs6a1q5wzhqxpw",
+  "governed_independent_exact_body": true,
+  "source_bytes": 4807,
+  "source_sha256": "825360f956306cc2efbe2f3f09906ab1ae627545e1a5c8ac9e35a606036d587e",
+  "memory": {
+    "engram": {
+      "message_id": "msg_IEaAZGrthjEcl4ACmGyFP",
+      "sequence": 22,
+      "independent_exact_readback": true
+    },
+    "memsearch_exact_file_readback": true,
+    "memsearch_visible_chunks": [
+      "a4ab7e38102f448b",
+      "85ace2f9937597c9",
+      "f7d47352e50e6112"
+    ],
+    "full_hosted_coverage_verified": false,
+    "docstore_semantic_index_verified": false
+  },
+  "source_commit": "b27111c328b5cfc851eaaf6fc43d8628a814790b",
+  "receipt_commit": "23f0c3aefc9b479db460bd867d450e643caf8f70",
+  "parent_read": {
+    "commit_stat_ancestry": true,
+    "actual_c85_compose": true,
+    "actual_unit_workspace_revision_and_open": true,
+    "actual_placement_client_types": true,
+    "actual_workspace_token_reader": true,
+    "actual_starter_main_mount": true
+  },
+  "source_findings": {
+    "starter_mount": "placement mount is nested inside discovery error branch at main.go292-297; healthy discovery omits route; preserve failure error when correcting",
+    "revision": "existing numeric browser DTO rejects valid int64 beyond safe integer; producer/client need lossless decimal strings",
+    "retry": "open clears pinned workspace/selection before request and discards them on failure",
+    "token_reader": "new readers follow links and do not consistently normalize secret-file read/encoding errors; inherit existing hardened sibling",
+    "caller_unit_policy": "actor-private workspace is not alone a unit-entitlement proof; existing single-case/source-root authorization policy must be explicitly read back",
+    "donor_distribution": "actual SurrealFS distribution/notice clearance remains recorded open"
+  },
+  "correction_request": {
+    "sent_to_existing_related_H04_chat": true,
+    "source_only_in_owned_files": true,
+    "shared_main_and_worker_proposals_only": true,
+    "new_coexistence_harness": "prepare exact source/queue/ports/resource/stopping/receipt proposal; no new launch authorized"
+  },
+  "peer_reports": {
+    "SQL_test": "TestSourcePlacementDisposable",
+    "result": "PASS reported 0.39s; no SKIP, no cleanup; not parent reproduced",
+    "sql_sha256": "032f832a2aa3efb09823e414da973c7a97cf0fc9a7996100ec7cb68150745bc5",
+    "repository_sha256": "ea3e840ad6705aeae57b9070987c60877adcb6877460e4f25590ca5251fa061d",
+    "test_sha256": "c328a23c578eae7fc0cbf9afed69b5dc4908a283107e7c1509938a06970dc60a",
+    "raw_log": "/var/tmp/propria-pivot-20261028/placement-pg-r1.log",
+    "independent_raw_runtime_readback": false,
+    "production_Go_PG_activated": false
+  },
+  "independent_source_reviews": {
+    "api_diagnosis_26": "source map pending final artifact",
+    "unit_workspace_seam_map": "final source hold returned; durable receipt pending"
+  },
+  "parent_build_slots_unchanged": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ],
+  "new_chat": false,
+  "new_parent_remote_workload": false,
+  "new_runtime_or_schema_or_deployment_grant": false,
+  "deployed": false,
+  "owner_accepted": false
+}

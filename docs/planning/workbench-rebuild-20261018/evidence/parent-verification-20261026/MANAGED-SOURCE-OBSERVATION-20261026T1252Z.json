@@ -1,0 +1,30 @@
+{
+  "observed_at": "2026-10-26T12:52:49Z",
+  "read_only": true,
+  "source": "Governed Coolify get_application metadata; no environment values/logs/private bodies emitted",
+  "starter": {
+    "uuid": "r1084s1lsm80fsv4ol9ocij0",
+    "name": "proffer-starter",
+    "status": "running:healthy",
+    "git_branch": "codex/operator-repair-integration-20261015",
+    "git_commit_sha": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+    "git_repository": "Cursedpotential/propria",
+    "base_directory": "/modules/Probata/probata",
+    "docker_compose_location": "/deploy/proffer-starter.yaml",
+    "fqdn": "http://r1084s1lsm80fsv4ol9ocij0.100.91.190.107.sslip.io"
+  },
+  "workbench": {
+    "uuid": "xjbuo6drbwjfby75lalk8bk7",
+    "name": "workbench",
+    "status": "running:healthy",
+    "git_branch": "codex/wb-activity-availability-release-7f6bb49-20261026",
+    "git_commit_sha": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+    "git_repository": "Cursedpotential/propria",
+    "base_directory": "/modules/Probata/probata",
+    "docker_compose_location": "/deploy/workbench.yaml",
+    "fqdn": "http://xjbuo6drbwjfby75lalk8bk7.100.72.169.40.sslip.io"
+  },
+  "runtime_container_image_identity": "Not independently reread here; U01 final preflight pending",
+  "native_GET_activation": false,
+  "deployment_or_config_or_auth_mutation": false
+}

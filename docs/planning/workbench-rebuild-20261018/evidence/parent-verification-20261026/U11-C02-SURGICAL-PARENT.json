@@ -1,0 +1,50 @@
+{
+  "reviewed_at": "2026-10-26T07:41:24.542Z",
+  "source": "7f6bb498905c26709134bcefeaffb0031e73c152",
+  "proof": "9c323b587ec6a712eaddca783a9407670f06e3ba",
+  "gate": "PASS: exact five-path surgical C02 source on live336 parent; actual deployment runtime proof separate",
+  "reviewer": "Prior parent-delegated release_candidate and refreshed parent diff/blobs/runtime26Oct",
+  "direct_parent": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "five_blobs_identical_to": "aaee84c8e4f38a14968c5125ae5f6881f1fc82a1",
+  "checks": {
+    "raw_git": 648,
+    "archive": 648,
+    "proof_manifest_members": 25,
+    "focused_api_pass": 43,
+    "focused_api_skip": 0,
+    "real_isolated_pg_and_get_route": true,
+    "actual_spa_glide_controlled_http": [
+      390,
+      1440
+    ],
+    "lint_tsc_build_storybook": "PASS",
+    "targeted_smoke": {
+      "pass": 14,
+      "unchanged_baseline_alias_failure": 1,
+      "skip": 0
+    }
+  },
+  "occurrence_contract": "Unresolved call-from/call-to and first/third-party participant occurrences retain original population/normalization/exclusion/order/cache; messages+calls=n; distinct normalized records remain a different existing population",
+  "provenance": "Existing Propria implementation; no new external donor, dependency or license obligations",
+  "dependency_inputs": {
+    "node_files": 30875,
+    "python_files": 3477,
+    "python_after_unchanged": true,
+    "node_changed": 3,
+    "node_change": "Generated Storybook manager import-only wrappers; replacing solely variant fixture-root path reproduces old bytes/hash. Other inputs unchanged; production build precedes Storybook"
+  },
+  "fixture_artifacts": {
+    "dist_files": 129,
+    "dist_bytes": 9291797,
+    "dist_inventory_sha256": "e122fb0035ff6222bc77f8777e9a275458b5d5497cd7964a94b74fe2f023c60f"
+  },
+  "limits": [
+    "Cached protected-main import failed at pyarrow; prior lancedb failure preserved. Actual managed dependencies present; protected live GET still separate",
+    "Unchanged decoded-reader smoke alias failure preserved",
+    "Controlled actual components/SQL responses do not establish live acceptance",
+    "Wider C01/registry/materialization/whole U11 and owner acceptance open"
+  ],
+  "runtime_receipt": "evidence/releases/20261026-contact-occurrences/RUNTIME-VERIFIED.json",
+  "module_complete": false,
+  "owner_accepted": false
+}

@@ -1,0 +1,57 @@
+{
+  "at": "2026-10-26T13:41:24.414409+00:00",
+  "parent_read_only_capacity": {
+    "at": "2026-10-26T13:34:59.713262+00:00",
+    "read_only": true,
+    "observations": [
+      {
+        "host": "100.91.190.107",
+        "exit": 0,
+        "stdout": "Filesystem        1B-blocks         Used    Available Use% Mounted on\n/dev/sda1      207071854592  93953449984 113101627392  46% /\n/dev/sdb       527295578112 520665423872   1244667904 100% /data\n/dev/sdb       527295578112 520665423872   1244667904 100% /var/lib/docker\ntmpfs           12299046912   4600537088   7698509824  38% /tmp\n/usr/bin/gcc\n/usr/bin/cc\n/usr/bin/g++\n/usr/bin/make\n/usr/bin/tar\n               total        used        free      shared  buff/cache   available\nMem:     24598093824 13530238976   638795776  1687945216 12520841216 11067854848\nSwap:     8589930496  8589705216      225280\nx86_64\nPRETTY_NAME=\"Ubuntu 26.04 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"26.04\"\nVERSION=\"26.04 (Resolute Raccoon)\"\ndevbox-pd3xc78ahqkfswq12bpfqgy1-145003736857|probata-devbox:latest\n",
+        "stderr": ""
+      },
+      {
+        "host": "100.72.169.40",
+        "exit": 0,
+        "stdout": "Filesystem       1B-blocks        Used  Available Use% Mounted on\n/dev/sda1      52626063360 43855998976 6580408320  87% /\n/dev/sda1      52626063360 43855998976 6580408320  87% /\n/dev/sda1      52626063360 43855998976 6580408320  87% /\n/dev/sda1      52626063360 43855998976 6580408320  87% /\n/usr/bin/tar\n               total        used        free      shared  buff/cache   available\nMem:      8140378112  5207879680   337899520   112078848  3022794752  2932498432\nSwap:     4294963200  2344521728  1950441472\nx86_64\nPRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\"\nNAME=\"Debian GNU/Linux\"\nVERSION_ID=\"12\"\nVERSION=\"12 (bookworm)\"\n",
+        "stderr": ""
+      }
+    ]
+  },
+  "U11_observation": {
+    "thread": "01a17251-d7d0-7210-94c0-3e418ef896fc",
+    "turn": "01a17860-5d28-7c82-b068-5549f254ba4e",
+    "message": "msg_020be24bb8bd39b3016adf54da8370819ca774a206345abce6",
+    "containers": [
+      "wb-u11-pg-20261025",
+      "wb-u11-release-pg-20261025"
+    ],
+    "separate_instances_same_database_name": "wb_u11_20261025",
+    "only_existing_login": "postgres superuser; not assigned to U05",
+    "least_privilege_U05_role": false,
+    "canonical_data_mount": false,
+    "other_client_sessions_at_snapshot": 0,
+    "not_a_reservation": true,
+    "volume_filesystem": "/dev/sdb",
+    "reported_available_bytes": 1246707712,
+    "no_allocation_or_grants_or_test": true
+  },
+  "U05_minimum_fixture": {
+    "schemas": 2,
+    "tables": 8,
+    "context_tables": 6,
+    "working_tables": 2,
+    "source_version_pairs": 4,
+    "synthetic_normalized_records": 304,
+    "target_records": 301,
+    "tests": 8,
+    "required_extensions": [],
+    "concurrent_around_read_connections": 2,
+    "setup_role": "Explicit owned creator; no superuser needed",
+    "reader_role": "Separate bounded USAGE+SELECT only",
+    "no_target_assigned": true
+  },
+  "alternative": "ovh-files root filesystem113101627392B free; hostgcc present/pinnedGo absent onPATH. Same U01 chat assigned read-only feasibility for owned root build with exact existing toolchain/vendor, no allocation/build until reviewed.",
+  "production_image_compatibility_unverified": true,
+  "no_cleanup_resize_or_service_change": true
+}

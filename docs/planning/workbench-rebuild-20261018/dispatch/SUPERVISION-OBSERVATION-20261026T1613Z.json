@@ -1,0 +1,86 @@
+{
+  "observed_at": "2026-10-26T16:13:31Z",
+  "actual": {
+    "timedOut": true,
+    "wake": null,
+    "polls": [
+      {
+        "schemaVersion": 1,
+        "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:20",
+        "revision": 20,
+        "changed": true,
+        "thread": {
+          "id": "01a17836-7bdc-73d3-bf2c-3e69e4216629",
+          "hostId": "local",
+          "status": {
+            "type": "active",
+            "activeFlags": []
+          }
+        },
+        "latestTurn": {
+          "id": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1793030417,
+          "completedAt": null,
+          "durationMs": null
+        },
+        "latestAssistantMessageId": "msg_04e9ae83a4cd0245016adf7bb44d0c81a38af5b0ed8a75446b",
+        "latestAssistantMessage": {
+          "id": "msg_04e9ae83a4cd0245016adf7bb44d0c81a38af5b0ed8a75446b",
+          "turnId": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "phase": "commentary",
+          "text": "The container started, but the first command—full web lint—failed with exit 2 because ESLint could not resolve debug from /deps/node/eslint/.... The other five commands were not run. This was not an OOM: the container exited with code 1 and OOMKilled=false. Readback confirms the container is stopped and both monitor processes have exited. The sampled resource limits stayed within bounds. I’m retaining the exact logs, configuration, and source/dependency receipts for parent review; no fix or retry will run."
+        },
+        "latestToolMarkerId": "exec-acb3b061-38f2-42a0-ae75-65d58b8bdd77",
+        "latestToolMarker": {
+          "id": "exec-acb3b061-38f2-42a0-ae75-65d58b8bdd77",
+          "turnId": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "type": "commandExecution",
+          "name": "commandExecution",
+          "status": "completed"
+        }
+      },
+      {
+        "schemaVersion": 1,
+        "cursor": "53198d58-eb52-4799-9d83-366fc919cea0:25",
+        "revision": 25,
+        "changed": true,
+        "thread": {
+          "id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+          "hostId": "local",
+          "status": {
+            "type": "active",
+            "activeFlags": []
+          }
+        },
+        "latestTurn": {
+          "id": "01a178f9-c1d5-7653-a802-ab2f3086e0c8",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1793030996,
+          "completedAt": null,
+          "durationMs": null
+        },
+        "latestAssistantMessageId": "msg_08a7c0f561bd684a016adf7b58cc94819f867d0b036528d27e",
+        "latestAssistantMessage": {
+          "id": "msg_08a7c0f561bd684a016adf7b58cc94819f867d0b036528d27e",
+          "turnId": "01a178f9-c1d5-7653-a802-ab2f3086e0c8",
+          "phase": "commentary",
+          "text": "I’ll read the staging scope and independent review, then prepare the staging helper and launch/drill proposal. I’ll preserve the accepted archive, supervisor, wrapper and application source, and limit checks to local hashing and syntax inspection."
+        },
+        "latestToolMarkerId": "exec-2251b060-e057-445c-a7eb-937902bbbf85",
+        "latestToolMarker": {
+          "id": "exec-2251b060-e057-445c-a7eb-937902bbbf85",
+          "turnId": "01a178f9-c1d5-7653-a802-ab2f3086e0c8",
+          "type": "commandExecution",
+          "name": "commandExecution",
+          "status": "completed"
+        }
+      }
+    ]
+  },
+  "parent_outcome_receipt": "evidence/parent-verification-20261026/U05-LINUX-ATTEMPT1-FAILURE-PARENT.json",
+  "u01_review_receipt": "evidence/parent-verification-20261026/U01-VERIFICATION-PROPOSAL-PARENT.json",
+  "module_ready_claimed": false
+}

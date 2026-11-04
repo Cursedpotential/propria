@@ -1,0 +1,28 @@
+# Build batches - five active chats at a time
+
+Owner correction: 21 October 2026, 05:25 EDT. Cap this rebuild at five active build chats. The 19 scopes are a backlog, not 19 simultaneous jobs. No automatic scheduler is installed.
+
+| Batch | Tasks | Activation |
+|---|---|---|
+| 1 | U01 shared contracts; U03 AI master; U04 AI reader; U09 context search; U18 shared review controls | Five existing chats; retain IDs and recover failed turns in place. |
+| 2 | U10 bulk review; U12 Go/Kimi; U13 Semantica; U14 LangExtract; U15 Timesketch | Queued pending batch-one review and required interfaces. |
+| 3 | U02 Sources/collections; U11 contacts; U16 Neo4j; U17 curated Surreal; U19 Activity/results | Queued pending applicable extraction, selection and source contracts. |
+| 4 | U05 SBV/messages; U06 Messenger/Instagram; U07 documents; U08 media | Queued; reuse the established readers, marks and processing adapters. |
+
+Before advancing, inspect actual output and ownership, distinguish test fixtures from integration, and carry unresolved gates forward. A failed turn or a not-loaded chat is not a finished module. Never create a duplicate chat to recover a failed turn. This policy limits the requested module build chats; other unrelated user-owned work is not interrupted.
+
+The first readback found U04/U09 active, U01/U03 stopped by workspace-routing timeouts, and U18 stopped by a connection error during compaction. Earlier U18 work is not declared lost or completed. See BATCH-CONTROL.json for exact IDs and dated observations.
+
+Preserve the selected React/Vite, TanStack, Storybook, Glide Data Grid and existing accessible component stack. Reuse, fork and adapt compatible donor code wherever it supplies the required functionality; document incompatibility or licensing constraints before reducing a donor to inspiration. Do not add another UI framework or silently replace usable donor functionality with hand-written equivalents.
+
+## Current recovery readback
+
+All five existing chats were resumed and observed active on 21 October 2026. The earlier routing/compaction failures above are historical observations. Four chats have saved committed increments; U01 resumed interrupted verification. See RECOVERY-20261021.md for exact turn IDs and current work. No next batch has started.
+
+## Continuing supervision - owner authorization 21 October 2026, 07:33 EDT
+
+A ten-minute heartbeat now supervises these chats. After parent validation, fill available slots with dependency-ready queued work, retaining the five-chat cap. The groups above remain priority order. Record parked dependencies without calling partial modules complete. This supersedes the earlier no-scheduler observation. See SUPERVISION.md and SUPERVISION-STATE.json for the operating loop and current evidence.
+
+## Incremental releases and early graph priority - 24 October 2026
+
+The owner requires immediate release of each independently usable tested increment through one parent release owner; the batches never require waiting for the whole rebuild. Keep five active module chats and the current active_units register. At the next explicitly released dependency-ready slot, prioritize U16 for the source-grounded Neo4j assertion inspection slice, then U17 for exact selected Surreal transfer. This owner priority supersedes the older group order for those slots; other queued responsibilities remain. See OWNER-CORRECTIONS-20261024.md and EARLY-GRAPH-RELEASE-20261024.md. Do not create a sixth writer or claim a parked module complete.

@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-26T14:16:35.627025+00:00",
+  "private_map_pin": {
+    "path": ".local/wb-supervision-20261026/queued-readiness/U06-BOUNDED-READINESS-20261026.md",
+    "bytes": 16190,
+    "sha256": "cfb259ed0219c4cc06b743d208e9020f7bf364edc069f75804eb900553fd66d0"
+  },
+  "public_addendum": "dispatch/U06-UPSTREAM-PROVENANCE-20261026.md",
+  "D010": {
+    "revision": "25019d67cceeca96ecf528b083996d661699c5a5",
+    "license": "MIT",
+    "license_sha256": "b0660a2c5053912156bc826d2a87ba56911271878b3c8c733d54ffc6142c78fa"
+  },
+  "D012": {
+    "revision": "cb1f11b5f6b5ee6df688abec9cf85be397a17d92",
+    "license": "MIT",
+    "license_sha256": "8735d7a3a14fc7ba5cf6e47e0ec9e9fe4824d6bbb20e777351d6c3ff1df2e45b"
+  },
+  "official_upstream_discovery_closed": true,
+  "local_source_retention_or_adoption": false,
+  "integrated_reader_dependency_ready": false,
+  "unresolved": "Actual issued social multipart source/version/member/attempt/native-locator/account/media producer contract reaching existing read route",
+  "no_created_U06_in_current_register": true,
+  "no_archived_global_absence_claim": true,
+  "no_chat_or_writer_activation": true,
+  "U15_possible_park_requires_explicit_release": true
+}

@@ -1,0 +1,18 @@
+{
+  "saved_at": "2026-10-26T16:32:58.138264+00:00",
+  "unit": "U11",
+  "record_id": "document:f22ocj4ugkfrbxjsurxt",
+  "source": "dispatch/U11-ISOLATED-U05-SQL-HELPER-PREPARATION-SCOPE-20261026.md",
+  "source_bytes": 7316,
+  "source_sha256": "20b4300f5408c7321f988c5116ac4a9f672478020e7c40582e35b6dd7953b485",
+  "sent_bytes": 7315,
+  "sent_sha256": "ca35f6678ce0cfc3e92edb82d206a0290e58e3ee829dfd61e0a8c77a376e3e2a",
+  "independent_get_readback_exact": true,
+  "scope": "LOCAL inert helper source/manifest/safety review/invocation/drill proposal only",
+  "sql_allocation_authorized": false,
+  "helper_execution_authorized": false,
+  "execution_slot_assigned": false,
+  "original_fixtures_unassigned": true,
+  "semantic_indexing": "unverified",
+  "private_native_receipt": ".local/wb-supervision-20261026/U11-HELPER-PREP-SCOPE-NATIVE-DELIVERY.json"
+}

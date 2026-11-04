@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-26T13:49:10.335110+00:00",
+  "source_scope": "dispatch/U01-ROOT-BUILD-SCOPE-20261026.md",
+  "scope_bytes": 4298,
+  "scope_sha256": "869c4a3e1062ed0b3ce3c46fc5b0301ea56e1959ccc988ef333ad938111d7f46",
+  "governed_scope": "document:0gtd9jl3mi9xlswgmlf9",
+  "independent_exact_sent_scope_readback": true,
+  "semantic_index_verified": false,
+  "feasibility": {
+    "commit": "9596acd17aa781b2200fc4309f12a74c44981863",
+    "delivery": "ca6b2bcf223489add7b474c5a34d07a5c53ef668",
+    "handoff_path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-root-build-feasibility.md",
+    "bytes": 7942,
+    "sha256": "c18f9674eb0bc45a94dd297bc67740379f250f88734fd149895a56f9649d162c",
+    "docstore_id": "document:at642wy7844adv4u4gua",
+    "independent_exact_body": true
+  },
+  "authorized": "One bounded offline curated-source compilation then selected real no-DB compatibility pass in isolated ovh-files root directory",
+  "target": "/root/wb-u01-curated-20261026",
+  "maximum_task_bytes": 12884901888,
+  "minimum_root_free_bytes": 21474836480,
+  "minimum_data_free_bytes": 1073741824,
+  "minimum_MemAvailable_bytes": 4294967296,
+  "new_database_or_service_or_cleanup": false,
+  "production_ABI_or_image_or_live_acceptance": false,
+  "source": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+  "prior_proofs_preserved": true
+}

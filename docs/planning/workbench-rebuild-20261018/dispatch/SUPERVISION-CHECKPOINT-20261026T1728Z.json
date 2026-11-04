@@ -1,0 +1,17 @@
+{
+  "saved_at": "2026-10-26T17:30:23.064033+00:00",
+  "source": {
+    "path": "docs/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261026T1728Z.md",
+    "bytes": 6106,
+    "sha256": "58efd0ff74a338831a6f73b8682e27ea9551fc37f02df38e8aeaccf2cecfe8b8"
+  },
+  "record_id": "document:sm1dm8iwifbowsve1voi",
+  "independent_governed_get_exact": true,
+  "actual_observation": "dispatch/SUPERVISION-OBSERVATION-20261026T1728Z.json",
+  "governed_receipt": "evidence/parent-verification-20261026/GOVERNED-HANDOFF-20261026T1728Z.json",
+  "memory_delivery_receipt": "evidence/parent-verification-20261026/MEMORY-DELIVERY-20261026T1728Z.json",
+  "U01_correction_delivered": true,
+  "U05_stop_delivered": true,
+  "new_deployment": false,
+  "owner_acceptance": false
+}

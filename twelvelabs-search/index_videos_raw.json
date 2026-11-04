@@ -1,0 +1,2785 @@
+[
+ {
+  "_id": "6ad03987b19b4cd16ce0f74a",
+  "asset_id": "6ad036e42e1be7723f6b4929",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:30Z",
+  "indexed_at": "2026-10-15T02:26:30Z",
+  "system_metadata": {
+   "duration": 8.423,
+   "filename": "_T813452024141EA6_2025_02_02_22_57_57.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 949774,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4929/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4929/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508678681Z"
+  }
+ },
+ {
+  "_id": "6ad03987f56892510ae7d91d",
+  "asset_id": "6ad036e42e1be7723f6b492b",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:29Z",
+  "indexed_at": "2026-10-15T02:26:29Z",
+  "system_metadata": {
+   "duration": 10.439,
+   "filename": "_T813452024141EA6_2025_02_02_22_59_02.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1233746,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508786717Z"
+  }
+ },
+ {
+  "_id": "6ad03987b10b5ba8771b9fcf",
+  "asset_id": "6ad036e42e1be7723f6b492d",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:32Z",
+  "indexed_at": "2026-10-15T02:26:32Z",
+  "system_metadata": {
+   "duration": 26.847,
+   "filename": "_T813452024141EA6_2025_02_02_22_59_29.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 3836933,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492d/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492d/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508789615Z"
+  }
+ },
+ {
+  "_id": "6ad039874d1e5c08df5595fb",
+  "asset_id": "6ad036e42e1be7723f6b492f",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:27Z",
+  "indexed_at": "2026-10-15T02:26:27Z",
+  "system_metadata": {
+   "duration": 6.874,
+   "filename": "_T813452024141EA6_2025_02_02_23_00_54.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 749956,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492f/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b492f/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.50868299Z"
+  }
+ },
+ {
+  "_id": "6ad03987b10b5ba8771b9fce",
+  "asset_id": "6ad036e42e1be7723f6b4931",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:26Z",
+  "indexed_at": "2026-10-15T02:26:26Z",
+  "system_metadata": {
+   "duration": 7.803,
+   "filename": "_T813452024141EA6_2025_02_02_23_01_54.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1013934,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4931/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4931/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.5088067Z"
+  }
+ },
+ {
+  "_id": "6ad039872e1be7723f6b5465",
+  "asset_id": "6ad036e42e1be7723f6b4933",
+  "created_at": "2026-10-15T02:25:11Z",
+  "updated_at": "2026-10-15T02:26:25Z",
+  "indexed_at": "2026-10-15T02:26:25Z",
+  "system_metadata": {
+   "duration": 4.988,
+   "filename": "_T813452024141EA6_2025_02_02_23_02_05.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 629274,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4933/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4933/thumbnails/0.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508686104Z"
+  }
+ },
+ {
+  "_id": "6ad03986b10b5ba8771b9fcd",
+  "asset_id": "6ad036e42e1be7723f6b4937",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:23Z",
+  "indexed_at": "2026-10-15T02:26:23Z",
+  "system_metadata": {
+   "duration": 5.167,
+   "filename": "_T813452024141EA6_2025_02_02_23_03_33.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 611256,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4937/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4937/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508707238Z"
+  }
+ },
+ {
+  "_id": "6ad039862e1be7723f6b5462",
+  "asset_id": "6ad036e42e1be7723f6b4939",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:22Z",
+  "indexed_at": "2026-10-15T02:26:22Z",
+  "system_metadata": {
+   "duration": 14.372,
+   "filename": "_T813452024141EA6_2025_02_02_23_04_44.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1849588,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4939/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4939/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.50882419Z"
+  }
+ },
+ {
+  "_id": "6ad03986d6c8bd42a59e14b7",
+  "asset_id": "6ad036e42e1be7723f6b493b",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:21Z",
+  "indexed_at": "2026-10-15T02:26:21Z",
+  "system_metadata": {
+   "duration": 10.58,
+   "filename": "_T813452024141EA6_2025_02_02_23_04_59.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1178686,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508711041Z"
+  }
+ },
+ {
+  "_id": "6ad03986d6c8bd42a59e14b6",
+  "asset_id": "6ad036e42e1be7723f6b493d",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:24Z",
+  "indexed_at": "2026-10-15T02:26:24Z",
+  "system_metadata": {
+   "duration": 20.302,
+   "filename": "_T813452024141EA6_2025_02_02_23_06_47.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1902803,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493d/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493d/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508743535Z"
+  }
+ },
+ {
+  "_id": "6ad039865bec5cf1a7554336",
+  "asset_id": "6ad036e42e1be7723f6b493f",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:19Z",
+  "indexed_at": "2026-10-15T02:26:19Z",
+  "system_metadata": {
+   "duration": 8.976,
+   "filename": "_T813452024141EA6_2025_02_02_23_07_22.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1066230,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493f/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b493f/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508713684Z"
+  }
+ },
+ {
+  "_id": "6ad039864d1e5c08df5595f8",
+  "asset_id": "6ad036e42e1be7723f6b4941",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:27Z",
+  "indexed_at": "2026-10-15T02:26:27Z",
+  "system_metadata": {
+   "duration": 14.207,
+   "filename": "_T813452024141EA6_2025_02_02_23_07_51.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1597061,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4941/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4941/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508766316Z"
+  }
+ },
+ {
+  "_id": "6ad03986b19b4cd16ce0f746",
+  "asset_id": "6ad036e42e1be7723f6b4943",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:18Z",
+  "indexed_at": "2026-10-15T02:26:18Z",
+  "system_metadata": {
+   "duration": 7.906,
+   "filename": "_T813452024141EA6_2025_02_02_23_08_08.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1236786,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4943/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4943/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508746753Z"
+  }
+ },
+ {
+  "_id": "6ad039861058df377691c27b",
+  "asset_id": "6ad036e42e1be7723f6b4945",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:17Z",
+  "indexed_at": "2026-10-15T02:26:17Z",
+  "system_metadata": {
+   "duration": 7.769,
+   "filename": "_T813452024141EA6_2025_02_02_23_09_02.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 626312,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4945/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4945/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508812218Z"
+  }
+ },
+ {
+  "_id": "6ad03986b10b5ba8771b9fca",
+  "asset_id": "6ad036e42e1be7723f6b4947",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:16Z",
+  "indexed_at": "2026-10-15T02:26:16Z",
+  "system_metadata": {
+   "duration": 14.186,
+   "filename": "_T813452024141EA6_2025_02_02_23_11_12.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1213802,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4947/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e42e1be7723f6b4947/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508688811Z"
+  }
+ },
+ {
+  "_id": "6ad03986cac8cf0bcc09d4e8",
+  "asset_id": "6ad036e52e1be7723f6b4949",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:15Z",
+  "indexed_at": "2026-10-15T02:26:15Z",
+  "system_metadata": {
+   "duration": 10.085,
+   "filename": "_T813452024141EA6_2025_02_02_23_12_16.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1086158,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4949/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4949/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508827231Z"
+  }
+ },
+ {
+  "_id": "6ad03986d6c8bd42a59e14b5",
+  "asset_id": "6ad036e52e1be7723f6b494b",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:14Z",
+  "indexed_at": "2026-10-15T02:26:14Z",
+  "system_metadata": {
+   "duration": 6.975,
+   "filename": "_T813452024141EA6_2025_02_02_23_20_42.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 695409,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508815279Z"
+  }
+ },
+ {
+  "_id": "6ad03986d6c8bd42a59e14b4",
+  "asset_id": "6ad036e52e1be7723f6b494d",
+  "created_at": "2026-10-15T02:25:10Z",
+  "updated_at": "2026-10-15T02:26:14Z",
+  "indexed_at": "2026-10-15T02:26:14Z",
+  "system_metadata": {
+   "duration": 7.772,
+   "filename": "_T813452024141EA6_2025_02_02_23_25_08.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1360523,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494d/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494d/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508671673Z"
+  }
+ },
+ {
+  "_id": "6ad039852e1be7723f6b545f",
+  "asset_id": "6ad036e52e1be7723f6b494f",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:13Z",
+  "indexed_at": "2026-10-15T02:26:13Z",
+  "system_metadata": {
+   "duration": 5.237,
+   "filename": "_T813452024141EA6_2025_02_02_23_27_21.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 686000,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494f/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b494f/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508749858Z"
+  }
+ },
+ {
+  "_id": "6ad03985cac8cf0bcc09d4e7",
+  "asset_id": "6ad036e52e1be7723f6b4951",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:12Z",
+  "indexed_at": "2026-10-15T02:26:12Z",
+  "system_metadata": {
+   "duration": 8.668,
+   "filename": "_T813452024141EA6_2025_02_02_23_41_02.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 822290,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4951/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4951/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508716586Z"
+  }
+ },
+ {
+  "_id": "6ad039854d1e5c08df5595f7",
+  "asset_id": "6ad036e52e1be7723f6b4953",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:11Z",
+  "indexed_at": "2026-10-15T02:26:11Z",
+  "system_metadata": {
+   "duration": 7.576,
+   "filename": "_T813452024141EA6_2025_02_02_23_42_04.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 746765,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4953/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4953/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508792307Z"
+  }
+ },
+ {
+  "_id": "6ad039854d1e5c08df5595f6",
+  "asset_id": "6ad036e52e1be7723f6b4957",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:10Z",
+  "indexed_at": "2026-10-15T02:26:10Z",
+  "system_metadata": {
+   "duration": 9.791,
+   "filename": "_T813452024141EA6_2025_02_03_01_36_36.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 930526,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4957/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4957/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508795166Z"
+  }
+ },
+ {
+  "_id": "6ad03985be2e75d977acf9f0",
+  "asset_id": "6ad036e52e1be7723f6b4959",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:08Z",
+  "indexed_at": "2026-10-15T02:26:08Z",
+  "system_metadata": {
+   "duration": 12.153,
+   "filename": "_T813452024141EA6_2025_02_03_01_38_23.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1564870,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4959/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4959/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508675337Z"
+  }
+ },
+ {
+  "_id": "6ad03985b10b5ba8771b9fc7",
+  "asset_id": "6ad036e52e1be7723f6b495b",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:06Z",
+  "indexed_at": "2026-10-15T02:26:06Z",
+  "system_metadata": {
+   "duration": 9.787,
+   "filename": "_T813452024141EA6_2025_02_03_12_24_24.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 864350,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508831533Z"
+  }
+ },
+ {
+  "_id": "6ad039855bec5cf1a7554334",
+  "asset_id": "6ad036e52e1be7723f6b495d",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:10Z",
+  "indexed_at": "2026-10-15T02:26:10Z",
+  "system_metadata": {
+   "duration": 9.873,
+   "filename": "_T813452024141EA6_2025_02_03_12_24_54.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1036239,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495d/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495d/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.50875385Z"
+  }
+ },
+ {
+  "_id": "6ad039854d1e5c08df5595f5",
+  "asset_id": "6ad036e52e1be7723f6b495f",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:09Z",
+  "indexed_at": "2026-10-15T02:26:09Z",
+  "system_metadata": {
+   "duration": 30.048,
+   "filename": "_T813452024141EA6_2025_02_03_22_27_09 (1).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 3126438,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495f/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b495f/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508756888Z"
+  }
+ },
+ {
+  "_id": "6ad03985be2e75d977acf9ef",
+  "asset_id": "6ad036e52e1be7723f6b4961",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:07Z",
+  "indexed_at": "2026-10-15T02:26:07Z",
+  "system_metadata": {
+   "duration": 30.048,
+   "filename": "_T813452024141EA6_2025_02_03_22_27_09.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 3126438,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4961/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4961/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508798193Z"
+  }
+ },
+ {
+  "_id": "6ad03985b10b5ba8771b9fc6",
+  "asset_id": "6ad036e52e1be7723f6b4963",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:02Z",
+  "indexed_at": "2026-10-15T02:26:02Z",
+  "system_metadata": {
+   "duration": 9.885,
+   "filename": "_T813452024141EA6_2025_02_03_22_27_48.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1222890,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4963/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4963/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508719593Z"
+  }
+ },
+ {
+  "_id": "6ad039855bec5cf1a7554333",
+  "asset_id": "6ad036e52e1be7723f6b4965",
+  "created_at": "2026-10-15T02:25:09Z",
+  "updated_at": "2026-10-15T02:26:02Z",
+  "indexed_at": "2026-10-15T02:26:02Z",
+  "system_metadata": {
+   "duration": 7.873,
+   "filename": "_T813452024141EA6_2025_02_03_23_21_16.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 870079,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4965/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4965/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508834457Z"
+  }
+ },
+ {
+  "_id": "6ad03984b19b4cd16ce0f743",
+  "asset_id": "6ad036e52e1be7723f6b4967",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:26:01Z",
+  "indexed_at": "2026-10-15T02:26:01Z",
+  "system_metadata": {
+   "duration": 13.168,
+   "filename": "_T813452024141EA6_2025_02_03_23_22_29.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1635185,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4967/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad036e52e1be7723f6b4967/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508800834Z"
+  }
+ },
+ {
+  "_id": "6ad039844d1e5c08df5595f4",
+  "asset_id": "6ad03723cac8cf0bcc09ca5d",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:26:04Z",
+  "indexed_at": "2026-10-15T02:26:04Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "0d64b54be291559483100d295cf16e8e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1594039,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723cac8cf0bcc09ca5d/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723cac8cf0bcc09ca5d/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508695678Z"
+  }
+ },
+ {
+  "_id": "6ad039842e1be7723f6b545e",
+  "asset_id": "6ad037231058df377691b7d3",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:58Z",
+  "indexed_at": "2026-10-15T02:25:58Z",
+  "system_metadata": {
+   "duration": 8.999,
+   "filename": "0d318044cf3ee5194575ce0eca66553b.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 776013,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037231058df377691b7d3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037231058df377691b7d3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508692015Z"
+  }
+ },
+ {
+  "_id": "6ad03984cac8cf0bcc09d4e3",
+  "asset_id": "6ad03723b10b5ba8771b9539",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:59Z",
+  "indexed_at": "2026-10-15T02:25:59Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "3b9c4073ce05a6e281a157320888fe46.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1811322,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723b10b5ba8771b9539/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723b10b5ba8771b9539/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508837316Z"
+  }
+ },
+ {
+  "_id": "6ad03984cac8cf0bcc09d4e2",
+  "asset_id": "6ad03723b19b4cd16ce0ecbe",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:54Z",
+  "indexed_at": "2026-10-15T02:25:54Z",
+  "system_metadata": {
+   "duration": 8.133,
+   "filename": "3ea9bc4275921331aff363a060034421.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1659821,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723b19b4cd16ce0ecbe/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723b19b4cd16ce0ecbe/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508759854Z"
+  }
+ },
+ {
+  "_id": "6ad039842e1be7723f6b545d",
+  "asset_id": "6ad03723cac8cf0bcc09ca5f",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:57Z",
+  "indexed_at": "2026-10-15T02:25:57Z",
+  "system_metadata": {
+   "duration": 7.8,
+   "filename": "4b25189f014e7173d028fde1f08fd756.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 836749,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723cac8cf0bcc09ca5f/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03723cac8cf0bcc09ca5f/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508770167Z"
+  }
+ },
+ {
+  "_id": "6ad03984b10b5ba8771b9fc5",
+  "asset_id": "6ad037251058df377691b7d5",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:56Z",
+  "indexed_at": "2026-10-15T02:25:56Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "5d212da0bc17e2f87391c9505898f187.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2186496,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037251058df377691b7d5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037251058df377691b7d5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508773927Z"
+  }
+ },
+ {
+  "_id": "6ad039841058df377691c275",
+  "asset_id": "6ad03726b10b5ba8771b953b",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:51Z",
+  "indexed_at": "2026-10-15T02:25:51Z",
+  "system_metadata": {
+   "duration": 20,
+   "filename": "6a15658699d8250288e0e7040179aa2c.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2839157,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b10b5ba8771b953b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b10b5ba8771b953b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508803893Z"
+  }
+ },
+ {
+  "_id": "6ad039842e1be7723f6b545c",
+  "asset_id": "6ad03726b19b4cd16ce0ecc0",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:50Z",
+  "indexed_at": "2026-10-15T02:25:50Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "6ce8cd8f1b2fcc459641d1a9616dc8c3.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1671939,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b19b4cd16ce0ecc0/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b19b4cd16ce0ecc0/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508698873Z"
+  }
+ },
+ {
+  "_id": "6ad039845bec5cf1a7554332",
+  "asset_id": "6ad03726b19b4cd16ce0ecc6",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:49Z",
+  "indexed_at": "2026-10-15T02:25:49Z",
+  "system_metadata": {
+   "duration": 20.933,
+   "filename": "8b28b7552585f9e04f2ac18ed7d1db94.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1723698,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b19b4cd16ce0ecc6/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03726b19b4cd16ce0ecc6/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508840786Z"
+  }
+ },
+ {
+  "_id": "6ad03984f56892510ae7d910",
+  "asset_id": "6ad037265bec5cf1a755388e",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:48Z",
+  "indexed_at": "2026-10-15T02:25:48Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "8c0c575c47a4c2d47e6d68da100a7c24.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1846971,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037265bec5cf1a755388e/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037265bec5cf1a755388e/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508729821Z"
+  }
+ },
+ {
+  "_id": "6ad03984f56892510ae7d90f",
+  "asset_id": "6ad03727b10b5ba8771b9541",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:58Z",
+  "indexed_at": "2026-10-15T02:25:58Z",
+  "system_metadata": {
+   "duration": 119,
+   "filename": "8fd68e2e7a03564f1ca5e9816b5f6e8a.mp4",
+   "fps": 15,
+   "height": 1080,
+   "size": 6115628,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03727b10b5ba8771b9541/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03727b10b5ba8771b9541/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508762929Z"
+  }
+ },
+ {
+  "_id": "6ad039832e1be7723f6b545b",
+  "asset_id": "6ad03728b19b4cd16ce0eccd",
+  "created_at": "2026-10-15T02:25:08Z",
+  "updated_at": "2026-10-15T02:25:43Z",
+  "indexed_at": "2026-10-15T02:25:43Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "9d4b9fdecb3dfca5428d1f317b56606f.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2189377,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03728b19b4cd16ce0eccd/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03728b19b4cd16ce0eccd/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508780688Z"
+  }
+ },
+ {
+  "_id": "6ad039835bec5cf1a7554330",
+  "asset_id": "6ad03728b10b5ba8771b9546",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:42Z",
+  "indexed_at": "2026-10-15T02:25:42Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "9d57ef1ea67feba2392cc91c9c8c480e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1795341,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03728b10b5ba8771b9546/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03728b10b5ba8771b9546/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.50885323Z"
+  }
+ },
+ {
+  "_id": "6ad039834d1e5c08df5595ed",
+  "asset_id": "6ad037282e1be7723f6b49a8",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:38Z",
+  "indexed_at": "2026-10-15T02:25:38Z",
+  "system_metadata": {
+   "duration": 20.733,
+   "filename": "9e75be43864b4c850bb6e5096ac6aaeb.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1890006,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037282e1be7723f6b49a8/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037282e1be7723f6b49a8/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508777715Z"
+  }
+ },
+ {
+  "_id": "6ad03983f56892510ae7d90e",
+  "asset_id": "6ad03729cac8cf0bcc09ca6a",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:41Z",
+  "indexed_at": "2026-10-15T02:25:41Z",
+  "system_metadata": {
+   "duration": 12.266,
+   "filename": "10c12d544842b2de12238a116a35699a.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1126202,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03729cac8cf0bcc09ca6a/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03729cac8cf0bcc09ca6a/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508818206Z"
+  }
+ },
+ {
+  "_id": "6ad03983cac8cf0bcc09d4df",
+  "asset_id": "6ad0372a1058df377691b7e0",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:40Z",
+  "indexed_at": "2026-10-15T02:25:40Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "13cdd4a4d9b150cdbc9f5ca48d20e7c6.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1566447,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a1058df377691b7e0/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a1058df377691b7e0/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508783635Z"
+  }
+ },
+ {
+  "_id": "6ad03983cac8cf0bcc09d4de",
+  "asset_id": "6ad0372a4d1e5c08df558b4b",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:34Z",
+  "indexed_at": "2026-10-15T02:25:34Z",
+  "system_metadata": {
+   "duration": 20.2,
+   "filename": "15e9a70247c8a397eeda5abc66d37482.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 3779114,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a4d1e5c08df558b4b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a4d1e5c08df558b4b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.5088211Z"
+  }
+ },
+ {
+  "_id": "6ad03983d6c8bd42a59e14af",
+  "asset_id": "6ad0372a1058df377691b7e3",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:34Z",
+  "indexed_at": "2026-10-15T02:25:34Z",
+  "system_metadata": {
+   "duration": 11.866,
+   "filename": "31ab15a3ba79e3f6622387028f46f767.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 711281,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a1058df377691b7e3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372a1058df377691b7e3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508739186Z"
+  }
+ },
+ {
+  "_id": "6ad039834d1e5c08df5595ec",
+  "asset_id": "6ad0372ab19b4cd16ce0ecd7",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:34Z",
+  "indexed_at": "2026-10-15T02:25:34Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "033ebc2e1c0f4027db65f0ae3f531766.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1872977,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ab19b4cd16ce0ecd7/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ab19b4cd16ce0ecd7/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508651062Z"
+  }
+ },
+ {
+  "_id": "6ad03983be2e75d977acf9e7",
+  "asset_id": "6ad0372b1058df377691b7e5",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:33Z",
+  "indexed_at": "2026-10-15T02:25:33Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "37ba4925d6afb52ae0ceeb7733a5de67.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1343414,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372b1058df377691b7e5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372b1058df377691b7e5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:47.508702991Z"
+  }
+ },
+ {
+  "_id": "6ad03983b10b5ba8771b9fbc",
+  "asset_id": "6ad0372bb19b4cd16ce0ecdb",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:25Z",
+  "indexed_at": "2026-10-15T02:25:25Z",
+  "system_metadata": {
+   "duration": 19.6,
+   "filename": "40a92d0239365da0452f0b43069ed17b.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1320167,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372bb19b4cd16ce0ecdb/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372bb19b4cd16ce0ecdb/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18300174Z"
+  }
+ },
+ {
+  "_id": "6ad03982b10b5ba8771b9fbb",
+  "asset_id": "6ad0372c4d1e5c08df558b51",
+  "created_at": "2026-10-15T02:25:07Z",
+  "updated_at": "2026-10-15T02:25:26Z",
+  "indexed_at": "2026-10-15T02:25:26Z",
+  "system_metadata": {
+   "duration": 20.933,
+   "filename": "50fb28a7a69a1e8df0fa9fab1d9ed879.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2272850,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c4d1e5c08df558b51/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c4d1e5c08df558b51/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183082944Z"
+  }
+ },
+ {
+  "_id": "6ad03982b19b4cd16ce0f73a",
+  "asset_id": "6ad0372c5bec5cf1a75538a4",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:26Z",
+  "indexed_at": "2026-10-15T02:25:26Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "68f1e2e4e59e0ded218b4821f89b6ecf.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2124302,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c5bec5cf1a75538a4/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c5bec5cf1a75538a4/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18308573Z"
+  }
+ },
+ {
+  "_id": "6ad039822e1be7723f6b5457",
+  "asset_id": "6ad0372c2e1be7723f6b49b1",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:26Z",
+  "indexed_at": "2026-10-15T02:25:26Z",
+  "system_metadata": {
+   "duration": 15.333,
+   "filename": "80ee35f01cec80afd6a16c8b2d62e4d2.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1326786,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c2e1be7723f6b49b1/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372c2e1be7723f6b49b1/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183014358Z"
+  }
+ },
+ {
+  "_id": "6ad039825bec5cf1a755432c",
+  "asset_id": "6ad0372dd6c8bd42a59e0a2b",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:32Z",
+  "indexed_at": "2026-10-15T02:25:32Z",
+  "system_metadata": {
+   "duration": 15.466,
+   "filename": "115b8bf902160c6f00975659f64572b8.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1559678,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372dd6c8bd42a59e0a2b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372dd6c8bd42a59e0a2b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183089173Z"
+  }
+ },
+ {
+  "_id": "6ad039821058df377691c270",
+  "asset_id": "6ad0372db19b4cd16ce0ece2",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:18Z",
+  "indexed_at": "2026-10-15T02:25:18Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "453d89b96779e0d5ba2bad4457f80542.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1787583,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372db19b4cd16ce0ece2/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372db19b4cd16ce0ece2/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183017172Z"
+  }
+ },
+ {
+  "_id": "6ad03982b10b5ba8771b9fba",
+  "asset_id": "6ad0372ecac8cf0bcc09ca7a",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:18Z",
+  "indexed_at": "2026-10-15T02:25:18Z",
+  "system_metadata": {
+   "duration": 20,
+   "filename": "572f167a91739b61c9aaadd8dd90fcd9.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1511414,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ecac8cf0bcc09ca7a/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ecac8cf0bcc09ca7a/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183040237Z"
+  }
+ },
+ {
+  "_id": "6ad039824d1e5c08df5595e8",
+  "asset_id": "6ad0372eb19b4cd16ce0ece5",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:21Z",
+  "indexed_at": "2026-10-15T02:25:21Z",
+  "system_metadata": {
+   "duration": 119,
+   "filename": "692e39bc06d2a6cead9bafc431c65c0c.mp4",
+   "fps": 15,
+   "height": 1080,
+   "size": 11906675,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372eb19b4cd16ce0ece5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372eb19b4cd16ce0ece5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183035822Z"
+  }
+ },
+ {
+  "_id": "6ad03982b10b5ba8771b9fb9",
+  "asset_id": "6ad0372f4d1e5c08df558b68",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:18Z",
+  "indexed_at": "2026-10-15T02:25:18Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "767dfc5534dda3246066b3ba67947b06.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2534939,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372f4d1e5c08df558b68/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372f4d1e5c08df558b68/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183112744Z"
+  }
+ },
+ {
+  "_id": "6ad039821058df377691c26d",
+  "asset_id": "6ad0372ecac8cf0bcc09ca84",
+  "created_at": "2026-10-15T02:25:06Z",
+  "updated_at": "2026-10-15T02:25:14Z",
+  "indexed_at": "2026-10-15T02:25:14Z",
+  "system_metadata": {
+   "duration": 10.133,
+   "filename": "712d79fdbdcd86fcde83616c603b4969.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1156739,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ecac8cf0bcc09ca84/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0372ecac8cf0bcc09ca84/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18294509Z"
+  }
+ },
+ {
+  "_id": "6ad038dc5bec5cf1a7554148",
+  "asset_id": "6ad03730d6c8bd42a59e0a32",
+  "created_at": "2026-10-15T02:22:20Z",
+  "updated_at": "2026-10-15T02:23:53Z",
+  "indexed_at": "2026-10-15T02:23:53Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "908a8b8b8cce63c41e67dbe81da42c4e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2045505,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03730d6c8bd42a59e0a32/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03730d6c8bd42a59e0a32/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182970768Z"
+  }
+ },
+ {
+  "_id": "6ad038dc4d1e5c08df559408",
+  "asset_id": "6ad037305bec5cf1a75538b6",
+  "created_at": "2026-10-15T02:22:20Z",
+  "updated_at": "2026-10-15T02:23:52Z",
+  "indexed_at": "2026-10-15T02:23:52Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "4677a381d1c3b6253fcc109b4db2f175.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1879703,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037305bec5cf1a75538b6/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037305bec5cf1a75538b6/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182948322Z"
+  }
+ },
+ {
+  "_id": "6ad038dbb10b5ba8771b9e0e",
+  "asset_id": "6ad037305bec5cf1a75538ba",
+  "created_at": "2026-10-15T02:22:20Z",
+  "updated_at": "2026-10-15T02:23:50Z",
+  "indexed_at": "2026-10-15T02:23:50Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "5645dabb96a4cec42a363ae45caed339.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1540126,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037305bec5cf1a75538ba/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037305bec5cf1a75538ba/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182952491Z"
+  }
+ },
+ {
+  "_id": "6ad038dbf56892510ae7d71f",
+  "asset_id": "6ad037315bec5cf1a75538bc",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:46Z",
+  "indexed_at": "2026-10-15T02:23:46Z",
+  "system_metadata": {
+   "duration": 10.933,
+   "filename": "08313b7ea2b84adcaac78126f9e5a1e5.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 993385,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037315bec5cf1a75538bc/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037315bec5cf1a75538bc/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18305899Z"
+  }
+ },
+ {
+  "_id": "6ad038db5bec5cf1a7554145",
+  "asset_id": "6ad037314d1e5c08df558b74",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:45Z",
+  "indexed_at": "2026-10-15T02:23:45Z",
+  "system_metadata": {
+   "duration": 20.933,
+   "filename": "9986f05d06e645928e3da6302c1181a5.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1142660,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037314d1e5c08df558b74/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037314d1e5c08df558b74/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18304834Z"
+  }
+ },
+ {
+  "_id": "6ad038dbb19b4cd16ce0f546",
+  "asset_id": "6ad03732cac8cf0bcc09ca8e",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:48Z",
+  "indexed_at": "2026-10-15T02:23:48Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "28801fbe2233d89550487af1b7ad8b49.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1808953,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03732cac8cf0bcc09ca8e/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03732cac8cf0bcc09ca8e/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18302027Z"
+  }
+ },
+ {
+  "_id": "6ad038dbf56892510ae7d71a",
+  "asset_id": "6ad03732cac8cf0bcc09ca90",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:42Z",
+  "indexed_at": "2026-10-15T02:23:42Z",
+  "system_metadata": {
+   "duration": 16.666,
+   "filename": "39697b2697741aeeac0e2ea57facfeeb.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1562494,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03732cac8cf0bcc09ca90/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03732cac8cf0bcc09ca90/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182976283Z"
+  }
+ },
+ {
+  "_id": "6ad038db5bec5cf1a7554142",
+  "asset_id": "6ad037321058df377691b809",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:41Z",
+  "indexed_at": "2026-10-15T02:23:41Z",
+  "system_metadata": {
+   "duration": 17.199,
+   "filename": "297614fd8d323ef6de492b00e1592a73.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1525218,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037321058df377691b809/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037321058df377691b809/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182955988Z"
+  }
+ },
+ {
+  "_id": "6ad038dbb19b4cd16ce0f543",
+  "asset_id": "6ad037331058df377691b80b",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:40Z",
+  "indexed_at": "2026-10-15T02:23:40Z",
+  "system_metadata": {
+   "duration": 20,
+   "filename": "83464653a7518033be31049c920d6dfe.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1615641,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037331058df377691b80b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037331058df377691b80b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183092136Z"
+  }
+ },
+ {
+  "_id": "6ad038dbb19b4cd16ce0f542",
+  "asset_id": "6ad03733b19b4cd16ce0ecf5",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:44Z",
+  "indexed_at": "2026-10-15T02:23:44Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "93582748a4c9428014d853a5a2fd67ca.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1901326,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03733b19b4cd16ce0ecf5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03733b19b4cd16ce0ecf5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.1830231Z"
+  }
+ },
+ {
+  "_id": "6ad038db4d1e5c08df559403",
+  "asset_id": "6ad037335bec5cf1a75538c7",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:42Z",
+  "indexed_at": "2026-10-15T02:23:42Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "79435056482cdc4a97a0ae5d1f171526.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1611196,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037335bec5cf1a75538c7/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037335bec5cf1a75538c7/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183062061Z"
+  }
+ },
+ {
+  "_id": "6ad038dbbe2e75d977acf802",
+  "asset_id": "6ad037345bec5cf1a75538c9",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:37Z",
+  "indexed_at": "2026-10-15T02:23:37Z",
+  "system_metadata": {
+   "duration": 4.352,
+   "filename": "20241205152020692_D68544757_1_wh[16-9]wh_di[D68544757]di_cn[1]cn_trans.mov",
+   "fps": 20,
+   "height": 1080,
+   "size": 148975,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037345bec5cf1a75538c9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037345bec5cf1a75538c9/thumbnails/0.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183065545Z"
+  }
+ },
+ {
+  "_id": "6ad038dbbe2e75d977acf800",
+  "asset_id": "6ad03734f56892510ae7ceb3",
+  "created_at": "2026-10-15T02:22:19Z",
+  "updated_at": "2026-10-15T02:23:36Z",
+  "indexed_at": "2026-10-15T02:23:36Z",
+  "system_metadata": {
+   "duration": 20.933,
+   "filename": "a14f477bf53679865811e366edb8265c.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1368145,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03734f56892510ae7ceb3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03734f56892510ae7ceb3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182979299Z"
+  }
+ },
+ {
+  "_id": "6ad038da4d1e5c08df5593ff",
+  "asset_id": "6ad03735b19b4cd16ce0ecff",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:38Z",
+  "indexed_at": "2026-10-15T02:23:38Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "a51abf25ec3820b81431cc74cfdd9e33.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1871310,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03735b19b4cd16ce0ecff/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03735b19b4cd16ce0ecff/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182958909Z"
+  }
+ },
+ {
+  "_id": "6ad038da1058df377691c077",
+  "asset_id": "6ad037355bec5cf1a75538d1",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:36Z",
+  "indexed_at": "2026-10-15T02:23:36Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "a91ea34fb418151aef4e1afdc0935864.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1364270,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037355bec5cf1a75538d1/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037355bec5cf1a75538d1/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182987891Z"
+  }
+ },
+ {
+  "_id": "6ad038da2e1be7723f6b527c",
+  "asset_id": "6ad03735cac8cf0bcc09ca9b",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:34Z",
+  "indexed_at": "2026-10-15T02:23:34Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "a712807ba6f5bd2067253864c044bbb0.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1479379,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03735cac8cf0bcc09ca9b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03735cac8cf0bcc09ca9b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182961894Z"
+  }
+ },
+ {
+  "_id": "6ad038da4d1e5c08df5593fe",
+  "asset_id": "6ad03736f56892510ae7ceba",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:33Z",
+  "indexed_at": "2026-10-15T02:23:33Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "af3813e31f98e3b0c8a5c023052a67f8.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1874813,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03736f56892510ae7ceba/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03736f56892510ae7ceba/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183068197Z"
+  }
+ },
+ {
+  "_id": "6ad038da2e1be7723f6b527b",
+  "asset_id": "6ad037372e1be7723f6b49dc",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:32Z",
+  "indexed_at": "2026-10-15T02:23:32Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "b0bb9c8f0fc55e02a4e71e3b91f4d5c6.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1415616,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037372e1be7723f6b49dc/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037372e1be7723f6b49dc/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183026113Z"
+  }
+ },
+ {
+  "_id": "6ad038dabe2e75d977acf7fd",
+  "asset_id": "6ad037374d1e5c08df558b87",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:30Z",
+  "indexed_at": "2026-10-15T02:23:30Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "b365e1125f32cf5448ae2404e8b72130.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1779252,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037374d1e5c08df558b87/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037374d1e5c08df558b87/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183094949Z"
+  }
+ },
+ {
+  "_id": "6ad038da5bec5cf1a755413c",
+  "asset_id": "6ad037372e1be7723f6b49e3",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:25Z",
+  "indexed_at": "2026-10-15T02:23:25Z",
+  "system_metadata": {
+   "duration": 10.667,
+   "filename": "bbd29e99093524c634d45b7f82d5ab46.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 666216,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037372e1be7723f6b49e3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037372e1be7723f6b49e3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183029037Z"
+  }
+ },
+ {
+  "_id": "6ad038da1058df377691c074",
+  "asset_id": "6ad037381058df377691b828",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:28Z",
+  "indexed_at": "2026-10-15T02:23:28Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "bcbb2c95cf07a04f66cff8220ab4223c.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1911272,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037381058df377691b828/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037381058df377691b828/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183106972Z"
+  }
+ },
+ {
+  "_id": "6ad038da1058df377691c073",
+  "asset_id": "6ad03738b19b4cd16ce0ed09",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:24Z",
+  "indexed_at": "2026-10-15T02:23:24Z",
+  "system_metadata": {
+   "duration": 14.733,
+   "filename": "bcfa9bb5f17bb0c50609e6c2fb36ebbe.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1462991,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03738b19b4cd16ce0ed09/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03738b19b4cd16ce0ed09/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183097932Z"
+  }
+ },
+ {
+  "_id": "6ad038dabe2e75d977acf7fc",
+  "asset_id": "6ad03739f56892510ae7cec5",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:26Z",
+  "indexed_at": "2026-10-15T02:23:26Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "be5ccce3ebc365737d27e7202d6f5913.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1821802,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03739f56892510ae7cec5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03739f56892510ae7cec5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182964652Z"
+  }
+ },
+ {
+  "_id": "6ad038da1058df377691c072",
+  "asset_id": "6ad0373acac8cf0bcc09caaf",
+  "created_at": "2026-10-15T02:22:18Z",
+  "updated_at": "2026-10-15T02:23:22Z",
+  "indexed_at": "2026-10-15T02:23:22Z",
+  "system_metadata": {
+   "duration": 18.399,
+   "filename": "c734d94e95ca17a174d64f6b7655d41f.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1607575,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373acac8cf0bcc09caaf/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373acac8cf0bcc09caaf/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182991322Z"
+  }
+ },
+ {
+  "_id": "6ad038d94d1e5c08df5593f8",
+  "asset_id": "6ad0373ad6c8bd42a59e0a6b",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:20Z",
+  "indexed_at": "2026-10-15T02:23:20Z",
+  "system_metadata": {
+   "duration": 20,
+   "filename": "c903f31c7f0b62416b7b117d8f7a6641.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1438316,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373ad6c8bd42a59e0a6b/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373ad6c8bd42a59e0a6b/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183074088Z"
+  }
+ },
+ {
+  "_id": "6ad038d9b19b4cd16ce0f539",
+  "asset_id": "6ad0373b5bec5cf1a75538e0",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:20Z",
+  "indexed_at": "2026-10-15T02:23:20Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "c42502fe51bef587816f050ee0a91286.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 3158064,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373b5bec5cf1a75538e0/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373b5bec5cf1a75538e0/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183071223Z"
+  }
+ },
+ {
+  "_id": "6ad038d9cac8cf0bcc09d31e",
+  "asset_id": "6ad0373bcac8cf0bcc09cab1",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:21Z",
+  "indexed_at": "2026-10-15T02:23:21Z",
+  "system_metadata": {
+   "duration": 117,
+   "filename": "Copy of 692e39bc06d2a6cead9bafc431c65c0c.mp4",
+   "fps": 15,
+   "height": 1080,
+   "size": 11828911,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373bcac8cf0bcc09cab1/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373bcac8cf0bcc09cab1/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182909975Z"
+  }
+ },
+ {
+  "_id": "6ad038d92e1be7723f6b5277",
+  "asset_id": "6ad0373cf56892510ae7ced7",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:18Z",
+  "indexed_at": "2026-10-15T02:23:18Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "d03f3ca9e00bf8a4d920ed587cc858e4.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2169250,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373cf56892510ae7ced7/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373cf56892510ae7ced7/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18299471Z"
+  }
+ },
+ {
+  "_id": "6ad038d9f56892510ae7d709",
+  "asset_id": "6ad0373c2e1be7723f6b49f9",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:12Z",
+  "indexed_at": "2026-10-15T02:23:12Z",
+  "system_metadata": {
+   "duration": 12.666,
+   "filename": "d3a9d201f015ff7bfda682b08a250c4e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1272561,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373c2e1be7723f6b49f9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373c2e1be7723f6b49f9/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18303228Z"
+  }
+ },
+ {
+  "_id": "6ad038d9d6c8bd42a59e12bd",
+  "asset_id": "6ad0373c4d1e5c08df558ba3",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:14Z",
+  "indexed_at": "2026-10-15T02:23:14Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "d3a6445c26bb0d7cdd1828f6f05d2ec6.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2179452,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373c4d1e5c08df558ba3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373c4d1e5c08df558ba3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.18310067Z"
+  }
+ },
+ {
+  "_id": "6ad038d9cac8cf0bcc09d31b",
+  "asset_id": "6ad0373dcac8cf0bcc09cab9",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:10Z",
+  "indexed_at": "2026-10-15T02:23:10Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "d33b4c363f0183d64e9d4e8393f45918.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1757407,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373dcac8cf0bcc09cab9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373dcac8cf0bcc09cab9/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183077506Z"
+  }
+ },
+ {
+  "_id": "6ad038d9b19b4cd16ce0f536",
+  "asset_id": "6ad0373ef56892510ae7cee9",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:10Z",
+  "indexed_at": "2026-10-15T02:23:10Z",
+  "system_metadata": {
+   "duration": 119.01,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(1).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 6744558,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373ef56892510ae7cee9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373ef56892510ae7cee9/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183103395Z"
+  }
+ },
+ {
+  "_id": "6ad038d91058df377691c06e",
+  "asset_id": "6ad0373f5bec5cf1a75538fd",
+  "created_at": "2026-10-15T02:22:17Z",
+  "updated_at": "2026-10-15T02:23:12Z",
+  "indexed_at": "2026-10-15T02:23:12Z",
+  "system_metadata": {
+   "duration": 88.932,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(2).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 8764608,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373f5bec5cf1a75538fd/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373f5bec5cf1a75538fd/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182929596Z"
+  }
+ },
+ {
+  "_id": "6ad038d8d6c8bd42a59e12bc",
+  "asset_id": "6ad0373f5bec5cf1a7553901",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:23:06Z",
+  "indexed_at": "2026-10-15T02:23:06Z",
+  "system_metadata": {
+   "duration": 36.199,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(3).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1625258,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373f5bec5cf1a7553901/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0373f5bec5cf1a7553901/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182967871Z"
+  }
+ },
+ {
+  "_id": "6ad038d8be2e75d977acf7f2",
+  "asset_id": "6ad03740b19b4cd16ce0ed32",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:23:08Z",
+  "indexed_at": "2026-10-15T02:23:08Z",
+  "system_metadata": {
+   "duration": 118.776,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(4).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 9893710,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03740b19b4cd16ce0ed32/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03740b19b4cd16ce0ed32/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183110087Z"
+  }
+ },
+ {
+  "_id": "6ad038d82e1be7723f6b5270",
+  "asset_id": "6ad037404d1e5c08df558bb9",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:23:02Z",
+  "indexed_at": "2026-10-15T02:23:02Z",
+  "system_metadata": {
+   "duration": 70.73,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(5).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 4059352,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037404d1e5c08df558bb9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037404d1e5c08df558bb9/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.183080277Z"
+  }
+ },
+ {
+  "_id": "6ad038d8f56892510ae7d701",
+  "asset_id": "6ad03742be2e75d977aceff2",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:59Z",
+  "indexed_at": "2026-10-15T02:22:59Z",
+  "system_metadata": {
+   "duration": 30.197,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(6).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1572465,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03742be2e75d977aceff2/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03742be2e75d977aceff2/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182997574Z"
+  }
+ },
+ {
+  "_id": "6ad038d8f56892510ae7d700",
+  "asset_id": "6ad037444d1e5c08df558bd0",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:58Z",
+  "indexed_at": "2026-10-15T02:22:58Z",
+  "system_metadata": {
+   "duration": 37.278,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(7).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2395674,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037444d1e5c08df558bd0/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037444d1e5c08df558bd0/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182937995Z"
+  }
+ },
+ {
+  "_id": "6ad038d8f56892510ae7d6ff",
+  "asset_id": "6ad037441058df377691b864",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:59Z",
+  "indexed_at": "2026-10-15T02:22:59Z",
+  "system_metadata": {
+   "duration": 118.997,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(8).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 8681580,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037441058df377691b864/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037441058df377691b864/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182933179Z"
+  }
+ },
+ {
+  "_id": "6ad038d8cac8cf0bcc09d317",
+  "asset_id": "6ad03744b10b5ba8771b95c7",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:56Z",
+  "indexed_at": "2026-10-15T02:22:56Z",
+  "system_metadata": {
+   "duration": 119.004,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(9).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 5150321,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03744b10b5ba8771b95c7/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03744b10b5ba8771b95c7/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.182940906Z"
+  }
+ },
+ {
+  "_id": "6ad038d8b10b5ba8771b9df6",
+  "asset_id": "6ad03745f56892510ae7cf07",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:54Z",
+  "indexed_at": "2026-10-15T02:22:54Z",
+  "system_metadata": {
+   "duration": 79.691,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(10).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 4392361,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03745f56892510ae7cf07/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03745f56892510ae7cf07/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725569236Z"
+  }
+ },
+ {
+  "_id": "6ad038d82e1be7723f6b526d",
+  "asset_id": "6ad03746cac8cf0bcc09cae3",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:50Z",
+  "indexed_at": "2026-10-15T02:22:50Z",
+  "system_metadata": {
+   "duration": 61.999,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e(11).mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 6041740,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03746cac8cf0bcc09cae3/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03746cac8cf0bcc09cae3/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725574514Z"
+  }
+ },
+ {
+  "_id": "6ad038d8be2e75d977acf7ef",
+  "asset_id": "6ad03747f56892510ae7cf12",
+  "created_at": "2026-10-15T02:22:16Z",
+  "updated_at": "2026-10-15T02:22:50Z",
+  "indexed_at": "2026-10-15T02:22:50Z",
+  "system_metadata": {
+   "duration": 119,
+   "filename": "d41d8cd98f00b204e9800998ecf8427e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 7217396,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03747f56892510ae7cf12/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03747f56892510ae7cf12/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725590021Z"
+  }
+ },
+ {
+  "_id": "6ad038d7f56892510ae7d6fe",
+  "asset_id": "6ad03749cac8cf0bcc09caf6",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:47Z",
+  "indexed_at": "2026-10-15T02:22:47Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "d74ce60e5989a6242c6984694c40e449.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1506426,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03749cac8cf0bcc09caf6/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03749cac8cf0bcc09caf6/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725612625Z"
+  }
+ },
+ {
+  "_id": "6ad038d71058df377691c065",
+  "asset_id": "6ad037494d1e5c08df558bf1",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:42Z",
+  "indexed_at": "2026-10-15T02:22:42Z",
+  "system_metadata": {
+   "duration": 45.532,
+   "filename": "d91aef6e03a6af0d10dead4d7d9e158d.mp4",
+   "fps": 15,
+   "height": 1080,
+   "size": 2460613,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037494d1e5c08df558bf1/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad037494d1e5c08df558bf1/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725609035Z"
+  }
+ },
+ {
+  "_id": "6ad038d7d6c8bd42a59e12b5",
+  "asset_id": "6ad0374a2e1be7723f6b4a54",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:41Z",
+  "indexed_at": "2026-10-15T02:22:41Z",
+  "system_metadata": {
+   "duration": 19.999,
+   "filename": "d692ac79cb4c3e5916b98df740f1eabe.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1490735,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374a2e1be7723f6b4a54/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374a2e1be7723f6b4a54/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725621858Z"
+  }
+ },
+ {
+  "_id": "6ad038d71058df377691c064",
+  "asset_id": "6ad0374a1058df377691b886",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:45Z",
+  "indexed_at": "2026-10-15T02:22:45Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "d34916997f4e9ea517b035923cff990e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1835117,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374a1058df377691b886/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374a1058df377691b886/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725577858Z"
+  }
+ },
+ {
+  "_id": "6ad038d7b19b4cd16ce0f528",
+  "asset_id": "6ad0374b4d1e5c08df558bfc",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:39Z",
+  "indexed_at": "2026-10-15T02:22:39Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "dc2b6e79f47b8276e9dba02d80ecbbb6.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2776920,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374b4d1e5c08df558bfc/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374b4d1e5c08df558bfc/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725592924Z"
+  }
+ },
+ {
+  "_id": "6ad038d71058df377691c063",
+  "asset_id": "6ad0374c4d1e5c08df558c00",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:39Z",
+  "indexed_at": "2026-10-15T02:22:39Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "dd6232ab5a5807a25eba90c01a19b033.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2271766,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374c4d1e5c08df558c00/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374c4d1e5c08df558c00/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725615486Z"
+  }
+ },
+ {
+  "_id": "6ad038d74d1e5c08df5593ed",
+  "asset_id": "6ad0374c1058df377691b897",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:34Z",
+  "indexed_at": "2026-10-15T02:22:34Z",
+  "system_metadata": {
+   "duration": 11.2,
+   "filename": "e2b96e8325e7975012dcb7a8613d247c.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 956963,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374c1058df377691b897/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374c1058df377691b897/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725624759Z"
+  }
+ },
+ {
+  "_id": "6ad038d7be2e75d977acf7e4",
+  "asset_id": "6ad0374cd6c8bd42a59e0ac6",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:33Z",
+  "indexed_at": "2026-10-15T02:22:33Z",
+  "system_metadata": {
+   "duration": 15.333,
+   "filename": "e24939110040cb1c12121fb14dc75026.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1359350,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cd6c8bd42a59e0ac6/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cd6c8bd42a59e0ac6/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725600321Z"
+  }
+ },
+ {
+  "_id": "6ad038d72e1be7723f6b5265",
+  "asset_id": "6ad0374cb19b4cd16ce0ed63",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:31Z",
+  "indexed_at": "2026-10-15T02:22:31Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "ebeb64f5af28e94d6ba449b67dc49155.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1515126,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cb19b4cd16ce0ed63/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cb19b4cd16ce0ed63/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725597023Z"
+  }
+ },
+ {
+  "_id": "6ad038d75bec5cf1a7554126",
+  "asset_id": "6ad0374cb10b5ba8771b95f5",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:31Z",
+  "indexed_at": "2026-10-15T02:22:31Z",
+  "system_metadata": {
+   "duration": 20,
+   "filename": "ee1cde1f946f591618bf89026ebdefc7.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1194511,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cb10b5ba8771b95f5/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374cb10b5ba8771b95f5/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725582613Z"
+  }
+ },
+ {
+  "_id": "6ad038d7b19b4cd16ce0f525",
+  "asset_id": "6ad0374d1058df377691b8a2",
+  "created_at": "2026-10-15T02:22:15Z",
+  "updated_at": "2026-10-15T02:22:31Z",
+  "indexed_at": "2026-10-15T02:22:31Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "ef8c37481fc3c4f6121536cad7f6202a.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1897225,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374d1058df377691b8a2/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374d1058df377691b8a2/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725628053Z"
+  }
+ },
+ {
+  "_id": "6ad038d64d1e5c08df5593ea",
+  "asset_id": "6ad0374df56892510ae7cf32",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:30Z",
+  "indexed_at": "2026-10-15T02:22:30Z",
+  "system_metadata": {
+   "duration": 77.338,
+   "filename": "f6a3ad0044ffeeb85fd2d15048c5a0fb.mp4",
+   "fps": 15,
+   "height": 1080,
+   "size": 4787766,
+   "width": 1920
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374df56892510ae7cf32/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374df56892510ae7cf32/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725603318Z"
+  }
+ },
+ {
+  "_id": "6ad038d62e1be7723f6b5262",
+  "asset_id": "6ad0374e2e1be7723f6b4a63",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:23Z",
+  "indexed_at": "2026-10-15T02:22:23Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "f33a99533775aba557aad156a2f6f557.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1610967,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374e2e1be7723f6b4a63/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374e2e1be7723f6b4a63/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725630964Z"
+  }
+ },
+ {
+  "_id": "6ad038d6b19b4cd16ce0f522",
+  "asset_id": "6ad0374eb10b5ba8771b95ff",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:23Z",
+  "indexed_at": "2026-10-15T02:22:23Z",
+  "system_metadata": {
+   "duration": 20.133,
+   "filename": "f6844c14fd45bdc11c3031bd69b05f11.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1733915,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374eb10b5ba8771b95ff/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374eb10b5ba8771b95ff/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725618411Z"
+  }
+ },
+ {
+  "_id": "6ad038d6d6c8bd42a59e12b0",
+  "asset_id": "6ad0374ed6c8bd42a59e0ad9",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:23Z",
+  "indexed_at": "2026-10-15T02:22:23Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "f085975c4135a81ea8330da5b60db139.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2873968,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374ed6c8bd42a59e0ad9/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad0374ed6c8bd42a59e0ad9/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725635097Z"
+  }
+ },
+ {
+  "_id": "6ad038d65bec5cf1a755411f",
+  "asset_id": "6ad03750b19b4cd16ce0ed72",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:29Z",
+  "indexed_at": "2026-10-15T02:22:29Z",
+  "system_metadata": {
+   "duration": 20.933,
+   "filename": "fb74570be622ec014f6af913050823c3.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1610694,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03750b19b4cd16ce0ed72/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03750b19b4cd16ce0ed72/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725606276Z"
+  }
+ },
+ {
+  "_id": "6ad038d64d1e5c08df5593e5",
+  "asset_id": "6ad03750be2e75d977acf03a",
+  "created_at": "2026-10-15T02:22:14Z",
+  "updated_at": "2026-10-15T02:22:22Z",
+  "indexed_at": "2026-10-15T02:22:22Z",
+  "system_metadata": {
+   "duration": 20.8,
+   "filename": "fd684572cdf8ce02b33715582714f03b.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 2471022,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03750be2e75d977acf03a/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad03750be2e75d977acf03a/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.72558677Z"
+  }
+ },
+ {
+  "_id": "6ad035885bec5cf1a75534ea",
+  "asset_id": "6ad035781058df377691b429",
+  "created_at": "2026-10-15T02:08:08Z",
+  "updated_at": "2026-10-15T02:08:17Z",
+  "indexed_at": "2026-10-15T02:08:17Z",
+  "system_metadata": {
+   "duration": 20.066,
+   "filename": "0d64b54be291559483100d295cf16e8e.mp4",
+   "fps": 15,
+   "height": 1296,
+   "size": 1594039,
+   "width": 2304
+  },
+  "hls": {
+   "video_url": "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad035781058df377691b429/hlses/playlist.m3u8",
+   "thumbnail_urls": [
+    "https://deuqpmn4rs7j5.cloudfront.net/693b39941f946bab133e5216/assets/6ad035781058df377691b429/thumbnails/5.jpeg"
+   ],
+   "status": "COMPLETE",
+   "updated_at": "2026-10-15T02:36:48.725553735Z"
+  }
+ }
+]

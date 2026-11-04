@@ -1,0 +1,29 @@
+{
+  "at": "2026-10-25 09:47:37 UTC",
+  "source": "1f864b7820b3e5d8c0a13204df567748a2eae07a",
+  "parent": "6a3af34842ef845760df9cf4034750b05173ebff",
+  "gate": "starter/API scoped source PASS",
+  "reviewer": "parent-delegated independent early_graph_slice",
+  "engine_paths": 39,
+  "raw_git_inputs": 5582,
+  "engine_tree": "b6a21246fcefcaf3b6a551868d0ddc643ab6027c",
+  "archive_sha256": "132226c935d5237fe5365f8f24ea9eeca152e8f0fbe5f7648822acceeb16aabc",
+  "receipt_sha256": "8b76725ab79d33718cef3c67c9d28616e7ba57f4e400234716a1969bad8aeff3",
+  "top_passes": 306,
+  "total_passes": 574,
+  "failures": 0,
+  "fresh_pg_opt_in_skip": 1,
+  "python_upload_sources": 811,
+  "python_dependency_inputs": 4973,
+  "python_imports": 165,
+  "runtime_api_reuse_packages": 642,
+  "runtime_api_reuse_source_inputs": 2194,
+  "starter_binary_sha256": "fb15cd2a2a26bc459c92f3fb6a7d682e158e80488a193068d9348d092a8d1293",
+  "limits": [
+    "Saved build receipt verified; remote binary not independently freshly rehashed by this reviewer",
+    "Retain original6a worker binary; postgres helper additions affect a future worker rebuild's selected-input closure",
+    "Actual fresh PG/API/dualworker/provider/search/browser/runtime configuration/deployment remain separate",
+    "Initial ephemeral Python seal failure preserved; stable five-case repeat separately proved"
+  ],
+  "deployed": false
+}

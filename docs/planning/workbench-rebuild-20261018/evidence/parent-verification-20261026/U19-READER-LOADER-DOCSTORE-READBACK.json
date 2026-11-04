@@ -1,0 +1,19 @@
+{
+  "observed_at": "2026-10-26T12:49:42Z",
+  "qualifies": "evidence/parent-verification-20261026/U19-READER-LOADER-PARENT.json",
+  "prior_receipts_preserved": true,
+  "source_commit": "fcfb477f202ff184284c9dc22017b8cfd22f507a",
+  "proof_commit": "b079907e3b3e61cdf8b4ed533cb72b5bf545b532",
+  "governed_native_operation": "docstore_get",
+  "record_id": "docstore_document:5e9b4e510bb8523495e22d7e8b8e9b04847b420be93d4fd35f24de4e62ccd541",
+  "document_key": "document:u19_reader_loader_repair_20261026",
+  "generation": 1,
+  "current_revision": "docstore_revision:5e9b4e510bb8523495e22d7e8b8e9b04847b420be93d4fd35f24de4e62ccd541_1",
+  "current_hash": "d61cfebbd981a05611f9df72a6c0d9d1ca508fa7afc333a817cb5a7ea398a46a",
+  "status": "revisioned",
+  "raw_Git_handoff_body_sha256": "d61cfebbd981a05611f9df72a6c0d9d1ca508fa7afc333a817cb5a7ea398a46a",
+  "body_bytes": 5404,
+  "exact_independent_body_readback": true,
+  "qualification": "Earlier legacy query/docstore_get and source-read lookups did not resolve this governed revision ID. The supported native docstore_get accepts the emitted revision-state ID and returned the exact committed handoff. Earlier lookup gap is closed; no publication retry or indexing invoked.",
+  "semantic_indexed": false
+}

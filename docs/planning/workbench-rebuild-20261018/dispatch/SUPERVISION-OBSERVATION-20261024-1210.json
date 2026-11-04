@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-10-24T16:11:14.290Z",
+  "byline": "Codex - parent rebuild coordinator",
+  "observations": [
+    {
+      "unit": "U01",
+      "cursor": "20e5534e-2e8a-46f7-a6ad-2644b99df55d:2",
+      "thread": {
+        "id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+        "hostId": "local",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      },
+      "turn": {
+        "id": "01a16eac-2e97-7c21-9e7d-f8c65e6b26db",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1792858141,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "latest_message_id": "msg_047a93afa553ce81016adcd849b338819cafc36cd77b7de016",
+      "latest_message": "The coordinator has identified the next orchestration issue: a document workflow can finish with a partial result, but starting it again returns that finished run instead of resuming the missing stages. I’m tracing the document receipts and starter behavior so retries can reuse completed work without repeating provider calls or publication."
+    },
+    {
+      "unit": "U04",
+      "cursor": "0d8572c8-a2da-4191-93b0-f4c0ad16a735:2",
+      "thread": {
+        "id": "01a157d4-d69a-7ee1-8aab-37a5beddded4",
+        "hostId": "local",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      },
+      "turn": {
+        "id": "01a16eac-c0cf-7e32-9383-8c5116c0175d",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1792858178,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "latest_message_id": "msg_0617360413ca28f7016adcd86ed11881a1bbabc6b6ad9bea87",
+      "latest_message": "I’ll preserve the completed routing correction and check the current narrative-import handoff against the Sources UI and document APIs. Then I’ll build the missing entry and reader behavior supported by those routes, and verify it on the VPS with the actual components."
+    },
+    {
+      "unit": "U09",
+      "cursor": "fd7f2c37-3dbe-49a3-ba19-2bb151e5e43f:2",
+      "thread": {
+        "id": "01a157d8-9bcf-7241-8b1e-e175afcdb246",
+        "hostId": "local",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      },
+      "turn": {
+        "id": "01a16eac-f995-7390-b26c-da0a2d28bbc1",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1792858193,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "latest_message_id": "msg_04e25014a371e030016adcd883f110819d883668ec9f97d9cd",
+      "latest_message": "I’ll preserve the delivered map and check how search results can open the existing readers. I’ll read the current narrative handoff and source bindings first, then connect the supported paths. Any missing binding will be reported explicitly."
+    },
+    {
+      "unit": "U10",
+      "cursor": "31d94de9-25a0-4d81-8e80-578022c2113b:3",
+      "thread": {
+        "id": "01a15e4c-f1f7-7dc0-af20-175022e08c22",
+        "hostId": "local",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      },
+      "turn": {
+        "id": "01a16ea6-851d-7943-8e57-b0d5073bd10c",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1792857769,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "latest_message_id": "msg_0a0cdfb1a74d37a3016adcd77a383081a1a04513847bedfe0c",
+      "latest_message": "The code confirms the mismatch: native candidates are saved without quotes, but package editing sends that quote-free row to a verifier that needs the external quote. There’s a second case to handle: an edited replacement has a new content digest while its evidence bundle still describes the original extraction. I’m checking the existing replacement links so later edits and acceptance can verify that original support without putting quotes back into PostgreSQL."
+    },
+    {
+      "unit": "U12",
+      "cursor": "77d9c641-239e-40b7-973d-2c757d2fa496:3",
+      "thread": {
+        "id": "01a16b0b-e086-73e1-98ec-7e5158077371",
+        "hostId": "local",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      },
+      "turn": {
+        "id": "01a16ea7-0afc-79e0-b57a-1293c37f812f",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1792857804,
+        "completedAt": null,
+        "durationMs": null
+      },
+      "latest_message_id": "msg_0d12e4033f8e4130016adcd81b6bcc819cbd4e504b942de820",
+      "latest_message": "The approved vocabulary defines statement and relationship-assertion records, but it does not supply deployable graph endpoint mappings. I can complete the extraction layer using literal, source-pinned endpoints and approved predicates; these will remain unverified context assertions for later mapping. I’m also preserving explicit attribution, negation, modality and time phrases so a denial or hypothetical does not become a bare relationship claim."
+    }
+  ],
+  "active_slot_limit": 5,
+  "active_units": [
+    "U01",
+    "U04",
+    "U09",
+    "U10",
+    "U12"
+  ],
+  "new_chats": 0,
+  "continuations": {
+    "U01": "Narrative terminal-partial workflow resume using existing stage receipts; concrete consolidated-worker/starter binding proposal. Preserve completed worker integration.",
+    "U04": "Sources narrative paste/upload and typed document reader through existing submit/read routes. Preserve real-reader routing correction.",
+    "U09": "Mobile search/map source-return reader host and exact typed narrative passage return; no invented source/master pins.",
+    "U10": "Native package-candidate edits must reconstruct external evidence without storing quotes in PostgreSQL; narrow isolated transaction/retry tests.",
+    "U12": "Retained grounded statements and relationships using existing model and approved graph vocabulary; fake/recorded providers."
+  },
+  "release_owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "release_gate": "Parent assembly, exact live source/configuration, governed release and authenticated VPS journeys remain open",
+  "docstore_verification": "evidence/docstore-confirmation-20261023-1935/VERIFIED.json"
+}

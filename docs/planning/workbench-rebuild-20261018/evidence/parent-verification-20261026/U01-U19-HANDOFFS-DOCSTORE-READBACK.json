@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-26T08:27:49.119787+00:00",
+  "documents": [
+    {
+      "unit": "U19",
+      "record_id": "docstore_document:ec6ede718599b43ecaf184330eae93993c62e258aab699e8b73d1abe9ccfeb6c",
+      "document_key": "document:u19_activity_list_availability_20261026",
+      "source_commit": "a67bc14cf2536f1f1d06fedbfa7c95025762c7c1",
+      "source_path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U19-activity-list-availability.md",
+      "bytes": 10694,
+      "sha256": "7b45131176b7585bc8ffff3a15b17a56a6952b38e915636201802eab91d51bbc",
+      "raw_bytes_equal": true,
+      "indexed_not_inferred": true
+    },
+    {
+      "unit": "U01",
+      "record_id": "document:h2qcakfxkfejwehqow0x",
+      "document_key": null,
+      "source_commit": "ad15f092a06073b3f1f2c258b213f71317a4a2f7",
+      "source_path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-native-activities.md",
+      "bytes": 8212,
+      "sha256": "cc5e96b4408380269acd01bebbec3bd9fe96c28baf7edc5971da2a1355585329",
+      "raw_bytes_equal": true,
+      "indexed_not_inferred": true
+    }
+  ],
+  "initial_decoder_failure": "Initial local comparison used Windows default text decoder; rejected. Explicit strict UTF-8 comparison of the same retained bodies matches exact Git bytes."
+}

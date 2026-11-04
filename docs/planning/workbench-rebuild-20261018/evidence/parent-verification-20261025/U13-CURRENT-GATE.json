@@ -1,0 +1,28 @@
+{
+  "source": "694332b966ef2ecf316a923ab30e1e721852e923",
+  "proof": "d929734984e19a4b3cbc0218e08ab6e2678eb334",
+  "gate": "immutable donor provenance/license bounded PASS",
+  "reviewer": "parent-delegated independent release_candidate",
+  "upstream": "fcaebe9bd49d4dce21bf7e9183f8d61175788728",
+  "upstream_tree": "6e5cdfbac523cfb884c6c2a11fcdf220127e7b68",
+  "prior_files": 615,
+  "raw_equal": 610,
+  "crlf_only": 5,
+  "modes_equal": 615,
+  "license": {
+    "kind": "MIT",
+    "copyright": "2026 Hawksight AI",
+    "bytes": 1069,
+    "sha256": "b0e183e6f349a6b13ad498a17b6dd9ef1b1cb67bc7be302fd9578704056b5172"
+  },
+  "final_manifest_entries": 17,
+  "manifest_sha256": "38d38f7909abc6ab1486d70ce982c0458405507ae031dbd01b5a8543558029df",
+  "limits": [
+    "Notice/provenance change only; prior37-test privacy proof remains separately bounded.",
+    "Native support fields downstream persistence/profile/producer/result/application integration open."
+  ],
+  "observed_at": "2026-10-25T08:58:15.681572+00:00",
+  "module_complete": false,
+  "canonical_writes": 0,
+  "deployed": false
+}

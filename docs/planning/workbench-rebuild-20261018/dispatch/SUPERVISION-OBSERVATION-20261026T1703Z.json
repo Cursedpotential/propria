@@ -1,0 +1,60 @@
+{
+  "saved_at": "2026-10-26T17:05:13.771328+00:00",
+  "actual": {
+    "timedOut": true,
+    "wake": null,
+    "polls": [
+      {
+        "schemaVersion": 1,
+        "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:26",
+        "revision": 26,
+        "changed": true,
+        "thread": {
+          "id": "01a17836-7bdc-73d3-bf2c-3e69e4216629",
+          "hostId": "local",
+          "status": {
+            "type": "active",
+            "activeFlags": []
+          }
+        },
+        "latestTurn": {
+          "id": "01a17929-fb3a-7c73-8a8d-7eed783d40d7",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1793034157,
+          "completedAt": null,
+          "durationMs": null
+        },
+        "latestAssistantMessageId": "msg_04e9ae83a4cd0245016adf87b2160481a3a31503287506abd1",
+        "latestAssistantMessage": {
+          "id": "msg_04e9ae83a4cd0245016adf87b2160481a3a31503287506abd1",
+          "turnId": "01a17929-fb3a-7c73-8a8d-7eed783d40d7",
+          "phase": "commentary",
+          "text": "I’ll read and verify the full run2 scope, authorization receipt, and exact parent approval file. Then I’ll perform the fresh admission checks. A failed gate or command will end this attempt; I won’t repair or rerun it."
+        },
+        "latestToolMarkerId": "exec-f13f5739-8ef3-44c8-a1dd-d5786cc9c1f4",
+        "latestToolMarker": {
+          "id": "exec-f13f5739-8ef3-44c8-a1dd-d5786cc9c1f4",
+          "turnId": "01a17929-fb3a-7c73-8a8d-7eed783d40d7",
+          "type": "commandExecution",
+          "name": "commandExecution",
+          "status": "completed"
+        }
+      }
+    ]
+  },
+  "unit": "U05",
+  "scope_record": "document:7aqn53gld0ulrta5knl0",
+  "conditional_approval_receipt": "evidence/parent-verification-20261026/U05-LINUX-R2-EXECUTION-AUTHORIZATION.json",
+  "parent_verified_container_start": false,
+  "parent_verified_command_outcome": false,
+  "scope": "one corrected isolated attempt; fresh admission required before mutation/launch",
+  "U01_U11": "local preparation only; no heavy slot or SQL allocation",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ]
+}

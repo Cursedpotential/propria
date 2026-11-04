@@ -1,0 +1,192 @@
+{
+  "at": "2026-10-25T08:58:15.681572+00:00",
+  "active_units": [
+    "U01",
+    "U15",
+    "U13",
+    "U17",
+    "U02"
+  ],
+  "reviews": {
+    "U01": {
+      "source": "90ccec47ff34e9b986a55a0afacda3408b15e336",
+      "proof": "efab4d80afbd3d754cfdc7e4bdfd9afd28a4cf9a",
+      "gate": "native enrollment digest/contributor authority bounded PASS",
+      "reviewer": "parent-delegated independent reader_release_assembly",
+      "raw_git_inputs": 4396,
+      "archive_members": 47,
+      "observed_repository_opens": 38,
+      "python_tests": 20,
+      "actual_isolated_pg_race": true,
+      "archive_sha256": "9668dc19bc0bff011a876db1c46b93d17fd61c7f528141c228f8622b17e33d48",
+      "raw_proof_sha256": "593842ec7086bfa0231ad62688b571e42b443d532975f5dc8e975063b4dc24f8",
+      "limits": [
+        "Enumerated repository inputs only; installed interpreter/packages/OS not exhaustively sealed.",
+        "Native collection membership currently being implemented; producer/result/element/runtime/UI gates open."
+      ],
+      "observed_at": "2026-10-25T08:58:15.681572+00:00",
+      "module_complete": false,
+      "canonical_writes": 0,
+      "deployed": false
+    },
+    "U13": {
+      "source": "694332b966ef2ecf316a923ab30e1e721852e923",
+      "proof": "d929734984e19a4b3cbc0218e08ab6e2678eb334",
+      "gate": "immutable donor provenance/license bounded PASS",
+      "reviewer": "parent-delegated independent release_candidate",
+      "upstream": "fcaebe9bd49d4dce21bf7e9183f8d61175788728",
+      "upstream_tree": "6e5cdfbac523cfb884c6c2a11fcdf220127e7b68",
+      "prior_files": 615,
+      "raw_equal": 610,
+      "crlf_only": 5,
+      "modes_equal": 615,
+      "license": {
+        "kind": "MIT",
+        "copyright": "2026 Hawksight AI",
+        "bytes": 1069,
+        "sha256": "b0e183e6f349a6b13ad498a17b6dd9ef1b1cb67bc7be302fd9578704056b5172"
+      },
+      "final_manifest_entries": 17,
+      "manifest_sha256": "38d38f7909abc6ab1486d70ce982c0458405507ae031dbd01b5a8543558029df",
+      "limits": [
+        "Notice/provenance change only; prior37-test privacy proof remains separately bounded.",
+        "Native support fields downstream persistence/profile/producer/result/application integration open."
+      ],
+      "observed_at": "2026-10-25T08:58:15.681572+00:00",
+      "module_complete": false,
+      "canonical_writes": 0,
+      "deployed": false
+    },
+    "U17": {
+      "source": "e0006b0b2e2d61921cc8260bc0e6ebb66c3b4313",
+      "proof": "f5a1b99351a85afaa46efa3dc625f171d623ace3",
+      "gate": "actual isolated SurrealDB sink bounded PASS",
+      "reviewer": "parent-delegated independent early_graph_slice",
+      "raw_git_files": 5814,
+      "compiled_repository_inputs": 939,
+      "compiled_packages": 453,
+      "evidence_artifacts": 26,
+      "race_top": 24,
+      "race_subtests": 28,
+      "race_opt_in_skip": 1,
+      "actual_server_separately_passed": true,
+      "initial_transactions": 2,
+      "exact_retry_transactions": 0,
+      "immutable_conflict_transactions": 0,
+      "separate_client_transactions": 0,
+      "snapshots_equal": true,
+      "source_archive_sha256": "37cab52c0176d27e064dee9fe18fdd915fb5c37a5f166fef964d329cf73ee8f6",
+      "evidence_archive_sha256": "2cf549c97820cd49bc58790bdd58c37a0f39017e67bbc5af88020a3851de8fa9",
+      "image": "sha256:51baed8709f57f67dcf04b30e3177db846803fa9342dae2be58c6fa5f8d59843",
+      "fixture_stopped": true,
+      "limits": [
+        "Client-process reopen only; server restart/crash/power-loss durability not tested.",
+        "Source/result/exact-element authority, selection queue, dependencies, UI/Temporal integration/deployment open.",
+        "Credential incident separately requires infrastructure-owner rotation/access review."
+      ],
+      "observed_at": "2026-10-25T08:58:15.681572+00:00",
+      "module_complete": false,
+      "canonical_writes": 0,
+      "deployed": false
+    },
+    "U02": {
+      "source": "6aefde2d47dd698d99f888f124cfa1f2aef08fae",
+      "proof": "f289ab2b56e5c0f72ca16bd56bb0fa03c29a19b8",
+      "gate": "Sources navigation bounded source/browser PASS; parent adaptation assigned",
+      "reviewer": "parent-delegated independent reader_release_assembly",
+      "raw_git_files": 474,
+      "receipt_files": 21,
+      "focused_tests": 59,
+      "browser_cases": 9,
+      "fixture_http_requests": 213,
+      "pinned_starts": 2,
+      "unexpected_writes": 0,
+      "smoke": {
+        "passed": 297,
+        "failed": 1,
+        "skipped": 8,
+        "baseline_failure": "decoded-reader.contract custom alias loader missing ai-context-package-workspace; same failure on untouched57965"
+      },
+      "source_archive_sha256": "c4c0410c6751035a9d0bab6f816946044b142e3b051674568777b48be886db76",
+      "proof_sha256": "600c79bcf224c89341b9ca0565bb96ebeb315ee9dc10a274df64e84717773299",
+      "limits": [
+        "Use final-source-raw.tar; other similarly named local archives differ.",
+        "390px three-pane layout cramped/clipped; keyboard evidence is not comprehensive Tab/touch/mobile acceptance.",
+        "Surgical adaptation to parent6a/221 assigned; preserve DocumentContextEntry and parent folder contract, no R5/placement wholesale transplant.",
+        "No donor/dependency adoption change or deployed/module acceptance."
+      ],
+      "observed_at": "2026-10-25T08:58:15.681572+00:00",
+      "module_complete": false,
+      "canonical_writes": 0,
+      "deployed": false
+    }
+  },
+  "go_worker": {
+    "observed_at": "2026-10-25T08:58:15.681572+00:00",
+    "source": "6a3af34842ef845760df9cf4034750b05173ebff",
+    "gate": "prospective Go worker scoped source PASS",
+    "reviewer": "parent-delegated independent release_candidate",
+    "engine_tree": "4c56036f38f1aa5b24567b7a631f53307a9cceb3",
+    "raw_git_inputs": 5557,
+    "vendor_d706_equal": 4789,
+    "cohort_paths": 48,
+    "top_tests": 162,
+    "total_with_subtests": 437,
+    "failures": 0,
+    "skips": 0,
+    "registry_shared": 183,
+    "registry_before": {
+      "workflows": 38,
+      "activities": 145
+    },
+    "registry_after": {
+      "workflows": 39,
+      "activities": 145
+    },
+    "dto_golden_comparisons": 11,
+    "python_bridge_inputs": 812,
+    "source_archive_sha256": "4787778a749f74b8792fde482ec311dbd2f61a4167817b5c217cc9f7a12be8ea",
+    "receipt_archive_sha256": "c38d74b8131eb93829ca8290c4d82b8b737870113342600e722f3e99f2d8501b",
+    "binary_sha256": "9503a0f3752060593d52ece88c304fa518ec0678584e905bcd0b4dd3815c946a",
+    "limits": [
+      "Separate current starter/API assembly required; this entire engine tree must not replace starter wholesale.",
+      "Baseline DTO converter execution artifact retrieved, but earlier baseline export tree lacked independent full raw-source seal. Candidate raw-Git proof is exact.",
+      "Registry baseline is candidate with one registration omitted, not recovered historical live source.",
+      "Two narrow synthetic WorkerReplayer histories only; full server-recorded histories unproved.",
+      "Provider/store/heartbeat in bridge are synthetic; actual dualworker/provider/search/browser journey remains open."
+    ],
+    "deployed": false
+  },
+  "isolated_identity": {
+    "at": "2026-10-25T08:50:59.220431+00:00",
+    "container_id": "df32eb6a9c17f50ed16fe388b5712fc47469e2eaef7a6e5545a5d1b92499c043",
+    "identity_sql_sha256": "f1029b6f9510f36b2236c790df82204d63b4fd29e9ed95142eaaa055ce9360b6",
+    "identity_seed_applied": true,
+    "existing_approval_replayed": true,
+    "new_owner_approval": false,
+    "readback": {
+      "matter_rows": 1,
+      "court_rows": 1,
+      "partition_rows": 1,
+      "receipt_rows": 1,
+      "source_rows": 0,
+      "source_version_rows": 0,
+      "migration_rows": 0,
+      "workflow_rows": 0,
+      "approved_identity_and_receipt": true,
+      "runtime_cannot_insert_ledger": true
+    },
+    "canonical_writes": 0,
+    "source_or_case_corpus_copied": false,
+    "go_probe_or_api_acceptance": false
+  },
+  "incident_metadata": "evidence/parent-verification-20261025/U17-CREDENTIAL-INCIDENT-METADATA.json",
+  "docstore": {
+    "source_stored": true,
+    "source_readback": true,
+    "indexed": false,
+    "receipt": "evidence/docstore-supervision-20261025T0858Z/VERIFIED.json",
+    "plan_id": "6b702967c665363eaa4c9a23344c97ef8fb320a25fbc7af05f4bfd045384e5fb",
+    "generation": "9023b4ef87784dc4ac74cbd53276152d"
+  }
+}

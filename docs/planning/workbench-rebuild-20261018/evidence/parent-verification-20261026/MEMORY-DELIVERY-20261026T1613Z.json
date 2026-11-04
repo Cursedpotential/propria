@@ -1,0 +1,28 @@
+{
+  "observed_at": "2026-10-26T16:19:15.897846+00:00",
+  "governed_record": "document:n5hyn2r6r0cgkqlx9sd5",
+  "memsearch": {
+    "local_path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-u05-isolated-attempt-failure.md",
+    "local_exact": true,
+    "source_bytes": 4938,
+    "source_sha256": "303fda6c8b853600ea2eca8a5d2bd29f34f34047020795d1b7b21731b18673f9",
+    "hosted_chunks_visible": [
+      "ad511f9b640f6096",
+      "0aab4274a08e8a08",
+      "a51cba971a9b670b",
+      "ee2fb37012756ea9"
+    ],
+    "complete_hosted_coverage": "not audited",
+    "manual_index_triggered": false
+  },
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_d4lXeRQk3tJaFeqXdjWAZ",
+    "sequence": 13,
+    "independent_verbatim_readback_exact": true,
+    "content_bytes": 860,
+    "content_sha256": "ecd166c23ac5fac6e80dd4c98d6fbc25bd3b45ac899fd08e6826439ae81e0179"
+  },
+  "docstore_semantic_indexing": "unverified",
+  "prior_redacted_sequence9_preserved": true
+}

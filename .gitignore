@@ -271,3 +271,14 @@ Secrets/
 /.local/
 /.pnpm-store/
 /.agents/
+
+# Receipt payloads stay out of Git; the summaries are committed (2026-11-04, Claude Code · Opus 5.5)
+/modules/Consignatio/docs/receipts/context-files-20261003/placement-plan-*.json
+/modules/Consignatio/docs/receipts/context-files-20261003/*-v1.jsonl
+/modules/Consignatio/docs/receipts/context-files-20261003/catalog-hash-compare-v1.sql
+/modules/Consignatio/docs/receipts/context-files-20261003/stopped-v5-progress.json
+/modules/Consignatio/docs/receipts/context-files-20261003/*.lock
+/modules/Consignatio/docs/receipts/toolkit-catalog-export-20261103/
+# Credentials folder in the Vestigia docs dump
+/modules/vestigia-geodata_processor/Documentation/STACK_Deployment/CONFIG_Auth_Keys/
+/modules/vestigia-geodata_processor/Documentation/STACK_Deployment/.env.example

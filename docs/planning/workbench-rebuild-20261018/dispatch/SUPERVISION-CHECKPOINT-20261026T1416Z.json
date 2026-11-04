@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-26T14:16:35.627025+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1416Z.md",
+  "U05_parent_review": "evidence/parent-verification-20261026/U05-REVIEW-FIXES-PARENT.json",
+  "U01_attempt1_and_recovery": "evidence/parent-verification-20261026/U01-ROOT-BUILD-ATTEMPT1-HOLD-AND-RECOVERY.json",
+  "U06_readiness": "evidence/parent-verification-20261026/U06-UPSTREAM-AND-CONTRACT-READINESS.json",
+  "governed_receipt": "evidence/parent-verification-20261026/GOVERNED-HANDOFF-20261026T1416Z.json",
+  "new_deployment": false,
+  "full_module_complete": false,
+  "semantic_index_verified": false,
+  "finalized_at": "2026-10-26T15:03:34.758049+00:00",
+  "governed_record": "document:qu6zwx77udolh7qmkl2l",
+  "exact_sent_body_readback": true,
+  "memory_receipt": "evidence/parent-verification-20261026/MEMORY-DELIVERY-20261026T1416Z.json",
+  "later_U01_compile_compatibility_receipt": "evidence/parent-verification-20261026/U01-CURATED-COMPILE-COMPATIBILITY-PARENT.json",
+  "current_reader_scope": {
+    "record_id": "document:m2q4u7suzdjymjacn9af",
+    "exact_body": true,
+    "path": "dispatch/U01-METADATA-ONLY-READER-SCOPE-20261026.md"
+  },
+  "current_chat_observation": "2026-10-26T14:58:13.126201+00:00"
+}

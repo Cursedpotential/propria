@@ -1,0 +1,280 @@
+{
+  "at": "2026-10-26T09:53:06.283415+00:00",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U19"
+  ],
+  "previous_checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T0838Z.md",
+  "live_release": {
+    "at": "2026-10-26T09:53:06.283415+00:00",
+    "owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+    "unit": "U19",
+    "unit_state": "activity_availability_increment_deployed_bounded_live_pass_full_module_open",
+    "deployed_sha": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+    "parent_sha": "7f6bb498905c26709134bcefeaffb0031e73c152",
+    "branch": "codex/wb-activity-availability-release-7f6bb49-20261026",
+    "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+    "deployment_id": "qvqdsjgure8c9njbkpsofca2",
+    "url": "https://workbench.tilapia-skilift.ts.net/activity",
+    "scope": "Existing Activity ledger list unavailable/successful empty/stale snapshot and independent refresh/page recovery truth",
+    "implemented": true,
+    "parent_source_reviewed": true,
+    "integrated": true,
+    "deployed": true,
+    "live_browser_checks_passed": true,
+    "full_UI_acceptance": false,
+    "module_complete": false,
+    "owner_accepted": false,
+    "indexed_current_handoff": false,
+    "runtime": {
+      "applicationHTTPRequests": 0,
+      "applicationUuid": "xjbuo6drbwjfby75lalk8bk7",
+      "atUtc": "2026-10-26T09:45:08.153824+00:00",
+      "containerId": "e3ce428cdb6c9b1a46d41517021d1dbecd4b6e111c4b772b797b54728f1b52af",
+      "exactSelectedSource": true,
+      "exactStaticBytes": true,
+      "health": "healthy",
+      "image": "sha256:fe6c3254ccd1b7fec58993ed1fc0fbd015f3a1bd962675dc3bbf833d8ab70d09",
+      "source": [
+        {
+          "bytes": 13341,
+          "path": "api/app/runtime/proffer.py",
+          "sha256": "cce05130ae657788d94b566c062dd7227b113fbd4d976b0ad2bcc24e2c5967ec",
+          "via": "backend_file"
+        },
+        {
+          "bytes": 1311,
+          "path": "api/app/service/proffer_operations.py",
+          "sha256": "6a9441f6b22e13024b6e5a516d4fe6107eb06bb2989b63fd61ae414d5734ab2f",
+          "via": "backend_file"
+        },
+        {
+          "bytes": 2659,
+          "path": "api/app/types/proffer_operations.py",
+          "sha256": "89e4496955a73ae04f60291e80d8118f6116e5f94cdc9c90b76d38fcab0c11dc",
+          "via": "backend_file"
+        },
+        {
+          "bytes": 22837,
+          "path": "web/src/components/activity/activity-operations-ledger.tsx",
+          "sha256": "1bfca46dea25c50ae5314b7cb51340cc061317d4a214adac5d1aa5aa1a08cd41",
+          "via": "source_map"
+        },
+        {
+          "bytes": 65700,
+          "path": "web/src/lib/api-client.ts",
+          "sha256": "f81c376e557267a4741eb7db1b497b50a55beffe7954090733f1420ef0777b02",
+          "via": "source_map"
+        },
+        {
+          "bytes": 65551,
+          "path": "web/src/lib/shared/types.ts",
+          "sha256": "af8f31cfba2674f9b357e15b3ad0838e039990bcaa2a43ab469f3db8a43cc483",
+          "via": "source_map"
+        }
+      ],
+      "sourceCommit": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+      "staticFiles": 129,
+      "staticInventorySha256": "8a662fe8dc635802e403c850e0de7442d3b05f144067376592fbae05c54a4b62"
+    },
+    "source_checks": {
+      "raw_Git_inputs": 346,
+      "dependencies_unchanged": 30869,
+      "focused_contracts": {
+        "passed": 13,
+        "failed": 0,
+        "skipped": 0
+      },
+      "lint_tsc_Vite_Storybook": "PASS on assembled candidate",
+      "actual_component_controlled_HTTP": {
+        "widths": [
+          390,
+          1440
+        ],
+        "GETs": 42,
+        "not_live_acceptance": true
+      },
+      "required_smoke": {
+        "command": "npm run smoke",
+        "exit_code": 1,
+        "pass_count": 216,
+        "fail_count": 1,
+        "expected_browser_skips": 4,
+        "baseline_failure": "Unchanged decoded-reader test loader @/ alias MODULE_NOT_FOUND; six baseline/candidate files independently equal; not a new runtime failure or all-suite PASS.",
+        "log_sha256": "f607ee56dcd50479966d88c02942677660c664c42e9e699f8cb0f620b27d5a25",
+        "source_or_tests_modified": false,
+        "rerun": false
+      }
+    },
+    "static_provenance": {
+      "at": "2026-10-26T09:53:06.283415+00:00",
+      "original_V4_gate": "FAILED_BEFORE_AUTH_BROWSER",
+      "actual_journeys_before_V5": 0,
+      "non_map_raw_exact": 66,
+      "map_raw_exact": 24,
+      "map_exact_known_prefix_only": 39,
+      "total_maps": 63,
+      "prefix_replacements": 544,
+      "byte_difference": 47328,
+      "embedded_source_identities_exact": 773,
+      "selected_source_pins_exact": 6,
+      "all129_raw_equal_tested": false,
+      "delivered129_raw_pinned_and_freshly_verified": true,
+      "delivered_inventory_sha256": "8a662fe8dc635802e403c850e0de7442d3b05f144067376592fbae05c54a4b62",
+      "runtime_inputs_sha256": "de20ebd987d8a9149af8d91d1f57077b07679244b59b09f4142c4fa9008e56c0",
+      "wrapper_sha256": "736dfd11f18c0149afafdedce06ee81e32d8528583df21f38f6402524da75f62",
+      "diagnosis_sha256": "d08545f2934d18804cc2f90a19c06377c03fcf620f2c6c24d2386c22b06d677a",
+      "independent_reviews": [
+        {
+          "path": ".local/wb-supervision-20261026/u19-release-review/V5-SUCCESSOR-INDEPENDENT-PASS.json",
+          "sha256": "ae78dba95811b29f4e828949a4559049aa4ffb089aaa3d1eb8162954b463388a"
+        },
+        {
+          "path": ".local/wb-supervision-20261026/u19-release-review/INDEPENDENT-V5-SUCCESSOR-CHECK.json",
+          "sha256": "db7e6330b9a701a0e5d8db060b068350b041ed925dca9c52b9c650152ab6cd1d"
+        },
+        {
+          "path": ".local/wb-supervision-20261026/u19-release-review/STATIC-PREFIX-DIAGNOSIS-INDEPENDENT.json",
+          "sha256": "7dd9fdce8609a103f12c011579f729bcdaa43448b415ede3c3bfd9f80a9a288d"
+        }
+      ],
+      "runtime_normalization_or_ignored_maps": false,
+      "rebuilt": false
+    },
+    "actual_UI": {
+      "checks": [
+        {
+          "focusedLocalFilter": true,
+          "focusedRefreshEnter": true,
+          "initialDetail200Schema": true,
+          "initialTechnicalAttemptMatched": true,
+          "noDocumentOverflow": true,
+          "passed": true,
+          "refreshedListAuthoritative": true,
+          "reopenDetail200Schema": true,
+          "reopenTechnicalAttemptMatched": true,
+          "reopenedExactSelection": true,
+          "selectedAttemptOpened": true,
+          "selectedHandleInRefreshedList": true,
+          "selectedRenderedRowMatched": true,
+          "selectionJourneyPerformed": true,
+          "selectionStatus": "PERFORMED",
+          "successfulListRead": true,
+          "width": 390
+        },
+        {
+          "focusedLocalFilter": true,
+          "focusedRefreshEnter": true,
+          "initialDetail200Schema": true,
+          "initialTechnicalAttemptMatched": true,
+          "noDocumentOverflow": true,
+          "passed": true,
+          "refreshedListAuthoritative": true,
+          "reopenDetail200Schema": true,
+          "reopenTechnicalAttemptMatched": true,
+          "reopenedExactSelection": true,
+          "selectedAttemptOpened": true,
+          "selectedHandleInRefreshedList": true,
+          "selectedRenderedRowMatched": true,
+          "selectionJourneyPerformed": true,
+          "selectionStatus": "PERFORMED",
+          "successfulListRead": true,
+          "width": 1440
+        }
+      ],
+      "GETs": 65,
+      "HTTP_errors": 0,
+      "mutations": 0,
+      "read_like_POSTs": 0,
+      "process_exit": 0,
+      "cleanup_closed": true,
+      "two_owned_absence_readbacks": true,
+      "independent_third_owned_absence_readback": {
+        "atUtc": "2026-10-26T09:49:26.811434+00:00",
+        "exactOwnedIdentityAvailable": true,
+        "ownedPidAbsent": true,
+        "ownedProfileProcessesAbsent": true
+      },
+      "private_inventory_files": 37,
+      "private_inventory_sha256": "ab28e49ff7218fc6edf1014b3922fe7549d4562eef572c1f8fe96e5a51fec4c3",
+      "private_report_sha256": "d48c641ae6fbf064f86bcd2bac3a8b033e7195ce328d958e119b8f74480c36e7",
+      "viewport": {
+        "deviceScaleFactor": 1,
+        "height": 1000,
+        "mobile": false,
+        "physicalPhoneClaim": false,
+        "userAgentOverride": false,
+        "widths": [
+          390,
+          1440
+        ]
+      },
+      "screenshots_private": 2,
+      "visual_pixel_inspection": false,
+      "physical_phone_accepted": false,
+      "artifact_resolution_performed": false
+    },
+    "new_donor_source": false,
+    "donor_limit": "D123 patterns-only/no-license; no donor source copied",
+    "new_dependencies": false,
+    "schema_changes": false,
+    "authentication_changes": false,
+    "configuration_change": "Only exact git_branch/git_commit_sha;28structural/settings/auth fields independently unchanged; autoDeployfalse",
+    "guard_check": "No configured pre-deploy guard; nothing checked or deployed by check_only.",
+    "rollback": {
+      "git_branch": "codex/wb-contact-mapping-release-336ecdd-20261025",
+      "git_commit_sha": "7f6bb498905c26709134bcefeaffb0031e73c152",
+      "image": "sha256:400a7ee24058130ecb85ac97a2a7b085031f9fa79ba5e05d48a0fae64155d7e7",
+      "database_restore": false
+    },
+    "limits": [
+      "Required full smoke exit1:216PASS/1unchanged baseline alias-loader FAIL/4expected browser SKIPs; no all-suite PASS or weakened test.",
+      "Original V4 static check failed before auth/browser; V5 qualification changes only source-map build-path hashes, executable bytes unchanged; no all129 tested raw equality claim.",
+      "Phone-width viewport mobilefalse, focus+Enter only, screenshot visual/physical-phone/artifact resolution/fullU19/owner acceptance remain open.",
+      "C85 does not freshly attest earlier Contact/SMS/Sources journeys or Go worker/starter/native runtime. Earlier7f proofs remain source-specific history."
+    ],
+    "receipts": [
+      "RELEASE-PLAN.json",
+      "SOURCE-PUSHED.json",
+      "CONFIGURATION-READBACK.json",
+      "DEPLOYMENT-FINISHED.json",
+      "RUNTIME-VERIFIED.json",
+      "STATIC-ARTIFACT-QUALIFICATION.json",
+      "LIVE-ATTEMPT1-PASS.json",
+      "LIVE-ATTEMPT1-INDEPENDENT-READBACK.json"
+    ]
+  },
+  "U01": {
+    "at": "2026-10-26T09:53:06.283415+00:00",
+    "proposal_commit": "98890c5b93ebe572c7d4c8f9e0bfbfc52d1ac114",
+    "raw_Git_sha256": "0588786d91bb1b8de886a2d7333d9ece7e2c22c6e511a76ec31dd9fb7230d3b6",
+    "source_map_files_unchanged": 40,
+    "parent_review_sha256": "db47f987ba8bc89ffcc54b03353b2c916861e41f0973e6e670a439511f063f44",
+    "docstore_record": "document:vrvyhrr1m6zww9itjb5l",
+    "exact_text_readback": true,
+    "proposal_not_implementation": true,
+    "authorized_next": "Existing U01 chat/worktree: source-only compact native unit exact-revision GET and scoped immutable registered-result-version lookup, production handlers/SQL with bounded isolated synthetic VPS tests. Optional status only if real issued-operation authority is proved; no placeholder.",
+    "held": [
+      "Public enrollment: missing retained-selection issuer/pin/complete contributors",
+      "New extraction/Verify POST: explicit finite replay guarantee or durable marker authority required; Temporal retention alone is insufficient",
+      "Cold verify still requires original workflow history/catalog/retained bytes",
+      "Four retained-root authority mappings and six Go-child manifest bindings remain runtime gates"
+    ],
+    "deployed": false
+  },
+  "docstore": {
+    "source_stored": true,
+    "source_readback": true,
+    "indexed": false,
+    "receipt": "evidence/docstore-supervision-20261026T0953Z/VERIFIED.json",
+    "plan_id": "4dc1d1ba1557fa84709a02a83a0e3056bc50a72a4b0017c89d3fffca27e2c273",
+    "generation": "b1d1bf21957d401993663f564471fb5e",
+    "governed_handoff_record_id": "document:srltrsjdbdvi8job4vde",
+    "governed_handoff_exact_payload": false,
+    "governed_handoff_exact_except_one_terminal_LF": true,
+    "governed_handoff_indexed": false
+  }
+}

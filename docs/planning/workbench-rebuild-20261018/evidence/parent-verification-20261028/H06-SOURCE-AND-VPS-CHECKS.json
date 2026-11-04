@@ -1,0 +1,282 @@
+{
+  "at": "2026-10-28T14:06:49.821548+00:00",
+  "source_verdict": "SOURCE PASS for bounded three-card selected-source increment and exact Storybook inclusion correction",
+  "commit": "324a8de3f260b551ee8c42376a287db927e2036b",
+  "pushed_branch": "codex/wb-unit-workspace-20261028",
+  "remote_head_independently_verified": true,
+  "base_live_source": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "source_count": 350,
+  "review_artifacts": [
+    {
+      "path": ".local/wb-supervision-20261028/h06-ui-source-review/REVIEW.md",
+      "bytes": 9949,
+      "sha256": "505e2111fd110f330f1782eb4ce82a09f97492184e40836917f12ec9a61c0897"
+    },
+    {
+      "path": ".local/wb-supervision-20261028/h06-ui-source-review/SOURCE-MANIFEST.json",
+      "bytes": 2282,
+      "sha256": "308c1d655cafbb745dafd0733575fffb457bbf8a0afe9108d7e6741970825d77"
+    },
+    {
+      "path": ".local/wb-supervision-20261028/h06-source-gates/review/FINAL-REVIEW.md",
+      "bytes": 3943,
+      "sha256": "e95f96a779db3fa6a62ffec9abd2f6e9511f9a62347852b7072a4f218d8bec15"
+    },
+    {
+      "path": ".local/wb-supervision-20261028/h06-source-gates/review/FINAL-READBACK.json",
+      "bytes": 1462,
+      "sha256": "ca1c37d0585ced21f925085a2df1550cf04528397ca14a90d6c025723c0dd4ab"
+    },
+    {
+      "path": ".local/wb-supervision-20261028/h04-corrections-source-review/REVIEW.md",
+      "bytes": 7364,
+      "sha256": "4ed9a0c21f68b9d008b7a833a954a92990e5c510712cb638168a1a0a738c4536"
+    },
+    {
+      "path": ".local/wb-supervision-20261028/h04-corrections-source-review/INPUT-PINS.json",
+      "bytes": 4458,
+      "sha256": "cb23a99f3dd9edaff69684c869d5db3464d4fa70e6b0e317a2dcaf63bf2a178c"
+    }
+  ],
+  "sealed_input": {
+    "path": ".local/wb-supervision-20261028/h06-source-gates/SEALED.json",
+    "bytes": 1847,
+    "sha256": "0b08f8cfad483d63ebcbf0c81d98ec50a513b751e3a5408bd7eef4d5f49c65e1"
+  },
+  "result": {
+    "path": ".local/wb-supervision-20261028/h06-source-gates/proof/result.json",
+    "bytes": 25602,
+    "sha256": "15ac7bdd31c76818e16e08206515d25f6c5c7635f809fe6daf295216525406a8"
+  },
+  "proof_archive": {
+    "path": ".local/wb-supervision-20261028/h06-source-gates/proof.tar",
+    "bytes": 2816000,
+    "sha256": "7fa454ea01d42e648444c2a1e468f6368902f7d9af21f3f3947c2263cb6a3737"
+  },
+  "independent_proof_members": {
+    "build.log": {
+      "bytes": 7431,
+      "sha256": "c2d405f76f843525ea5b1f6d7f7f96f2ea50ddbae9e80fc9ad9825792ae319fc"
+    },
+    "dependencies-after.json.gz": {
+      "bytes": 1339474,
+      "sha256": "74bb91eee86721f4d9a2e143c288e611077267be478c38d42360fe1907b3401c"
+    },
+    "dependencies-before.json.gz": {
+      "bytes": 1339474,
+      "sha256": "74bb91eee86721f4d9a2e143c288e611077267be478c38d42360fe1907b3401c"
+    },
+    "before.json": {
+      "bytes": 618,
+      "sha256": "611ce6e9818cf5fd8ac514149b7391a197bc95a69fed554ffa9fe1cd88d8171f"
+    },
+    "storybook.log": {
+      "bytes": 5159,
+      "sha256": "e14ab627ae2a159c6dcf6b4b2fffc743fb75930a44c21e032c7a85490b5a8091"
+    },
+    "full-smoke.log": {
+      "bytes": 60780,
+      "sha256": "a5c201b617252150a85ad9fa06d90912ed0abb32c72a9f92123905492e9e01dd"
+    },
+    "progress.json": {
+      "bytes": 2702,
+      "sha256": "c09231a79058038d662b2386ca88e6bef040bd75f04f09e0b301af2d8aa5f62b"
+    },
+    "lint.log": {
+      "bytes": 7710,
+      "sha256": "cccbf465d0a0c541bd4bfd36c7deeef330f2a17ecec57117c8ba53306d5cefd2"
+    },
+    "result.json": {
+      "bytes": 25602,
+      "sha256": "15ac7bdd31c76818e16e08206515d25f6c5c7635f809fe6daf295216525406a8"
+    },
+    "contracts.log": {
+      "bytes": 7742,
+      "sha256": "646e06e9519d67cbf7ad1d1a9f14802f8639f17d5905987714781ef215379d84"
+    }
+  },
+  "independent_group_absence": {
+    "lint": true,
+    "build": true,
+    "contracts": true,
+    "storybook": true,
+    "full-smoke": true
+  },
+  "job": {
+    "started_at": "2026-10-28T13:57:43.941059+00:00",
+    "ended_at": "2026-10-28T14:01:35.954168+00:00",
+    "elapsed_seconds": 232.03,
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ],
+        "timeout_seconds": 120,
+        "timed_out": false,
+        "pid": 867418,
+        "pgid": 867418,
+        "exit_code": 0,
+        "owned_group_absent": true,
+        "post_boundary": {
+          "data_available_bytes": 48454950912,
+          "task_bytes": 4093514
+        }
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ],
+        "timeout_seconds": 180,
+        "timed_out": false,
+        "pid": 867463,
+        "pgid": 867463,
+        "exit_code": 0,
+        "owned_group_absent": true,
+        "post_boundary": {
+          "data_available_bytes": 48445038592,
+          "task_bytes": 13482544
+        }
+      },
+      "contracts": {
+        "argv": [
+          "node",
+          "--test",
+          "--test-concurrency=1",
+          "smoke/source-workspace.test.mjs",
+          "smoke/source-navigation.test.mjs",
+          "smoke/source-version-history.test.mjs",
+          "smoke/source-pages.test.mjs",
+          "smoke/source-media-preview.test.mjs",
+          "smoke/sources-screen.contract.test.mjs"
+        ],
+        "timeout_seconds": 120,
+        "timed_out": false,
+        "pid": 867531,
+        "pgid": 867531,
+        "exit_code": 0,
+        "owned_group_absent": true,
+        "post_boundary": {
+          "data_available_bytes": 48445005824,
+          "task_bytes": 13490939
+        }
+      },
+      "storybook": {
+        "argv": [
+          "npm",
+          "run",
+          "build-storybook"
+        ],
+        "timeout_seconds": 180,
+        "timed_out": false,
+        "pid": 867581,
+        "pgid": 867581,
+        "exit_code": 0,
+        "owned_group_absent": true,
+        "post_boundary": {
+          "data_available_bytes": 48435486720,
+          "task_bytes": 22782442
+        }
+      },
+      "full-smoke": {
+        "argv": [
+          "npm",
+          "run",
+          "smoke"
+        ],
+        "timeout_seconds": 180,
+        "timed_out": false,
+        "pid": 867664,
+        "pgid": 867664,
+        "exit_code": 1,
+        "owned_group_absent": true,
+        "post_boundary": {
+          "data_available_bytes": 48435175424,
+          "task_bytes": 22843584
+        }
+      }
+    },
+    "all_suite_pass": false,
+    "smoke": {
+      "tests": 226,
+      "pass": 221,
+      "fail": 1,
+      "browser_skips": 4
+    },
+    "failure": "Inherited decoded-reader alias loader before assertions; exact log retained; no gate relabelled",
+    "focused_tests": 33,
+    "h06_stories_included": [
+      "sources-unit-workspace--retained-source",
+      "sources-unit-workspace--loading",
+      "sources-unit-workspace--empty",
+      "sources-unit-workspace--independent-failures"
+    ],
+    "stories_executed": false,
+    "source_changes": [],
+    "dependencies": {
+      "count": 30869,
+      "raw_sha256": "8c68a33103cbe16e57a1280e834ed8a8ef0e4c7fc0684d817db0c292d0521b4d",
+      "gzip_sha256": "74bb91eee86721f4d9a2e143c288e611077267be478c38d42360fe1907b3401c"
+    },
+    "dependency_changes": [],
+    "outputs": {
+      "dist": 133,
+      "storybook-static": 56
+    },
+    "final_boundary": {
+      "data_available_bytes": 48433790976,
+      "task_bytes": 24183058
+    },
+    "browser_executed": false,
+    "service_or_database_change": false
+  },
+  "next_source_only": {
+    "chat": "01a17216-be5c-7a62-aacf-f476e0cf3ed3",
+    "browser_fixture": "actual production components, synthetic HTTP boundary, trusted keyboard,390/1440, retained readers",
+    "test_loader_adoption": "Exact U19 one-file accepted fcfb477f202ff184284c9dc22017b8cfd22f507a, no weakening or proof import"
+  },
+  "h04": {
+    "narrow_correction_source_pass": true,
+    "three_file_revision_application_assigned": true,
+    "starter_worker_config": "unapplied parent proposals",
+    "peer_later_commits_and_runtime": "pending independent matching-source review",
+    "surrealfs_notice": "authoritative notice absent; separate image-publication hold"
+  },
+  "governed": {
+    "start_record": "document:vb3zhdys24fzgb9gtt3v",
+    "final_record": "document:hhkdb6bd01u4bsduezfw",
+    "both_exact_independent_body_readback": true,
+    "semantic_index_verified": false
+  },
+  "memory": {
+    "engram_qualified_original": {
+      "id": "msg_7Jro-VOI71Q9Ch6SvHRAd",
+      "sequence": 23,
+      "exact": false,
+      "reason": "Engram service redacted source commit strings"
+    },
+    "engram_exact": [
+      {
+        "id": "msg_9As6OBsG5zy9H_xogFieb",
+        "sequence": 24
+      },
+      {
+        "id": "msg_UC_3vJbaYX85sBAcYtpw0",
+        "sequence": 25
+      }
+    ],
+    "memsearch_local_exact": true,
+    "memsearch_visible_chunks": [
+      "995119b791c06087",
+      "5e98381c66114aea",
+      "69fabd898f1a22c0"
+    ],
+    "full_hosted_coverage_verified": false
+  },
+  "new_deployment": false,
+  "owner_accepted": false,
+  "module_complete": false
+}

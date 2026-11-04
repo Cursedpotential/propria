@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "commit": "bfb798070d85362dd8fbc2cfe32cccf68dc65b96",
+      "source_files_checked": 7,
+      "mismatches": [],
+      "saved_tests": 27,
+      "scope": "Actual donor method ASTs and synthetic PG/OS recording client; no real sink or database proof."
+    },
+    {
+      "commit": "a55c9a9a2b451737a3c964c15e52c35873a10602",
+      "source_files_checked": 7,
+      "mismatches": [],
+      "saved_tests": 34,
+      "scope": "Actual donor method ASTs and synthetic PG/OS recording client; no real sink or database proof."
+    }
+  ],
+  "live_sink_verified": false,
+  "row_bound_only": true,
+  "stale_generation_fence": "not implemented; required before concurrent production delivery",
+  "module_complete": false
+}

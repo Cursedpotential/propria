@@ -1,0 +1,8 @@
+{
+  "commit": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+  "files": 646,
+  "archive_sha256": "8e26f8af3678f4672d1364e1117aae43ad9fd7eac2b41f7740b0f1c9b6ff9148",
+  "git_blob_mismatches": [],
+  "archive_command": "git -c core.autocrlf=false -c core.eol=lf archive --format=tar 97040bc3a5577dfb96b8fa7f080cab50eeba40c0 modules/Probata/probata/modules/workbench",
+  "supersedes": "Default Windows Git archive receipts for 2872296cb and 97040bc3a; those matched transferred archive files, not deployment Git blobs"
+}

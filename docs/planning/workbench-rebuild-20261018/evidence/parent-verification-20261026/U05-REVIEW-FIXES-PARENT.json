@@ -1,0 +1,90 @@
+{
+  "at": "2026-10-26T14:16:35.627025+00:00",
+  "verdict": "QUALIFIED_SOURCE_AND_RETAINED_LOCAL_PROOF_CONSISTENCY_PASS",
+  "product": "834584cbc1b91f75ef66079b03442fef394affcb",
+  "proof": "0e4e4be5127a6098f4dae0cecea93c64afcbe9c3",
+  "delivery": "eea7dd0358187028ce446c94fe4a2a5e313ec51b",
+  "qualified_old_source_hold": "evidence/parent-verification-20261026/U05-RETAINED-SMS-INDEPENDENT-REVIEW.json",
+  "F1_requested40_decoder_bound_closed": true,
+  "F2_partial_attribution_render_safety_closed": true,
+  "SQL_assignment_preparation": "Explicit fail-closed target/role/schema/password references; no U11/postgres fallback, no allocation/grant/drop/rerun fallback; no target assigned",
+  "source_files": 6,
+  "tested_worktree_relation": "All six tested checkout files differ solely by CRLF from raw Git; fresh Linux raw-source gates remain open",
+  "local_counts": {
+    "client": 15,
+    "reader_render": 10,
+    "offline_assignment": 13
+  },
+  "local_command_receipts": "Six internally coherent retained successful command/cwd/exit/capture records; original successful local tool transports not part of this bounded audit",
+  "assignment_capture_bytes": 101,
+  "assignment_committed_log_bytes": 99,
+  "assignment_log_relation": "Exactly two CRLF bytes, not raw equality",
+  "failed_local_API_attempts": "Narrative qualification only; no raw failure command/exit captures in committed log set; no application API PASS inferred",
+  "historical_original_transports": {
+    "independently_verified": true,
+    "record_count": 5,
+    "hash_includes_JSONL_terminator": true,
+    "first_timeout": {
+      "session": 85674,
+      "chunk": "67dd15",
+      "exit": 1
+    },
+    "second_timeout": {
+      "session": 82387,
+      "chunk": "77e472",
+      "exit": 1
+    },
+    "final": {
+      "session": 28675,
+      "chunk": "f71676",
+      "exit": 0,
+      "widths": [
+        390,
+        1440
+      ]
+    },
+    "harness_hash": "Local Get-FileHash plus verified131LF-to-CRLF relationship; separate prior remote-byte proof remains necessary",
+    "new_browser_guards_executed": false,
+    "screenshots_or_visual_acceptance": false
+  },
+  "docstore": {
+    "record_id": "document:d15s3aifis0fu8qrlh2f",
+    "source_bytes": 9503,
+    "source_sha256": "340e9b90bee1826431f407acd70eb00ebf27b8aa9bac0bc58b1fa7f47da85624",
+    "readback_bytes": 9502,
+    "readback_sha256": "9689f1f792154793ec77ed6ad383f67b8cbdaaef5cf80fefad8ee841751514ae",
+    "raw_equal": false,
+    "exact_after_removing_one_terminal_LF": true,
+    "semantic_index_verified": false
+  },
+  "review_pins": [
+    {
+      "path": ".local/wb-supervision-20261026/u05-fixes-independent-review/REVIEW-834584c.md",
+      "bytes": 7214,
+      "sha256": "69a63db20e3f1478a2700caca6ae2b235d5b834b76ce39bd6bd94f0aa03c216f"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u05-fixes-independent-review/SOURCE-PINS-834584c.json",
+      "bytes": 3749,
+      "sha256": "9758de6a6bc1860b483de8ee2fe44894dc71b5d61e8955dc8842987e602d8090"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u05-fixes-independent-review/PROOF-REVIEW-eea7dd0.md",
+      "bytes": 7529,
+      "sha256": "5d915871c56e892cf56c71b84743d52950f31a1fe3297ccf29e18fa0e1a3c693"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u05-fixes-independent-review/PROOF-AUDIT-eea7dd0.json",
+      "bytes": 18692,
+      "sha256": "f7a196838e1078556ba180d8a96aadc78d0a6d2312ecdf07cebaa1ac878a68b0"
+    }
+  ],
+  "remaining": [
+    "Pinned Linux build/default smoke/Storybook/API environment",
+    "Strengthened production-component synthetic browser journey",
+    "Eight real PostgreSQL cases on explicitly assigned target",
+    "Authenticated integration/deployment and visual/phone/full module/owner acceptance"
+  ],
+  "deployed": false,
+  "module_ready": false
+}

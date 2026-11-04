@@ -1,0 +1,61 @@
+{
+  "at": "2026-10-26T16:00:33Z",
+  "recorded_at": "2026-10-26T16:04:06.065476+00:00",
+  "actual_snapshot": {
+    "timedOut": true,
+    "wake": null,
+    "polls": [
+      {
+        "schemaVersion": 1,
+        "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:16",
+        "revision": 16,
+        "changed": true,
+        "thread": {
+          "id": "01a17836-7bdc-73d3-bf2c-3e69e4216629",
+          "hostId": "local",
+          "status": {
+            "type": "active",
+            "activeFlags": []
+          }
+        },
+        "latestTurn": {
+          "id": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1793030417,
+          "completedAt": null,
+          "durationMs": null
+        },
+        "latestAssistantMessageId": "msg_04e9ae83a4cd0245016adf791534f081a399641971ede81ecc",
+        "latestAssistantMessage": {
+          "id": "msg_04e9ae83a4cd0245016adf791534f081a399641971ede81ecc",
+          "turnId": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "phase": "commentary",
+          "text": "I’ll read and verify the full execution scope and the parent-created approval first. Then I’ll perform the fresh admission checks before any transfer. If an admission threshold or identity check fails, I’ll stop and report it; I won’t retry or relax the limits."
+        },
+        "latestToolMarkerId": "exec-245af437-1a22-4580-9eda-0d0607f81e4d",
+        "latestToolMarker": {
+          "id": "exec-245af437-1a22-4580-9eda-0d0607f81e4d",
+          "turnId": "01a178f0-ebcc-7762-9210-8093abfd2dae",
+          "type": "commandExecution",
+          "name": "commandExecution",
+          "status": "completed"
+        }
+      }
+    ]
+  },
+  "scope_record": "document:r9owtc494dukveton76h",
+  "authorization_receipt": "evidence/parent-verification-20261026/U05-LINUX-EXECUTION-AUTHORIZATION.json",
+  "scope_memory_receipt": "evidence/parent-verification-20261026/U05-LINUX-EXECUTION-MEMORY-DELIVERY.json",
+  "actual_container_start_verified": false,
+  "actual_command_outcomes_received": false,
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ],
+  "other_heavy_rebuild_jobs_authorized": false,
+  "new_live_release": false
+}

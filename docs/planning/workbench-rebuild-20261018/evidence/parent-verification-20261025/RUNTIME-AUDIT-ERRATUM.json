@@ -1,0 +1,237 @@
+{
+  "kind": "supplementary erratum; original preserved",
+  "created_at_utc": "2026-10-25T06:49:47.323757+00:00",
+  "original_receipt": ".local/wb-narrative-runtime-audit-20261025/audit-20261025T063711Z.json",
+  "original_sha256_before": "f5e152d6a6ed22290ef9bbb963d28557610727254e1f12ce1d829b780bfde2dd",
+  "original_sha256_after": "f5e152d6a6ed22290ef9bbb963d28557610727254e1f12ce1d829b780bfde2dd",
+  "canonical_commit": {
+    "resolved_from": "221ce4506^{commit}",
+    "sha": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+    "length": 40,
+    "object_type": "commit"
+  },
+  "malformed_references": [
+    {
+      "json_path": "$.release_sha",
+      "original": "221ce45065f322cad6a756dd2c49a65e71d51dfd70",
+      "length": 42,
+      "corrected": "221ce45065f322cad6a756dd2c49a65e71d51dfd"
+    }
+  ],
+  "original_ref_inventory": {
+    "malformed_json_values": 1,
+    "valid_short_ref_keys": [
+      "$.python.helpers.analysis/ai_context.py.symbols['221ce450']",
+      "$.python.helpers.analysis/ai_context_segments.py.symbols['221ce450']"
+    ],
+    "malformed_token_git_resolution": {
+      "input": "221ce45065f322cad6a756dd2c49a65e71d51dfd70",
+      "input_length": 42,
+      "object_format": "sha1",
+      "rev_parse_exit": 0,
+      "rev_parse_canonical_output": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+      "cat_file_type": "commit"
+    },
+    "interpretation": "42 characters is malformed canonical SHA-1 metadata even though this installed Git resolves that token to the intended 40-character object."
+  },
+  "command_provenance": {
+    "earlier_primary_comparisons": "Earlier engine diffs, Python raw-Git archive comparison and helper AST comparisons used the valid short ref221ce450. These were source/catalog inspections, not tests.",
+    "manual_metadata_error": "The original release_sha field and later prose used a manually entered 42-hex token with an extraneous suffix70. Correct canonical source pin is the independently resolved40hex commit.",
+    "this_recheck": "Every git show/diff/archive in this supplementary recheck receives the actual40hex value from independent git rev-parse221ce4506. All byte hashes below are freshly recomputed. No test/build/deploy command was run in this recheck.",
+    "scope": "No source tests, builds, provider calls, deploys, resource operations or configuration/product/database mutations performed. This erratum does not authorize runtime replacement or claim deployed/accepted narrative source.",
+    "later_full_ref_command_text": "The 42-character token also appeared in a later manifest-generation command text/label. Independent current git rev-parse --verify and cat-file show that this environment resolves it to the same intended40hex object with exit0. Thus it is a malformed canonical receipt/prose reference, not evidence of a different source object. The freshly recomputed canonical-pin checks here establish the exact comparisons without relying on that normalization."
+  },
+  "engine_recheck": {
+    "base": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+    "actual_commit": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+    "actual_path_count": 23,
+    "original_path_count": 23,
+    "path_sets_identical": true,
+    "all_file_hashes_match": true,
+    "files": [
+      {
+        "path": "modules/Probata/probata/modules/engine/acquisition/upload_document_python_test.go",
+        "actual_sha256": "14d76082677772a8e8ef811b2e77ae4f6d69b4e2ac21716bf14296a4b2d87e65",
+        "original_receipt_sha256": "14d76082677772a8e8ef811b2e77ae4f6d69b4e2ac21716bf14296a4b2d87e65",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/activities/context_source_registration.go",
+        "actual_sha256": "6d311f9115073bc7a56329aec7dad32070654bdf8bae10ee36f40b4efe5aa760",
+        "original_receipt_sha256": "6d311f9115073bc7a56329aec7dad32070654bdf8bae10ee36f40b4efe5aa760",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/aicontextsource/files.go",
+        "actual_sha256": "f7c8baba39dcf58256b938581c60defb9d7228825f239e57fa9a41615303bce1",
+        "original_receipt_sha256": "f7c8baba39dcf58256b938581c60defb9d7228825f239e57fa9a41615303bce1",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/postgres/context_historical_source.go",
+        "actual_sha256": "be1acfa95ee4655069f531518cc02fb399c80e5002379f99c955296c7e54de9a",
+        "original_receipt_sha256": "be1acfa95ee4655069f531518cc02fb399c80e5002379f99c955296c7e54de9a",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/postgres/context_source_registration.go",
+        "actual_sha256": "3566bc29fd28f69bd82b41e7114c0ffc62f549678dc224c736d042c50bebda1b",
+        "original_receipt_sha256": "3566bc29fd28f69bd82b41e7114c0ffc62f549678dc224c736d042c50bebda1b",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document.go",
+        "actual_sha256": "a419d8db559b1491f09ab5ab45ec37a90a8f3836a3f20f15d075364c5a878310",
+        "original_receipt_sha256": "a419d8db559b1491f09ab5ab45ec37a90a8f3836a3f20f15d075364c5a878310",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document_python_test.go",
+        "actual_sha256": "f0b7fd87e2055bc5782bd1f39379824d410328f974ede319dc49845789706938",
+        "original_receipt_sha256": "f0b7fd87e2055bc5782bd1f39379824d410328f974ede319dc49845789706938",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document_resume.go",
+        "actual_sha256": "b21e2682bd4851134643ffa305a44f5bcbb3d6a866361f20a8e838f607b3abb1",
+        "original_receipt_sha256": "b21e2682bd4851134643ffa305a44f5bcbb3d6a866361f20a8e838f607b3abb1",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document_resume_test.go",
+        "actual_sha256": "3802e884c0b13714314f56c4bbef30e91d6ef067587074c7c96daf2042ab25b0",
+        "original_receipt_sha256": "3802e884c0b13714314f56c4bbef30e91d6ef067587074c7c96daf2042ab25b0",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document_test.go",
+        "actual_sha256": "ed5723fb34be350480233bfb176261138be0f5378d4f3aeda305745b6d2068ad",
+        "original_receipt_sha256": "ed5723fb34be350480233bfb176261138be0f5378d4f3aeda305745b6d2068ad",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_document_v2_test.go",
+        "actual_sha256": "0899989a9cb85e20576a19c65d57a40bb120d0bf42b270f7e34794635da30a78",
+        "original_receipt_sha256": "0899989a9cb85e20576a19c65d57a40bb120d0bf42b270f7e34794635da30a78",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/context_first.go",
+        "actual_sha256": "27fca39deccc5a6137ef588f366a16d44611265e5476cecf0fdcfee0f9704144",
+        "original_receipt_sha256": "27fca39deccc5a6137ef588f366a16d44611265e5476cecf0fdcfee0f9704144",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/proffer/types.go",
+        "actual_sha256": "dc40958537386d929938b77fe8c513a42fe047d990e336e996f8f5b3a357bfc8",
+        "original_receipt_sha256": "dc40958537386d929938b77fe8c513a42fe047d990e336e996f8f5b3a357bfc8",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/profferworker/worker.go",
+        "actual_sha256": "ff906e05e1cd2d2de5b6c73c71b65124b0a03ef08fbb3afce4855870d4affe4f",
+        "original_receipt_sha256": "ff906e05e1cd2d2de5b6c73c71b65124b0a03ef08fbb3afce4855870d4affe4f",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/runtimeapi/context_document.go",
+        "actual_sha256": "2ca90edfe8a49f01b8534022162e34803d2341932f26a3642eb8956c4a1d11ca",
+        "original_receipt_sha256": "2ca90edfe8a49f01b8534022162e34803d2341932f26a3642eb8956c4a1d11ca",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/runtimeapi/context_document_resume.go",
+        "actual_sha256": "06225d0f5e749a86f4a6c8532ffebd312721574e28428809deaea8f2ef331a6d",
+        "original_receipt_sha256": "06225d0f5e749a86f4a6c8532ffebd312721574e28428809deaea8f2ef331a6d",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/runtimeapi/context_document_resume_test.go",
+        "actual_sha256": "af07c9ea44ebc4c1aab81b0a77e518b768dffa5bcf83c606860669d03df4a148",
+        "original_receipt_sha256": "af07c9ea44ebc4c1aab81b0a77e518b768dffa5bcf83c606860669d03df4a148",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/runtimeapi/context_document_test.go",
+        "actual_sha256": "1db1da3606e168968b398d7911aebe92e75893535cd85dc45eadd7529d12d39a",
+        "original_receipt_sha256": "1db1da3606e168968b398d7911aebe92e75893535cd85dc45eadd7529d12d39a",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/runtimeapi/context_source_api.go",
+        "actual_sha256": "076989d0a2f3f160d471d70a95363d202efd56ba954caef34b8c495073846d91",
+        "original_receipt_sha256": "076989d0a2f3f160d471d70a95363d202efd56ba954caef34b8c495073846d91",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/stagegraph/document_context.go",
+        "actual_sha256": "a2c8a71de2fee1c1a03e312c2dc2ea220dc2ef2901228db28ef594e744c16af8",
+        "original_receipt_sha256": "a2c8a71de2fee1c1a03e312c2dc2ea220dc2ef2901228db28ef594e744c16af8",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/temporal/context_document_resume.go",
+        "actual_sha256": "6ed212a1aafa86d911737189d9d7ced212fe67b0dce6637751acb9cfbef04bef",
+        "original_receipt_sha256": "6ed212a1aafa86d911737189d9d7ced212fe67b0dce6637751acb9cfbef04bef",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/temporal/context_document_resume_test.go",
+        "actual_sha256": "390b069490bbad397dd7d3be554b4dc5931144d8d9360e50ac2a104e81dfa8f7",
+        "original_receipt_sha256": "390b069490bbad397dd7d3be554b4dc5931144d8d9360e50ac2a104e81dfa8f7",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/modules/engine/temporal/context_starter.go",
+        "actual_sha256": "3b43048d2cb3d2217d340792917120e2ad144833d8a43a4a2de26a7deef19b58",
+        "original_receipt_sha256": "3b43048d2cb3d2217d340792917120e2ad144833d8a43a4a2de26a7deef19b58",
+        "matches": true
+      }
+    ]
+  },
+  "document_python_recheck": {
+    "actual_commit": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+    "module_count": 4,
+    "all_file_hashes_match": true,
+    "files": [
+      {
+        "path": "modules/Probata/probata/server/analysis/document_context.py",
+        "actual_sha256": "5d059d5989754b61c5605aa0e106dc8a3d86337c77e1be052ec6a8b84c2d60a4",
+        "original_receipt_sha256": "5d059d5989754b61c5605aa0e106dc8a3d86337c77e1be052ec6a8b84c2d60a4",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/server/analysis/document_context_journal.py",
+        "actual_sha256": "a255de7c11e6e11e9378cbbb3de14f347bf0b5b3657175f26ec77ab74359d980",
+        "original_receipt_sha256": "a255de7c11e6e11e9378cbbb3de14f347bf0b5b3657175f26ec77ab74359d980",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/server/analysis/document_context_segments.py",
+        "actual_sha256": "d266e6b9e357bcc8692d8e212200459de43f9c594d8a238a8940009e9829d45d",
+        "original_receipt_sha256": "d266e6b9e357bcc8692d8e212200459de43f9c594d8a238a8940009e9829d45d",
+        "matches": true
+      },
+      {
+        "path": "modules/Probata/probata/server/temporal/document_context_activities.py",
+        "actual_sha256": "79a050e93e043a78663e2ea1c353d94bde45ffbd9894342ae76cea047ad87ae8",
+        "original_receipt_sha256": "79a050e93e043a78663e2ea1c353d94bde45ffbd9894342ae76cea047ad87ae8",
+        "matches": true
+      }
+    ]
+  },
+  "release_python_manifest_recheck": {
+    "actual_commit": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+    "py_files": 803,
+    "raw_git_lf_archive": true,
+    "manifest_sha256": "741d20bcc369f3bfecd5957bed71ccf7c4e38c376205b9d235c6973a23cfd338",
+    "original_manifest_sha256": "741d20bcc369f3bfecd5957bed71ccf7c4e38c376205b9d235c6973a23cfd338",
+    "matches_original": true
+  },
+  "remaining_runtime_blockers_unchanged": [
+    "Unmodified221is not a safe consolidated Go/Python replacement.",
+    "Root review of two-file probe/test delta and new final-byte checks remain required.",
+    "Go runtime source provenance/registration-preserving assembly remains unresolved.",
+    "No runtime replacement authorized or performed."
+  ]
+}

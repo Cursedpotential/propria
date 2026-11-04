@@ -1,0 +1,217 @@
+{
+  "checked_at": "2026-10-23T23:34:08.558Z",
+  "targets": [
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/RECOVERY-BLOCKER-20261023-0749.md",
+      "sha256": "d62f47ce1a61c2828de6f00b64cf57cdd3dace43e36bfa4df32ca55713734612"
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261023-1840.md",
+      "sha256": "02fcc24cb8f1834c8a1442eef324c01297220500c093a163cafbe50536a2ec13"
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261023-1910.md",
+      "sha256": "70d7fc9b8ac265f871fff91dacc954ad500e62d18b3ba50bd773cccc133c21df"
+    },
+    {
+      "key": "propria/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+      "sha256": "672851f8cc73ab0df2960098820fed7b796b2e4ecf76493aaf2aa4b5061fffcf"
+    }
+  ],
+  "source_read": {
+    "files": [
+      {
+        "key": "propria/planning/workbench-rebuild-20261018/HANDOFF-CURRENT.md",
+        "sha256": "6d1f53922921ac4adeda70cabb9315823f9fefb927867aba331e01399815b4fc"
+      }
+    ],
+    "missing": [
+      "propria/planning/workbench-rebuild-20261018/dispatch/RECOVERY-BLOCKER-20261023-0749.md",
+      "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261023-1840.md",
+      "propria/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261023-1910.md"
+    ]
+  },
+  "index_verification": {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Error calling tool 'docstore_verify_index': Client error '403 Forbidden' for url 'https://ovh-files.tilapia-skilift.ts.net:8444/mcp'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+        }
+      ],
+      "isError": true
+    }
+  },
+  "health": {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"app\":\"ProbataDocStore\",\"environment\":\"probata-docstore\",\"index_kind\":\"docs\",\"contract\":\"propria-docstore-operations/v1\",\"allowed_source_roots\":[\"docs\",\"docs/probata\",\"docs/consignatio\",\"docs/consignatio-intake\",\"docs/advocatio\",\"docs/vestigia\",\"docs/family-court\"],\"allowed_file_classes\":[\"markdown\"],\"rejected_file_classes\":[\"source_code\",\"configuration\",\"test\"],\"ok\":true,\"enrichment_pending\":0,\"api\":\"up\",\"store\":\"up\",\"startup_or_latest_sync\":{\"sync\":\"execution_finished\",\"run_id\":\"ec19c7c20aae459997ef4b8db1f46d0a\",\"at\":\"2026-10-21T08:18:45.014010+00:00\",\"seconds\":68,\"error_type\":null,\"app\":\"ProbataDocStore\",\"environment\":\"probata-docstore\",\"worker_pid\":29,\"source_scope\":\"full\",\"requested_scope\":\"full\",\"source_count\":1194,\"source_digest_before\":\"b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809\",\"source_digest_after\":\"b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809\",\"full_reprocess\":false,\"tracking_rebuild\":false,\"tracking_state_quarantined\":null,\"projection_retirement\":{\"dry_run\":false,\"held_count\":0,\"held_paths\":[],\"retired_count\":0,\"retired_paths\":[],\"retraction_count\":0},\"enrichment\":{\"canonical_entity_resolution\":\"normalized-name-and-explicit-alias\",\"changed_documents\":0,\"failed_documents\":[],\"methods\":{}},\"adr_projection\":{\"count\":100,\"indexed_count\":100},\"cdc_verified\":true,\"cdc_attribution\":{\"expected_documents\":1194,\"hash_mismatch_count\":0,\"hash_mismatch_sample\":[],\"missing_count\":0,\"missing_sample\":[],\"observed_documents\":1194,\"status\":\"verified\",\"unexpected_count\":0,\"unexpected_sample\":[]}},\"execution_receipt_is_not_cdc_proof\":true}"
+        }
+      ],
+      "structuredContent": {
+        "app": "ProbataDocStore",
+        "environment": "probata-docstore",
+        "index_kind": "docs",
+        "contract": "propria-docstore-operations/v1",
+        "allowed_source_roots": [
+          "docs",
+          "docs/probata",
+          "docs/consignatio",
+          "docs/consignatio-intake",
+          "docs/advocatio",
+          "docs/vestigia",
+          "docs/family-court"
+        ],
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "rejected_file_classes": [
+          "source_code",
+          "configuration",
+          "test"
+        ],
+        "ok": true,
+        "enrichment_pending": 0,
+        "api": "up",
+        "store": "up",
+        "startup_or_latest_sync": {
+          "sync": "execution_finished",
+          "run_id": "ec19c7c20aae459997ef4b8db1f46d0a",
+          "at": "2026-10-21T08:18:45.014010+00:00",
+          "seconds": 68,
+          "error_type": null,
+          "app": "ProbataDocStore",
+          "environment": "probata-docstore",
+          "worker_pid": 29,
+          "source_scope": "full",
+          "requested_scope": "full",
+          "source_count": 1194,
+          "source_digest_before": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+          "source_digest_after": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+          "full_reprocess": false,
+          "tracking_rebuild": false,
+          "tracking_state_quarantined": null,
+          "projection_retirement": {
+            "dry_run": false,
+            "held_count": 0,
+            "held_paths": [],
+            "retired_count": 0,
+            "retired_paths": [],
+            "retraction_count": 0
+          },
+          "enrichment": {
+            "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+            "changed_documents": 0,
+            "failed_documents": [],
+            "methods": {}
+          },
+          "adr_projection": {
+            "count": 100,
+            "indexed_count": 100
+          },
+          "cdc_verified": true,
+          "cdc_attribution": {
+            "expected_documents": 1194,
+            "hash_mismatch_count": 0,
+            "hash_mismatch_sample": [],
+            "missing_count": 0,
+            "missing_sample": [],
+            "observed_documents": 1194,
+            "status": "verified",
+            "unexpected_count": 0,
+            "unexpected_sample": []
+          }
+        },
+        "execution_receipt_is_not_cdc_proof": true
+      },
+      "isError": false
+    }
+  },
+  "run": {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"app\":\"ProbataDocStore\",\"environment\":\"probata-docstore\",\"index_kind\":\"docs\",\"contract\":\"propria-docstore-operations/v1\",\"allowed_source_roots\":[\"docs\",\"docs/probata\",\"docs/consignatio\",\"docs/consignatio-intake\",\"docs/advocatio\",\"docs/vestigia\",\"docs/family-court\"],\"allowed_file_classes\":[\"markdown\"],\"rejected_file_classes\":[\"source_code\",\"configuration\",\"test\"],\"sync\":\"execution_finished\",\"run_id\":\"ec19c7c20aae459997ef4b8db1f46d0a\",\"at\":\"2026-10-21T08:18:45.014010+00:00\",\"seconds\":68,\"source_scope\":\"full\",\"requested_scope\":\"full\",\"requested_paths\":[],\"source_count\":1194,\"full_reprocess\":false,\"tracking_rebuild\":false,\"projection_retirement\":{\"dry_run\":false,\"held_count\":0,\"held_paths\":[],\"retired_count\":0,\"retired_paths\":[],\"retraction_count\":0},\"source_digest_before\":\"b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809\",\"source_digest_after\":\"b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809\",\"enrichment\":{\"canonical_entity_resolution\":\"normalized-name-and-explicit-alias\",\"changed_documents\":0,\"failed_documents\":[],\"methods\":{}},\"adr_projection\":{\"count\":100,\"indexed_count\":100},\"cdc_verified\":true,\"cdc_attribution\":{\"expected_documents\":1194,\"hash_mismatch_count\":0,\"hash_mismatch_sample\":[],\"missing_count\":0,\"missing_sample\":[],\"observed_documents\":1194,\"status\":\"verified\",\"unexpected_count\":0,\"unexpected_sample\":[]},\"valid_next_actions\":[\"docstore_run_current\",\"docstore_run_get\",\"docstore_run_list\"],\"override_supported\":false}"
+        }
+      ],
+      "structuredContent": {
+        "app": "ProbataDocStore",
+        "environment": "probata-docstore",
+        "index_kind": "docs",
+        "contract": "propria-docstore-operations/v1",
+        "allowed_source_roots": [
+          "docs",
+          "docs/probata",
+          "docs/consignatio",
+          "docs/consignatio-intake",
+          "docs/advocatio",
+          "docs/vestigia",
+          "docs/family-court"
+        ],
+        "allowed_file_classes": [
+          "markdown"
+        ],
+        "rejected_file_classes": [
+          "source_code",
+          "configuration",
+          "test"
+        ],
+        "sync": "execution_finished",
+        "run_id": "ec19c7c20aae459997ef4b8db1f46d0a",
+        "at": "2026-10-21T08:18:45.014010+00:00",
+        "seconds": 68,
+        "source_scope": "full",
+        "requested_scope": "full",
+        "requested_paths": [],
+        "source_count": 1194,
+        "full_reprocess": false,
+        "tracking_rebuild": false,
+        "projection_retirement": {
+          "dry_run": false,
+          "held_count": 0,
+          "held_paths": [],
+          "retired_count": 0,
+          "retired_paths": [],
+          "retraction_count": 0
+        },
+        "source_digest_before": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+        "source_digest_after": "b758493b852a80f6eb8fdffa88c281e81d6df28a1f1b60c31fce2f45de443809",
+        "enrichment": {
+          "canonical_entity_resolution": "normalized-name-and-explicit-alias",
+          "changed_documents": 0,
+          "failed_documents": [],
+          "methods": {}
+        },
+        "adr_projection": {
+          "count": 100,
+          "indexed_count": 100
+        },
+        "cdc_verified": true,
+        "cdc_attribution": {
+          "expected_documents": 1194,
+          "hash_mismatch_count": 0,
+          "hash_mismatch_sample": [],
+          "missing_count": 0,
+          "missing_sample": [],
+          "observed_documents": 1194,
+          "status": "verified",
+          "unexpected_count": 0,
+          "unexpected_sample": []
+        },
+        "valid_next_actions": [
+          "docstore_run_current",
+          "docstore_run_get",
+          "docstore_run_list"
+        ],
+        "override_supported": false
+      },
+      "isError": false
+    }
+  }
+}

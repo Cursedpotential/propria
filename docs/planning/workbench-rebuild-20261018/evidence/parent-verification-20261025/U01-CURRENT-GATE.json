@@ -1,0 +1,21 @@
+{
+  "source": "90ccec47ff34e9b986a55a0afacda3408b15e336",
+  "proof": "efab4d80afbd3d754cfdc7e4bdfd9afd28a4cf9a",
+  "gate": "native enrollment digest/contributor authority bounded PASS",
+  "reviewer": "parent-delegated independent reader_release_assembly",
+  "raw_git_inputs": 4396,
+  "archive_members": 47,
+  "observed_repository_opens": 38,
+  "python_tests": 20,
+  "actual_isolated_pg_race": true,
+  "archive_sha256": "9668dc19bc0bff011a876db1c46b93d17fd61c7f528141c228f8622b17e33d48",
+  "raw_proof_sha256": "593842ec7086bfa0231ad62688b571e42b443d532975f5dc8e975063b4dc24f8",
+  "limits": [
+    "Enumerated repository inputs only; installed interpreter/packages/OS not exhaustively sealed.",
+    "Native collection membership currently being implemented; producer/result/element/runtime/UI gates open."
+  ],
+  "observed_at": "2026-10-25T08:58:15.681572+00:00",
+  "module_complete": false,
+  "canonical_writes": 0,
+  "deployed": false
+}

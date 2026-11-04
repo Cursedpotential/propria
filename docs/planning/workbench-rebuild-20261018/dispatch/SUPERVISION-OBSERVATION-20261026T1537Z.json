@@ -1,0 +1,25 @@
+{
+  "at": "2026-10-26T15:37:55.097231+00:00",
+  "latest_actual_snapshot": {
+    "unit": "U01",
+    "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+    "host_id": "local",
+    "cursor": "53198d58-eb52-4799-9d83-366fc919cea0:22",
+    "turn_id": "01a178da-145b-7d73-af67-55904b7351a8",
+    "turn_status": "inProgress",
+    "actual_status": "active",
+    "message_id": "msg_08a7c0f561bd684a016adf733aae24819f849a43c6ad235750",
+    "message": "Preparing inert verification package for current revision; exact source inputs, selected tests/dependency-side-effect checks and bounded proposal. No compiler/test/SSH/deployment."
+  },
+  "assignment_receipt": "evidence/parent-verification-20261026/U01-CURRENT-SOURCE-PREP-SCOPE-PUBLICATION.json",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ],
+  "all_other_observations": "Retain previous dated actual snapshots; no new completed or live claim inferred",
+  "no_new_chats": true,
+  "no_new_execution": true
+}

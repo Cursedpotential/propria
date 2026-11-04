@@ -1,0 +1,309 @@
+{
+  "saved_at": "2026-10-26T17:59:25.251473+00:00",
+  "trigger": "2026-10-26T17:56:43.631Z",
+  "actual": [
+    {
+      "timedOut": true,
+      "wake": null,
+      "polls": [
+        {
+          "schemaVersion": 1,
+          "cursor": "6a24c6c4-cb39-4794-a4ec-f87bc2107f5e:15",
+          "revision": 15,
+          "changed": true,
+          "thread": {
+            "id": "01a17251-d7d0-7210-94c0-3e418ef896fc",
+            "hostId": "local",
+            "status": {
+              "type": "active",
+              "activeFlags": []
+            }
+          },
+          "latestTurn": {
+            "id": "01a17957-e5aa-7721-9bb6-c29d3899181c",
+            "status": "inProgress",
+            "error": null,
+            "startedAt": 1793037166,
+            "completedAt": null,
+            "durationMs": null
+          },
+          "latestAssistantMessageId": "msg_0cf52169ee5081a3016adf93700d60819d8e140f7828e57cab",
+          "latestAssistantMessage": {
+            "id": "msg_0cf52169ee5081a3016adf93700d60819d8e140f7828e57cab",
+            "turnId": "01a17957-e5aa-7721-9bb6-c29d3899181c",
+            "phase": "commentary",
+            "text": "I’ll read the full checkpoint and review, verify F1–F7 against the sealed r1 source, and prepare one additive r2 correction package. I’ll preserve all r1 files and keep validation limited to permitted static checks; the missing pins and execution restrictions remain in force."
+          },
+          "latestToolMarkerId": "exec-35c2c392-9de1-45ad-b42e-e0d719119dd2",
+          "latestToolMarker": {
+            "id": "exec-35c2c392-9de1-45ad-b42e-e0d719119dd2",
+            "turnId": "01a17957-e5aa-7721-9bb6-c29d3899181c",
+            "type": "commandExecution",
+            "name": "commandExecution",
+            "status": "completed"
+          }
+        }
+      ]
+    },
+    {
+      "timedOut": false,
+      "wake": null,
+      "polls": [
+        {
+          "schemaVersion": 1,
+          "cursor": "53198d58-eb52-4799-9d83-366fc919cea0:34",
+          "revision": 34,
+          "changed": false,
+          "thread": {
+            "id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+            "hostId": "local",
+            "status": {
+              "type": "idle"
+            }
+          },
+          "latestTurn": {
+            "id": "01a1794a-7729-76e1-a14b-f0f921a2ff8d",
+            "status": "completed",
+            "error": null,
+            "startedAt": 1793036286,
+            "completedAt": 1793036296,
+            "durationMs": 10565
+          },
+          "latestAssistantMessageId": "msg_08a7c0f561bd684a016adf900093e8819fab40cada0d64f77d",
+          "latestAssistantMessage": null,
+          "latestToolMarkerId": null,
+          "latestToolMarker": null
+        }
+      ]
+    },
+    {
+      "timedOut": false,
+      "wake": null,
+      "polls": [
+        {
+          "schemaVersion": 1,
+          "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:29",
+          "revision": 29,
+          "changed": false,
+          "thread": {
+            "id": "01a17836-7bdc-73d3-bf2c-3e69e4216629",
+            "hostId": "local",
+            "status": {
+              "type": "idle"
+            }
+          },
+          "latestTurn": {
+            "id": "01a1793e-376d-71e3-ab89-5ff9655fedc1",
+            "status": "completed",
+            "error": null,
+            "startedAt": 1793035483,
+            "completedAt": 1793035495,
+            "durationMs": 12021
+          },
+          "latestAssistantMessageId": "msg_04e9ae83a4cd0245016adf8cdefdc481a38f7e67b96141ce0b",
+          "latestAssistantMessage": null,
+          "latestToolMarkerId": null,
+          "latestToolMarker": null
+        }
+      ]
+    },
+    {
+      "timedOut": false,
+      "wake": {
+        "reason": "inactiveStatus",
+        "threadId": "01a16f18-656e-7891-ba50-c8c682f69db3",
+        "hostId": "local"
+      },
+      "polls": [
+        {
+          "schemaVersion": 1,
+          "cursor": "0fe4b449-ba67-4afc-91fb-e0ecc1cd3067:1",
+          "revision": 1,
+          "changed": false,
+          "thread": {
+            "id": "01a16f18-656e-7891-ba50-c8c682f69db3",
+            "hostId": "local",
+            "status": {
+              "type": "notLoaded"
+            }
+          },
+          "latestTurn": {
+            "id": "01a171cb-4246-7ee2-92f7-c11dfeea2713",
+            "status": "completed",
+            "error": null,
+            "startedAt": 1792910508,
+            "completedAt": 1792911102,
+            "durationMs": 593609
+          },
+          "latestAssistantMessageId": "msg_0e00a90c2ddd95f5016adda6edde6c81a0bac2a05050609795",
+          "latestAssistantMessage": null,
+          "latestToolMarkerId": "exec-bb5d6f49-beb8-42ac-bad2-46a74cd8ba3b",
+          "latestToolMarker": null
+        }
+      ]
+    },
+    {
+      "timedOut": false,
+      "wake": {
+        "reason": "inactiveStatus",
+        "threadId": "01a17216-be5c-7a62-aacf-f476e0cf3ed3",
+        "hostId": "local"
+      },
+      "polls": [
+        {
+          "schemaVersion": 1,
+          "cursor": "68176c17-42d8-4770-8e87-6f0f5032610e:1",
+          "revision": 1,
+          "changed": false,
+          "thread": {
+            "id": "01a17216-be5c-7a62-aacf-f476e0cf3ed3",
+            "hostId": "local",
+            "status": {
+              "type": "notLoaded"
+            }
+          },
+          "latestTurn": {
+            "id": "01a1729e-963c-7301-864c-2d6a63fa9376",
+            "status": "completed",
+            "error": null,
+            "startedAt": 1792924359,
+            "completedAt": 1792924528,
+            "durationMs": 168796
+          },
+          "latestAssistantMessageId": "msg_0d4671ed9fbec478016adddb5ac0a88192bff65802b831cebb",
+          "latestAssistantMessage": null,
+          "latestToolMarkerId": "exec-bbaf3c40-f48b-49c0-9224-d5f9837be4aa",
+          "latestToolMarker": null
+        }
+      ]
+    }
+  ],
+  "local_baseline": {
+    "updated_at": "2026-10-26T17:54:53.900097+00:00",
+    "active_units": [
+      "U01",
+      "U15",
+      "U02",
+      "U11",
+      "U05"
+    ],
+    "latest_checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1748Z.md",
+    "latest_observation": "dispatch/SUPERVISION-OBSERVATION-20261026T1748Z.json",
+    "current_handoff_record": "document:ci0kmqlyx1ljuoz2hu1c",
+    "heavy_slot": {
+      "unit": null,
+      "executor": null,
+      "status": "U05 conditional grant closed after actual capacity STOP; no remote workload assigned",
+      "blocker": "ovh-files /data free973504512 < required1124073472 at17:23:59Z",
+      "receipt": "evidence/parent-verification-20261026/U05-PARENT-RECOVERY1-ADMISSION-STOP.json"
+    },
+    "pins": {
+      "AGENTS.md": "5569c30f539cebef9219210d78d64dfa396e851e73965c163c842c8919e6a58c",
+      "modules/Probata/probata/AGENTS.md": "c6b6f36dbc3d057aff5a228f1b4c6e73ad3f0b599bbddedabf8a804106dce0d0",
+      "modules/Probata/probata/modules/workbench/web/AGENTS.md": "210a94eff167ec26d159db2c068582e6cfe8b062228965896d22b8d1918ce024"
+    }
+  },
+  "related_updates": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"term\":\"u11\",\"sources\":{\"documents\":{\"ok\":true,\"truncated\":true,\"records\":{\"format\":\"compact-columns-v1\",\"data\":{\"columns\":[\"id\",\"source_path\",\"status\",\"title\",\"updated\"],\"rows\":[[\"document:ci0kmqlyx1ljuoz2hu1c\",\"handoff://probata-parent-u01-caller-source-closure-and-u11-seven-source-corrections26october1748utc/01a17955-f15b-7f83-973c-b8e85381bd87\",\"active\",\"Probata parent U01 caller source closure and U11 seven source corrections26October1748UTC\",\"2026-10-26T17:50:37.916417356Z\"],[\"document:sm1dm8iwifbowsve1voi\",\"handoff://probata-parent-u05-actual-storage-admission-stop-and-u01-caller-correction26october1728utc/01a17940-f0f0-78a2-b418-d8865d3faade\",\"active\",\"Probata parent U05 actual storage admission stop and U01 caller correction26October1728UTC\",\"2026-10-26T17:27:41.554016737Z\"],[\"document:7aqn53gld0ulrta5knl0\",\"handoff://u05-corrected-isolated-linux-verification-run2-scope26october/01a17928-9c79-7673-bf80-0e695f60c3cf\",\"superseded\",\"U05 corrected isolated Linux verification run2 scope26October\",\"2026-10-26T17:20:58.287859711Z\"]],\"row_count\":3},\"omissions\":[],\"rows_dropped\":0,\"instruction\":\"Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents.\"}},\"notes\":{\"ok\":true,\"truncated\":false,\"records\":{\"format\":\"compact-columns-v1\",\"data\":[],\"omissions\":[],\"rows_dropped\":0,\"instruction\":\"Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents.\"}},\"decision_log\":{\"ok\":true,\"truncated\":false,\"records\":{\"format\":\"compact-columns-v1\",\"data\":[],\"omissions\":[],\"rows_dropped\":0,\"instruction\":\"Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents.\"}},\"adrs\":{\"ok\":true,\"truncated\":false,\"records\":{\"format\":\"compact-columns-v1\",\"data\":[],\"omissions\":[],\"rows_dropped\":0,\"instruction\":\"Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents.\"}}},\"complete\":false,\"coverage\":\"Literal matches in four known Docstore tables; absence is not proof that every external note was captured.\",\"instructions\":\"Inspect relevant records and supersession before writing. Indexed document updated timestamps are not approval dates. Read back saved notes; source indexing is separate.\",\"indexing_triggered\":false}"
+      }
+    ],
+    "structuredContent": {
+      "term": "u11",
+      "sources": {
+        "documents": {
+          "ok": true,
+          "truncated": true,
+          "records": {
+            "format": "compact-columns-v1",
+            "data": {
+              "columns": [
+                "id",
+                "source_path",
+                "status",
+                "title",
+                "updated"
+              ],
+              "rows": [
+                [
+                  "document:ci0kmqlyx1ljuoz2hu1c",
+                  "handoff://probata-parent-u01-caller-source-closure-and-u11-seven-source-corrections26october1748utc/01a17955-f15b-7f83-973c-b8e85381bd87",
+                  "active",
+                  "Probata parent U01 caller source closure and U11 seven source corrections26October1748UTC",
+                  "2026-10-26T17:50:37.916417356Z"
+                ],
+                [
+                  "document:sm1dm8iwifbowsve1voi",
+                  "handoff://probata-parent-u05-actual-storage-admission-stop-and-u01-caller-correction26october1728utc/01a17940-f0f0-78a2-b418-d8865d3faade",
+                  "active",
+                  "Probata parent U05 actual storage admission stop and U01 caller correction26October1728UTC",
+                  "2026-10-26T17:27:41.554016737Z"
+                ],
+                [
+                  "document:7aqn53gld0ulrta5knl0",
+                  "handoff://u05-corrected-isolated-linux-verification-run2-scope26october/01a17928-9c79-7673-bf80-0e695f60c3cf",
+                  "superseded",
+                  "U05 corrected isolated Linux verification run2 scope26October",
+                  "2026-10-26T17:20:58.287859711Z"
+                ]
+              ],
+              "row_count": 3
+            },
+            "omissions": [],
+            "rows_dropped": 0,
+            "instruction": "Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents."
+          }
+        },
+        "notes": {
+          "ok": true,
+          "truncated": false,
+          "records": {
+            "format": "compact-columns-v1",
+            "data": [],
+            "omissions": [],
+            "rows_dropped": 0,
+            "instruction": "Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents."
+          }
+        },
+        "decision_log": {
+          "ok": true,
+          "truncated": false,
+          "records": {
+            "format": "compact-columns-v1",
+            "data": [],
+            "omissions": [],
+            "rows_dropped": 0,
+            "instruction": "Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents."
+          }
+        },
+        "adrs": {
+          "ok": true,
+          "truncated": false,
+          "records": {
+            "format": "compact-columns-v1",
+            "data": [],
+            "omissions": [],
+            "rows_dropped": 0,
+            "instruction": "Rows follow columns in order. Omitted text is an excerpt, not a summary. Use docstore_get for full documents."
+          }
+        }
+      },
+      "complete": false,
+      "coverage": "Literal matches in four known Docstore tables; absence is not proof that every external note was captured.",
+      "instructions": "Inspect relevant records and supersession before writing. Indexed document updated timestamps are not approval dates. Read back saved notes; source indexing is separate.",
+      "indexing_triggered": false
+    },
+    "isError": false
+  },
+  "assessment": "U11 local inert correction in progress; other source/dependency/storage holds unchanged",
+  "new_followups": 0,
+  "new_workloads": 0,
+  "new_runtime_grants": 0,
+  "new_deployments": 0,
+  "no_capacity_repoll": true,
+  "material_handoff_republished": false,
+  "notification": "DONT_NOTIFY; no new owner action beyond already notified storage blocker",
+  "semantic_indexing": "unverified; no manual trigger"
+}

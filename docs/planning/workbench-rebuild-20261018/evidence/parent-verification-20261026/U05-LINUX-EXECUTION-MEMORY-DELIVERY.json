@@ -1,0 +1,25 @@
+{
+  "at": "2026-10-26T16:04:06.065476+00:00",
+  "source": "dispatch/U05-LINUX-EXECUTION-SCOPE-20261026.md",
+  "source_pin": {
+    "bytes": 7674,
+    "sha256": "c73a84f31bb396ff22b9d4a7b01013afd99f7a11350117036c2b70fb33f5ecb0"
+  },
+  "local_memory_file": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-u05-linux-execution-scope.md",
+  "local_exact": true,
+  "hosted_visible": true,
+  "hosted_chunks": [
+    "e20c7a67c1002360",
+    "85a433de8d63b4c9",
+    "ce67d1d394cf824e"
+  ],
+  "full_hosted_coverage_audited": false,
+  "engram_conversation": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+  "engram_message": "msg_2p331EnI4ua7LDAnyKh1j",
+  "engram_sequence": 11,
+  "engram_concise_status_exact": true,
+  "governed_scope_record": "document:r9owtc494dukveton76h",
+  "governed_scope_sent_body_exact": true,
+  "Docstore_semantic_index_verified": false,
+  "manual_index_triggered": false
+}

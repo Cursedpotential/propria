@@ -1,0 +1,44 @@
+{
+  "at": "2026-10-25T10:26:28.653272+00:00",
+  "status": "image export/binary relay PASS; original load guard stopped before import; separate OCI loader preparation pending review",
+  "archive_bytes": 738920960,
+  "archive_sha256": "837e589478032681691fd5222be99e7963cb3013dd998c5c71707ac17302c977",
+  "source_image_oci_index": "sha256:96cfa23b55736a56527727cc0f4be28a8f2fd7f790e7a7ac24a0349f22de2065",
+  "runtime_manifest": "sha256:375a055059e016d23be0edcc979c3062d1c538bd3daaf2a7b5ed4efe0e6c5f82",
+  "runtime_config": "sha256:a88a03809846f9ae23091593d33f95d52797018fc4295ca3b8a14d4e856f5b14",
+  "runtime_config_bytes": 36415,
+  "runtime_layers": 17,
+  "original_size_guard_passed": true,
+  "original_digest_guard_expected_wrong_identity_kind": true,
+  "config_env_history_labels_parsed_or_printed": false,
+  "archive_modified": false,
+  "image_imported": false,
+  "api_started": false,
+  "separate_resource_delta": {
+    "source_sha256": "c08d9c58d2a3e12dc7e0b7f17ca5f0b99842a3ce808f7d331ace6e39dca04aca",
+    "reviewed": true,
+    "authorized_conditional_on_exact_image_load": true,
+    "executed": false,
+    "prior_receipts_preserved": 5
+  },
+  "app_acceptance_parent_created": {
+    "path": "/data/probata/acceptance",
+    "uid": 0,
+    "mode": "0700",
+    "inode": 2271841,
+    "symlinks_followed": 0,
+    "other_paths_changed": 0
+  },
+  "reconciliation_receipts": [
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/archive-reconciliation-app.json",
+      "bytes": 3716,
+      "sha256": "daf27112a333d62a150ff6577d74a5c1cd7ccad3bdff34791ffa6b1604b47717"
+    },
+    {
+      "path": ".local/wb-isolated-execution-20261025/api-probe-preparation/execution-receipts/probe-authorized-20261025-01/archive-reconciliation-files.json",
+      "bytes": 3659,
+      "sha256": "d9f15d024abc2d4314bba17924913ceb3b8f11d24bf55434395840868822596e"
+    }
+  ]
+}

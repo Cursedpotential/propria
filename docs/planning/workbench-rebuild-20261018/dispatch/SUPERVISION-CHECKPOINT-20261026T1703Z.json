@@ -1,0 +1,14 @@
+{
+  "saved_at": "2026-10-26T17:05:13.771328+00:00",
+  "source": {
+    "path": "docs/planning/workbench-rebuild-20261018/dispatch/SUPERVISION-CHECKPOINT-20261026T1703Z.md",
+    "bytes": 2888,
+    "sha256": "774a368847760354cbeb7caf640e58d5ea327291315ce51deff5db826fdb0688"
+  },
+  "governed_material_scope": "document:7aqn53gld0ulrta5knl0",
+  "source_checkpoint_separately_published": false,
+  "actual_observation": "dispatch/SUPERVISION-OBSERVATION-20261026T1703Z.json",
+  "approval_receipt": "evidence/parent-verification-20261026/U05-LINUX-R2-EXECUTION-AUTHORIZATION.json",
+  "corrected_linux_outcome": "not yet verified",
+  "deployed": false
+}

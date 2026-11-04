@@ -1,0 +1,35 @@
+# memory-mcp — SurrealDB Agent Memory MCP server for ContextForge federation.
+# Uses your VPS LiteLLM deployment for embeddings and reranking.
+# Replaces memsearch-milvus as the vector/graph memory backend.
+# Deploy as its own Coolify app on ovh-files or ovh-app.
+
+services:
+  memory-mcp:
+    image: local/propria-memory-mcp:1.0.0
+    build:
+      context: ./deploy/docker/memory-mcp
+      dockerfile: Dockerfile
+    platform: linux/amd64
+    container_name: memory-mcp
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:8080:8080"
+    environment:
+      SURREAL_URL: ${SURREAL_URL:-ws://100.91.190.107:8471}
+      SURREAL_NS: ${SURREAL_NS:-probata}
+      SURREAL_DB: ${SURREAL_DB:-docs}
+      SURREAL_USER: ${SURREAL_USER:-root}
+      SURREAL_PASS: ${SURREAL_PASS:-root}
+      # Your VPS LiteLLM deployment for embeddings and reranking
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-http://100.91.190.107:4000}
+      LITELLM_API_KEY: ${LITELLM_API_KEY}
+      LITELLM_EMBED_MODEL: ${LITELLM_EMBED_MODEL:-nvidia/nemotron-3-embed-1b}
+      LITELLM_RERANK_MODEL: ${LITELLM_RERANK_MODEL:-nvidia/nemotron-3.5-lightning-30b-a3b}
+    networks:
+      - probata
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+networks:
+  probata:
+    external: true

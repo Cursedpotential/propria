@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-24T16:48:18.605862+00:00",
+  "unit": "U12",
+  "gate": "pure retained model/fixture readiness only",
+  "head": "85d05dd7b105833fd03a0efa67c28449c81aad04",
+  "implementation": "33429900ebe5fff391216c7f1e272d6d05cf0fe2",
+  "tested": "8f7722de386bfe0ae8c936edb690850823472894",
+  "review": "parent-delegated independent read-only early_graph_slice",
+  "source_hashes_matched": 26,
+  "vps_top_level_passes": 44,
+  "vps_total_passes": 73,
+  "package_passes": 3,
+  "failures": 0,
+  "unicode_spans_independently_reopened": 20,
+  "predicates_matched": 32,
+  "vps_suite_rerun": false,
+  "writer_release": "explicit U12 final msg_0d12e4033f8e4130016adcdd8974f8819ca2ae5b47850788f3",
+  "worktree_preserved": true,
+  "module_complete": false,
+  "deployed": false,
+  "remaining": [
+    "U01 actual native opener, configured model identity, immutable result writer, durable Activity replay/registration",
+    "U16 graph endpoint mapping, stable identities, projection and independent readback",
+    "U10 typed exact assertion selection and U17 selected Surreal transfer",
+    "parent integration including go:embed vocabulary, deployment/live journeys",
+    "semantic truth/event equivalence/provider quality not established by literal grounding"
+  ]
+}

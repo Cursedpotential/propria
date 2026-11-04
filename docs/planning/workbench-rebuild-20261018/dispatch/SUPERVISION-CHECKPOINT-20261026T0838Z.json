@@ -1,0 +1,187 @@
+{
+  "at": "2026-10-26T08:38:53.039443+00:00",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U19"
+  ],
+  "previous_checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261025T1027Z.md",
+  "live_release": {
+    "at": "2026-10-26T08:34:32.813545+00:00",
+    "owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+    "deployed_sha": "7f6bb498905c26709134bcefeaffb0031e73c152",
+    "proof_commit": "9c323b587ec6a712eaddca783a9407670f06e3ba",
+    "branch": "codex/wb-contact-mapping-release-336ecdd-20261025",
+    "parent_sha": "336ecdd7033a85678a451a6f4a827bb568f56026",
+    "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+    "deployment_id": "d5cwuwvqvvph6ystvuzet6zn",
+    "unit": "U11",
+    "unit_state": "contact_occurrence_increment_deployed_bounded_live_pass_visual_gate_open",
+    "url": "https://workbench.tilapia-skilift.ts.net/unknown-numbers",
+    "mobile_url": "https://workbench.tilapia-skilift.ts.net/m/unknown",
+    "scope": "Existing unresolved-number read queue: return separate message-participant/call-party occurrence counts and total; qualify occurrence semantics in existing UI",
+    "implemented": true,
+    "parent_source_reviewed": true,
+    "focused_source_tests_passed": true,
+    "integrated": true,
+    "deployed": true,
+    "live_browser_checks_passed": true,
+    "full_UI_acceptance": false,
+    "module_complete": false,
+    "owner_accepted": false,
+    "indexed_current_handoff": false,
+    "runtime": {
+      "containerId": "20ecb0dd62c8086c2450df29e6c8df324c2f0a794b16d38e46758e49b3895956",
+      "health": "healthy",
+      "image": "sha256:400a7ee24058130ecb85ac97a2a7b085031f9fa79ba5e05d48a0fae64155d7e7",
+      "readAtUtc": "2026-10-26T08:21:52.186813+00:00",
+      "sourceCommit": "7f6bb498905c26709134bcefeaffb0031e73c152"
+    },
+    "source_checks": {
+      "raw_git": 648,
+      "archive": 648,
+      "focused_api_pass": 43,
+      "focused_api_skip": 0,
+      "real_isolated_pg_get": true,
+      "controlled_spa_widths": [
+        390,
+        1440
+      ],
+      "lint_tsc_vite_storybook": "PASS",
+      "targeted_smoke": {
+        "pass": 14,
+        "baseline_alias_failure": 1,
+        "skip": 0
+      }
+    },
+    "static_files_exact": 129,
+    "static_bytes_exact": 9291797,
+    "static_inventory_sha256": "e122fb0035ff6222bc77f8777e9a275458b5d5497cd7964a94b74fe2f023c60f",
+    "backend_live_returned_row_instances": 60,
+    "backend_unique_rows_not_claimed": true,
+    "browser_widths": [
+      390,
+      1440
+    ],
+    "browser_height": 1000,
+    "browser_mobile_emulation": false,
+    "physical_phone_accepted": false,
+    "keyboard": "Confirmed intended focus plus Enter activation; input and column menu interaction. Tab traversal not exercised.",
+    "actual_UI": {
+      "selected_identity_before_hiding": true,
+      "filtered_data_rows_exactly_one": true,
+      "all_three_actual_counts": true,
+      "sum": true,
+      "reload": true,
+      "reopen": true,
+      "no_document_overflow": true,
+      "qualified_no_person_and_unconfirmed_copy": true
+    },
+    "browser_application_GETs": 127,
+    "mutations": 0,
+    "read_like_POSTs": 0,
+    "actual_process_exit": 0,
+    "cleanup_closed": true,
+    "two_owned_process_readbacks_passed": true,
+    "parent_third_owned_process_readback_passed": true,
+    "private_proof_inventory_files": 93,
+    "private_proof_inventory_sha256": "1d8e0c6a6653c7e929983155419b6d30d36ae2ec3527817f0a539384d8ae9e9f",
+    "private_report_sha256": "4da17000540cb3af38a41b3711add77b9392efbc0738ef4e52cf75def9dc803b",
+    "screenshot_count_private": 8,
+    "screenshot_visual_inspection": false,
+    "previous_attempts_preserved": true,
+    "previous_attempts": [
+      "Attempt1 stopped before browser on harness expecting401 rather than source-backed403 denial; no browser created.",
+      "Attempt2 source/auth succeeded; constructed-selector SyntaxError caused390 navigation timeout; owned-browser cleanup passed.",
+      "Attempt3 v5 fixes independently reviewed against production contract and all48 constructed expressions before one authorized actual execution."
+    ],
+    "new_donor_source": false,
+    "new_dependencies": false,
+    "schema_changes": false,
+    "authentication_changes": false,
+    "configuration_change": "Only exact git_branch and git_commit_sha;31 structural/settings/auth fields independently unchanged",
+    "guard_check": "Tool confirms no app guard configured; no check asserted",
+    "rollback": {
+      "git_branch": "codex/wb-sources-nav-live-increment-20261025",
+      "git_commit_sha": "336ecdd7033a85678a451a6f4a827bb568f56026",
+      "image": "sha256:966358b791ce7deded77e0981b9fd5650a933a225094d062494c1654ceea10de",
+      "database_restore": false
+    },
+    "limits": [
+      "Screenshot pixel inspection remains unverified; originals stay private on VPS. Phone-width viewport is not physical-phone acceptance.",
+      "This bounded occurrence-count increment does not complete U11 contact mapping/materialization, full Sources/collections, donor application outcomes, narrative or owner acceptance.",
+      "Actual runtime dependency availability is observed; no whole-application dependency or test-suite pass is inferred."
+    ],
+    "receipts": [
+      "RELEASE-PLAN.json",
+      "CONFIGURATION-READBACK.json",
+      "DEPLOYMENT-FINISHED.json",
+      "RUNTIME-VERIFIED.json",
+      "AUTH-PRECHECK-SOURCE-CORRECTION.json",
+      "LIVE-API-COUNTS-VERIFIED.json",
+      "LIVE-ATTEMPT3-PASS.json",
+      "LIVE-ATTEMPT3-INDEPENDENT-READBACK.json",
+      "SMS-REGRESSION1-PASS.json",
+      "SMS-REGRESSION1-INDEPENDENT-READBACK.json"
+    ],
+    "SMS_Read_Results_current_source_regression": {
+      "passed": true,
+      "widths": [
+        390,
+        1440
+      ],
+      "actual_process_exit": 0,
+      "API_GETs": 77,
+      "HTTP_errors": 0,
+      "mutations": 0,
+      "read_like_POSTs": 0,
+      "all_original_assertion_flags": true,
+      "source_version_generation_ordinal_exact": true,
+      "keyboard_inspect": true,
+      "reload": true,
+      "return_to_original_selected_message": true,
+      "no_horizontal_overflow": true,
+      "cleanup_and_two_process_readbacks": true,
+      "parent_third_process_readback": true,
+      "private_inventory_files": 38,
+      "private_inventory_sha256": "79914a370d60ccdd079eb4531b86b9dab870f325d5fffd3f39158649f809ef58",
+      "private_report_sha256": "8950290c408ff9f78a01069b71c435384d5455d15064ed972f625a6d49289034",
+      "visual_pixel_inspection": false,
+      "physical_phone_accepted": false
+    }
+  },
+  "U01_native_association_passed": true,
+  "U01_native_activity_parent_validated": true,
+  "U17_parked_incomplete": true,
+  "U19_created": "01a17725-2c17-7492-aca2-fec677e24f2d",
+  "isolated_api_running": true,
+  "isolated_api_recovery_or_http_verified": false,
+  "owner_accepted": false,
+  "docstore": {
+    "source_stored": true,
+    "source_readback": true,
+    "indexed": false,
+    "receipt": "evidence/docstore-supervision-20261026T0838Z/VERIFIED.json",
+    "plan_id": "5a9fc63dc6330785ae083850b3a3303d5c19c8472b07635829111a7c7f61824a",
+    "generation": "2277f95409b54c4c9ddc280662f6d39f",
+    "governed_handoff_record_id": "document:58l4gaslgjub7uq69cia",
+    "governed_handoff_exact_payload": true,
+    "governed_handoff_indexed": false
+  },
+  "post_freeze_metadata": {
+    "at": "2026-10-26T08:47:57.914487+00:00",
+    "U01_qualification_commit": "1678da7844bdc0d7e45ac76528238dd47bb1b4cb",
+    "U19_candidate": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+    "U19_product_gate": "Independent source/build PASS",
+    "U19_deployed": false,
+    "U19_live_harness": "MUST-FIX before execution; no actual run occurred"
+  },
+  "memory_delivery": {
+    "receipt": "evidence/parent-verification-20261026/MEMORY-DELIVERY.json",
+    "memsearch": true,
+    "engram": true,
+    "docstore_semantic_indexed": false
+  }
+}

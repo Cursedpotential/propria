@@ -1,0 +1,26 @@
+{
+  "at": "2026-10-26T08:52:18.941925+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T0838Z.md",
+  "memsearch": {
+    "local_path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-supervision-contact-live.md",
+    "exact_local_readback": true,
+    "bytes": 14544,
+    "sha256": "139cacb2bf412bc91fb851b3b47df85556f1d745e7cd466d29e5486a1c8ce1f0",
+    "hosted_search_visibility": true,
+    "hosted_chunks": [
+      "6a35771572f884c8",
+      "d161fa1b42f40d4c",
+      "88162f0569a06cb7"
+    ],
+    "full_chunk_coverage_audited": false,
+    "manual_index_invoked": false
+  },
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_tlTO4IOf7jyKWD7LNMrCk",
+    "private": true,
+    "exact_concise_body_readback": true,
+    "body_sha256": "6653a19319ffaa6a409116f20e85d28ae19f31e0ec26876ba93393783575f544"
+  },
+  "docstore_semantic_index_started": false
+}

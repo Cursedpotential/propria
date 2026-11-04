@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-26T07:44:42.733802+00:00",
+  "record_id": "document:us4og5srhp2vkebkqea5",
+  "source_commit": "9c323b587ec6a712eaddca783a9407670f06e3ba",
+  "body_bytes": 7772,
+  "body_sha256": "56dfa3edcbc730e2d5dd6ef32cbe9fd20ac8095fea071ea260fbbcd52b2c772d",
+  "source_bytes": 7773,
+  "source_sha256": "233a03331bcbbccedbeff3420548bdc031cdfc17f0379f98fee57d9f8d3cd58d",
+  "exact_equal": false,
+  "equal_except_trailing_newline": true,
+  "new_indexing_not_triggered": true
+}

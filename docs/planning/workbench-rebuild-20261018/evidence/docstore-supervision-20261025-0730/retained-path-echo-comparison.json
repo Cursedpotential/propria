@@ -1,0 +1,122 @@
+{
+  "comparison": "Exact one-to-one UTF8 bytes decoded as cp1252 in retained path echo only; no requests or existing source paths renamed. New content paths unchanged. Same behavior present in prior accepted source-plan receipt.",
+  "pairs": [
+    [
+      "advocatio/planning/artifacts/Agno Platform \u2014 Interface & Integration Analysis.md",
+      "advocatio/planning/artifacts/Agno Platform \u00e2\u20ac\u201d Interface & Integration Analysis.md",
+      "9f31117834043fc75e9bd6db577638336836b04ae9eece5e7fbd1c147d8da9c8"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 1  Persistence & Settings.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 1  Persistence & Settings.md",
+      "dca206980b2e12375c071e9ab7496f742fbe75bf39f7e17ef69bf3de535682ac"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 2  Command Bar & UI Shell.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 2  Command Bar & UI Shell.md",
+      "36734596743d2d089f8845cd6f07fa850cb782febc858dd65de644dd2855d5d1"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 3  Chat   AI Agent Orchestration.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 3  Chat   AI Agent Orchestration.md",
+      "34789f2de638769e9cfee0d43536971e8720f4179c5b8c71e1e748b0899e1d07"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 4  Research Tools.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 4  Research Tools.md",
+      "e5368bf23cb78d3b5cccd4491daea462ad3eaa1acac8dda5a6da32eb63e58167"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 5  Contract & Document Analysis.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 5  Contract & Document Analysis.md",
+      "fc5c18248a87153e791daea6fb8f7d4b6a3126250f4ac86b559919aa13035e88"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 6  Privilege, Privacy & LLM Routing.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 6  Privilege, Privacy & LLM Routing.md",
+      "33450912c26ee56a1b9d68d26c74c7b592c4762e199d0e34404ff4cf239d072a"
+    ],
+    [
+      "advocatio/planning/artifacts/HANDOFF \u2014 Category 7  Workflow & Automation Engine.md",
+      "advocatio/planning/artifacts/HANDOFF \u00e2\u20ac\u201d Category 7  Workflow & Automation Engine.md",
+      "1a0111879ff751248aba9bc62ac8e1360d05b2488d36f9b912875e56e6ced9bd"
+    ],
+    [
+      "advocatio/planning/artifacts/Legal OS \u2014 Feature Decision Matrix.md",
+      "advocatio/planning/artifacts/Legal OS \u00e2\u20ac\u201d Feature Decision Matrix.md",
+      "805c00f6b180eb70abb5086fa443b76efa06a74a002cae2d18bd9abb7441ff34"
+    ],
+    [
+      "advocatio/planning/artifacts/Legal Terminal & Legal MCP \u2014 Deep Analysis (Part 1).md",
+      "advocatio/planning/artifacts/Legal Terminal & Legal MCP \u00e2\u20ac\u201d Deep Analysis (Part 1).md",
+      "6a705bd451ed52485ed3d506a7d3f64f2c5836728c31d693c05fa5b1dda06f51"
+    ],
+    [
+      "advocatio/planning/original-context/Agno Platform \u2014 Interface & Integration Analysis.md",
+      "advocatio/planning/original-context/Agno Platform \u00e2\u20ac\u201d Interface & Integration Analysis.md",
+      "9f31117834043fc75e9bd6db577638336836b04ae9eece5e7fbd1c147d8da9c8"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 1  Persistence & Settings.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 1  Persistence & Settings.md",
+      "dca206980b2e12375c071e9ab7496f742fbe75bf39f7e17ef69bf3de535682ac"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 2  Command Bar & UI Shell.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 2  Command Bar & UI Shell.md",
+      "36734596743d2d089f8845cd6f07fa850cb782febc858dd65de644dd2855d5d1"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 3  Chat   AI Agent Orchestration.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 3  Chat   AI Agent Orchestration.md",
+      "34789f2de638769e9cfee0d43536971e8720f4179c5b8c71e1e748b0899e1d07"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 4  Research Tools.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 4  Research Tools.md",
+      "e5368bf23cb78d3b5cccd4491daea462ad3eaa1acac8dda5a6da32eb63e58167"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 5  Contract & Document Analysis.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 5  Contract & Document Analysis.md",
+      "fc5c18248a87153e791daea6fb8f7d4b6a3126250f4ac86b559919aa13035e88"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 6  Privilege, Privacy & LLM Routing.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 6  Privilege, Privacy & LLM Routing.md",
+      "33450912c26ee56a1b9d68d26c74c7b592c4762e199d0e34404ff4cf239d072a"
+    ],
+    [
+      "advocatio/planning/original-context/HANDOFF \u2014 Category 7  Workflow & Automation Engine.md",
+      "advocatio/planning/original-context/HANDOFF \u00e2\u20ac\u201d Category 7  Workflow & Automation Engine.md",
+      "1a0111879ff751248aba9bc62ac8e1360d05b2488d36f9b912875e56e6ced9bd"
+    ],
+    [
+      "advocatio/planning/original-context/Legal OS \u2014 Feature Decision Matrix.md",
+      "advocatio/planning/original-context/Legal OS \u00e2\u20ac\u201d Feature Decision Matrix.md",
+      "805c00f6b180eb70abb5086fa443b76efa06a74a002cae2d18bd9abb7441ff34"
+    ],
+    [
+      "advocatio/planning/original-context/Legal Terminal & Legal MCP \u2014 Deep Analysis (Part 1).md",
+      "advocatio/planning/original-context/Legal Terminal & Legal MCP \u00e2\u20ac\u201d Deep Analysis (Part 1).md",
+      "6a705bd451ed52485ed3d506a7d3f64f2c5836728c31d693c05fa5b1dda06f51"
+    ],
+    [
+      "advocatio/planning/original-context/context/Casememory \u2014 M0\u2013M3 Scaffold.md",
+      "advocatio/planning/original-context/context/Casememory \u00e2\u20ac\u201d M0\u00e2\u20ac\u201cM3 Scaffold.md",
+      "7b549391b3fb97e1e38c6e65eddbe93c40d899764ef45eacd29ae84b28ad399f"
+    ],
+    [
+      "probata/Codex Goal \u2014 Horizon Swift MVP.md",
+      "probata/Codex Goal \u00e2\u20ac\u201d Horizon Swift MVP.md",
+      "453b7b996c77df7fcabf8d434a9ecbf7a790e855899999a0c87e031d4907612a"
+    ],
+    [
+      "probata/awaiting-verification/inventories/Horizon Platform Audit \u2014 R0\u2013R12 Baseline.md",
+      "probata/awaiting-verification/inventories/Horizon Platform Audit \u00e2\u20ac\u201d R0\u00e2\u20ac\u201cR12 Baseline.md",
+      "4bb3008bcf3f48df7648484ae0471db335d14151aec6a1e61d70ce05d3cd6cee"
+    ]
+  ],
+  "bad": [],
+  "equal": true
+}

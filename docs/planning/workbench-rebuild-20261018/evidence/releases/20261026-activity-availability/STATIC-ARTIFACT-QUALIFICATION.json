@@ -1,0 +1,35 @@
+{
+  "at": "2026-10-26T09:53:06.283415+00:00",
+  "original_V4_gate": "FAILED_BEFORE_AUTH_BROWSER",
+  "actual_journeys_before_V5": 0,
+  "non_map_raw_exact": 66,
+  "map_raw_exact": 24,
+  "map_exact_known_prefix_only": 39,
+  "total_maps": 63,
+  "prefix_replacements": 544,
+  "byte_difference": 47328,
+  "embedded_source_identities_exact": 773,
+  "selected_source_pins_exact": 6,
+  "all129_raw_equal_tested": false,
+  "delivered129_raw_pinned_and_freshly_verified": true,
+  "delivered_inventory_sha256": "8a662fe8dc635802e403c850e0de7442d3b05f144067376592fbae05c54a4b62",
+  "runtime_inputs_sha256": "de20ebd987d8a9149af8d91d1f57077b07679244b59b09f4142c4fa9008e56c0",
+  "wrapper_sha256": "736dfd11f18c0149afafdedce06ee81e32d8528583df21f38f6402524da75f62",
+  "diagnosis_sha256": "d08545f2934d18804cc2f90a19c06377c03fcf620f2c6c24d2386c22b06d677a",
+  "independent_reviews": [
+    {
+      "path": ".local/wb-supervision-20261026/u19-release-review/V5-SUCCESSOR-INDEPENDENT-PASS.json",
+      "sha256": "ae78dba95811b29f4e828949a4559049aa4ffb089aaa3d1eb8162954b463388a"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u19-release-review/INDEPENDENT-V5-SUCCESSOR-CHECK.json",
+      "sha256": "db7e6330b9a701a0e5d8db060b068350b041ed925dca9c52b9c650152ab6cd1d"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u19-release-review/STATIC-PREFIX-DIAGNOSIS-INDEPENDENT.json",
+      "sha256": "7dd9fdce8609a103f12c011579f729bcdaa43448b415ede3c3bfd9f80a9a288d"
+    }
+  ],
+  "runtime_normalization_or_ignored_maps": false,
+  "rebuilt": false
+}

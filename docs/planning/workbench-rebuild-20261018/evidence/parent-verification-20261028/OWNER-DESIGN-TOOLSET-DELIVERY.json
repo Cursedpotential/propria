@@ -1,0 +1,35 @@
+{
+  "saved_at": "2026-10-28T13:03:18.331931+00:00",
+  "source": "dispatch/OWNER-CORRECTIONS-20261028.md",
+  "source_bytes": 6190,
+  "source_sha256": "0a1dc575989722ab05eb738e28a82d26281f1d84f7edd8f3ae384c4ab845ed88",
+  "memory": {
+    "engram": {
+      "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+      "message_id": "msg_M3WAT-vf8eiBP8WWT3as8",
+      "sequence": 21,
+      "independent_exact_readback": true
+    },
+    "memsearch": {
+      "source": "C:/Users/matts/.memsearch/memory/handoffs/2026-10-28-workbench-owner-buildkit-dashboard-toolset.md",
+      "source_sha256": "0a1dc575989722ab05eb738e28a82d26281f1d84f7edd8f3ae384c4ab845ed88",
+      "bytes": 6190,
+      "exact_file_readback": true,
+      "visible_chunks": [
+        "951378cd4ad68c65",
+        "8ad36646463d95bb",
+        "e5e6c66651dd3459"
+      ],
+      "full_coverage_verified": false
+    },
+    "docstore": {
+      "record": "document:h3ertoc04xh46h1of7gv",
+      "exact_body": true,
+      "indexing_triggered": false,
+      "semantic_index_verified": false
+    }
+  },
+  "scope": "dispatch/U02-H06-UNIT-WORKSPACE-SCOPE-20261028.md",
+  "source_record": "document:h3ertoc04xh46h1of7gv",
+  "new_live_release": false
+}

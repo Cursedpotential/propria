@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP catalog cleanup — proposal for sign-off (2026-11-04)</title>
+<!-- Byline: Claude Code · Opus 5.5 · 2026-11-04. Visual version of 2026-11-04-mcp-catalog-cleanup-proposal.md (the Markdown file is canonical). -->
+<style>
+  :root {
+    --ivory:#FAF9F5; --paper:#FFFFFF; --slate:#141413; --clay:#D97757; --clay-d:#B85C3E;
+    --oat:#E3DACC; --olive:#788C5D; --rust:#B04A3F;
+    --g100:#F0EEE6; --g200:#E6E3DA; --g300:#D1CFC5; --g500:#87867F; --g700:#3D3D3A;
+    --serif: ui-serif, Georgia, "Times New Roman", Times, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    --radius-panel:12px; --radius-row:8px; --border:1.5px solid var(--g300);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:56px 24px 120px; background:var(--ivory); color:var(--slate);
+         font-family:var(--sans); font-size:15px; line-height:1.6; -webkit-font-smoothing:antialiased; }
+  .page { max-width:980px; margin:0 auto; }
+  .eyebrow { font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--g500); margin-bottom:12px; }
+  h1 { font-family:var(--serif); font-weight:500; font-size:clamp(32px,4.6vw,44px); line-height:1.1; letter-spacing:-.015em; margin:0 0 14px; }
+  h1 em { font-style:italic; color:var(--clay); }
+  .subtitle { color:var(--g500); font-size:16px; margin:0 0 32px; max-width:70ch; }
+  h2 { font-family:var(--serif); font-weight:500; font-size:24px; letter-spacing:-.01em; margin:0 0 6px; }
+  hr.rule { border:none; border-top:1px solid var(--g300); margin:0 0 22px; }
+  h3 { font-weight:600; font-size:15px; margin:0 0 .4rem; }
+  section { margin-bottom:52px; }
+  p, ul, ol { margin:.5rem 0; }
+  a { color:var(--clay); text-decoration:none; }
+  :not(pre) > code { font-family:var(--mono); font-size:.88em; background:var(--g100); border:1px solid var(--g300); border-radius:4px; padding:.05rem .3rem; }
+  pre { font-family:var(--mono); font-size:.88em; background:var(--slate); color:#E8E6DE; border-radius:var(--radius-panel); padding:16px 18px; overflow:auto; white-space:pre-wrap; }
+  .callout { border-left:4px solid var(--clay); background:var(--paper); border-top:var(--border); border-right:var(--border); border-bottom:var(--border);
+             border-radius:0 var(--radius-panel) var(--radius-panel) 0; padding:16px 20px; margin:1rem 0; }
+  .callout.ok { border-left-color:var(--olive); } .callout.err { border-left-color:var(--rust); }
+  .callout ul { padding-left:1.2rem; }
+  .chip { display:inline-block; font-family:var(--mono); font-size:11px; letter-spacing:.04em; background:var(--g100); border:var(--border);
+          color:var(--g700); padding:2px 8px; border-radius:999px; vertical-align:middle; white-space:nowrap; }
+  .chip.ok { background:#E8EEDB; border-color:#C8D3B0; color:#4D5E36; }
+  .chip.warn { background:#F5E4D7; border-color:#E8C6A9; color:#8A4A28; }
+  .chip.err { background:#F1DBD6; border-color:#E0B2AA; color:#7A2F26; }
+  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); margin:1rem 0; }
+  .card { background:var(--paper); border:var(--border); border-radius:var(--radius-panel); padding:18px 20px; }
+  .card.breaking { border-color:#E0B2AA; }
+  .card .q { color:var(--g700); font-size:14px; margin:0 0 10px; }
+  .opt { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border:1px solid var(--g200); border-radius:var(--radius-row); margin:6px 0; cursor:pointer; font-size:14px; }
+  .opt:hover { background:var(--g100); }
+  .opt input { margin-top:4px; accent-color:var(--clay); }
+  .opt.sel { border-color:var(--clay); background:#FBF1EC; }
+  .opt b { font-family:var(--mono); font-size:12px; }
+  table { width:100%; border-collapse:separate; border-spacing:0; background:var(--paper); border:var(--border); border-radius:var(--radius-panel); overflow:hidden; margin:.6rem 0 1rem; }
+  thead th { text-align:left; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--g500); background:var(--g100); padding:10px 14px; border-bottom:1px solid var(--g300); }
+  tbody td { padding:10px 14px; border-bottom:1px solid var(--g100); font-size:14px; vertical-align:top; }
+  tbody tr:last-child td { border-bottom:none; }
+  td.n { font-family:var(--mono); text-align:right; white-space:nowrap; }
+  details { border:var(--border); border-radius:var(--radius-row); padding:.6rem 1rem; margin:.6rem 0; background:var(--paper); }
+  details[open] { background:var(--g100); }
+  details[open] table { background:var(--paper); }
+  summary { cursor:pointer; font-weight:600; }
+  summary .chip { margin-left:6px; font-weight:400; }
+  button { font:inherit; cursor:pointer; padding:.5rem .95rem; border-radius:var(--radius-row); border:var(--border); background:var(--paper); color:var(--slate); }
+  button:hover { background:var(--g100); }
+  button.primary { background:var(--clay); color:var(--paper); border-color:var(--clay); }
+  button.primary:hover { background:var(--clay-d); border-color:var(--clay-d); }
+  .bar { position:sticky; bottom:16px; z-index:5; display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--paper);
+         border:var(--border); border-radius:var(--radius-panel); padding:12px 16px; box-shadow:0 6px 24px rgba(20,20,19,.08); }
+  .bar .sum { font-family:var(--mono); font-size:12px; color:var(--g700); flex:1; min-width:220px; }
+  .steps { counter-reset:s; list-style:none; padding:0; }
+  .steps li { counter-increment:s; position:relative; padding:12px 16px 12px 52px; background:var(--paper); border:var(--border); border-radius:var(--radius-row); margin:8px 0; }
+  .steps li::before { content:counter(s); position:absolute; left:14px; top:12px; width:26px; height:26px; border-radius:50%; background:var(--clay); color:#fff;
+                      font-family:var(--mono); font-size:13px; display:flex; align-items:center; justify-content:center; }
+  svg { max-width:100%; height:auto; display:block; }
+  .muted { color:var(--g500); }
+  footer { margin-top:64px; padding-top:20px; border-top:1px solid var(--g300); font-family:var(--mono); font-size:12px; color:var(--g500); }
+  @media (max-width:720px) { body { padding:32px 16px 96px; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="eyebrow">Propria · MCP gateway · Proposal · 2026-11-04</div>
+  <h1>MCP catalog cleanup: <em>136 tools down to focused connections</em></h1>
+  <p class="subtitle">One huge <code>propria</code> server, six duplicate pairs and a set of badly named or badly described tools. Pick your options below, then copy them back to Claude.</p>
+
+  <div class="callout">
+    <strong>Status: proposal only.</strong> Nothing has changed in ContextForge, <code>domain_registry.json</code> or any docstring. Changes start after you choose the options in section 1.
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3><span class="chip ok">keep</span> Docstore endpoint</h3>
+      <p class="q"><code>/docstore/mcp</code> (server <code>87cc9de6</code>) stays as it is. A live search through it returned results on 2026-11-04 at 08:00 EST.</p></div>
+    <div class="card"><h3><span class="chip warn">retire</span> <code>propria</code></h3>
+      <p class="q">135 of its 136 tools already live in a smaller server. Only <code>open-runner</code> has no other home. The hub <code>/mcp</code> address depends on it, so the hub needs a new backing server first (D1).</p></div>
+    <div class="card"><h3><span class="chip err">fix at source</span> Tool defects</h3>
+      <p class="q">Coolify <code>list_servers</code> returns full server records (77 KB). Many write tools aren't marked as writes. Several descriptions are unclear or broken, and some names repeat themselves.</p></div>
+  </div>
+
+  <section>
+    <h2>Before and after</h2>
+    <hr class="rule">
+    <p class="muted">Tools per connection. The largest connection shrinks from 136 to 54, and nobody has to install a connection they don't need.</p>
+    <svg id="chart" viewBox="0 0 760 420" role="img" aria-label="Tool counts before and after"></svg>
+  </section>
+
+  <section>
+    <h2>What depends on <code>propria</code></h2>
+    <hr class="rule">
+    <svg viewBox="0 0 760 250" role="img" aria-label="Hub dependency">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#87867F"/></marker></defs>
+      <g font-family="system-ui,Segoe UI,sans-serif" font-size="13">
+        <rect x="10" y="95" width="150" height="60" rx="10" fill="#fff" stroke="#D1CFC5" stroke-width="1.5"/>
+        <text x="85" y="120" text-anchor="middle" font-weight="600">Clients</text>
+        <text x="85" y="140" text-anchor="middle" fill="#87867F" font-size="11">Claude · ChatGPT · Codex</text>
+        <rect x="250" y="95" width="200" height="60" rx="10" fill="#fff" stroke="#D1CFC5" stroke-width="1.5"/>
+        <text x="350" y="120" text-anchor="middle" font-weight="600">propria-tool-runner</text>
+        <text x="350" y="140" text-anchor="middle" fill="#87867F" font-size="11">mcp.mitechconsult.com</text>
+        <rect x="540" y="20" width="210" height="64" rx="10" fill="#F1DBD6" stroke="#E0B2AA" stroke-width="1.5"/>
+        <text x="645" y="45" text-anchor="middle" font-weight="600">propria  320572d2</text>
+        <text x="645" y="65" text-anchor="middle" fill="#7A2F26" font-size="11">hub ping + sign-in resource</text>
+        <rect x="540" y="166" width="210" height="64" rx="10" fill="#E8EEDB" stroke="#C8D3B0" stroke-width="1.5"/>
+        <text x="645" y="191" text-anchor="middle" font-weight="600">20 domain servers</text>
+        <text x="645" y="211" text-anchor="middle" fill="#4D5E36" font-size="11">runner execute path, /&lt;domain&gt;/mcp</text>
+        <line x1="160" y1="125" x2="246" y2="125" stroke="#87867F" stroke-width="1.5" marker-end="url(#ar)"/>
+        <path d="M450,112 C500,90 500,60 536,55" fill="none" stroke="#B04A3F" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="470" y="78" fill="#B04A3F" font-size="11">/mcp</text>
+        <path d="M450,140 C500,165 500,195 536,198" fill="none" stroke="#788C5D" stroke-width="1.5" marker-end="url(#ar)"/>
+        <text x="462" y="188" fill="#4D5E36" font-size="11">/&lt;domain&gt;/mcp</text>
+      </g>
+    </svg>
+    <p class="muted">The <code>propria</code> server is named in three places: <code>auth_server_id</code> in <code>domain_registry.json</code> (used by <code>domains.py:36</code>), the <code>MCP_URL</code> default in <code>app.py:36</code>, and <code>compose.yaml:16</code>. The runner's execute path routes by domain (<code>app.py:354–358</code>) and doesn't use it.</p>
+  </section>
+
+  <section id="decisions">
+    <h2>1 · Decisions</h2>
+    <hr class="rule">
+    <p class="muted">Defaults (★) are preselected. Change any choice, then use the copy button at the bottom.</p>
+    <div class="grid" id="dgrid"></div>
+  </section>
+
+  <section>
+    <h2>2 · Duplicates found</h2>
+    <hr class="rule">
+    <table>
+      <thead><tr><th>Servers</th><th>Relationship</th><th>Decision</th></tr></thead>
+      <tbody>
+        <tr><td><code>docstore</code> = <code>propria-docstore</code></td><td>identical 5 tool IDs</td><td>D2</td></tr>
+        <tr><td><code>admin</code> = <code>coolify-write</code></td><td>identical 43 tool IDs</td><td>D3</td></tr>
+        <tr><td>registry <code>atomic</code> + <code>processing</code></td><td>same server <code>85016c52</code></td><td>D7</td></tr>
+        <tr><td><code>storage</code> ⊃ <code>surrealdb</code></td><td>28 ⊃ 10</td><td>D5</td></tr>
+        <tr><td><code>search</code> ⊃ memsearch, dev-docs, context7, cloudflare-docs, n8n-docs, glide</td><td>subsets</td><td>D4, D10</td></tr>
+        <tr><td><code>platform</code> ⊃ family-court, advocatio, atomic-tools</td><td>subsets</td><td>D6</td></tr>
+        <tr><td><code>propria</code> ⊃ 10 servers</td><td>135/136 already elsewhere</td><td>section 3</td></tr>
+      </tbody>
+    </table>
+    <div class="callout err">
+      <ul>
+        <li><strong>Dangling client entry:</strong> <code>servers/a14b17330a3d432e8eb1a87369b8af8c/mcp</code> appears in <code>~/.claude.json</code> and <code>~/.codex/config.toml</code>, but that server no longer exists.</li>
+        <li><strong>False description:</strong> <code>dev-docs</code> says it includes agno-docs. It doesn't; agno-docs is one of the 10 tools attached to no server (D9).</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · Where the 136 <code>propria</code> tools go</h2>
+    <hr class="rule">
+    <table>
+      <thead><tr><th>Tools</th><th class="n">Count</th><th>Also in today</th><th>Home after defaults</th></tr></thead>
+      <tbody>
+        <tr><td><code>n8n-*</code></td><td class="n">54</td><td>n8n</td><td>n8n</td></tr>
+        <tr><td><code>coolify-write-*</code></td><td class="n">43</td><td>admin, coolify-write</td><td>coolify (D3, D8)</td></tr>
+        <tr><td>advocatio file tools</td><td class="n">5</td><td>advocatio, platform</td><td>advocatio</td></tr>
+        <tr><td>advocatio claim tools</td><td class="n">5</td><td>platform</td><td>advocatio (D6)</td></tr>
+        <tr><td><code>propria-remote-codex-codex-*</code></td><td class="n">6</td><td>remote-codex</td><td>codex (D8)</td></tr>
+        <tr><td><code>docstore-*</code></td><td class="n">5</td><td>docstore, propria-docstore</td><td>docstore (+ search/get in search)</td></tr>
+        <tr><td><code>docs-*</code> read tools</td><td class="n">5</td><td>storage, surrealdb</td><td>surrealdb (D5)</td></tr>
+        <tr><td><code>mem-*</code> read tools</td><td class="n">5</td><td>storage, surrealdb</td><td>surrealdb (D5)</td></tr>
+        <tr><td><code>memsearch-*</code></td><td class="n">4</td><td>memsearch, search</td><td>memsearch, search</td></tr>
+        <tr><td><code>llm-probes-*</code></td><td class="n">2</td><td>platform</td><td>admin (D6)</td></tr>
+        <tr><td><code>atomic-tools-atomic-tools</code></td><td class="n">1</td><td>atomic-tools, platform</td><td>processing (D7)</td></tr>
+        <tr><td><code>propria-runner-open-runner</code></td><td class="n">1</td><td><span class="chip err">none</span></td><td>hub (D1a)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>4 · Audit by domain</h2>
+    <hr class="rule">
+    <p class="muted"><span class="chip ok">ours</span> = we fix the docstring at the source. <span class="chip">upstream</span> = a third-party server; only grouping and display names change.</p>
+
+    <details open><summary>coolify / admin <span class="chip ok">ours</span> <span class="chip err">list_servers overflow</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td><code>list_servers</code> (server.py:344)</td><td>Promises a summary (uuid, name, ip, is_reachable) but returns the raw <code>GET /servers</code> response: ~77 KB for 5 servers</td><td>Add a <code>"server"</code> entry to <code>_SUMMARY_FIELDS</code> (server.py:374) and a <code>full</code> flag, the same fix the other four list tools got on 2026-09-28. <code>get_infrastructure_overview</code> already returns a summary.</td></tr>
+        <tr><td>Write tools</td><td>No annotations</td><td>Mark as writes; mark <code>delete_*</code>, <code>stop_*</code> and <code>coolify_api</code> as destructive</td></tr>
+        <tr><td>Docstrings</td><td>Up to 2,073 characters, including dated change notes</td><td>Keep the purpose, inputs, outputs, effects and when-to-use; move the change history into code comments</td></tr>
+        <tr><td>Names</td><td><code>coolify-write-list-servers</code></td><td><code>coolify-list-servers</code> (D8)</td></tr>
+      </tbody></table></details>
+
+    <details><summary>docstore <span class="chip ok">ours</span> <span class="chip ok">endpoint kept</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td>Address</td><td><code>/docstore/mcp</code> → <code>87cc9de6</code>, working</td><td>unchanged</td></tr>
+        <tr><td><code>docstore-search</code></td><td>"CocoIndex/NIM vectors searched in SurrealDB; compact uses bounded DuckDB presentation." Says how it works, not when to use it.</td><td>"Search Propria project documentation, decisions, ADRs and handoffs. Start here for any documentation question."</td></tr>
+        <tr><td><code>docstore-query</code></td><td>"Invoke a discovered operation."</td><td>"Run one Docstore operation found with <code>docstore-capabilities</code> (58 operations). Read mode refuses writes."</td></tr>
+        <tr><td>Duplicate server</td><td><code>propria-docstore</code></td><td>D2</td></tr>
+      </tbody></table></details>
+
+    <details><summary>court (family-court) <span class="chip ok">ours</span></summary>
+      <table><thead><tr><th>Tool</th><th>Defect</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td><code>case-eval</code>, <code>case-evidence-log</code>, <code>case-memo</code>, <code>case-status</code></td><td>The description opens with <code>action: "put" …</code> and never states the purpose</td><td>Start with the purpose sentence, then list the actions</td></tr>
+        <tr><td><code>case-timeline</code></td><td>Broken characters (<code>âˆª</code>)</td><td>Re-save as UTF-8 and write "plus"</td></tr>
+        <tr><td><code>court-language-review</code></td><td>Starts with "Owner-requested tool 2:"</td><td>Remove that prefix</td></tr>
+        <tr><td><code>case-summary</code></td><td>Names an internal file (<code>core.ts</code>)</td><td>Describe the fields it returns</td></tr>
+        <tr><td><code>case-reference</code></td><td>Says "Read …" but is marked as a write</td><td>Check the code; mark read-only, or split reads from writes</td></tr>
+        <tr><td><code>calculate-planning-date</code></td><td>Never says what it calculates</td><td>"Calculate a planning date from a start date and a day count or a named rule."</td></tr>
+        <tr><td><code>case-put</code></td><td>The name doesn't say what it saves</td><td><code>case-save-record</code></td></tr>
+      </tbody></table></details>
+
+    <details><summary>advocatio <span class="chip ok">ours</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td>Annotations</td><td>None on all 10 tools</td><td>Mark reads as read-only; mark create, plan, scrub, convert and open as writes</td></tr>
+        <tr><td><code>case-claims</code></td><td>"Read the same saved claims … as the workdesk."</td><td>"List the case's saved claims with their legal responses and Probata source pointers."</td></tr>
+        <tr><td><code>open-probata-legal-response</code></td><td>"Open" doesn't say whether it writes</td><td><code>create-legal-response</code>, if the code shows it saves a record</td></tr>
+        <tr><td>Grouping</td><td>Claim tools exist only in <code>platform</code></td><td>All 10 tools in <code>advocatio</code> (D6)</td></tr>
+      </tbody></table></details>
+
+    <details><summary>codex · processing <span class="chip ok">ours</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td>Names</td><td><code>propria-remote-codex-codex-start</code>, <code>atomic-tools-atomic-tools</code></td><td><code>codex-start</code>, <code>processing-atomic-tools</code> (D7, D8)</td></tr>
+        <tr><td>Annotations</td><td>None. Codex says "read-only by default" only in its description text</td><td>Read-only on health, status, result and recent; write on start, resume and atomic-tools</td></tr>
+      </tbody></table></details>
+
+    <details><summary>surrealdb / storage <span class="chip">upstream</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td>Names</td><td><code>docs-run</code>, <code>mem-select</code></td><td><code>surreal-docs-*</code>, <code>surreal-case-*</code> (D8)</td></tr>
+        <tr><td><code>storage</code> description</td><td>"Native database and file-store operations", but it has no file-store tools</td><td>"Full read/write SurrealQL tools for <code>surreal-docs</code> and <code>surreal-case</code>"</td></tr>
+        <tr><td>Read-only set</td><td>Includes <code>*-query</code> and <code>*-run</code>, which can write</td><td>D5</td></tr>
+      </tbody></table></details>
+
+    <details><summary>search · dev-docs <span class="chip">mixed</span></summary>
+      <table><thead><tr><th>Item</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        <tr><td>search</td><td>19 tools, 10 of them developer docs</td><td>9 tools: memsearch, Docstore search/get, Superindex (D4)</td></tr>
+        <tr><td>Superindex</td><td><code>superindex-messages-search</code> isn't registered in ContextForge</td><td>Register it alongside the other three</td></tr>
+        <tr><td>dev-docs</td><td>7 tools; the description claims agno-docs</td><td>20 tools: add glide, agno-docs, context-awesome, hugging-face, remote-mcp (D9)</td></tr>
+      </tbody></table></details>
+
+    <details><summary>n8n · think · memsearch <span class="chip ok">no change</span></summary>
+      <p>The n8n tools are n8n's own, with adequate names, descriptions and annotations. <code>think</code> has no tools in ContextForge on purpose. No defects found in <code>memsearch</code>.</p></details>
+  </section>
+
+  <section>
+    <h2>5 · Order of work after sign-off</h2>
+    <hr class="rule">
+    <ol class="steps">
+      <li><strong>Source fixes</strong> (no effect on clients): the coolify projection and annotations; annotations for advocatio, codex and processing; description fixes. Redeploy each app yourself, since Coolify auto-deploy is off.</li>
+      <li><strong>Hub (D1):</strong> create <code>hub</code> and attach <code>open-runner</code>. Repoint <code>auth_server_id</code>, <code>MCP_URL</code> and <code>compose.yaml</code>, then redeploy the tool-runner. Confirm <code>/mcp</code> sign-in from a real client.</li>
+      <li><strong>Regroup (D3–D7, D9):</strong> attach and detach tools, point the aliases, then regenerate <code>DOMAIN-MCP.md</code>.</li>
+      <li><strong>Delete duplicates:</strong> <code>propria-docstore</code>, <code>admin</code>, <code>platform</code>, and <code>propria</code> last.</li>
+      <li><strong>Renames (D8)</strong> in one batch, together with every allowlist and plugin <code>.mcp.json</code>. Remove the dangling <code>a14b1733…</code> entries.</li>
+      <li><strong>Live check</strong> for each domain: initialize, list tools and make one read call. Record the results in <code>docs/LOG.md</code>.</li>
+    </ol>
+  </section>
+
+  <div class="bar">
+    <span class="sum" id="sum"></span>
+    <button onclick="resetDefaults()">Reset to defaults</button>
+    <button class="primary" id="copyBtn">Copy decisions as prompt</button>
+  </div>
+
+  <footer>
+    Byline: Claude Code · Opus 5.5 · 2026-11-04 · Evidence: live ContextForge /servers + /tools (21 servers, 208 tools), 2026-11-04 07:55 EST · Canonical text: 2026-11-04-mcp-catalog-cleanup-proposal.md
+  </footer>
+</div>
+
+<script>
+const D = [
+ {id:'D1', t:'What backs the hub /mcp after propria is gone', o:[
+   ['a','New small server "hub" holding only open-runner; repoint auth_server_id, MCP_URL and compose',1],
+   ['b','Drop /mcp; clients choose a domain address'],
+   ['c','Keep the propria ID but empty it down to open-runner (no client re-auth)']]},
+ {id:'D2', t:'propria-docstore (aca1b85d), an exact duplicate of docstore', o:[
+   ['a','Delete it; docstore (87cc9de6, /docstore/mcp) is the one Docstore server',1],
+   ['b','Keep it as an alias']]},
+ {id:'D3', t:'admin and coolify-write hold the identical 43 tools', o:[
+   ['a','One server (coolify); /admin and /coolify both point at it; delete the admin server',1],
+   ['b','Keep both']]},
+ {id:'D4', t:'search mixes case/memory search with developer docs', o:[
+   ['a','search = memsearch + Docstore search/get + Superindex (9); the developer docs move to dev-docs',1],
+   ['b','Leave as is']]},
+ {id:'D5', t:'storage (28 SurrealDB tools) vs surrealdb (10 of the same)', o:[
+   ['a','One server, surrealdb, with all 28; /storage becomes an alias; fix the "file-store" wording',1],
+   ['b','Keep two: surrealdb-write and surrealdb-read; take the query/run tools (which can write) out of the read one']]},
+ {id:'D6', t:'platform: 44 tools, 31 of them family-court that the runner hides', o:[
+   ['a','Retire platform: claim tools to advocatio, atomic to processing, llm-probes to admin',1],
+   ['b','Keep platform as the case workdesk; remove the 31 family-court tools']]},
+ {id:'D7', t:'atomic and processing: two registry entries for one server', o:[
+   ['a','The name is processing; /atomic/mcp stays as an alias; rename the ContextForge server',1],
+   ['b','Keep both names as equals']]},
+ {id:'D8', t:'Gateway names that make bad tool names', breaking:1, o:[
+   ['a','Rename in one batch, with every allowlist updated: coolify, codex, processing, surreal-docs, surreal-case',1],
+   ['b','Leave the gateway names; fix only through ContextForge custom names'],
+   ['c','No renames']]},
+ {id:'D9', t:'10 tools attached to no server', o:[
+   ['a','Attach to dev-docs: agno-docs, context-awesome, hugging-face, remote-mcp',1],
+   ['b','Remove those gateways from ContextForge']]},
+ {id:'D10', t:'Single-library doc servers (context7, cloudflare-docs, n8n-docs, glide)', o:[
+   ['a','Keep them; they are small and focused, and nothing breaks',1],
+   ['b','Delete them; dev-docs becomes the one docs connection']]},
+ {id:'D11', t:'admin.managed_applications: a hand-typed list of 53 app names', o:[
+   ['a','Remove it; discovery reads the live Coolify list',1],
+   ['b','Generate it from Coolify at deploy time']]},
+];
+const state = {};
+const grid = document.getElementById('dgrid');
+function render(){
+  grid.innerHTML='';
+  D.forEach(d=>{
+    const c=document.createElement('article'); c.className='card'+(d.breaking?' breaking':'');
+    c.innerHTML=`<h3>${d.id} ${d.breaking?'<span class="chip err">breaks saved permissions</span>':''}</h3><p class="q">${d.t}</p>`;
+    d.o.forEach(([k,txt,def])=>{
+      const l=document.createElement('label'); l.className='opt'+(state[d.id]===k?' sel':'');
+      l.innerHTML=`<input type="radio" name="${d.id}" value="${k}" ${state[d.id]===k?'checked':''}><span><b>${k}${def?' ★':''}</b> ${txt}</span>`;
+      l.querySelector('input').onchange=()=>{state[d.id]=k;render();};
+      c.appendChild(l);
+    });
+    grid.appendChild(c);
+  });
+  const nonDef=D.filter(d=>state[d.id]!==d.o.find(o=>o[2])[0]).map(d=>d.id);
+  document.getElementById('sum').textContent = D.map(d=>d.id+state[d.id]).join(' ') + (nonDef.length?`  ·  changed from default: ${nonDef.join(', ')}`:'  ·  all defaults');
+}
+function resetDefaults(){ D.forEach(d=>state[d.id]=d.o.find(o=>o[2])[0]); render(); }
+resetDefaults();
+document.getElementById('copyBtn').onclick = async () => {
+  const lines = D.map(d=>{const o=d.o.find(x=>x[0]===state[d.id]); return `- ${d.id}${o[0]}: ${o[1]}`;});
+  const prompt = `MCP catalog cleanup (docs/planning/2026-11-04-mcp-catalog-cleanup-proposal.md): I sign off on these options. Record them in section 6 "Owner decision" with today's date, then apply section 5 in order.\n${lines.join('\n')}`;
+  const b=document.getElementById('copyBtn'); const o=b.textContent;
+  try { await navigator.clipboard.writeText(prompt); b.textContent='Copied ✓'; }
+  catch(e) { b.textContent='Copy blocked: text shown below'; let p=document.getElementById('fallback');
+    if(!p){p=document.createElement('pre');p.id='fallback';document.querySelector('.page').appendChild(p);} p.textContent=prompt; p.scrollIntoView(); }
+  setTimeout(()=>b.textContent=o,2400);
+};
+
+// Before/after bar chart (SVG)
+(function(){
+  const before=[['propria (today)',136]];
+  const after=[['n8n',54],['coolify (= admin)',45],['court',31],['surrealdb (= storage)',28],['dev-docs',20],['advocatio',10],['search',9],['codex',6],['docstore · 58 ops behind',5],['memsearch',4],['processing · 58 tools behind',1],['hub',1]];
+  const svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg', X=230, W=470, max=136;
+  let y=14;
+  const el=(n,a,txt)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e;};
+  const row=(label,v,fill,bold)=>{
+    el('text',{x:X-10,y:y+13,'text-anchor':'end','font-size':12,'font-family':'system-ui,Segoe UI,sans-serif',fill:'#3D3D3A','font-weight':bold?600:400},label);
+    el('rect',{x:X,y:y,width:Math.max(3,v/max*W),height:18,rx:4,fill});
+    el('text',{x:X+Math.max(3,v/max*W)+8,y:y+13,'font-size':12,'font-family':'ui-monospace,Consolas,monospace',fill:'#3D3D3A'},v);
+    y+=26;
+  };
+  before.forEach(([l,v])=>row(l,v,'#B04A3F',1));
+  y+=8; el('line',{x1:X,x2:X+W,y1:y,y2:y,stroke:'#D1CFC5','stroke-dasharray':'4 4'}); y+=12;
+  after.forEach(([l,v])=>row(l,v,l.startsWith('docstore')?'#788C5D':'#D97757'));
+  svg.setAttribute('viewBox',`0 0 760 ${y+4}`);
+})();
+</script>
+</body>
+</html>

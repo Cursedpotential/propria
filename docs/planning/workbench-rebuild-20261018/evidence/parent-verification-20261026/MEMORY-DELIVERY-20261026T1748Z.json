@@ -1,0 +1,29 @@
+{
+  "saved_at": "2026-10-26T17:54:53.900097+00:00",
+  "record_id": "document:ci0kmqlyx1ljuoz2hu1c",
+  "memsearch": {
+    "exclusive_local_copy_independently_exact": {
+      "path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-caller-source-closure-sql-helper-corrections.md",
+      "bytes": 7994,
+      "sha256": "b57ca68801f2cbff1f7a4db1596ea6127529b85152c012526b5d70f800723880",
+      "independent_local_exact": true
+    },
+    "visible_hosted_chunks": [
+      "9c929becf9e62fec",
+      "ca302c28fe1abb56",
+      "9380dce65937ba69"
+    ],
+    "full_hosted_coverage": "not audited"
+  },
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_KtyeNh1h7FwCG8sZyks_c",
+    "sequence": 19,
+    "independent_readback_exact": true,
+    "content_bytes": 996,
+    "content_sha256": "151608dadd6ffb2d9fc8a869b166ec507c4d1f2d9d141030c06072d2a82aa7d5"
+  },
+  "manual_index_triggered": false,
+  "docstore_semantic_indexing": "unverified",
+  "source_mirrors_republished": false
+}

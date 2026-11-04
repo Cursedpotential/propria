@@ -1,0 +1,70 @@
+{
+  "reviewed_at": "2026-10-26T07:30Z",
+  "unit": "U01",
+  "source": "0c5231bc6aa1a56e7c89c5aa4245ae1f4dcaf4b6",
+  "proof": "9d5904a98ef4daba97893dafc92d74ad5c3a8acd",
+  "reviewer": "parent-delegated read-only native_association_review_26",
+  "gate": "PASS: bounded native result association in existing collection registry and private worker",
+  "checks": {
+    "raw_git": 4420,
+    "current_vps_physical_files": 4420,
+    "archive": 76,
+    "observed_python_inputs": 89,
+    "mismatches": 0,
+    "local_crlf_only": 31,
+    "python_tests": 110,
+    "go_top": 10,
+    "go_named_subtests": 3,
+    "race": true,
+    "actual_sql_rows": 3,
+    "actual_external_files": 3,
+    "pooled_connections": 1
+  },
+  "fault_proof": [
+    "real AFTER INSERT transaction rollback retains external bytes and retry succeeds",
+    "actual committed transaction followed by lost acknowledgement resolves via cold read/idempotent replay",
+    "concurrent real producers and registration converge; changed binding conflicts",
+    "same-transaction every original/native member authority on new/replay/cold",
+    "historical revision association survives newer collection head"
+  ],
+  "external_results": [
+    {
+      "sha256": "9287304533dc3b6a932714ac19126554c7e861c3ba780deff90c74a050b8819c",
+      "bytes": 20953
+    },
+    {
+      "sha256": "04a38608c7c7940f55ec2e0d46fcd59317a008cd5efcecddaa366f82d69a5275",
+      "bytes": 20953
+    },
+    {
+      "sha256": "c3599332836a3e375887b40453c448e96ccba75caa707423a295284b0a7bfd76",
+      "bytes": 20971
+    }
+  ],
+  "sql_readback": {
+    "bytes": 12190,
+    "sha256": "e018eec76a83707c9ae10f90314e817cce43b4db287deffa182aaa81f8249fe0"
+  },
+  "donor": {
+    "u13_commit": "d929734984e19a4b3cbc0218e08ab6e2678eb334",
+    "exact_files": 8,
+    "license": "MIT",
+    "privacy": true
+  },
+  "legacy_json_and_graph_native_refusal_preserved": true,
+  "producer_writer_worker_contracts_unchanged_from": "5f6f4544055d456513fe5856962155a561b951d9",
+  "direct_sql_semantic_shape_guard": false,
+  "external_publication_before_sql": true,
+  "sql_guarantee": "existing RLS/FK/size plus repository/private-worker typed validation; workflow/file preflight is not a serializable privileged-metadata lock",
+  "toolchain": "Go1.27.1, not release1.26.9 proof",
+  "remaining": [
+    "Activity/workflow/shared result profile exposure",
+    "graph projection/lane mapping and exact element authority",
+    "broader native sources",
+    "assembled release toolchain and deployed actual journey"
+  ],
+  "tests_rerun_by_reviewer": false,
+  "deployed": false,
+  "module_complete": false,
+  "owner_accepted": false
+}

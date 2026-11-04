@@ -1,0 +1,21 @@
+{
+  "at": "2026-10-26T15:37:55.097231+00:00",
+  "scope": "dispatch/U01-CURRENT-SOURCE-VERIFICATION-PREPARATION-SCOPE-20261026.md",
+  "record_id": "document:xgh0sotmivqwfzrhti6r",
+  "source": {
+    "bytes": 4365,
+    "sha256": "01fb3c2a86ee091138f92af28d6f6e439221e3b49ff6053c847c5fbf5ce8801a"
+  },
+  "sent_body": {
+    "bytes": 4364,
+    "sha256": "dc729feb53ee5975f378c59e44d43761963fb594dec33f3befd5214140f2a3f5"
+  },
+  "independent_native_readback_exact": true,
+  "normalization": "One terminal LF removed before write",
+  "authority": "Existing owner-authorized parent coordination, same U01 chat/configured model/worktree",
+  "local_inert_preparation_only": true,
+  "execution_or_slot_granted": false,
+  "U05_heavy_slot_reservation_changed": false,
+  "source_mirrors_republished": false,
+  "semantic_index_verified": false
+}

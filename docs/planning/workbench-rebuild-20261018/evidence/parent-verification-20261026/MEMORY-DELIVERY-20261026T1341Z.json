@@ -1,0 +1,29 @@
+{
+  "at": "2026-10-26T13:49:10.335110+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1341Z.md",
+  "memsearch": {
+    "local_path": "C:/Users/matts/.memsearch/memory/handoffs/2026-10-26-workbench-sms-review-curated-source.md",
+    "local_exact": true,
+    "hosted_expand_chunk": "3e8acf6359c5d36d",
+    "hosted_chunks": 17,
+    "hosted_text_matches_sent_checkpoint": false,
+    "engram_conversation": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "engram_message": "msg_UBSrMdC7MqHPoqcFca6j9",
+    "engram_sequence": 5,
+    "engram_exact_body": true
+  },
+  "root_scope_memory": {
+    "record_id": "document:0gtd9jl3mi9xlswgmlf9",
+    "exact_sent_body": true,
+    "engram_message": "msg_QHf0ZViJG3K_9YXGo-WSR",
+    "engram_sequence": 6,
+    "engram_exact_body": true,
+    "memsearch_local_path": "C:/Users/matts/.memsearch/memory/handoffs/2026-10-26-workbench-native-root-build-scope.md",
+    "hosted_visibility": false,
+    "hosted_chunks": [],
+    "production_image_accepted": false,
+    "source": "dispatch/U01-ROOT-BUILD-SCOPE-20261026.md"
+  },
+  "docstore_semantic_index_verified": false,
+  "manual_index_invoked": false
+}

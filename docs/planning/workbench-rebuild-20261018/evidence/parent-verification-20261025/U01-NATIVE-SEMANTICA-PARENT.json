@@ -1,0 +1,38 @@
+{
+  "source": "5f6f4544055d456513fe5856962155a561b951d9",
+  "evidence": "2460706d0712171a8dd326f290939508f2307468",
+  "reviewer": "parent-delegated independent early_graph_slice",
+  "gate": "bounded native Semantica source/external persisted result PASS",
+  "profile": "retained-native-semantica/v1",
+  "retained_vps_raw_git_inputs": 4414,
+  "archive_members": 70,
+  "archive_sha256": "6da30913745b90ae6a9a86899bad59a997a23726db96dc281101e2be7695fcbc",
+  "observed_python_repository_inputs": 87,
+  "exact_accepted_U13_files": 8,
+  "U13_source": "d929734984e19a4b3cbc0218e08ab6e2678eb334",
+  "license": "MIT and exact provenance retained",
+  "tests": {"python_passed": 94, "go_top_level_passed": 9, "go_with_subtests_passed": 11, "actual_isolated_sql": true, "race": true, "go_toolchain": "1.27.1"},
+  "persisted_results": [
+    {"kind": "SQL native result1", "bytes": 11369, "authority": "actual PostgreSQL-issued", "units": 1, "originals": 2, "entities": 1},
+    {"kind": "SQL native result2", "bytes": 11409, "authority": "separate exact pin group, actual PostgreSQL-issued", "units": 1, "originals": 2, "entities": 1},
+    {"kind": "Python full", "bytes": 73593, "authority": "explicit fixture-issued UUIDs", "units": 4, "entities": 38, "facts": 4, "events": 1, "rejections": 3},
+    {"kind": "Python partial", "bytes": 36495, "authority": "explicit fixture-issued UUIDs", "units": 4, "entities": 4, "facts": 2, "events": 1, "rejections": 1, "fixed_code_failures": 1}
+  ],
+  "authority": "Actor-owned exact collection revision/member equality, issued native unit/revision/full Observation digest and every original catalog registration re-resolved before producer I/O; Python independently reopens originals/contributions",
+  "preserved": ["five actual donor families", "Unicode codepoint occurrence slices", "fact endpoint occurrence support", "literal event time/trigger and bounded intervals", "unsupported/empty/failed coverage", "successful neighbors after failed-record products discarded", "external immutable writer and cold replay/lost acknowledgement", "legacy real writer bytes"],
+  "postgres_content_write": false,
+  "qualifications": [
+    "31 local worktree module/vendor/SQL files are CRLF-only versus raw Git; exact tested VPS bytes match raw Git. Do not claim whole current worktree raw-byte equality.",
+    "Go1.27.1 checks do not certify parent release toolchain1.26.9.",
+    "Capture-process module inventory is not producer execution coverage."
+  ],
+  "native_result_association_implemented": false,
+  "activity_profile_registration": false,
+  "graph_or_element_authority": false,
+  "ui_or_http_wiring": false,
+  "production_writes": false,
+  "deployed": false,
+  "module_complete": false,
+  "owner_accepted": false,
+  "next": "Read-only map smallest native retained-result association/registration seam, compact metadata/legacy contract and immutable external versus PG transaction/retry boundary; parent contract review before implementation"
+}

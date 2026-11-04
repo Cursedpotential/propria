@@ -1,0 +1,70 @@
+{
+  "saved_at": "2026-10-26T17:23:10.424411+00:00",
+  "scope_record": "document:3a0ie1kieh5w32k0pjyl",
+  "scope_independent_get_exact": true,
+  "files": {
+    "admission.py": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\admission.py",
+      "bytes": 26983,
+      "sha256": "a5b28961b27c210b4f1bf4746570bc36ffd1b3d3b7fc59c1e786f24465cdbcee"
+    },
+    "transfer.py": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\transfer.py",
+      "bytes": 7647,
+      "sha256": "923d5e1cb9a0b717d57b36c8a64a8e2343a1784f4a6ad92b107e37e81bd72fa9"
+    },
+    "launch.py": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\launch.py",
+      "bytes": 3756,
+      "sha256": "03c666fe7b18e04340586a111f105ad8baa00ecf27124eda482989f712541cbd"
+    },
+    "phase.py": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\phase.py",
+      "bytes": 5995,
+      "sha256": "a4c8bb4eb7a4c4445b8edae660790c2cd09f08029e936f05d28be62839a161bc"
+    },
+    "PARENT-APPROVAL.json": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\PARENT-APPROVAL.json",
+      "bytes": 950,
+      "sha256": "ebe50fed11f0cb892db29cd7d4a157495972047a04147286342e5d327162e506"
+    },
+    "GOVERNED-READBACK.json": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\GOVERNED-READBACK.json",
+      "bytes": 73369,
+      "sha256": "f9e100fedbc55226616133ef0ddec74a20e63f5fc49f6a7fd5ee97d8b8237fe4"
+    },
+    "BOOTSTRAP-CORRECTION.json": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\BOOTSTRAP-CORRECTION.json",
+      "bytes": 388,
+      "sha256": "878634c9227384d0448e80340ce5ba7d313de3c4c4aba60f84e53204cf1e48c4"
+    },
+    "transfer.tar": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-sbv-messaging-20261026\\.local\\u05-linux-execution-r2\\transfer.tar",
+      "bytes": 18688000,
+      "sha256": "5751a54476bd2f59c6cf796588e9f40569702a279edd334fd13f1a83e0a757a3"
+    },
+    "scope": {
+      "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\docs\\planning\\workbench-rebuild-20261018\\dispatch\\U05-LINUX-R2-PARENT-TRANSPORT-RECOVERY1-20261026.md",
+      "bytes": 14801,
+      "sha256": "9a11d8d23cdec7347305f953f6e9de82239b982bf41b483d69f8557414c3c185"
+    }
+  },
+  "sealed_files": 24,
+  "sealed_content_bytes": 18636892,
+  "approval_sha256": "ebe50fed11f0cb892db29cd7d4a157495972047a04147286342e5d327162e506",
+  "sole_executor": "parent",
+  "deadline": "2026-10-26T17:45:00Z",
+  "phase_chaining": false,
+  "retries": false,
+  "SQL_authorized": false,
+  "new_container_or_supervisor_started": false,
+  "phase_manifest": {
+    "absolute_path": "E:\\AI_Workspace\\Projects\\Propria\\.local\\wb-supervision-20261026\\u05-linux-execution-20261026-r2-recovery1\\PHASE-MANIFEST.json",
+    "bytes": 3117,
+    "sha256": "bd6a2ef45a139c3eacd0fa2f11420aafa2ac95b0ad390b51add79792b6062a2e"
+  },
+  "status": "parent conditional transport recovery authorized; no remote recovery phase yet executed",
+  "old_approval_revoked": true,
+  "source_scope_sha256": "9a11d8d23cdec7347305f953f6e9de82239b982bf41b483d69f8557414c3c185",
+  "sent_scope_sha256": "04a58e4516959493d418360e129c57b7fe057bd57deefef2595ff26c2afde9b7"
+}

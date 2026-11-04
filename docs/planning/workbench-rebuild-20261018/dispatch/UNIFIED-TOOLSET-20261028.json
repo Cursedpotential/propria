@@ -1,0 +1,189 @@
+{
+  "saved_at": "2026-10-28T13:03:18.331931+00:00",
+  "authority": "dispatch/OWNER-CORRECTIONS-20261028.md",
+  "source_record": "document:h3ertoc04xh46h1of7gv",
+  "kit": "propria-unified-buildkit-2026-10-27.zip",
+  "surrealdb_latest_official": {
+    "tag": "v3.3.4",
+    "url": "https://github.com/surrealdb/surrealdb/releases/tag/v3.3.4",
+    "published_at": "2026-10-19T09:14:03Z",
+    "prerelease": false
+  },
+  "surrealdb_live_version_verified_this_turn": false,
+  "modules": [
+    {
+      "repo": "jawciu/synapse",
+      "sha": "e0be1ca519c48cb294e6f62a4c11b69244d1c280",
+      "url": "https://github.com/jawciu/synapse/commit/e0be1ca519c48cb294e6f62a4c11b69244d1c280",
+      "at": "2026-10-22T15:14:54Z",
+      "role": "conversation/reflection extraction and contextual graph reasoning to adapt",
+      "selected_target": true,
+      "upstream_head_verified": true,
+      "live_workbench_integration_verified": false,
+      "new_production_deployment_by_parent": false,
+      "license_compatibility_status": "requires exact adopted-code review before distribution",
+      "scope": "adopt valuable internals as unified Propria modules; no automatic standalone donor service"
+    },
+    {
+      "repo": "inite-ai/inite-brain-service",
+      "sha": "5ee96b159f31d3830187c4e784bc5acbe763ba17",
+      "url": "https://github.com/inite-ai/inite-brain-service/commit/5ee96b159f31d3830187c4e784bc5acbe763ba17",
+      "at": "2026-10-28T11:08:55Z",
+      "role": "bitemporal provenance-aware knowledge/memory, domain packs and reviewed candidates",
+      "selected_target": true,
+      "upstream_head_verified": true,
+      "live_workbench_integration_verified": false,
+      "new_production_deployment_by_parent": false,
+      "license_compatibility_status": "requires exact adopted-code review before distribution",
+      "scope": "adopt valuable internals as unified Propria modules; no automatic standalone donor service"
+    },
+    {
+      "repo": "j-d0g/taro",
+      "sha": "5dbe31de0419aae2692bc4a447fde9b7b45a607c",
+      "url": "https://github.com/j-d0g/taro/commit/5dbe31de0419aae2692bc4a447fde9b7b45a607c",
+      "at": "2026-03-14T21:01:17Z",
+      "role": "SurrealDB search/investigation agent harness and scoped tools to adapt",
+      "selected_target": true,
+      "upstream_head_verified": true,
+      "live_workbench_integration_verified": false,
+      "new_production_deployment_by_parent": false,
+      "license_compatibility_status": "requires exact adopted-code review before distribution",
+      "scope": "adopt valuable internals as unified Propria modules; no automatic standalone donor service"
+    },
+    {
+      "repo": "surrealdb/surrealfs",
+      "sha": "0b031af1d26248117a9776d37e0702f33fb61684",
+      "url": "https://github.com/surrealdb/surrealfs/commit/0b031af1d26248117a9776d37e0702f33fb61684",
+      "at": "2026-09-15T12:02:40Z",
+      "role": "logical unit and agent working files with hybrid search; exact external original references",
+      "selected_target": true,
+      "upstream_head_verified": true,
+      "live_workbench_integration_verified": false,
+      "new_production_deployment_by_parent": false,
+      "license_compatibility_status": "requires exact adopted-code review before distribution",
+      "scope": "adopt valuable internals as unified Propria modules; no automatic standalone donor service"
+    }
+  ],
+  "retained_targets": [
+    "SBV",
+    "RAGFlow",
+    "Timesketch",
+    "Retab/Extend",
+    "document/media/geodata readers",
+    "Dremio",
+    "standalone DuckDB/Quack",
+    "CocoIndex",
+    "B2/OpenList",
+    "Portkey"
+  ],
+  "migration_compatibility": [
+    "existing Neo4j",
+    "existing Weaviate"
+  ],
+  "private_image_sha256": "03c8f30f95204e5da105ad038305e9e7d68348a7d30b753ac536062f3a296241",
+  "image_data": "illustrative only; no actual sample identity/count adopted",
+  "search": {
+    "attribution_clean": false,
+    "store_runs": [
+      {
+        "store": "smart_explore",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "ccc",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "docstore",
+        "requested": true,
+        "available": true,
+        "queried": false,
+        "error": "RuntimeError: {\"ok\": false, \"error\": \"RuntimeError\", \"detail\": \"Docstore client failed (exit 1)\"}",
+        "skipped": null
+      },
+      {
+        "store": "codex_memory",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "claude_memory",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "cnf",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "remember",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      },
+      {
+        "store": "memsearch",
+        "requested": true,
+        "available": true,
+        "queried": true,
+        "error": null,
+        "skipped": null
+      },
+      {
+        "store": "engram",
+        "requested": true,
+        "available": false,
+        "queried": false,
+        "error": null,
+        "skipped": "unavailable"
+      },
+      {
+        "store": "superindex",
+        "requested": false,
+        "available": true,
+        "queried": false,
+        "error": null,
+        "skipped": "not selected"
+      }
+    ],
+    "results": [
+      {
+        "store": "memsearch",
+        "path": "C:\\Users\\matts\\.memsearch\\memory\\2026-10-28.md",
+        "content_hash": "2aa883dd13473e15ec176b333f66cbd12f73b9656fb8d540e45e05bb8c2208a5"
+      },
+      {
+        "store": "memsearch",
+        "path": "C:\\Users\\matts\\.memsearch\\memory\\2026-10-28.md",
+        "content_hash": "2aa883dd13473e15ec176b333f66cbd12f73b9656fb8d540e45e05bb8c2208a5"
+      },
+      {
+        "store": "memsearch",
+        "path": "C:\\Users\\matts\\.memsearch\\memory\\2026-10-28.md",
+        "content_hash": "6e543f37c6dacb5b997c4c3cae1e434bc1235d8c02b75d0f502de1a6795938b0"
+      }
+    ]
+  },
+  "original_donor_register_preserved": true,
+  "case_processing_or_cutover_authorized_by_attachment": false
+}

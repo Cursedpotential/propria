@@ -1,0 +1,40 @@
+{
+  "saved_at": "2026-10-26T16:32:58.138264+00:00",
+  "source_record": "document:mxlixxsnvh58l2qx6ql4",
+  "memsearch": [
+    {
+      "path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-proof-closure-sql-helper-preparation.md",
+      "bytes": 4219,
+      "sha256": "38286706a2796928df6a20483c0316296c2f0883e9ad5a67e8da2855f05e1a80",
+      "local_exact": true,
+      "hosted_visible_chunks": [
+        "4a128d4d46760388",
+        "d3a2d55fe45f2bfc",
+        "2b7d285019e5a656"
+      ],
+      "complete_hosted_coverage": "not audited"
+    },
+    {
+      "path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-u11-sql-helper-preparation.md",
+      "bytes": 7316,
+      "sha256": "20b4300f5408c7321f988c5116ac4a9f672478020e7c40582e35b6dd7953b485",
+      "local_exact": true,
+      "hosted_visible_chunks": [
+        "889f337310b667d4",
+        "b23090ea67268c1e",
+        "48dc81a92b843877"
+      ],
+      "complete_hosted_coverage": "not audited"
+    }
+  ],
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_-5NfmLrACQgReZe3gkZSS",
+    "sequence": 14,
+    "independent_readback_exact": true,
+    "content_bytes": 955,
+    "content_sha256": "498f090e505b913be9b0a5f8ee418384f548749fc8c78162e449289cd3bdcb4a"
+  },
+  "docstore_semantic_indexing": "unverified",
+  "indexing_triggered": false
+}

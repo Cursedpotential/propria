@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-26T15:30:54.805142+00:00",
+  "record_id": "document:70zfsqcxcaf56kuulgem",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1519Z.md",
+  "source": {
+    "bytes": 7743,
+    "sha256": "76f023324c451e66bf7c77c6c6dde64c7924703caa75c7fc3d5dad8707ec9cc2"
+  },
+  "sent_body": {
+    "bytes": 7742,
+    "sha256": "00489ef435a21db80f35e1f6e0529e25e15c5b20b1279c7d28d80452f5728fce"
+  },
+  "independent_native_readback": true,
+  "exact_sent_body": true,
+  "source_normalization": "rstrip removes one terminal LF from current mixed-newline source; exact sentbody independently verified without further normalization",
+  "source_mirrors_republished": false,
+  "semantic_index_verified": false,
+  "indexing_triggered": false,
+  "private_readback": ".local/wb-supervision-20261026/checkpoint-20261026T1519Z/DOCSTORE-INDEPENDENT-READBACK.json"
+}

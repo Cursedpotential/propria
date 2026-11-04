@@ -1,0 +1,26 @@
+{
+  "unit": "U19",
+  "thread_id": "01a17725-2c17-7492-aca2-fec677e24f2d",
+  "host_id": "local",
+  "active_slot": true,
+  "status": "created_activity_ledger_availability_increment",
+  "module_complete": false,
+  "created_at": "2026-10-26T07:40:18.610Z",
+  "project_id": "8343ab4d-b112-45a1-8642-71f15b45f464",
+  "worktree": "_worktrees/wb-activity-results-20261026",
+  "requested_branch": "codex/wb-activity-results-20261026",
+  "base_rule": "origin/main, compare actual release source7f6b Activity bytes before edits",
+  "replaces": "U17",
+  "park_ack_turn": "01a1771d-b71f-7120-a937-bcd7319b5030",
+  "activation": "dispatch/U19-ACTIVATION-20261026.json",
+  "ownership": [
+    "modules/Probata/probata/modules/workbench/web/src/components/activity/activity-operations-ledger.tsx",
+    "modules/Probata/probata/modules/workbench/web/smoke/proffer-operations.contract.test.mjs",
+    "focused actual component fixture proof and own handoff"
+  ],
+  "continuation_requested": "Distinguish unavailable operation ledger vs successful empty/exhausted; preserve last loaded snapshot/filter/selection on GET refresh/page failures; no invented result resolver",
+  "donor": "naufal interaction pattern only; no licensed source copy",
+  "model": "Configured default retained; no override per owner",
+  "deployed": false,
+  "owner_accepted": false
+}

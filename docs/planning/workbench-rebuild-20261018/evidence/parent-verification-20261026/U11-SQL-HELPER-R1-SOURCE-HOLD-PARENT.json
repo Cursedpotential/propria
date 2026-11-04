@@ -1,0 +1,29 @@
+{
+  "saved_at": "2026-10-26T17:50:29.190535+00:00",
+  "status": "SOURCE HOLD;7counterexamples confirmed; no actual workload failure",
+  "seal_sha256": "335fe618aff0024b34e1eada9fd8bf3c0cf45adf3eeccedf1d6b4dfbf0fce34a",
+  "report": {
+    "path": ".local/wb-supervision-20261026/u11-sql-helper-source-review/REVIEW.md",
+    "bytes": 20646,
+    "sha256": "6d63caf20107f8d9fd60f33d056827b8fed151741e42dba6792d480ed9017630"
+  },
+  "readback": {
+    "path": ".local/wb-supervision-20261026/u11-sql-helper-source-review/READBACK.json",
+    "bytes": 27147,
+    "sha256": "edf039d2a83551858cb8127be4f685b55aa5beb52f109ba50c386200013b9168"
+  },
+  "end_manifest": {
+    "path": ".local/wb-supervision-20261026/u11-sql-helper-source-review/END-MANIFEST.json",
+    "bytes": 3897,
+    "sha256": "b9f4d3149dc271eb45b9b5d9f69bd55a4a20f0bd99b3a8c1120d81dcec26189a"
+  },
+  "sealed_members": 21,
+  "sealed_member_bytes": 19376971,
+  "parent_read_full_report_and_documentation": true,
+  "parent_inspected_F1_F7_regions": true,
+  "source_only_successor_scope": "dispatch/SUPERVISION-CHECKPOINT-20261026T1748Z.md",
+  "metadata_pins_still_unknown": 3,
+  "remote_grant": false,
+  "runtime_executed": false,
+  "module_complete": false
+}

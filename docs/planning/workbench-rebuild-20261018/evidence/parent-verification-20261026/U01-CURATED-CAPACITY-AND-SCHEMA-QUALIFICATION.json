@@ -1,0 +1,17 @@
+{
+  "at": "2026-10-26T13:16:36.885222+00:00",
+  "capacity": {
+    "source": "U01 direct in-progress report after curated task start",
+    "reported_available_bytes": 1281372160,
+    "reported_owned_cache_bytes": 2192578234,
+    "reported_vendor_bytes": 63537620,
+    "parent_required_free_reserve_bytes": 1073741824,
+    "independently_reread_by_parent": false,
+    "new_allocation_approved": false,
+    "no_cleanup_or_resize": true
+  },
+  "qualifies": "evidence/parent-verification-20261026/U01-NATIVE-ACTIVATION-PREFLIGHT-PARENT.json",
+  "schema_qualification": "Dormant compiled source-unit helpers do not make source_unit/source_unit_revision tables prerequisites for the actual native GET queries; preserve earlier broad checklist as history.",
+  "SQL_or_grants_or_runtime_applied": false,
+  "prior_receipts_preserved": true
+}

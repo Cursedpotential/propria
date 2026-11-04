@@ -1,0 +1,67 @@
+{
+  "at": "2026-10-25T06:55:08.271727+00:00",
+  "artifacts": 33,
+  "artifact_manifest_sha256": "c02e00d35dc41b72371e9160249f952d8bc5c296a9f04b625c853ccc937df206",
+  "all_artifact_hashes_verified": true,
+  "parent_static_preflight": {
+    "static_checks": "passed",
+    "provider": {
+      "self_check": "passed",
+      "network_calls": 0,
+      "listeners_started": 0,
+      "dimensions": 2048,
+      "synthetic": true
+    },
+    "resources_started": 0,
+    "schema_or_namespace_writes": 0,
+    "launch_ready": false,
+    "unresolved_gates": [
+      {
+        "id": "SOURCE-PROBE",
+        "status": "blocked",
+        "detail": "Source221 and configured a3b starter still require nine historical migration rows. Root must review/assemble only the two fresh-bootstrap probe files from51536a7e731131166a6ac40598e66f827836ee36 and run actual Go probe tests against this NEW cluster. No migration rows may be invented."
+      },
+      {
+        "id": "RUNTIME-BASE",
+        "status": "blocked",
+        "detail": "Actual Python806file tree matches d7062f6665c48454175411aedd1b71f4eff2ce23. Preserve it, add only analysis/document_context.py, document_context_journal.py, document_context_segments.py and temporal/document_context_activities.py from221 plus document import/tuple splice. Existing named helpers are AST-identical and must stay. Actual Go worker has approved graph registrations not present in221; exact reconciled source/binaries/images need parent review."
+      },
+      {
+        "id": "ISOLATED-SPINE",
+        "status": "blocked",
+        "detail": "Sources useFixedCase\u2192/api/matters\u2192case_management.spine_json uses PLATFORM_API_URL. Canonical default100.72.169.40:8000 is forbidden. Same-product isolated Platform API source/launcher/auth/PG binding is not pinned in this package. Env points to reserved CLOSED127.0.0.1:18929. No fake matter endpoint is supplied."
+      },
+      {
+        "id": "IDENTITY-METADATA",
+        "status": "review-required",
+        "detail": "Exact existing approval payload and source seed are available and hashed. Proposed four-row replay preserves existing approval facts with an honest isolated importer label. Root must validate provenance; it is NOT a newly fabricated owner approval or permission to replay the destructive original seed."
+      },
+      {
+        "id": "PG-EXTENSIONS",
+        "status": "unexecuted",
+        "detail": "Pinned actual PG18-duckdb image must expose pg_duckdb,PostGIS,vector and other snapshot extensions. Full snapshot and ACLs are copied exactly; role/snapshot bootstrap is proposed, not executed. platform_admin owns DB,platform_migrator owns objects,platform_runtime is limited LOGIN. Do not use canonical PG or an alternate DB there."
+      },
+      {
+        "id": "RESOURCES",
+        "status": "unexecuted",
+        "detail": "Root checks host RAM/disk, exact image IDs, free18901/18924/18929/18932/18982 ports,172.30.244.0/24 overlap and new-directory UID permissions before any start. Provider has internal network only and process-level connect denial. Go/Python host networking needs resource-owner review; URL/key allowlists are not a general firewall."
+      },
+      {
+        "id": "UPLOAD-PEER",
+        "status": "routing-candidate-only",
+        "detail": "Unchanged actual handler rejects ordinary bridge peers. Proposed host-network starter binds100.91.190.107:18901 and Python host-network fetches that actual address; readonly kernel route selects src100.91.190.107. Actual socket/HTTP readback still required; no CGNAT-subnet or header spoof is allowed."
+      },
+      {
+        "id": "AUTH-PEER",
+        "status": "routing-candidate-only",
+        "detail": "Direct127.0.0.1 API is not an existing trusted machine door and must fail. Proposed host-network test Workbench on100.72.169.40:18924 is reached via devbox loopback SSH forwarding through the same actual host. Kernel route selects src100.72.169.40. Existing issuer/audience/groups/JWKS/trust CIDRs stay. Existing credential path/run/secrets/devbox-authentik.env and SSH key path exist; values were not read/copied. Actual bearer/socket proof still required."
+      },
+      {
+        "id": "NO-ACCEPTANCE-CLAIM",
+        "status": "not-run",
+        "detail": "No target containers/listeners, namespace, DB/schema, models, browser or case requests were run for this package. Synthetic provider response functions can be checked without sockets. Future actual Temporal/storage/PG/Chonkie/index/body/search proof is distinct from real NIM quality, cost or full module acceptance."
+      }
+    ]
+  },
+  "scope": "Prepared artifacts/static only; no target launched or source-runtime/browser accepted."
+}

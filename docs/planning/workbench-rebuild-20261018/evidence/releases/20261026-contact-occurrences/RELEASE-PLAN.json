@@ -1,0 +1,68 @@
+{
+  "at": "2026-10-26T07:24Z",
+  "owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+  "candidate": "7f6bb498905c26709134bcefeaffb0031e73c152",
+  "proof_commit": "9c323b587ec6a712eaddca783a9407670f06e3ba",
+  "parent": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "branch": "codex/wb-contact-mapping-release-336ecdd-20261025",
+  "scope": "Existing unresolved-number read queue: return separate message-participant/call-party occurrence counts and total; qualify occurrence semantics in existing UI",
+  "paths": 5,
+  "production_paths": 3,
+  "test_paths": 2,
+  "independent_review": "Prior read-only release_candidate bounded PASS plus fresh parent exact diff/blob review26Oct",
+  "checks": {
+    "raw_git": 648,
+    "archive": 648,
+    "focused_api_pass": 43,
+    "focused_api_skip": 0,
+    "real_isolated_pg_get": true,
+    "controlled_spa_widths": [
+      390,
+      1440
+    ],
+    "lint_tsc_vite_storybook": "PASS",
+    "targeted_smoke": {
+      "pass": 14,
+      "baseline_alias_failure": 1,
+      "skip": 0
+    }
+  },
+  "limits": [
+    "Focused cached environment protected-main import missing pyarrow, older lancedb limit retained; actual managed image dependencies and postdeploy protected GET remain separate verification",
+    "Three generated Storybook cache imports changed only fixture path prefixes; exact before/after hashes retained",
+    "No full donor/module/contact materialization/narrative or owner acceptance"
+  ],
+  "source_archive_sha256": "e3ea861cff5323cc76333e8e5d9b65ac8d88497132c231750feea99052bcb27e",
+  "source_manifest_sha256": "909b9c488ecf87d70f2c7b4c41f020a4927703595620eb9463eb8707b32f46c6",
+  "proof_manifest_sha256": "5373aca2e8d34d478461c4eb63bddae1a9c86963b2fffa2f0a88b5a671655307",
+  "dist": {
+    "files": 129,
+    "bytes": 9291797,
+    "canonical_inventory_sha256": "e122fb0035ff6222bc77f8777e9a275458b5d5497cd7964a94b74fe2f023c60f"
+  },
+  "new_dependencies": false,
+  "new_external_donor": false,
+  "schema_changes": false,
+  "auth_changes": false,
+  "case_mutations_authorized": false,
+  "target": {
+    "repository": "Cursedpotential/propria",
+    "base": "/modules/Probata/probata",
+    "compose": "/deploy/workbench.yaml",
+    "watch_paths": "modules/Probata/probata/modules/workbench/**\nmodules/Probata/probata/deploy/workbench.yaml",
+    "destination_id": 1,
+    "auto_deploy": false
+  },
+  "url": "https://workbench.tilapia-skilift.ts.net/unknown-numbers",
+  "mobile_url": "https://workbench.tilapia-skilift.ts.net/m/unknown",
+  "live_policy": "VPS actual production components and backend; GET/HEAD/OPTIONS only, block mutations before transport; normal existing auth; no contact linking/import/materialization; private rows/screenshots stay VPS",
+  "rollback": {
+    "git_branch": "codex/wb-sources-nav-live-increment-20261025",
+    "git_commit_sha": "336ecdd7033a85678a451a6f4a827bb568f56026",
+    "image": "sha256:966358b791ce7deded77e0981b9fd5650a933a225094d062494c1654ceea10de",
+    "database_restore": false
+  },
+  "guard_check": "Tool confirms no app guard configured; no check asserted",
+  "status": "Review passed; refresh runtime baseline before exact two-field configuration change and sole-parent deploy"
+}

@@ -1,0 +1,421 @@
+{
+  "updated_at": "2026-10-24T17:56:59.095473+00:00",
+  "authority": "Owner 2026-10-21 07:33 EDT: maintain communication, validate completion and move to the next task while owner is at work.",
+  "automation": {
+    "id": "supervise-probata-rebuild",
+    "status": "ACTIVE",
+    "kind": "heartbeat",
+    "interval_minutes": 10,
+    "target_thread_id": "01a13a49-2627-7e40-809e-7d71d43177b6",
+    "verified_from": "C:/Users/matts/.codex/automations/supervise-probata-rebuild/automation.toml"
+  },
+  "maximum_active_build_chats": 5,
+  "advancement": "Rolling slots in documented priority order after module-readiness validation; record dependency-blocked work explicitly without marking it complete.",
+  "threads": [
+    {
+      "unit": "U01",
+      "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+      "host_id": "local",
+      "turn_id": "01a16eac-2e97-7c21-9e7d-f8c65e6b26db",
+      "status": "active",
+      "turn_status": "inProgress",
+      "cursor": "20e5534e-2e8a-46f7-a6ad-2644b99df55d:2",
+      "latest_message_id": "msg_047a93afa553ce81016adcd849b338819cafc36cd77b7de016",
+      "observed_at": "2026-10-24T16:11:14.290Z",
+      "last_observed": "active / inProgress",
+      "latest_message": "The coordinator has identified the next orchestration issue: a document workflow can finish with a partial result, but starting it again returns that finished run instead of resuming the missing stages. I\u2019m tracing the document receipts and starter behavior so retries can reuse completed work without repeating provider calls or publication.",
+      "module_complete": false,
+      "continuation_requested": "Narrative terminal-partial workflow resume using existing stage receipts; concrete consolidated-worker/starter binding proposal. Preserve completed worker integration."
+    },
+    {
+      "unit": "U03",
+      "thread_id": "01a157d3-1775-7821-bfdd-ccfd7f0001bd",
+      "host_id": "local",
+      "parent_validated_increment": "b3e29996d961b8f4939d1fd3e0e4f8b200afd56b",
+      "continuation_requested": "Exact ChatMiner provenance/license closure; pure split/undo preparation ready, product incomplete",
+      "last_observed": "active / inProgress",
+      "writer_ownership_released": true,
+      "active_slot": false,
+      "turn_id": "01a16b09-8c8b-7a32-912b-6822a1050c95",
+      "module_complete": false,
+      "cursor": "3245ab80-6502-4abc-a3d1-13bc5f9ff5e2:7",
+      "latest_message_id": "msg_040c2a66edee8fb2016adbe9e20a4881a39ffa9f8285056e95",
+      "observed_at": "2026-10-23T23:17:31.8340498+00:00",
+      "parked_gate": "Original ChatMiner authorship and imported revision/portion/grant bindings unresolved, including attributed Perplexity scope; publication/consumer integration also pending",
+      "turn_status": "completed",
+      "status": "parked_dependency",
+      "latest_message": "Parked acknowledgement received. Preserve source/worktree; pure split/undo readiness retained, license not cleared"
+    },
+    {
+      "unit": "U04",
+      "thread_id": "01a157d4-d69a-7ee1-8aab-37a5beddded4",
+      "host_id": "local",
+      "turn_id": "01a16eac-c0cf-7e32-9383-8c5116c0175d",
+      "status": "active",
+      "turn_status": "inProgress",
+      "cursor": "0d8572c8-a2da-4191-93b0-f4c0ad16a735:2",
+      "latest_message_id": "msg_0617360413ca28f7016adcd86ed11881a1bbabc6b6ad9bea87",
+      "observed_at": "2026-10-24T16:11:14.290Z",
+      "last_observed": "active / inProgress",
+      "latest_message": "I\u2019ll preserve the completed routing correction and check the current narrative-import handoff against the Sources UI and document APIs. Then I\u2019ll build the missing entry and reader behavior supported by those routes, and verify it on the VPS with the actual components.",
+      "module_complete": false,
+      "continuation_requested": "Sources narrative paste/upload and typed document reader through existing submit/read routes. Preserve real-reader routing correction."
+    },
+    {
+      "unit": "U09",
+      "thread_id": "01a157d8-9bcf-7241-8b1e-e175afcdb246",
+      "host_id": "local",
+      "worktree": "_worktrees/wb-context-search-continuation-20261023",
+      "turn_id": "01a16eac-f995-7390-b26c-da0a2d28bbc1",
+      "status": "active",
+      "turn_status": "inProgress",
+      "cursor": "fd7f2c37-3dbe-49a3-ba19-2bb151e5e43f:2",
+      "latest_message_id": "msg_04e25014a371e030016adcd883f110819d883668ec9f97d9cd",
+      "observed_at": "2026-10-24T16:11:14.290Z",
+      "last_observed": "active / inProgress",
+      "latest_message": "I\u2019ll preserve the delivered map and check how search results can open the existing readers. I\u2019ll read the current narrative handoff and source bindings first, then connect the supported paths. Any missing binding will be reported explicitly.",
+      "module_complete": false,
+      "continuation_requested": "Mobile search/map source-return reader host and exact typed narrative passage return; no invented source/master pins."
+    },
+    {
+      "unit": "U18",
+      "thread_id": "01a157e0-348c-79b2-919a-ed69802e12da",
+      "host_id": "local",
+      "turn_id": "01a15e2b-34da-7191-9ca9-626aa030d542",
+      "status": "idle",
+      "turn_status": "completed",
+      "cursor": "4d3121a1-02c8-4641-a7d5-d81fc60b1fbc:4",
+      "latest_message": "/result inspection code that fits our existing readers The existing message-browser comment explicitly says no RAGFlow source was copied . That is inspiration, not completed code adoption. Chunk-boundary preview The recorded goin18 reference Non-persisting previews with source offsets and chunk boundaries The reference exists, but its exact repository and license are still unresolved. It cannot honestly be marked adopted. Vector inspection and navigation Weavit UI and MrPeker/turbopuffer-gui Collection browsing, record/vector inspection, filtering, query controls and navigation back to source U09\u2019s current handoff explicitly says it copied no third-party runtime code from them. It implemented inspection patterns. Actual donor-code reuse remains unfinished. Visual vector exploration regl-sc",
+      "active_slot": false,
+      "module_scope_ready": true,
+      "product_complete": false
+    },
+    {
+      "unit": "U10",
+      "thread_id": "01a15e4c-f1f7-7dc0-af20-175022e08c22",
+      "host_id": "local",
+      "worktree": "_worktrees/wb-bulk-review-continuation-20261023",
+      "turn_id": "01a16ea6-851d-7943-8e57-b0d5073bd10c",
+      "observed_at": "2026-10-24T16:11:14.290Z",
+      "last_observed": "active / inProgress",
+      "turn_status": "inProgress",
+      "latest_message": "The code confirms the mismatch: native candidates are saved without quotes, but package editing sends that quote-free row to a verifier that needs the external quote. There\u2019s a second case to handle: an edited replacement has a new content digest while its evidence bundle still describes the original extraction. I\u2019m checking the existing replacement links so later edits and acceptance can verify that original support without putting quotes back into PostgreSQL.",
+      "module_complete": false,
+      "cursor": "31d94de9-25a0-4d81-8e80-578022c2113b:3",
+      "status": "active",
+      "latest_message_id": "msg_0a0cdfb1a74d37a3016adcd77a383081a1a04513847bedfe0c",
+      "continuation_requested": "Native package-candidate edits must reconstruct external evidence without storing quotes in PostgreSQL; narrow isolated transaction/retry tests."
+    },
+    {
+      "unit": "U12",
+      "thread_id": "01a16b0b-e086-73e1-98ec-7e5158077371",
+      "host_id": "local",
+      "status": "parked_dependency",
+      "turn_status": "completed",
+      "turn_id": "01a16ea7-0afc-79e0-b57a-1293c37f812f",
+      "cursor": "77d9c641-239e-40b7-973d-2c757d2fa496:4",
+      "active_slot": false,
+      "module_complete": false,
+      "requested_worktree": "_worktrees/wb-kimi-extractor-20261023",
+      "observed_at": "2026-10-24T16:40:42.308414+00:00",
+      "last_observed": "active / inProgress",
+      "latest_message": "The approved vocabulary defines statement and relationship-assertion records, but it does not supply deployable graph endpoint mappings. I can complete the extraction layer using literal, source-pinned endpoints and approved predicates; these will remain unverified context assertions for later mapping. I\u2019m also preserving explicit attribution, negation, modality and time phrases so a denial or hypothetical does not become a bare relationship claim.",
+      "continuation_requested": "Retained grounded statements and relationships using existing model and approved graph vocabulary; fake/recorded providers.",
+      "latest_message_id": "msg_0d12e4033f8e4130016adcdd8974f8819ca2ae5b47850788f3",
+      "writer_ownership_released": true,
+      "readiness_commit": "85d05dd7b105833fd03a0efa67c28449c81aad04",
+      "tested_commit": "8f7722de386bfe0ae8c936edb690850823472894",
+      "parked_gate": "U01 real retained opener/model identity/immutable result writer/durable Activity integration; U16 exact graph mapping/projection; U10/U17 typed selected transfer. Pure model readiness only.",
+      "parent_validation": {
+        "source_hashes": 26,
+        "top_level_tests": 44,
+        "total_tests": 73,
+        "failures": 0,
+        "unicode_spans_independently_reopened": 20,
+        "reviewer": "parent-delegated read-only early_graph_slice",
+        "vps_suite_rerun": false
+      }
+    },
+    {
+      "unit": "U16",
+      "thread_id": "01a16ec9-eb5b-7f32-8d86-3918e6894de2",
+      "host_id": "local",
+      "active_slot": true,
+      "module_complete": false,
+      "turn_id": "01a16ec9-fc71-7d00-80e3-7182d1e4fe91",
+      "status": "active",
+      "turn_status": "inProgress",
+      "observed_at": "2026-10-24T16:48:18.605862+00:00",
+      "worktree": "_worktrees/wb-neo4j-explorer-20261024",
+      "continuation_requested": "Early retained qualified assertions -> broad Neo4j projection/readback -> midpoint collection account comparison/source return; shared persistence U10/U01, Surreal U17.",
+      "authority": "Owner24Oct architecture update and explicit midpoint approval GitHubissue12comment6386620093; replaces explicitly released U12 slot."
+    }
+  ],
+  "parent_validation": {
+    "checked_at": "2026-10-21T08:49:07.044937-04:00",
+    "scope": "Parent read-only source/receipt/byte/log inspection; child VPS tests not rerun",
+    "U01": {
+      "head": "68d42cc45589187bc28386af61b5a190452fbe71",
+      "checked_files": 11,
+      "source_hash_mismatches": [],
+      "go_top_level_passes": 42,
+      "go_passes_including_subtests": 63,
+      "go_failures": 0,
+      "python_passes": 15,
+      "scope": "Parent source/hash/log read, not fresh suite run or live Temporal cluster",
+      "module_complete": false,
+      "remaining": "Separate stage Activities; shared durable transport/configuration/catalog/readback; authenticated retained facade; peer extractors/projections"
+    },
+    "U03": {
+      "head": "13b03627b7a7c67b280e383d5c99b0d3780d94f4",
+      "checked_files": 41,
+      "source_hash_mismatches": [],
+      "artifact_count": 10,
+      "artifact_hash_or_length_mismatches": [],
+      "saved_vps_tests": 82,
+      "cold_process": {
+        "source_count": 4,
+        "unit_count": 15,
+        "asset_count": 1,
+        "asset_occurrences": 2,
+        "originals_read": false,
+        "network_or_database_reads": false
+      },
+      "parent_scope": "Full scoped handoff, crossformat.py critical source and exact artifact/source/log readback; no fresh parent test run",
+      "functional_increment_verified": true,
+      "vendor_license_recertification": false,
+      "pdf_binary_extraction_verified": false,
+      "module_complete": false,
+      "production_integrated": false,
+      "deployed": false,
+      "indexed": false,
+      "owner_accepted": false,
+      "resolver_acceptance": "Partial: v2 missing-contribution fallback review/fix outstanding"
+    },
+    "U04": {
+      "head": "2bb872e1820338c300fde783d9f08db579fc44fe",
+      "checked_files": 13,
+      "source_hash_mismatches": [],
+      "tests": "Saved VPS smoke228pass/5skipped; phone390/desktop1440 and retry/return checks",
+      "donor": "RAGFlowbcbfc676f32168aa16ee9f25231231d31d70b69c Apache2.0 actual TxtPreviewer/decoder runtime import",
+      "scope": "Source/import/provenance/readback and retained browser screenshots reviewed; no new parent browser run",
+      "accessibility_remaining": "Partial-master story color contrast incomplete",
+      "module_complete": false,
+      "remaining": "Owned package host/read API, production transport, U01 actions and U10 persistence, full donor chunk/result assembly"
+    },
+    "U09": {
+      "head": "3958189107988a9ac7500412187f201489e941ce",
+      "checked_files": 57,
+      "source_hash_mismatches": [],
+      "python_passes": 20,
+      "recovered_passes": 44,
+      "callback_passes": 7,
+      "scope": "Parent source/hash/log read; actual Chonkie and fixed-vector isolated Weaviate child receipts; no real provider quality proof",
+      "module_complete": false,
+      "remaining": "Actual donor adaptations, numeric vectors/neighborhood/map, production BFF/loader/routing and acceptance"
+    }
+  },
+  "next_work": {
+    "U01": "Pinned U09 395818910 received after parent57-file/source/log review. Implement separate Activity wrappers/registration/versioned Go scheduling with no body history; retain compatibility. Continue read-only existing transport binding discovery. U01 68d42cc parent11-file/source/log gate passed.",
+    "U03": "Parent independently reviewed 13b03627b7a7c67b280e383d5c99b0d3780d94f4, complete native-profiles handoff and crossformat.py. All41 current source hashes and10 artifact hashes/lengths match;82-test log and separate cold-process readback inspected. This bounded increment is validated, not fullU03/product acceptance. Before releasing/parking your slot, finish a short module-readiness closeout against U03's saved brief: verify retained chatminer source origin/license/required notices at an exact revision (current handoff leaves this unresolved), and name remaining owned work vs concrete U01/U04/U07/U09/U10 dependencies. Read U07-document-tools.md: actual PDF/OCR binary tools belong to that tool owner; identify the existing compatible PDF-to-print-page seam and exact adapter request, do not build a parallel PDF engine or claim print text tested PDF extraction. Similarly supply the minimal scalable package contract U01 can implement through existing VersionStore without guessing production placement. For undo/split, identify precisely what existing immutable generations already support and what pure composition operation remains yours; do not handwave it as a UI dependency. Complete a bounded owned gap if independently implementable; otherwise provide a checkpoint ready to park with exact unresolved gates. Do not keep expanding generic profile coverage merely to stay busy. Preserve current source; no productionwrites,paidcalls/quarantine or peer-file edits. Continue in sameworktree. Parent is relaying ai-master-locator/v2/source-native-value/v1 now.\nOwnership clarification: U07 excludes AI exports; AI-specific print/PDF adapter remains U03, reusing existing parser engines.",
+    "U04": "Parent checked U04 2bb872e1820338c300fde783d9f08db579fc44fe plus its 6bae00542 predecessor handoff. All13 increment-3 source hashes match, saved smoke reports228passed/5skipped, and I inspected phone reader/desktop complete-work screenshots and exact donor source/license/adaptation records. This validates the bounded donor/runtime increment, not whole U04. Continue owned package-host and corresponding read integration against the existing context-package-workspace.tsx (retained f3f92aef) and backend-package-review (5ccd35c); inspect current dirty states and port only owned committed seams, preserving other work. Before writing, confirm against actual code and stop/report contradictions. Raw AI opening must be independent of extraction success. Handle U034d943 package archive.member rows distinctly, including opaque members, missing bindings and complete contributions. U01 owns shared retention/dispatch; do not invent a production destination or unsupported3-toolRunAPI. U10 is now active thread01a15e4c-f1f7-7dc0-af20-175022e08c22 and owns overlays; coordinate through parent/current contracts, not a parallel mark store. Owner08:07 clarification reinforces cross-format conversation union: officialJSON, multipleChrome/pluginHTML/Markdown/JSON, prints/PDF may each add unique content. UI must show source contribution/Already included/Adds content/Has differences/Possible match from U03 authoritative decisions, never same-file hashes or text similarity as proof. Keep exact native vs rendered/OCR locator distinctions and separate package integrity from completeness. Inspect existing backend seams and implement your owned authorized read adapter/composition if feasible; if only peer transport blocks completion, record exact request/result/interface and finish remaining independent host work. ConcreteVPS syntheticbrowser proof for page-to-reader-to-result return, keyboard, phone, unavailable/retry/reopen. No Windowsbrowser/productionwrites/deployment. Keep full RAGFlow chunk/resultinspection scope visible; adoptingTxtPreviewer alone doesn't close it. Report exact owned readiness and remainingdependencies.",
+    "U09": "Continue actual licensed Weavit/turbopuffer and visual-map donor adaptation. Preserve owner cross-format identity/contribution rules; master union remains U03.",
+    "U18": "Continue your current donor coverage and Leave/Set/Clear increment. At completion provide a precise module-ready assessment against your U18 brief, including actual reusable APIs, copied-source pins/licenses, browser receipts and any missing owned controls. Do not keep starting speculative donor widgets just to remain busy: once the required shared primitives/compositions are verified, identify U04/U10 integration dependencies and release the slot for the next queued unit. Component readiness is separate from persistent review semantics and product acceptance. U04 remains the reader owner, U10 the queued bulk mutation owner. The parent will inspect your actual code and evidence before advancing.",
+    "U10": "Resumed same chat after workspace routing timeout; reuse existing checks; fix2lint errors and finish isolated PostgreSQL persistence/VPS browser proof. Current76a2344 not parentvalidated."
+  },
+  "no_new_chats_created": true,
+  "deployment_authorized": "Parent-coordinated scoped donor/application integration and governed deployment after readiness; no competing module deployments or real-case mutations",
+  "latest_owner_correction": "dispatch/OWNER-CORRECTIONS-20261024.md",
+  "processing_order": "scan/tag -> split -> Chonkie chunk; task-specific neural only",
+  "donor_rows": 127,
+  "active_units": [
+    "U01",
+    "U04",
+    "U09",
+    "U10",
+    "U16"
+  ],
+  "latest_checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261024-1355.json",
+  "current_handoff_record": "document:propria_docs_planning_workbench_rebuild_20261018_handoff_current_md",
+  "queued_count": 12,
+  "cross_format_correction": "2026-10-21 08:07 EDT; official, Chrome/plugin, print/PDF contribution union",
+  "latest_additive_docstore_records": [
+    "document:18121xy4p2nq3pr8clgf",
+    "document:6fo15jr5wg1c7ei8tpcg",
+    "document:3igcrj342a6n8a3e0n1e"
+  ],
+  "latest_peer_contract_relay": "Verified U03 contract change: commit13b03627b7a7c67b280e383d5c99b0d3780d94f4, HANDOFF-2026-10-21-U03-native-profiles.md in module docs/handoffs. Parent matched41source and10artifact hashes/lengths and reviewed82-test/cold-process proof. New crossformat.py factors repeated rendered text into shared references; source-specific original values are native.source_value(unit, exact_source_ref, units), not the unit's primary propria.native field. Existing mappings remain ai-master-locator/v1. Factored mappings are ai-master-locator/v2 with native_value_pointer=/extensions/propria.contributions and native_resolver=source-native-value/v1; select exact contribution source_ref and resolve template/text_slots. The array pointer is not the original source value; do not substitute an inferred conversation ID for an absent native ID. U03 synthetic JSON+HTML+Markdown+printtext proves component union/coldreopen; not actualPDF/OCR parser quality. Reconcile this versioned contract in your owned adapter without changing U03 producer. Keep available context independent of strict integrity checks. Add focused v2 supported and malformed/missing contribution tests before claiming current cross-format sourceopening/extraction works; no need to rerun unrelated suites unless changes require it. This is additive to your currentwork, not a restart/deployment request.",
+  "production_binding_gap": {
+    "receipt": "_worktrees/wb-workflow-contracts-20261020/modules/Probata/probata/docs/handoffs/u01-portable-stages-20261021/live-bindings.json",
+    "observed_at": "2026-10-21T13:01:14Z",
+    "shared_worker_ai_content_volume": true,
+    "portable_root_configured": false,
+    "starter_ai_content_mount": false,
+    "portable_derivative_destination_verified": false,
+    "portable_generation_relationship_interface_verified": false,
+    "action": "U01 prepares concrete proposal; parent integration lane decides; stopped source-placement not resumed"
+  },
+  "source_resolver_gap": {
+    "status": "open; U03 verification/fix requested",
+    "observed_source": "13b03627 native.py _source_value lines491-495",
+    "finding": "When no contribution matches, returns primary propria.native if present. Valid legacy fallback must not mask a missing v2 source contribution. Parent read actual source; no new parent runtime reproduction.",
+    "owner": "U03 strict versioned resolver; U04 one shared TypeScript resolver if required; U09 strict mapping checks",
+    "gate": "Do not accept cross-format source-opening correctness for missing v2 contributions until focused negative/parity tests pass"
+  },
+  "latest_parent_checkpoint": {
+    "source_commit": "b3e29996d961b8f4939d1fd3e0e4f8b200afd56b",
+    "gate": "pure split/undo preparation ready; module partial",
+    "tested_sources_matched": 49,
+    "vps_tests": 102,
+    "docstore": "related502 get500 governed write unavailable; no indexing",
+    "observed_at": "2026-10-23T18:58:18.2314418-04:00"
+  },
+  "latest_observation": "Live97040bc3a SMS Results verified; ten current Docstore source/index bodies exact. Narrative assembly and collection authority mapping continue. U04 writer release requested; U10 final reader source under independent review.",
+  "rolling_assignment": {
+    "parked_unit": "U12",
+    "assigned_unit": "U16",
+    "thread_id": "01a16ec9-eb5b-7f32-8d86-3918e6894de2",
+    "verified_active": true,
+    "parent_validation": "dispatch/U12-PARENT-VALIDATION-20261024.json"
+  },
+  "latest_docstore_confirmation": {
+    "at": "2026-10-24T17:56:59.095473+00:00",
+    "confirmed": true,
+    "documents": 10,
+    "source_generation": "9e2cf6a2cb6b4210a34eb35bbe96fec8",
+    "source_plan_id": "158e62a0a284a267682c035ef3ab46423bbbaf35292ce274dfb09e11984efa4e",
+    "source_bytes_readback_equal": 10,
+    "indexed_body_bytes_readback_equal": 10,
+    "completed_worker_run": "cc0dcfccd00147788a6f38f612ceee5d",
+    "completed_at": "2026-10-24T17:37:56.641822+00:00",
+    "eligible_documents": 1206,
+    "observed_documents": 1206,
+    "missing": 0,
+    "unexpected": 0,
+    "hash_mismatches": 0,
+    "retained_source_files": 1635,
+    "source_mirror_files": 1645,
+    "retractions": 0,
+    "limits": [
+      "Confirms these ten current documents; no automatic delivery claim for other new module handoffs.",
+      "Native governance related-update/handoff operations still report403; source/index/get confirmation uses governed supported operations."
+    ],
+    "verified_receipt": "evidence/docstore-release-20261024-1738/VERIFIED.json"
+  },
+  "historical_handoff_records": [
+    "document:n76j29ilvjllkr3dc14n"
+  ],
+  "parent_release_owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "latest_parent_reviews": {
+    "U04": {
+      "commit": "49fbc1c07",
+      "sources_matched": 479,
+      "focused_reader_suite": "6 passed/0 skipped on VPS, actual components and synthetic HTTP",
+      "gate": "bounded reader routing increment verified; production/backend integration open"
+    },
+    "U09": {
+      "commit": "a7fa427ea",
+      "sources_matched": 26,
+      "gate": "source/donor/log review; actual regl runtime and retained two-width browser receipts read; full module/source-return integration open"
+    },
+    "U01": {
+      "commits": [
+        "c1d778a35db9b2e26fcc72e485fa7feaf89fd398",
+        "1e3b13132cdfd7bc3e058a055de6a4dea044fa85"
+      ],
+      "gate": "delivered, independent final byte/log review pending; real storage/catalog bindings open"
+    },
+    "U12": {
+      "commits": [
+        "afaf1f64b78a841dcf56991c81e3d722fb79ec71",
+        "963e165893c7bcd34baeaad315ec8037af334d61"
+      ],
+      "gate": "partial entity/event model increment; statements/relationships continuation active; runtime integration open"
+    }
+  },
+  "latest_additional_owner_coordination": {
+    "chat": "01a157d6-84ee-7792-8da1-a355e3f24fd6",
+    "verified_human_message_ids": [
+      "01a16ea0-9112-7ee3-a652-e5428e63f904",
+      "01a16ea1-1fc8-7a42-af40-9514f8eede1c"
+    ],
+    "scope": "Coordinate the existing narrative/report/rebuild work for a deployed testable increment; parent remains sole release writer.",
+    "peer_task": "Read-only exact consolidated worker/starter/workbench source, mount, URL and rollback inspection; no sixth builder or release mutation.",
+    "release_evidence_status": "Peer reports historical deployed builds older than main and absent narrative worker modules; parent independent release readback pending."
+  },
+  "latest_continuations": {
+    "U01": "Narrative terminal-partial workflow resume using existing stage receipts; concrete consolidated-worker/starter binding proposal. Preserve completed worker integration.",
+    "U04": "Sources narrative paste/upload and typed document reader through existing submit/read routes. Preserve real-reader routing correction.",
+    "U09": "Mobile search/map source-return reader host and exact typed narrative passage return; no invented source/master pins.",
+    "U10": "Native package-candidate edits must reconstruct external evidence without storing quotes in PostgreSQL; narrow isolated transaction/retry tests.",
+    "U12": "Retained grounded statements and relationships using existing model and approved graph vocabulary; fake/recorded providers."
+  },
+  "release_policy": "Release each independently usable verified increment immediately through one parent release owner per managed application; do not wait for complete rebuild.",
+  "early_graph_priority": {
+    "next_available_slot": "U16",
+    "subsequent_slot": "U17",
+    "contract": "dispatch/EARLY-GRAPH-RELEASE-20261024.md",
+    "gates": "Explicit dependency/ownership release and actual five-slot readback before rolling replacement."
+  },
+  "release_assembly": {
+    "owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+    "branch": "codex/wb-reader-release-20261024",
+    "base": "7eb2981bfb72b2f1341c56aad14a4d6052878769",
+    "worktree": "_worktrees/wb-reader-release-20261024",
+    "scope": "read-only human extracted package RAGFlow Results inspection",
+    "status": "deployed; bounded live SMS Results verified",
+    "managed_app": "xjbuo6drbwjfby75lalk8bk7",
+    "commit": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "deployment_uuid": "0ym11oos9ljgamajvsygcwli",
+    "image_id": "sha256:c6f069177a7d65a9ca04c6ec4145d55699f4a9318975f79ccaffe3ebe4cf5d9e",
+    "url": "https://workbench.tilapia-skilift.ts.net/read",
+    "owner_accepted": false,
+    "current_deployed_sha": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "next_increment": "Narrative Sources/read/scan-tag/split/Chonkie/scoped search",
+    "next_deployed": false
+  },
+  "midpoint_approval": {
+    "comment": 6386620093,
+    "url": "https://github.com/Cursedpotential/propria/issues/12#issuecomment-6386620093",
+    "verified": true,
+    "relayed_to": [
+      "U04",
+      "U10",
+      "U16",
+      "Legal Research Reports"
+    ],
+    "U15": "queued; saved brief updated, no duplicate chat created"
+  },
+  "latest_live_release": {
+    "receipt": "evidence/releases/20261024-97040bc3a/RELEASE-VERIFIED.json",
+    "commit": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "widths": [
+      390,
+      1440
+    ],
+    "keyboard_reopen_source_return": true,
+    "narrative_complete": false,
+    "midpoint_conflicts_complete": false,
+    "owner_accepted": false
+  },
+  "historical_docstore_confirmations": [
+    {
+      "confirmed": true,
+      "verified_receipt": "evidence/docstore-confirmation-20261023-1935/VERIFIED.json",
+      "documents": 4,
+      "other_source_files_retained": 1632,
+      "retractions": 0,
+      "completed_worker_run": "05b75854417d4e439eea6b4d17779fa6",
+      "eligible_documents": 1197,
+      "missing": 0,
+      "unexpected": 0,
+      "hash_mismatches": 0,
+      "source_generation": "65a10c811be544d4b349e3c33697856a",
+      "limits": [
+        "The four named source/index bodies match exactly. This does not verify universal automatic delivery or newer unit handoffs.",
+        "Native governance related-update access still returns403; document source/index API reads and exact delivery verified independently.",
+        "Queued request25030c44 no longer exists; actual completed worker05b75854 and fresh attribution establish indexing."
+      ]
+    }
+  ]
+}

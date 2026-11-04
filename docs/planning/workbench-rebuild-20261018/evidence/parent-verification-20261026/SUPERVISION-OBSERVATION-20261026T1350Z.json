@@ -1,0 +1,221 @@
+{
+  "at": "2026-10-26T13:51:46.893939+00:00",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ],
+  "snapshots": [
+    {
+      "unit": "U01",
+      "data": {
+        "timedOut": true,
+        "wake": null,
+        "polls": [
+          {
+            "schemaVersion": 1,
+            "cursor": "53198d58-eb52-4799-9d83-366fc919cea0:15",
+            "revision": 15,
+            "changed": true,
+            "thread": {
+              "id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+              "hostId": "local",
+              "status": {
+                "type": "active",
+                "activeFlags": []
+              }
+            },
+            "latestTurn": {
+              "id": "01a17876-55a8-71c2-b527-41394b1fc4fc",
+              "status": "inProgress",
+              "error": null,
+              "startedAt": 1793022383,
+              "completedAt": null,
+              "durationMs": null
+            },
+            "latestAssistantMessageId": "msg_08a7c0f561bd684a016adf59b1b43c819f89505655c394989f",
+            "latestAssistantMessage": {
+              "id": "msg_08a7c0f561bd684a016adf59b1b43c819f89505655c394989f",
+              "turnId": "01a17876-55a8-71c2-b527-41394b1fc4fc",
+              "phase": "commentary",
+              "text": "I\u00e2\u20ac\u2122ll read the amended scope, then copy and verify the pinned inputs in the approved root directory. I\u00e2\u20ac\u2122ll run the build under the specified resource limits, followed by the selected compatibility tests if compilation succeeds."
+            },
+            "latestToolMarkerId": "exec-6b4f3cbd-e3ca-4373-bf3d-9bee89515520",
+            "latestToolMarker": {
+              "id": "exec-6b4f3cbd-e3ca-4373-bf3d-9bee89515520",
+              "turnId": "01a17876-55a8-71c2-b527-41394b1fc4fc",
+              "type": "fileChange",
+              "name": "fileChange",
+              "status": "completed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "unit": "U15",
+      "data": {
+        "timedOut": false,
+        "wake": {
+          "reason": "inactiveStatus",
+          "threadId": "01a16f18-656e-7891-ba50-c8c682f69db3",
+          "hostId": "local"
+        },
+        "polls": [
+          {
+            "schemaVersion": 1,
+            "cursor": "0fe4b449-ba67-4afc-91fb-e0ecc1cd3067:1",
+            "revision": 1,
+            "changed": false,
+            "thread": {
+              "id": "01a16f18-656e-7891-ba50-c8c682f69db3",
+              "hostId": "local",
+              "status": {
+                "type": "notLoaded"
+              }
+            },
+            "latestTurn": {
+              "id": "01a171cb-4246-7ee2-92f7-c11dfeea2713",
+              "status": "completed",
+              "error": null,
+              "startedAt": 1792910508,
+              "completedAt": 1792911102,
+              "durationMs": 593609
+            },
+            "latestAssistantMessageId": "msg_0e00a90c2ddd95f5016adda6edde6c81a0bac2a05050609795",
+            "latestAssistantMessage": null,
+            "latestToolMarkerId": "exec-bb5d6f49-beb8-42ac-bad2-46a74cd8ba3b",
+            "latestToolMarker": null
+          }
+        ]
+      }
+    },
+    {
+      "unit": "U02",
+      "data": {
+        "timedOut": false,
+        "wake": {
+          "reason": "inactiveStatus",
+          "threadId": "01a17216-be5c-7a62-aacf-f476e0cf3ed3",
+          "hostId": "local"
+        },
+        "polls": [
+          {
+            "schemaVersion": 1,
+            "cursor": "68176c17-42d8-4770-8e87-6f0f5032610e:1",
+            "revision": 1,
+            "changed": false,
+            "thread": {
+              "id": "01a17216-be5c-7a62-aacf-f476e0cf3ed3",
+              "hostId": "local",
+              "status": {
+                "type": "notLoaded"
+              }
+            },
+            "latestTurn": {
+              "id": "01a1729e-963c-7301-864c-2d6a63fa9376",
+              "status": "completed",
+              "error": null,
+              "startedAt": 1792924359,
+              "completedAt": 1792924528,
+              "durationMs": 168796
+            },
+            "latestAssistantMessageId": "msg_0d4671ed9fbec478016adddb5ac0a88192bff65802b831cebb",
+            "latestAssistantMessage": null,
+            "latestToolMarkerId": "exec-bbaf3c40-f48b-49c0-9224-d5f9837be4aa",
+            "latestToolMarker": null
+          }
+        ]
+      }
+    },
+    {
+      "unit": "U11",
+      "data": {
+        "timedOut": false,
+        "wake": null,
+        "polls": [
+          {
+            "schemaVersion": 1,
+            "cursor": "6a24c6c4-cb39-4794-a4ec-f87bc2107f5e:2",
+            "revision": 2,
+            "changed": false,
+            "thread": {
+              "id": "01a17251-d7d0-7210-94c0-3e418ef896fc",
+              "hostId": "local",
+              "status": {
+                "type": "idle"
+              }
+            },
+            "latestTurn": {
+              "id": "01a17860-5d28-7c82-b068-5549f254ba4e",
+              "status": "completed",
+              "error": null,
+              "startedAt": 1793020944,
+              "completedAt": 1793021204,
+              "durationMs": 259981
+            },
+            "latestAssistantMessageId": "msg_020be24bb8bd39b3016adf54da8370819ca774a206345abce6",
+            "latestAssistantMessage": null,
+            "latestToolMarkerId": "exec-2eee0912-6042-4505-957b-99f2bcb44c6b",
+            "latestToolMarker": null
+          }
+        ]
+      }
+    },
+    {
+      "unit": "U05",
+      "data": {
+        "timedOut": true,
+        "wake": null,
+        "polls": [
+          {
+            "schemaVersion": 1,
+            "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:8",
+            "revision": 8,
+            "changed": true,
+            "thread": {
+              "id": "01a17836-7bdc-73d3-bf2c-3e69e4216629",
+              "hostId": "local",
+              "status": {
+                "type": "active",
+                "activeFlags": []
+              }
+            },
+            "latestTurn": {
+              "id": "01a1786b-0f1d-72a3-80e2-7537d7bbdad9",
+              "status": "inProgress",
+              "error": null,
+              "startedAt": 1793021644,
+              "completedAt": null,
+              "durationMs": null
+            },
+            "latestAssistantMessageId": "msg_04e9ae83a4cd0245016adf5a8c756081a3870815fffe6f5633",
+            "latestAssistantMessage": {
+              "id": "msg_04e9ae83a4cd0245016adf5a8c756081a3870815fffe6f5633",
+              "turnId": "01a1786b-0f1d-72a3-80e2-7537d7bbdad9",
+              "phase": "commentary",
+              "text": "The fixes are committed as 834584cbc1b91f75ef66079b03442fef394affcb. Local checks passed: 15 client/attribution tests, 10 reader render tests, 13 offline assignment tests, TypeScript checking, focused lint, and harness syntax checking. The original session also confirms the prior final browser run exited successfully and records both screenshot timeouts. I\u00e2\u20ac\u2122ll include those records in the handoff. The new browser safeguards still need execution, and the earlier archive remains qualified as partly CRLF-transformed rather than byte-identical to Git."
+            },
+            "latestToolMarkerId": "exec-23ff8b53-cd99-49c0-9942-08cb03c267f9",
+            "latestToolMarker": {
+              "id": "exec-23ff8b53-cd99-49c0-9942-08cb03c267f9",
+              "turnId": "01a1786b-0f1d-72a3-80e2-7537d7bbdad9",
+              "type": "commandExecution",
+              "name": "commandExecution",
+              "status": "completed"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "U05_new_fix_commit_claim": "834584cbc1b91f75ef66079b03442fef394affcb",
+  "U05_fix_source_independent_review": "Assigned existing api_diagnosis_26, read-only; not yet accepted",
+  "U01_root_build": "Active under previously exact-governed scope; no completed build claim",
+  "new_followup_build_request": false,
+  "new_deployment": false,
+  "semantic_index_verified": false,
+  "no_new_owner_action": true
+}

@@ -1,0 +1,76 @@
+{
+  "at": "2026-10-26T13:41:24.414409+00:00",
+  "verdict": "BOUNDED_SOURCE_ASSEMBLY_AND_RETAINED_PROOF_IDENTITIES_PASS",
+  "full_source_test_gate": false,
+  "product": "752308d2ac211cd72a129b6b6d2423dff97573cb",
+  "base": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+  "proof": "05486426865231679378bebaa05e5aa53e70c1cb",
+  "delivery": "bad40c29d95f2c51ce8672333f02383ed79f23bf",
+  "reviews": [
+    {
+      "path": ".local/wb-supervision-20261026/u01-curated-independent-review/INDEPENDENT-REVIEW-20261026.md",
+      "bytes": 9582,
+      "sha256": "e576ba856089226506ed896ef7310ad936d3292a1cf191eb6adc8902230cdd79"
+    },
+    {
+      "path": ".local/wb-supervision-20261026/u01-curated-independent-review/SOURCE-AND-PROOF-PINS-20261026.json",
+      "bytes": 12801,
+      "sha256": "29092cef306d58457d72d7d44bbdef791c447d895d5e9c70fc70bf061a37a346"
+    }
+  ],
+  "source": {
+    "paths": 24,
+    "production": 18,
+    "tests": 6,
+    "insertions": 3307,
+    "deletions": 0,
+    "raw_1c_production": 15,
+    "raw_1c_tests": 5,
+    "manifest_raw_git_exact": 5497,
+    "remote_before_after_reported": 5496,
+    "proof_artifacts_exact": 14,
+    "dependencies_auth_case_other_routes_compose_unchanged": true
+  },
+  "actual_contract_tests": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "exit": 0,
+    "log_sha256": "e47ff886fd883e701d1731b6c2d028a8865afbc1753bb49e20c5a31008baaa3b"
+  },
+  "production_compile_plan": {
+    "compile_actions": 940,
+    "link_actions": 1,
+    "executed": false,
+    "typechecked": false,
+    "binary": false
+  },
+  "HTTP_compatibility_executed": false,
+  "SQL_executed": false,
+  "capacity_gate": {
+    "reserve_bytes": 1073741824,
+    "post_test_available_bytes": 1246748672,
+    "above_reserve_bytes": 173006848
+  },
+  "remaining": [
+    "Full curated compilation/linking",
+    "Actual HTTP/auth/mode/legacy compatibility",
+    "Authorized SQL and same-principal schema/RLS/registration/catalog authority",
+    "Genuine workflow/catalog root under accepted constructor; metadata-only redesign separate",
+    "Governed image/config/rollback/deployment/live acceptance"
+  ],
+  "source_unit_tables": "Dormant document helpers; not automatic native metadata GET prerequisites.",
+  "docstore": {
+    "record_id": "document:sv7xoryvdwf6xd41brmi",
+    "source_commit": "05486426865231679378bebaa05e5aa53e70c1cb",
+    "source_path": "modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-26-U01-curated-native-starter.md",
+    "source_bytes": 10584,
+    "source_sha256": "c10b0347e3ae9076fe2d09c31bc1a85aaf8c6eef383ca4fef39b859108aac054",
+    "returned_bytes": 10584,
+    "returned_sha256": "c10b0347e3ae9076fe2d09c31bc1a85aaf8c6eef383ca4fef39b859108aac054",
+    "exact_raw": true,
+    "equal_text_after_CRLF_normalization_and_terminal_trim": true,
+    "semantic_indexing_verified": false
+  },
+  "old_worktree_proofs_preserved": true
+}

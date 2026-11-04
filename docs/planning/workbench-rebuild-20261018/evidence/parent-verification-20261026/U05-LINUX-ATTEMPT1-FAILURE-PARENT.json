@@ -1,0 +1,109 @@
+{
+  "observed_at": "2026-10-26T16:13:31Z",
+  "unit": "U05",
+  "product_commit": "834584cbc1b91f75ef66079b03442fef394affcb",
+  "preparation_commit": "49596241522826a280923d04c21286fee6a6a957",
+  "seal_sha256": "1bc9707898902c7893901549bdd601d9cce7fff07f39cb42cf0d3ecaade2f47c",
+  "status": "one authorized isolated attempt failed; authority consumed; no retry authorized",
+  "host": "ovh-files",
+  "container_id": "bbbc8285080782b2d73930260f16f1b5125a9713221c10390e0638d834e8fd64",
+  "container_state": {
+    "Status": "exited",
+    "Running": false,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 0,
+    "ExitCode": 1,
+    "Error": "",
+    "StartedAt": "2026-10-26T16:08:24.230517244Z",
+    "FinishedAt": "2026-10-26T16:08:45.432223985Z"
+  },
+  "actual_first_command": {
+    "argv": [
+      "/usr/bin/npm",
+      "run",
+      "lint"
+    ],
+    "exit_code": 2,
+    "failure": "ESLint 9.39.5 cannot resolve module debug from /deps/node/eslint/...",
+    "log_sha256": "fb3cbdc3ccd080c329baac76334117576323dce6062b00c88bc719db22809fc4"
+  },
+  "supervisor_exit_code": 1,
+  "remaining_five_commands": "NOT RUN",
+  "eight_real_sql_cases": "NOT RUN; API command never started; no observed SKIP result in this attempt",
+  "postcheck": {
+    "stopped_container_preserved": true,
+    "watchdog_and_supervisor_absent": true,
+    "node_dependency_receipts_unchanged": {
+      "before": {
+        "receipt_bytes": 7033713,
+        "receipt_sha256": "3dc5b37545f06a33e53a99aa8f5dba2477998cf83c6d55f1185e556d5d3e0168",
+        "summary": {
+          "entries": 34193,
+          "files": 30828,
+          "sha256": "d4f0bb2185957b927fceb2c7383eb2c92ff60e92fbeaa53f17789ac41f6302cb"
+        }
+      },
+      "after": {
+        "receipt_bytes": 7033713,
+        "receipt_sha256": "3dc5b37545f06a33e53a99aa8f5dba2477998cf83c6d55f1185e556d5d3e0168",
+        "summary": {
+          "entries": 34193,
+          "files": 30828,
+          "sha256": "d4f0bb2185957b927fceb2c7383eb2c92ff60e92fbeaa53f17789ac41f6302cb"
+        }
+      }
+    },
+    "python_dependency_receipts_unchanged": {
+      "before": {
+        "receipt_bytes": 1057091,
+        "receipt_sha256": "e101e9c10ae4e31f79e17389091973563d87bdebe6909abc9e67bd74700f89e1",
+        "summary": {
+          "entries": 4828,
+          "files": 3675,
+          "sha256": "7a5a322c610f47d5dea2311ce88c4d3ce8bdfcd69370b9dd4067e360a6702969"
+        }
+      },
+      "after": {
+        "receipt_bytes": 1057091,
+        "receipt_sha256": "e101e9c10ae4e31f79e17389091973563d87bdebe6909abc9e67bd74700f89e1",
+        "summary": {
+          "entries": 4828,
+          "files": 3675,
+          "sha256": "7a5a322c610f47d5dea2311ce88c4d3ce8bdfcd69370b9dd4067e360a6702969"
+        }
+      }
+    },
+    "resource_threshold_violation_observed": false,
+    "guards_are_sampled_not_hard_disk_quotas": true
+  },
+  "exact_private_parent_readbacks": [
+    {
+      "path": ".local\\wb-supervision-20261026\\u05-linux-execution-20261026-r1\\PARENT-FAILURE-READBACK-1612Z.stdout",
+      "bytes": 8676,
+      "sha256": "3da2c3b6c2e8619d60d0f82c46385d6d7fa24198edf5aab78478df8d5c00d74b"
+    },
+    {
+      "path": ".local\\wb-supervision-20261026\\u05-linux-execution-20261026-r1\\PARENT-FAILURE-READBACK-1612Z.transport.json",
+      "bytes": 2648,
+      "sha256": "05a64d0f4361def42d1ee557e48c4894c63169218585d7e5e8410f802878a8f3"
+    },
+    {
+      "path": ".local\\wb-supervision-20261026\\u05-linux-execution-20261026-r1\\PARENT-LINT-READBACK-1612Z.stdout",
+      "bytes": 3962,
+      "sha256": "e20ee2acf5b39b6a67a95559e971ac21531a23e154fc53a39bbead3baefa6e79"
+    },
+    {
+      "path": ".local\\wb-supervision-20261026\\u05-linux-execution-20261026-r1\\PARENT-POSTCHECK-1613Z.stdout",
+      "bytes": 16563,
+      "sha256": "324e9d9ec4341fec613ac43acc155f2b68c5fb117196fcb802fd2cdfe0e30caf"
+    }
+  ],
+  "required_next_gate": "Read-only dependency closure/mount diagnosis and a separately reviewed exact correction proposal; preserve all failed attempt bytes and no install, rerun or alternate inputs under consumed authority.",
+  "source_changed": false,
+  "deployed": false,
+  "module_complete": false,
+  "owner_accepted": false
+}

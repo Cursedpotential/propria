@@ -1,0 +1,42 @@
+{
+  "at": "2026-10-25 09:30:44 UTC",
+  "owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+  "candidate": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "evidence": "77df9d5faed2dd35e02ad67c6955aa5d399fa2ea",
+  "parent": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+  "branch": "codex/wb-sources-nav-live-increment-20261025",
+  "scope": "Sources paged selection/provider pin retention, bounded restoration, explicit unresolved Process refusal",
+  "independent_review": "release_candidate scoped PASS",
+  "production_paths": 3,
+  "test_paths": 5,
+  "source_inputs": 345,
+  "tests": 53,
+  "navigation_cases": 9,
+  "synthetic_http_requests": 213,
+  "sms_results_widths": [
+    390,
+    1440
+  ],
+  "source_archive_sha256": "1a49019e3580dc4a019ca0d64c584a9f6632fe63c79812b52cdbe9fe1b5b1ea1",
+  "source_manifest_sha256": "2600495cc4cf11c138f34c4e2b2a6f0cc78695f59aeeebdb9d030e00cd4b4d47",
+  "proof_sha256": "df78c6989f3ded7e76c89519eb18490f3f142ab7f3cf75b8492e7e1973ac723e",
+  "license_or_dependency_changes": false,
+  "backend_or_database_changes": false,
+  "auth_changes": false,
+  "canonical_case_writes_authorized": false,
+  "live_browser_policy": "authorized VPS normal existing machine identity; actual backend GET-only; no synthetic response substitution for live proof; no published private screenshots",
+  "rollback": {
+    "git_branch": "codex/wb-reader-release-20261024",
+    "git_commit_sha": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "source": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "image": "sha256:c6f069177a7d65a9ca04c6ec4145d55699f4a9318975f79ccaffe3ebe4cf5d9e",
+    "database_restore": false
+  },
+  "limits": [
+    "Sources three-pane mobile clipping remains; no full phone acceptance",
+    "Raw/decoded Back to Sources locator pins remain separate known limitation",
+    "Narrative and whole-module acceptance remain open"
+  ],
+  "status": "reviewed source; branch publication and governed deployment pending"
+}

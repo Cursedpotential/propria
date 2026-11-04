@@ -1,0 +1,44 @@
+{
+  "at": "2026-10-25T07:45:57.800Z",
+  "U14": {
+    "thread_id": "01a171ea-1b11-7bd2-86c7-ccb0b679858c",
+    "turn_id": "01a171ea-2776-7521-97d9-4a7373ff1225",
+    "turn_status": "completed",
+    "cursor": "9094caa6-3e57-4fce-aec0-4fd1f7b22704:2",
+    "latest_message_id": "msg_0c67cc6f04e6eee0016addafea7a2c81a2bf18dd3989bb67ef",
+    "status": "delivered_pending_independent_parent_review",
+    "delivered_commit": "a23654cf7d54a22f19c42b21abf04547c10142b8",
+    "module_complete": false
+  },
+  "observed": [
+    {
+      "unit": "U01",
+      "turn_id": "01a171f2-f600-7e21-8ff9-a52aedbfb460",
+      "cursor": "20e5534e-2e8a-46f7-a6ad-2644b99df55d:12",
+      "turn_status": "inProgress",
+      "status": "active_followup"
+    },
+    {
+      "unit": "U13",
+      "turn_id": "01a171f6-22d6-7131-a253-07628e50170f",
+      "cursor": "291d3daf-5f67-4cb2-94e8-243c726ffc8c:4",
+      "turn_status": "inProgress",
+      "status": "active_donor_provenance_followup"
+    },
+    {
+      "unit": "U17",
+      "turn_id": "01a171f5-3800-7fb3-b2a7-b9ef2ce90884",
+      "cursor": "ee15c402-b7eb-4c4f-be16-ffd8c306cd54:3",
+      "turn_status": "inProgress",
+      "status": "active_isolated_server_verification",
+      "note": "Own isolated server internally healthy; published port unreachable, stopped without schema/data writes; checking only same isolated private target."
+    },
+    {
+      "unit": "U15",
+      "turn_id": "01a171cb-4246-7ee2-92f7-c11dfeea2713",
+      "cursor": "9ee6235e-8ab2-4013-9c00-fb308e2f02cd:3",
+      "turn_status": "completed",
+      "status": "source_ready_dependency_wait"
+    }
+  ]
+}

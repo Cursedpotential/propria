@@ -1,0 +1,186 @@
+{
+  "observed_at": "2026-10-25T08:46:55.202343+00:00",
+  "gate": "isolated structural PostgreSQL and privilege readback PASS; application acceptance OPEN",
+  "executor": "parent",
+  "receipt_archive": {
+    "bytes": 153600,
+    "sha256": "4996f7909f71a09169b4d6373c90f43b78ff915a605dc882473eb0975021c557",
+    "private_path": ".local/wb-isolated-execution-20261025/pg-receipts.tar",
+    "files": [
+      {
+        "path": "PG-STARTED.json",
+        "bytes": 1070,
+        "sha256": "a1d7e502c6c6d87ca8970c232e1d7c9937c058d9232a9ca90c5b754fc5b1b1b9"
+      },
+      {
+        "path": "ROLES-FAILED-IMAGE-ROLE.json",
+        "bytes": 1103,
+        "sha256": "70d8f502508c549a659d1400ded9cf048bc30e256e131006667a5b4ef1956f5b"
+      },
+      {
+        "path": "ROLES-APPLIED.json",
+        "bytes": 342,
+        "sha256": "35580e95ded9d1036fa707b8594e68fa56f1003d1a76faca9cfe73a33ad0e234"
+      },
+      {
+        "path": "STRUCTURE-FAILED-CROSS-EXT-TRANSACTION.json",
+        "bytes": 548,
+        "sha256": "e0cc0856314501f51fdf1d309f399f0eb4e1450f11af856ba1b76dededddb345"
+      },
+      {
+        "path": "STRUCTURE-APPLIED.json",
+        "bytes": 5617,
+        "sha256": "1e9c0ce04f8c0bcacc24f334a1ac40f018428c198d2afc61e369c28f6f3115d6"
+      },
+      {
+        "path": "PG-STRUCTURE-VERIFIED.json",
+        "bytes": 2460,
+        "sha256": "f885fa4a63a860ca4526e4b85ae9ff98a958266adc8e9db09a8ed071456f1096"
+      },
+      {
+        "path": "EXTENSION-pg_duckdb-V3.json",
+        "bytes": 159,
+        "sha256": "bc63adedbe3db48d418134dc26f26918ed4d296967e753620ecd917ec453c2ba"
+      },
+      {
+        "path": "EXTENSION-pg_duckdb-V4.json",
+        "bytes": 214,
+        "sha256": "ad7185e2da48d082952c57d43509108496c03bffa1183c70389def03e93600f4"
+      },
+      {
+        "path": "EXTENSION-pg_stat_statements-V4.json",
+        "bytes": 193,
+        "sha256": "d1579d30479f495a00c230ec37d97d66b7c2b59a8b7269f1d6993035a9e78601"
+      },
+      {
+        "path": "approved-image-role-correction.sql",
+        "bytes": 3485,
+        "sha256": "18e8fe40da9d05130d654b88e9ff4e179ffe02439db885519dcdc5b26892fb75"
+      },
+      {
+        "path": "approved-structural-execution.sql",
+        "bytes": 106379,
+        "sha256": "80478b567791604c0392ac7704e6931d98afddd77c2197e63b96b285751f9cf4"
+      },
+      {
+        "path": "pg-compose-start.json",
+        "bytes": 670,
+        "sha256": "34782c7a07d4768c4e5f2633885b8e8103f15da5e03f9790c077e8f1cb77bf5f"
+      }
+    ]
+  },
+  "actual": {
+    "at": "2026-10-25T08:32:50.151977+00:00",
+    "container": "wb-narrative-proof-pg-20261024",
+    "container_id": "df32eb6a9c17f50ed16fe388b5712fc47469e2eaef7a6e5545a5d1b92499c043",
+    "image": "sha256:f4b3ef433dc23b5d07696015a77df58127afc8e7a932cb6e83d7beb627882a07",
+    "structural_sha256": "7b5aa2a46ad4c63f21268b020a6c21d11b80dafe26ae1757fe071e0f77703a91",
+    "execution_sha256": "80478b567791604c0392ac7704e6931d98afddd77c2197e63b96b285751f9cf4",
+    "roles_applied": true,
+    "structural_transaction_committed": true,
+    "extension_initialization": {
+      "pg_duckdb": {
+        "backend_pid": 190,
+        "version": "1.1.0",
+        "duckdb_am_oid": 18848
+      },
+      "pg_stat_statements": {
+        "backend_pid": 197,
+        "version": "1.12",
+        "relkind": "v",
+        "relam": 0,
+        "public_select": true
+      }
+    },
+    "readback": {
+      "database": "platform",
+      "user": "acceptance_bootstrap",
+      "database_owner": "platform_admin",
+      "extensions": [
+        {
+          "name": "plpgsql",
+          "version": "1.0"
+        },
+        {
+          "name": "ltree",
+          "version": "1.3"
+        },
+        {
+          "name": "pg_trgm",
+          "version": "1.6"
+        },
+        {
+          "name": "pgcrypto",
+          "version": "1.4"
+        },
+        {
+          "name": "postgis",
+          "version": "3.6.4"
+        },
+        {
+          "name": "unaccent",
+          "version": "1.1"
+        },
+        {
+          "name": "vector",
+          "version": "0.8.7"
+        },
+        {
+          "name": "pg_duckdb",
+          "version": "1.1.0"
+        },
+        {
+          "name": "pg_stat_statements",
+          "version": "1.12"
+        },
+        {
+          "name": "btree_gin",
+          "version": "1.3"
+        },
+        {
+          "name": "btree_gist",
+          "version": "1.8"
+        },
+        {
+          "name": "citext",
+          "version": "1.8"
+        },
+        {
+          "name": "fuzzystrmatch",
+          "version": "1.2"
+        },
+        {
+          "name": "hstore",
+          "version": "1.8"
+        }
+      ],
+      "migration_rows": 0,
+      "source_rows": 0,
+      "source_version_rows": 0,
+      "matter_rows": 0,
+      "receipt_rows": 0,
+      "runtime_create_analysis": false,
+      "runtime_insert_ledger": false,
+      "runtime_is_context_writer": true,
+      "migrator_superuser": false,
+      "runtime_superuser": false
+    },
+    "image_created_duckdb_role_reused_without_alteration": true,
+    "identity_seed_applied": false,
+    "source_or_case_corpus_rows": 0,
+    "canonical_writes": 0,
+    "full_go_probe_or_api_acceptance": false
+  },
+  "identity_seed_applied": false,
+  "go_probe_passed": false,
+  "platform_api_started": false,
+  "temporal_journey_passed": false,
+  "canonical_writes": 0,
+  "limits": [
+    "New isolated server only; canonical database and image unchanged.",
+    "Structural schema applied with no fabricated migration ledger rows.",
+    "Image-created NOLOGIN platform_duckdb role reused only after exact privilege check.",
+    "DuckDB extension committed in a separate connection before pg_stat_statements and exact reviewed application DDL. Prior failed transactions and receipts retained.",
+    "Four-row pinned identity metadata replay, actual compiled Go probe, authenticated full Platform API startup/readback and complete document journey still required."
+  ]
+}

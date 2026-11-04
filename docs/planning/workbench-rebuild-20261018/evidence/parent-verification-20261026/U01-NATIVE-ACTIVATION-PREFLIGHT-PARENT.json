@@ -1,0 +1,55 @@
+{
+  "observed_at": "2026-10-26T12:58:19.335302Z",
+  "disposition": "PARENT_READ_ONLY_PREFLIGHT_VERIFIED_ACTIVATION_OPEN",
+  "source_commit": "1c4256c33b3b9fb0ba07cfbabf475ee64b913fe6",
+  "handoff_commit": "ba8b5e6c69d44cb18edf80071404153dd70776e1",
+  "delivery_commit": "dd18a59e865ace6b3a00036e2df9c9884aa21289",
+  "source_files_exact": 20,
+  "artifacts_exact": 3,
+  "handoff_bytes": 12876,
+  "handoff_sha256": "9eabfc9a0b799af7497cccc91ea474088f16fc1ddbdcb5ea106e696d82487382",
+  "manifest_sha256": "c26f298af2543cbbbdadec5faab31280c19b97b6380138f23aa35e35d6222ce1",
+  "docstore": {
+    "record_id": "document:hdaiptkxh5kjubu8km3e",
+    "independent_body_exact": true,
+    "semantic_indexed": false
+  },
+  "independent_managed_source_metadata": "evidence/parent-verification-20261026/MANAGED-SOURCE-OBSERVATION-20261026T1252Z.json",
+  "independent_runtime_metadata_private": ".local/wb-supervision-20261026/native-activation-runtime-independent.json",
+  "starter": {
+    "uuid": "r1084s1lsm80fsv4ol9ocij0",
+    "commit": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+    "branch": "codex/operator-repair-integration-20261015",
+    "image": "sha256:6be2d7b4121e916785e4dbe8bc9eeed982a44ca08c669e352a60a088049ac232",
+    "running_healthy": true,
+    "native_read_flag_present": false,
+    "native_catalog_root_present": false
+  },
+  "worker": {
+    "service_uuid": "f6kiic6d1upammgioqqz2q3h",
+    "relevant_container_healthy": true,
+    "image": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+    "private_manifest_hash": "ffe4f76cf47c7b6b5268ed9bc8ee4a7601fca20d5ca29674c18313559e5c7beb",
+    "worker_and_private_python_not_GET_prerequisites": true,
+    "overall_service_health_not_accepted": true
+  },
+  "same_principal_metadata_SQL_reviewed_not_executed": true,
+  "canonical_or_source_data_reads": 0,
+  "builds_tests_or_runtime_mutations": 0,
+  "activation_gates": [
+    "Source-complete curated starter candidate relative to actual running a3; do not deploy all unreviewed main/U01 branch changes.",
+    "Legitimate absolute catalog-root constructor authority, explicit forwarded flag; GET opens no catalog files.",
+    "Actual same-principal role/schema/RLS/grants/catalog SQL and canonical registry Scope readback; prepared SQL is not proof.",
+    "Legitimate existing actor-owned native registration/result IDs, actual auth/API/UI readback; no incidental enrollment or canonical test data.",
+    "Image/source attestation, preserved restorable configuration and immutable rollback identity."
+  ],
+  "full_extraction_gates_separate": [
+    "six Go-child native settings/four retained-root authorities",
+    "complete worker/private Python source/runtime image closure",
+    "retained-selection public enrollment issuer",
+    "explicit mutation replay contract and trusted issued-operation status"
+  ],
+  "module_complete": false,
+  "deployed_native_reads": false,
+  "owner_accepted": false
+}

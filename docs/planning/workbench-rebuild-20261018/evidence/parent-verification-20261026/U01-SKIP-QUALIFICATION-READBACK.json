@@ -1,0 +1,17 @@
+{
+  "at": "2026-10-26T08:47:57.914487+00:00",
+  "source_commit": "63b27bf528a9a9207ccfba63b0ec132bb66f1be6",
+  "qualification_commit": "1678da7844bdc0d7e45ac76528238dd47bb1b4cb",
+  "record_id": "document:6xsgnzlynn2nwde7dq0h",
+  "prior_record_id": "document:h2qcakfxkfejwehqow0x",
+  "superseded_only_that_record": true,
+  "bytes": 9514,
+  "sha256": "4bee39272269e5ad0d90c24c7829a5f7fe8d403c912ecd70ae2cde0e7f9d4cb4",
+  "exact_raw_Git_body_readback": true,
+  "Go_named_PASS_entries": 52,
+  "Go_top_PASS_entries": 30,
+  "Go_named_SKIP_entries": 16,
+  "Go_top_SKIP_entries": 3,
+  "no_new_product_or_tests": true,
+  "indexing_triggered": false
+}

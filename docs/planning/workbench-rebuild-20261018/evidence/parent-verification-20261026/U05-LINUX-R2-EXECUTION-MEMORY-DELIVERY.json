@@ -1,0 +1,30 @@
+{
+  "saved_at": "2026-10-26T17:05:13.771328+00:00",
+  "governed_scope": "document:7aqn53gld0ulrta5knl0",
+  "independent_get_source_readback_exact": true,
+  "source_bytes": 8583,
+  "source_sha256": "b995e611ce3722f9e90f7985603c89ffe245ac9466d672414e64ce6e06e706bc",
+  "sent_bytes": 8582,
+  "sent_sha256": "da657ec6c1ebe5216506adc535b5083478ada1a664f27301c61f24c64d316e80",
+  "memsearch": {
+    "path": "C:\\Users\\matts\\.memsearch\\memory\\handoffs\\2026-10-26-workbench-u05-linux-run2-scope.md",
+    "local_exact": true,
+    "visible_hosted_chunks": [
+      "1d3d6b98e94bd04d",
+      "5087b6256791aed3",
+      "0e573c88b317f3b3"
+    ],
+    "complete_hosted_coverage": "not audited"
+  },
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_LkOmJ3MowEKOcpmSusi-J",
+    "sequence": 17,
+    "independent_readback_exact": true,
+    "content_bytes": 1058,
+    "content_sha256": "c984d6713071e1c9ef70069faad4908241ae52427a75435e31358b931f05430a"
+  },
+  "semantic_indexing": "unverified",
+  "manual_index_triggered": false,
+  "source_mirrors_republished": false
+}

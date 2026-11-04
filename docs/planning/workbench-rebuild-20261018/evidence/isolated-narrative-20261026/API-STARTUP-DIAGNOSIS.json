@@ -1,0 +1,39 @@
+{
+  "at": "2026-10-26T07:41:24.541Z",
+  "gate": "Exact isolated API started; ASGI startup observed; recovery/auth/HTTP acceptance UNVERIFIED",
+  "container": "wb-api-probe-platform-api-20261025",
+  "container_id": "58166647b3dd363dba6cd886ceb38d86f6e25718da300dacf7a4e9400d8bde88",
+  "image": "sha256:96cfa23b55736a56527727cc0f4be28a8f2fd7f790e7a7ac24a0349f22de2065",
+  "started_at": "2026-10-25T10:43:36.934264405Z",
+  "fresh_observed_at": "2026-10-26T07:22:25.312542Z",
+  "running": true,
+  "oom_killed": false,
+  "docker_health_entry": null,
+  "logs": {
+    "stdout": {
+      "bytes": 1200,
+      "sha256": "aec9afce6fda05344197041e71d4f1ef84cc4ad9db6da53bfac9acd42d84cf94"
+    },
+    "stderr": {
+      "bytes": 497,
+      "sha256": "f26b6bb2562f4d09eed94ee2f27d16e4fbfab46ae5c1ba598c37e120d3610a7c"
+    },
+    "unchanged_from_preserved_capture": true,
+    "asgi_startup_complete": true,
+    "actual_recovery_count_captured": false
+  },
+  "guard_defect": "Default Uvicorn logging configures its named loggers INFO; required server.api.main INFO remains below root WARNING. --log-level info alone does not fix it",
+  "additional_limit": "Recovery import occurs before try; missing error log does not prove import/task success",
+  "metadata_helper_error": "Original if .State.Health template fails when optional Health key absent; safe with index form returns null",
+  "proposal": "Explicit logging-only separate read-only diagnostic config/launcher. No callback, monkeypatch, recovery substitution or activation performed",
+  "fresh_status_sha256": "aa8af5bcd214f9c3ded5a03f122582b9fe66a1469e1c1f068a35cd9d2d17f5e4",
+  "template_logging_proof_sha256": "b8c9cf67aea1fcf11ba03849f09ff05904f6a973cf0b3aae9e50c6a86a9089f2",
+  "diagnosis_sha256": "21dea43ef38c855f3c6872bed7f00b7b3081af06f94fc4378bb70f0f87959f0e",
+  "http_health_proved": false,
+  "unauth_401_proved": false,
+  "auth_matter_reads_proved": false,
+  "recovery_proved": false,
+  "canonical_case_writes": 0,
+  "old_container_and_logs_preserved": true,
+  "full_narrative_verified": false
+}

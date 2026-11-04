@@ -1,0 +1,50 @@
+{
+  "at": "2026-10-26T12:39:42.830585+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1239Z.md",
+  "U01_source_parent_pass": "evidence/parent-verification-20261026/U01-NATIVE-METADATA-READS-PARENT.json",
+  "U19_loader_parent_pass": "evidence/parent-verification-20261026/U19-READER-LOADER-PARENT.json",
+  "U05_activation": "dispatch/U05-ACTIVATION-20261026.json",
+  "active_units": [
+    "U01",
+    "U15",
+    "U02",
+    "U11",
+    "U05"
+  ],
+  "latest_live_release": "c85bb43507f103eb257eed95a67b0c4afe0ea7cf",
+  "application_complete": false,
+  "owner_accepted": false,
+  "publication_receipt": "evidence/parent-verification-20261026/GOVERNED-HANDOFF-20261026T1239Z.json",
+  "semantic_indexed": false,
+  "publication": {
+    "at": "2026-10-26T12:42:51.880842+00:00",
+    "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1239Z.md",
+    "record_id": "document:3z85orvu2oklky8qujbf",
+    "governed_operation": "docstore_handoff_write",
+    "superseded": [],
+    "exact_sent_body_independent_readback": true,
+    "body_sha256": "b2363e4a07ca3d2f36b5676742184ad9289a9946c7058edd37adbe7fdbd7bec5",
+    "body_bytes": 8928,
+    "source_file_sha256": "3a8bc7c37888a8539d63466fd0816735efc2c412a2cf3797da04057c0a328fe6",
+    "source_file_bytes": 8952,
+    "body_relation_to_source": "Exact UTF-8 checkpoint text with normal LF and terminal whitespace trimmed before sending; raw source mirror not republished.",
+    "indexing_triggered": false,
+    "semantic_index_verified": false,
+    "source_mirror_republished": false,
+    "prior_source_preservation_receipt": "evidence/docstore-supervision-20261026T0953Z/VERIFIED.json",
+    "prior_receipts_preserved": true
+  },
+  "memory_receipt": "evidence/parent-verification-20261026/MEMORY-DELIVERY-20261026T1239Z.json",
+  "current_actual_U01_U05": {
+    "U01": {
+      "cursor": "53198d58-eb52-4799-9d83-366fc919cea0:4",
+      "turn_id": "01a17837-b01a-7500-a0a3-6773835000fb",
+      "status": "inProgress"
+    },
+    "U05": {
+      "cursor": "1c80cd77-f3bc-4d0a-810d-da8cf38ee5d2:2",
+      "turn_id": "01a17836-9fa8-7e83-b76f-4ea7a51a8e80",
+      "status": "inProgress"
+    }
+  }
+}

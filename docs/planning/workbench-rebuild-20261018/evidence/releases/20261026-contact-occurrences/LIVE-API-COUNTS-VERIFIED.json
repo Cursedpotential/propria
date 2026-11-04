@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-26T08:03:43.934Z",
+  "deployed_sha": "7f6bb498905c26709134bcefeaffb0031e73c152",
+  "gate": "PASS: actual protected contact GET and retained live occurrence arithmetic",
+  "reviewer": "parent-delegated independent native_association_review_26",
+  "http_source": "Retained actual unmocked authenticated Workbench GET responses",
+  "response_bodies": 2,
+  "returned_row_instances": 60,
+  "distinct_row_count_not_claimed": true,
+  "body_length_hashes_verified": true,
+  "body_sha256": [
+    "fc0be63184c9f72d223564656a527321d978409fe640749c1ed41418b2c83c60",
+    "1be8bddb23c975ed5663b67bfce36b2e62c5e933440585b76c67374e2ff5febf"
+  ],
+  "all_no_person_counts_nonnegative_integers": true,
+  "all_total_equals_messages_plus_calls": true,
+  "authenticated_read_status": 200,
+  "mutations": 0,
+  "private_values_published": false,
+  "ui_acceptance_inferred": false,
+  "owner_accepted": false
+}

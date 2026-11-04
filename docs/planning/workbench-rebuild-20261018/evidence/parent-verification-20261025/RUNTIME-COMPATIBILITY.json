@@ -1,0 +1,1142 @@
+{
+  "audited_at_utc": "2026-10-25T06:37:11Z",
+  "authority": "Parent /root read-only compatibility audit; only this ignored audit receipt written. No product/config/data changes, provider calls, builds, tests, deployments, lifecycle operations, schema/grant writes or case-row reads.",
+  "release_sha": "221ce45065f322cad6a756dd2c49a65e71d51dfd70",
+  "conclusion": "Starter source is additive over configured a3b baseline but needs reviewed fresh-bootstrap probe delta. Do not replace consolidated Go/Python worker with unmodified 221 artifacts.",
+  "starter": {
+    "app_uuid": "r1084s1lsm80fsv4ol9ocij0",
+    "configured_source_sha": "a3b5453f39bcef6a0485378ccbbf9ed64343cc8b",
+    "image_id": "sha256:6be2d7b4121e916785e4dbe8bc9eeed982a44ca08c669e352a60a088049ac232",
+    "binary_sha256": "d130a4d018fe34ce66caa46a1cf0689a4d2d1d3bf3b4e7f46c4398463f70f02e",
+    "toolchain": "go1.26.9",
+    "vcs_settings_present": false,
+    "embedded_probe": "old nine-migration row requirement; SQL table argument2",
+    "engine_diff_from_a3b_to_release": {
+      "modules/Probata/probata/modules/engine/acquisition/upload_document_python_test.go": "14d76082677772a8e8ef811b2e77ae4f6d69b4e2ac21716bf14296a4b2d87e65",
+      "modules/Probata/probata/modules/engine/activities/context_source_registration.go": "6d311f9115073bc7a56329aec7dad32070654bdf8bae10ee36f40b4efe5aa760",
+      "modules/Probata/probata/modules/engine/aicontextsource/files.go": "f7c8baba39dcf58256b938581c60defb9d7228825f239e57fa9a41615303bce1",
+      "modules/Probata/probata/modules/engine/postgres/context_historical_source.go": "be1acfa95ee4655069f531518cc02fb399c80e5002379f99c955296c7e54de9a",
+      "modules/Probata/probata/modules/engine/postgres/context_source_registration.go": "3566bc29fd28f69bd82b41e7114c0ffc62f549678dc224c736d042c50bebda1b",
+      "modules/Probata/probata/modules/engine/proffer/context_document.go": "a419d8db559b1491f09ab5ab45ec37a90a8f3836a3f20f15d075364c5a878310",
+      "modules/Probata/probata/modules/engine/proffer/context_document_python_test.go": "f0b7fd87e2055bc5782bd1f39379824d410328f974ede319dc49845789706938",
+      "modules/Probata/probata/modules/engine/proffer/context_document_resume.go": "b21e2682bd4851134643ffa305a44f5bcbb3d6a866361f20a8e838f607b3abb1",
+      "modules/Probata/probata/modules/engine/proffer/context_document_resume_test.go": "3802e884c0b13714314f56c4bbef30e91d6ef067587074c7c96daf2042ab25b0",
+      "modules/Probata/probata/modules/engine/proffer/context_document_test.go": "ed5723fb34be350480233bfb176261138be0f5378d4f3aeda305745b6d2068ad",
+      "modules/Probata/probata/modules/engine/proffer/context_document_v2_test.go": "0899989a9cb85e20576a19c65d57a40bb120d0bf42b270f7e34794635da30a78",
+      "modules/Probata/probata/modules/engine/proffer/context_first.go": "27fca39deccc5a6137ef588f366a16d44611265e5476cecf0fdcfee0f9704144",
+      "modules/Probata/probata/modules/engine/proffer/types.go": "dc40958537386d929938b77fe8c513a42fe047d990e336e996f8f5b3a357bfc8",
+      "modules/Probata/probata/modules/engine/profferworker/worker.go": "ff906e05e1cd2d2de5b6c73c71b65124b0a03ef08fbb3afce4855870d4affe4f",
+      "modules/Probata/probata/modules/engine/runtimeapi/context_document.go": "2ca90edfe8a49f01b8534022162e34803d2341932f26a3642eb8956c4a1d11ca",
+      "modules/Probata/probata/modules/engine/runtimeapi/context_document_resume.go": "06225d0f5e749a86f4a6c8532ffebd312721574e28428809deaea8f2ef331a6d",
+      "modules/Probata/probata/modules/engine/runtimeapi/context_document_resume_test.go": "af07c9ea44ebc4c1aab81b0a77e518b768dffa5bcf83c606860669d03df4a148",
+      "modules/Probata/probata/modules/engine/runtimeapi/context_document_test.go": "1db1da3606e168968b398d7911aebe92e75893535cd85dc45eadd7529d12d39a",
+      "modules/Probata/probata/modules/engine/runtimeapi/context_source_api.go": "076989d0a2f3f160d471d70a95363d202efd56ba954caef34b8c495073846d91",
+      "modules/Probata/probata/modules/engine/stagegraph/document_context.go": "a2c8a71de2fee1c1a03e312c2dc2ea220dc2ef2901228db28ef594e744c16af8",
+      "modules/Probata/probata/modules/engine/temporal/context_document_resume.go": "6ed212a1aafa86d911737189d9d7ced212fe67b0dce6637751acb9cfbef04bef",
+      "modules/Probata/probata/modules/engine/temporal/context_document_resume_test.go": "390b069490bbad397dd7d3be554b4dc5931144d8d9360e50ac2a104e81dfa8f7",
+      "modules/Probata/probata/modules/engine/temporal/context_starter.go": "3b43048d2cb3d2217d340792917120e2ad144833d8a43a4a2de26a7deef19b58"
+    },
+    "unrelated_engine_diff_found": false,
+    "desired_source": "221 plus only separately reviewed two-file fresh-bootstrap probe/test delta; no whole main/worker donor."
+  },
+  "probe": {
+    "donor_sha": "51536a7e731131166a6ac40598e66f827836ee36",
+    "donor_date": "2026-10-08T08:47:32-04:00",
+    "allowlisted_files": {
+      "modules/Probata/probata/modules/engine/postgres/proffer_schema_probe.go": "3efe408a2324c3f86c2969577e2863fe49305a00b21ed3b6158229f638fa7b58",
+      "modules/Probata/probata/modules/engine/postgres/proffer_schema_probe_test.go": "f9e35bf20c5a305eb893974e52f6bd318eb30d47367eadff41f181d03b3f8908"
+    },
+    "full_donor_changed_files": [
+      "modules/Probata/probata/modules/engine/approvedgraphprojectionflow/workflow.go",
+      "modules/Probata/probata/modules/engine/approvedgraphprojectionflow/workflow_test.go",
+      "modules/Probata/probata/modules/engine/postgres/proffer_schema_probe.go",
+      "modules/Probata/probata/modules/engine/postgres/proffer_schema_probe_test.go",
+      "modules/Probata/probata/modules/engine/profferworker/approved_graph.go",
+      "modules/Probata/probata/modules/engine/profferworker/approved_graph_test.go",
+      "modules/Probata/probata/modules/engine/profferworker/worker.go"
+    ],
+    "removed": [
+      "requiredProfferMigrations nine IDs 0036/0037/0038/0039/0042/0050/0051/0053/0054",
+      "migration_ledger count query/result/9-of-9 requirement",
+      "ledger count failure text"
+    ],
+    "retained": [
+      "database platform",
+      "current_user platform_runtime",
+      "database owner platform_admin",
+      "required tables and columns",
+      "exact validated FK/paired-scope/unique constraints",
+      "four substrate constraints",
+      "nonprivileged runtime role with context_import_writer membership",
+      "analysis usage without create",
+      "registry SELECT without write",
+      "migration ledger INSERT denial",
+      "agno_app registry/partition write denial",
+      "exact real owner-approved registry receipt in every auth mode"
+    ],
+    "query_argument_count_before": 14,
+    "query_argument_count_after": 13,
+    "donor_validation": "Commit message reports gofmt and isolated-index diff only; Go tests/build/live pending coordinated VPS run. This audit executed no tests.",
+    "new_tests": [
+      "TestProbeProfferSchemaAdmitsSnapshotWithoutMigrationHistory",
+      "TestProbeProfferSchemaFreshSnapshotReadOnly (optional DSN; skips absent DSN; requires zero retired rows and actual probe)",
+      "missing table/column/unsafe-role negative cases",
+      "13-argument authoritative identity/receipt tests"
+    ],
+    "acceptance_requirement": "Final assembled bytes require focused source checks. Fresh bootstrap must not fabricate ledger rows or bypass schema/receipt predicates."
+  },
+  "catalog_readback": {
+    "access": "Existing platform_dba credential parsed privately and passed in memory to installed psycopg; default_transaction_read_only=on. Separate actual runtime credential metadata query also read-only.",
+    "dba_session": {
+      "database": "platform",
+      "current_user": "platform_migrator",
+      "session_user": "platform_dba",
+      "database_owner": "platform_admin"
+    },
+    "runtime_session": {
+      "database": "platform",
+      "current_user": "platform_runtime",
+      "session_user": "platform_runtime",
+      "database_owner": "platform_admin",
+      "transaction_read_only": "on"
+    },
+    "inspected_object_owners": {
+      "context.activity_receipt": "platform_migrator",
+      "context.source": "platform_migrator",
+      "context.source_metadata": "platform_migrator",
+      "context.source_version": "platform_migrator",
+      "ops.migration_ledger": "platform_migrator"
+    },
+    "runtime_privileges": {
+      "can_login": true,
+      "superuser": false,
+      "createdb": false,
+      "createrole": false,
+      "replication": false,
+      "bypassrls": false,
+      "context_import_writer_member": true,
+      "analysis_usage": true,
+      "analysis_create": false,
+      "ledger_insert": false
+    },
+    "named_validated_scope_constraint_count": 8,
+    "not_read": [
+      "case rows/bodies",
+      "registry receipt rows",
+      "migration ledger rows"
+    ],
+    "limitation": "Catalog subset proves database/object-owner distinction and inspected privileges; not a complete actual ProbeProfferSchema/receipt acceptance."
+  },
+  "python": {
+    "exact_live_source_sha": "d7062f6665c48454175411aedd1b71f4eff2ce23",
+    "actual_py_files": 806,
+    "release_py_files": 803,
+    "exact_live_vs_d706": {
+      "changed": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "source_manifest_algorithm": "SHA256 of UTF-8 concatenation path + NUL + SHA256(raw file bytes) + LF for sorted server-relative *.py paths; .venv/__pycache__ excluded on live.",
+    "live_source_manifest_sha256": "7f4566ebad7be087d8a252709fa21629b533ec4a9148117f0b0b1cec2bf35c04",
+    "release_source_manifest_sha256": "741d20bcc369f3bfecd5957bed71ccf7c4e38c376205b9d235c6973a23cfd338",
+    "modified_by_wholesale_release": [
+      {
+        "path": "analysis/ai_content.py",
+        "live_sha256": "4c70e77683d2096869e54b5904aa4fb68944196794a2e8b7b1160670f2a2e29f",
+        "release_sha256": "b0e42cd93bb7a0fa131c66e5bc48a5a9495d1a68b4e49e32b869f6f1948c682d"
+      },
+      {
+        "path": "analysis/ai_context.py",
+        "live_sha256": "7d06589175ab5ef8ca6911d74f321dcaec25928499d2e9e94dee9fb7f0a0df4e",
+        "release_sha256": "37fe2faa3bd8726529f3664e060e52c1fd52d4933911fa9cac1a592ff228517c"
+      },
+      {
+        "path": "analysis/ai_context_segments.py",
+        "live_sha256": "5dd63ef75f9059b9d34cc45d4382672bfb70ea010f707699f19cd540fba46fc7",
+        "release_sha256": "8e09b565bb0a59a1b9cc9964ffa1940718b52928ab4bba860ddeec89b964ad0d"
+      },
+      {
+        "path": "context_chunks/chunker.py",
+        "live_sha256": "93c56464e3737146053dc95df425035db04fcbdabea8a1f9071d30ab59631d9e",
+        "release_sha256": "9897a1d953ce8292c0773f01e5c91885b32c2d181492c79e181b9f99d3406dfd"
+      },
+      {
+        "path": "temporal/ai_content_activities.py",
+        "live_sha256": "82820f4056baf05d95ccf2d70f464c42838421d93fdf21b8217cbe3404e507c4",
+        "release_sha256": "db8f5c519683211fe2c935c364bee76363d2161169b407488a3d3b6ec2493400"
+      },
+      {
+        "path": "temporal/worker.py",
+        "live_sha256": "e84a155ecc72f82cb4a3755a6fd97b43400ea314b2dc91e3fd6d188816baccf1",
+        "release_sha256": "08ea265578efaeb98f211df9cb43794703ed43b09f9006a51a3835360330e721"
+      },
+      {
+        "path": "tools/gateway/toolfinder.py",
+        "live_sha256": "ef69de87ca7f5df7c898142c581208fb249991a29427946077d286ebb77b8e46",
+        "release_sha256": "7ba0dd46ffb5114ae0d03cf4ed25d6c4af96b614a718b57e76824f5298396587"
+      }
+    ],
+    "lost_by_wholesale_release": [
+      {
+        "path": "analysis/ai_context_native.py",
+        "live_sha256": "06c8f4b6513de6093f1bb786f6c82d02b82974ba01613af9a518487706a5d265"
+      },
+      {
+        "path": "analysis/approved_walk.py",
+        "live_sha256": "9b8ca9f500fd67170a4b0022d77dcd116f84aa6855261735fe419700423b31a9"
+      },
+      {
+        "path": "temporal/test_native_human_chunks.py",
+        "live_sha256": "054a194f99deb82500f770d5d5c15ff45fc6f3ee76fea7482abc0abda52ffa60"
+      },
+      {
+        "path": "temporal/approved_walk_activities.py",
+        "live_sha256": "8e014b40908691c2939f859b40952f454bc58ab846536097f52a627b4a71d844"
+      },
+      {
+        "path": "temporal/native_human_chunks.py",
+        "live_sha256": "6ff0bb619b0582a207c1626efa757d25b739f419d2476ce61301906fb3b7fb20"
+      },
+      {
+        "path": "context_chunks/test_native_human.py",
+        "live_sha256": "97a103973c2bbd95c4212d3571532b851f6473185141405153765b18e94fd6bf"
+      },
+      {
+        "path": "context_chunks/native_human.py",
+        "live_sha256": "235a38b3c217b62cb71570bb16fff56c1b0cfa848dd10187f67a99e40653ce16"
+      }
+    ],
+    "new_document_files": [
+      {
+        "path": "analysis/document_context.py",
+        "release_sha256": "5d059d5989754b61c5605aa0e106dc8a3d86337c77e1be052ec6a8b84c2d60a4"
+      },
+      {
+        "path": "analysis/document_context_journal.py",
+        "release_sha256": "a255de7c11e6e11e9378cbbb3de14f347bf0b5b3657175f26ec77ab74359d980"
+      },
+      {
+        "path": "analysis/document_context_segments.py",
+        "release_sha256": "d266e6b9e357bcc8692d8e212200459de43f9c594d8a238a8940009e9829d45d"
+      },
+      {
+        "path": "temporal/document_context_activities.py",
+        "release_sha256": "79a050e93e043a78663e2ea1c353d94bde45ffbd9894342ae76cea047ad87ae8"
+      }
+    ],
+    "helpers": {
+      "analysis/ai_context.py": {
+        "matching": [
+          "ContextInvalid",
+          "_bound",
+          "ContextSearchStore"
+        ],
+        "missing_or_different": [],
+        "symbols": {
+          "d7062f6665c48454175411aedd1b71f4eff2ce23": {
+            "ContextInvalid": {
+              "sha256_ast": "bdf9b3dd6523c695c88b1588dbb94071f878312a66ab8bc9fef2659fe455a684",
+              "line": 32
+            },
+            "_bound": {
+              "sha256_ast": "b71e691a569f3417e8ba21b52c6da79ae23458a72666701d9bc2de036869b238",
+              "line": 40
+            },
+            "ContextSearchStore": {
+              "sha256_ast": "c99db017bc00c1f2cf40339dec531c722114328db1e203f6b916cd66bb106826",
+              "line": 985
+            }
+          },
+          "221ce450": {
+            "ContextInvalid": {
+              "sha256_ast": "bdf9b3dd6523c695c88b1588dbb94071f878312a66ab8bc9fef2659fe455a684",
+              "line": 32
+            },
+            "_bound": {
+              "sha256_ast": "b71e691a569f3417e8ba21b52c6da79ae23458a72666701d9bc2de036869b238",
+              "line": 40
+            },
+            "ContextSearchStore": {
+              "sha256_ast": "c99db017bc00c1f2cf40339dec531c722114328db1e203f6b916cd66bb106826",
+              "line": 985
+            }
+          }
+        }
+      },
+      "analysis/ai_context_segments.py": {
+        "matching": [
+          "segment_model_id",
+          "_segment_key",
+          "default_segmenter",
+          "_sentence_spans",
+          "_verified_spans",
+          "DEFAULT_SEGMENT_BASE_URL",
+          "DEFAULT_SEGMENT_MODEL",
+          "SEGMENT_TIMEOUT_SECONDS",
+          "SENTENCE_CHUNK_CHARS"
+        ],
+        "missing_or_different": [],
+        "symbols": {
+          "d7062f6665c48454175411aedd1b71f4eff2ce23": {
+            "DEFAULT_SEGMENT_MODEL": {
+              "sha256_ast": "b069fd9d95ef4afa646fd776d8fd55a82327811d83467fdc327cbbf10bfb10b1",
+              "line": 44
+            },
+            "DEFAULT_SEGMENT_BASE_URL": {
+              "sha256_ast": "91c6cce8e4d0732e8074d8712f21fa5671f554b347a903ff6df22a7ea538ed89",
+              "line": 45
+            },
+            "SENTENCE_CHUNK_CHARS": {
+              "sha256_ast": "a59851cc09fab29d9b89c29cef41fad820c75b66963117660fbea93675837122",
+              "line": 48
+            },
+            "SEGMENT_TIMEOUT_SECONDS": {
+              "sha256_ast": "d2ef9bff2640d94581716b175102f643b622c4d50e308e87f812b110e219f700",
+              "line": 58
+            },
+            "segment_model_id": {
+              "sha256_ast": "84369e01c4aceb6c7be83d7ff4201eca10730ed7e9bfaac82e86080f3c34044b",
+              "line": 115
+            },
+            "_segment_key": {
+              "sha256_ast": "7bfda786503570905e0b21be660e5c192cc5a44715d35131fadaf856708ffb79",
+              "line": 124
+            },
+            "default_segmenter": {
+              "sha256_ast": "115bf01eb2dfd064d44a542ca3945fbad73133de6058b1511b4b33923edf5b7c",
+              "line": 142
+            },
+            "_sentence_spans": {
+              "sha256_ast": "7f0c05c25cfcc11888ed6d4bbdc6dd277caa9ebcaf091ef93811cf551f6e91f7",
+              "line": 327
+            },
+            "_verified_spans": {
+              "sha256_ast": "372f179e37f8b7d61406bda0877e9d52bb731f1d028119d3bbc77d4c9fbef1d5",
+              "line": 354
+            }
+          },
+          "221ce450": {
+            "DEFAULT_SEGMENT_MODEL": {
+              "sha256_ast": "b069fd9d95ef4afa646fd776d8fd55a82327811d83467fdc327cbbf10bfb10b1",
+              "line": 44
+            },
+            "DEFAULT_SEGMENT_BASE_URL": {
+              "sha256_ast": "91c6cce8e4d0732e8074d8712f21fa5671f554b347a903ff6df22a7ea538ed89",
+              "line": 45
+            },
+            "SENTENCE_CHUNK_CHARS": {
+              "sha256_ast": "a59851cc09fab29d9b89c29cef41fad820c75b66963117660fbea93675837122",
+              "line": 48
+            },
+            "SEGMENT_TIMEOUT_SECONDS": {
+              "sha256_ast": "d2ef9bff2640d94581716b175102f643b622c4d50e308e87f812b110e219f700",
+              "line": 58
+            },
+            "segment_model_id": {
+              "sha256_ast": "84369e01c4aceb6c7be83d7ff4201eca10730ed7e9bfaac82e86080f3c34044b",
+              "line": 115
+            },
+            "_segment_key": {
+              "sha256_ast": "7bfda786503570905e0b21be660e5c192cc5a44715d35131fadaf856708ffb79",
+              "line": 124
+            },
+            "default_segmenter": {
+              "sha256_ast": "115bf01eb2dfd064d44a542ca3945fbad73133de6058b1511b4b33923edf5b7c",
+              "line": 142
+            },
+            "_sentence_spans": {
+              "sha256_ast": "7f0c05c25cfcc11888ed6d4bbdc6dd277caa9ebcaf091ef93811cf551f6e91f7",
+              "line": 327
+            },
+            "_verified_spans": {
+              "sha256_ast": "372f179e37f8b7d61406bda0877e9d52bb731f1d028119d3bbc77d4c9fbef1d5",
+              "line": 354
+            }
+          }
+        }
+      }
+    },
+    "current_registry_expressions": [
+      "[ChatTranscriptIngest, P0DurabilityProbe, ClassificationBatchPipeline]",
+      "[*AI_CONTENT_ACTIVITIES, *AI_CONTEXT_ACTIVITIES, *AI_CONTEXT_GRAPH_ACTIVITIES, *APPROVED_WALK_ACTIVITIES, custody_activity, parse_activity, store_activity, knowledge_activity, n8n_webhook_activity, build_timeline_generation_activity, *HTML_TOOL_ACTIVITIES, chunk_context_threads_activity, chunk_context_human_source_activity, publish_context_chunks_activity, publish_call_log_files_activity, list_context_threads_activity, estimate_context_chunks_activity, verify_chunk_coverage_activity, remove_per_message_objects_activity, extract_entities_events_semantica_activity, extract_entities_events_langextract_activity]"
+    ],
+    "desired_artifact": "Retain immutable current consolidated base image/runtime and all current server sources. Add four new document files from221; add one document Activity import and tuple splice to live d706 worker.py. Preserve AI_CONTEXT_ACTIVITIES, APPROVED_WALK_ACTIVITIES, native human chunk activity, AI content graph and all existing families. Do not overwrite existing ai_context helpers; required named definitions/constants are AST-identical.",
+    "new_registry_delta": [
+      "from server.temporal.document_context_activities import DOCUMENT_CONTEXT_ACTIVITIES",
+      "*DOCUMENT_CONTEXT_ACTIVITIES"
+    ],
+    "verification_gate": "Compare all inherited server file bytes against d706/live manifest; only four additions and worker registration edit allowed. Check actual registry/source bytes and imports on final artifact before polling."
+  },
+  "go_worker": {
+    "service_uuid": "f6kiic6d1upammgioqqz2q3h",
+    "image_id": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+    "binary_sha256": "f6baa2b4849600522267b9d4cfc04a78be94dde8c1f006dd300021fc350bea74",
+    "toolchain": "go1.26.9",
+    "vcs_settings_present": false,
+    "source_revision_labels_present": false,
+    "embedded_probe": "Fresh snapshot form: no historical ledger count prefix; table-name predicate uses argument1",
+    "observed_existing_registration_strings": [
+      "approved_context_graph_projection_workflow",
+      "approved_context_graph_query_workflow",
+      "approved_context_walk_workflow",
+      "retain_ai_context_package_activity",
+      "catalog_ai_context_package_activity",
+      "context_register_source_activity"
+    ],
+    "configured_enabled_lane": {
+      "APPROVED_CONTEXT_GRAPH_ENABLED": "true"
+    },
+    "source_commit_status": "Not proven from binary/image metadata. d706 is exact Python baseline and a concrete retained Go source candidate, not a verified actual Go binary source SHA.",
+    "release_wholesale_safe": false,
+    "required_source_process": "Separate reviewed runtime source assembly preserving existing enabled graph/query/walk/package/registration and all other current workflows plus document-only additions. d706 already has ContextSource registration; do not duplicate 221 registration splice. Preserve current fresh-bootstrap probe. Establish/reconstruct current Go source provenance before replacement; final registry comparison and workflow compatibility tests required.",
+    "rollback": "Keep immutable current consolidated image and original manifests/mounts. Revert only the proffer-evidence image through managed service under parent authority while preserving compatible histories; do not resurrect retired apps or alter superindex."
+  },
+  "consolidated_runtime": [
+    {
+      "container": "proffer-evidence-f6kiic6d1upammgioqqz2q3h",
+      "image_id": "sha256:20077ac3206190b3c6c271b8d5936bb4359c62641aceb1d9140db82ba4d660c9",
+      "image_ref": "local/proffer-evidence-consolidated:20261020",
+      "user": "10001:10001",
+      "health": "healthy",
+      "restart_count": 0,
+      "mounts": [
+        {
+          "source": "/data/probata/config/worker-consolidation-20261020/proffer-evidence",
+          "destination": "/run/worker-processes",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch",
+          "destination": "/data/proffer/derive-scratch",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/inventory-manifests",
+          "destination": "/data/proffer/inventory-manifests",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/library-validation",
+          "destination": "/data/proffer/library-validation",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/normalized-bundles",
+          "destination": "/data/proffer/normalized-bundles",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/parser-bundles",
+          "destination": "/data/proffer/parser-bundles",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/source-objects",
+          "destination": "/data/proffer/source-objects",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/config/worker-consolidation-20261020/supervise.py",
+          "destination": "/opt/worker-consolidation/supervise.py",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/ai-content-providers",
+          "destination": "/run/secrets/ai-content",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
+          "destination": "/run/secrets/ai-context-catalog-database-url",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-password",
+          "destination": "/run/secrets/analysis-surreal-password",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/analysis-graph/analysis-surreal-user",
+          "destination": "/run/secrets/analysis-surreal-user",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/case-mcp-token",
+          "destination": "/run/secrets/case-mcp-token",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/casebible-b2.json",
+          "destination": "/run/secrets/casebible-b2.json",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/casebible-recovery-database-url",
+          "destination": "/run/secrets/casebible-recovery-database-url",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/casebible-toolkit-working-database-url",
+          "destination": "/run/secrets/casebible-toolkit-working-database-url",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/currency-approval-key",
+          "destination": "/run/secrets/currency-approval-key",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/currency-review-password",
+          "destination": "/run/secrets/currency-review-password",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/currency-review-user",
+          "destination": "/run/secrets/currency-review-user",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/currency-signing-key",
+          "destination": "/run/secrets/currency-signing-key",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/intake-engine/metabase-ro",
+          "destination": "/run/secrets/intake-catalog-readonly",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/n8n/proffer-auth",
+          "destination": "/run/secrets/n8n-proffer-auth",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/intake-engine/nvidia-api-key",
+          "destination": "/run/secrets/nvidia-api-key",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/platform/database-url",
+          "destination": "/run/secrets/platform-database-url",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/proffer/service-token",
+          "destination": "/run/secrets/proffer-service-token",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/surreal-case/password",
+          "destination": "/run/secrets/surreal-case-password",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/surreal-case/user",
+          "destination": "/run/secrets/surreal-case-user",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/tool-gateway/service-token",
+          "destination": "/run/secrets/tool-gateway-service-token",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/library-sync-token",
+          "destination": "/run/secrets/toolkit-library-sync-token",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/validation-signing-key",
+          "destination": "/run/secrets/validation-signing-key",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/validator-password",
+          "destination": "/run/secrets/validator-password",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/family-court/validator-user",
+          "destination": "/run/secrets/validator-user",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch/ai-content",
+          "destination": "/data/proffer/derive-scratch/ai-content",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/volumes/proffer/derive-scratch/human-context",
+          "destination": "/data/proffer/derive-scratch/human-context",
+          "rw": true
+        }
+      ],
+      "networks": [
+        "coolify",
+        "d24bb9eoo47qtw9eq1xc6u64",
+        "f6kiic6d1upammgioqqz2q3h",
+        "probata",
+        "zjutdbcnru2waxu9uiyptqjb"
+      ],
+      "entrypoint": [
+        "python"
+      ],
+      "command": [
+        "/opt/worker-consolidation/supervise.py"
+      ],
+      "children": {
+        "manifest_sha256": "ffe4f76cf47c7b6b5268ed9bc8ee4a7601fca20d5ca29674c18313559e5c7beb",
+        "manifest_mode": "0o400",
+        "manifest_uid": 10001,
+        "roles": [
+          {
+            "role": "evidence",
+            "cwd": "/app",
+            "command_executable": "sh",
+            "manifest_environment_names": [
+              "AI_CONTENT_CLOUD_API_KEY_FILE",
+              "AI_CONTENT_CLOUD_BASE_URL",
+              "AI_CONTENT_CLOUD_MODEL",
+              "AI_CONTENT_OPENROUTER_PROOF_REF",
+              "AI_CONTENT_ROOT",
+              "AI_CONTENT_SOURCE_ROOT",
+              "AI_CONTEXT_B2_CREDENTIALS_FILE",
+              "AI_CONTEXT_MODEL_API_KEY_FILE",
+              "AI_CONTEXT_MODEL_BASE_URL",
+              "AI_CONTEXT_MODEL_ID",
+              "AI_CONTEXT_ROOT",
+              "AI_CONTEXT_SOURCE_ROOT",
+              "ANALYSIS_GRAPH_ACCESS_POLICY_ID",
+              "ANALYSIS_GRAPH_CASE_ID",
+              "ANALYSIS_GRAPH_CREATED_BY_SERVICE",
+              "ANALYSIS_GRAPH_MATTER_ID",
+              "ANALYSIS_GRAPH_ROOT",
+              "CONTEXT_CHUNKS_COLLECTION",
+              "CONTEXT_CHUNKS_EMBED_API_KEY_FILE",
+              "CONTEXT_CHUNKS_REUSE_COLLECTION",
+              "CONTEXT_CHUNKS_WEAVIATE_URL",
+              "CONTEXT_SEARCH_AI_CHAT_COLLECTION",
+              "CONTEXT_SEARCH_AI_COLLECTION",
+              "CONTEXT_SEARCH_AI_VECTOR",
+              "CONTEXT_SEARCH_VECTOR_NAME",
+              "COOLIFY_BRANCH",
+              "COOLIFY_CONTAINER_NAME",
+              "COOLIFY_FQDN",
+              "COOLIFY_RESOURCE_UUID",
+              "COOLIFY_URL",
+              "ENTITY_MODEL_API_KEY_FILE",
+              "GPG_KEY",
+              "HF_HOME",
+              "HF_HUB_OFFLINE",
+              "HOST",
+              "HUMAN_CONTEXT_BUNDLE_ROOT",
+              "LANG",
+              "LOG_LEVEL",
+              "OPENROUTER_API_KEY_FILE",
+              "PATH",
+              "PROFFER_COURT_CASE_ID",
+              "PROFFER_MATTER_ID",
+              "PROFFER_SERVICE_TOKEN_FILE",
+              "PROFFER_STARTER_URL",
+              "PYTHONPATH",
+              "PYTHON_SHA256",
+              "PYTHON_VERSION",
+              "SERVICE_NAME_TEMPORAL_WORKER",
+              "SOURCE_COMMIT",
+              "TEMPORAL_ACTIVITY_THREADS",
+              "TEMPORAL_ADDRESS",
+              "TEMPORAL_NAMESPACE",
+              "TEMPORAL_TASK_QUEUE",
+              "TRANSFORMERS_OFFLINE"
+            ],
+            "safe_actual_env": {
+              "AI_CONTENT_ROOT": "/data/proffer/derive-scratch/ai-content",
+              "CONTEXT_CHUNKS_WEAVIATE_URL": "http://100.91.190.107:8082",
+              "TEMPORAL_NAMESPACE": "default",
+              "CONTEXT_CHUNKS_COLLECTION": "ProfferChunks20261002",
+              "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+              "AI_CONTEXT_SOURCE_ROOT": "/data/proffer/source-objects",
+              "TEMPORAL_ADDRESS": "temporal-server:7233",
+              "TEMPORAL_TASK_QUEUE": "evidence-pipeline"
+            },
+            "safe_manifest_env": {
+              "TEMPORAL_ADDRESS": "temporal-server:7233",
+              "CONTEXT_CHUNKS_COLLECTION": "ProfferChunks20261002",
+              "AI_CONTENT_ROOT": "/data/proffer/derive-scratch/ai-content",
+              "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+              "AI_CONTEXT_SOURCE_ROOT": "/data/proffer/source-objects",
+              "TEMPORAL_TASK_QUEUE": "evidence-pipeline",
+              "TEMPORAL_NAMESPACE": "default",
+              "CONTEXT_CHUNKS_WEAVIATE_URL": "http://100.91.190.107:8082"
+            },
+            "manifest_actual_difference_keys": [
+              "PLATFORM_DB_URL",
+              "PWD"
+            ],
+            "credential_file_readability": {
+              "CONTEXT_CHUNKS_EMBED_API_KEY_FILE": true,
+              "PROFFER_SERVICE_TOKEN_FILE": true
+            }
+          },
+          {
+            "role": "proffer",
+            "cwd": "/",
+            "command_executable": "/usr/local/bin/proffer-worker",
+            "manifest_environment_names": [
+              "AI_CONTEXT_CATALOG_DATABASE_URL_FILE",
+              "AI_CONTEXT_ROOT",
+              "ANALYSIS_GRAPH_ACCESS_POLICY_ID",
+              "ANALYSIS_GRAPH_CASE_ID",
+              "ANALYSIS_GRAPH_CREATED_BY_SERVICE",
+              "ANALYSIS_GRAPH_MATTER_ID",
+              "ANALYSIS_GRAPH_ROOT",
+              "ANALYSIS_SURREAL_AUTH_LEVEL",
+              "ANALYSIS_SURREAL_DATABASE",
+              "ANALYSIS_SURREAL_NAMESPACE",
+              "ANALYSIS_SURREAL_PASSWORD_FILE",
+              "ANALYSIS_SURREAL_URL",
+              "ANALYSIS_SURREAL_USER_FILE",
+              "APPROVED_CONTEXT_GRAPH_ENABLED",
+              "CASEBIBLE_RECOVERY_DATABASE_URL_FILE",
+              "CASEBIBLE_WORKING_DATABASE_URL_FILE",
+              "CONTEXT_CHUNKS_COLLECTION",
+              "CONTEXT_SEARCH_AI_CHAT_COLLECTION",
+              "CONTEXT_SEARCH_CREATABLE_COLLECTIONS",
+              "CONTEXT_SEARCH_DOCUMENT_COLLECTION",
+              "CONTEXT_SEARCH_EMBED_API_KEY_FILE",
+              "CONTEXT_SEARCH_MESSAGE_COLLECTION",
+              "CONTEXT_SEARCH_VECTOR_NAME",
+              "CONTEXT_SEARCH_WEAVIATE_URL",
+              "COOLIFY_BRANCH",
+              "COOLIFY_CONTAINER_NAME",
+              "COOLIFY_FQDN",
+              "COOLIFY_RESOURCE_UUID",
+              "COOLIFY_URL",
+              "DERIVED_ROOTS_JSON",
+              "DERIVE_SCRATCH_DIR",
+              "ENTITY_MODEL_API_KEY_FILE",
+              "EXECUTE_PARSER_HTTP_TIMEOUT",
+              "HOST",
+              "INTAKE_DISCOVERY_OBJECT_STORE",
+              "INTAKE_DISCOVERY_PG_DATABASE",
+              "INTAKE_DISCOVERY_PG_HOST",
+              "INTAKE_DISCOVERY_PG_PASSWORD_FILE",
+              "INTAKE_DISCOVERY_PG_PORT",
+              "INTAKE_DISCOVERY_PG_USER",
+              "INVENTORY_MANIFEST_DIR",
+              "LD_LIBRARY_PATH",
+              "N8N_FLOW_BINDINGS_FILE",
+              "N8N_PROFFER_AUTH_HEADER",
+              "N8N_PROFFER_AUTH_VALUE",
+              "N8N_PROFFER_AUTH_VALUE_FILE",
+              "N8N_PROFFER_BASE_URL",
+              "NORMALIZED_BUNDLE_DIR",
+              "OBJECT_STORES_JSON",
+              "PARSER_BUNDLE_DIR",
+              "PATH",
+              "PLATFORM_DATABASE_URL",
+              "PLATFORM_DATABASE_URL_FILE",
+              "PLATFORM_DEV_AUTH_BYPASS",
+              "PLATFORM_TOOLS_BASE_URL",
+              "PROFFER_INVENTORY_MANIFEST_DIR",
+              "PROFFER_NORMALIZED_BUNDLE_DIR",
+              "PROFFER_PARSER_BUNDLE_DIR",
+              "PROFFER_SERVICE_TOKEN_FILE",
+              "PROFFER_SOURCE_OBJECT_DIR",
+              "SELECT_PARSER_HTTP_TIMEOUT",
+              "SERVICE_NAME_PROFFER_WORKER",
+              "SOURCE_COMMIT",
+              "SOURCE_OBJECT_DIR",
+              "SOURCE_PREVIEW_CALLBACK_URL",
+              "SOURCE_ROOTS_JSON",
+              "SURREAL_CASE_AUTH_LEVEL",
+              "SURREAL_CASE_DATABASE",
+              "SURREAL_CASE_NAMESPACE",
+              "SURREAL_CASE_PASSWORD_FILE",
+              "SURREAL_CASE_URL",
+              "SURREAL_CASE_USER_FILE",
+              "TEMPORAL_HOST_PORT",
+              "TEMPORAL_NAMESPACE",
+              "TEMPORAL_TASK_QUEUE",
+              "TOOLKIT_CURRENCY_DB_ACCESS",
+              "TOOLKIT_CURRENCY_DB_PASSWORD_FILE",
+              "TOOLKIT_CURRENCY_DB_USER_FILE",
+              "TOOLKIT_CURRENCY_REVIEW_APPROVAL_KEY_FILE",
+              "TOOLKIT_INVENTORY_ROOT",
+              "TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE",
+              "TOOLKIT_LIBRARY_SYNC_B2_BUCKET",
+              "TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE",
+              "TOOLKIT_LIBRARY_SYNC_BACKEND_URL",
+              "TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT",
+              "TOOLKIT_LIBRARY_SYNC_TOKEN_FILE",
+              "TOOLKIT_VALIDATION_B2_BUCKET",
+              "TOOLKIT_VALIDATION_B2_CONFIG_FILE",
+              "TOOLKIT_VALIDATION_B2_PREFIX",
+              "TOOLKIT_VALIDATION_BRIDGE_FILE",
+              "TOOLKIT_VALIDATION_CASE_MCP_URL",
+              "TOOLKIT_VALIDATION_CASE_TOKEN_FILE",
+              "TOOLKIT_VALIDATION_CURRENCY_KEY_FILE",
+              "TOOLKIT_VALIDATION_DB_ACCESS",
+              "TOOLKIT_VALIDATION_DB_PASSWORD_FILE",
+              "TOOLKIT_VALIDATION_DB_USER_FILE",
+              "TOOLKIT_VALIDATION_PROJECT_ROOT",
+              "TOOLKIT_VALIDATION_PYTHON",
+              "TOOLKIT_VALIDATION_SCRATCH_ROOT",
+              "TOOLKIT_VALIDATION_SIGNING_KEY_FILE"
+            ],
+            "safe_actual_env": {
+              "CONTEXT_CHUNKS_COLLECTION": "ProfferChunks20261002",
+              "CONTEXT_SEARCH_WEAVIATE_URL": "http://100.91.190.107:8082",
+              "TEMPORAL_TASK_QUEUE": "proffer-v1",
+              "TEMPORAL_HOST_PORT": "temporal-server:7233",
+              "APPROVED_CONTEXT_GRAPH_ENABLED": "true",
+              "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+              "TEMPORAL_NAMESPACE": "default",
+              "CONTEXT_SEARCH_DOCUMENT_COLLECTION": "DocEvents20261001"
+            },
+            "safe_manifest_env": {
+              "CONTEXT_CHUNKS_COLLECTION": "ProfferChunks20261002",
+              "CONTEXT_SEARCH_WEAVIATE_URL": "http://100.91.190.107:8082",
+              "TEMPORAL_TASK_QUEUE": "proffer-v1",
+              "TEMPORAL_HOST_PORT": "temporal-server:7233",
+              "APPROVED_CONTEXT_GRAPH_ENABLED": "true",
+              "AI_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+              "TEMPORAL_NAMESPACE": "default",
+              "CONTEXT_SEARCH_DOCUMENT_COLLECTION": "DocEvents20261001"
+            },
+            "manifest_actual_difference_keys": [],
+            "credential_file_readability": {
+              "PROFFER_SERVICE_TOKEN_FILE": true,
+              "CONTEXT_SEARCH_EMBED_API_KEY_FILE": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "container": "superindex-f6kiic6d1upammgioqqz2q3h",
+      "image_id": "sha256:ac48a27a6eda31427de65bf2fc21c1dcea2fe4174faa4774be4e9578d7c6206e",
+      "image_ref": "local/preserved-superindex:20261020",
+      "user": "10001:999",
+      "health": "healthy",
+      "restart_count": 0,
+      "mounts": [
+        {
+          "source": "/data/consignatio/volumes/superindex/home",
+          "destination": "/home/superindex",
+          "rw": true
+        },
+        {
+          "source": "/data/probata/config/worker-consolidation-20261020/superindex",
+          "destination": "/run/worker-processes",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/config/worker-consolidation-20261020/supervise.py",
+          "destination": "/opt/worker-consolidation/supervise.py",
+          "rw": false
+        },
+        {
+          "source": "/data/probata/secrets/casebible-b2.json",
+          "destination": "/run/secrets/casebible-b2.json",
+          "rw": false
+        },
+        {
+          "source": "/data/consignatio/volumes/superindex/output",
+          "destination": "/var/lib/superindex/output",
+          "rw": true
+        },
+        {
+          "source": "/data/consignatio/volumes/superindex/spool",
+          "destination": "/var/lib/superindex/spool",
+          "rw": true
+        },
+        {
+          "source": "/data/consignatio/volumes/superindex/state",
+          "destination": "/var/lib/superindex/state",
+          "rw": true
+        }
+      ],
+      "networks": [
+        "f12skzwshwp85b1k4lbgm0pp",
+        "f6kiic6d1upammgioqqz2q3h"
+      ],
+      "entrypoint": [
+        "python"
+      ],
+      "command": [
+        "/opt/worker-consolidation/supervise.py"
+      ],
+      "children": {
+        "manifest_sha256": "3835d6abbfbc82512b2a074202aa3a9cf4a8b906d790d6f6f6b66a6180fcccb7",
+        "manifest_mode": "0o400",
+        "manifest_uid": 10001,
+        "roles": [
+          {
+            "role": "api",
+            "cwd": "/app",
+            "command_executable": "uvicorn",
+            "manifest_environment_names": [
+              "CASEBIBLE_OUTPUT_DIR",
+              "CASEBIBLE_SOURCE_ID",
+              "COLQWEN_API_TOKEN",
+              "COOLIFY_BRANCH",
+              "COOLIFY_CONTAINER_NAME",
+              "COOLIFY_FQDN",
+              "COOLIFY_RESOURCE_UUID",
+              "COOLIFY_URL",
+              "GOOGLE_API_KEY",
+              "GPG_KEY",
+              "HF_HOME",
+              "HOME",
+              "HOST",
+              "INTAKE_AI_CHAT_MODE",
+              "INTAKE_ARCHIVE_MEMBER_LIMIT",
+              "INTAKE_CATALOG_DSN",
+              "INTAKE_CATALOG_LIMIT",
+              "INTAKE_CATALOG_PATH_PREFIX",
+              "INTAKE_CHUNKER",
+              "INTAKE_CHUNK_COLLECTION",
+              "INTAKE_CHUNK_OVERLAP_MESSAGES",
+              "INTAKE_CONVERSATION_MODE",
+              "INTAKE_EMBED_MODE",
+              "INTAKE_EXTRACT_RSS_LIMIT_MB",
+              "INTAKE_EXTRACT_TIME_BUDGET_S",
+              "INTAKE_GRAPH_MIN_INTERVAL_HOURS",
+              "INTAKE_IMAGES_ALLOWED_PREFIXES_JSON",
+              "INTAKE_IMAGES_CLIP",
+              "INTAKE_IMAGES_COLLECTION",
+              "INTAKE_IMAGES_COLQWEN",
+              "INTAKE_IMAGES_COLQWEN_URL",
+              "INTAKE_IMAGES_MAXSIM",
+              "INTAKE_IMAGES_MAX_FILE_BYTES",
+              "INTAKE_IMAGES_MAX_INFLIGHT",
+              "INTAKE_IMAGES_OCR_ENGINE",
+              "INTAKE_IMAGES_PDF_MAX_PAGES",
+              "INTAKE_IMAGES_PHOTO_TIER",
+              "INTAKE_IMAGES_SCREENSHOT_CLASSIFIER",
+              "INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS",
+              "INTAKE_IMAGES_SCREENSHOT_MODEL",
+              "INTAKE_IMAGES_SCREENSHOT_PROVIDER",
+              "INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST",
+              "INTAKE_IMAGES_SINGLE_PROVIDER",
+              "INTAKE_IMAGES_SLICE_BYTES",
+              "INTAKE_IMAGES_SLICE_FILES",
+              "INTAKE_IMAGES_SLOTS",
+              "INTAKE_IMAGES_WEAVIATE_URL",
+              "INTAKE_IMAGE_STAGE",
+              "INTAKE_INDEX_ARCHIVE_MEMBERS",
+              "INTAKE_LOCK_DIR",
+              "INTAKE_OBJECT_STORE_SCHEME",
+              "INTAKE_SOURCE_BUCKETS",
+              "INTAKE_SOURCE_MODE",
+              "INTAKE_SPOOL_DIR",
+              "INTAKE_SUMMARY_EXTENSIONS",
+              "INTAKE_SUMMARY_MAX_DOCS_PER_PASS",
+              "INTAKE_SUMMARY_MIN_CHARS",
+              "INTAKE_SUMMARY_MODE",
+              "INTAKE_SUMMARY_STAGE",
+              "INTAKE_SURREAL_PASSWORD",
+              "INTAKE_SURREAL_URL",
+              "INTAKE_VAULT_BUCKET",
+              "INTAKE_VECTOR_LEGAL_BASE_URL",
+              "INTAKE_VECTOR_LEGAL_DIMENSIONS",
+              "INTAKE_VECTOR_LEGAL_KEY_SECRET",
+              "INTAKE_VECTOR_LEGAL_MODEL",
+              "INTAKE_VECTOR_LEGAL_STYLE",
+              "INTAKE_VECTOR_SLOTS",
+              "INTAKE_WEAVIATE_API_KEY",
+              "INTAKE_WEAVIATE_COLLECTION",
+              "INTAKE_WEAVIATE_INDEX_ENABLED",
+              "INTAKE_WEAVIATE_TEXT_VECTOR",
+              "INTAKE_WEAVIATE_URL",
+              "JINA_API_KEY",
+              "LANG",
+              "NIM_BASE_URL",
+              "NIM_EMBED_DIMENSIONS",
+              "NIM_EMBED_MODEL",
+              "NIM_SUMMARY_MODEL",
+              "NVIDIA_API_KEY",
+              "OBJECT_STORES_JSON",
+              "OPENROUTER_API_KEY",
+              "PATH",
+              "PYTHONDONTWRITEBYTECODE",
+              "PYTHONPATH",
+              "PYTHONUNBUFFERED",
+              "PYTHON_SHA256",
+              "PYTHON_VERSION",
+              "SERVICE_NAME_SUPERINDEX",
+              "SERVICE_NAME_SUPERINDEX_WORKER",
+              "SOURCE_COMMIT",
+              "SUPERINDEX_MAX_CONCURRENT_ACTIVITIES",
+              "TEMPORAL_ADDRESS",
+              "TEMPORAL_NAMESPACE",
+              "TMPDIR",
+              "UV_COMPILE_BYTECODE",
+              "UV_LINK_MODE",
+              "UV_PYTHON_DOWNLOADS",
+              "UV_TOOL_BIN_DIR",
+              "XDG_CACHE_HOME"
+            ],
+            "safe_actual_env": {
+              "TEMPORAL_NAMESPACE": "default",
+              "TEMPORAL_ADDRESS": "100.91.190.107:7233"
+            },
+            "safe_manifest_env": {
+              "TEMPORAL_NAMESPACE": "default",
+              "TEMPORAL_ADDRESS": "100.91.190.107:7233"
+            },
+            "manifest_actual_difference_keys": [],
+            "credential_file_readability": {}
+          },
+          {
+            "role": "worker",
+            "cwd": "/app",
+            "command_executable": "python",
+            "manifest_environment_names": [
+              "CASEBIBLE_OUTPUT_DIR",
+              "CASEBIBLE_SOURCE_ID",
+              "COLQWEN_API_TOKEN",
+              "COOLIFY_BRANCH",
+              "COOLIFY_CONTAINER_NAME",
+              "COOLIFY_FQDN",
+              "COOLIFY_RESOURCE_UUID",
+              "COOLIFY_URL",
+              "GOOGLE_API_KEY",
+              "GPG_KEY",
+              "HF_HOME",
+              "HOME",
+              "HOST",
+              "INTAKE_AI_CHAT_MODE",
+              "INTAKE_ARCHIVE_MEMBER_LIMIT",
+              "INTAKE_CATALOG_DSN",
+              "INTAKE_CATALOG_LIMIT",
+              "INTAKE_CATALOG_PATH_PREFIX",
+              "INTAKE_CHUNKER",
+              "INTAKE_CHUNK_COLLECTION",
+              "INTAKE_CHUNK_OVERLAP_MESSAGES",
+              "INTAKE_CONVERSATION_MODE",
+              "INTAKE_EMBED_MODE",
+              "INTAKE_EXTRACT_RSS_LIMIT_MB",
+              "INTAKE_EXTRACT_TIME_BUDGET_S",
+              "INTAKE_GRAPH_MIN_INTERVAL_HOURS",
+              "INTAKE_IMAGES_ALLOWED_PREFIXES_JSON",
+              "INTAKE_IMAGES_CLIP",
+              "INTAKE_IMAGES_COLLECTION",
+              "INTAKE_IMAGES_COLQWEN",
+              "INTAKE_IMAGES_COLQWEN_URL",
+              "INTAKE_IMAGES_MAXSIM",
+              "INTAKE_IMAGES_MAX_FILE_BYTES",
+              "INTAKE_IMAGES_MAX_INFLIGHT",
+              "INTAKE_IMAGES_OCR_ENGINE",
+              "INTAKE_IMAGES_PDF_MAX_PAGES",
+              "INTAKE_IMAGES_PHOTO_TIER",
+              "INTAKE_IMAGES_SCREENSHOT_CLASSIFIER",
+              "INTAKE_IMAGES_SCREENSHOT_CLASSIFIER_MAX_CALLS",
+              "INTAKE_IMAGES_SCREENSHOT_MODEL",
+              "INTAKE_IMAGES_SCREENSHOT_PROVIDER",
+              "INTAKE_IMAGES_SCREENSHOT_REFERENCE_MANIFEST",
+              "INTAKE_IMAGES_SINGLE_PROVIDER",
+              "INTAKE_IMAGES_SLICE_BYTES",
+              "INTAKE_IMAGES_SLICE_FILES",
+              "INTAKE_IMAGES_SLOTS",
+              "INTAKE_IMAGES_WEAVIATE_URL",
+              "INTAKE_IMAGE_STAGE",
+              "INTAKE_INDEX_ARCHIVE_MEMBERS",
+              "INTAKE_LOCK_DIR",
+              "INTAKE_OBJECT_STORE_SCHEME",
+              "INTAKE_SOURCE_BUCKETS",
+              "INTAKE_SOURCE_MODE",
+              "INTAKE_SPOOL_DIR",
+              "INTAKE_SUMMARY_EXTENSIONS",
+              "INTAKE_SUMMARY_MAX_DOCS_PER_PASS",
+              "INTAKE_SUMMARY_MIN_CHARS",
+              "INTAKE_SUMMARY_MODE",
+              "INTAKE_SUMMARY_STAGE",
+              "INTAKE_SURREAL_PASSWORD",
+              "INTAKE_SURREAL_URL",
+              "INTAKE_VAULT_BUCKET",
+              "INTAKE_VECTOR_LEGAL_BASE_URL",
+              "INTAKE_VECTOR_LEGAL_DIMENSIONS",
+              "INTAKE_VECTOR_LEGAL_KEY_SECRET",
+              "INTAKE_VECTOR_LEGAL_MODEL",
+              "INTAKE_VECTOR_LEGAL_STYLE",
+              "INTAKE_VECTOR_SLOTS",
+              "INTAKE_WEAVIATE_API_KEY",
+              "INTAKE_WEAVIATE_COLLECTION",
+              "INTAKE_WEAVIATE_INDEX_ENABLED",
+              "INTAKE_WEAVIATE_TEXT_VECTOR",
+              "INTAKE_WEAVIATE_URL",
+              "JINA_API_KEY",
+              "LANG",
+              "NIM_BASE_URL",
+              "NIM_EMBED_DIMENSIONS",
+              "NIM_EMBED_MODEL",
+              "NIM_SUMMARY_MODEL",
+              "NVIDIA_API_KEY",
+              "OBJECT_STORES_JSON",
+              "OMP_NUM_THREADS",
+              "OPENROUTER_API_KEY",
+              "PATH",
+              "PYTHONDONTWRITEBYTECODE",
+              "PYTHONPATH",
+              "PYTHONUNBUFFERED",
+              "PYTHON_SHA256",
+              "PYTHON_VERSION",
+              "SERVICE_NAME_SUPERINDEX",
+              "SERVICE_NAME_SUPERINDEX_WORKER",
+              "SOURCE_COMMIT",
+              "SUPERINDEX_MAX_CONCURRENT_ACTIVITIES",
+              "TEMPORAL_ADDRESS",
+              "TEMPORAL_NAMESPACE",
+              "TEMPORAL_TASK_QUEUE",
+              "TMPDIR",
+              "UV_COMPILE_BYTECODE",
+              "UV_LINK_MODE",
+              "UV_PYTHON_DOWNLOADS",
+              "UV_TOOL_BIN_DIR",
+              "XDG_CACHE_HOME"
+            ],
+            "safe_actual_env": {
+              "TEMPORAL_ADDRESS": "100.91.190.107:7233",
+              "TEMPORAL_TASK_QUEUE": "superindex",
+              "TEMPORAL_NAMESPACE": "default"
+            },
+            "safe_manifest_env": {
+              "TEMPORAL_ADDRESS": "100.91.190.107:7233",
+              "TEMPORAL_TASK_QUEUE": "superindex",
+              "TEMPORAL_NAMESPACE": "default"
+            },
+            "manifest_actual_difference_keys": [],
+            "credential_file_readability": {}
+          }
+        ]
+      }
+    }
+  ],
+  "future_binding_delta": {
+    "python_child": {
+      "DOCUMENT_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+      "CONTEXT_SEARCH_DOCUMENT_COLLECTION": "existing production target DocEvents20261001 is schema-compatible; isolated acceptance needs separately authorized isolated target",
+      "CONTEXT_SEARCH_WEAVIATE_URL": "http://100.91.190.107:8082",
+      "UPLOAD_ORIGIN_URL": "existing sealed handler origin http://100.91.190.107:8091 subject to unchanged peer admission"
+    },
+    "starter": {
+      "DOCUMENT_CONTEXT_ROOT": "/data/proffer/derive-scratch/ai-content/context",
+      "readonly_mount": "/data/probata/volumes/proffer/derive-scratch/ai-content/context:/data/proffer/derive-scratch/ai-content/context:ro"
+    },
+    "workbench": {
+      "CONTEXT_SEARCH_DOCUMENT_COLLECTION": "same explicitly authorized target as producer; existing imported Weaviate URL already matches"
+    },
+    "warning": "Supervisor launches children using each saved manifest environment; outer container env alone is ineffective.",
+    "models": "Existing readable NIM embed key enables default NIM scan tagger fallback. Default scan nvidia/nemotron-3.5-lightning-30b-a3b; embedding nvidia/nemotron-3-embed-1b/2048, integrate.api.nvidia.com/v1. Not Workbench Portkey. Go zero model calls means default8, not off.",
+    "no_current_acceptance_target": "Normal Sources registration writes canonical PG before stages; synthetic body alone is not isolated. Existing namespaces default/temporal-system/superindex-proof-20261004 do not establish authorized isolated document storage/provider target."
+  },
+  "remaining_blockers": [
+    "Root review/authorization of two-file probe delta, then final source-byte targeted proof",
+    "Actual consolidated Go source/artifact provenance and preserved registry runtime assembly",
+    "Actual final image source/config/child-env/mount readback",
+    "Explicit isolated registration/body/index/provider acceptance target consistent with no canonical case writes and no paid calls",
+    "New document starts unavailable until compatible Go/Python workers and starter deployed through parent-managed release"
+  ]
+}

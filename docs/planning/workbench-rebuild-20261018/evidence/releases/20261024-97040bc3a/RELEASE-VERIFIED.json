@@ -1,0 +1,83 @@
+{
+  "at": "2026-10-24T17:18:05.119123+00:00",
+  "scope": "Imported human-message Results; live verification is SMS only",
+  "source_commit": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+  "branch": "codex/wb-reader-release-20261024",
+  "release_owner": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "application_uuid": "xjbuo6drbwjfby75lalk8bk7",
+  "url": "https://workbench.tilapia-skilift.ts.net/read",
+  "deployment_uuid": "0ym11oos9ljgamajvsygcwli",
+  "deployment_finished_at": "2026-10-24T17:06:33Z",
+  "container": "workbench-xjbuo6drbwjfby75lalk8bk7-20261024T170503",
+  "image_id": "sha256:c6f069177a7d65a9ca04c6ec4145d55699f4a9318975f79ccaffe3ebe4cf5d9e",
+  "running_source_commit_verified": true,
+  "health": "healthy",
+  "auto_deploy_enabled": false,
+  "source_proof": {
+    "parent_independent_raw_git_blobs_matched": 646,
+    "mismatches": 0,
+    "archive_sha256": "8e26f8af3678f4672d1364e1117aae43ad9fd7eac2b41f7740b0f1c9b6ff9148",
+    "old_windows_archive_claims_superseded": true,
+    "old_receipts_preserved": true
+  },
+  "targeted_checks": {
+    "api_passes": 6,
+    "adapter_contract_passes": 3,
+    "typescript_vite": "passed",
+    "changed_ui_lint_errors": 0,
+    "synthetic_production_component_widths": [
+      390,
+      1440
+    ]
+  },
+  "live_browser": {
+    "real_backend": true,
+    "synthetic_response_interception": false,
+    "existing_authentik_machine_identity": true,
+    "case_rows_written": 0,
+    "non_get_browser_requests": 0,
+    "widths": [
+      390,
+      1440
+    ],
+    "loaded_messages_each": 60,
+    "keyboard_selection": true,
+    "api_source_version_generation_ordinal_match": true,
+    "reload_exact_selection_and_pins": true,
+    "original_message_return_same_source_thread_around": true,
+    "horizontal_overflow": false,
+    "private_receipt": "/home/kasm-user/.private/wb-reader-live-20261024/accept-efJlaC/acceptance.json",
+    "private_receipt_sha256": "f4eb34d729d449201488534f0aa79d8e47de67e7f6c8ded2884f29c7047f7f2b",
+    "private_screenshots_published": false
+  },
+  "database_grants": {
+    "sql_sha256": "82a041214fcf8bc170db685263c0710849859db68b72a22f4a908baad85dfa55",
+    "exact_table_select_grants": 4,
+    "retained_object_metadata_columns": 7,
+    "inline_bytes_access": false,
+    "reader_write_privilege": false,
+    "case_rows_mutated": 0,
+    "role_defaults_unchanged": true
+  },
+  "implemented": true,
+  "tested": true,
+  "integrated_on_release_branch": true,
+  "deployed": true,
+  "bounded_live_journey_verified": true,
+  "owner_accepted": false,
+  "remaining": [
+    "Native human package reader code deployed but no processed native bundle established; legacy Proffer409 mode guard preserved.",
+    "Narrative Sources/upload/selected-B2, v2producer+8Activities, worker/starter roots/targets, real Temporal/search/readback not released or accepted.",
+    "Native Intake selected exact-object/version adapter remains U02 queued; U04 Sources adapter does not claim it.",
+    "Midpoint collection event-account reconciliation/working interpretation not deployed; A39/A40 owner approval is verified.",
+    "U16 isolated graph persistence tested; production lane mapping/result+collection opener/sharedActivityHTTP/readers/selection/Surreal remain.",
+    "U10 replacement list/reopen repair in progress; store-only23tests do not complete editor.",
+    "Logical collection identity/filter APIs, remaining independent extractors, timeline/conflict and selected Surreal integrations remain open."
+  ],
+  "rollback": {
+    "branch": "codex/operator-repair-integration-20261015",
+    "commit": "7eb2981bfb72b2f1341c56aad14a4d6052878769",
+    "policy": "same managed app exact-pin deployment; never restore shared case database"
+  },
+  "docstore": "Exact source/index confirmation is recorded separately; this release receipt is not a claim of automatic indexing."
+}

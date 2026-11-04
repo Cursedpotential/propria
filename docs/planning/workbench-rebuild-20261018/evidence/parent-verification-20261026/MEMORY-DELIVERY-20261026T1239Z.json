@@ -1,0 +1,50 @@
+{
+  "at": "2026-10-26T12:42:51.880842+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1239Z.md",
+  "docstore_record_id": "document:3z85orvu2oklky8qujbf",
+  "memsearch": {
+    "local_path": "C:/Users/matts/.memsearch/memory/handoffs/2026-10-26-workbench-u01-native-u05-rolling.md",
+    "local_exact_raw_checkpoint_readback": true,
+    "local_bytes": 8952,
+    "local_sha256": "3a8bc7c37888a8539d63466fd0816735efc2c412a2cf3797da04057c0a328fe6",
+    "hosted_search_visibility": true,
+    "chunks": [
+      {
+        "chunk_hash": "3723eb593dcd6a16",
+        "file": "2026-10-26-workbench-u01-native-u05-rolling.md",
+        "lines": [
+          19,
+          22
+        ]
+      },
+      {
+        "chunk_hash": "08bf1ed7cd120fae",
+        "file": "2026-10-26-workbench-u01-native-u05-rolling.md",
+        "lines": [
+          17,
+          20
+        ]
+      },
+      {
+        "chunk_hash": "bd7f51015c95b0c2",
+        "file": "2026-10-26-workbench-u01-native-u05-rolling.md",
+        "lines": [
+          17,
+          20
+        ]
+      }
+    ],
+    "expanded_characters": 12000,
+    "full_chunk_coverage_audited": false,
+    "manual_index_invoked": false
+  },
+  "engram": {
+    "conversation_id": "conv_ceH2-i2Y0MTFi5Ib7-iju",
+    "message_id": "msg_zgMjP7iEOBEKW1gtyMryF",
+    "sequence": 3,
+    "exact_concise_body_readback": true,
+    "body_sha256": "77f4211af1bdcebcafc950a0809a6568f3decffc89c5713d2776b274a20ea2a0"
+  },
+  "docstore_semantic_indexed": false,
+  "prior_receipts_preserved": true
+}

@@ -1,0 +1,102 @@
+{
+  "attemptNumber": 3,
+  "attemptsThisRun": 1,
+  "authGate": {
+    "authenticatedBodySha256": "fc0be63184c9f72d223564656a527321d978409fe640749c1ed41418b2c83c60",
+    "authenticatedStatus": 200,
+    "classification": "MIDDLEWARE_UNTRUSTED_PROXY_AND_AUTHENTICATED_CONTACT_GET",
+    "unauthenticatedBodySha256": "745474206f33ad28e230bb3334311be4b3f724d3422020f2e8cd99b9fa07a625",
+    "unauthenticatedStatus": 403
+  },
+  "blockedRequestCount": 0,
+  "browserVersionPrivatelyRecorded": true,
+  "checks": [
+    {
+      "apiRowComparisons": 90,
+      "apiUiCountsMatched": true,
+      "countComparisons": 9,
+      "filteredDataRowCountOne": true,
+      "focusedColumnMenuEnter": true,
+      "focusedFilterInput": true,
+      "focusedTabEnter": true,
+      "mixedOccurrenceRowObserved": true,
+      "noDocumentOverflow": true,
+      "passed": true,
+      "qualifiedNoPersonCopy": true,
+      "reloadSameActualCounts": true,
+      "reopenSameActualCounts": true,
+      "selectedIdentityMatchedBeforeHiding": true,
+      "sumMatched": true,
+      "tabKeyTraversal": false,
+      "unconfirmedCopyQualified": true,
+      "width": 390
+    },
+    {
+      "apiRowComparisons": 90,
+      "apiUiCountsMatched": true,
+      "countComparisons": 9,
+      "filteredDataRowCountOne": true,
+      "focusedColumnMenuEnter": true,
+      "focusedFilterInput": true,
+      "focusedTabEnter": true,
+      "mixedOccurrenceRowObserved": true,
+      "noDocumentOverflow": true,
+      "passed": true,
+      "qualifiedNoPersonCopy": true,
+      "reloadSameActualCounts": true,
+      "reopenSameActualCounts": true,
+      "selectedIdentityMatchedBeforeHiding": true,
+      "sumMatched": true,
+      "tabKeyTraversal": false,
+      "unconfirmedCopyQualified": true,
+      "width": 1440
+    }
+  ],
+  "cleanupClosed": true,
+  "cleanupFullyConfirmed": true,
+  "exactViewportSettings": {
+    "deviceScaleFactor": 1,
+    "height": 1000,
+    "mobile": false,
+    "physicalPhoneClaim": false,
+    "userAgentOverride": false,
+    "widths": [
+      390,
+      1440
+    ]
+  },
+  "inventoryFiles": 93,
+  "inventorySha256": "1d8e0c6a6653c7e929983155419b6d30d36ae2ec3527817f0a539384d8ae9e9f",
+  "ownedPidAbsentBothReadbacks": true,
+  "ownedProfileProcessesAbsentBothReadbacks": true,
+  "priorAttemptsPreserved": true,
+  "processExitCode": 0,
+  "proofDirectorySha256": "a03a4f42d6e4fd7b7ac45642ad19971d517166193932a9c42b90ffd88ebb0439",
+  "rawEvidenceRemainsVpsPrivate": true,
+  "readLikePostCount": 0,
+  "reportPassed": true,
+  "reportSha256": "4da17000540cb3af38a41b3711add77b9392efbc0738ef4e52cf75def9dc803b",
+  "retry": false,
+  "reviewedScripts": {
+    "browser-core-v5.mjs": "c25850af8362f9b220024235ef491a7947ea21a2a0c3acc2faa69998d440efcb",
+    "browser-lifecycle-v3.mjs": "bb4739c75c8e30a9089f7b7af47ca7db661b2f919e6ef01b9822f9621445c344",
+    "contact-auth-precheck-v4.mjs": "71df4c77603e6ff16a7505c18039204b152dba1e8fdd76601362e2fc2a6d48e3",
+    "contact-public-checks-v5.mjs": "59439ea070472cbd8a90091172e457149ef457941e02f8593c9897a61e2bb5a1",
+    "contacts-v5-stop-first.mjs": "91f2b7b5d0580f1a0e71befac85da0c81c62634d444c6ac116245023c8da9fe6"
+  },
+  "runtime": {
+    "containerId": "20ecb0dd62c8086c2450df29e6c8df324c2f0a794b16d38e46758e49b3895956",
+    "health": "healthy",
+    "image": "sha256:400a7ee24058130ecb85ac97a2a7b085031f9fa79ba5e05d48a0fae64155d7e7",
+    "readAtUtc": "2026-10-26T08:21:52.186813+00:00",
+    "sourceCommit": "7f6bb498905c26709134bcefeaffb0031e73c152"
+  },
+  "screenshotCount": 8,
+  "status": "PASS",
+  "totalActualAttemptsIncludingPrior": 3,
+  "transportMethodCounts": {
+    "GET": 127
+  },
+  "visualInspectionLimitation": "No authorized private VPS pixel-inspection tool identified; originals retained on VPS",
+  "visualScreenshotInspection": false
+}

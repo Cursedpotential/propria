@@ -1,0 +1,38 @@
+{
+  "at": "2026-10-26T15:03:34.758049+00:00",
+  "checkpoint": "dispatch/SUPERVISION-CHECKPOINT-20261026T1416Z.md",
+  "record_id": "document:qu6zwx77udolh7qmkl2l",
+  "source": {
+    "bytes": 7571,
+    "sha256": "842957af7c33f53be9e75c24a79c6be10877b05b7d277d0a97b31d049d7d9063"
+  },
+  "sent_body": {
+    "bytes": 7570,
+    "sha256": "a41649b2a26e82c31548ab89096e61d0bdc880c991879046b8232367c3185a5e"
+  },
+  "independent_readback": true,
+  "exact_sent_body": true,
+  "normalization": "One terminal LF removed by rstrip before governed write; original local source retained.",
+  "supported_operations": [
+    "docstore_related_updates",
+    "docstore_handoff_write",
+    "docstore_get"
+  ],
+  "related_query": "Literal matches in four known tables returned none; not universal absence proof.",
+  "subsequent_material_scopes": [
+    {
+      "record_id": "document:vjb0vpyibwnvy99afl57",
+      "exact_body": true,
+      "path": "dispatch/U01-STARTER-TEST-OVERLAY-SCOPE-20261026.md"
+    },
+    {
+      "record_id": "document:m2q4u7suzdjymjacn9af",
+      "exact_body": true,
+      "path": "dispatch/U01-METADATA-ONLY-READER-SCOPE-20261026.md"
+    }
+  ],
+  "subsequent_parent_result_receipt": "evidence/parent-verification-20261026/U01-CURATED-COMPILE-COMPATIBILITY-PARENT.json",
+  "source_mirrors_republished": false,
+  "semantic_index_verified": false,
+  "indexing_triggered": false
+}

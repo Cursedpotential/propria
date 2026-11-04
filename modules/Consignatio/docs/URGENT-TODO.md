@@ -587,3 +587,7 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 ### From: 2026-11-04 — environment setup scripts (Claude Code · Opus 5.5)
 
 - [ ] **Docling's model work on a hosted Granite model.** The owner believes IBM Granite (docling's document model) is now offered on Ollama Cloud. Check that, then point docling's VLM pipeline at the hosted endpoint. The desktop runs `docling-slim` without torch (owner 2026-11-04: no models on the desktop; CPU models on the VPS only if they don't strain it, hosted services preferred).
+
+### From: 2026-11-04 — working-tree cleanup (Claude Code · Opus 5.5)
+
+- [ ] **Finish or drop the recovered dataset-processing code.** It was never committed and does not build against main: `modules/Probata/probata/modules/engine/runtimeapi/datasets.go`, `datasets_test.go` and `temporal/cmd/starter/datasets_composition.go` are behind the `propria_wip_datasets` build tag (STUB markers at the top; `loadServiceToken` is missing and `profferServiceAuth` changed signature). `workbench/web/src/app/unit-workspace/source-content.tsx.wip` imports a missing `source-media-preview` component. The Intake `casebible_index/datasets/` package is committed but not mounted.

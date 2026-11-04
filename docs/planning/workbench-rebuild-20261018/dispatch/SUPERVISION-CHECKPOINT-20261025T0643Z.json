@@ -1,0 +1,289 @@
+{
+  "at": "2026-10-25T06:43:47.956Z",
+  "parent": "01a13a49-2627-7e40-809e-7d71d43177b6",
+  "active_units": [
+    "U01",
+    "U10",
+    "U15",
+    "U13",
+    "U17"
+  ],
+  "maximum": 5,
+  "recovery": {
+    "prior_usage_limit_failed_units": [
+      "U01",
+      "U15",
+      "U13"
+    ],
+    "usage_read": {
+      "ordinaryUsageAllowed": true,
+      "usedPercent": 0,
+      "reset_redeemed": false
+    },
+    "same_chats_and_worktrees_reused": true,
+    "new_active_turns_observed": true
+  },
+  "actual_chat_observations": [
+    {
+      "unit": "U01",
+      "thread_id": "01a157d2-5171-7b52-87b0-ff6f6f19991c",
+      "host_id": "local",
+      "observed_at": "2026-10-25T06:40:58.543Z",
+      "status": "active",
+      "turn_id": "01a171b9-02c5-70a1-a8e0-1170fe74b1f2",
+      "turn_status": "inProgress",
+      "error": null,
+      "latest_message": {
+        "id": "msg_047a93afa553ce81016adda453c2b4819c92ea7858050b85f2",
+        "phase": "commentary",
+        "text": "The corrected retry check passes, and a fresh read confirms that attaching a new generation preserves the earlier revisions. I\u2019m now checking the server\u2019s tested source files against the deliverable and preparing the integration handoff. Docstore\u2019s governed preflight still returns HTTP 403, so publication remains outstanding.\n"
+      }
+    },
+    {
+      "unit": "U13",
+      "thread_id": "01a16f31-4f06-7573-974c-2c05556b878c",
+      "host_id": "local",
+      "observed_at": "2026-10-25T06:40:59.928Z",
+      "status": "active",
+      "turn_id": "01a171c8-c949-7621-b997-146edb9d3aab",
+      "turn_status": "inProgress",
+      "error": null,
+      "latest_message": {
+        "id": "msg_031d363a13d02530016adda44f8944819dbd7cdb07a5aa46d3",
+        "phase": "commentary",
+        "text": "The source confirms two gaps. `EventCandidate` and `ExtractionRejection` have no field for the original time value, and the detector uses only a 50-character context window. It also returns no time value for phrases such as \u201cyesterday.\u201d\n\nI\u2019ll add optional worker-level support fields containing the unchanged detector time, exact trigger offsets/text, and complete source text with provenance. Existing keys and temporal interpretation will stay unchanged. Shared page and persistence adapters will still need coordinated updates to carry these fields downstream."
+      }
+    },
+    {
+      "unit": "U17",
+      "thread_id": "01a171c2-76f8-7703-a604-9dc0312b1b67",
+      "host_id": "local",
+      "observed_at": "2026-10-25T06:41:02.258Z",
+      "status": "active",
+      "turn_id": "01a171c2-840e-78b2-b25b-190828464776",
+      "turn_status": "inProgress",
+      "error": null,
+      "latest_message": {
+        "id": "msg_03a5f25144906106016adda43a3cd4819d9e4310734f4d0108",
+        "phase": "commentary",
+        "text": "The first devbox run passed the entire `surrealsink` package with the race detector, including lost-response recovery and write-free exact retry. I\u2019ve since tightened locking in the test fixture\u2019s counters and snapshots; I\u2019ll rerun those final bytes and retain the source hash and logs. This verifies sink behavior through HTTP, not actual SurrealQL execution."
+      }
+    },
+    {
+      "unit": "U15",
+      "thread_id": "01a16f18-656e-7891-ba50-c8c682f69db3",
+      "host_id": "local",
+      "observed_at": "2026-10-25T06:41:04.773Z",
+      "status": "idle",
+      "turn_id": "01a171b9-a2b3-71c1-95fb-c3aee992f0c9",
+      "turn_status": "completed",
+      "error": null,
+      "latest_message": {
+        "id": "msg_00e889b55b7c1c46016adda181fb288192a53d9e6838ea7df1",
+        "phase": "final_answer",
+        "text": "**The opt-in Timesketch delivery repair and bounded pagination are committed and source-tested in the same U15 worktree.** The interrupted edits were preserved and completed. U15\u2019s full timeline and midpoint conflict workflow remains unfinished.\n\nThe delivery repair now creates missing documents under deterministic IDs, places timeline membership inside the stored document, and preserves existing annotation labels during retries and updates. Other datastore callers retain their default behavior. The request uses OpenSearch\u2019s documented `doc` and `upsert` semantics. [OpenSearch Update Document API](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)\n\nThe pagination increment adds two interfaces in [importer.py](E:/AI_Workspace/Projects/Propria/_worktrees/wb-timesketch-20261024/modules/Probata/probata/modules/forks/timesketch/personal_case_authority/importer.py):\n\n- `fetch_generation_page(...)` requires an exact sealed generation and returns at most 500 members in stable cursor order.\n- `project_and_import_page(...)` delivers and verifies one page. It returns the next cursor only after every member succeeds; failures retain the original retry cursor.\n- Unknown or foreign generation/cursor references fail before delivery. Paging never switches to a newer generation.\n\n**Verification:** the retained upsert run passed 27 focused tests. The final pagination run passed **34 focused tests** on ovh-files in the authorized devbox. Each run\u2019s seven archived/tested files matches its exact raw Git blobs. The tests exercise actual donor methods against synthetic PostgreSQL and recording OpenSearch client boundaries. They do **not** establish live database, client transport, Timesketch UI, or browser acceptance.\n\n| Deliverable | Commit |\n|---|---|\n| Opt-in deterministic upsert | `bfb798070d85362dd8fbc2cfe32cccf68dc65b96` |\n| Bounded generation pagination | `a55c9a9a2b451737a3c964c15e52c35873a10602` |\n| Updated handoff and verification receipts | `5ebfdfa2262595287bb45a8174df25ff28edbdbd` |\n\nThe complete record is in the [25 October handoff](E:/AI_Workspace/Projects/Propria/_worktrees/wb-timesketch-20261024/modules/Probata/probata/docs/handoffs/HANDOFF-2026-10-25-U15-upsert-pagination.md), with the [final verification receipt](E:/AI_Workspace/Projects/Propria/_worktrees/wb-timesketch-20261024/modules/Probata/probata/docs/handoffs/u15-importer-20261024/verification-04.json) and [34-test VPS log](E:/AI_Workspace/Projects/Propria/_worktrees/wb-timesketch-20261024/modules/Probata/probata/docs/handoffs/u15-importer-20261024/test-04.log).\n\nOne material integration limit is explicit: **generation pinning prevents input switching, but does not prevent an older generation from overwriting a newer serving projection if delivered out of order.** U01 must provide delivery ordering or stale-attempt reconciliation before concurrent production use. Older canonical generations remain PostgreSQL history; the upsert does not archive old payloads inside one OpenSearch document.\n\nThe parent received the commits, interfaces, receipts, and this limitation. Tracked code is clean; scratch archives remain preserved. No production index, new service, DDL, push, merge, or deployment occurred. Real sink validation awaits the parent\u2019s exact authorized isolated target. Docstore\u2019s related-update retry still returned HTTP 403, so this new handoff\u2019s hosted storage and indexing remain unconfirmed."
+      }
+    },
+    {
+      "unit": "U10",
+      "thread_id": "01a15e4c-f1f7-7dc0-af20-175022e08c22",
+      "host_id": "local",
+      "status": "notLoaded",
+      "turn_status": "completed",
+      "turn_id": "01a16f2c-4462-7e32-8cb6-a43e403400cd",
+      "cursor": "31d94de9-25a0-4d81-8e80-578022c2113b:5",
+      "source_commit": "5ecb644b53048f63cf4e5f85c917dacd02471d0b",
+      "gate": "Typed selection interface inspection only; awaiting U01 committed authority and exact result-element membership."
+    }
+  ],
+  "live": {
+    "observed_at": "2026-10-25T06:23:40Z",
+    "commit": "97040bc3a5577dfb96b8fa7f080cab50eeba40c0",
+    "url": "https://workbench.tilapia-skilift.ts.net/read",
+    "container": "workbench-xjbuo6drbwjfby75lalk8bk7-20261024T170503",
+    "health": "healthy",
+    "scope": "Previously verified actual authenticated SMS Results390/1440 keyboard/reload/source-return; this heartbeat refreshed container source/health only.",
+    "new_deployment": false,
+    "narrative_live": false,
+    "midpoint_live": false,
+    "owner_accepted": false
+  },
+  "parent_reviews": {
+    "narrative": {
+      "commit": "221ce45065f322cad6a756dd2c49a65e71d51dfd",
+      "raw_files": 7082,
+      "mismatches": 0,
+      "receipt": "evidence/parent-verification-20261025/SOURCE-AND-SAVED-PROOFS.json",
+      "gate": "Source/saved-test gate passed; not safe as wholesale consolidated runtime replacement."
+    },
+    "U16": {
+      "commit": "8ab4e9eaa56f741d73a1292de2497448d03754cd",
+      "raw_files": 1095,
+      "mismatches": 0,
+      "saved_backend_tests": 20,
+      "component_widths": [
+        390,
+        1440
+      ],
+      "real_synthetic_graph_cold_read": true,
+      "writer_ownership_released": true,
+      "parked": true,
+      "module_complete": false
+    },
+    "U15": {
+      "commits": [
+        "bfb798070d85362dd8fbc2cfe32cccf68dc65b96",
+        "a55c9a9a2b451737a3c964c15e52c35873a10602"
+      ],
+      "raw_files_each": 7,
+      "saved_tests": [
+        27,
+        34
+      ],
+      "receipt": "evidence/parent-verification-20261025/U15-SOURCE-AND-LOGS.json",
+      "gate": "Source gate passed; actual OpenSearch/PG/browser, aggregate page-byte cap and cross-generation ordering remain open.",
+      "continuation_sent": "Add bounded aggregate serialized-page-byte preflight, no side effects on overflow.",
+      "byte_bound": {
+        "commit": "23a2b5bfecfd8b99d4566eb7c678b8712ec360b8",
+        "raw_files": 7,
+        "mismatches": 0,
+        "saved_tests": 42,
+        "receipt": "evidence/parent-verification-20261025/U15-BYTE-BOUND.json",
+        "scope": "Stored event JSON bytes; not duplicated wire envelopes, initial allocations or generation fencing."
+      }
+    },
+    "U13": {
+      "commit": "a51e2f484168d8bb8eff4727183ad220975d439f",
+      "raw_runtime_files": 838,
+      "mismatches": 0,
+      "saved_tests": 19,
+      "receipt": "evidence/parent-verification-20261025/U13-SOURCE-AND-LOGS.json",
+      "gate": "Atomicity source gate passed; donor provenance/license, native profile/page and complete time/support integration open.",
+      "continuation_sent": "Preserve original worker event time and complete literal support without fabricated timestamps/identities."
+    },
+    "U01": {
+      "source_commit": "6e4ae32ba7e54ff0309effab22d8e2db11379509",
+      "prerequisite": "9ad4eb6f5b14f8b9a4655411561ddd7e2f5e287c",
+      "final_receipt_commit": "d7454e5010697f7b722d4f8ea9b221f55de9b398",
+      "reviewer": "parent-delegated read-only early_graph_slice",
+      "raw_git_server_files_checked": 4357,
+      "sha256_length_blob_id_mismatches": 0,
+      "saved_go_top_level_tests": 6,
+      "go_race": true,
+      "starter": "compiled; no matching tests",
+      "saved_python_tests": 31,
+      "saved_python_subtests": 12,
+      "actual_isolated_PG_fixture": "Minimal source schema and actual registration writer; not production grant/policy proof",
+      "profile_bridge": "Actual pinned U12 fixture -> U01 profile -> U16v3 prepare8candidates, mappingNone; no graph write",
+      "replay_limit": "Successful-commit replay after producer advancement; no injected transport/commit-ack loss",
+      "source_gate_passed": true,
+      "actual_producer_registration": false,
+      "exact_result_element_authority": false,
+      "production_mapping_or_host_verified": false,
+      "native_AI_source_unit_adapter": false,
+      "module_complete": false,
+      "deployed": false,
+      "owner_accepted": false
+    }
+  },
+  "rolling": {
+    "released": "U16",
+    "assigned": "U17",
+    "thread_id": "01a171c2-76f8-7703-a604-9dc0312b1b67",
+    "first_turn_id": "01a171c2-840e-78b2-b25b-190828464776",
+    "cursor": "ee15c402-b7eb-4c4f-be16-ffd8c306cd54:1",
+    "activation": "dispatch/U17-ACTIVATION-20261025.json",
+    "scope": "Existing context-graph sink ambiguous-write/readback/exact-retry repair, independent of missing typed selection authority.",
+    "observed_active": true
+  },
+  "runtime_release_gate": {
+    "receipt": "evidence/parent-verification-20261025/RUNTIME-COMPATIBILITY.json",
+    "sha256": "f5e152d6a6ed22290ef9bbb963d28557610727254e1f12ce1d829b780bfde2dd",
+    "python_live_source": "d7062f6665c48454175411aedd1b71f4eff2ce23",
+    "live_python_files_matched": 806,
+    "preserve_live_python_helpers_and_all_registrations": true,
+    "python_delta": "Four document modules plus document-only Activity import/registry splice; preserve current immutable image and other source.",
+    "go_live_source_commit": "unproven",
+    "go_binary_sha256": "f6baa2b4849600522267b9d4cfc04a78be94dde8c1f006dd300021fc350bea74",
+    "enabled_graph_lane_must_be_preserved": true,
+    "wholesale_221_worker_replacement": "blocked; would remove live files/registrations and regress the enabled graph lane.",
+    "starter_probe_delta": "Only postgres/proffer_schema_probe.go and _test.go from51536a7e731131166a6ac40598e66f827836ee36; reviewed source, focused final-byte tests pending.",
+    "database_owner": "platform_admin",
+    "object_owner": "platform_migrator",
+    "runtime_role": "platform_runtime",
+    "no_role_change_required": true,
+    "erratum": {
+      "receipt": "evidence/parent-verification-20261025/RUNTIME-AUDIT-ERRATUM.json",
+      "sha256": "15c7947a21bda91041760c6d5f05ff6f16f103e39c382a7ba4fae9ede5518f4c",
+      "scope": "Corrects malformed original release_sha field; original receipt preserved; canonical221 comparisons rechecked23engine/4module/803Pythonmanifest; no tests/build/deploy."
+    }
+  },
+  "isolated_journey": {
+    "status": "33-artifact preparation package complete and independent parent static/hash preflight passed; not launch-ready",
+    "source_runtime_assembly_verified": false,
+    "resources_created": false,
+    "canonical_case_writes": 0,
+    "paid_model_calls": 0,
+    "source_gates": [
+      "Preserve live Go/Python capabilities before replacing artifacts.",
+      "Fresh bootstrap must use real snapshot/schema/identity metadata; never fabricate historical migration rows.",
+      "Review actual PG extension image, isolated mounts/index/provider and source-derived metadata seed.",
+      "Preserve real JWT/peer contract; private host-tailnet/SSH recipe requires actual socket readback.",
+      "Sources case shell requires real Platform API case-identity route; no fake matter endpoint."
+    ],
+    "artifact_directory": ".local/wb-narrative-acceptance-20261024",
+    "artifact_review": "All33 hashes and actual default static preflight passed; zero resources/schema/namespace/browser started.",
+    "artifact_manifest_sha256": "c02e00d35dc41b72371e9160249f952d8bc5c296a9f04b625c853ccc937df206",
+    "receipt": "evidence/parent-verification-20261025/ISOLATED-PREPARATION.json"
+  },
+  "docstore": {
+    "related_updates": {
+      "attempted": true,
+      "error": "403 Forbidden"
+    },
+    "handoff_write": {
+      "attempted": true,
+      "error": "Native Docstore unavailable: HTTPStatusError",
+      "stored": false,
+      "readback": false,
+      "indexed": false
+    },
+    "prior_confirmation": {
+      "at": "2026-10-24T17:37:56.641822Z",
+      "documents": 10,
+      "source_generation": "9e2cf6a2cb6b4210a34eb35bbe96fec8",
+      "index_run": "cc0dcfccd00147788a6f38f612ceee5d",
+      "receipt": "evidence/docstore-release-20261024-1738/VERIFIED.json"
+    },
+    "new_checkpoint_and_updated_handoff_delivery": "Outstanding; prior dated10-body proof does not attest this new revision."
+  },
+  "protected": {
+    "private_seven_documents_held": true,
+    "Context_Files_stopped": true,
+    "no_auth_bypass": true,
+    "no_new_framework": true,
+    "no_windows_browser": true,
+    "no_deletion": true,
+    "no_host_lifecycle_actions": true
+  },
+  "next": [
+    "U01 bounded source contract passed; continue actual producer-to-issued-unit/result association, without unsupported element/nativeAI authority.",
+    "Finish U01 registered UUID/unit/result authority and independently inspect final commit/proof; relay exact pinned interface to U10/U16.",
+    "Review U17 final delivered bytes/race and HTTP fixture proof; do not call fixture real SurrealQL acceptance.",
+    "Review U13 time/support and U15 byte-bound increments after delivery.",
+    "Complete concrete isolated acceptance artifacts and runtime-preserving Go/Python assembly; verify before governed release.",
+    "Publish this new material handoff through supported Docstore operations and independently read it back; indexing separate."
+  ],
+  "new_source_reported_after_checkpoint": {
+    "unit": "U01",
+    "commit": "6e4ae32ba7e54ff0309effab22d8e2db11379509",
+    "parent_git_HEAD_observed": true,
+    "parent_review": "Bounded source gate PASS; production producer/element/mapping/host gates remain."
+  },
+  "new_U15_byte_bound_source_reported": {
+    "commit": "23a2b5bfecfd8b99d4566eb7c678b8712ec360b8",
+    "receipt_commit": "da15c992dfe428ba83a375ab28f76c8443bdb864",
+    "claimed_saved_tests": 42,
+    "parent_final_review": "PASS bounded source/archive/saved42test review; real sink and ordering open."
+  }
+}

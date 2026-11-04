@@ -1,0 +1,20 @@
+{
+  "qualifies": "evidence/parent-verification-20261026/U01-NATIVE-METADATA-READS-PARENT.json",
+  "prior_receipt_preserved": true,
+  "field": "capacity.fresh_observation_at",
+  "qualification": "12:29Z is an approximate client observation label, not an independently measured server timestamp. The completed read was bounded by the two current-time tool observations below. No finer timestamp is established.",
+  "client_observation_interval_utc": {
+    "after": "2026-10-26T12:27:58Z",
+    "before": "2026-10-26T12:31:18Z"
+  },
+  "command": "docker exec u01-pg-collections-20261024 df -B1 /var/lib/postgresql",
+  "host": "ovh-files",
+  "exit_code": 0,
+  "filesystem": "/dev/sdb",
+  "container_mount": "/var/lib/postgresql",
+  "size_bytes": 527295578112,
+  "used_bytes": 520199254016,
+  "available_bytes": 1710837760,
+  "reported_use_percent": 100,
+  "new_probe_or_mutation": false
+}

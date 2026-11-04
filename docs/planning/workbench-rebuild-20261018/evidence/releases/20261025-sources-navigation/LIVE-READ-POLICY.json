@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-25T09:59:04.993740+00:00",
+  "deployed_sha": "336ecdd7033a85678a451a6f4a827bb568f56026",
+  "supersedes": "RELEASE-PLAN.json live_browser_policy GET-only wording; original plan preserved",
+  "policy": "Actual normal authenticated VPS browser; GET/HEAD/OPTIONS and only the following two bounded same-origin read-only POST paths. Other mutation requests blocked before transport.",
+  "read_only_posts": [
+    {
+      "path": "/api/proffer/decoded/exists",
+      "source_refs_max": 200,
+      "verified_handler": "decoded_exists -> object_exists; object-store HEAD only"
+    },
+    {
+      "path": "/api/intake/discovery/unit-lookup",
+      "roots_max": 200,
+      "keys_max": 400,
+      "verified_handler": "units_for_roots/units_for_member_keys -> parameterized SELECT; default_transaction_read_only=on"
+    }
+  ],
+  "request_validation": "Exact path, normal same origin, valid JSON shape/bounds, no extra fields; track readLikePostCount separately.",
+  "source_binding": "Seven actual deployed backend source files matched exact raw Git336 in RUNTIME-VERIFIED.json.",
+  "fixture_boundary": "Optional unresolved bookmark exists only in the browser test profile; disclose separately from backend source metadata. No live HTTP response substitution.",
+  "forbidden": [
+    "Process/start/mark/import/upload/export/case writes",
+    "auth bypass/spoofed headers",
+    "private payload or screenshot publication"
+  ]
+}

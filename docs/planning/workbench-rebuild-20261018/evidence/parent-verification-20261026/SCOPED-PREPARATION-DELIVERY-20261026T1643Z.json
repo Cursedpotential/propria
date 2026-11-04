@@ -1,0 +1,28 @@
+{
+  "saved_at": "2026-10-26T16:55:11.144583+00:00",
+  "scopes": [
+    {
+      "source": "dispatch/U11-SQL-HELPER-PHASING-CLARIFICATION-20261026.md",
+      "source_bytes": 3164,
+      "source_sha256": "71e7288d53bc14f02b16511bd8afbec354ab8f5f00dca71f29a829bc5475dee5",
+      "sent_bytes": 3163,
+      "sent_sha256": "0621c793321e5d504046f5aa7c8afe8aada35168a183a72c54fb8c2f2ca21741",
+      "record_id": "document:tvj4kx1k6q90s8ioi4xu",
+      "independent_get_readback_exact": true
+    },
+    {
+      "source": "dispatch/U05-R3-MATERIALIZATION-SCOPE-20261026.md",
+      "source_bytes": 5021,
+      "source_sha256": "3b759d39f9a5a0a11e2fbc86bdf32127a83a766a29db433e001edde067c83ab4",
+      "sent_bytes": 5020,
+      "sent_sha256": "72e12fbf20fec6210c63aac396dae527efac9a07629a915aad8f2fe7d45ba0bf",
+      "record_id": "document:u9gtdon11t3dvnbvkw0q",
+      "independent_get_readback_exact": true
+    }
+  ],
+  "U11": "narrow phasing correction, inert source only; existing fixtures unassigned",
+  "U05": "new local sealed preparation plus one bounded pure offline check, no Linux retry",
+  "private_native_receipt": ".local/wb-supervision-20261026/20261026T1634-SCOPED-PREPARATION-DELIVERY.json",
+  "full_hosted_memory_coverage": "not audited",
+  "semantic_indexing": "unverified"
+}
