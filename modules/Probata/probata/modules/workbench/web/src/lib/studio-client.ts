@@ -79,6 +79,23 @@ export type StudioListing = "si" | "mount";
 /** The scan form's choices. `recursive` and `inspectZip` apply to mount scans only (the kit's reassembly reads the whole folder). */
 export interface StudioScanRequest { rootId: string; subpath: string; provider: string; listing: StudioListing; recursive: boolean; inspectZip: boolean }
 
+/** One person or group across the scanned packages (`GET /roster`). */
+export interface StudioRosterEntry { group_key: string; packages: number; containers: number; representations: string[]; message_records_observed: number; selection: string[] }
+/** What the preview pane can show for a file. */
+export type StudioPreviewKind = "text" | "html" | "image" | "pdf" | "audio" | "video" | "archive" | "other";
+/** One file of a package as it sits in its container; ZIP entries carry `entry` and the path `<archive>/<entry>`. */
+export interface StudioPackageFile { path: string; member: string; entry: string; kind: StudioPreviewKind; size: number | null; version: string | null }
+/** A package's member files (`GET /packages/{id}/tree`), with the members that could not be read and why. */
+export interface StudioPackageTree { entries: StudioPackageFile[]; truncated: boolean; unreadable: Array<{ member: string; detail: string }> }
+/** One page of a file's text preview (`GET /packages/{id}/preview`). */
+export interface StudioTextPreview { kind: StudioPreviewKind; text: string; page: number; pages: number; size: number; name?: string }
+/** One staged bundle waiting for or acknowledged by the platform (`GET /platform/outbox`, `cs_outbox`). */
+export interface StudioOutboxItem { outbox_id: string; container_id: string; state: string; created_at: string; contract: string; bundle_hash: string }
+/** The result of staging a container's kept packages (`POST /platform/stage/{id}`); idempotent per bundle hash. */
+export interface StudioStageResult { outbox_id: string; state: string; idempotent: boolean }
+/** The result of Accept (`POST /platform/accept/{id}`): the stage result plus the platform's answer. */
+export interface StudioAcceptResult { staged: StudioStageResult; state: "accepted" | "submitted" | string; receipt?: unknown; idempotent?: boolean; [key: string]: unknown }
+
 /** A failed Container Studio call with the server's status and its own detail text. */
 export class StudioApiError extends Error {
   readonly status: number;
@@ -130,7 +147,37 @@ export const studioApi = {
   /** Set the triage choice on packages. Reversible; never touches a source. */
   triage: (packageIds: string[], action: StudioSelection) =>
     studioRequest<{ changed_count: number }>("/triage", { method: "POST", body: { package_ids: packageIds, action, actor: "workbench-sources" } }),
+  /** List the people and groups seen across every package. */
+  roster: (signal?: AbortSignal) => studioRequest<StudioRosterEntry[]>("/roster", { signal }),
+  /** Read one package; 404 when it was removed. */
+  package: (id: string, signal?: AbortSignal) => studioRequest<StudioPackage>(`/packages/${encodeURIComponent(id)}`, { signal }),
+  /** List a package's member files for the file tree. Read-only. */
+  packageTree: (id: string, signal?: AbortSignal) => studioRequest<StudioPackageTree>(`/packages/${encodeURIComponent(id)}/tree`, { signal }),
+  /** Read one page of a member file's text preview. `entry` names the ZIP entry when the file is inside an archive. */
+  packagePreview: (id: string, path: string, entry = "", page = 1, signal?: AbortSignal) =>
+    studioRequest<StudioTextPreview>(`/packages/${encodeURIComponent(id)}/preview?${new URLSearchParams({ path, entry, page: String(page) })}`, { signal }),
+  /** Fetch a member file's bytes for the preview pane (images, PDF, media). Errors carry the kit's detail (403/404/413). */
+  packageRaw: async (id: string, path: string, entry = "", signal?: AbortSignal): Promise<Blob> => {
+    const response = await fetch(studioPackageRawUrl(id, path, entry), { credentials: "same-origin", signal });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+      throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Container Studio request failed (${response.status})`);
+    }
+    return response.blob();
+  },
+  /** List staged bundles and their platform state (the Accept tray). */
+  outbox: (signal?: AbortSignal) => studioRequest<StudioOutboxItem[]>("/platform/outbox", { signal }),
+  /** Stage a container's kept packages as one bundle. Writes one cs_outbox row; idempotent per bundle hash. */
+  stage: (containerId: string) => studioRequest<StudioStageResult>(`/platform/stage/${encodeURIComponent(containerId)}`, { method: "POST" }),
+  /** Accept a container into the platform: stage it, then hand the bundle to the platform. Idempotent once acknowledged.
+   * 501 when the build has no platform Accept wired; the kit's detail names the fix. */
+  accept: (containerId: string) => studioRequest<StudioAcceptResult>(`/platform/accept/${encodeURIComponent(containerId)}`, { method: "POST" }),
 };
+
+/** The same-origin URL of a member file's raw bytes, for `<img>`, `<video>` and `<audio>` (range reads). */
+export function studioPackageRawUrl(id: string, path: string, entry = ""): string {
+  return `${STUDIO_API_BASE}/packages/${encodeURIComponent(id)}/raw?${new URLSearchParams({ path, entry })}`;
+}
 
 /** TanStack Query key root for every Container Studio read; invalidating it refreshes the whole Intake mode. */
 export const STUDIO_KEY = ["studio"] as const;
@@ -142,6 +189,11 @@ export const studioKeys = {
   containerView: (id: string) => [...STUDIO_KEY, "container-view", id] as const,
   packages: () => [...STUDIO_KEY, "packages"] as const,
   findings: () => [...STUDIO_KEY, "findings"] as const,
+  roster: () => [...STUDIO_KEY, "roster"] as const,
+  package: (id: string) => [...STUDIO_KEY, "package", id] as const,
+  packageTree: (id: string) => [...STUDIO_KEY, "package-tree", id] as const,
+  packagePreview: (id: string, path: string, entry: string, page: number) => [...STUDIO_KEY, "package-preview", id, path, entry, page] as const,
+  outbox: () => [...STUDIO_KEY, "outbox"] as const,
 };
 
 /** Container Studio working tables whose changes make an open Intake view stale. Occurrences and edges are left out: a scan
@@ -158,7 +210,9 @@ export interface StudioLiveEvent { source?: string; table?: string; action?: str
  */
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
   if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
-  for (const key of [studioKeys.containers(), studioKeys.packages(), studioKeys.findings()]) void client.invalidateQueries({ queryKey: key });
+  for (const key of [studioKeys.containers(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
+  if (event.table === "cs_outbox") void client.invalidateQueries({ queryKey: studioKeys.outbox() });
+  if (event.table === "cs_package") void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "package"] });
   const record = event.record ?? {};
   const containerId = typeof record.container_id === "string" ? record.container_id : event.table === "cs_container" && typeof record.unit_id === "string" ? record.unit_id : "";
   if (containerId) void client.invalidateQueries({ queryKey: studioKeys.containerView(containerId) });

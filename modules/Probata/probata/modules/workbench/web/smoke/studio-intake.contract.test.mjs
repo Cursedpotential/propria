@@ -52,6 +52,31 @@ test("scan goes to /reassemble for the Superindex listing and /scans for the mou
   ]);
 });
 
+test("package tree, preview, raw, roster and the Accept tray call the kit's own routes", async () => {
+  const seen = [];
+  const fetch = async (url, init) => { seen.push({ url, method: init.method ?? "GET" }); return { ...ok([]), blob: async () => "bytes" }; };
+  const { studioApi, studioPackageRawUrl } = load("../src/lib/studio-client.ts", { fetch });
+  await studioApi.roster();
+  await studioApi.package("p 1");
+  await studioApi.packageTree("p1");
+  await studioApi.packagePreview("p1", "a b/x.zip/c.txt", "c.txt", 2);
+  await studioApi.packageRaw("p1", "img.jpg");
+  await studioApi.outbox();
+  await studioApi.stage("c1");
+  await studioApi.accept("c1");
+  assert.deepEqual(plain(seen), [
+    { url: "/api/studio/api/roster", method: "GET" },
+    { url: "/api/studio/api/packages/p%201", method: "GET" },
+    { url: "/api/studio/api/packages/p1/tree", method: "GET" },
+    { url: "/api/studio/api/packages/p1/preview?path=a+b%2Fx.zip%2Fc.txt&entry=c.txt&page=2", method: "GET" },
+    { url: "/api/studio/api/packages/p1/raw?path=img.jpg&entry=", method: "GET" },
+    { url: "/api/studio/api/platform/outbox", method: "GET" },
+    { url: "/api/studio/api/platform/stage/c1", method: "POST" },
+    { url: "/api/studio/api/platform/accept/c1", method: "POST" },
+  ]);
+  assert.equal(studioPackageRawUrl("p1", "v.mp4"), "/api/studio/api/packages/p1/raw?path=v.mp4&entry=");
+});
+
 test("client reports the kit's own error detail and status", async () => {
   const fetch = async () => ({ ok: false, status: 503, text: async () => JSON.stringify({ detail: "Catalog-first discovery needs CS_SUPERINDEX_DSN" }) });
   const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
@@ -66,7 +91,10 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "context_unit_catalog" }), false);
   assert.equal(calls.length, 0);
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_package", record: { container_id: "c1" } }), true);
-  assert.deepEqual(calls, [["studio", "containers"], ["studio", "packages"], ["studio", "findings"], ["studio", "container-view", "c1"]]);
+  assert.deepEqual(calls, [["studio", "containers"], ["studio", "packages"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
+  calls.length = 0;
+  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), true);
+  assert.ok(calls.some((key) => key.join("/") === "studio/outbox"), "an outbox change refreshes the Accept tray");
   const live = text("../src/components/studio/use-sources-live.ts");
   assert.match(live, /applyCatalogLiveEvent/, "one stream serves the Catalog mode too");
 });
