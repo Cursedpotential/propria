@@ -290,13 +290,19 @@ async def create_container(who: Caller, body: CreateContainerBody) -> dict:
     version, inventories an archive, writes the manifest next to the files and records the mark;
     it also refuses a path that holds nothing or a selection that would split or nest inside
     a marked container, and that error shows on the progress card. Marking moves, copies and
-    deletes nothing. Selecting the same export again is a refresh; it never drops a mark.
+    deletes nothing. Selecting the same export again is a refresh, by any subject in the matter;
+    it never drops a mark. Effects also include one catalog read to find an existing container.
     """
     subject, matter = who
     root = root_of(body.root)
     base = container_base(body.path)
     path_kind = "archive" if archive_suffix(body.path) else "folder"
-    container_id = container_uuid(subject, matter, root.root_id, base)
+    async with graph_session(subject) as (cs, _, _):
+        marked = await catalog.containers_in_root(cs, matter, root.root_id)
+    # The same export is one container whoever marks it; an existing row (including one whose ID
+    # predates matter-only identity) keeps its ID so selecting it again is a refresh.
+    same = [r["container_id"] for r in marked if r["base"] == base]
+    container_id = same[0] if same else container_uuid(matter, root.root_id, base)
     label = (body.label or "").strip() or base.rsplit("/", 1)[-1]
     payload = {
         "kind": "container",

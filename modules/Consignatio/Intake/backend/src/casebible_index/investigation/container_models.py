@@ -22,9 +22,7 @@ from .unit_catalog import SCOPE
 ROOTS_ENV = "SOURCE_ROOTS_JSON"
 # The same owner-declared default root the Workbench BFF uses (workbench app/types/source_roots.py),
 # so an unset SOURCE_ROOTS_JSON means the same root on both sides.
-DEFAULT_ROOTS = (
-    {"id": "b2-vault", "label": "B2 / salem-data", "url": "b2://salem-data/"},
-)
+DEFAULT_ROOTS = ({"id": "b2-vault", "label": "B2 / salem-data", "url": "b2://salem-data/"},)
 # Archive formats the inventory step can read; others are still marked, with the gap recorded.
 INVENTORY_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar")
 ARCHIVE_SUFFIXES = (*INVENTORY_SUFFIXES, ".7z", ".rar", ".gz", ".bz2", ".xz")
@@ -125,13 +123,16 @@ def container_base(path: str) -> str:
     return path[: -len(suffix)] if suffix else path
 
 
-def container_uuid(subject: str, matter: str, root_id: str, base: str) -> str:
-    """Derive the stable container ID for one actor, matter, root and name base.
+def container_uuid(matter: str, root_id: str, base: str) -> str:
+    """Derive the stable container ID for one matter, root and name base.
 
-    Inputs: trusted actor/matter, root ID and base. Output: UUIDv5. Effects: none; selecting the
-    same export again (folder or archive) addresses the same container, which is a refresh.
+    Inputs: trusted matter, root ID and base. Output: UUIDv5. Effects: none; selecting the same
+    export again (folder or archive), by any signed-in subject, addresses the same container,
+    which is a refresh. The subject is marking attribution only, never identity (Codex P2, PR 49).
+    Containers marked before this carry a subject-derived ID; ``create_container`` reuses the
+    stored ID of a container at the same base, so they stay one container.
     """
-    seed = json.dumps([SCOPE, "container", subject, matter, root_id, base], separators=(",", ":"))
+    seed = json.dumps([SCOPE, "container", matter, root_id, base], separators=(",", ":"))
     return str(uuid.uuid5(uuid.NAMESPACE_OID, seed))
 
 

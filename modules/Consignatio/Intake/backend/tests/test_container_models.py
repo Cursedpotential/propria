@@ -53,18 +53,19 @@ def test_paths_cannot_leave_the_root():
             clean_path(bad)
 
 
-def test_ids_are_stable_per_actor_matter_root_and_base():
-    one = container_uuid("owner", "m", "b2-vault", "a/Export")
-    assert one == container_uuid("owner", "m", "b2-vault", "a/Export")
+def test_container_ids_are_stable_per_matter_root_and_base_whoever_marks():
+    one = container_uuid("m", "b2-vault", "a/Export")
+    assert one == container_uuid("m", "b2-vault", "a/Export")
     assert (
         len(
             {
                 one,
-                container_uuid("other", "m", "b2-vault", "a/Export"),
-                container_uuid("owner", "m", "b2-vault", "a/Other"),
+                container_uuid("m2", "b2-vault", "a/Export"),
+                container_uuid("m", "b2-other", "a/Export"),
+                container_uuid("m", "b2-vault", "a/Other"),
             }
         )
-        == 3
+        == 4
     )
     assert package_uuid("o", "m", one, "k1") != package_uuid("o", "m", one, "k2")
 

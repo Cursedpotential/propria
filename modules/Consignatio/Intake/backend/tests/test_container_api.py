@@ -188,6 +188,27 @@ async def test_creating_a_container_starts_the_workflow_with_a_stable_id(api):
     assert first.json()["workflow_id"] == "container-workflow-1"
 
 
+async def test_another_subject_marking_the_same_export_refreshes_the_same_container(api):
+    client, _, _ = api
+    body = {"root": "b2-vault", "path": "Exports/Other", "request_key": "rk-1"}
+    owner = await client.post("/context/containers", json=body, headers=HEADERS)
+    other = await client.post(
+        "/context/containers",
+        json={**body, "request_key": "rk-2"},
+        headers={**HEADERS, "X-Propria-Subject": "someone-else"},
+    )
+    assert owner.json()["container_id"] == other.json()["container_id"]
+    # A container stored under an older (subject-derived) ID keeps that ID when selected again.
+    await mark(command())  # stored as "c-fb" at base Exports/FB
+    for path in ("Exports/FB", "Exports/FB.zip"):
+        again = await client.post(
+            "/context/containers",
+            json={**body, "path": path},
+            headers={**HEADERS, "X-Propria-Subject": "someone-else"},
+        )
+        assert again.json()["container_id"] == "c-fb"
+
+
 async def test_creation_rejects_bad_requests_before_dispatch(api):
     client, _, started = api
     ok = {"root": "b2-vault", "path": "Exports/FB", "request_key": "k"}
