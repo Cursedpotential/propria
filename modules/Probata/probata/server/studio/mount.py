@@ -55,11 +55,12 @@ class StudioMount:
     _stopping: bool = field(default=False, repr=False)
 
     @classmethod
-    def from_environment(cls, environ: dict[str, str] | None = None) -> StudioMount:
+    def from_environment(cls, environ: dict[str, str] | None = None, accept: Any = None) -> StudioMount:
         """Build the mount from CS_* environment, or a 503 stand-in that names what is missing.
 
         Inputs: environment mapping (default ``os.environ``). Output: a StudioMount. Side effects: imports the
-        kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``).
+        kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``). ``accept`` is
+        the Platform API's in-process Accept (AcceptService.import_bundle), handed to the kit's Accept route (C4).
         """
         env = dict(os.environ if environ is None else environ)
         mode = (env.get("CS_DB_MODE") or "").strip().lower()
@@ -79,7 +80,7 @@ class StudioMount:
         try:
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
-            app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env))
+            app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env), accept=accept)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"

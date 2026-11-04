@@ -21,6 +21,8 @@ class PlatformTarget:
     url: str
     token: str | None = None
     allow_insecure_loopback: bool = False
+    # Signed-in subject sent as X-Propria-Subject; the Probata Platform API's /v1/units/import requires it.
+    subject: str | None = None
 
     def __post_init__(self):
         parts = urlsplit(self.url)
@@ -74,6 +76,8 @@ class PlatformPublisher:
             "Idempotency-Key": outbox_id, "X-Unit-Bundle-SHA256": row["bundle_hash"]}
         if self.target.token:
             headers["Authorization"]="Bearer " + self.target.token
+        if self.target.subject:
+            headers["X-Propria-Subject"]=self.target.subject
         request=Request(self.target.url,data=payload,headers=headers,method="POST")
         receipt=self.sender(request)
         if not isinstance(receipt,dict):

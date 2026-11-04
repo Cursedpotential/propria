@@ -285,6 +285,8 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
+	// Container Studio Accept (plan C4): platform catalog rows, then the Superindex mark.
+	registrar.RegisterWorkflowWithOptions(superindex.ContainerAcceptWorkflow, workflow.RegisterOptions{Name: superindex.ContainerAcceptWorkflowName})
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
 	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
 	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})

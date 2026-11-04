@@ -9,25 +9,31 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
+from server.studio.accept import AcceptService, register_accept
 from server.studio.live import LiveHub, register_live_routes
 from server.studio.mount import StudioMount, chain_lifespan
 
 
 def register_studio(app: FastAPI) -> None:
-    """Mount Container Studio at /api/studio and add GET /api/live to the Platform API.
+    """Mount Container Studio at /api/studio, add GET /api/live and POST /v1/units/import to the Platform API.
 
     Inputs: the Platform API app. Outputs: none. Side effects: mounts the kit's Unit API (its own /api/...
-    paths under /api/studio), registers the SSE route /api/live, and chains a lifespan step that connects the
+    paths under /api/studio, with its Accept route wired to AcceptService in-process), registers the SSE route
+    /api/live and the desktop build's Accept door /v1/units/import (plan C4), and chains a lifespan step that connects the
     kit's working database and starts the live-query hub in the background. Startup never waits on SurrealDB.
     Use this rather than mounting the kit by hand: Starlette does not run a mounted sub-app's lifespan.
     """
-    studio = StudioMount.from_environment()
+    accept = AcceptService()
+    studio = StudioMount.from_environment(accept=accept.import_bundle)
+    accept.workspace = studio.workspace
     hub = LiveHub.from_environment()
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
+    register_accept(app, accept)
     chain_lifespan(app, studio, hub)
     app.state.container_studio = studio
     app.state.live_hub = hub
+    app.state.container_accept = accept
 
 
 __all__ = ["register_studio"]

@@ -71,6 +71,9 @@ def create_app() -> FastAPI:
 
     # Container Studio mount (/api/studio) and its live-query channel register here, before the Workbench,
     # whose SPA catch-all must stay last.
+    from server.studio import register_studio
+
+    register_studio(app)
 
     workbench_dir = str(_WORKBENCH_API_DIR)
     if workbench_dir not in sys.path:

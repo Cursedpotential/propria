@@ -262,6 +262,7 @@ async def superindex_image_publish_activity(request: StageRequest) -> dict[str, 
 from .investigation.synapse_activity import project_context, verify_context
 
 from .investigation.container_activities import ACTIVITIES as CONTAINER_ACTIVITIES
+from .investigation.container_accept import ACTIVITIES as CONTAINER_ACCEPT_ACTIVITIES
 from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
 from .investigation.sbv_context import ACTIVITIES as SBV_ACTIVITIES
 from .investigation.package_process import ACTIVITIES as PACKAGE_PROCESS_ACTIVITIES
@@ -273,6 +274,7 @@ ACTIVITIES = [*DUCKDB_ACTIVITIES,
     *PACKAGE_PROCESS_ACTIVITIES,
     *UNIT_CATALOG_ACTIVITIES,
     *CONTAINER_ACTIVITIES,
+    *CONTAINER_ACCEPT_ACTIVITIES,
     project_context,
     verify_context,
     prepare_unit_workspace_activity,

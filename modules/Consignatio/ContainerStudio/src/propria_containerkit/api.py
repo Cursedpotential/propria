@@ -15,9 +15,9 @@ import zipfile
 import yaml
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal, Mapping
+from typing import Awaitable, Callable, Literal, Mapping
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
@@ -173,7 +173,15 @@ def _warm(folder: Path) -> None:
 
 
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
-               scan_roots: Mapping[str, str | Path] | None = None) -> FastAPI:
+               scan_roots: Mapping[str, str | Path] | None = None,
+               accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None) -> FastAPI:
+    """Build the Container Studio Unit API.
+
+    Inputs: workspace config, an optional workspace instance, scan roots, and ``accept``: the host platform's
+    in-process Accept (bundle, bundle_hash, outbox_id, subject) -> receipt dict. The Probata Platform API passes
+    its AcceptService.import_bundle (plan C4, D9); the standalone desktop build passes none and publishes over
+    HTTP with PlatformPublisher. Output: the FastAPI app. Side effects: none until the lifespan connects.
+    """
     config = config or WorkspaceConfig.load()
     ws = workspace or SurrealWorkspace(config)
     roots = {str(k): Path(v).expanduser().resolve() for k, v in (
@@ -454,6 +462,32 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     @app.get("/api/platform/outbox")
     def outbox():
         return available().list_outbox()
+
+    @app.post("/api/platform/accept/{container_id}")
+    async def accept_container(container_id: str, request: Request):
+        """Accept a container into the platform: stage its kept packages, then hand the bundle to the host.
+
+        Inputs: container ID; headers X-Propria-Subject or X-authentik-uid (the signed-in subject). Output: the
+        stage result plus the host's answer ({state: accepted|submitted, receipt?}). Side effects: one cs_outbox
+        row (idempotent per bundle hash) and the host's Accept. 501 when no host Accept is wired (desktop: use
+        `container-studio publish`), 404 for an unknown container, the host's status and message otherwise.
+        """
+        if accept is None:
+            raise HTTPException(501, detail="No platform Accept in this build; publish with PlatformPublisher")
+        subject = (request.headers.get("X-Propria-Subject") or request.headers.get("X-authentik-uid") or "").strip()
+        try:
+            staged = await asyncio.to_thread(available().stage_for_platform, container_id)
+            row = await asyncio.to_thread(available().get_outbox, staged["outbox_id"])
+        except KeyError as exc:
+            raise HTTPException(404, detail=str(exc)) from exc
+        if row["state"] == "acknowledged":
+            return {"staged": staged, "state": "accepted", "receipt": row.get("receipt"), "idempotent": True}
+        try:
+            result = await accept(row["payload"], row["bundle_hash"], staged["outbox_id"], subject)
+        except Exception as exc:  # the host's error carries its own status and a message naming the fix
+            status = getattr(exc, "status", None) or getattr(exc, "status_code", None) or 502
+            raise HTTPException(int(status), detail=str(getattr(exc, "detail", None) or exc)) from exc
+        return {"staged": staged, **result}
 
     # In dev, use Vite at localhost:5173. In a packaged build, serve built
     # React app if available, with SPA fallback and no arbitrary source paths.
