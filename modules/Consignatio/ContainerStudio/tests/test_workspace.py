@@ -292,3 +292,24 @@ def test_catalog_scan_and_folder_scan_share_container_ids(phone_files):
     assert {p.id for p in folder.packages} == {p.id for p in catalog.packages}
     assert location_identity('vault-v1', '') == 'vault:vault-v1'
     assert location_identity('vault-v1', 'a', recursive=False).endswith('#top-level-files')
+
+
+def test_package_tree_and_preview_stay_inside_the_package(phone_files, tmp_path):
+    """The package view lists members (ZIP entries included) and previews only files of that package."""
+    ws, _ = store(tmp_path)
+    app = create_app(config=config(tmp_path), workspace=ws, scan_roots={'vault': phone_files})
+    with TestClient(app) as client:
+        client.post('/api/scans', json={'root_id': 'vault', 'provider': 'phone'}).raise_for_status()
+        pkg = client.get('/api/packages').json()[0]
+        tree = client.get(f"/api/packages/{pkg['unit_id']}/tree").json()
+        assert tree['entries'] and all('kind' in e for e in tree['entries'])
+        text = next(e for e in tree['entries'] if e['kind'] == 'text' and not e['entry'])
+        page = client.get(f"/api/packages/{pkg['unit_id']}/preview", params={'path': text['member']}).json()
+        assert page['page'] == 1 and page['text']
+        zipped = [e for e in tree['entries'] if e['entry']]
+        if zipped:
+            raw = client.get(f"/api/packages/{pkg['unit_id']}/raw", params={'path': zipped[0]['member'], 'entry': zipped[0]['entry']})
+            assert raw.status_code == 200
+        assert client.get(f"/api/packages/{pkg['unit_id']}/preview", params={'path': '../../etc/passwd'}).status_code == 403
+        assert client.get(f"/api/packages/{pkg['unit_id']}/raw", params={'path': text['member'], 'entry': '../x'}).status_code == 403
+        assert client.get('/api/packages/pkg_missing/tree').status_code == 404

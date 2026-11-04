@@ -428,6 +428,65 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(404, detail="Unknown package")
         return item
 
+    def _package_or_404(package_id: str) -> dict:
+        item = available().get_package(package_id)
+        if not item:
+            raise HTTPException(404, detail="This package no longer exists (merged or removed)")
+        return item
+
+    @app.get("/api/packages/{package_id}/tree")
+    def package_tree_route(package_id: str):
+        """List a package's files as they sit in its container, ZIP entries included (kind, size, B2 version).
+
+        Read-only: stats and ZIP central-directory reads through the vault mount; nothing is copied.
+        Pick it to show the package view's file tree; /preview and /raw take its member and entry.
+        """
+        from .preview import package_tree
+        return package_tree(_package_or_404(package_id), roots, superindex_prefixes())
+
+    @app.get("/api/packages/{package_id}/preview")
+    def package_preview(package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+        """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
+
+        Inputs: ``path`` (a package member), optional ``entry`` (a file inside that member ZIP) and
+        ``page``. Refuses anything that is not a member of the package or that resolves outside the
+        authorized roots. Streams from the read-only mount; nothing is written to server disk.
+        """
+        from .preview import preview_text
+        try:
+            return preview_text(_package_or_404(package_id), path, entry, page, roots, superindex_prefixes())
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(404, detail="File not found: " + str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(413, detail=str(exc)) from exc
+
+    @app.get("/api/packages/{package_id}/raw")
+    def package_raw(package_id: str, path: str, entry: str = ""):
+        """Stream one package file or one ZIP entry for the preview pane (images, PDF, audio, video).
+
+        Plain files are served with HTTP range support straight from the read-only mount; a ZIP entry is
+        streamed from its archive. Over the preview cap it answers 413 'Too large to preview, N MB'.
+        Same membership and containment checks as /preview.
+        """
+        from fastapi.responses import FileResponse, StreamingResponse
+        from .preview import preview_raw
+        try:
+            local, stream, media, size = preview_raw(_package_or_404(package_id), path, entry, roots,
+                                                     superindex_prefixes())
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(404, detail="File not found: " + str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(413, detail=str(exc)) from exc
+        headers = {"Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+                   "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+        if local is not None:
+            return FileResponse(local, media_type=media, headers=headers, content_disposition_type="inline")
+        return StreamingResponse(stream, media_type=media, headers={**headers, "Content-Length": str(size)})
+
     @app.get("/api/packages/{package_id}/manifest")
     def manifest_preview(package_id: str):
         try:
