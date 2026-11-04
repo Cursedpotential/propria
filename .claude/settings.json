@@ -1,0 +1,77 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Get-Content *)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(Select-String *)",
+      "Bash(scp -i ~/.ssh/ovh *)",
+      "Bash(curl -s http://40.160.5.19:*)",
+      "Bash(curl -s http://100.72.169.40:*)",
+      "Bash(curl -s http://localhost:*)",
+      "Bash(tar czf *)",
+      "mcp__claude_ai_agno__search_agno",
+      "mcp__claude_ai_agno__query_docs_filesystem_agno",
+      "Bash(curl -s -m 40 -X DELETE -H *)",
+      "Bash(curl -s -m 15 -H * http://100.98.98.38:8000/api/v1/*)",
+      "Bash(ssh -i ~/.ssh/ovh *)",
+      "Bash(curl -s -m 60 -X POST -H * http://100.98.98.38:8000/api/v1/*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'python \"$CLAUDE_PROJECT_DIR/.claude/hooks/adr-index.py\" 2>/dev/null || true'"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'exec \"$(ls -d ~/.claude/plugins/cache/FlineDev/recall/*/skills/session/scripts 2>/dev/null | sort -V | tail -1)/pre-compact.sh\"'",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'exec \"$(ls -d ~/.claude/plugins/cache/FlineDev/recall/*/skills/session/scripts 2>/dev/null | sort -V | tail -1)/post-compact.sh\"'"
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'exec \"$(ls -d ~/.claude/plugins/cache/FlineDev/recall/*/skills/session/scripts 2>/dev/null | sort -V | tail -1)/session-start.sh\"'"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/setup/session-start.sh\"",
+            "async": true,
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  }
+}

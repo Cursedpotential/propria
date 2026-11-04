@@ -191,7 +191,8 @@ Secrets/
 
 # Machine-local agent and indexing state
 /.runtime/
-/.claude/
+/.claude/*
+!/.claude/settings.json
 /.cnf/
 /.memory/
 /.memsearch/

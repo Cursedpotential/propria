@@ -13,7 +13,9 @@
 # - uv sync --frozen --extra dev --inexact in each uv project whose uv.lock
 #   changed since the last successful sync in this working tree. --extra dev
 #   keeps the dev extras (pytest, ruff); --inexact leaves packages installed by
-#   hand alone (plain uv sync removes anything not in the lock);
+#   hand alone (plain uv sync removes anything not in the lock). Probata also
+#   gets its non-model extras; never --all-extras (that installs torch);
+# - in cloud sessions only, joins the tailnet (scripts/setup/tailscale-up.sh);
 # - npm ci in each npm project that has no node_modules yet. When node_modules
 #   exists but package-lock.json changed, it only reports it: npm ci would wipe
 #   node_modules under any dev server or session using it in a shared checkout;
@@ -34,6 +36,10 @@ mkdir -p "$STATE"
 
 where="local"
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && where="cloud"
+
+# Cloud sessions join the tailnet first, so tailnet services are reachable
+# even while dependencies are still syncing.
+[ "$where" = "cloud" ] && bash "$ROOT/scripts/setup/tailscale-up.sh" | tee -a "$LOG"
 
 # One sync per working tree at a time; a lock older than 30 min is stale.
 LOCK="$STATE/lock"
@@ -89,7 +95,14 @@ npm_step() {
 }
 
 if command -v uv >/dev/null 2>&1; then
-  step probata    modules/Probata/probata              uv.lock uv sync --frozen --extra dev --inexact
+  # Probata: every extra except document-ai and classification, which pull
+  # torch/onnxruntime/transformers. Models are not run on the desktop (owner
+  # 2026-11-04: "we just don't run models on my system"; use hosted services).
+  # docling-slim is docling without its model packages.
+  step probata    modules/Probata/probata              uv.lock sh -c 'uv sync --frozen --inexact \
+    --extra dev --extra retrieval --extra ocr --extra chunking --extra observability \
+    --extra claude-code --extra temporal --extra temporal-bake \
+    && uv pip install --python .venv docling-slim==2.119.0 docling-parse==7.12.1'
   step intake-api modules/Consignatio/Intake/backend   uv.lock uv sync --frozen --extra dev --inexact
   step advocatio  modules/Legal-desktop                uv.lock uv sync --frozen --extra dev --inexact
 else

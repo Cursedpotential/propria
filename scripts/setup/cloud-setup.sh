@@ -21,8 +21,9 @@
 # Pre-installed on the image already: Python 3 + uv/ruff/mypy/pytest,
 # Node 22 (20/21 in /opt), Go, Rust, gh, jq, ripgrep, PostgreSQL 16, Docker.
 #
-# Not reachable from the cloud: the tailnet (ovh-files, ovh-app, Coolify,
-# probata-db). Live checks against those services must run locally.
+# Tailnet: this script installs tailscale; scripts/setup/tailscale-up.sh joins
+# each session to the tailnet. Its header lists the environment variable and
+# network access the environment needs.
 
 set -u
 log() { echo "[propria-setup] $*"; }
@@ -48,9 +49,20 @@ apt_tools() {
     || log "WARN: apt install failed"
 }
 
+# Tailscale: the binary only. Each session joins the tailnet at start
+# (scripts/setup/tailscale-up.sh), because the cached snapshot keeps files but
+# not running daemons, and so no node identity is baked into the snapshot.
+tailscale_install() {
+  command -v tailscale >/dev/null 2>&1 && { log "tailscale present"; return; }
+  curl -fsSL https://tailscale.com/install.sh | sh >/dev/null 2>&1 \
+    && log "tailscale installed" \
+    || log "WARN: tailscale install failed (network access must reach tailscale.com)"
+}
+
 go_toolchain &
 python_versions &
 apt_tools &
+tailscale_install &
 wait
 
 log "done"
