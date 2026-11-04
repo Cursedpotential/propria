@@ -1,6 +1,8 @@
-# Docstore: how documents reach the index from Git and from the desktop — design for sign-off
+# Docstore: how documents reach the index from Git and from the desktop
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-04. Status: **proposal, not approved.** Nothing here is built._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04. Status: **option D approved by the owner 2026-11-04 02:12 EST**
+> (he first picked E, stopped it, then pasted D's description with "for the same file, the desktop copy wins").
+> Not built yet; build order in section 7._
 > Owner, 2026-11-03 23:28 EST: "If we need a better way to transfer files, or an updater, or a transfer
 > mechanism, or a CLI, then we need to design that." 23:31: Docstore "was supposed to be CocoIndex based …
 > pull the examples from the CocoIndex website for applicable designs." 23:32: any CocoIndex version, "if we
@@ -103,9 +105,41 @@ Steps 2 and 3 change `deploy/docstore.yaml`; tell propria-5c before deploying.
 2. When a desktop draft and `main` differ for the same file, should the draft win until it is committed?
 3. Upgrade CocoIndex to 1.1.0 as part of this: yes or no?
 
+Answered 2026-11-04: option D; the desktop copy wins for the same file. CocoIndex 1.1.0: not answered; default
+is to upgrade in step 1 (owner 2026-11-03: "if we need to update, we can update").
+
+## 7. Approved build (option D), CocoIndex-native at both ends
+
+CocoIndex's change detection does the work on both machines; no separate watcher or sync tool is added.
+
+- **Desktop app `docstore-overlay`** (CocoIndex, run by Vigil at logon, state in `~/.vigil/indexes/docstore-overlay/`):
+  source `localfs.walk_dir(live=True)` over the registry roots; it declares one object per file **that differs from
+  `origin/main`** (compared by Git blob hash, with a periodic `git fetch`), so a committed and pushed file stops being
+  declared and its overlay object is removed automatically. Target: objects in B2 `salem-data` under
+  `server-staging/ovh-files/docstore-overlay/<project>/<path>` through a small custom CocoIndex target (CocoIndex has no
+  S3 target; the custom-target API is documented). After a batch of changes it asks the worker API for a run.
+- **Server app** (the existing Docstore app, the only writer to the index): sources are a docs-only Git checkout of
+  `main` (`git fetch` + reset on a GitHub push webhook, nightly as a fallback) and `amazon_s3.list_objects` over the
+  overlay prefix (B2's S3 endpoint; pattern from the CocoIndex S3 incremental-ETL example). Overlay wins by path;
+  component keys stay the source path, so existing rows are reused and only changed chunks are re-embedded.
+- **Freshness:** seconds after a save on the desktop (push, then a run request). If that is not fast enough, the
+  CocoIndex-native upgrade is a streaming source (Valkey protocol; the existing Dragonfly speaks it).
+
+Build order:
+1. CocoIndex 1.0.21 → 1.1.0 in the worker image; one live full sync with the CDC attribution check passing.
+2. Server sources: Git checkout + overlay, overlay-wins merge in `flow_docs.py`; `deploy/docstore.yaml` changes (tell
+   propria-5c before deploying).
+3. Webhook and run-request route on the worker API.
+4. Desktop `docstore-overlay` app and its Vigil index; `propria-docstore` index skill updated.
+5. Live check: edit a draft on the desktop → searchable on the server; commit and push it → overlay object gone,
+   Git copy indexed; desktop off → last overlay still indexed. Test edits purged afterwards.
+6. Retire the hand-staged `docstore-sources` folder (archived to B2, not kept on the server).
+
 ## What this proposal adds that the owner did not say
 
 - Options D and E and their mechanics: the B2 overlay prefix, overlay-wins-by-path, the webhook, the
   nightly fallback, the hash-equal overlay cleanup, and running the desktop side as a Vigil index.
 - Recommending D.
 - Reading "pick up from git" as the `main` branch only.
+- Section 7: pushing only files that differ from `origin/main`, the custom B2 target, the run request after a push,
+  the B2 prefix, and upgrading CocoIndex by default.
