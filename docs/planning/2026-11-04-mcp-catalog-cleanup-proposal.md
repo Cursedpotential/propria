@@ -195,4 +195,39 @@ The largest connection drops from 136 to 54 (n8n), and nobody has to install a c
 
 ## 6. Owner decision
 
-_Pending. Record the chosen letters here with the date, then apply section 5._
+_Pending._ 2026-11-04 09:14 EST the owner answered "Yes, all defaults", then at 09:15 said he had not read or seen the options. That answer is not treated as sign-off. Nothing was applied.
+
+Decisions so far (owner, one at a time):
+- **D1 → c** (09:19): keep the `propria` server ID behind `/mcp`, strip it to `open-runner` only. The domain addresses (`/court/mcp`, `/docstore/mcp` …) are unaffected.
+- **D7 → new option "tools"** (09:19): the combined atomic/processing domain is named `tools` (`/tools/mcp`); the ContextForge server `atomic-tools` is renamed to match. `/atomic/mcp` and `/processing/mcp` stay as aliases (nothing breaks).
+- **D9 → neither option** (09:20): agno-docs is dead → its gateway is removed. hugging-face, context-awesome and remote-mcp each stay independent: each gets its own small server, not folded into `dev-docs`.
+
+**Correction (09:22): ContextForge 1.1.0 can do more than this proposal assumed.** Read from its live `/openapi.json`:
+- A gateway can run in `gatewayMode: direct_proxy` (pass-through, no caching), so an upstream MCP server can be served as itself.
+- Each tool accepts a `customName`, `description`, `annotations` and `jsonpathFilter` override in ContextForge. Renames (D8) therefore do not need gateway renames, and response trimming can be done per tool.
+- Owner (09:20): stop asking decisions that do not need to be made. Duplicates and stale lists are cleaned up without a question; only changes that break saved client setups (D8 renames) are asked.
+
+**Revised plan (replaces D2–D6, D10, D11 as questions):** delete the duplicate servers `propria-docstore`, `admin` (its address points at `coolify`), `storage` (its address points at `surrealdb`, which gets all 28 tools) and `platform` (claim tools join `advocatio`, llm-probes join `coolify`); move the developer-doc tools out of `search`; drop `managed_applications`; keep the single-library doc servers; fix tool defects at the source. **D8 renames are held** until asked separately.
+
+**Paused (09:21):** owner: "Read all the features" (virtual servers, proxies, reverse proxies).
+
+### 7. Plan re-checked against ContextForge 1.1.0 features (09:30)
+
+Sources: official docs (features, terminology, tags, reverse-proxy, rest-passthrough, translate, tool-annotations, catalog, ADR-011, ADR-049, plugins), ContextForge source `mcpgateway/schemas.py`, live `/openapi.json` (1.1.0).
+
+| Feature | What it changes here |
+|---|---|
+| Virtual server (bundle of chosen tool IDs) | Still the tool for every domain. Grouping is by explicit tool IDs only; tags are a list filter, not an auto-updating bundle. |
+| Gateway `gatewayMode: direct_proxy` (pass-through, no caching) | Option for upstream doc servers whose tool lists change. Undocumented whether per-tool overrides survive in this mode; test before use. |
+| Reverse proxy (`mcpgateway.reverse_proxy`) and translate bridge (`mcpgateway.translate`) | For stdio servers behind NAT (desktop/home). Not needed for this cleanup: every upstream here is already an HTTP MCP server. |
+| REST tools + passthrough | How `superindex-*` and `llm-probes-*` are served today. No change. |
+| Per-tool `customName`, `description`, `annotations`, `jsonpathFilter` (`PUT /v1/tools/{id}`); upstream text kept in `originalDescription` | Renames (D8) are done per tool with `customName`, never by renaming a gateway. Overrides are used only for **upstream** tools (n8n, SurrealDB, doc servers); Propria-owned tools are fixed in their docstrings (repo rule). Whether an override survives `tools/refresh` is undocumented: test on one tool first. |
+| Output Length Guard plugin binding (`max_chars`, `truncate`) | A catalog-wide safety net against oversized results; check `GET /v1/plugins` that it is installed. Does not replace fixing `list_servers` at the source. |
+| Readable server IDs | **Not possible:** `ServerCreate.id` is checked with `SecurityValidator.validate_uuid` (`schemas.py:4894`). Readable addresses (`/docstore/mcp`) need the router (Traefik path rewrite) or the existing tool-runner. The tool-runner stays for now because it also does sign-in for clients that cannot enter an OAuth client by hand. |
+| Multi-protocol virtual servers (ADR-049) | Not in the 1.1.0 API. Not usable. |
+
+**Work applied without further questions** (owner 09:20: no questions for decisions that do not need making): D1c (strip `propria` to `open-runner`); delete duplicate servers `propria-docstore`, `admin`, `storage`, `platform` and point their addresses at the surviving server; `tools` replaces `atomic`/`processing` (old addresses kept); developer-doc tools leave `search`; agno-docs gateway removed; hugging-face, context-awesome and remote-mcp each get their own server; `managed_applications` removed; source fixes for coolify `list_servers`, annotations and descriptions.
+
+**Still asked:** D8 renames via `customName` (they change tool names and break saved allowlists).
+
+**Blocked:** ContextForge write calls are refused by this session's auto-mode safety check ("Modify Shared Resources"). The owner must allow ContextForge changes before any of the above is applied.
