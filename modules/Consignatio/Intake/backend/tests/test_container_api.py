@@ -361,6 +361,10 @@ async def test_package_name_and_request_key_conflicts(api):
     body = {"name": "Chats", "request_key": "new-key", "members": [{"path": "Exports/FB/"}]}
     taken = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
     assert taken.status_code == 409 and "already exists" in taken.json()["detail"]
+    # Same manifest key under a different spelling ("Chats" vs "Chats!") is refused too.
+    body = {"name": "Chats!", "request_key": "other-key", "members": [{"path": "Exports/FB/"}]}
+    same_slug = await client.post("/context/containers/c-fb/packages", json=body, headers=HEADERS)
+    assert same_slug.status_code == 409 and "manifest name 'Chats'" in same_slug.json()["detail"]
 
 
 async def _store():

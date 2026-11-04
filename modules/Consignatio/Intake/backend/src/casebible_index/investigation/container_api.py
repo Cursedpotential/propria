@@ -34,6 +34,7 @@ from .container_models import (
     container_base,
     container_uuid,
     package_uuid,
+    slug,
 )
 from .container_tree import (
     ancestors,
@@ -444,9 +445,15 @@ async def create_package(who: Caller, container_id: Id, request: Request) -> dic
                 404, "Container is unavailable in the selected scope (mark it first)"
             )
         existing = await catalog.packages_of(cs, matter, container_id)
-        if any(p["name"] == body.name and p["package_id"] != package_id for p in existing):
+        # Names are unique by their manifest-key slug: "SMS backup" and "SMS-backup" would both
+        # write <container>.packages/SMS-backup.propria.json (Codex P2, 2026-11-04).
+        key = slug(body.name)
+        clash = [p for p in existing if slug(p["name"]) == key and p["package_id"] != package_id]
+        if clash:
             raise HTTPException(
-                409, f"A package named {body.name!r} already exists in this container"
+                409,
+                f"A package named {clash[0]['name']!r} already exists in this container "
+                f"(manifest name {key!r}); choose a different name",
             )
         if any(p["package_id"] == package_id and p["fingerprint"] != fingerprint for p in existing):
             raise HTTPException(409, "Request key already identifies a different package")
