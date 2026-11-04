@@ -99,22 +99,35 @@ async def find_archive(
     folder.
 
     Inputs: store, root, selected path, container base. Output: {path, size, version_id, etag,
-    last_modified} for the newest version, or None. Effects: one ListObjectVersions. The archive is
-    only ever read, never changed.
+    last_modified} for the newest version, or None. Effects: ListObjectVersions reads, following
+    the continuation markers until an archive is found or the listing ends: sibling keys and old
+    versions (such as accumulated ``<base>.propria.json`` versions) can fill the first pages, so
+    one page is never taken as the whole answer (Codex P2, PR 49). The archive is only ever read,
+    never changed.
     """
     wanted = {path} if path != base else {base + suffix for suffix in ARCHIVE_SUFFIXES}
-    page = await store.list_versions(root.key(base), delimiter="/", max_keys=200)
-    for version in page.versions:
-        relative = version.key[len(root.prefix) :]
-        if relative in wanted:
-            return {
-                "path": relative,
-                "size": version.size,
-                "version_id": version.version_id,
-                "etag": version.etag,
-                "last_modified": version.last_modified,
-            }
-    return None
+    key_marker = version_marker = None
+    while True:
+        page = await store.list_versions(
+            root.key(base),
+            delimiter="/",
+            key_marker=key_marker,
+            version_id_marker=version_marker,
+            max_keys=200,
+        )
+        for version in page.versions:
+            relative = version.key[len(root.prefix) :]
+            if relative in wanted:
+                return {
+                    "path": relative,
+                    "size": version.size,
+                    "version_id": version.version_id,
+                    "etag": version.etag,
+                    "last_modified": version.last_modified,
+                }
+        if not (page.next_key_marker or page.next_version_marker):
+            return None
+        key_marker, version_marker = page.next_key_marker, page.next_version_marker
 
 
 async def any_under(store: ObjectStore, root: ContainerRoot, prefix: str) -> bool:

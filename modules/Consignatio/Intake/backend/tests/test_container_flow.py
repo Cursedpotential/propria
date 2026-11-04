@@ -175,6 +175,22 @@ async def test_concurrent_publishes_of_one_manifest_path_never_share_a_spool(
     assert not list(spool.glob("manifest-*")), "each publish removes only its own spool"
 
 
+async def test_the_archive_is_found_past_a_first_page_of_sibling_keys(world):
+    bucket, _, _ = world
+    # 250 sibling keys sort before FB.zip ("Exports/FB.a..." < "Exports/FB.zip"): page one is full.
+    for i in range(250):
+        bucket.put(PREFIX + f"Exports/FB.a{i:03d}.txt", b"s")
+    marked = await mark(command())
+    assert marked["pinned"]["archive"]["key"] == "Exports/FB.zip"
+    assert marked["inventory"]["entries"] == 3
+    root = act.configured_roots()["b2-vault"]
+    async with act.httpx.AsyncClient() as client:
+        store = act.ObjectStore(act.configured_credentials(root.scheme), root.bucket, client)
+        found = await act.find_archive(store, root, "Exports/FB.zip", "Exports/FB")
+        assert found and found["path"] == "Exports/FB.zip"
+        assert await act.find_archive(store, root, "Exports/FB.tar", "Exports/FB") is None
+
+
 async def test_a_foreign_object_at_the_manifest_name_is_never_overwritten(
     world, monkeypatch, tmp_path
 ):
