@@ -1,0 +1,273 @@
+[
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\_transfer",
+    "git_pointer": false,
+    "top_level_entries": [
+      "commit-msg.txt",
+      "seg-patch.tgz",
+      "seg-patch2.tgz",
+      "seg-patch3.tgz"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\.cache",
+    "git_pointer": false,
+    "top_level_entries": [
+      "wiki-inventory-go-build"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\.remember",
+    "git_pointer": false,
+    "top_level_entries": [
+      "logs",
+      "tmp",
+      ".gitignore",
+      ".install-marker"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\baseline-originmain",
+    "git_pointer": false,
+    "top_level_entries": [
+      "modules",
+      "scripts",
+      "session",
+      "preview (2).md",
+      "preview.md",
+      "README.md",
+      "SURFACE-DESIGN-CONTRACT.md",
+      "SYSTEM-BOUNDARIES.md"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\catalog-port-5433",
+    "git_pointer": false,
+    "top_level_entries": [],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\cnf-background-20261004",
+    "git_pointer": true,
+    "top_level_entries": [
+      ".claude-plugin",
+      "commands",
+      "hooks",
+      "skills",
+      "tests",
+      "to_be_deleted",
+      ".git",
+      "LICENSE",
+      "package.json",
+      "README.md",
+      "sync-upstream.sh",
+      "UPSTREAM.md"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\cnf-owner-fork",
+    "git_pointer": true,
+    "top_level_entries": [
+      ".claude-plugin",
+      "commands",
+      "hooks",
+      "skills",
+      ".git",
+      "LICENSE",
+      "package.json",
+      "README.md",
+      "sync-upstream.sh",
+      "UPSTREAM.md"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\d03-gitleaks-8.30.0",
+    "git_pointer": false,
+    "top_level_entries": [
+      "gitleaks_8.30.0_checksums.txt",
+      "gitleaks_8.30.0_windows_x64.zip",
+      "gitleaks.exe",
+      "LICENSE",
+      "README.md"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\d03-temp",
+    "git_pointer": false,
+    "top_level_entries": [
+      "pytest-of-matts",
+      "uv-cache",
+      "D03-OCR-LITERAL-2026-09-23.md.backup_20260923_160550",
+      "D03-OCR-LITERAL-2026-09-23.md.backup_20260923_160709",
+      "D03-OCR-LITERAL-2026-09-23.md.backup_20260923_160937",
+      "d03-pr-body.md",
+      "gitleaks_8.30.0_checksums-independent.txt",
+      "gitleaks-backend-dir-final.json",
+      "gitleaks-backend-dir.json",
+      "gitleaks-d03-commit.json",
+      "gitleaks-d03-final-history.json",
+      "gitleaks-d03-independent-backend.json",
+      "gitleaks-d03-independent-final-history.json",
+      "gitleaks-d03-independent-history.json",
+      "gitleaks-independent-pyproject-toml.json",
+      "gitleaks-independent-src.json",
+      "gitleaks-independent-tests.json",
+      "gitleaks-independent-uv-lock.json"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\memsearch-index-health-20261007",
+    "git_pointer": true,
+    "top_level_entries": [
+      ".claude-plugin",
+      ".github",
+      "assets",
+      "docs",
+      "evaluation",
+      "plugins",
+      "propria",
+      "scripts",
+      "src",
+      "tests",
+      ".git",
+      ".gitattributes",
+      ".gitignore",
+      ".pre-commit-config.yaml",
+      "AGENT.md",
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+      "LICENSE"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\probata-pytest-collection",
+    "git_pointer": false,
+    "top_level_entries": [
+      ".venv",
+      "data",
+      "deploy",
+      "docs",
+      "evals",
+      "knowledge",
+      "modules",
+      "platform_api.egg-info",
+      "plugins",
+      "scripts",
+      "server",
+      "sql",
+      "tests",
+      "AGENT_MEMORY.md",
+      "AGENTS.md",
+      "CHANGELOG.md",
+      "Dockerfile",
+      "example.env"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\superindex-log-20261026",
+    "git_pointer": false,
+    "top_level_entries": [],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\superindex-messages-lane",
+    "git_pointer": false,
+    "top_level_entries": [
+      "modules",
+      "scripts",
+      "session",
+      "preview (2).md",
+      "preview.md",
+      "README.md",
+      "SURFACE-DESIGN-CONTRACT.md",
+      "SYSTEM-BOUNDARIES.md"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\toolkit-inventory-fixtures",
+    "git_pointer": false,
+    "top_level_entries": [
+      "7c36c3f1-2e9c-4d23-9740-6b2072841c59"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-u01-source-units-20261024",
+    "git_pointer": false,
+    "top_level_entries": [],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\_worktrees\\wb-u10-private-20261021",
+    "git_pointer": false,
+    "top_level_entries": [
+      "admin.dsn",
+      "check-source.py",
+      "expected-source.json",
+      "ui-final.tar",
+      "verification-receipts.tar"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\.claude\\worktrees\\ecstatic-tu-7c6c6c",
+    "git_pointer": false,
+    "top_level_entries": [
+      "_worktrees",
+      "External",
+      "openclaw-setup",
+      "Projects",
+      "Scripts",
+      "thoughts",
+      "Timeline_Tools",
+      "tools",
+      "TraceIQ",
+      "utilities",
+      "session-ses_40ca.md",
+      "session-ses_419a.md",
+      "Workspace_Manifest_20260226_015703.json",
+      "Workspace_Manifest_20260226_015704.json",
+      "Workspace_Manifest_20260226_015705.json",
+      "Workspace_Manifest_20260226_015706.json",
+      "Workspace_Manifest_20260226_015707.json",
+      "Workspace_Manifest_20260226_015708.json"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  },
+  {
+    "path": "E:\\AI_Workspace\\Projects\\Propria\\.claude\\worktrees\\wf_2f37bdc8-dea-3",
+    "git_pointer": false,
+    "top_level_entries": [
+      ".venv",
+      "agent_platform.egg-info",
+      "analytics",
+      "docker",
+      "docs",
+      "evals",
+      "knowledge",
+      "scripts",
+      "server",
+      "sql",
+      "tests",
+      "vendored",
+      "AGENTS.md",
+      "CHANGELOG.md",
+      "CLAUDE.md",
+      "compose.coolify-mcp.yaml",
+      "compose.data-graphiti.yaml",
+      "compose.data-neo4j.yaml"
+    ],
+    "disposition": "Unregistered directory; inspect retained work before any disposition"
+  }
+]
