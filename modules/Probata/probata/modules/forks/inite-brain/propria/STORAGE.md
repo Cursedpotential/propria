@@ -1,6 +1,6 @@
 # Brain blob storage through the existing hosted SurrealFS bridge
 
-This adapter uses the existing `/surrealfs-dav` route in Superindex API. It does not create another filesystem, container, database or local payload cache. The bridge stores raw bytes in the existing hosted SurrealDB `intake/workspaces` filesystem under `/home`. Brain references are opaque content addresses:
+This adapter uses the existing `/surrealfs-dav` route in Superindex API. It does not create another filesystem, container, database or local payload cache. The bridge stores raw bytes in the existing hosted SurrealDB `intake/context` filesystem (renamed from `intake/workspaces` on 2026-11-04) under `/home`. Brain references are opaque content addresses:
 
 ```text
 surrealfs://<validated-companyId>/<lowercase-sha256>
