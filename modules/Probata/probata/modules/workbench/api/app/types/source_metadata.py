@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 Sha256Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Text = Annotated[str, StringConstraints(max_length=4096)]
@@ -191,7 +191,7 @@ class MetadataScreenResponse(EngineMetadataView):
     sidecars: list[Sidecar] = Field(default_factory=list)
     sidecar_conflicts: list[SidecarConflict] = Field(default_factory=list)
     sidecar_lookup: SidecarLookup
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class MetadataCorrectionRequest(BaseModel):
@@ -224,4 +224,4 @@ class MetadataCorrectionReceipt(BaseModel):
     content_digest: str
     revision: Annotated[int, Field(ge=1)]
     recorded_at: datetime
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

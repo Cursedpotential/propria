@@ -59,7 +59,7 @@ func TestInvestigationPostgresIsolated(t *testing.T) {
 		t.Fatal(e)
 	}
 	t.Logf("retained synthetic token fixture=%s", tokenFile.Name())
-	handler, e := runtimeapi.NewInvestigationHTTPHandler(store, tokenFile.Name())
+	handler, e := runtimeapi.NewInvestigationHTTPHandler(store)
 	if e != nil {
 		t.Fatal(e)
 	}

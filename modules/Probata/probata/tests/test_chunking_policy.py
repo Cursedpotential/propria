@@ -8,10 +8,9 @@ Byline: Codex · GPT-5 · 2026-08-16 (Chonkie is now the runtime default; Agno b
 from __future__ import annotations
 
 import pytest
-from agno.knowledge.chunking.recursive import RecursiveChunking
-from agno.knowledge.chunking.strategy import ChunkingStrategy
 
 from server.analysis import chunking_policy as cp
+from server.analysis.chonkie_chunkers import ChunkingStrategy
 
 
 def test_lanes_are_the_five_adr0053_lanes():
@@ -34,36 +33,10 @@ def test_knowledge_default_is_chonkie_recursive(lane):
     assert chunker.label == "chonkie.recursive@1.7.0:1500-chars"
 
 
-def test_explicit_rollback_import_needs_no_chonkie():
-    import subprocess
-    import sys
-    import textwrap
-
-    code = textwrap.dedent(
-        """
-        import sys
-        sys.modules['chonkie'] = None  # any import of chonkie now raises ImportError
-        from server.analysis.chunking_policy import lane_chunker
-        from agno.knowledge.chunking.recursive import RecursiveChunking
-        assert isinstance(lane_chunker('platform', tuned=False), RecursiveChunking)
-        assert isinstance(lane_chunker('context', tuned=False), RecursiveChunking)
-        print('OK')
-        """
-    )
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    assert "OK" in r.stdout
-
-
 def test_unknown_lane_raises():
     with pytest.raises(ValueError) as ei:
         cp.lane_chunker("timeline_relationship")  # old vocab -> must fail loudly
     assert "unknown lane" in str(ei.value)
-
-
-@pytest.mark.parametrize("lane", sorted(cp.LANES))
-def test_explicit_rollback_uses_agno_recursive(lane):
-    assert isinstance(cp.lane_chunker(lane, tuned=False), RecursiveChunking)
 
 
 @pytest.mark.parametrize("lane", sorted(cp.TRANSCRIPT_LANES))

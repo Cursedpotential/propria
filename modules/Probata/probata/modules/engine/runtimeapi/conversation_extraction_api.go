@@ -39,10 +39,9 @@ type ConversationPreflightStore interface {
 
 // ConversationExtractionHTTPHandler serves the conversation extraction and send routes.
 type ConversationExtractionHTTPHandler struct {
-	workflows        ConversationWorkflows
-	serviceTokenPath string
-	clock            func() time.Time
-	preflightStore   ConversationPreflightStore
+	workflows      ConversationWorkflows
+	clock          func() time.Time
+	preflightStore ConversationPreflightStore
 }
 
 // SetPreflightStore connects the existing canonical store before serving routes.
@@ -52,14 +51,11 @@ func (h *ConversationExtractionHTTPHandler) SetPreflightStore(store Conversation
 }
 
 // NewConversationExtractionHTTPHandler validates its seams and the service token.
-func NewConversationExtractionHTTPHandler(workflows ConversationWorkflows, serviceTokenPath string) (*ConversationExtractionHTTPHandler, error) {
+func NewConversationExtractionHTTPHandler(workflows ConversationWorkflows) (*ConversationExtractionHTTPHandler, error) {
 	if workflows == nil {
 		return nil, errors.New("conversation extraction handler requires a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &ConversationExtractionHTTPHandler{workflows: workflows, serviceTokenPath: serviceTokenPath, clock: time.Now}, nil
+	return &ConversationExtractionHTTPHandler{workflows: workflows, clock: time.Now}, nil
 }
 
 // Routes returns the conversation extraction mux.
@@ -75,7 +71,7 @@ func (h *ConversationExtractionHTTPHandler) Routes() http.Handler {
 }
 
 func (h *ConversationExtractionHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
-	return tailnetServiceAuth(h.serviceTokenPath, "proffer conversation extraction tailnet authorization required", next)
+	return tailnetServiceAuth("proffer conversation extraction tailnet authorization required", next)
 }
 
 // extractors lists every selectable extractor and names the default.

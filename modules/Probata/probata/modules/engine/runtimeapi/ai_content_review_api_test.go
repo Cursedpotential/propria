@@ -49,7 +49,7 @@ func (s *aiAPIStore) DecideAICandidate(_ context.Context, _ service.AISourcePin,
 // Effects: mock state only. Choose to guard the new route contract while SMS routes retain their own tests.
 func TestAIReviewRoutesRequireActorKeyAndExpectedDigest(t *testing.T) {
 	store := &aiAPIStore{apiStore: &apiStore{}}
-	handler, err := NewEntityExtractionHTTPHandler(store, &workflowRecorder{}, serviceTokenPath(t))
+	handler, err := NewEntityExtractionHTTPHandler(store, &workflowRecorder{})
 	require.NoError(t, err)
 	prefix := map[string]any{"preview_handle": extractionHandle, "matter_mode": "REAL", "source_version_id": "11111111-1111-4111-8111-111111111111", "source_object_id": "22222222-2222-4222-8222-222222222222", "version_id": nil, "source_sha256": strings.Repeat("a", 64)}
 	stage := map[string]any{"preview_handle": extractionHandle, "matter_mode": "REAL", "candidates": []map[string]any{{"source_version_id": prefix["source_version_id"], "source_object_id": prefix["source_object_id"], "source_sha256": prefix["source_sha256"], "version_id": nil, "kind": "history", "reported_kind": "history", "review_domain": "ai_chat_account", "native_json_pointer": "/turns/0/text", "span_unit": "unicode_codepoint", "source_span": map[string]any{"start": 0, "end": 4, "sha256": strings.Repeat("b", 64)}, "evidence_quote": "text", "statement": "A bounded account", "confidence": 0.8}}}

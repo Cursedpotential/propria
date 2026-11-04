@@ -15,7 +15,6 @@ import { useFixedCase } from "@/lib/fixed-case-context";
 import { navigationTitle } from "@/platform-ui/navigation";
 import { useCurrentPath } from "@/lib/router-compat";
 import { useTheme } from "@/components/layout/theme-provider";
-import { MatterModeSelector } from "@/components/intake/matter-mode-selector";
 
 export function Header() {
   const pathname = useCurrentPath();
@@ -45,11 +44,10 @@ export function Header() {
             </span>
           </>
         ) : (
-          <span className="flex items-center gap-2 text-xs text-[#f0b1aa]" title={error ?? undefined}><AlertTriangle className="h-3.5 w-3.5" /> Fixed case unavailable</span>
+          <span role="alert" className="flex items-center gap-2 text-xs text-[#f0b1aa]"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> <span className="truncate" title={error ?? undefined}>Fixed case unavailable{error ? `: ${error}` : ""}</span></span>
         )}
       </div>
       <div className="flex items-center gap-4 px-5">
-        <MatterModeSelector compact />
         <div className="hidden min-w-0 text-right lg:block">
           <strong className="block truncate text-xs">{pageTitle}</strong>
           <span className="flex items-center justify-end gap-1 text-[10px] text-[#9fe0b9]"><ShieldCheck className="h-3 w-3" /> Fixed scope</span>

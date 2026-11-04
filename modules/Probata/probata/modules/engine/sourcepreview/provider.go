@@ -42,15 +42,7 @@ func NewProvider(stores objectstores.Stores, legacy map[string]string) (*Provide
 	}
 	p := &Provider{Clients: map[string]ObjectClient{}, Roots: roots}
 	for _, scheme := range stores.Schemes() {
-		cfg, err := acquisition.LoadObjectStorageConfigFile(stores[scheme])
-		if err != nil {
-			return nil, ErrUnavailable
-		}
-		client, err := acquisition.NewS3Client(cfg)
-		if err != nil {
-			return nil, ErrUnavailable
-		}
-		p.Clients[scheme] = client
+		p.Clients[scheme] = acquisition.NewLazyObjectClient(scheme, stores[scheme])
 	}
 	return p, nil
 }

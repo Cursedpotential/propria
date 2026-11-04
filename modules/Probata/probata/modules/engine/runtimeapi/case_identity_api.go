@@ -31,26 +31,22 @@ import (
 
 // CaseIdentityHTTPHandler serves the case identity routes.
 type CaseIdentityHTTPHandler struct {
-	store            caseidentity.Store
-	serviceTokenPath string
+	store caseidentity.Store
 }
 
 // NewCaseIdentityHTTPHandler validates the case store, service token and shared peer allowlist.
 // Inputs: registry store, credential path and optional PROFFER_INTERNAL_SERVICE_CIDRS.
 // Outputs: handler or configuration error. Effects: credential/config reads only.
 // Choose for Case routes including bounded fresh scope reads and actor-bound writes.
-func NewCaseIdentityHTTPHandler(store caseidentity.Store, serviceTokenPath string) (*CaseIdentityHTTPHandler, error) {
+func NewCaseIdentityHTTPHandler(store caseidentity.Store) (*CaseIdentityHTTPHandler, error) {
 	if store == nil {
 		return nil, errors.New("case identity handler requires a store")
-	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
 	}
 	_, err := profferServiceNetworks(os.Getenv(profferInternalServiceCIDRsEnv))
 	if err != nil {
 		return nil, err
 	}
-	return &CaseIdentityHTTPHandler{store: store, serviceTokenPath: serviceTokenPath}, nil
+	return &CaseIdentityHTTPHandler{store: store}, nil
 }
 
 // CaseIdentityRoutePatterns are the exact mux patterns the starter mounts.
@@ -75,7 +71,7 @@ func (h *CaseIdentityHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	handlers := []http.HandlerFunc{h.read, h.readScope, h.lookup, h.addIdentifier, h.editIdentifier, h.deleteIdentifier, h.editHeader, h.addPerson, h.editPerson, h.triage, h.addPlaceholders, h.addContactPeople, h.mergePerson}
 	for i, pattern := range CaseIdentityRoutePatterns {
-		mux.HandleFunc(pattern, overlayAuth(h.serviceTokenPath, "case identity", handlers[i]))
+		mux.HandleFunc(pattern, overlayAuth("case identity", handlers[i]))
 	}
 	return mux
 }

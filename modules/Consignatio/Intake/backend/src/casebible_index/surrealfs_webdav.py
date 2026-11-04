@@ -14,9 +14,7 @@ import hmac
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from email.utils import format_datetime
-from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
-import os
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -27,15 +25,15 @@ router = APIRouter(include_in_schema=False)
 
 
 def openlist_password() -> str:
-    """Derive an OpenList connector credential from the existing mounted secret.
+    """Derive an OpenList connector credential from the workspace database password secret.
 
-    Inputs: existing server-held workspace secret. Output: domain-separated token.
-    Effects: bounded secret-file read; never returns the workspace service token.
+    Inputs: PROPRIA_WORKSPACE_PASSWORD_FILE. Output: domain-separated token (not the password).
+    Effects: bounded secret-file read; never returns the database password.
     """
     from .surrealfs_api import workspace_secret
 
-    token = workspace_secret("PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE")
-    return hmac.new(token.encode(), b"propria-surrealfs-openlist-read-v1", hashlib.sha256).hexdigest()
+    secret = workspace_secret("PROPRIA_WORKSPACE_PASSWORD_FILE")
+    return hmac.new(secret.encode(), b"propria-surrealfs-openlist-read-v1", hashlib.sha256).hexdigest()
 
 
 def authenticate(request: Request) -> None:
@@ -112,58 +110,53 @@ def destination_path(request: Request) -> str:
 
 
 async def change_file(request: Request, fs, path: str) -> Response:
-    """Perform an owner-directed file operation under the existing shared writer lock.
+    """Perform an owner-directed file operation (SurrealFS rejects a conflicting write itself).
 
     Inputs: authenticated DAV request and resolved path. Output: DAV operation status.
     Effects: stored file/folder writes and permanent owner-requested deletion.
     Use for normal OpenList and Filestash file operations; agent quarantine rules
     govern agent actions, not this owner-facing filesystem capability.
     """
-    from .surrealfs_api import subject_binding
-    from .projections.surrealfs_service import workspace_write_lock
-
     if path == "/home":
         raise HTTPException(409, "Select a file or folder inside the filesystem")
     body = b""
     if request.method == "PUT":
         async for chunk in request.stream():
             body += chunk
-    binding = subject_binding("openlist-owner-browser")
-    async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
-        exists = await fs.exists(path)
-        if request.method == "MKCOL":
-            if exists:
-                return Response(status_code=405)
-            await fs.mkdir(path, parents=True)
-        elif request.method == "PUT":
-            content_type = request.headers.get("content-type", "application/octet-stream").split(";", 1)[0]
-            text_type = content_type.startswith("text/") or content_type in {"application/json", "application/xml", "application/yaml"}
-            if text_type:
-                try:
-                    text = body.decode("utf-8")
-                except UnicodeDecodeError:
-                    raise HTTPException(415, "Text content must use UTF-8") from None
-                await fs.write_text(path, text, content_type=content_type)
-            else:
-                await fs.write_bytes(path, body, content_type=content_type)
-        elif request.method in {"MOVE", "COPY"}:
-            if not exists:
-                raise HTTPException(404, "Source not found")
-            destination = destination_path(request)
-            if destination == path or destination.startswith(path + "/"):
-                raise HTTPException(409, "Destination must be outside the source")
-            if await fs.exists(destination):
-                raise HTTPException(412, "Destination already exists")
-            if request.method == "MOVE":
-                await fs.mv(path, destination)
-            else:
-                await fs.cp(path, destination, recursive=True)
-        elif request.method == "DELETE":
-            if not exists:
-                raise HTTPException(404, "File not found")
-            await fs.rm(path, recursive=True)
-        else:
+    exists = await fs.exists(path)
+    if request.method == "MKCOL":
+        if exists:
             return Response(status_code=405)
+        await fs.mkdir(path, parents=True)
+    elif request.method == "PUT":
+        content_type = request.headers.get("content-type", "application/octet-stream").split(";", 1)[0]
+        text_type = content_type.startswith("text/") or content_type in {"application/json", "application/xml", "application/yaml"}
+        if text_type:
+            try:
+                text = body.decode("utf-8")
+            except UnicodeDecodeError:
+                raise HTTPException(415, "Text content must use UTF-8") from None
+            await fs.write_text(path, text, content_type=content_type)
+        else:
+            await fs.write_bytes(path, body, content_type=content_type)
+    elif request.method in {"MOVE", "COPY"}:
+        if not exists:
+            raise HTTPException(404, "Source not found")
+        destination = destination_path(request)
+        if destination == path or destination.startswith(path + "/"):
+            raise HTTPException(409, "Destination must be outside the source")
+        if await fs.exists(destination):
+            raise HTTPException(412, "Destination already exists")
+        if request.method == "MOVE":
+            await fs.mv(path, destination)
+        else:
+            await fs.cp(path, destination, recursive=True)
+    elif request.method == "DELETE":
+        if not exists:
+            raise HTTPException(404, "File not found")
+        await fs.rm(path, recursive=True)
+    else:
+        return Response(status_code=405)
     return Response(status_code=204 if request.method in {"DELETE", "MOVE"} or exists else 201)
 
 

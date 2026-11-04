@@ -64,22 +64,6 @@ def _get_engine():
     return _engine
 
 
-def create_lane_knowledge(lane: str):
-    """Build the standard Agno Knowledge search handle for one chat lane."""
-
-    from server.core.session import create_knowledge
-
-    try:
-        collection = LANE_COLLECTIONS[lane]
-    except KeyError:
-        raise ValueError(f"unknown AI-chat lane {lane!r}") from None
-    return create_knowledge(lane, collection)
-
-
-def create_all_lane_knowledge() -> dict[str, Any]:
-    return {lane: create_lane_knowledge(lane) for lane in LANE_COLLECTIONS}
-
-
 def _render_message(message: ChatMessage) -> str:
     return f"[{message.role}] {message.content.strip()}".strip()
 
@@ -484,57 +468,16 @@ def _cache_embedding(item: PendingProjection, vector: list[float], usage: dict[s
 
 
 async def _project_weaviate(items: list[PendingProjection]) -> tuple[int, int]:
-    """Embed each canonical chunk once, then reuse its vector across lanes.
+    """Fail loudly: Weaviate projection is retired and SurrealDB owns search.
 
-    Objects match Agno's Weaviate property shape, so ordinary Agno Knowledge
-    search reads them without a parallel query implementation.
+    Inputs: pending projection rows. Output: none. Side effects: none; the rows stay pending.
     """
 
     if not items:
         return 0, 0
-    handles = create_all_lane_knowledge()
-    by_chunk: dict[str, list[PendingProjection]] = defaultdict(list)
-    for item in items:
-        by_chunk[item.chunk_id].append(item)
-
-    projected = 0
-    for chunk_items in by_chunk.values():
-        first = chunk_items[0]
-        vector = _load_cached_embedding(first.chunk_id)
-        if vector is None:
-            embedder = handles[first.lane].vector_db.embedder
-            vector, usage = embedder.get_embedding_and_usage(first.content)
-            if vector is None:
-                raise RuntimeError(f"embedding failed for chat chunk {first.chunk_id}")
-            _cache_embedding(first, vector, usage)
-        for item in chunk_items:
-            handle = handles[item.lane]
-            client = handle.vector_db.get_client()
-            collection = client.collections.get(LANE_COLLECTIONS[item.lane])
-            meta = {
-                "lane": item.lane,
-                "source": "ai_chat",
-                "conversation_id": item.conversation_external_id,
-                "conversation_title": item.conversation_title,
-                "chunk_index": item.chunk_index,
-                "content_hash": item.content_hash,
-                "evidence_status": "unverified_lead",
-            }
-            object_id = _weaviate_uuid(item.chunk_id, item.lane)
-            collection.data.insert(
-                uuid=object_id,
-                vector=vector,
-                properties={
-                    "name": f"chat-{item.conversation_external_id}-{item.chunk_index:04d}",
-                    "content": item.content.replace("\x00", "\ufffd"),
-                    "meta_data": json.dumps(meta),
-                    "content_id": item.chunk_id,
-                    "content_hash": item.content_hash,
-                },
-            )
-            _mark_projected(item, str(object_id))
-            projected += 1
-    return projected, len(by_chunk)
+    raise RuntimeError(
+        f"Weaviate projection is retired; {len(items)} chat chunk projection(s) stay pending until a SurrealDB sink exists"
+    )
 
 
 def _project_graphiti(items: list[PendingProjection]) -> tuple[int, int]:

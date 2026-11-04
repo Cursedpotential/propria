@@ -116,12 +116,6 @@ func firstPartyChunkEnv(t *testing.T) (*testsuite.TestWorkflowEnvironment, map[s
 	env.RegisterWorkflow(ProfferWorkflow)
 	mockAllStagesSucceed(env)
 	requests := map[stagegraph.StageID]*StageRequest{}
-	env.OnActivity(string(stagegraph.PublishContextSearch), mock.Anything, mock.Anything).Return(
-		func(_ context.Context, req StageRequest) (StageResult, error) {
-			copied := req
-			requests[stagegraph.PublishContextSearch] = &copied
-			return stageStub(stagegraph.PublishContextSearch), nil
-		}).Once()
 	mockFirstPartyContextSucceeds(env, requests)
 	env.OnActivity(string(stagegraph.CommitCallLog), mock.Anything, mock.Anything).
 		Return(stageStub(stagegraph.CommitCallLog), nil).Once()
@@ -129,10 +123,9 @@ func firstPartyChunkEnv(t *testing.T) (*testsuite.TestWorkflowEnvironment, map[s
 }
 
 // TestChunksArePublishedBeforeThePreviewAndTheDecision: the order, the references each Activity gets (the run's
-// normalized generation and participant resolution), and that the Weaviate-first stage is told to leave messages and
-// calls to the chunk path.
+// normalized generation and participant resolution).
 func TestChunksArePublishedBeforeThePreviewAndTheDecision(t *testing.T) {
-	env, requests := firstPartyChunkEnv(t)
+	env, _ := firstPartyChunkEnv(t)
 	plans := []ChunkThreadPlan{chunkPlan("t1", 10), chunkPlan("t2", 8), chunkPlan("t3", 6), chunkPlan("t4", 12), chunkPlan("t5", 9)}
 	run := mockChunkActivities(env, plans, PublishCallLogFilesResult{Files: 1, Calls: 40, EmbedRequests: 1})
 	order := newOrderRecorder(env)
@@ -144,7 +137,7 @@ func TestChunksArePublishedBeforeThePreviewAndTheDecision(t *testing.T) {
 	}
 	at := func(name string) int { return order.indexOf(name) }
 	sequence := []string{
-		string(stagegraph.ResolveContextParticipants), string(stagegraph.PublishContextSearch), string(stagegraph.ProposeFirstPartyContext),
+		string(stagegraph.ResolveContextParticipants), string(stagegraph.ProposeFirstPartyContext),
 		ChunkContextThreadsActivityName, PublishContextChunksActivityName, PublishCallLogFilesActivityName,
 		string(stagegraph.PublishPreview), string(stagegraph.ConfirmFirstPartyContext), string(stagegraph.CommitFirstPartyContextThreads),
 		string(stagegraph.SealGeneration), string(stagegraph.PublishGeneration),
@@ -153,9 +146,6 @@ func TestChunksArePublishedBeforeThePreviewAndTheDecision(t *testing.T) {
 		if at(sequence[i-1]) < 0 || at(sequence[i]) < 0 || at(sequence[i-1]) > at(sequence[i]) {
 			t.Fatalf("%s must run before %s; order = %v", sequence[i-1], sequence[i], order.snapshot())
 		}
-	}
-	if search := requests[stagegraph.PublishContextSearch]; search == nil || search.Refs[SkipRecordKindsRefKey] != "message,call" {
-		t.Fatalf("publish_context_search request = %+v, want skip_record_kinds=message,call", search)
 	}
 	generation := string(stageStub(stagegraph.PersistNormalizedGeneration).Ref)
 	resolution := string(stageStub(stagegraph.ResolveContextParticipants).Ref)

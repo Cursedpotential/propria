@@ -13,8 +13,7 @@ gets the right `ChunkingStrategy` for that lane — so chunking policy lives her
 inside `create_knowledge`, and neither lane edits the other's files.
 
 D-046 RUNTIME DEFAULT: knowledge lanes use Chonkie RecursiveChunker and transcript lanes use the
-semantic+fixed hybrid. Both are torch-free. The former Agno-native recursive policy remains an
-explicit ``tuned=False`` rollback only; it is not the production default.
+semantic+fixed hybrid. Both are torch-free. The former Agno-native recursive rollback was removed with Agno.
 
 Lane→chunker rationale: context is the conversational corpus. Relationship material is a topic
 within personal_history, not a separate destination; chat chunks are classified only after their
@@ -23,8 +22,7 @@ message-safe boundaries are formed.
 
 from __future__ import annotations
 
-from agno.knowledge.chunking.recursive import RecursiveChunking
-from agno.knowledge.chunking.strategy import ChunkingStrategy
+from server.analysis.chonkie_chunkers import ChunkingStrategy
 
 #: Lanes whose source material is normally conversational (turn-structured).
 TRANSCRIPT_LANES: frozenset[str] = frozenset({"context", "evidence"})
@@ -32,32 +30,24 @@ TRANSCRIPT_LANES: frozenset[str] = frozenset({"context", "evidence"})
 #: All five ADR-0053 lanes (kept here so a bad lane name fails loudly at the seam).
 LANES: frozenset[str] = frozenset({"platform", "legal", "personal_history", "context", "evidence"})
 
-# Baseline sizes (characters) — glittery-summit Phase 6 / agno-chunking-strategy.md §4.
-_BASELINE_CHUNK_CHARS = 1500
-_BASELINE_OVERLAP_CHARS = 150
-
 # Transcript hybrid knobs (tokens / char-cap) — agno-chunking-strategy.md §4.
 _TRANSCRIPT_SEMANTIC_TOKENS = 400
 _TRANSCRIPT_HARD_CAP_CHARS = 2000
 
 
-def lane_chunker(lane: str, *, tuned: bool = True, embedder=None) -> ChunkingStrategy:
+def lane_chunker(lane: str, *, embedder=None) -> ChunkingStrategy:
     """Return the ChunkingStrategy for a lane.
 
     Args:
         lane: one of the five ADR-0053 lanes.
-        tuned: True (default) activates Chonkie. False is the explicit Agno-native rollback.
         embedder: retained for call compatibility. Direct Chonkie semantic chunking deliberately
-               uses its pinned model2vec model rather than an Agno framework object.
+               uses its pinned model2vec model.
 
     Raises:
         ValueError: on an unknown lane (fail loudly at the seam, never silently mis-route).
     """
     if lane not in LANES:
         raise ValueError(f"unknown lane {lane!r}; expected one of {sorted(LANES)}")
-
-    if not tuned:
-        return RecursiveChunking(chunk_size=_BASELINE_CHUNK_CHARS, overlap=_BASELINE_OVERLAP_CHARS)
 
     if lane in TRANSCRIPT_LANES:
         # Import lazily: only the tuned transcript path needs chonkie installed.

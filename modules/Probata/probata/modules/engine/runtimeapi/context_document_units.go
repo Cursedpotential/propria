@@ -40,8 +40,8 @@ func NewContextDocumentUnitsHTTPHandler(collections *ContextCollectionsHTTPHandl
 // Inputs: trusted proxy requests. Outputs: reference-only responses. Effects: route registration only.
 func (h *ContextDocumentUnitsHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/context/document-units", overlayAuth(h.collections.token, "context document units", h.ensure))
-	mux.HandleFunc("GET /reference-import/context/document-units/{unit_id}/revisions/{revision}", overlayAuth(h.collections.token, "context document units", h.read))
+	mux.HandleFunc("POST /reference-import/context/document-units", overlayAuth("context document units", h.ensure))
+	mux.HandleFunc("GET /reference-import/context/document-units/{unit_id}/revisions/{revision}", overlayAuth("context document units", h.read))
 	return mux
 }
 

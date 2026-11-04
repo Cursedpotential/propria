@@ -127,8 +127,6 @@ def test_flag_route_binds_exact_off_page_target_attempt_and_authenticated_actor(
             flagged_at="2026-09-13T20:00:00Z",
             status="open",
         )
-
-    monkeypatch.setattr(proffer_runtime, "require_preview_mode", require_mode)
     monkeypatch.setattr(
         proffer_runtime,
         "preview_content",
@@ -151,7 +149,6 @@ def test_flag_route_binds_exact_off_page_target_attempt_and_authenticated_actor(
     assert captured["actor"] == ProfferDecisionActor(subject_uid="subject-1", username="operator")
     assert captured["body"].attempt_id == ATTEMPT_ID
     assert captured["preview_handle"] == PREVIEW_HANDLE
-    assert captured["mode_check"][1] == {"mode": "LIVE"}
 
 
 def test_flag_route_rejects_stale_and_advanced_attempts_at_atomic_admission(monkeypatch) -> None:
@@ -180,8 +177,6 @@ def test_flag_route_rejects_stale_and_advanced_attempts_at_atomic_admission(monk
             )
         )
         return persisted[-1]
-
-    monkeypatch.setattr(proffer_runtime, "require_preview_mode", require_mode)
     monkeypatch.setattr(proffer_runtime, "create_potential_promotion_flag", atomic_create)
     client = TestClient(_app())
     base = {
@@ -220,8 +215,6 @@ def test_flag_route_rejects_stale_and_advanced_attempts_at_atomic_admission(monk
 def test_flag_route_rejects_entity_without_a_governed_reader(monkeypatch) -> None:
     async def require_mode(*_args, **_kwargs):
         return None
-
-    monkeypatch.setattr(proffer_runtime, "require_preview_mode", require_mode)
     monkeypatch.setattr(
         proffer_runtime,
         "create_potential_promotion_flag",
@@ -249,14 +242,11 @@ def test_exact_target_service_binds_mode_and_rejects_uncorrelated_response(monke
     async def request(method, path, **kwargs):
         calls.append(("request", method, path, kwargs["params"]))
         return httpx.Response(200, json={"preview_handle": PREVIEW_HANDLE, "attempt_id": ATTEMPT_ID, "found": True})
-
-    monkeypatch.setattr(proffer_service, "_require_mode", require_mode)
     monkeypatch.setattr(proffer_service, "_request", request)
     assert asyncio.run(
         proffer_service.preview_content_target(PREVIEW_HANDLE, mode="LIVE", scope="record", target_id="record-301")
     ) == (ATTEMPT_ID, True)
     assert calls == [
-        ("mode", PREVIEW_HANDLE, "LIVE"),
         (
             "request",
             "GET",

@@ -72,13 +72,13 @@ func sealForTest(t *testing.T, root string, content []byte) string {
 	return hex.EncodeToString(sealed.ContentSHA256)
 }
 
-func TestRemoteUploadResolverFetchesAndSealsAcrossRoots(t *testing.T) {
-	originRoot, gatewayRoot := t.TempDir(), t.TempDir()
+func TestStreamingRemoteUploadResolverHashesWithoutALocalCopy(t *testing.T) {
+	originRoot := t.TempDir()
 	content := bytes.Repeat([]byte("uploaded-on-another-host"), 4_000)
 	digestHex := sealForTest(t, originRoot, content)
 	server := originServer(t, originRoot, "100.64.1.2:1234")
 
-	resolver, err := NewRemoteUploadResolver(gatewayRoot, server.URL, 1<<20, server.Client())
+	resolver, open, err := NewStreamingRemoteUploadResolver(server.URL, 1<<20, server.Client())
 	require.NoError(t, err)
 	result, err := resolver(context.Background(), proffer.Ref("upload://"+digestHex))
 	require.NoError(t, err)
@@ -86,45 +86,49 @@ func TestRemoteUploadResolverFetchesAndSealsAcrossRoots(t *testing.T) {
 	want := sha256.Sum256(content)
 	require.Equal(t, want[:], result.ContentSHA256)
 	require.Equal(t, int64(len(content)), result.ByteLength)
-	require.Equal(t, storageClassSealed, result.StorageClass)
+	require.Equal(t, storageClassObjectStore, result.StorageClass)
+	require.True(t, strings.HasPrefix(result.ObjectURI, server.URL+UploadObjectPathPrefix), result.ObjectURI)
 
-	// The gateway's own seal root now resolves it locally, byte for byte.
-	local, err := NewUploadIngressResolver(gatewayRoot)
+	// The reference opens the same bytes from the origin; nothing was kept here.
+	body, err := open(context.Background(), result.ObjectURI)
 	require.NoError(t, err)
-	again, err := local(context.Background(), proffer.Ref("upload://"+digestHex))
+	defer body.Close()
+	got, err := io.ReadAll(body)
 	require.NoError(t, err)
-	require.Equal(t, want[:], again.ContentSHA256)
+	require.Equal(t, content, got)
+	_, err = open(context.Background(), "http://elsewhere.invalid/x")
+	require.Error(t, err)
 }
 
-func TestRemoteUploadResolverFailsClosedWhenOriginReturnsOtherBytes(t *testing.T) {
+func TestStreamingRemoteUploadResolverFailsClosedWhenOriginReturnsOtherBytes(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("not the bytes that were asked for"))
 	}))
 	t.Cleanup(server.Close)
-	resolver, err := NewRemoteUploadResolver(t.TempDir(), server.URL, 1<<20, server.Client())
+	resolver, _, err := NewStreamingRemoteUploadResolver(server.URL, 1<<20, server.Client())
 	require.NoError(t, err)
 
 	asked := sha256.Sum256([]byte("the real upload"))
 	_, err = resolver(context.Background(), proffer.Ref("upload://"+hex.EncodeToString(asked[:])))
-	require.ErrorContains(t, err, "do not hash to")
+	require.ErrorContains(t, err, "does not match")
 }
 
-func TestRemoteUploadResolverRejectsMissingOversizedAndMalformed(t *testing.T) {
+func TestStreamingRemoteUploadResolverRejectsMissingOversizedAndMalformed(t *testing.T) {
 	originRoot := t.TempDir()
 	content := bytes.Repeat([]byte("x"), 4_096)
 	digestHex := sealForTest(t, originRoot, content)
 	server := originServer(t, originRoot, "100.64.1.2:1234")
 
-	resolver, err := NewRemoteUploadResolver(t.TempDir(), server.URL, 1<<20, server.Client())
+	resolver, _, err := NewStreamingRemoteUploadResolver(server.URL, 1<<20, server.Client())
 	require.NoError(t, err)
 	absent := sha256.Sum256([]byte("never uploaded"))
 	_, err = resolver(context.Background(), proffer.Ref("upload://"+hex.EncodeToString(absent[:])))
-	require.ErrorContains(t, err, "returned 404")
+	require.ErrorContains(t, err, "answered 404")
 
 	_, err = resolver(context.Background(), proffer.Ref("r2://bucket/key"))
 	require.Error(t, err)
 
-	bounded, err := NewRemoteUploadResolver(t.TempDir(), server.URL, 1_024, server.Client())
+	bounded, _, err := NewStreamingRemoteUploadResolver(server.URL, 1_024, server.Client())
 	require.NoError(t, err)
 	_, err = bounded(context.Background(), proffer.Ref("upload://"+digestHex))
 	require.ErrorContains(t, err, "exceeds")
@@ -213,20 +217,19 @@ func TestUploadObjectHandlerRejectsSymlinkAlias(t *testing.T) {
 	}
 }
 
-func TestRemoteUploadResolverConfigValidation(t *testing.T) {
+func TestStreamingRemoteUploadResolverConfigValidation(t *testing.T) {
 	client := http.DefaultClient
 	for _, tc := range []struct {
-		root, origin string
-		max          int64
-		client       *http.Client
+		origin string
+		max    int64
+		client *http.Client
 	}{
-		{"", "http://100.64.1.2:8091", 1, client},
-		{t.TempDir(), "ftp://100.64.1.2", 1, client},
-		{t.TempDir(), "not a url", 1, client},
-		{t.TempDir(), "http://100.64.1.2:8091", 0, client},
-		{t.TempDir(), "http://100.64.1.2:8091", 1, nil},
+		{"ftp://100.64.1.2", 1, client},
+		{"not a url", 1, client},
+		{"http://100.64.1.2:8091", 0, client},
+		{"http://100.64.1.2:8091", 1, nil},
 	} {
-		_, err := NewRemoteUploadResolver(tc.root, tc.origin, tc.max, tc.client)
+		_, _, err := NewStreamingRemoteUploadResolver(tc.origin, tc.max, tc.client)
 		require.Error(t, err)
 	}
 	_, err := NewUploadObjectHandler("")

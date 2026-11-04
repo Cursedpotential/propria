@@ -214,7 +214,6 @@ export function DiscoveryReview({ scope }: { scope: DiscoveryScope }) {
   const refresh = async () => { await run.refetch(); await queue.refetch(); };
   return <main className="mx-auto max-w-6xl space-y-5 p-4 lg:p-6">
     <header><h1 className="text-xl font-semibold">Discovery</h1><p className="mt-1 text-sm text-muted-foreground">Find possible behavior across source-linked episodes, check the context, and teach this discovery scope through your corrections.</p></header>
-    {scope.mode === "DEV" ? <p role="status" className="text-sm">Dev review is read-only. Saving requires an isolated development workspace.</p> : null}
     <form className="space-y-3 rounded-lg border bg-card p-4" onSubmit={(event) => { event.preventDefault(); void start(); }}>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Input backend<select className={field} disabled={busy} value={backend} onChange={(event) => { setBackend(event.target.value as DiscoveryBackend); setSelected(""); setGenerations(null); }}><option value="postgresql">PostgreSQL</option><option value="surrealdb">SurrealDB</option></select></label>
         <label className="text-xs">Dataset and source generations<select className={field} value={selected} disabled={busy || datasets.isPending} onChange={(event) => { setSelected(event.target.value); setGenerations(null); }}><option value="">Choose recorded inputs</option>{choices.map((item) => <option key={item.dataset_id} value={item.dataset_id}>{item.label} · {item.generation_ids.length} generations</option>)}</select></label></div>

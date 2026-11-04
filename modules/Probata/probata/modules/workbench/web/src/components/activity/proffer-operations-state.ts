@@ -1,4 +1,4 @@
-import type { MatterMode, ProfferOperationSummary } from "@/lib/shared/types";
+import type { ProfferOperationSummary } from "@/lib/shared/types";
 
 // Byline: Codex · GPT-6 · 2026-10-06
 /** Merge a fresh first page over loaded rows while retaining older cursor pages.
@@ -37,12 +37,12 @@ export function sourceFilename(sourceRef: string): string {
 
 // Byline: Codex · GPT-6 · 2026-10-06
 /** Build the canonical Read URL for one mode-scoped Proffer attempt.
- * Inputs: preview handle and Dev/Live mode.
- * Output: /read URL carrying resource and mode query parameters.
+ * Inputs: preview handle.
+ * Output: /read URL carrying the resource query parameter.
  * Side effects: none. Use for opening an exact result from Activity or batch history.
  */
-export function attemptReviewHref(previewHandle: string, mode: MatterMode): string {
-  const query = new URLSearchParams({ resource: previewHandle, mode });
+export function attemptReviewHref(previewHandle: string): string {
+  const query = new URLSearchParams({ resource: previewHandle });
   return `/read?${query.toString()}`;
 }
 

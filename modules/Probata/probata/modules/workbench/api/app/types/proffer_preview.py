@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer_handler import ProfferHandlerCandidate
 from app.types.proffer_scalars import (
     BoundedReason,
@@ -148,7 +148,7 @@ class ProfferPreviewResponse(BaseModel):
     signature_ref: NonBlank | None = None
     recommended_handler: ProfferHandlerCandidate | None = None
     alternative_handlers: Annotated[list[ProfferHandlerCandidate], Field(max_length=3)] | None = None
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     lifecycle: ProfferOperationLifecycle | None = None
     current_stage: NonBlank | None = None
     active_stages: Annotated[list[NonBlank], Field(max_length=64)] = Field(default_factory=list)

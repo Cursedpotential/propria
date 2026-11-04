@@ -21,7 +21,7 @@ _MANUAL_ONLY = "manual_approval_required"
 
 
 def _decode_result(raw: dict[str, Any]) -> Any:
-    """Extract a Python value from either MCP or agno tool-result envelopes."""
+    """Extract a Python value from either MCP tool-result envelopes."""
     if raw.get("isError"):
         messages = [str(item.get("text", "")) for item in raw.get("content", [])]
         raise ToolsError("; ".join(filter(None, messages)) or "Repair tool failed", 422)

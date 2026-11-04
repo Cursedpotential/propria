@@ -1,0 +1,347 @@
+{
+  "version": 5,
+  "title": "Stack detail",
+  "description": "One stack: its parts, CPU, memory and latest log lines. Opened from the Stacks dashboard, or pick a stack above.",
+  "role": "",
+  "owner": "admin@propria.local",
+  "tabs": [
+    {
+      "tabId": "default",
+      "name": "Default",
+      "panels": [
+        {
+          "id": "Panel_ID_1",
+          "type": "table",
+          "title": "Parts",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": []
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT part, host, to_timestamp_micros(max(_timestamp)) AS last_seen FROM container_last_seen WHERE stack = '$stack' GROUP BY part, host ORDER BY part",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_last_seen",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 32,
+            "h": 10,
+            "i": 1
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_2",
+          "type": "line",
+          "title": "CPU (cores)",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": []
+          },
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (part) (rate(container_cpu_usage_seconds_total{stack=\"$stack\"}[2m]))",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_cpu_usage_seconds_total",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{part}}",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 32,
+            "y": 0,
+            "w": 32,
+            "h": 10,
+            "i": 2
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_3",
+          "type": "line",
+          "title": "Memory (working set)",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": "bytes",
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": []
+          },
+          "queryType": "promql",
+          "queries": [
+            {
+              "query": "sum by (part) (container_memory_working_set_bytes{stack=\"$stack\"})",
+              "customQuery": true,
+              "fields": {
+                "stream": "container_memory_working_set_bytes",
+                "stream_type": "metrics",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "{{part}}",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 64,
+            "y": 0,
+            "w": 32,
+            "h": 10,
+            "i": 3
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_4",
+          "type": "table",
+          "title": "Latest log lines \u2014 ovh-files",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": []
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT to_timestamp_micros(_timestamp) AS at, part, body FROM logs_ovh_files WHERE stack = '$stack' ORDER BY _timestamp DESC LIMIT 200",
+              "customQuery": true,
+              "fields": {
+                "stream": "logs_ovh_files",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 10,
+            "w": 96,
+            "h": 16,
+            "i": 4
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        },
+        {
+          "id": "Panel_ID_5",
+          "type": "table",
+          "title": "Latest log lines \u2014 ovh-app",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "decimals": 2,
+            "unit": null,
+            "unit_custom": null,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "wrap_table_cells": true,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "mappings": [],
+            "color": {
+              "mode": "palette-classic-by-series"
+            },
+            "drilldown": []
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "SELECT to_timestamp_micros(_timestamp) AS at, part, body FROM logs_ovh_app WHERE stack = '$stack' ORDER BY _timestamp DESC LIMIT 200",
+              "customQuery": true,
+              "fields": {
+                "stream": "logs_ovh_app",
+                "stream_type": "logs",
+                "x": [],
+                "y": [],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "filterType": "group",
+                  "logicalOperator": "AND",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 26,
+            "w": 96,
+            "h": 16,
+            "i": 5
+          },
+          "htmlContent": "",
+          "markdownContent": ""
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "list": [
+      {
+        "type": "query_values",
+        "name": "stack",
+        "label": "Stack",
+        "query_data": {
+          "stream_type": "metrics",
+          "stream": "container_last_seen",
+          "field": "stack",
+          "max_record_size": 200,
+          "filter": []
+        },
+        "value": "",
+        "options": [],
+        "multiSelect": false,
+        "hideOnDashboard": false
+      }
+    ],
+    "showDynamicFilters": false
+  },
+  "defaultDatetimeDuration": {
+    "type": "relative",
+    "relativeTimePeriod": "1h",
+    "startTime": 0,
+    "endTime": 0
+  }
+}

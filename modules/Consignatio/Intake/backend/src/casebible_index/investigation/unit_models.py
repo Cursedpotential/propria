@@ -109,7 +109,12 @@ class UnitDeclaration(ContextModel):
     content_version: str = Field(min_length=1, max_length=512)
     member_revision: StrictInt = Field(ge=1, le=2**64 - 1)
     revision: StrictInt = Field(default=1, ge=1, le=2**64 - 1)
-    members: list[UnitMember] = Field(min_length=1, max_length=2000)
+    # Direct (legacy) declarations carry every member inline, with no member-count cap; a package
+    # marked inside a container (ADR-0101) lists no inline members. Its members are references
+    # to container members, paged in the catalog, so the count is not capped here.
+    members: list[UnitMember] = Field(default_factory=list)
+    container_id: str | None = Field(default=None, min_length=1, max_length=512)
+    member_count: StrictInt | None = Field(default=None, ge=1)
     source_root: str = Field(min_length=1, max_length=4096)
     home: PhysicalLocation | str | None = None
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
@@ -117,6 +122,14 @@ class UnitDeclaration(ContextModel):
     @model_validator(mode="after")
     def membership(self):
         """Check explicit slot identities and normalize only a source-supported root boundary."""
+        if self.container_id is not None:
+            if self.members or self.member_count is None:
+                raise ValueError("A container package references its members and carries a count")
+            return self
+        if self.member_count is not None:
+            raise ValueError("member_count is only valid on a container package")
+        if not self.members:
+            raise ValueError("A direct declaration lists at least one member")
         if len({m.member_id for m in self.members}) != len(self.members):
             raise ValueError("Member IDs must be unique within the declared unit")
         if self.revision < 1 or not self.source_root.strip():
@@ -137,5 +150,5 @@ class RegisterUnitCommand(ContextModel):
 
     request_key: str = Field(min_length=1, max_length=256)
     expected_revision: StrictInt = Field(default=0, ge=0, le=2**64 - 1)
-    mode: Literal["LIVE", "DEV"] = "LIVE"
+    mode: str = "LIVE"  # legacy field: accepted and ignored, there is only one mode
     declaration: UnitDeclaration

@@ -21,29 +21,47 @@ REMOTE (heavy — routed to a GPU executor over MCP; NOT run locally on the CPU-
 The remote chunkers are represented here as explicit stubs that raise until the remote MCP
 executor exists — they must never silently fall back to a local torch install.
 
-Verified against: agno 2.8.6, chonkie 1.7.0 (torch-free install: chonkie[semantic,code,table]).
+Verified against: chonkie 1.7.0 (torch-free install: chonkie[semantic,code,table]).
 Chonkie 1.7.0 exports no standalone SDPMChunker — semantic double-pass lives inside SemanticChunker.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from agno.knowledge.chunking.strategy import ChunkingStrategy
-from agno.knowledge.document.base import Document
 from server.core.chunking_identity import chunker_id
 
+
+@dataclass
+class Document:
+    """One piece of text with a name and metadata; the unit every chunking strategy reads and returns."""
+
+    content: str | None = None
+    name: str | None = None
+    meta_data: dict[str, Any] = field(default_factory=dict)
+    embedder: Any = None
+
+
+class ChunkingStrategy:
+    """Base class for strategies that split one Document into several; subclasses implement ``chunk``."""
+
+    def chunk(self, document: Document) -> list[Document]:
+        """Split ``document`` into chunk Documents."""
+        raise NotImplementedError
+
+
 # ---------------------------------------------------------------------------
-# Adapter: turn any Chonkie chunker instance into an Agno ChunkingStrategy
+# Adapter: turn any Chonkie chunker instance into a ChunkingStrategy
 # ---------------------------------------------------------------------------
 
 
 class ChonkieChunkingStrategy(ChunkingStrategy):
-    """Adapts a Chonkie chunker to Agno's ChunkingStrategy contract.
+    """Adapts a Chonkie chunker to the local ChunkingStrategy contract.
 
     A Chonkie chunker exposes ``.chunk(text) -> list[Chunk]`` where each Chunk has
-    ``.text``, ``.start_index``, ``.end_index``, ``.token_count``. We map each Chunk to an
-    Agno ``Document``, preserving the parent document's ``meta_data`` and adding chunk-level
+    ``.text``, ``.start_index``, ``.end_index``, ``.token_count``. We map each Chunk to a
+    ``Document``, preserving the parent document's ``meta_data`` and adding chunk-level
     provenance so downstream stages (multipass classify → lane routing, ADR-0051 Stage 2) and
     retrieval can reason about chunk boundaries.
 
@@ -108,7 +126,7 @@ _CPU_SPECS: dict[str, tuple[str, int | None]] = {
 
 
 def cpu_chunker(name: str, chunk_size: int | None = None, **kw: Any) -> ChonkieChunkingStrategy:
-    """Build a CPU-friendly (torch-free) Chonkie chunker as an Agno ChunkingStrategy, by short name.
+    """Build a CPU-friendly (torch-free) Chonkie chunker as a ChunkingStrategy, by short name.
 
     The chonkie class is imported lazily inside the returned strategy so importing this module
     stays torch-free (D-046). ``chunk_size=None`` uses the per-chunker default from ``_CPU_SPECS``.

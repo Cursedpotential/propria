@@ -44,7 +44,7 @@ class InventoryResult:
 
 
 def newest_inventory(output_dir: Path) -> Path | None:
-    candidates = sorted((output_dir / "inventory").glob("*/files.parquet"), reverse=True)
+    candidates = sorted((output_dir / "si_inventory").glob("*/files.parquet"), reverse=True)
     return candidates[0] if candidates else None
 
 
@@ -57,7 +57,7 @@ def write_inventory(settings: Settings, *, batch_size: int = 50_000) -> Inventor
 
     captured_at = datetime.now(UTC)
     run_id = captured_at.strftime("%Y%m%dT%H%M%S.%fZ") + "-" + uuid4().hex[:8]
-    output_path = settings.output_dir / "inventory" / run_id / "files.parquet"
+    output_path = settings.output_dir / "si_inventory" / run_id / "files.parquet"
     output_path.parent.mkdir(parents=True, exist_ok=False)
 
     writer = pq.ParquetWriter(output_path, INVENTORY_SCHEMA, compression="zstd")

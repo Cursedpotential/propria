@@ -13,7 +13,7 @@ import (
 // Inputs: existing routes, platform pool, Temporal client/queue and mounted token. Outputs: combined routes.
 // Effects: dependency construction and route registration only; no DDL or startup database mutation.
 // Missing migration/least-privilege grants yield 503 on these routes while context ingestion remains available.
-func mountContextCollectionRegistry(existing http.Handler, pool platformpostgres.DB, c client.Client, queue, token string) (http.Handler, error) {
+func mountContextCollectionRegistry(existing http.Handler, pool platformpostgres.DB, c client.Client, queue string) (http.Handler, error) {
 	registry, e := platformpostgres.NewContextCollectionRegistry(pool)
 	if e != nil {
 		return nil, e
@@ -26,7 +26,7 @@ func mountContextCollectionRegistry(existing http.Handler, pool platformpostgres
 	if e != nil {
 		return nil, e
 	}
-	collections, e := runtimeapi.NewContextCollectionsHTTPHandler(registry, scopes, units, token)
+	collections, e := runtimeapi.NewContextCollectionsHTTPHandler(registry, scopes, units)
 	if e != nil {
 		return nil, e
 	}

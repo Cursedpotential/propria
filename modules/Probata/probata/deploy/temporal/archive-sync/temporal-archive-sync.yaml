@@ -1,0 +1,67 @@
+# temporal-archive-sync: move Temporal's history archive off ovh-files into B2, every hour.
+# Byline: Claude Code · Opus 5.5 · 2026-11-04.
+#
+# Owner 2026-10-02 02:55 EDT: keep every run's history. Owner 2026-11-03 23:42 EST: archives do not stay on
+# the server. Owner rule: nothing runs outside Coolify. This app replaces the host units
+# temporal-archive-sync.{service,timer} (/opt/propria/temporal-archive-sync.sh, rclone move to
+# b2:salem-data/propria/temporal-archive); same pattern as deploy/surreal-intake-backup.
+#
+# Temporal's built-in filestore archiver writes /data/probata/volumes/temporal-archive (bind-mounted into the
+# Temporal server in deploy/temporal/compose.temporal.yaml). Each run, for every file older than
+# ARCHIVE_MIN_AGE_MIN minutes (so a file Temporal is still writing is never touched):
+#   copy it to /mnt/b2/backups/temporal-archive/<same relative path> (the b2-mount app = the bucket,
+#   salem-data/server-staging/ovh-files/...), read the bucket copy back, and remove the server file only when
+#   the sha256 matches. An existing bucket object with different bytes is never overwritten; the server file
+#   is kept and an error is logged (add-only at the destination).
+# Events: /mnt/b2/backups/temporal-archive/events.jsonl. The history/ and visibility/ folders stay.
+# Earlier archives (moved before this app existed) are at b2:salem-data/propria/temporal-archive.
+# Requires: b2-mount running on this host (the job refuses to run if /mnt/b2 is not the bucket mount).
+services:
+  temporal-archive-sync:
+    image: alpine:3.22
+    restart: unless-stopped
+    environment:
+      ARCHIVE_INTERVAL_S: ${ARCHIVE_INTERVAL_S:-3600}
+      ARCHIVE_MIN_AGE_MIN: ${ARCHIVE_MIN_AGE_MIN:-60}
+      RUN_ON_START: ${RUN_ON_START:-true}
+    volumes:
+      - /data/probata/volumes/temporal-archive:/src
+      - /mnt/b2:/mnt/b2:rslave
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -eu
+        OUT=/mnt/b2/backups/temporal-archive
+        log() { printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}" | tee -a "$$OUT/events.jsonl"; }
+        run() {
+          grep -q ' /mnt/b2 fuse' /proc/mounts || { echo "refusing: /mnt/b2 is not the bucket mount"; return 1; }
+          mkdir -p "$$OUT"
+          moved=0; kept=0; failed=0
+          for f in $$(find /src -type f -mmin +"$$ARCHIVE_MIN_AGE_MIN"); do
+            rel=$${f#/src/}; dst="$$OUT/$$rel"
+            want=$$(sha256sum "$$f" | cut -d' ' -f1)
+            if [ -e "$$dst" ]; then
+              have=$$(sha256sum "$$dst" | cut -d' ' -f1)
+              if [ "$$have" != "$$want" ]; then log error destination_differs "$$rel"; kept=$$((kept+1)); continue; fi
+            else
+              mkdir -p "$$(dirname "$$dst")"
+              cp "$$f" "$$dst" || { log error copy_failed "$$rel"; failed=$$((failed+1)); continue; }
+              have=$$(sha256sum "$$dst" | cut -d' ' -f1)
+              [ "$$have" = "$$want" ] || { log error verify_failed "$$rel"; failed=$$((failed+1)); continue; }
+            fi
+            rm -f "$$f"; moved=$$((moved+1))
+          done
+          log info run_completed "moved=$$moved kept=$$kept failed=$$failed"
+          [ "$$failed" = 0 ]
+        }
+        [ "$$RUN_ON_START" = true ] && { run || echo "first run had failures"; }
+        while :; do
+          sleep "$$ARCHIVE_INTERVAL_S"
+          run || echo "archive run had failures; next attempt in $$ARCHIVE_INTERVAL_S s"
+        done
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/b2 fuse' /proc/mounts"]
+      interval: 5m
+      timeout: 5s
+      retries: 2

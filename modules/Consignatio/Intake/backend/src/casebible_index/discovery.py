@@ -162,7 +162,7 @@ def classify_listing(
     pdf_rows = 0
     try:
         _attach(con, dsn)
-        reader = con.execute(LISTING_SQL).fetch_record_batch(batch_rows)
+        reader = con.execute(LISTING_SQL).to_arrow_reader(batch_rows)
         while True:
             try:
                 batch = reader.read_next_batch()
@@ -259,7 +259,7 @@ def discover(
         "buckets_missing_from_catalog": sorted(wanted - {m.name for m in marks}),
     }
     if receipt["changed"]:
-        out = settings.output_dir / "inventory" / "represented" / f"{cycle_id}.parquet"
+        out = settings.output_dir / "si_inventory" / "represented" / f"{cycle_id}.parquet"
         receipt.update(
             classify_listing(dsn, wanted, out, cycle_id, path_prefix=settings.catalog_path_prefix)
         )

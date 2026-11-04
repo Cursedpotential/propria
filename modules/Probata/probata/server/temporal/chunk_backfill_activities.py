@@ -24,7 +24,6 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from server.temporal.chunk_write_guard import require_live_chunk_write
 
 LIST_CONTEXT_THREADS_ACTIVITY = "list_context_threads_activity"
 ESTIMATE_CONTEXT_CHUNKS_ACTIVITY = "estimate_context_chunks_activity"
@@ -138,16 +137,13 @@ def verify_chunk_coverage_activity(params: RemovalParams) -> dict[str, Any]:
 
 @activity.defn(name=REMOVE_PER_MESSAGE_OBJECTS_ACTIVITY)
 def remove_per_message_objects_activity(params: RemovalParams) -> dict[str, Any]:
-    """Verify coverage and count, or explicitly admit Live removal of old search objects.
+    """Verify coverage and count, or remove old search objects after the coverage gate.
 
-    Inputs: old collection, dry-run/coverage flags, and mode plus approved matter/court.
+    Inputs: old collection and dry-run/coverage flags.
     Outputs: coverage/removal report. Effects: reads Postgres/Weaviate; non-dry-run may
     delete vector objects after the existing coverage gate. Pick verify_chunk_coverage
-    for a report only. Dry-run needs no write authority; mutation fails before imports.
+    for a report only.
     """
-    if params.dry_run is not True:
-        require_live_chunk_write(params.operating_mode, params.matter_id, params.court_case_id)
-
     from server.context_chunks.db import read_only_connection
     from server.context_chunks.remove_per_message import NotVerified, remove
     from server.context_chunks.source import PgSource

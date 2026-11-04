@@ -3,7 +3,7 @@ import asyncio
 import hashlib
 import io
 import json
-from datetime import datetime, timezone
+from datetime import timezone
 
 import pytest
 from fastapi import HTTPException

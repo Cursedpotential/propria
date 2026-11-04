@@ -30,7 +30,7 @@ def _matter() -> str:
 
     Inputs: current configuration. Output: actual UUID; effects: none, no new gate.
     """
-    return str(configured_matter_id("LIVE"))
+    return str(configured_matter_id())
 
 
 def _handle(row: dict) -> str | None:
@@ -149,7 +149,6 @@ async def snapshot(handle: str, section: str, cursor: str | None, request) -> di
             counts["chunks"] = max(counts.get("chunks", 0), stage.get("chunks", 0))
         available.update(records=bool(upstream.get("manifest_ref")), timeline=bool(upstream.get("manifest_ref")), chunks=counts.get("chunks", 0) > 0)
     elif section not in {"allmetadata", "documents", "corrections", "entities", "events", "locations", "strategy", "proposals", "edges", "embeddings"}:
-        await proffer._require_mode(handle, "LIVE")
         upstream = await _engine(f"/reference-import/previews/{quote(handle,safe='')}/content", request,
             params={"limit": PAGE_SIZE, "record_cursor": last if section != "chunks" else "", "chunk_cursor": last if section == "chunks" else ""})
         available.update(records=True, chunks=True, timeline=True)

@@ -45,21 +45,17 @@ type ExtractionWorkflows interface {
 
 // EntityExtractionHTTPHandler serves the extraction routes.
 type EntityExtractionHTTPHandler struct {
-	store            service.Store
-	workflows        ExtractionWorkflows
-	serviceTokenPath string
-	clock            func() time.Time
+	store     service.Store
+	workflows ExtractionWorkflows
+	clock     func() time.Time
 }
 
 // NewEntityExtractionHTTPHandler validates its seams and the service token.
-func NewEntityExtractionHTTPHandler(store service.Store, workflows ExtractionWorkflows, serviceTokenPath string) (*EntityExtractionHTTPHandler, error) {
+func NewEntityExtractionHTTPHandler(store service.Store, workflows ExtractionWorkflows) (*EntityExtractionHTTPHandler, error) {
 	if store == nil || workflows == nil {
 		return nil, errors.New("entity extraction handler requires a store and a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &EntityExtractionHTTPHandler{store: store, workflows: workflows, serviceTokenPath: serviceTokenPath, clock: time.Now}, nil
+	return &EntityExtractionHTTPHandler{store: store, workflows: workflows, clock: time.Now}, nil
 }
 
 // Routes returns the extraction mux.
@@ -264,14 +260,14 @@ func (h *EntityExtractionHTTPHandler) decideAICandidate(w http.ResponseWriter, r
 }
 
 func (h *EntityExtractionHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
-	return tailnetServiceAuth(h.serviceTokenPath, "proffer entity extraction tailnet authorization required", next)
+	return tailnetServiceAuth("proffer entity extraction tailnet authorization required", next)
 }
 
 // tailnetServiceAuth preserves extraction callers while applying shared Proffer service admission.
 // Inputs: mounted token, denial text and handler. Outputs: authenticated handler.
 // Effects: token reload and canonical-write fencing. Choose for entity and conversation extraction.
-func tailnetServiceAuth(serviceTokenPath, denied string, next http.HandlerFunc) http.HandlerFunc {
-	return profferServiceAuth(serviceTokenPath, denied, next)
+func tailnetServiceAuth(denied string, next http.HandlerFunc) http.HandlerFunc {
+	return profferServiceAuth(denied, next)
 }
 
 type runRequest struct {

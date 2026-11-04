@@ -55,10 +55,8 @@ func contextHumanWorkflow(ctx workflow.Context, in WorkflowInput, registered Con
 		{humancontext.FrameActivity, "framed"},
 		{humancontext.ExtractActivity, "extracted"},
 		{humancontext.ChunkActivity, "chunked"},
-		{humancontext.IndexActivity, "published"},
-		{humancontext.VerifyActivity, "verified"},
 	}
-	var extracted, chunked, published humancontext.Result
+	var extracted humancontext.Result
 	partial := false
 	for _, step := range steps {
 		summary.Status = step.stage
@@ -88,23 +86,10 @@ func contextHumanWorkflow(ctx workflow.Context, in WorkflowInput, registered Con
 		case "extracted":
 			human.ExtractedRef, extracted = result.ManifestRef, result
 		case "chunked":
-			human.ChunkManifestRef, chunked = result.ManifestRef, result
+			human.ChunkManifestRef = result.ManifestRef
 			request.ChunkManifestRef = result.ManifestRef
 			if result.Records != extracted.Records || result.Pending != extracted.Pending {
 				return finish("partial", "chunk_source_count_mismatch")
-			}
-		case "published":
-			human.PublicationRef, published = result.ManifestRef, result
-			if result.IndexKind != humancontext.IndexKind || result.IndexKind == "native-human-message-projections-v1" {
-				return finish("partial", "chunk_index_kind_mismatch")
-			}
-			if result.Records != chunked.Records || result.Pending != chunked.Pending || result.Chunks != chunked.Chunks || result.Published != chunked.Chunks {
-				return finish("partial", "publication_count_mismatch")
-			}
-		case "verified":
-			human.VerificationRef = result.ManifestRef
-			if result.IndexKind != published.IndexKind || result.Records != published.Records || result.Pending != published.Pending || result.Chunks != published.Chunks || result.Published != published.Published || result.Verified != published.Published {
-				return finish("partial", "verification_count_mismatch")
 			}
 		}
 	}

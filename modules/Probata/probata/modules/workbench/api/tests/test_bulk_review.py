@@ -73,8 +73,8 @@ def ledger(monkeypatch):
     monkeypatch.setattr(service.repo, "snapshot", ledger.snapshot)
     monkeypatch.setattr(service.repo, "overlays", ledger.overlays)
     monkeypatch.setattr(service.proffer, "_request", ledger.request)
-    monkeypatch.setattr(service, "_scope", lambda mode: ("fixture-matter", "fixture-court"))
-    async def verify(mode):
+    monkeypatch.setattr(service, "_scope", lambda *_: ("fixture-matter", "fixture-court"))
+    async def verify(header=None):
         return None
     monkeypatch.setattr(service, "verify_case_scope", verify)
     return ledger
@@ -192,12 +192,6 @@ def test_note_independent_from_mark_and_leave_does_not_write(ledger):
     assert state.fields["mark:hindsight"]["note"] is None
 
 
-def test_dev_stops_before_reader_or_writer(ledger):
-    ledger.sources = []
-    cmd = ReviewCommand(command_id=uuid4(), subject={"source_version_ref": uuid4(), "source_ref": "fixture://x"}, kind="mark", field="hindsight", change={"action": "set", "value": True})
-    with pytest.raises(ProfferError) as caught:
-        apply(cmd, "DEV")
-    assert caught.value.status_code == 409 and not ledger.calls
 
 
 def test_exact_source_pin_refused(ledger):
@@ -229,15 +223,14 @@ def test_structured_metadata_requires_typed_editor(ledger):
         command(ledger, kind="metadata", field="nested", change={"action": "set", "value": {"a": 1}})
 
 
-def test_http_actor_and_dev_policy_are_enforced(ledger, monkeypatch):
+def test_http_actor_is_enforced_and_a_stray_mode_is_ignored(ledger, monkeypatch):
     from fastapi import FastAPI, Request
     from fastapi.testclient import TestClient
 
-    from app.runtime import operating_mode, review_overlays
+    from app.runtime import review_overlays
 
-    async def verify(mode):
+    async def verify(header=None):
         return None
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verify)
     app = FastAPI()
     app.include_router(review_overlays.router)
     body = command(ledger).model_dump(mode="json")
@@ -255,10 +248,7 @@ def test_http_actor_and_dev_policy_are_enforced(ledger, monkeypatch):
         request.state.principal = ACTOR.username
         return await call_next(request)
     with TestClient(app) as client:
-        for mode in ("DEV", "TEST"):
-            assert client.post(f"/api/proffer/bulk-review/commands?mode={mode}", json=body).status_code == 409
-        assert not ledger.calls
-        response = client.post("/api/proffer/bulk-review/commands?mode=LIVE", json=body)
+        response = client.post("/api/proffer/bulk-review/commands?mode=DEV", json=body)  # a stray mode is ignored
         assert response.status_code == 200 and response.json()["status"] == "applied"
         assert ledger.calls[0][1]["headers"]["X-authentik-uid"] == ACTOR.subject_uid
         assert client.post("/api/proffer/bulk-review/commands?mode=LIVE", json={**body, "actor": "forged"}).status_code == 422

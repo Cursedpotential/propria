@@ -3,7 +3,6 @@ package runtimeapi
 
 import (
 	"context"
-	"crypto/hmac"
 	"errors"
 	"net"
 	"net/http"
@@ -22,19 +21,16 @@ type ToolkitLibraryValidator interface {
 // NewToolkitLibraryValidationHandler mounts authenticated retained-proposal validation.
 // Inputs: workflow starter and mounted service credential. Outputs: HTTP handler or configuration error.
 // Effects: request authentication and bounded workflow dispatch. Choose alongside the existing starter routes.
-func NewToolkitLibraryValidationHandler(starter ToolkitLibraryValidator, tokenFile string) (http.Handler, error) {
+func NewToolkitLibraryValidationHandler(starter ToolkitLibraryValidator) (http.Handler, error) {
 	if starter == nil {
 		return nil, errors.New("toolkit validation requires workflow starter")
-	}
-	if _, err := loadServiceToken(tokenFile); err != nil {
-		return nil, err
 	}
 	allow, err := toolkitValidationServiceNetworks(os.Getenv("TOOLKIT_VALIDATION_SERVICE_CIDRS"))
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /toolkit/library/validate", toolkitValidationServiceAuth(tokenFile, allow, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /toolkit/library/validate", toolkitValidationServiceAuth(allow, func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			ProposalID string `json:"proposal_id"`
 		}
@@ -82,10 +78,10 @@ func toolkitValidationServiceNetworks(value string) ([]*net.IPNet, error) {
 	return result, nil
 }
 
-// toolkitValidationServiceAuth checks the actual socket peer and the dedicated mounted service token.
-// Inputs: credential file and private peer allowlist. Outputs: authenticated handler.
+// toolkitValidationServiceAuth checks the actual socket peer against the private peer allowlist.
+// Inputs: private peer allowlist. Outputs: authenticated handler.
 // Effects: authorization only; never trusts forwarded identity headers. Choose for retained-proposal dispatch or bounded read-only case scope.
-func toolkitValidationServiceAuth(tokenFile string, networks []*net.IPNet, next http.HandlerFunc) http.HandlerFunc {
+func toolkitValidationServiceAuth(networks []*net.IPNet, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
@@ -98,9 +94,7 @@ func toolkitValidationServiceAuth(tokenFile string, networks []*net.IPNet, next 
 				}
 			}
 		}
-		credential, tokenErr := loadServiceToken(tokenFile)
-		header := r.Header.Get("Authorization")
-		if !allowed || tokenErr != nil || !strings.HasPrefix(header, "Bearer ") || !hmac.Equal([]byte(strings.TrimPrefix(header, "Bearer ")), credential) {
+		if !allowed {
 			previewError(w, http.StatusUnauthorized, errors.New("proffer service authorization required"))
 			return
 		}

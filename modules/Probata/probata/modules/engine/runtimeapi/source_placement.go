@@ -21,23 +21,19 @@ type PlacementExecutor func(context.Context, string) error
 // Inputs: admitted service, authenticated acquisition key and existing worker executor; outputs: JSON routes.
 // Effects: catalog edits or explicitly requested placement only; construction never starts processing or copies sources.
 type SourcePlacementHTTPHandler struct {
-	service   *placement.Service
-	tokenPath string
-	key       []byte
-	execute   PlacementExecutor
+	service *placement.Service
+	key     []byte
+	execute PlacementExecutor
 }
 
 // NewSourcePlacementHTTPHandler configures the authenticated shared placement surface, including explicit unavailable responses.
-// Inputs: optional configured service, token file, signing key and executor; outputs: handler/error. Effects: token read only.
+// Inputs: optional configured service, receipt signing key and executor; outputs: handler/error. Effects: none.
 // Choose for Sources, Intake and agents; nil service exposes a dependency blocker instead of an alternate placement engine.
-func NewSourcePlacementHTTPHandler(s *placement.Service, tokenPath string, key []byte, execute PlacementExecutor) (*SourcePlacementHTTPHandler, error) {
-	if _, err := loadServiceToken(tokenPath); err != nil {
-		return nil, err
-	}
+func NewSourcePlacementHTTPHandler(s *placement.Service, key []byte, execute PlacementExecutor) (*SourcePlacementHTTPHandler, error) {
 	if len(key) < 32 {
 		return nil, errors.New("placement requires authenticated acquisition receipt key")
 	}
-	return &SourcePlacementHTTPHandler{s, tokenPath, append([]byte(nil), key...), execute}, nil
+	return &SourcePlacementHTTPHandler{s, append([]byte(nil), key...), execute}, nil
 }
 
 // Routes mounts bounded shared-unit, plan, operation, recovery, receipt and admission endpoints.
@@ -56,7 +52,7 @@ func (h *SourcePlacementHTTPHandler) Routes() http.Handler {
 		"GET /reference-import/placement/receipts/{receipt_id}":              h.receipt,
 		"POST /reference-import/placement/admission":                         h.admission,
 	} {
-		mux.HandleFunc(pattern, profferServiceAuth(h.tokenPath, "source placement service authorization required", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc(pattern, profferServiceAuth("source placement service authorization required", func(w http.ResponseWriter, r *http.Request) {
 			if h.service == nil {
 				h.respond(w, nil, &placement.Blocker{Code: "placement_unavailable", Message: "Shared source placement is not configured", Action: "Configure the restricted catalog writer and versioned object provider"})
 				return

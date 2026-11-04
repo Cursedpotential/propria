@@ -15,8 +15,6 @@ import httpx
 import pytest
 from app.runtime.proffer_repair_plan import router
 from app.service import matter_mode, proffer
-from app.service.matter_mode import _clear_preview_modes_for_tests, bind_preview_mode
-from app.service.proffer_repair_plan import _clear_run_modes_for_tests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -69,26 +67,15 @@ class FakeEngine:
 
 @pytest.fixture
 def engine(monkeypatch, tmp_path):
-    from app.runtime import operating_mode
     async def verified_scope(_mode):
         return None
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
-    secret = tmp_path / "proffer-service-token"
-    secret.write_text(TOKEN, encoding="utf-8")
     fake = FakeEngine()
     monkeypatch.setattr(proffer.settings, "proffer_starter_url", STARTER)
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
     monkeypatch.setattr(proffer.httpx, "AsyncClient", fake.client_class())
-    configured = lambda mode: CASE_MATTER
+    configured = lambda *_: CASE_MATTER
     monkeypatch.setattr(proffer, "configured_matter_id", configured)
     monkeypatch.setattr(matter_mode, "configured_matter_id", configured)
-    _clear_preview_modes_for_tests()
-    _clear_run_modes_for_tests()
-    bind_preview_mode(HANDLE, "LIVE")
-    bind_preview_mode(DEV_HANDLE, "DEV")
     yield fake
-    _clear_preview_modes_for_tests()
-    _clear_run_modes_for_tests()
 
 
 @pytest.fixture
@@ -183,13 +170,12 @@ def test_tools_pass_through_with_null_lists_emptied_and_the_mode_echoed(client, 
         "writes": "derived",
         "needs_n8n": False,
     }
-    # Same client, same mounted service token as every other Proffer route.
-    assert engine.calls[0]["headers"]["Authorization"] == f"Bearer {TOKEN}"
+    assert "Authorization" not in engine.calls[0]["headers"]  # no internal service token
 
 
 def test_a_null_tool_list_is_an_empty_list(client, engine):
     engine.reply("GET", "/reference-import/repair/tools", 200, {"tools": None})
-    assert client.get("/api/proffer/repair/tools?mode=DEV").json() == {"tools": [], "matter_mode": "DEV"}
+    assert client.get("/api/proffer/repair/tools").json() == {"tools": [], "matter_mode": "LIVE"}
 
 
 def test_tools_keep_the_engines_status_and_detail(client, engine):
@@ -265,29 +251,8 @@ def test_an_uncovered_signature_proposes_nothing(client, engine):
     assert body["proposals"] == [] and body["signature"] == "pdf:damaged"
 
 
-def test_propose_refuses_a_run_of_the_other_mode_before_the_engine(client, engine):
-    response = client.post(
-        "/api/proffer/repair/propose?mode=LIVE", json={"source_ref": SOURCE, "preview_handle": DEV_HANDLE}
-    )
-    assert response.status_code == 409
-    assert "different matter mode" in response.json()["detail"]
-    assert engine.calls == []
 
 
-def test_propose_rebinds_a_run_from_its_durable_matter_after_a_restart(client, engine):
-    _clear_preview_modes_for_tests()
-    engine.reply("GET", f"/reference-import/operations/{HANDLE}", 200, {"preview_handle": HANDLE, "matter_id": str(CASE_MATTER), "operating_mode": "LIVE"})
-    engine.reply("POST", "/reference-import/repair/propose", 200, {"signature": "xml:clean", "proposals": []})
-
-    assert (
-        client.post(
-            "/api/proffer/repair/propose?mode=LIVE", json={"source_ref": SOURCE, "preview_handle": HANDLE}
-        ).status_code
-        == 200
-    )
-    _clear_preview_modes_for_tests()
-    wrong = client.post("/api/proffer/repair/propose?mode=DEV", json={"source_ref": SOURCE, "preview_handle": HANDLE})
-    assert wrong.status_code == 409
 
 
 def test_propose_keeps_the_engines_422(client, engine):
@@ -324,16 +289,8 @@ def test_validate_empties_a_null_checklist(client, engine):
     assert client.post("/api/proffer/repair/validate?mode=LIVE", json=_plan()).json()["checks"] == []
 
 
-def test_a_plan_whose_mode_contradicts_the_query_never_reaches_the_engine(client, engine):
-    response = client.post("/api/proffer/repair/validate?mode=DEV", json=_plan())
-    assert response.status_code == 409
-    assert engine.calls == []
 
 
-def test_a_plan_anchored_to_the_other_modes_run_is_refused(client, engine):
-    response = client.post("/api/proffer/repair/validate?mode=LIVE", json=_plan(preview_handle=DEV_HANDLE))
-    assert response.status_code == 409
-    assert engine.calls == []
 
 
 def test_a_plan_without_a_provable_run_is_refused(client, engine):
@@ -350,9 +307,6 @@ def test_validate_keeps_the_engines_400_for_a_malformed_plan(client, engine):
     assert response.json() == {"detail": "plan_id must be 8-96 URL-safe characters"}
 
 
-def test_an_upstream_answer_for_the_other_mode_is_a_bad_gateway(client, engine):
-    engine.reply("POST", "/reference-import/repair/validate", 200, {"ok": True, "checks": [], "matter_mode": "DEV"})
-    assert client.post("/api/proffer/repair/validate?mode=LIVE", json=_plan()).status_code == 502
 
 
 # --- run ---------------------------------------------------------------------
@@ -365,7 +319,7 @@ def test_run_starts_the_plan_and_records_its_mode(client, engine):
 
     assert response.status_code == 201
     assert response.json() == {"workflow_id": WORKFLOW_ID, "run_id": "run-1", "matter_mode": "LIVE"}
-    # An engine status without a mode echo is proven by the binding /run recorded ...
+    # An engine status without a mode echo is read as Live ...
     engine.reply(
         "GET",
         f"/reference-import/repair/runs/{WORKFLOW_ID}",
@@ -373,8 +327,8 @@ def test_run_starts_the_plan_and_records_its_mode(client, engine):
         {k: v for k, v in _status().items() if k != "matter_mode"},
     )
     assert client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=LIVE").json()["matter_mode"] == "LIVE"
-    # ... and still refuses the other mode.
-    assert client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=DEV").status_code == 409
+    # ... and a stray mode parameter is ignored.
+    assert client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=DEV").status_code == 200
 
 
 def test_a_refused_run_keeps_its_detail_and_checks(client, engine):
@@ -407,9 +361,6 @@ def test_a_run_the_engine_cannot_start_keeps_its_status(client, engine):
     assert response.json()["detail"] == "the repair run could not start: temporal unavailable"
 
 
-def test_a_run_of_the_other_mode_is_refused_before_the_engine(client, engine):
-    assert client.post("/api/proffer/repair/run?mode=DEV", json=_plan()).status_code == 409
-    assert engine.calls == []
 
 
 # --- runs/{workflow_id} ------------------------------------------------------
@@ -427,9 +378,6 @@ def test_run_status_is_proven_from_the_engine_after_a_restart(client, engine):
     assert [step["status"] for step in body["steps"]] == ["succeeded", "pending"]
     assert body["steps"][0]["summary"] == {"candidates": 1}
     assert body["steps"][1]["receipt_ref"] == ""
-    wrong = client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=DEV")
-    assert wrong.status_code == 409
-    assert "different matter mode" in wrong.json()["detail"]
 
 
 def test_run_status_carries_the_reentry(client, engine):
@@ -451,18 +399,8 @@ def test_run_status_carries_the_reentry(client, engine):
     assert body["reentry_preview_handle"] is None
 
 
-def test_an_unbound_run_the_engine_cannot_prove_fails_closed(client, engine):
-    engine.reply("GET", f"/reference-import/repair/runs/{WORKFLOW_ID}", 200, _status(matter_mode=""))
-    response = client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=LIVE")
-    assert response.status_code == 409
-    assert "no provable TEST/REAL binding" in response.json()["detail"]
 
 
-def test_a_binding_the_engine_contradicts_is_a_bad_gateway(client, engine):
-    engine.reply("POST", "/reference-import/repair/run", 201, {"workflow_id": WORKFLOW_ID, "run_id": "run-1"})
-    assert client.post("/api/proffer/repair/run?mode=LIVE", json=_plan()).status_code == 201
-    engine.reply("GET", f"/reference-import/repair/runs/{WORKFLOW_ID}", 200, _status(matter_mode="DEV"))
-    assert client.get(f"/api/proffer/repair/runs/{WORKFLOW_ID}?mode=LIVE").status_code == 502
 
 
 def test_a_status_for_another_workflow_is_a_bad_gateway(client, engine):

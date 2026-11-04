@@ -34,7 +34,6 @@ def transport(monkeypatch, payload, status=200):
         captured.append(request)
         return httpx.Response(status, json=payload)
     monkeypatch.setattr(service.settings, "proffer_starter_url", "http://go.test")
-    monkeypatch.setattr(service, "_service_authorization_headers", lambda: {"Authorization": "Bearer synthetic-token"})
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original(**kwargs, transport=httpx.MockTransport(handle)))
     return captured
 
@@ -134,7 +133,7 @@ def test_both_routes_forward_middleware_actor_and_ignore_spoofed_headers(monkeyp
     assert len(calls) == 1 and calls[0].method == method
     assert calls[0].headers["X-authentik-uid"] == ACTOR.subject_uid
     assert calls[0].headers["X-authentik-username"] == ACTOR.username
-    assert calls[0].headers["Authorization"] == "Bearer synthetic-token"
+    assert "authorization" not in calls[0].headers
 
 
 @pytest.mark.parametrize("method", ["POST", "GET"])

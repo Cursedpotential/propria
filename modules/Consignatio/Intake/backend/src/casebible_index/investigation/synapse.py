@@ -16,8 +16,11 @@ from collections import Counter
 from ..context.store import ContextConflict, ContextStoreError
 
 VERSION = "synapse-context-graph/v1"
-MAX_RECORDS = 500
-MAX_BYTES = 2 * 1024 * 1024
+# The one real size limit: what Temporal can carry in a single workflow payload.
+MAX_PAYLOAD_BYTES = 1536 * 1024
+# Records read per page when a whole generation is paged; this bounds memory, not the generation.
+PAGE_RECORDS = 500
+MAX_RANK_CANDIDATES = 500
 
 
 def canonical(value: object) -> str:
@@ -52,14 +55,14 @@ async def build_snapshot(store, request: dict) -> dict:
     generation = await store.get_generation(*args, request["generation_id"])
     if source is None or generation is None or source.unit_id != request["unit_id"]:
         raise ValueError("Selected source/unit/generation is unavailable")
-    page = await store.list_records(*args, request["generation_id"], limit=MAX_RECORDS)
-    if page["next_after_ordinal"] is not None:
-        raise ValueError(
-            "Generation exceeds bounded graph window; select a smaller processing unit"
+    records: list[dict] = []
+    after = -1
+    while after is not None:
+        page = await store.list_records(
+            *args, request["generation_id"], after_ordinal=after, limit=PAGE_RECORDS
         )
-    records = page["items"]
-    if len(canonical(records).encode()) > MAX_BYTES:
-        raise ValueError("Graph source window exceeds byte bound")
+        records.extend(page["items"])
+        after = page["next_after_ordinal"]
     pin = {
         "source": source.model_dump(mode="json"),
         "generation": generation.model_dump(mode="json"),
@@ -163,15 +166,13 @@ async def publish_snapshot(fs, binding, request: dict, snapshot: dict) -> dict:
     """Add one actual derivative payload through SurrealFS and read it back.
 
     Inputs: bound filesystem, exact request, computed snapshot. Outputs: compact receipt.
-    Effects: add-only filesystem write; caller holds existing shared workspace lock.
+    Effects: add-only filesystem write;
     Choose for publication, never silently repair a read.
     """
     from ..projections.surrealfs_units import _mkdir_tree
 
     path = snapshot_path(binding, request)
     text = canonical(snapshot)
-    if len(text.encode()) > MAX_BYTES:
-        raise ValueError("Derived graph exceeds byte bound")
     if await fs.exists(path):
         if await fs.read_text(path) != text:
             raise ContextConflict("Existing graph generation has different content")
@@ -205,8 +206,6 @@ async def read_snapshot(fs, binding, request: dict) -> tuple[dict, dict]:
     if not await fs.exists(path):
         raise ValueError("Graph snapshot is not published")
     text = await fs.read_text(path)
-    if len(text.encode()) > MAX_BYTES:
-        raise ValueError("Persisted graph exceeds byte bound")
     snapshot = json.loads(text)
     if (
         snapshot.get("operation_key") != operation_key(request)
@@ -222,7 +221,7 @@ def rank_vectors(query: list[float], candidates: list[dict], limit: int = 10) ->
     Inputs: one query vector and bounded source-pinned candidate vectors. Outputs: scores.
     Effects: none; choose after repository authorization, never as an unscoped fallback.
     """
-    if not query or not 1 <= limit <= 50 or len(candidates) > MAX_RECORDS:
+    if not query or not 1 <= limit <= 50 or len(candidates) > MAX_RANK_CANDIDATES:
         raise ValueError("Invalid bounded vector search")
 
     def norm(vector):

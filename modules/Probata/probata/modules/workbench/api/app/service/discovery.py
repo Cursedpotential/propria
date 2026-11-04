@@ -18,7 +18,7 @@ from app.types.proffer import ProfferDecisionActor
 def _params(scope: Scope) -> dict[str, str]:
     """Validate requested IDs against configured case; return query pins, no remote effects."""
     try:
-        require_scope(scope.mode, scope.matter_id, scope.court_case_id)
+        require_scope(scope.matter_id, scope.court_case_id)
     except MatterModeError as error:
         raise ProfferError(error.detail, error.status_code) from None
     return scope.model_dump(mode="json")

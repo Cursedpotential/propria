@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 Backend = Literal["postgresql", "surrealdb"]
 Name = Annotated[str, Field(min_length=1, max_length=200)]
@@ -36,7 +36,7 @@ class Scope(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-    mode: MatterMode
+    mode: MatterMode = LIVE
     matter_id: UUID
     court_case_id: UUID
 

@@ -13,7 +13,6 @@ from fastapi.responses import Response
 from app.runtime.intake_connection import connection
 
 router = APIRouter(prefix="/api/unit-catalog", tags=["logical-units"])
-MAX_COMMAND_BYTES = 512 * 1024
 FILTERS = {"limit", "after", "source_kind", "platform", "medium", "device", "account", "category", "unit_id", "date_from", "date_to"}
 
 
@@ -33,8 +32,6 @@ async def list_units(request: Request) -> Response:
         async with httpx.AsyncClient(timeout=60) as client:
             result = await client.get(url + "/context/unit-catalog", headers=headers,
                                       params=[(k, v) for k, v in request.query_params.multi_items() if k != "mode"])
-        if len(result.content) > 4 * 1024 * 1024:
-            raise HTTPException(502, "Logical-unit page exceeds response bound; select a narrower unit")
         return Response(result.content, status_code=result.status_code, media_type="application/json",
                         headers={"Cache-Control": "no-store"})
     except httpx.HTTPError:
@@ -62,13 +59,8 @@ async def _relay(request: Request, method: str, path: str, *, body: bytes | None
 
 
 async def _bounded_body(request: Request) -> bytes:
-    """Read the JSON command body, refusing anything over the metadata-only bound."""
-    raw = bytearray()
-    async for chunk in request.stream():
-        raw.extend(chunk)
-        if len(raw) > MAX_COMMAND_BYTES:
-            raise HTTPException(413, "Unit command exceeds its metadata bound")
-    return bytes(raw)
+    """Read the JSON command body whole; the only size limit is the Temporal payload limit downstream."""
+    return await request.body()
 
 
 def _ref(value: str) -> str:
@@ -82,7 +74,7 @@ def _ref(value: str) -> str:
 async def register_unit(request: Request) -> Response:
     """Register one whole logical unit through the Go-owned Intake workflow.
 
-    Inputs: JSON declaration (<= 512 KiB) and optional Idempotency-Key. Output: upstream
+    Inputs: JSON declaration and optional Idempotency-Key. Output: upstream
     {status, workflow_id, request_fingerprint, unit_id} with its real status. Effects: one
     hosted call that starts registration; no extraction. Choose before processing a unit.
     """

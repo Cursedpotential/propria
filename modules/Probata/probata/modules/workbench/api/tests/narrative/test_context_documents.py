@@ -35,11 +35,6 @@ def test_document_start_preserves_reference_and_optional_unhashed_context(harnes
     assert calls[0][2]["headers"]["Idempotency-Key"] == "same-click"
 
 
-def test_dev_document_start_refuses_before_engine_dispatch(harness):
-    """Keep the existing Dev mutation policy ahead of any source processing."""
-    client, calls = harness
-    result = client.post("/api/context/sources?mode=DEV", headers={"Idempotency-Key": "dev-click"}, json={"source_ref": "upload://" + "a" * 64, "source_kind": "document", "declared_format": "markdown"})
-    assert result.status_code == 409 and calls == []
 
 
 def test_document_historical_version_requires_its_actual_digest(harness):

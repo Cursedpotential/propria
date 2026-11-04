@@ -9,9 +9,8 @@ worker service, retaining entrypoint ``python -m server.temporal.worker``.
 Joins task queue ``evidence-pipeline``
 and registers:
 
-  workflows:  ChatTranscriptIngest (P1), P0DurabilityProbe (the P0 exit test)
-  activities: custody_activity, parse_activity, store_activity (sync — run in
-              a thread pool), knowledge_activity (async), plus one
+  workflows:  P0DurabilityProbe (the P0 exit test), ClassificationBatchPipeline
+  activities:
               extract_html_<tool>_activity per HTML library (html_tool_activities.py), and
               extract_entities_events_<extractor>_activity per selectable entity/event extractor
               (entity_event_activities.py: semantica, langextract)
@@ -35,12 +34,6 @@ from concurrent.futures import ThreadPoolExecutor
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from server.temporal.activities import (
-    custody_activity,
-    knowledge_activity,
-    parse_activity,
-    store_activity,
-)
 from server.temporal.ai_content_activities import AI_CONTENT_ACTIVITIES, AI_CONTEXT_ACTIVITIES
 from server.temporal.ai_context_graph_activities import AI_CONTEXT_GRAPH_ACTIVITIES
 from server.temporal.approved_walk_activities import APPROVED_WALK_ACTIVITIES
@@ -68,7 +61,7 @@ from server.temporal.n8n_activities import n8n_webhook_activity
 from server.temporal.native_human_chunks import chunk_context_human_source_activity
 from server.temporal.portable_ai_activities import PORTABLE_AI_ACTIVITIES
 from server.temporal.timeline_activities import build_timeline_generation_activity
-from server.temporal.workflows import ChatTranscriptIngest, P0DurabilityProbe
+from server.temporal.workflows import P0DurabilityProbe
 
 log = logging.getLogger("temporal.worker")
 
@@ -99,7 +92,7 @@ async def main() -> None:
         worker = Worker(
             client,
             task_queue=task_queue,
-            workflows=[ChatTranscriptIngest, P0DurabilityProbe, ClassificationBatchPipeline],
+            workflows=[P0DurabilityProbe, ClassificationBatchPipeline],
             # build_timeline_generation_activity: projection step of the Go
             # extraction_commit_workflow (Claude Code · Opus 5.5 · 2026-09-25).
             # chunk_context_threads_activity / publish_context_chunks_activity /
@@ -120,10 +113,6 @@ async def main() -> None:
                 *AI_CONTEXT_GRAPH_ACTIVITIES,
                 # One reference-only reasoning step; Go owns walk sequencing and final validation.
                 *APPROVED_WALK_ACTIVITIES,
-                custody_activity,
-                parse_activity,
-                store_activity,
-                knowledge_activity,
                 n8n_webhook_activity,
                 build_timeline_generation_activity,
                 # One Activity per HTML text-extraction library (Claude Code · Sonnet · 2026-10-02).
@@ -147,7 +136,7 @@ async def main() -> None:
             # the trial worker sets TEMPORAL_ACTIVITY_THREADS=1.
             max_concurrent_activities=threads,
         )
-        log.info("worker running — workflows: ChatTranscriptIngest, P0DurabilityProbe, ClassificationBatchPipeline")
+        log.info("worker running — workflows: P0DurabilityProbe, ClassificationBatchPipeline")
         await worker.run()
 
 

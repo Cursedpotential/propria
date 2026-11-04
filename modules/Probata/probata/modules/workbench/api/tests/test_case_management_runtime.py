@@ -207,8 +207,8 @@ def test_workbench_rejects_spoofed_actor_fields():
 
 
 def test_spine_cross_matter_denial_is_preserved(monkeypatch):
-    monkeypatch.setattr(runtime, "configured_matter_id", lambda mode: UUID(MATTER_ID))
-    monkeypatch.setattr(runtime, "require_matter", lambda mode, matter_id: matter_id)
+    monkeypatch.setattr(runtime, "configured_matter_id", lambda *_: UUID(MATTER_ID))
+    monkeypatch.setattr(runtime, "require_matter", lambda matter_id: matter_id)
     monkeypatch.setattr(
         runtime.service,
         "get_matter",

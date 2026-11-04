@@ -97,7 +97,7 @@ func run() error {
 		}, placement.WorkflowName, placement.OperationRef{OperationID: id})
 		return err
 	}
-	h, err := runtimeapi.NewSourcePlacementHTTPHandler(service, privateRoot+"fixture-placement-token", key, execute)
+	h, err := runtimeapi.NewSourcePlacementHTTPHandler(service, key, execute)
 	if err != nil {
 		return err
 	}

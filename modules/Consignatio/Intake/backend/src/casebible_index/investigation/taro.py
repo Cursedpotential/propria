@@ -5,7 +5,7 @@ Adapted design: j-d0g/taro commit 5dbe31de0419aae2692bc4a447fde9b7b45a607c
 
 This deliberately does not fabricate entities, graph edges, temporal claims,
 knowledge assertions, or evidence. Graph candidate edges belong to the
-existing server.analysis.retained_graph Neo4j projection, not to this reader.
+existing server.analysis.retained_graph graph projection, not to this reader.
 """
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ async def inspect_generation(
         "next_after_ordinal": cursor,
         "more_in_scanned_window": more_in_page,
         "complete_generation": cursor is None and not more_in_page,
-        "graph_status": "No graph edges inferred; retained graph uses its separate, pinned Neo4j projection",
+        "graph_status": "No graph edges inferred; retained graph uses its separate, pinned graph projection",
     }
 
 

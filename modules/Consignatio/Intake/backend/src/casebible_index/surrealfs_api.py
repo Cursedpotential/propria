@@ -1,7 +1,7 @@
 """Expose authenticated actor-scoped workspace prepare, retry and cold readback.
 
-Inputs: a dedicated trusted BFF credential and its authenticated subject header.
-Outputs: exact source-backed pointers; effects: read or immutable projection only.
+Inputs: the caller's subject header. Outputs: exact source-backed pointers; effects: read or
+immutable projection only.
 Choose these routes for existing placement packages, never as context admission gates.
 """
 
@@ -9,22 +9,18 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import hmac
 import json
 import os
 import stat
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from .projections.placement_unit_bridge import (
-    ExistingIntakePlacementReader,
-    PlacementAcceptedReader,
-)
+from .identity import Identity, caller
 from .projections.surrealfs_runtime import SurrealWorkspaceBinding
-from .projections.surrealfs_service import access_workspace
+from .projections.surrealfs_service import open_persisted_workspace
 from .projections.surrealfs_units import UnitProjectionError, _revision, _unit_id
 
 router = APIRouter(prefix="/workspaces", tags=["unit-workspaces"])
@@ -49,7 +45,7 @@ async def dispatch_workspace(subject: str, unit_id: str, revision: str, receipt_
         "unit_id": unit_id,
         "revision": revision,
         "receipt_id": receipt_id,
-        "mode": "LIVE",
+        "mode": "LIVE",  # the Go workflow still expects the field
         "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
     }
     key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
@@ -103,26 +99,18 @@ def workspace_secret(variable: str) -> str:
             raise ValueError("invalid secret")
         return value
     except (OSError, ValueError, UnicodeError):
-        raise HTTPException(503, "Workspace credentials are unavailable") from None
-
-
-def actor_binding(authorization: str, subject: str) -> SurrealWorkspaceBinding:
-    """Authenticate the trusted BFF before deriving a private, opaque actor home.
-
-    Inputs: dedicated bearer credential and BFF-verified subject. Output: server binding.
-    Effects: reads mounted secrets; the digest names a workspace, never a case/person identity.
-    """
-    token = workspace_secret("PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE")
-    if not hmac.compare_digest(authorization.encode(), ("Bearer " + token).encode()):
-        raise HTTPException(401, "Workspace service authentication required")
-    return subject_binding(subject)
+        raise HTTPException(
+            503,
+            f"Workspace credentials are unavailable: set {variable} to a regular, readable file "
+            "holding 32 to 4096 characters",
+        ) from None
 
 
 def subject_binding(subject: str) -> SurrealWorkspaceBinding:
-    """Bind a subject already authenticated by the BFF or trusted Temporal workflow.
+    """Bind a subject to its private actor home in the workspace database.
 
-    Input: trusted subject. Output: private DB binding. Effects: server-only secret read.
-    Choose inside the Activity; public routes must authenticate before calling this helper.
+    Input: the caller's subject. Output: private DB binding. Effects: server-only secret read;
+    an unset PROPRIA_WORKSPACE_* setting is reported by name when the binding is built.
     """
     if not subject or len(subject) > 512 or any(ord(c) < 32 for c in subject):
         raise HTTPException(401, "Authenticated workspace subject is unavailable")
@@ -142,39 +130,33 @@ async def workspace_endpoint(
     unit_id: str,
     revision: str,
     request: Request,
-    receipt_id: Annotated[str, Query(pattern=r"^[A-Za-z0-9_.:-]{1,256}$")],
-    authorization: Annotated[str, Header()] = "",
-    subject: Annotated[str, Header(alias="X-Propria-Subject")] = "",
-    mode: Annotated[Literal["LIVE", "DEV"], Query()] = "LIVE",
+    who: Annotated[Identity, Depends(caller)],
+    receipt_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_.:-]{1,256}$")] = None,
 ) -> dict:
-    """Open a persisted workspace or explicitly prepare/retry its immutable pointers.
+    """Open a persisted workspace (GET) or prepare/retry its immutable pointers (POST).
 
-    Inputs: exact unit/revision/receipt and authenticated BFF identity. Output: readback.
-    Effects: GET reads; POST adds derived pointers only. DEV writes require isolated state.
+    Inputs: exact unit/revision and the caller subject; POST also needs the placement
+    receipt_id, because preparing builds the pointers from that placement. Output: readback.
+    Effects: GET reads the stored pointers and needs no receipt; POST adds derived pointers only.
     """
     try:
-        binding = actor_binding(authorization, subject)
+        binding = subject_binding(who.subject)
         _unit_id(unit_id)
         _revision(revision)
-        publish = request.method == "POST"
-        if publish and mode == "DEV":
-            raise HTTPException(409, "Development workspace writes require isolated storage")
-        if publish:
-            await dispatch_workspace(subject, unit_id, revision, receipt_id)
-        authority = PlacementAcceptedReader(ExistingIntakePlacementReader(mode), receipt_id)
-        return await access_workspace(
-            binding,
-            authority,
-            unit_id=unit_id,
-            revision=revision,
-        )
+        if request.method == "POST":
+            if not receipt_id:
+                raise HTTPException(
+                    422, "Preparing a workspace needs the receipt_id query parameter"
+                )
+            await dispatch_workspace(who.subject, unit_id, revision, receipt_id)
+        return await open_persisted_workspace(binding, unit_id, revision)
     except UnitProjectionError as error:
         raise HTTPException(409, str(error)) from None
     except TimeoutError:
         raise HTTPException(409, "Workspace preparation is busy; retry the same revision") from None
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
         raise HTTPException(
-            503, "Workspace service unavailable; preserve selection and retry"
-        ) from None
+            503, f"Workspace service unavailable: {type(exc).__name__}: {exc}"
+        ) from exc

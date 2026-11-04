@@ -37,13 +37,11 @@ _PRIMARY_FORMATS = {"smsbackuprestore_xml", "callsbackuprestore_xml", "facebook_
 
 
 def _scope(mode: MatterMode) -> tuple[str, str]:
-    return str(configured_matter_id(mode)), str(configured_court_case_id(mode))
+    return str(configured_matter_id()), str(configured_court_case_id())
 
 
 async def _write_scope(mode: MatterMode) -> tuple[str, str]:
-    if mode != "LIVE":
-        raise ProfferError("Development writes require an isolated data workspace; no write was dispatched", 409)
-    await verify_case_scope(mode)
+    await verify_case_scope()
     return _scope(mode)
 
 

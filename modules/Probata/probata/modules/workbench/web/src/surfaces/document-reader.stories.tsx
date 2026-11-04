@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { SourcesScreen } from "@/components/sources/sources-screen";
+import SourcesPage from "@/app/sources/page";
 import { FixedCaseProvider } from "@/lib/fixed-case-context";
 import ReadPage from "@/app/read/page";
 import { ThemeProvider } from "@/components/layout/theme-provider";
@@ -16,7 +16,7 @@ function DocumentRoute({ scenario }: { scenario: string }) {
   const [router] = useState(() => {
     const root = createRootRoute();
     const read = createRoute({ getParentRoute: () => root, path: "/read", component: ReadPage });
-    const sources = createRoute({ getParentRoute: () => root, path: "/sources", component: SourcesScreen });
+    const sources = createRoute({ getParentRoute: () => root, path: "/sources", component: SourcesPage });
     const params = new URLSearchParams({ document_workflow: "context-source:" + scenario, mode: "LIVE" });
     params.set("document_body_ref", scenario === "wrong-body" ? "file:///wrong/body.txt" : "file:///synthetic/document/body.txt");
     if (scenario === "passage") params.set("return_to", "/m/search?search_corpus=document&document_q=first");

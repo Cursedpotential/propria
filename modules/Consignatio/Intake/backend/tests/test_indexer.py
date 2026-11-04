@@ -59,7 +59,7 @@ def spec(
 
 
 def rows(out: Path, dataset: str) -> list[dict]:
-    files = list((out / "datasets" / dataset).glob("*.parquet"))
+    files = list((out / "si_datasets" / dataset).glob("*.parquet"))
     if not files:
         return []
     con = duckdb.connect()

@@ -1,4 +1,4 @@
-"""Contract and streaming tests for the neutral Portkey chat route.
+"""Contract and streaming tests for the neutral LiteLLM chat route.
 
 Byline: Codex · GPT-5 · 2026-08-16
 """
@@ -13,7 +13,7 @@ from httpx import ASGITransport, AsyncClient, MockTransport, Request, Response
 import pytest
 
 from app.runtime import chat
-from app.service import chat_gateway
+from app.service import chat_gateway, litellm_client
 from app.types.chat import ChatRequest
 
 
@@ -31,24 +31,15 @@ def _request() -> ChatRequest:
 
 
 @pytest.mark.asyncio
-async def test_portkey_stream_has_fallback_trace_audit_and_text_deltas(monkeypatch) -> None:
-    monkeypatch.setattr(chat_gateway.settings, "portkey_api_key", "pk-test")
-    monkeypatch.setattr(chat_gateway.settings, "portkey_config", "fallback-config")
-    monkeypatch.setattr(chat_gateway.settings, "portkey_environment", "test")
-    monkeypatch.setattr(chat_gateway.settings, "portkey_base_url", "https://gateway.test/v1")
+async def test_litellm_stream_sends_openai_messages_and_yields_text_deltas(monkeypatch, tmp_path) -> None:
+    key_file = tmp_path / "key"
+    key_file.write_text("sk-test\n")
+    monkeypatch.setattr(litellm_client.settings, "litellm_base_url", "https://gateway.test/v1")
+    monkeypatch.setattr(litellm_client.settings, "litellm_api_key_file", str(key_file))
 
     def handler(request: Request) -> Response:
         assert request.url == "https://gateway.test/v1/chat/completions"
-        assert request.headers["x-portkey-api-key"] == "pk-test"
-        assert request.headers["x-portkey-config"] == "fallback-config"
-        assert request.headers["x-portkey-trace-id"]
-        metadata = json.loads(request.headers["x-portkey-metadata"])
-        assert metadata == {
-            "_user": "owner",
-            "_environment": "test",
-            "surface": "horizon-workbench",
-            "route": "v1-chat",
-        }
+        assert request.headers["authorization"] == "Bearer sk-test"
         payload = json.loads(request.content)
         assert payload["stream"] is True
         assert "model" not in payload
@@ -66,23 +57,34 @@ async def test_portkey_stream_has_fallback_trace_audit_and_text_deltas(monkeypat
         )
 
     async with AsyncClient(transport=MockTransport(handler)) as client:
-        chunks, trace_id = await chat_gateway.open_chat_stream(_request(), principal="owner", client=client)
+        chunks, request_id = await chat_gateway.open_chat_stream(_request(), principal="owner", client=client)
         text = "".join([chunk async for chunk in chunks])
 
     assert text == "Hello world"
-    assert trace_id
+    assert request_id
 
 
 @pytest.mark.asyncio
-async def test_portkey_route_fails_closed_without_saved_fallback_config(monkeypatch) -> None:
-    monkeypatch.setattr(chat_gateway.settings, "portkey_api_key", "pk-test")
-    monkeypatch.setattr(chat_gateway.settings, "portkey_config", "")
+async def test_chat_names_the_missing_setting_with_a_503(monkeypatch) -> None:
+    monkeypatch.setattr(litellm_client.settings, "litellm_base_url", "")
 
     with pytest.raises(chat_gateway.ChatGatewayError) as caught:
         await chat_gateway.open_chat_stream(_request(), principal="owner")
 
     assert caught.value.status_code == 503
-    assert "fallback config" in caught.value.detail
+    assert "LITELLM_BASE_URL" in caught.value.detail
+
+
+@pytest.mark.asyncio
+async def test_chat_keeps_the_proxy_rejection_text(monkeypatch) -> None:
+    monkeypatch.setattr(litellm_client.settings, "litellm_base_url", "https://gateway.test/v1")
+    monkeypatch.setattr(litellm_client.settings, "litellm_api_key_file", "")
+
+    async with AsyncClient(transport=MockTransport(lambda r: Response(400, text="model not found"))) as client:
+        with pytest.raises(chat_gateway.ChatGatewayError) as caught:
+            await chat_gateway.open_chat_stream(_request(), principal="owner", client=client)
+
+    assert "(400)" in caught.value.detail and "model not found" in caught.value.detail
 
 
 @pytest.mark.asyncio
@@ -105,8 +107,8 @@ async def test_v1_route_returns_ai_sdk_plain_text_stream(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.text == "streamed reply"
-    assert response.headers["x-horizon-model-route"] == "portkey"
-    assert response.headers["x-portkey-trace-id"] == "trace-123"
+    assert response.headers["x-horizon-model-route"] == "litellm"
+    assert response.headers["x-request-id"] == "trace-123"
 
 
 def test_public_chat_contract_has_no_framework_or_legacy_copilot_imports() -> None:

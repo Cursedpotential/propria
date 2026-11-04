@@ -21,28 +21,6 @@ func (deniedUploadBody) Read([]byte) (int, error) { panic("denied upload body re
 // Close satisfies the request body contract; inputs: none; outputs: nil; effects: none.
 func (deniedUploadBody) Close() error { return nil }
 
-// TestUploadCanonicalFencePrecedesSealing denies explicit DEV and invalid modes before reading or retaining bytes.
-// Inputs: query/header mode variants; outputs: rejection. Effects: zero body, filesystem or workflow calls.
-func TestUploadCanonicalFencePrecedesSealing(t *testing.T) {
-	h := &UploadIngress{cfg: UploadIngressConfig{Root: "unreachable", MaxBytes: 1024}}
-	for _, tc := range []struct {
-		query, header string
-		status        int
-	}{
-		{"?mode=DEV", "", 409}, {"?operating_mode=TEST", "", 409}, {"", "DEV", 409}, {"?mode=unknown", "", 422},
-	} {
-		r := httptest.NewRequest(http.MethodPost, "/acquisition/upload"+tc.query, nil)
-		r.Body = deniedUploadBody{}
-		r.RemoteAddr = "100.64.1.2:1234"
-		r.Header.Set("X-Propria-Operating-Mode", tc.header)
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != tc.status {
-			t.Fatalf("%s/%s: %d %s", tc.query, tc.header, w.Code, w.Body.String())
-		}
-	}
-}
-
 // TestUploadMintsIndependentAuthenticatedAcquisitions preserves landing bytes and gives equal uploads distinct source identities.
 // Inputs: synthetic bytes; outputs: two authenticated receipts. Effects: isolated seal writes only, no workflow or provider calls.
 func TestUploadMintsIndependentAuthenticatedAcquisitions(t *testing.T) {

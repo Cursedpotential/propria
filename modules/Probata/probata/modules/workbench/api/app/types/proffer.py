@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.placement import AdmissionRequest
 from app.types.proffer_content import ProfferContentResponse  # noqa: F401
 from app.types.proffer_handler import (
@@ -87,7 +87,7 @@ class ProfferStartResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ProfferUploadResponse(BaseModel):
@@ -97,7 +97,7 @@ class ProfferUploadResponse(BaseModel):
     validation_ref: NonBlank | None = None
     sha256: Sha256Digest
     byte_length: Annotated[int, Field(ge=0)]
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ProfferDecisionRequest(BaseModel):
@@ -112,7 +112,7 @@ class ProfferDecisionResponse(BaseModel):
 
     preview_handle: OpaquePreviewHandle
     status: NonBlank
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class ProfferDecisionActor(BaseModel):
@@ -159,4 +159,4 @@ class ProfferRepairDecisionResponse(BaseModel):
     preview_handle: OpaquePreviewHandle
     decision_ref: NonBlank
     status: NonBlank
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

@@ -32,7 +32,6 @@ import {
   type CaseReceipt,
 } from "@/lib/case-identity-client";
 import type { MatterMode } from "@/lib/shared/types";
-import { useFixedCase } from "@/lib/fixed-case-context";
 
 const IDENTIFIER_KINDS = ["phone", "name", "email", "account", "handle", "nickname", "legal", "maiden", "misspelling", "other"];
 const ROLE_OPTIONS = ["user", "co_parent", "partner", "child", "witness", "evaluator", "attorney", "third_party", "neutral", "unknown"];
@@ -66,7 +65,7 @@ function Select({ value, onChange, options, allowEmpty, name }: { value: string;
 }
 
 function useCaseSave<T>(save: (body: T, key: string, mode: MatterMode) => Promise<CaseReceipt>, onDone: () => void) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const queryClient = useQueryClient();
   const key = useMemo(() => newIdempotencyKey("case"), []);
   return useMutation({
@@ -122,7 +121,7 @@ export function IdentifierDialog({ target, onClose }: { target: IdentifierDialog
  */
 function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; onClose: () => void }) {
   const existing = target.mode === "edit" ? target.identifier : null;
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const impact = useQuery({ queryKey: ["identifier-impact", existing?.id, mode], queryFn: () => getIdentifierImpact(existing!.id, mode), enabled: Boolean(existing), retry: false });
   const [personId, setPersonId] = useState(target.mode === "edit" ? target.person.id : (target.person?.id ?? ""));
   const [raw, setRaw] = useState(existing?.raw_value ?? (target.mode === "add" ? (target.raw ?? "") : ""));

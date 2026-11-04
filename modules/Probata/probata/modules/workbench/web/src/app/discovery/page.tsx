@@ -8,7 +8,8 @@ import { useFixedCase } from "@/lib/fixed-case-context";
  * choose for run-local discovery definitions and feedback, never source processing.
  */
 export default function DiscoveryPage() {
-  const { matter, primaryCourtCase, mode, loading, error } = useFixedCase();
+  const { matter, primaryCourtCase, loading, error } = useFixedCase();
+  const mode = "LIVE" as const;
   if (loading) return <Loading label="Loading case" />;
   if (error || !matter || !primaryCourtCase) return <ErrorBox error={error || "The admitted case is unavailable"} />;
   const scope = { mode, matter_id: matter.id, court_case_id: primaryCourtCase.id };

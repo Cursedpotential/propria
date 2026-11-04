@@ -109,7 +109,7 @@ func detailOf(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	return body.Detail
 }
 
-func TestRepairRoutesAnswer503UntilConfiguredAndRequireAuthorization(t *testing.T) {
+func TestRepairRoutesAnswer503UntilConfiguredAndRequireAPrivatePeer(t *testing.T) {
 	handler, _, _ := previewTestHandler(t)
 	unconfigured := servePreview(handler.Routes(), http.MethodGet, "/reference-import/repair/tools", nil)
 	require.Equal(t, http.StatusServiceUnavailable, unconfigured.Code)
@@ -117,7 +117,7 @@ func TestRepairRoutesAnswer503UntilConfiguredAndRequireAuthorization(t *testing.
 
 	routes := repairHandler(t, repairAnchors{}, &repairRuns{})
 	req := httptest.NewRequest(http.MethodGet, "/reference-import/repair/tools", nil)
-	req.RemoteAddr = "100.64.1.9:3456" // tailnet peer, but no service token
+	req.RemoteAddr = "203.0.113.9:3456" // outside the tailnet and the configured private networks
 	recorder := httptest.NewRecorder()
 	routes.ServeHTTP(recorder, req)
 	require.Equal(t, http.StatusUnauthorized, recorder.Code)

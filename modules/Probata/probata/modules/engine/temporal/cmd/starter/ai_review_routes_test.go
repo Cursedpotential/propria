@@ -3,8 +3,6 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,12 +22,7 @@ type refusalTemporal struct{ client.Client }
 func TestAIReviewComposedRoutesRefuseBeforeTransport(t *testing.T) {
 	t.Setenv("APPROVED_CONTEXT_GRAPH_ENABLED", "true")
 	t.Setenv("PROFFER_INTERNAL_SERVICE_CIDRS", "")
-	token := strings.Repeat("s", 32)
-	path := filepath.Join(t.TempDir(), "service-token")
-	if err := os.WriteFile(path, []byte(token), 0600); err != nil {
-		t.Fatal(err)
-	}
-	extraction, err := entityExtractionHandler(refusalDatabase{}, refusalTemporal{}, "proffer-v1", path)
+	extraction, err := entityExtractionHandler(refusalDatabase{}, refusalTemporal{}, "proffer-v1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,16 +38,14 @@ func TestAIReviewComposedRoutesRefuseBeforeTransport(t *testing.T) {
 	} {
 		t.Run(endpoint.path, func(t *testing.T) {
 			for _, tc := range []struct {
-				name, peer, credential, mode, body string
-				want                               int
+				name, peer, mode, body string
+				want                   int
 			}{
-				{"missing_token", "100.64.1.2:1234", "", "", "{}", http.StatusUnauthorized},
-				{"untrusted_peer", "203.0.113.2:1234", token, "", "{}", http.StatusUnauthorized},
+				{"untrusted_peer", "203.0.113.2:1234", "", "{}", http.StatusUnauthorized},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					r := httptest.NewRequest(endpoint.method, endpoint.path, strings.NewReader(tc.body))
 					r.RemoteAddr = tc.peer
-					r.Header.Set("Authorization", "Bearer "+tc.credential)
 					w := httptest.NewRecorder()
 					routes.ServeHTTP(w, r)
 					if w.Code != tc.want {
@@ -66,7 +57,6 @@ func TestAIReviewComposedRoutesRefuseBeforeTransport(t *testing.T) {
 				// A provider version is unverifiable by the retained local opener and must fail before SQL.
 				r := httptest.NewRequest(endpoint.method, endpoint.path+"?version_id=unverifiable", nil)
 				r.RemoteAddr = "100.64.1.2:1234"
-				r.Header.Set("Authorization", "Bearer "+token)
 				w := httptest.NewRecorder()
 				routes.ServeHTTP(w, r)
 				if w.Code != http.StatusUnprocessableEntity {
@@ -78,13 +68,11 @@ func TestAIReviewComposedRoutesRefuseBeforeTransport(t *testing.T) {
 				mode, body string
 				want       int
 			}{
-				{"DEV", "{}", http.StatusConflict},
 				{"LIVE", "{}", http.StatusUnauthorized},
 				{"LIVE", "{", http.StatusBadRequest},
 			} {
 				r := httptest.NewRequest(endpoint.method, endpoint.path, strings.NewReader(tc.body))
 				r.RemoteAddr = "100.64.1.2:1234"
-				r.Header.Set("Authorization", "Bearer "+token)
 				r.Header.Set("X-Propria-Operating-Mode", tc.mode)
 				w := httptest.NewRecorder()
 				routes.ServeHTTP(w, r)

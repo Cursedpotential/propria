@@ -34,7 +34,7 @@ def new_cycle_id(now: datetime | None = None) -> str:
 def cycle_dir(output_dir: Path, cycle_id: str) -> Path:
     if not _PLAIN.match(cycle_id) or ".." in cycle_id:
         raise ValueError("cycle id must be a plain name")
-    return output_dir / "cycles" / cycle_id
+    return output_dir / "si_cycles" / cycle_id
 
 
 def write_stage_receipt(
@@ -58,7 +58,7 @@ def read_stage_receipts(output_dir: Path, cycle_id: str) -> list[dict[str, Any]]
 def last_commit(output_dir: Path) -> dict[str, Any] | None:
     """The newest committed cycle's receipt (its ``watermark`` is what the index has caught up \
 to)."""
-    root = output_dir / "cycles"
+    root = output_dir / "si_cycles"
     if not root.is_dir():
         return None
     for folder in sorted(root.glob("*"), reverse=True):

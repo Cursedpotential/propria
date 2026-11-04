@@ -22,9 +22,9 @@ POLICY = {"extensions": (".txt",), "min_chars": 100, "max_docs": 10}
 def _lake(root: Path) -> Path:
     """Write one synthetic indexed document, active snapshot and text chunk to a test lake."""
     out = root / "lake"
-    documents = out / "datasets" / "documents"
-    chunks = out / "datasets" / "chunks"
-    snapshots = out / "snapshots" / "fixture"
+    documents = out / "si_datasets" / "documents"
+    chunks = out / "si_datasets" / "chunks"
+    snapshots = out / "si_snapshots" / "fixture"
     for folder in (documents, chunks, snapshots):
         folder.mkdir(parents=True)
     pq.write_table(
@@ -105,7 +105,7 @@ async def test_failed_attempt_then_valid_success_stays_complete(tmp_path: Path) 
     second = await run_summary(out, summarize, "model", max_chars=2000, policy=POLICY)
     third = await run_summary(out, summarize, "model", max_chars=2000, policy=POLICY)
     assert (first["failed"], second["summarized"], third["selected"], calls) == (1, 1, 0, 2)
-    assert len(list((out / "datasets" / "summaries").glob("*.parquet"))) == 2
+    assert len(list((out / "si_datasets" / "summaries").glob("*.parquet"))) == 2
 
 
 @pytest.mark.asyncio
@@ -125,7 +125,7 @@ async def test_permanent_failure_stops_at_three_and_keeps_safe_cause(tmp_path: P
         for _ in range(4)
     ]
     assert [result["selected"] for result in results] == [1, 1, 1, 0]
-    files = list((out / "datasets" / "summaries").glob("*.parquet"))
+    files = list((out / "si_datasets" / "summaries").glob("*.parquet"))
     assert len(files) == 3
     for path in files:
         notes = pq.read_table(path, columns=["review_notes"])["review_notes"][0].as_py()

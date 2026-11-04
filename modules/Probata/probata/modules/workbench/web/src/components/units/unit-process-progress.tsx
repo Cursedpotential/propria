@@ -1,44 +1,28 @@
-import { useQuery } from "@tanstack/react-query";
 import { Activity } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ContainerWorkflowSteps } from "@/components/intake/container-page";
+import { PackageProcessPanel } from "@/components/intake/package-process-panel";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
-import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
-import { processIsOpen, processParamName, readUnitProcess, verifiedSourceReaderParams } from "@/lib/unit-catalog-client";
+import { packageProcessParam } from "@/lib/intake-client";
+import { useBrowserSearchParams } from "@/lib/router-compat";
 
-/** Show the real progress of the selected unit's latest process run.
- * Inputs: the `unit` URL parameter and that unit's `wf_<unit_id>` workflow parameter. Output: state, per-source step,
- * record counts and errors, with a reader link for each verified source. Effects: polls the process route every 3 seconds
- * while the run is open and stops once it closes or a read fails (Retry restarts it); nothing is written.
- * Choose in the Activity / Workflow card; start runs from the unit list.
+/** Show the real progress of the selected package's latest process run, and of the container marking run when one is stored.
+ * Inputs: the `unit` URL parameter (package id) and its `wf_<package>` workflow parameter; `container` and `mark_wf` for the marking run. Output: the same polled members table as the Source Package card
+ * (detected format, route, step, record count, errors, reader link for verified members) and the marking steps. Effects: read-only polling on the 1 s then 3 s schedule; nothing is started from here.
+ * Choose it in the Activity / Workflow card; start runs from the package page.
  */
 export function UnitProcessProgress() {
   const params = useBrowserSearchParams();
-  const unitId = params.get("unit") || "";
-  const workflowId = unitId ? params.get(processParamName(unitId)) || "" : "";
-  const run = useQuery({
-    queryKey: ["unit-process", unitId, workflowId], enabled: !!unitId && !!workflowId, retry: false,
-    queryFn: ({ signal }) => readUnitProcess(unitId, workflowId, signal),
-    refetchInterval: query => (query.state.error || !processIsOpen(query.state.data) ? false : 3000),
-  });
-  if (!unitId) return <div className="pw-empty"><div className="pw-empty-symbol"><Activity size={29} strokeWidth={1.25} /></div><h3>No unit selected</h3><p>Select a unit in Source Package, then choose Process.</p></div>;
-  if (!workflowId) return <div className="pw-empty"><div className="pw-empty-symbol"><Activity size={29} strokeWidth={1.25} /></div><h3>No processing run for this unit</h3><p>Unit <span className="break-all">{unitId}</span> has no run recorded in this URL. Choose Process in the unit list.</p></div>;
-  const status = run.data;
-  const error = run.error instanceof Error ? run.error.message : "";
-  return <div className="space-y-3 p-4 text-sm" aria-label="Processing progress">
-    <p className="break-all">Unit <code>{unitId}</code> · workflow <code>{workflowId}</code></p>
-    {run.isPending && <p role="status">Reading the process run…</p>}
-    {error && <div role="alert" className="space-y-2"><p>{error}</p><Button type="button" variant="outline" disabled={run.isFetching} onClick={() => void run.refetch()}>Retry</Button></div>}
-    {status && <>
-      <p role="status">State: <strong>{status.state}</strong> · Temporal: {status.temporal_status}{processIsOpen(status) ? " · refreshing every 3 seconds" : ""}</p>
-      <table className="w-full text-left"><thead><tr><th>Source</th><th>Format</th><th>Step</th><th>Records</th><th>Result</th></tr></thead><tbody>
-        {status.sources.map(source => {
-          const reader = verifiedSourceReaderParams(unitId, source);
-          return <tr key={`${source.occurrence_id}/${source.version_id}`}>
-            <td className="break-all">{source.occurrence_id}<br /><small>version {source.version_id}</small></td>
-            <td>{source.format}</td><td>{source.step}</td><td>{source.record_count ?? "n/a"}</td>
-            <td>{source.error ? <span role="alert">{source.error}</span> : reader ? <AppLink className="underline" href={intakeWorkspaceHref(params, reader)}>Read verified context</AppLink> : "In progress"}</td></tr>;
-        })}
-      </tbody></table>
-    </>}
-  </div>;
+  const packageId = params.get("unit") || "";
+  const workflowId = packageId ? params.get(packageProcessParam(packageId)) || "" : "";
+  const containerId = params.get("container") || "";
+  const markWorkflow = params.get("mark_wf") || "";
+  const empty = (title: string, text: string) => <div className="pw-empty"><div className="pw-empty-symbol"><Activity size={29} strokeWidth={1.25} /></div><h3>{title}</h3><p>{text}</p></div>;
+  if (!packageId && !(containerId && markWorkflow)) return empty("No package selected", "Open a package in Source Package, then choose Process.");
+  return (
+    <div className="space-y-3 p-4 text-sm dremio-ui" aria-label="Processing progress">
+      {containerId && markWorkflow && <ContainerWorkflowSteps containerId={containerId} workflowId={markWorkflow} />}
+      {packageId && !workflowId && empty("No processing run for this package", `Package ${packageId.slice(0, 8)} has no run recorded in this URL. Choose Process on its page.`)}
+      {packageId && workflowId && <PackageProcessPanel readOnly packageId={packageId} workflowId={workflowId} onWorkflow={() => undefined} readerHref={(reader) => intakeWorkspaceHref(params, reader)} />}
+    </div>
+  );
 }

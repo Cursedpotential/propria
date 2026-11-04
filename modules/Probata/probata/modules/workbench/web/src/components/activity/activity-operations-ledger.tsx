@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowUpRight, ChevronDown, Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { ApiError, getProfferOperation, getProfferRunSourceContext, listProfferOperations } from "@/lib/api-client";
 import type { ProfferOperationDetail, ProfferOperationLifecycle, ProfferOperationSummary } from "@/lib/shared/types";
@@ -71,7 +70,7 @@ function actionText(operation: ProfferOperationSummary) {
  * Inputs: exact operation and selected display mode. Output: a gap or null for a readable operation.
  * Effects: none; terminal operations remain readable when their durable mode is verified.
  */
-function reviewEligibilityReason(operation: ProfferOperationSummary, mode: "DEV" | "LIVE") {
+function reviewEligibilityReason(operation: ProfferOperationSummary, mode: "LIVE") {
   if (!operation.operating_mode) return "This legacy import has no verified operating-mode receipt. Use the audited admission repair before Review or extraction.";
   if (operation.operating_mode !== mode) return `This import belongs to ${operation.operating_mode}. Select that mode to inspect it.`;
   return null;
@@ -94,7 +93,7 @@ export function ActivityOperationsLedger() {
 }
 
 function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: ProfferOperationLifecycle | "all" }) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const searchParams = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const sourceFilter = searchParams.get("q") ?? searchParams.get("operation_source") ?? "";
@@ -308,7 +307,7 @@ function ActivityOperationsLedgerForStatus({ statusFilter }: { statusFilter: Pro
                     <p className="mt-2 text-xs text-muted-foreground">Started {dateLabel(operation.created_at)}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                    {reviewEligibilityReason(operation, mode) ? <p className="max-w-sm text-xs text-muted-foreground" role="status">{reviewEligibilityReason(operation, mode)}</p> : <AppLink href={attemptReviewHref(operation.preview_handle, mode)} className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {reviewEligibilityReason(operation, mode) ? <p className="max-w-sm text-xs text-muted-foreground" role="status">{reviewEligibilityReason(operation, mode)}</p> : <AppLink href={attemptReviewHref(operation.preview_handle)} className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                       {actionText(operation)} <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </AppLink>}
                     <Button type="button" size="sm" variant="outline" aria-expanded={selected} onClick={() => replaceSearch({ preview_handle: selected ? null : operation.preview_handle, operation: null })}>
@@ -341,7 +340,7 @@ function OperationDetailPanel({
   onClose,
 }: {
   handle: string;
-  mode: "DEV" | "LIVE";
+  mode: "LIVE";
   detail: ProfferOperationDetail | null;
   loading: boolean;
   error: string | null;
@@ -383,7 +382,7 @@ function OperationDetailPanel({
             </details>
           </div>
           <aside className="space-y-3 border-t pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-            {reviewEligibilityReason(detail, mode) ? <p className="text-xs text-muted-foreground" role="status">{reviewEligibilityReason(detail, mode)}</p> : <AppLink href={attemptReviewHref(detail.preview_handle, mode)} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            {reviewEligibilityReason(detail, mode) ? <p className="text-xs text-muted-foreground" role="status">{reviewEligibilityReason(detail, mode)}</p> : <AppLink href={attemptReviewHref(detail.preview_handle)} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
               {detail.lifecycle === "failed" ? "Open Review to start a new import" : "Open this import in Review"}<ArrowUpRight className="size-3.5" aria-hidden="true" />
             </AppLink>}
             {!reviewEligibilityReason(detail, mode) && !detail.terminal && detail.mutation_eligible && <OperationCancelControl previewHandle={detail.preview_handle} mode={mode} />}

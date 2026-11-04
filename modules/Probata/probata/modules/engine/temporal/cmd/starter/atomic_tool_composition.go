@@ -27,12 +27,12 @@ func mountAtomicToolRoutes(existing, actions http.Handler) (http.Handler, error)
 // atomicToolHandler binds source-pinned actions to the existing Temporal client.
 // Inputs: shared client, Proffer task queue and service token file. Output: guarded routes.
 // Effects: none before invocation; choose instead of an independent scheduler or tool call.
-func atomicToolHandler(temporalClient client.Client, taskQueue, serviceTokenFile string) (http.Handler, error) {
+func atomicToolHandler(temporalClient client.Client, taskQueue string) (http.Handler, error) {
 	starter, err := atomictool.NewStarter(temporalClient, taskQueue)
 	if err != nil {
 		return nil, err
 	}
-	handler, err := runtimeapi.NewAtomicToolHTTPHandler(starter, serviceTokenFile)
+	handler, err := runtimeapi.NewAtomicToolHTTPHandler(starter)
 	if err != nil {
 		return nil, err
 	}

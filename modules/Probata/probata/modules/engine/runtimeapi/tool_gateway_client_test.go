@@ -11,9 +11,9 @@ import (
 
 const testServiceToken = "0123456789abcdef0123456789abcdef"
 
-func TestNewToolGatewayClientFailsClosedWithoutAServiceToken(t *testing.T) {
-	if _, err := NewToolGatewayClient("http://gateway.example:8099", ""); err == nil {
-		t.Fatal("a tokenless gateway client was accepted; every call would 401")
+func TestNewToolGatewayClientAcceptsNoTokenButRejectsARelativeURL(t *testing.T) {
+	if _, err := NewToolGatewayClient("http://gateway.example:8099", ""); err != nil {
+		t.Fatalf("a tokenless gateway client was refused at construction: %v", err)
 	}
 	if _, err := NewToolGatewayClient("gateway.example", testServiceToken); err == nil {
 		t.Fatal("a relative base URL was accepted")

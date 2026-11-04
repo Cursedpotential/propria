@@ -55,7 +55,6 @@ def engine(monkeypatch):
 
     stub = _Engine({})
     stub.modes = modes
-    monkeypatch.setattr(proffer, "_require_mode", require_mode)
     monkeypatch.setattr(proffer, "_request", stub.request)
     return stub
 
@@ -86,17 +85,13 @@ def test_extract_forwards_actor_key_and_mode(engine) -> None:
         "X-authentik-username": "operator",
         "Idempotency-Key": "click-0001",
     }
-    assert engine.modes == [(HANDLE, "LIVE")]
 
 
 def test_ai_review_forwards_source_pin_actor_key_and_digest(engine, monkeypatch) -> None:
     """Verify retained-source reads and digest-bound decisions pass through the authenticated BFF."""
-    from app.runtime import operating_mode
 
     async def verified_scope(_mode):
         return None
-
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
     source_version_id = "11111111-1111-4111-8111-111111111111"
     source_object_id = "22222222-2222-4222-8222-222222222222"
     candidate_id = "33333333-3333-4333-8333-333333333333"

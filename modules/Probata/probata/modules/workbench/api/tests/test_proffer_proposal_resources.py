@@ -6,12 +6,10 @@ Byline amendment: Claude Code · Opus 5.5 · 2026-09-26 — unprovable runs are 
 from __future__ import annotations
 
 import asyncio
-from uuid import UUID
 
 import pytest
 from app.runtime import proffer_resources as runtime
 from app.service import matter_mode, proffer, proffer_operations, proffer_resources
-from app.service.matter_mode import _clear_preview_modes_for_tests, bind_preview_mode
 from app.types.proffer_content import ProfferContentResponse
 from app.types.proffer_operations import ProfferOperationListResponse
 from fastapi import HTTPException
@@ -76,11 +74,7 @@ def _content() -> ProfferContentResponse:
 
 @pytest.fixture(autouse=True)
 def bindings():
-    _clear_preview_modes_for_tests()
-    bind_preview_mode(HANDLE, "LIVE")
-    bind_preview_mode(OTHER_HANDLE, "DEV")
     yield
-    _clear_preview_modes_for_tests()
 
 
 def _wire(monkeypatch: pytest.MonkeyPatch, *, items: list[dict] | None = None) -> None:
@@ -94,84 +88,38 @@ def _wire(monkeypatch: pytest.MonkeyPatch, *, items: list[dict] | None = None) -
 
     monkeypatch.setattr(proffer_operations, "list_operations", fake_operations)
     monkeypatch.setattr(proffer, "preview_content", fake_content)
-    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda mode: MATTER_ID)
-    monkeypatch.setattr(matter_mode, "configured_court_case_id", lambda mode: COURT_CASE_ID)
+    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda *_: MATTER_ID)
+    monkeypatch.setattr(matter_mode, "configured_court_case_id", lambda *_: COURT_CASE_ID)
 
 
-def test_mixed_new_and_empty_historical_mode_catalog_stays_readable_and_unknown_stays_unbound(monkeypatch):
-    unknown = "historical_empty_mode_handle_abcdefghij"
-    _clear_preview_modes_for_tests()
-    _wire(monkeypatch, items=[
-        {**_operation(), "matter_id": MATTER_ID, "operating_mode": "LIVE"},
-        {**_operation(unknown), "matter_id": MATTER_ID, "operating_mode": ""},
-    ])
-    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda mode: UUID(MATTER_ID))
-    monkeypatch.setattr(matter_mode, "configured_court_case_id", lambda mode: UUID(COURT_CASE_ID))
-    result = asyncio.run(proffer_resources.list_proposal_resources(mode="LIVE", status=None, cursor=None, limit=50))
-    assert [item.preview_handle for item in result.items] == [HANDLE]
-    assert result.unbound_count == 1
-    with pytest.raises(matter_mode.MatterModeError, match="operating mode cannot be verified"):
-        matter_mode.require_preview_mode(unknown, "LIVE")
-
-
-def test_catalog_lists_only_proven_mode_bound_operations_and_open_paths(monkeypatch) -> None:
+def test_catalog_lists_every_operation_and_open_paths(monkeypatch) -> None:
     _wire(monkeypatch)
 
-    result = asyncio.run(proffer_resources.list_proposal_resources(mode="LIVE", status=None, cursor=None, limit=50))
+    result = asyncio.run(proffer_resources.list_proposal_resources(status=None, cursor=None, limit=50))
 
     assert result.scope == "context_review_resources"
     assert str(result.matter_id) == MATTER_ID
     assert str(result.court_case_id) == COURT_CASE_ID
-    assert result.approval_destination == "neo4j"
     assert result.later_manual_projection == "surrealdb"
-    assert [item.preview_handle for item in result.items] == [HANDLE]
+    assert [item.preview_handle for item in result.items] == [HANDLE, OTHER_HANDLE]
     assert result.unbound_count == 0
     assert result.items[0].representation_state == "committed_readback"
     assert "already-persisted PostgreSQL Context rows" in result.items[0].representation_detail
     assert "per-attempt DuckDB manifest and digest" in result.items[0].representation_detail
     assert result.items[0].content_status == "available"
     assert result.items[0].record_preview_available is True
-    assert result.items[0].open_path == f"/api/proffer/previews/{HANDLE}?mode=LIVE"
+    assert result.items[0].open_path == f"/api/proffer/previews/{HANDLE}"
 
 
-def test_catalog_leaves_out_and_counts_runs_whose_mode_cannot_be_proven(monkeypatch) -> None:
-    # Was test_catalog_fails_truthfully_when_operation_mode_cannot_be_proven: one unprovable run
-    # used to refuse the whole catalog with a 503 and blank the owner's Review page.
-    # Byline amendment: Claude Code · Opus 5.5 · 2026-09-26.
-    unknown = "unbound_resource_handle_abcdefghijklmn"
-    unknown_matter = "33333333-3333-4333-8333-333333333333"  # neither mode's configured matter
-    _wire(
-        monkeypatch,
-        items=[
-            _operation(),
-            _operation(unknown),
-            {**_operation("unknown_matter_resource_handle_abcdef"), "matter_id": unknown_matter},
-            _operation(OTHER_HANDLE),
-        ],
-    )
-
-    for mode, visible in (("LIVE", [HANDLE]), ("DEV", [OTHER_HANDLE])):
-        result = asyncio.run(proffer_resources.list_proposal_resources(mode=mode, status=None, cursor=None, limit=50))
-        # Provable runs are listed under their own mode only; the two unprovable ones under neither.
-        assert [item.preview_handle for item in result.items] == visible
-        assert result.unbound_count == 2
-
-    # Leaving a run out never binds it to a mode by implication.
-    with pytest.raises(matter_mode.MatterModeError, match="operating mode cannot be verified"):
-        matter_mode.require_preview_mode(unknown, "LIVE")
-
-
-def test_catalog_rebinds_only_from_explicit_durable_policy(monkeypatch) -> None:
-    rebound = "rebound_resource_handle_abcdefghijklm"
-    _wire(monkeypatch, items=[{**_operation(rebound), "matter_id": MATTER_ID, "operating_mode": "LIVE"}])
-    monkeypatch.setattr(
-        matter_mode, "configured_matter_id", lambda mode: UUID(MATTER_ID)
-    )
-
-    result = asyncio.run(proffer_resources.list_proposal_resources(mode="LIVE", status=None, cursor=None, limit=50))
-
-    assert [item.preview_handle for item in result.items] == [rebound]
-    assert result.unbound_count == 0
+def test_catalog_keeps_a_historical_run_with_an_old_or_empty_mode_flag(monkeypatch) -> None:
+    old = "historical_empty_mode_handle_abcdefghij"
+    _wire(monkeypatch, items=[
+        {**_operation(), "matter_id": MATTER_ID, "operating_mode": "LIVE"},
+        {**_operation(old), "matter_id": MATTER_ID, "operating_mode": ""},
+        {**_operation(OTHER_HANDLE), "matter_id": MATTER_ID, "operating_mode": "DEV"},
+    ])
+    result = asyncio.run(proffer_resources.list_proposal_resources(status=None, cursor=None, limit=50))
+    assert [item.preview_handle for item in result.items] == [HANDLE, old, OTHER_HANDLE]
 
 
 def test_catalog_fails_when_content_store_is_unavailable(monkeypatch) -> None:
@@ -183,7 +131,7 @@ def test_catalog_fails_when_content_store_is_unavailable(monkeypatch) -> None:
     monkeypatch.setattr(proffer, "preview_content", unavailable)
 
     with pytest.raises(proffer.ProfferError, match="starter unreachable"):
-        asyncio.run(proffer_resources.list_proposal_resources(mode="LIVE", status=None, cursor=None, limit=50))
+        asyncio.run(proffer_resources.list_proposal_resources(status=None, cursor=None, limit=50))
 
 
 def test_catalog_reports_not_ready_content_without_inventing_resources(monkeypatch) -> None:
@@ -193,7 +141,7 @@ def test_catalog_reports_not_ready_content_without_inventing_resources(monkeypat
         raise proffer.ProfferError("preview projection is not ready", 409)
 
     monkeypatch.setattr(proffer, "preview_content", pending)
-    result = asyncio.run(proffer_resources.list_proposal_resources(mode="LIVE", status=None, cursor=None, limit=50))
+    result = asyncio.run(proffer_resources.list_proposal_resources(status=None, cursor=None, limit=50))
 
     assert len(result.items) == 1
     assert result.items[0].content_status == "pending"
@@ -207,7 +155,7 @@ def test_route_translates_catalog_store_failure(monkeypatch) -> None:
 
     monkeypatch.setattr(runtime, "list_proposal_resources", unavailable)
     with pytest.raises(HTTPException) as caught:
-        asyncio.run(runtime.proposal_resources_endpoint("LIVE", None, None, 50))
+        asyncio.run(runtime.proposal_resources_endpoint(None, None, 50))
 
     assert caught.value.status_code == 503
     assert caught.value.detail == "operation store unavailable"

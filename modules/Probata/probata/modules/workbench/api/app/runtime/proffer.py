@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.repo.object_store_client import DEFAULT_SOURCE_ROOT_ID
-from app.runtime.operating_mode import OperatingMode
 from app.runtime.proffer_admission_repair import router as _admission_repair_router
 from app.runtime.proffer_cancel import router as _cancel_router
 from app.runtime.proffer_duplicate import already_imported as _already_imported
@@ -33,14 +32,13 @@ from app.service.proffer import (
     preview,
     preview_content,
     preview_messages,
-    require_preview_mode,
     start,
 )
 from app.service.actor_headers import decision_actor as _decision_actor
 from app.service.proffer_flags import create_potential_promotion_flag, list_potential_promotion_flags
 from app.service.proffer_operations import list_operations, operation
 from app.service.proffer_operator import operator_snapshot
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE
 from app.types.proffer import (
     ProfferContentResponse,
     ProfferDecisionRequest,
@@ -86,7 +84,6 @@ def _translate(error: ProfferError) -> HTTPException:
 
 @router.get("/sources", response_model=ProfferSourceBrowserResponse)
 def sources_endpoint(
-    mode: Annotated[MatterMode, Query()] = "LIVE",
     root_id: Annotated[str, Query(min_length=1, max_length=64)] = DEFAULT_SOURCE_ROOT_ID,
     prefix: Annotated[str, Query(max_length=1024)] = "",
     continuation_token: Annotated[str | None, Query(max_length=4096)] = None,
@@ -103,7 +100,7 @@ def sources_endpoint(
     """
     try:
         return browse_sources(
-            mode=mode,
+            mode=LIVE,
             root_id=root_id,
             prefix=prefix,
             continuation_token=continuation_token,
@@ -117,9 +114,9 @@ def sources_endpoint(
 
 
 @router.post("/start", response_model=ProfferStartResponse, status_code=201)
-async def start_endpoint(body: ProfferStartRequest, mode: OperatingMode):
+async def start_endpoint(body: ProfferStartRequest):
     try:
-        return await start(body, mode=mode)
+        return await start(body, mode=LIVE)
     except ProfferError as error:
         already = _already_imported(error)
         if already is not None:
@@ -135,13 +132,12 @@ async def decision_endpoint(
     preview_handle: PreviewHandle,
     body: ProfferDecisionRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     if not body.approved and not body.reason.strip():
         raise HTTPException(status_code=422, detail="a rejection decision requires a non-empty reason")
     actor = _decision_actor(request)
     try:
-        return await decide(preview_handle, body, actor, mode=mode)
+        return await decide(preview_handle, body, actor, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -154,11 +150,10 @@ async def handler_selection_endpoint(
     preview_handle: PreviewHandle,
     body: ProfferHandlerSelectionDecisionRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     actor = _decision_actor(request)
     try:
-        return await decide_handler_selection(preview_handle, body, actor, mode=mode)
+        return await decide_handler_selection(preview_handle, body, actor, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -171,19 +166,18 @@ async def repair_decision_endpoint(
     preview_handle: PreviewHandle,
     body: ProfferRepairDecisionRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     actor = _decision_actor(request)
     try:
-        return await decide_repair(preview_handle, body, actor, mode=mode)
+        return await decide_repair(preview_handle, body, actor, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.get("/previews/{preview_handle}", response_model=ProfferPreviewResponse)
-async def preview_endpoint(preview_handle: PreviewHandle, mode: OperatingMode):
+async def preview_endpoint(preview_handle: PreviewHandle):
     try:
-        return await preview(preview_handle, mode=mode)
+        return await preview(preview_handle, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -209,9 +203,9 @@ async def operation_endpoint(preview_handle: PreviewHandle):
 
 
 @router.get("/previews/{preview_handle}/operator", response_model=ProfferOperatorSnapshot)
-async def operator_snapshot_endpoint(preview_handle: PreviewHandle, mode: OperatingMode):
+async def operator_snapshot_endpoint(preview_handle: PreviewHandle):
     try:
-        return await operator_snapshot(preview_handle, mode=mode)
+        return await operator_snapshot(preview_handle, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -219,13 +213,12 @@ async def operator_snapshot_endpoint(preview_handle: PreviewHandle, mode: Operat
 @router.get("/previews/{preview_handle}/messages", response_model=ProfferPreviewMessagesResponse)
 async def preview_messages_endpoint(
     preview_handle: PreviewHandle,
-    mode: OperatingMode,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=250)] = 100,
     search: MessageSearchFilter = None,
 ):
     try:
-        return await preview_messages(preview_handle, mode=mode, cursor=cursor, limit=limit, search=search)
+        return await preview_messages(preview_handle, mode=LIVE, cursor=cursor, limit=limit, search=search)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -233,7 +226,6 @@ async def preview_messages_endpoint(
 @router.get("/previews/{preview_handle}/content", response_model=ProfferContentResponse)
 async def preview_content_endpoint(
     preview_handle: PreviewHandle,
-    mode: OperatingMode,
     record_cursor: Annotated[str | None, Query(max_length=512)] = None,
     chunk_cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=250)] = 100,
@@ -241,7 +233,7 @@ async def preview_content_endpoint(
     try:
         return await preview_content(
             preview_handle,
-            mode=mode,
+            mode=LIVE,
             record_cursor=record_cursor,
             chunk_cursor=chunk_cursor,
             limit=limit,
@@ -256,17 +248,16 @@ async def preview_content_endpoint(
 )
 async def potential_promotion_flags_endpoint(
     preview_handle: PreviewHandle,
-    mode: OperatingMode,
 ):
     try:
         await preview_content(
             preview_handle,
-            mode=mode,
+            mode=LIVE,
             record_cursor=None,
             chunk_cursor=None,
             limit=1,
         )
-        return ProfferPotentialPromotionFlagList(flags=list_potential_promotion_flags(preview_handle, mode))
+        return ProfferPotentialPromotionFlagList(flags=list_potential_promotion_flags(preview_handle, LIVE))
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -280,13 +271,11 @@ async def create_potential_promotion_flag_endpoint(
     preview_handle: PreviewHandle,
     body: ProfferPotentialPromotionFlagRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     actor = _decision_actor(request)
     try:
-        await require_preview_mode(preview_handle, mode=mode)
         if body.scope not in ("record", "chunk"):
             raise HTTPException(status_code=422, detail="Preview content target is invalid or unsupported")
-        return create_potential_promotion_flag(preview_handle, mode, body, actor)
+        return create_potential_promotion_flag(preview_handle, LIVE, body, actor)
     except ProfferError as error:
         raise _translate(error) from None

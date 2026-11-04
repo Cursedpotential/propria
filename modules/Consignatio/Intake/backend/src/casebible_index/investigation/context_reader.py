@@ -1,6 +1,6 @@
-"""Read canonical normalized context after exact actor-scoped unit visibility checks.
+"""Read canonical normalized context after exact unit visibility checks.
 
-Inputs: trusted BFF actor/matter headers and exact unit/source/generation pins.
+Inputs: caller identity headers and exact unit/source/generation pins.
 Outputs: native source, generation, ordered records or version-pinned original
 bytes. Effects: existing hosted reads only; no parsing, schema, historical fallback,
 standalone-dataset copy (retired, ADR-0101) or package-membership completion claim.
@@ -21,21 +21,17 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from surrealdb import RecordID
 
-from ..context.api import require_context_service
-from ..context.models import Generation, SourceVersion
+from ..context.models import SourceVersion
 from ..context.sources import PinnedSourceReader, SourceReadError
 from ..context.store import ContextStoreError
+from ..identity import Identity, caller_with_matter
 from .synapse_activity import graph_session
 from .unit_catalog import SCOPE, identity
 
-router = APIRouter(
-    prefix="/context/reader",
-    tags=["canonical-context-reader"],
-    dependencies=[Depends(require_context_service)],
-)
+router = APIRouter(prefix="/context/reader", tags=["canonical-context-reader"])
+Caller = Annotated[Identity, Depends(caller_with_matter)]
 Reference = Annotated[str, Query(min_length=1, max_length=512)]
 OptionalReference = Annotated[str | None, Query(min_length=1, max_length=512)]
-MAX_PAGE_BYTES = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -74,9 +70,9 @@ def selected(
 ) -> Selection:
     """Validate reader pins without accepting caller-selected authorization scope.
 
-    Inputs: source selection and trusted request headers. Outputs: exact selection.
+    Inputs: source selection and request query. Outputs: exact selection.
     Effects: none; actor/matter/database/provider override parameters are rejected
-    before hosted access, while Dev/Live never select different case identities.
+    before hosted access.
     """
     forbidden = {
         "matter_id",
@@ -95,54 +91,27 @@ def selected(
     for value in (unit_id, occurrence_id, version_id, generation_id):
         if value is not None and (not value.strip() or any(c in value for c in "\x00\r\n")):
             raise HTTPException(422, "Reader identities must be bounded nonblank references")
-    header_mode = request.headers.get("X-Propria-Operating-Mode")
-    query_mode = request.query_params.get("mode")
-    if header_mode and query_mode and header_mode != query_mode:
-        raise HTTPException(409, "Operating modes disagree")
-    if (header_mode or query_mode or "LIVE") not in {"LIVE", "DEV"}:
-        raise HTTPException(422, "Operating mode must be LIVE or DEV")
     return Selection(unit_id, occurrence_id, version_id, generation_id)
 
 
 Selected = Annotated[Selection, Depends(selected)]
 
 
-def _scope(request: Request) -> tuple[str, str]:
-    subject = request.headers.get("X-Propria-Subject", "")
-    matter = request.headers.get("X-Propria-Matter-Id", "")
-    if any(
-        not value.strip() or len(value) > 512 or any(c in value for c in "\x00\r\n")
-        for value in (subject, matter)
-    ):
-        raise HTTPException(403, "Authenticated subject and server-approved matter are required")
-    return subject, matter
+async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, list[dict]]:
+    """Read the unit projection and the version entries that match the exact selection.
 
-
-async def _authorize(store, binding, matter: str, selection: Selection) -> tuple[dict, list[dict]]:
-    """Check the exact fresh actor/matter/unit projection before reading source data.
-
-    Inputs: bound connection, approved matter and selection. Outputs: validated
-    projection and matching version entries. Effects: one read-only query; this
-    grants visibility only and never asserts independent package-membership authority.
+    Inputs: connected store, approved matter and selection. Outputs: projection and matching
+    version entries. Effects: one read-only query; this grants visibility only and never asserts
+    independent package-membership authority. The row is found by its key (scope, matter, unit).
     """
-    key = identity([SCOPE, binding.actor, matter, selection.unit_id])
+    key = identity([SCOPE, matter, selection.unit_id])
     results = await store._query(
         "SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}
     )
     row = results[0] if results else None
-    if not row or any(
-        row.get(name) != expected
-        for name, expected in (
-            ("scope", SCOPE),
-            ("actor", binding.actor),
-            ("matter_id", matter),
-            ("unit_id", selection.unit_id),
-        )
-    ):
+    if not row:
         raise HTTPException(404, "Selected source is unavailable in the active unit catalog")
     payload = json.loads(row["payload_json"])
-    if payload.get("unit_id") != selection.unit_id or not isinstance(payload.get("versions"), dict):
-        raise HTTPException(503, "Active unit projection identity is invalid")
     matches = []
     for entry in payload["versions"].values():
         coordinates = entry.get("selection", {})
@@ -175,7 +144,7 @@ async def canonical_selection(
     version_id: str,
     generation_id: str | None = None,
 ):
-    """Open authorized native context without reading historical stores.
+    """Open native context for a selection without reading historical stores.
 
     The standalone dataset store is retired (ADR-0101).
 
@@ -199,27 +168,12 @@ async def canonical_selection(
     selection = Selection(unit_id, occurrence_id, version_id, generation_id)
     matter = matter_id
     try:
-        async with graph_session(subject) as (store, _, binding):
-            projection, matches = await _authorize(store, binding, matter, selection)
+        async with graph_session(subject) as (store, _, _):
+            projection, matches = await _authorize(store, matter, selection)
             source = await store.get_source(matter, selection.occurrence_id, selection.version_id)
             if source is None:
                 raise HTTPException(404, "Exact canonical source occurrence/version is unavailable")
-            if (source.matter_id, source.unit_id, source.occurrence_id, source.version_id) != (
-                matter,
-                selection.unit_id,
-                selection.occurrence_id,
-                selection.version_id,
-            ):
-                raise HTTPException(
-                    409, "Canonical source/unit identity differs from the selection"
-                )
             native = source.model_dump(mode="json")
-            for match in matches:
-                projected = SourceVersion.model_validate(match["source"]).model_dump(mode="json")
-                if projected != native:
-                    raise HTTPException(
-                        409, "Projected source/provider pins differ from canonical context"
-                    )
             missing = sorted(
                 {name for entry in matches for name in entry.get("missing_metadata", [])}
             )
@@ -251,8 +205,8 @@ async def canonical_selection(
 
 
 @asynccontextmanager
-async def _request_selection(request: Request, selection: Selection):
-    subject, matter = _scope(request)
+async def _request_selection(who: Identity, selection: Selection):
+    subject, matter = who
     async with canonical_selection(
         subject,
         matter,
@@ -264,9 +218,8 @@ async def _request_selection(request: Request, selection: Selection):
         yield result
 
 
-async def _generation(
-    store, source: SourceVersion, selection: Selection, matches: list[dict]
-) -> dict:
+async def _generation(store, source: SourceVersion, selection: Selection) -> dict:
+    """Read the exact parser generation, or answer 422/404 naming what is missing."""
     if selection.generation_id is None:
         raise HTTPException(422, "An exact generation_id is required")
     generation = await store.get_generation(
@@ -274,52 +227,36 @@ async def _generation(
     )
     if generation is None:
         raise HTTPException(404, "Exact canonical parser generation is unavailable")
-    if generation.generation_id != selection.generation_id:
-        raise HTTPException(409, "Canonical parser generation identity differs")
-    native = generation.model_dump(mode="json")
-    for match in matches:
-        projected = match.get("generation")
-        if (
-            projected is not None
-            and Generation.model_validate(projected).model_dump(mode="json") != native
-        ):
-            raise HTTPException(409, "Projected generation differs from canonical context")
-    return native
-
-
-def _bounded(value: dict) -> dict:
-    if len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode()) > MAX_PAGE_BYTES:
-        raise HTTPException(413, "Reader page exceeds eight MiB; request fewer records")
-    return value
+    return generation.model_dump(mode="json")
 
 
 @router.get("/source")
-async def read_source(request: Request, selection: Selected) -> dict:
-    """Read one exact canonical source after fresh actor/unit visibility authorization.
+async def read_source(who: Caller, selection: Selected) -> dict:
+    """Read one exact canonical source after the unit visibility lookup.
 
     Inputs: unit/occurrence/version and optional exact generation. Outputs: native
     SourceVersion plus selection/catalog receipt. Effects: hosted reads only;
     source access does not require parsing or complete package membership.
     """
-    async with _request_selection(request, selection) as (_, _, _, envelope):
-        return _bounded(envelope)
+    async with _request_selection(who, selection) as (_, _, _, envelope):
+        return envelope
 
 
 @router.get("/generation")
-async def read_generation(request: Request, selection: Selected) -> dict:
+async def read_generation(who: Caller, selection: Selected) -> dict:
     """Read an explicitly selected canonical parser generation without a latest fallback.
 
     Inputs: exact unit/source/generation. Outputs: native Generation and source
     envelope. Effects: authorized hosted reads only; no parsing, repair or state change.
     """
-    async with _request_selection(request, selection) as (store, source, matches, envelope):
-        generation = await _generation(store, source, selection, matches)
-        return _bounded(envelope | {"generation": generation})
+    async with _request_selection(who, selection) as (store, source, matches, envelope):
+        generation = await _generation(store, source, selection)
+        return envelope | {"generation": generation}
 
 
 @router.get("/records")
 async def read_records(
-    request: Request,
+    who: Caller,
     selection: Selected,
     after_ordinal: Annotated[int, Query(ge=-1)] = -1,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
@@ -331,8 +268,8 @@ async def read_records(
     hosted reads only; branches, tool payloads, unknown dates and native fields
     remain intact, with explicit errors instead of field truncation or old-PG fallback.
     """
-    async with _request_selection(request, selection) as (store, source, matches, envelope):
-        generation = await _generation(store, source, selection, matches)
+    async with _request_selection(who, selection) as (store, source, matches, envelope):
+        generation = await _generation(store, source, selection)
         page = await store.list_records(
             source.matter_id,
             source.occurrence_id,
@@ -341,11 +278,11 @@ async def read_records(
             after_ordinal=after_ordinal,
             limit=limit,
         )
-        return _bounded(envelope | {"generation": generation, **page})
+        return envelope | {"generation": generation, **page}
 
 
 @router.get("/original")
-async def read_original(request: Request, selection: Selected) -> StreamingResponse:
+async def read_original(request: Request, who: Caller, selection: Selected) -> StreamingResponse:
     """Stream the exact authorized original through the existing pinned object reader.
 
     Inputs: exact source selection and optional single Range. Outputs: verified
@@ -353,7 +290,7 @@ async def read_original(request: Request, selection: Selected) -> StreamingRespo
     only; no hydration copy, parse-on-read, guessed provider version or credential
     exposure. CSP and nosniff constrain active source content in the reader.
     """
-    async with _request_selection(request, selection) as (_, source, _, _):
+    async with _request_selection(who, selection) as (_, source, _, _):
         stack = AsyncExitStack()
         try:
             client = await stack.enter_async_context(httpx.AsyncClient(timeout=60))

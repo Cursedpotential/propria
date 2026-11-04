@@ -1,27 +1,54 @@
 """Bind Synapse projection/readback Activities to the existing Superindex worker.
 
 Inputs: authenticated source references. Outputs: bounded persisted-payload receipts.
-Effects: hosted reads and locked immutable SurrealFS writes; Go owns orchestration.
+Effects: hosted reads and immutable SurrealFS writes; Go owns orchestration.
 """
 
-import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..context.store import ContextConflict, ContextStore
-from ..projections.surrealfs_service import workspace_write_lock
 from .synapse import build_snapshot, publish_snapshot, read_snapshot
+
+_SCHEMA_READY: set[tuple[str, str, str]] = set()
+
+
+async def ensure_schemas(store, binding) -> None:
+    """Define every Intake table and index once per database per process.
+
+    Inputs: connected store and its binding. Output: none. Effects: additive DDL on the first
+    call for this endpoint/namespace/database, nothing afterwards; a failure raises and is
+    retried by the next session, so a database that was down at startup heals itself. The app
+    and the Python worker both open a session at startup so the DDL has run before any request.
+    """
+    key = (binding.endpoint, binding.namespace, binding.database)
+    if key in _SCHEMA_READY:
+        return
+    from .container_catalog import ensure_schema
+
+    await ensure_schema(store)
+    await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
+    _SCHEMA_READY.add(key)
+
+
+async def prepare_schemas() -> None:
+    """Run the one-time schema DDL now (called at app startup and at worker startup).
+
+    Inputs: none (server environment). Output: none. Effects: opens one session; raises with the
+    underlying connection or DDL error when the workspace database is not reachable.
+    """
+    async with graph_session("intake-schema-startup"):
+        pass
 
 
 @asynccontextmanager
 async def graph_session(subject: str):
-    """Open the existing actor-bound hosted database and filesystem without DDL.
+    """Open the hosted database and filesystem for a subject; DDL runs only the first time.
 
-    Input: previously authenticated subject. Output: store/filesystem/binding.
-    Effects: existing credential connection only; choose for graph reads/writes.
+    Input: the caller's subject. Output: store/filesystem/binding. Effects: connection plus the
+    once-per-process schema DDL (see ensure_schemas); choose for graph reads/writes.
     """
     from surrealdb import AsyncSurreal
     from surrealfs import SurrealFs
@@ -39,8 +66,10 @@ async def graph_session(subject: str):
             }
         )
         await db.use(binding.namespace, binding.database)
+        store = ContextStore(db, database=binding.database)
+        await ensure_schemas(store, binding)
         yield (
-            ContextStore(db, database=binding.database),
+            store,
             SurrealFs(db, user=binding.actor),
             binding,
         )
@@ -50,20 +79,13 @@ async def graph_session(subject: str):
 async def project_context(request: dict) -> dict:
     """Project one stored generation into an immutable hosted graph payload.
 
-    Inputs: exact LIVE refs. Outputs: payload digest/count receipt. Effects: source reads
+    Inputs: exact source refs. Outputs: payload digest/count receipt. Effects: source reads
     and serialized SurrealFS addition; choose before independent verification.
     """
-    if request.get("mode") != "LIVE":
-        raise ApplicationError(
-            "LIVE selection required", type="SynapseSelection", non_retryable=True
-        )
     try:
         async with graph_session(request.get("subject", "")) as (store, fs, binding):
             snapshot = await build_snapshot(store, request)
-            async with workspace_write_lock(
-                Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding
-            ):
-                return await publish_snapshot(fs, binding, request, snapshot)
+            return await publish_snapshot(fs, binding, request, snapshot)
     except (ValueError, ContextConflict) as exc:
         raise ApplicationError(str(exc), type="SynapseSelection", non_retryable=True) from None
 

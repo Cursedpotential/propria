@@ -20,18 +20,14 @@ import (
 const maxSourceContextRequestBytes int64 = 64 << 10
 
 type SourceContextHTTPHandler struct {
-	writer           sourcecontext.Writer
-	serviceTokenPath string
+	writer sourcecontext.Writer
 }
 
-func NewSourceContextHTTPHandler(writer sourcecontext.Writer, serviceTokenPath string) (*SourceContextHTTPHandler, error) {
+func NewSourceContextHTTPHandler(writer sourcecontext.Writer) (*SourceContextHTTPHandler, error) {
 	if writer == nil {
 		return nil, errors.New("source context handler requires a durable writer")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &SourceContextHTTPHandler{writer: writer, serviceTokenPath: serviceTokenPath}, nil
+	return &SourceContextHTTPHandler{writer: writer}, nil
 }
 
 func (h *SourceContextHTTPHandler) Routes() http.Handler {
@@ -41,7 +37,7 @@ func (h *SourceContextHTTPHandler) Routes() http.Handler {
 }
 
 func (h *SourceContextHTTPHandler) auth(next http.HandlerFunc) http.HandlerFunc {
-	return profferServiceAuth(h.serviceTokenPath, "proffer source context service authorization required", next)
+	return profferServiceAuth("proffer source context service authorization required", next)
 }
 
 type sourceContextRequest struct {

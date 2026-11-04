@@ -28,7 +28,7 @@ class RunStatus:
             "coverage": "unknown", "unchanged_files": None,
             "notes": "Supported-file scope only; transformations are not confirmed target writes",
         }
-        path = output / "run-status" / (
+        path = output / "si_run-status" / (
             now.strftime("%Y%m%dT%H%M%S.%fZ") + "-" + self.run_id + ".json"
         )
         write_json_immutable(path, payload)
@@ -36,7 +36,7 @@ class RunStatus:
 
 
 def latest_run_status(output: Path) -> dict:
-    files = sorted((output / "run-status").glob("*.json"), reverse=True)
+    files = sorted((output / "si_run-status").glob("*.json"), reverse=True)
     if not files:
         return {"state": "never_reported", "coverage": "unknown"}
     selected = files[0]

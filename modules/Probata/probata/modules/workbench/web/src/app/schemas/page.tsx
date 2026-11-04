@@ -8,7 +8,7 @@ export default function SchemasPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Data Explorer</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Inspect canonical PostgreSQL tables and supplemental Weaviate vectors without changing either store.
+          Inspect canonical PostgreSQL tables without changing them.
         </p>
       </div>
       <SchemasView />

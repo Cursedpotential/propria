@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -30,7 +30,7 @@ class ProfferHandlerSelectionDecisionResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     decision_ref: NonBlank
     status: NonBlank
 

@@ -122,11 +122,8 @@ func ObjectStoreResolvers(root string, stores objectstores.Stores, legacy map[st
 	}
 	resolvers := make(map[string]platformpostgres.ImmutableAcquisitionResolver, len(stores))
 	for _, scheme := range stores.Schemes() {
-		cfg, err := LoadObjectStorageConfigFile(stores[scheme])
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", scheme, err)
-		}
-		resolver, err := NewObjectStoreResolver(root, scheme, cfg)
+		// Credentials are read on first use so a bad file never stops the worker starting.
+		resolver, err := newObjectStorageAcquisitionResolver(root, scheme, NewLazyObjectClient(scheme, stores[scheme]))
 		if err != nil {
 			return nil, err
 		}

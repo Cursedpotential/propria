@@ -31,7 +31,7 @@ CONTRACT = "intake-index-run-projection-v1"
 
 
 def _documents(output_dir: Path, snapshot: Path) -> list[dict[str, Any]]:
-    documents_glob = (output_dir / "datasets" / "documents" / "*.parquet").as_posix()
+    documents_glob = (output_dir / "si_datasets" / "documents" / "*.parquet").as_posix()
     connection = duckdb.connect(":memory:")
     try:
         cursor = connection.execute(

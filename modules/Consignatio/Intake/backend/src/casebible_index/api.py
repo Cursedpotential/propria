@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import os
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -24,6 +26,14 @@ from .filesystem_search import (
 from .image_search import ImageSearchError
 from .image_search_api import ImageSearchRequest, ImageSearchResponse, search_images
 from .intake_selection import IntakeSelectionPreviewRequest, intake_selection_preview
+from .investigation.container_api import router as container_router
+from .investigation.context_reader import router as context_reader_router
+from .investigation.duckdb_api import router as duckdb_router
+from .investigation.package_process import router as package_process_router
+from .investigation.sbv_context import router as sbv_context_router
+from .investigation.synapse_activity import prepare_schemas
+from .investigation.synapse_api import router as synapse_router
+from .investigation.unit_catalog import router as unit_catalog_router
 from .ledger import last_commit, read_stage_receipts
 from .message_search import (
     MessageSearchError,
@@ -52,11 +62,6 @@ from .shared_placement import router as placement_router
 from .snapshots import newest_snapshot
 from .surrealfs_api import router as workspace_router
 from .surrealfs_webdav import router as filesystem_browser_router
-from .investigation.context_reader import router as context_reader_router
-from .investigation.unit_catalog import router as unit_catalog_router
-from .investigation.unit_process import router as unit_process_router
-from .investigation.synapse_api import router as synapse_router
-from .investigation.duckdb_api import router as duckdb_router
 
 
 class GraphOccurrenceResolveRequest(BaseModel):
@@ -119,23 +124,63 @@ class GraphOccurrenceResolveResponse(BaseModel):
     overflow: bool
 
 
+log = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI):
+    """Run the one-time schema DDL at startup; a database that is down does not stop the app."""
+    try:
+        await prepare_schemas()
+    except Exception as exc:
+        log.error(
+            "Schema DDL did not run at startup (%s: %s). Fix the PROPRIA_WORKSPACE_* settings or "
+            "the database; the next request retries it.", type(exc).__name__, exc,
+        )
+    yield
+
+
 def create_api(settings: Settings | None = None) -> FastAPI:
-    config = (settings or Settings.from_env()).resolved()
-    config.validate(require_source=False)
+    """Build the Intake API; lake settings are checked by the routes that use them, not here."""
     api = FastAPI(
         title="Case Bible Text Index",
         version="0.1.0",
         description="Review-only semantic search over derived Parquet artifacts.",
+        lifespan=_lifespan,
     )
+    lake_cache: list[Settings] = []
+
+    def lake() -> Settings:
+        """Return the validated legacy lake settings, or answer 503 naming the bad setting.
+
+        Inputs: environment (or the settings given to create_api). Output: Settings. Effects:
+        one validation on first use. Only the legacy lake routes call it, so a bad lake value
+        never stops /context/*.
+        """
+        if not lake_cache:
+            try:
+                resolved = (settings or Settings.from_env()).resolved()
+                resolved.validate(require_source=False)
+            except (ValueError, OSError) as exc:
+                raise HTTPException(
+                    status_code=503, detail=f"Lake settings are invalid: {exc}"
+                ) from exc
+            lake_cache.append(resolved)
+        return lake_cache[0]
+
     api.include_router(placement_router)
     api.include_router(workspace_router)
     api.include_router(filesystem_browser_router)
     api.include_router(context_router)
     api.include_router(context_reader_router)
     api.include_router(unit_catalog_router)
-    api.include_router(unit_process_router)
+    api.include_router(container_router)
     api.include_router(synapse_router)
     api.include_router(duckdb_router)
+    # STEP 2: package processing start/progress, and the SBV sink that
+    # the Go streaming Activity publishes into.
+    api.include_router(package_process_router)
+    api.include_router(sbv_context_router)
 
     @api.post("/intake/selection/preview")
     def preview_intake_selection(request: IntakeSelectionPreviewRequest) -> dict:
@@ -144,6 +189,11 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
     @api.get("/health")
     def health() -> dict[str, object]:
+        """Report liveness; invalid lake settings are reported here, they do not fail the probe."""
+        try:
+            config = lake()
+        except HTTPException as exc:
+            return {"status": "lake_settings_invalid", "error": exc.detail}
         snapshot = newest_snapshot(config.output_dir)
         return {
             "status": "ok" if snapshot else "not_indexed",
@@ -154,12 +204,14 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
     @api.get("/documents")
     def documents(limit: int = 100) -> list[dict[str, object]]:
+        config = lake()
         return list_documents(config, limit=min(max(limit, 1), 1000))
 
     # Byline: Claude Code · Sonnet 5 · 2026-09-14 -- native metadata panel backing
     # endpoint: real catalog/fingerprint row for one selected file, never a guess.
     @api.get("/filesystem/lookup")
     def filesystem_lookup(path: str) -> dict[str, object]:
+        config = lake()
         if not path or len(path) > 4096:
             raise HTTPException(status_code=422, detail="Invalid path")
         try:
@@ -171,6 +223,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
     # search surface, bounded to this backend's own `documents`/`chunks` views.
     @api.post("/filesystem/duckdb")
     def filesystem_duckdb(request: LakeQueryRequest) -> dict[str, object]:
+        config = lake()
         try:
             return run_lake_query(config, request.sql, limit=request.limit)
         except DuckDbQueryError as exc:
@@ -280,6 +333,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
     @api.get("/filesystem/status")
     def filesystem_status() -> dict:
+        config = lake()
         try:
             return latest_run_status(config.output_dir)
         except (OSError, ValueError):
@@ -296,6 +350,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         hybrid may embed through the existing NIM client. Pick vector mode to use an embedding
         already generated by the caller without starting an embedding provider here.
         """
+        config = lake()
         try:
             search_config = WeaviateSearchConfig(
                 url=os.getenv("INTAKE_WEAVIATE_URL", ""),
@@ -362,6 +417,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
     @api.post("/search", response_model=SearchResponse)
     async def search(request: SearchRequest) -> SearchResponse:
+        config = lake()
         api_key = get_secret("NVIDIA_API_KEY")
         if not api_key:
             raise HTTPException(status_code=503, detail="NVIDIA_API_KEY is not configured")
@@ -396,6 +452,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         Inputs: bounded query, mode and vector slot. Output: matching chunks or HTTP 503.
         Side effects: query embedding and Weaviate reads. Pick this for indexed text chunks.
         """
+        config = lake()
         try:
             collection = (
                 os.getenv("INTAKE_CHUNK_COLLECTION", "").strip() or "CaseBibleChunks20261002"
@@ -446,6 +503,7 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         Output: hits merged by score, each naming its collection and source locators, or HTTP 503.
         Side effects: query embedding and Weaviate reads. Pick this for texts, iMessages, calls.
         """
+        config = lake()
         try:
             collections = parse_collections(os.getenv("INTAKE_MESSAGE_COLLECTIONS", ""))
             vector = None
@@ -503,7 +561,8 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         or be silently reported as a successful commit. Source receipts are never
         modified by inspection.
         """
-        root = config.output_dir / "cycles"
+        config = lake()
+        root = config.output_dir / "si_cycles"
         recent: list[dict[str, object]] = []
         issues: list[dict[str, str]] = []
         selected: list[object] = []

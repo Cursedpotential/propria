@@ -5,11 +5,9 @@ Byline: Codex · GPT-5 · 2026-08-18
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -357,32 +355,6 @@ def test_approval_returns_audited_vector_handoff(monkeypatch) -> None:
     assert result.approved_record_count == 1
     assert result.vector_reprojection.normalized_record_ids == ("record-id",)
     assert result.vector_reprojection.source_available_from["record-id"].year == 2025
-
-
-def test_approved_handoff_is_the_only_vector_replay_authority(monkeypatch) -> None:
-    from server.evidence import workflows
-    from server.evidence.vector_projection import NativeEvidenceProjector
-
-    acquired = datetime(2025, 1, 2, tzinfo=timezone.utc)
-    handoff = SimpleNamespace(
-        conversation_id="conversation-id",
-        artifact_id="artifact-id",
-        normalized_record_ids=("record-id",),
-        source_available_from={"record-id": acquired},
-    )
-    projector = NativeEvidenceProjector.__new__(NativeEvidenceProjector)
-    captured = {}
-    projector.enqueue = lambda record_ids, reason: (
-        captured.update(  # type: ignore[method-assign]
-            {"record_ids": tuple(record_ids), "reason": reason}
-        )
-        or 1
-    )
-    projector.drain = lambda: SimpleNamespace(completed=1, failed=0)  # type: ignore[method-assign]
-
-    assert asyncio.run(workflows.reproject_approved_third_party(handoff, projector)) == 1
-    assert captured["record_ids"] == ("record-id",)
-    assert captured["reason"].startswith("approved_third_party:")
 
 
 def test_sql_contract_keeps_review_reachable_and_owner_drift_deferred() -> None:

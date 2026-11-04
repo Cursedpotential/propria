@@ -20,7 +20,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { addPlaceholders, editPerson, mergePerson, newIdempotencyKey } from "@/lib/case-identity-client";
 import { importedApi } from "@/lib/imported-client";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import { cn } from "@/lib/utils";
 
 export { prettyNumber };
@@ -73,7 +72,7 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
   entityId: string | null; candidates: string[]; context: string;
 }) {
   const client = useQueryClient();
-  const operatingMode = useOperatingMode();
+  const operatingMode = "LIVE";
   const [mode, setMode] = useState<"name" | "same">("name");
   const [name, setName] = useState(currentName ?? "");
   const [role, setRole] = useState("third_party");

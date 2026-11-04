@@ -16,7 +16,12 @@ import (
 // HumanObjectSource reads native originals directly through the existing configured S3 clients.
 // Inputs: existing scheme-to-client configuration. Outputs: pinned streaming source/range readers.
 // Effects: GET requests only; no retention copy, hashing gate, repair or source writes.
-type HumanObjectSource struct{ Clients map[string]*s3.Client }
+type HumanObjectSource struct{ Clients map[string]ObjectGetter }
+
+// ObjectGetter is the one S3 call HumanObjectSource needs; *s3.Client and *LazyObjectClient both satisfy it.
+type ObjectGetter interface {
+	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+}
 
 // Open resolves actual provider version, ETag and byte length while opening original bytes once.
 // Inputs: registered source and optional known native pins. Outputs: owned reader and observed coordinates.

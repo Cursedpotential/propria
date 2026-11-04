@@ -16,7 +16,6 @@ const contextSection = source("../src/components/sbv/review-context-section.tsx"
 const rerunHook = source("../src/hooks/use-review-rerun.ts");
 const parserPanel = source("../src/components/intake/parser-selection-panel.tsx");
 const assertions = source("../src/lib/source-assertions.ts");
-const intake = source("../src/components/intake/unified-intake.tsx");
 const client = source("../src/lib/api-client.ts");
 const dropdown = source("../src/components/ui/dropdown-menu.tsx");
 
@@ -29,17 +28,6 @@ test("the Actions panel renders for every selected run, not only at a paused gat
   assert.match(panel, /Re-run this source/);
 });
 
-test("context is read back per run and saved as an append-only supersession", () => {
-  assert.match(client, /\/source-context\?/);
-  assert.match(client, /run source context crossed its preview or DEV\/LIVE boundary/);
-  assert.match(contextSection, /supersedes_ref: current\?\.source_context_ref \?\? null/);
-  assert.match(contextSection, /observed_source: observation/);
-  assert.match(contextSection, /Saved as revision \{saved\.revision\}/);
-  assert.match(contextSection, /Re-run with this context/);
-  assert.match(intake, /<SourceAssertionsFields value=\{assertions\} onChange=\{updateAssertion\} \/>/);
-  assert.match(contextSection, /<SourceAssertionsFields/);
-  assert.match(assertions, /observationFromRegistration/);
-});
 
 test("parser and repair choices answer the gate when paused, else seed a fresh run", () => {
   // AMENDED 2026-10-02 (Claude Code · Opus 5.5; owner 21:53 "can't click on anything"): the
@@ -65,11 +53,11 @@ test("parser and repair choices answer the gate when paused, else seed a fresh r
   assert.doesNotMatch(`${panel}\n${rerunHook}`, /apply_repair: true/);
 });
 
-test("the Test / Live switch is shown once; Review carries one small flag", () => {
+test("there is no mode switch or mode flag; Review shows the approval lock reason", () => {
   assert.doesNotMatch(review, /MatterModeSelector/);
   assert.doesNotMatch(review, /resource selected/);
   assert.doesNotMatch(surface, /operation destination/);
-  assert.match(surface, /data-testid="review-mode-flag"/);
+  assert.doesNotMatch(surface, /review-mode-flag/);
   assert.match(review, /APPROVAL_LOCK_REASON/);
 });
 

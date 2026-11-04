@@ -28,7 +28,7 @@ func mountApprovedWalkRoutes(existing, walks http.Handler) (http.Handler, error)
 // approvedWalkHandler binds walk starts and status to the existing Temporal client, queue and service token.
 // Inputs: configured client, task queue and mounted token path. Outputs: guarded walk routes or error.
 // Effects: credential validation only until requests arrive; choose over a separate scheduler or login.
-func approvedWalkHandler(temporalClient client.Client, taskQueue, serviceTokenFile string, databases ...platformpostgres.DB) (http.Handler, error) {
+func approvedWalkHandler(temporalClient client.Client, taskQueue string, databases ...platformpostgres.DB) (http.Handler, error) {
 	starter, err := approvedwalkflow.NewStarter(temporalClient, taskQueue)
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func approvedWalkHandler(temporalClient client.Client, taskQueue, serviceTokenFi
 			return nil, err
 		}
 	}
-	handler, err := runtimeapi.NewApprovedWalkHTTPHandler(starter, serviceTokenFile, checker)
+	handler, err := runtimeapi.NewApprovedWalkHTTPHandler(starter, checker)
 	if err != nil {
 		return nil, err
 	}

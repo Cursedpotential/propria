@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Sonnet (agent) · 2026-07-19 (drift-fix 2026-08-14 Claude Code · glm-5.2:cloud: Milvus → Weaviate per ADR-0040; note data-vector DOWN since 2026-08-10)_
 > _Current-product repair: Codex · GPT-5 · 2026-08-15._
-> _Neutral Portkey streaming chat: Codex · GPT-5 · 2026-08-16._
+> _Neutral streaming chat: Codex · GPT-5 · 2026-08-16; LiteLLM route replaces Portkey and Agno: Claude Code · Opus 5.5 · 2026-10-31._
 > _Runtime R2 and current inbound-auth contract: Codex · GPT-5.6-Sol · 2026-08-30._
 > _Graphiti routes removed, Sources line corrected: Claude Code · Opus 5.5 · 2026-09-27 (DF-24, DD-02)._
 <!-- Updated by: Codex (migration-passes/doc-patching) | Date: 2026-08-15 | Rev: 1 | Platform: Codex / win32 | Changes: Correct deploy path, layering, vector-store, and Knowledge status | Context: Align operator documentation with current source without claiming uncommitted work is deployed -->
@@ -31,10 +31,9 @@ see `deploy/workbench.yaml` for the Coolify deployment manifest and
 > confidence, redaction, or legal-release mutation.
 
 > **Neutral chat slice:** `/v1/chat` now accepts Vercel AI SDK UI messages and
-> returns a plain-text stream through Portkey. A saved `PORTKEY_CONFIG` is
-> mandatory so provider fallback and audit remain gateway-owned. The code is
-> locally tested and built but is not deployed; the live Coolify app still
-> tracks `workbench/sprint`, and activation remains owner-gated.
+> returns a plain-text stream from the LiteLLM proxy (`LITELLM_BASE_URL`, optional
+> `LITELLM_API_KEY_FILE`), the one model route for every Workbench model feature.
+> An unset or failing proxy answers with its real status and message.
 
 ## Layering
 
@@ -46,7 +45,7 @@ present and enforces this boundary. SDK-facing clients remain under `app/repo/`.
 |---|---|---|
 | `config` | `settings.py` | Runtime credential paths + LanceDB path + Platform URL + MCP server list |
 | `repo` | `object_store_client.py`, `lancedb_client.py`, `staging.py`, `mcp_client.py`, `spine_client.py`, `opencode_client.py` | Object storage + LanceDB + MCP + spine/OpenCode HTTP clients |
-| `service` | upload/files/promote/runs/inspect/flags/knowledge/tools/repairs/chat/Copilot/classification/sentiment/comparison modules | Business orchestration over repository clients and the neutral Portkey HTTP adapter |
+| `service` | upload/files/promote/runs/inspect/flags/knowledge/tools/repairs/chat/Copilot/classification/sentiment/comparison modules | Business orchestration over repository clients and the LiteLLM HTTP client |
 | `runtime` | matching FastAPI routers under `app/runtime/` | HTTP validation and error translation |
 
 ## Endpoints
@@ -82,8 +81,7 @@ present and enforces this boundary. SDK-facing clients remain under `app/repo/`.
   database status only, not an admissibility conclusion.
 - `GET /api/tools`, `POST /api/tools/call` — proxy to every configured MCP server (`MCP_SERVERS` env) for the Tool Explorer
 - `GET /api/documents/stats` — staging-table counts by status/type
-- `POST /v1/chat` — framework-neutral Vercel AI SDK text stream; Portkey saved
-  config owns routing/fallback and every request carries a trace id plus audit metadata.
+- `POST /v1/chat` — framework-neutral Vercel AI SDK text stream from the LiteLLM proxy; every request carries a request id.
 - `GET /health`, `GET /metrics`
 
 ## Inbound authentication
@@ -115,7 +113,7 @@ LanceDB + chunking/embedding pipeline). The workbench keeps the kit's layered
 `reranker.py`, `retrieval.py`, `summarizer.py`, the donor `chat.py`, `sessions.py`,
 `dashboard.py`, and their repo-layer counterparts) — this app is staging-only;
 the platform's own ingestion API owns chunking/embedding/vector writes. The
-current `app/runtime/chat.py` is new Horizon code: a stateless Portkey gateway
+current `app/runtime/chat.py` is new Horizon code: a stateless LiteLLM proxy
 adapter, not the donor retrieval/chat implementation.
 
 The donor kit's MIT license (Backblaze, Inc.) is preserved at

@@ -496,7 +496,7 @@ def cache_path(output_dir: Path, digest: str, *, version: str = VERSION) -> Path
     if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         raise ValueError("invalid retained image SHA-256")
     key = hashlib.sha256(f"{digest}:{version}".encode()).hexdigest()
-    return output_dir / "datasets" / "images" / "classification-cache" / key[:2] / f"{key}.json"
+    return output_dir / "si_datasets" / "images" / "classification-cache" / key[:2] / f"{key}.json"
 
 
 def _cache_result(target: Path, result: dict[str, Any], *, retry_after: float = 0) -> None:

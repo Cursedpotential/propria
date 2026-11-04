@@ -19,7 +19,7 @@ import (
 // Inputs: shared database/client/queue/service credential. Outputs: optional HTTP surface and restart recovery.
 // Effects: reads discovery configuration; malformed configuration leaves existing routes operational.
 // Choose at the existing starter composition; recovery resumes only committed analysis dispatches.
-func optionalDiscoveryHandler(db platformpostgres.DB, c client.Client, queue, tokenFile string) (http.Handler, func(context.Context)) {
+func optionalDiscoveryHandler(db platformpostgres.DB, c client.Client, queue string) (http.Handler, func(context.Context)) {
 	cfg, err := discoveryconfig.FromEnvironment()
 	if err != nil {
 		slog.Error("adaptive discovery route unavailable", "error", err)
@@ -38,7 +38,7 @@ func optionalDiscoveryHandler(db platformpostgres.DB, c client.Client, queue, to
 		slog.Error("adaptive discovery route unavailable: orchestration configuration")
 		return nil, nil
 	}
-	handler, err := runtimeapi.NewDiscoveryHTTPHandler(store, starter, tokenFile)
+	handler, err := runtimeapi.NewDiscoveryHTTPHandler(store, starter)
 	if err != nil {
 		slog.Error("adaptive discovery route unavailable: authentication configuration")
 		return nil, nil

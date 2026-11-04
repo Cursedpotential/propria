@@ -20,15 +20,12 @@ for parse-dryrun so no real parser/tool-registry state is required.
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import hmac
 import json
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Barrier, Lock
 from types import SimpleNamespace
 
 import pytest
@@ -37,7 +34,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 import server.api.inspect_routes as inspect_routes
-import server.case_management.authoritative_case_scope as case_scope
 from server.api.inspect_routes import register_inspect_routes
 
 # --- sql/0007_curation_and_flags.sql (mirrors tests/test_run_ledger.py's
@@ -53,30 +49,10 @@ _CASE_MATTER = "66666666-6666-4666-8666-666666666666"
 _CASE_COURT = "77777777-7777-4777-8777-777777777777"
 
 
-def _live_admission(**overrides):
-    return json.dumps({"operating_mode": "LIVE", "matter_id": _CASE_MATTER, "court_case_id": _CASE_COURT, **overrides})
-
-
 @pytest.fixture(autouse=True)
-def authoritative_header(monkeypatch):
-    """Approve the explicit synthetic pair with an in-memory authoritative header."""
+def configured_matter(monkeypatch):
+    """Configure the single matter id the flag route compares against."""
     monkeypatch.setenv("PROFFER_MATTER_ID", _CASE_MATTER)
-    monkeypatch.setenv("PROFFER_COURT_CASE_ID", _CASE_COURT)
-    monkeypatch.setenv("PROFFER_STARTER_URL", "http://synthetic-starter.invalid:8089")
-    observed = []
-
-    async def read_header(url):
-        # The route awaits the cancellable async verifier on its own event loop.
-        assert asyncio.get_running_loop().is_running()
-        observed.append(url)
-        return {
-            "mode": "LIVE",
-            "matter": {"id": _CASE_MATTER},
-            "court_case": {"id": _CASE_COURT, "matter_id": _CASE_MATTER},
-        }
-
-    monkeypatch.setattr(case_scope, "_read_authoritative_header", read_header)
-    return observed
 
 
 # 0007 was retired into sql/_stale/migrations-retired-20260907/ on 2026-09-07
@@ -187,9 +163,7 @@ class _FakeEngine:
 @pytest.fixture
 def client(monkeypatch):
     app = FastAPI()
-    register_inspect_routes(app, knowledge=None)
-    # Existing route tests exercise SQL admission; delegation has separate tests below.
-    monkeypatch.setattr(inspect_routes, "_verify_proffer_delegation", lambda *_: None)
+    register_inspect_routes(app)
     monkeypatch.setenv("PROFFER_MATTER_ID", _CASE_MATTER)
     return TestClient(app)
 
@@ -199,7 +173,7 @@ def client(monkeypatch):
 # =============================================================================
 
 
-def test_row_to_record_truncates_text_and_reports_full_len():
+def test_row_to_record_returns_full_text_and_len():
     long_text = "x" * 3000
     row = {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -223,7 +197,7 @@ def test_row_to_record_truncates_text_and_reports_full_len():
         "realization_events": [{"id": "event-1"}],
     }
     out = inspect_routes._row_to_record(row)
-    assert out["text"] == long_text[:2000]
+    assert out["text"] == long_text
     assert out["full_len"] == 3000
     assert "content" not in out  # renamed, not duplicated
     assert out["seq"] == 1
@@ -358,73 +332,6 @@ def _approval_result():
     )
 
 
-def test_third_party_approval_returns_replay_pending_without_projector(client, monkeypatch):
-    captured = {}
-
-    def fake_approve(conversation_id, **kwargs):
-        captured.update(conversation_id=conversation_id, **kwargs)
-        return _approval_result()
-
-    monkeypatch.setattr("server.evidence.message_projection.approve_third_party_conversation", fake_approve)
-    response = client.post(
-        f"/v1/third-party-conversations/{_CONVERSATION_ID}/approve",
-        json={
-            "sender_entity_ids": {_MESSAGE_ID: _SENDER_ENTITY_ID},
-            "participant_entity_ids": {_PARTICIPANT_ID: _RECIPIENT_ENTITY_ID},
-            "reason": "Compared raw export identities",
-        },
-    )
-
-    assert response.status_code == 200
-    assert response.json()["reprojection"]["status"] == "replay_pending"
-    assert captured["conversation_id"] == _CONVERSATION_ID
-    assert captured["actor"] == "owner"
-
-
-def test_third_party_approval_invokes_attached_projector(monkeypatch):
-    knowledge = object()
-    projector = object()
-    app = FastAPI()
-    register_inspect_routes(app, knowledge=knowledge, native_projector=projector)
-    client = TestClient(app)
-    monkeypatch.setattr(
-        "server.evidence.message_projection.approve_third_party_conversation",
-        lambda *args, **kwargs: _approval_result(),
-    )
-    replayed = {}
-
-    async def fake_reproject(handoff, projector):
-        replayed.update(handoff=handoff, projector=projector)
-        return 2
-
-    monkeypatch.setattr("server.evidence.workflows.reproject_approved_third_party", fake_reproject)
-    response = client.post(
-        f"/v1/third-party-conversations/{_CONVERSATION_ID}/approve",
-        json={
-            "sender_entity_ids": {_MESSAGE_ID: _SENDER_ENTITY_ID},
-            "participant_entity_ids": {_PARTICIPANT_ID: _RECIPIENT_ENTITY_ID},
-            "reason": "Compared raw export identities",
-        },
-    )
-
-    assert response.status_code == 200
-    assert response.json()["reprojection"] == {"status": "completed", "record_count": 2}
-    assert replayed["projector"] is projector
-
-
-def test_third_party_approval_rejects_spoofed_actor(client):
-    response = client.post(
-        f"/v1/third-party-conversations/{_CONVERSATION_ID}/approve",
-        json={
-            "sender_entity_ids": {_MESSAGE_ID: _SENDER_ENTITY_ID},
-            "participant_entity_ids": {_PARTICIPANT_ID: _RECIPIENT_ENTITY_ID},
-            "actor": "spoofed-reviewer",
-            "reason": "attempted spoof",
-        },
-    )
-    assert response.status_code == 422
-
-
 def test_list_records_q_adds_ilike_filter(client, monkeypatch):
     fake = _FakeEngine([0, []])
     monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
@@ -520,125 +427,6 @@ def test_inspect_pg_table_rejects_unapproved_schema_before_query(monkeypatch):
 def test_preview_value_bounds_text_and_json():
     assert inspect_routes._preview_value("x" * 3000)["truncated"] is True
     assert inspect_routes._preview_value({"content": "x" * 3000})["truncated"] is True
-
-
-def test_inspect_weaviate_collections_guards_failures(monkeypatch):
-    # Force the "no knowledge instance -> build a fresh Weaviate client" path
-    # to fail deterministically (this sandbox's network may or may not actually
-    # reach a live Weaviate at the default tailnet address, so the test must
-    # not rely on ambient reachability either way).
-    def _boom():
-        raise RuntimeError("connection refused")
-
-    monkeypatch.setattr("server.core.session.get_weaviate_client", _boom, raising=False)
-
-    out = inspect_routes._inspect_weaviate_collections(None)
-
-    assert isinstance(out, dict) and "error" in out
-
-
-def test_inspect_weaviate_collections_happy_path():
-    class _FakeProperty:
-        name = "content"
-        data_type = "TEXT"
-
-    class _FakeCfg:
-        properties = [_FakeProperty()]
-
-    class _FakeAgg:
-        total_count = 7
-
-    class _FakeAggregate:
-        def over_all(self, total_count=True):
-            return _FakeAgg()
-
-    class _FakeCollectionHandle:
-        aggregate = _FakeAggregate()
-
-    class _FakeCollections:
-        def list_all(self):
-            return {"Platform_knowledge": _FakeCfg()}
-
-        def get(self, name):
-            return _FakeCollectionHandle()
-
-    class _FakeClient:
-        collections = _FakeCollections()
-
-    class _FakeVectorDb:
-        collection = "platform_knowledge"
-
-        def get_client(self):
-            return _FakeClient()
-
-    class _FakeKnowledge:
-        vector_db = _FakeVectorDb()
-
-    out = inspect_routes._inspect_weaviate_collections(_FakeKnowledge())
-
-    assert out == [
-        {
-            "name": "Platform_knowledge",
-            "description": None,
-            "fields": [
-                {
-                    "name": "content",
-                    "type": "TEXT",
-                    "index_filterable": None,
-                    "index_searchable": None,
-                }
-            ],
-            "num_entities": 7,
-            "vectorizer": None,
-            "vector_index_type": None,
-            "vector_index_config": None,
-            "named_vectors": None,
-        }
-    ]
-
-
-def test_inspect_weaviate_objects_returns_dimensions_and_short_preview():
-    class _Object:
-        uuid = "00000000-0000-4000-8000-000000000001"
-        properties = {"case_id": "primary", "content": "bounded"}
-        vector = {"default": [float(i) for i in range(32)]}
-
-    class _Result:
-        objects = [_Object()]
-
-    class _Query:
-        def fetch_objects(self, **kwargs):
-            assert kwargs == {"limit": 2, "include_vector": True}
-            return _Result()
-
-    class _Handle:
-        query = _Query()
-
-    class _Collections:
-        def list_all(self, simple=True):
-            return {"Platform_knowledge": object()}
-
-        def get(self, name):
-            assert name == "Platform_knowledge"
-            return _Handle()
-
-    class _Client:
-        collections = _Collections()
-
-    class _VectorDb:
-        def get_client(self):
-            return _Client()
-
-    class _Knowledge:
-        vector_db = _VectorDb()
-
-    out = inspect_routes._inspect_weaviate_objects(_Knowledge(), "Platform_knowledge", limit=2)
-
-    vector = out["objects"][0]["vectors"][0]
-    assert vector["name"] == "default"
-    assert vector["dimensions"] == 32
-    assert vector["preview"] == [float(i) for i in range(16)]
-    assert vector["truncated"] is True
 
 
 # =============================================================================
@@ -1060,266 +848,6 @@ def test_create_flag_happy_path(client, monkeypatch):
     assert resp.json()["status"] == "open"
 
 
-def test_proffer_flag_rejects_snapshot_advanced_before_atomic_admission(client, monkeypatch):
-    handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
-    stale_attempt = "11111111-1111-1111-1111-111111111111"
-    current_attempt = "22222222-2222-2222-2222-222222222222"
-    fake = _FakeEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": current_attempt,
-                "mode_detail": _live_admission(),
-                "source_version_id": "33333333-3333-3333-3333-333333333333",
-                "matter_id": _CASE_MATTER,
-                "court_case_id": _CASE_COURT,
-            },
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-
-    response = client.post(
-        "/v1/flags/proffer-potential-promotion",
-        json=_proffer_request(
-            {
-                "preview_handle": handle,
-                "matter_mode": "REAL",
-                "scope": "chunk",
-                "target_id": "44444444-4444-4444-4444-444444444444",
-                "attempt_id": stale_attempt,
-                "actor_subject_uid": "subject-1",
-                "actor_username": "operator",
-                "claim": "Review this chunk later",
-            }
-        ),
-    )
-
-    assert response.status_code == 409
-    assert "does not match" in response.json()["detail"]
-    assert len(fake.calls) == 2
-    assert "pg_advisory_xact_lock(hashtextextended(:preview_handle, 0))" in fake.calls[0][0]
-    assert "ORDER BY snapshot.snapshot_seq DESC LIMIT 1" in fake.calls[1][0]
-    assert all("INSERT INTO analysis.corroboration_flag" not in statement for statement, _ in fake.calls)
-
-
-def test_proffer_mode_defaults_to_live_and_uses_single_configured_matter(client, monkeypatch):
-    matter_id = _CASE_MATTER
-    monkeypatch.setenv("PROFFER_MATTER_ID", matter_id)
-    monkeypatch.setenv("PROFFER_REAL_MATTER_ID", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-    assert inspect_routes._configured_proffer_matter("DEV") == inspect_routes._configured_proffer_matter("LIVE")
-    assert inspect_routes._configured_proffer_matter("TEST") == inspect_routes._configured_proffer_matter("REAL")
-
-    handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
-    attempt = "11111111-1111-1111-1111-111111111111"
-    fake = _FakeEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": attempt,
-                "source_version_id": "22222222-2222-2222-2222-222222222222",
-                "matter_id": matter_id,
-                "court_case_id": _CASE_COURT,
-                "mode_detail": _live_admission(),
-            },
-            True,
-            [],
-            _flag_row(target_kind="run", target_id=handle, notes='{"matter_mode":"LIVE"}'),
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    body = _proffer_request(
-        {
-            "preview_handle": handle,
-            "scope": "record",
-            "target_id": "33333333-3333-3333-3333-333333333333",
-            "attempt_id": attempt,
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-
-    response = client.post("/v1/flags/proffer-potential-promotion", json=body)
-
-    assert response.status_code == 201
-    metadata = json.loads(fake.calls[4][1]["notes"])
-    assert metadata["matter_mode"] == "LIVE"
-    assert fake.calls[1][1]["preview_handle"] == handle
-
-
-@pytest.mark.parametrize("mode", ["DEV", "TEST"])
-def test_proffer_dev_potential_promotion_is_blocked_before_database(client, monkeypatch, mode, authoritative_header):
-    fake = _FakeEngine([])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    body = _proffer_request(
-        {
-            "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-            "matter_mode": mode,
-            "scope": "record",
-            "target_id": "33333333-3333-3333-3333-333333333333",
-            "attempt_id": "11111111-1111-1111-1111-111111111111",
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-
-    response = client.post("/v1/flags/proffer-potential-promotion", json=body)
-
-    assert response.status_code == 409
-    assert "isolated workspace" in response.json()["detail"]
-    assert fake.calls == []
-    assert authoritative_header == []
-
-
-def test_proffer_flag_rejects_unknown_operating_mode_before_database(client, monkeypatch, authoritative_header):
-    fake = _FakeEngine([])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    body = _proffer_request(
-        {
-            "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-            "matter_mode": "STAGING",
-            "scope": "record",
-            "target_id": "33333333-3333-3333-3333-333333333333",
-            "attempt_id": "11111111-1111-1111-1111-111111111111",
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-
-    response = client.post("/v1/flags/proffer-potential-promotion", json=body)
-
-    assert response.status_code == 422
-    assert fake.calls == []
-    assert authoritative_header == []
-
-
-@pytest.mark.parametrize(
-    "defect,status",
-    [
-        ("missing-matter", 503),
-        ("missing-court", 503),
-        ("retired", 503),
-        ("arbitrary-matter", 502),
-        ("foreign-court", 502),
-        ("foreign-court-parent", 502),
-        ("missing-court-parent", 502),
-        ("DEV-header", 502),
-        ("unknown-header", 502),
-        ("malformed-header", 502),
-        ("unavailable", 503),
-    ],
-)
-def test_authoritative_case_denial_precedes_every_sql_access(client, monkeypatch, authoritative_header, defect, status):
-    """Require remote authority before even obtaining a SQL engine for Live writes."""
-    if defect == "missing-matter":
-        monkeypatch.delenv("PROFFER_MATTER_ID")
-        monkeypatch.setenv("PROFFER_REAL_MATTER_ID", _CASE_MATTER)
-    elif defect == "missing-court":
-        monkeypatch.delenv("PROFFER_COURT_CASE_ID")
-    elif defect == "retired":
-        monkeypatch.setenv("PROFFER_MATTER_ID", "deadbeef-dead-beef-dead-beefdeadbeef")
-    elif defect == "arbitrary-matter":
-        monkeypatch.setenv("PROFFER_MATTER_ID", _PARTICIPANT_ID)
-    else:
-        header = {
-            "mode": "LIVE",
-            "matter": {"id": _CASE_MATTER},
-            "court_case": {"id": _CASE_COURT, "matter_id": _CASE_MATTER},
-        }
-        if defect == "foreign-court":
-            header["court_case"]["id"] = _PARTICIPANT_ID
-        elif defect == "foreign-court-parent":
-            header["court_case"]["matter_id"] = _PARTICIPANT_ID
-        elif defect == "missing-court-parent":
-            header["court_case"].pop("matter_id")
-        elif defect == "DEV-header":
-            header["mode"] = "DEV"
-        elif defect == "unknown-header":
-            header["mode"] = "REAL"
-        elif defect == "malformed-header":
-            header = {}
-
-        async def read(_):
-            if defect == "unavailable":
-                raise case_scope.CaseScopeVerificationError("Proffer authoritative case verification is unavailable")
-            return header
-
-        monkeypatch.setattr(case_scope, "_read_authoritative_header", read)
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: pytest.fail("denied write obtained SQL engine"))
-    response = client.post(
-        "/v1/flags/proffer-potential-promotion",
-        json=_proffer_request(
-            {
-                "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-                "matter_mode": "LIVE",
-                "scope": "record",
-                "target_id": _PARTICIPANT_ID,
-                "attempt_id": _CONVERSATION_ID,
-                "actor_subject_uid": "subject-1",
-                "actor_username": "operator",
-                "claim": "Review later",
-            }
-        ),
-    )
-    assert response.status_code == status
-    if defect in ("missing-matter", "missing-court", "retired"):
-        assert authoritative_header == []
-
-
-@pytest.mark.parametrize(
-    "mode_detail",
-    [
-        None,
-        "",
-        "{}",
-        "[]",
-        "not-json",
-        '{"operating_mode":"DEV"}',
-        '{"operating_mode":"REAL"}',
-        '{"operating_mode":"LIVE"}',
-        _live_admission(matter_id=_PARTICIPANT_ID),
-        _live_admission(court_case_id=_PARTICIPANT_ID),
-        _live_admission(court_case_id=None),
-    ],
-)
-def test_proffer_flag_cannot_infer_live_admission_from_same_case(client, monkeypatch, mode_detail):
-    fake = _FakeEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": "11111111-1111-1111-1111-111111111111",
-                "source_version_id": "22222222-2222-2222-2222-222222222222",
-                "matter_id": _CASE_MATTER,
-                "court_case_id": _CASE_COURT,
-                "mode_detail": mode_detail,
-            },
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.post(
-        "/v1/flags/proffer-potential-promotion",
-        json=_proffer_request(
-            {
-                "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-                "matter_mode": "LIVE",
-                "scope": "record",
-                "target_id": "33333333-3333-3333-3333-333333333333",
-                "attempt_id": "11111111-1111-1111-1111-111111111111",
-                "actor_subject_uid": "subject-1",
-                "actor_username": "operator",
-                "claim": "Review later",
-            }
-        ),
-    )
-    assert response.status_code == 409
-    assert "admission" in response.json()["detail"]
-    assert len(fake.calls) == 2
-    assert "context.proffer_preview_event" in fake.calls[1][0]
-    assert all("INSERT" not in statement for statement, _ in fake.calls)
-
-
 def test_proffer_flag_persists_after_atomic_current_target_check(client, monkeypatch):
     handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
     attempt = "11111111-1111-1111-1111-111111111111"
@@ -1331,7 +859,6 @@ def test_proffer_flag_persists_after_atomic_current_target_check(client, monkeyp
             {
                 "normalized_generation_id": attempt,
                 "source_version_id": source_version,
-                "mode_detail": _live_admission(),
                 "matter_id": _CASE_MATTER,
                 "court_case_id": _CASE_COURT,
             },
@@ -1396,108 +923,6 @@ def test_proffer_flag_persists_after_atomic_current_target_check(client, monkeyp
     )
 
 
-@pytest.mark.parametrize("wire_mode,key_mode", [("REAL", "REAL"), ("REAL", "LIVE"), ("LIVE", "LIVE")])
-def test_live_receipt_replays_exact_legacy_real_notes_without_rewriting_or_inserting(
-    client, monkeypatch, wire_mode, key_mode
-):
-    """Preserve a rolling-upgrade legacy row only for the same complete metadata/key."""
-    fields = {
-        "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-        "matter_mode": wire_mode,
-        "scope": "record",
-        "target_id": _PARTICIPANT_ID,
-        "attempt_id": _CONVERSATION_ID,
-        "actor_subject_uid": "subject-1",
-        "actor_username": "operator",
-        "claim": "Review later",
-    }
-    raw_key = _proffer_request({**fields, "matter_mode": "REAL"})["idempotency_key"]
-    canonical_key = _proffer_request({**fields, "matter_mode": "LIVE"})["idempotency_key"]
-    assert raw_key != canonical_key
-    body = {**fields, "idempotency_key": raw_key if key_mode == "REAL" else canonical_key}
-    metadata = {
-        "contract": "proffer-potential-promotion/v1",
-        "classification": "potential_promotion",
-        **{key: value for key, value in body.items() if key != "claim"},
-        "matter_mode": "REAL",
-    }
-    legacy_notes = json.dumps(metadata, sort_keys=True, separators=(",", ":"))
-    original = _flag_row(
-        flag_id="legacy-original",
-        target_kind="run",
-        target_id=fields["preview_handle"],
-        claim=fields["claim"],
-        notes=legacy_notes,
-    )
-
-    class ExactLegacyEngine(_FakeEngine):
-        def _next_value(self):
-            value = super()._next_value()
-            if self._i == 4:
-                sql, params = self.calls[-1]
-                assert "(notes = :notes OR notes = :legacy_notes)" in sql
-                assert params["legacy_notes"] == legacy_notes
-                canonical_metadata = json.loads(params["notes"])
-                assert canonical_metadata == {**metadata, "matter_mode": "LIVE"}
-                assert params["claim"] == fields["claim"]
-            return value
-
-    fake = ExactLegacyEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": _CONVERSATION_ID,
-                "source_version_id": _MESSAGE_ID,
-                "matter_id": _CASE_MATTER,
-                "court_case_id": _CASE_COURT,
-                "mode_detail": _live_admission(),
-            },
-            True,
-            [original],
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.post("/v1/flags/proffer-potential-promotion", json=body)
-    assert response.status_code == 201
-    assert response.json()["flag_id"] == "legacy-original"
-    assert response.json()["notes"] == legacy_notes
-    assert len(fake.calls) == 4 and all("INSERT" not in sql for sql, _ in fake.calls)
-
-
-def test_live_and_legacy_real_duplicate_notes_remain_a_conflict(client, monkeypatch):
-    """Require manual review when both compatible stored representations exist."""
-    body = _proffer_request(
-        {
-            "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-            "matter_mode": "REAL",
-            "scope": "record",
-            "target_id": _PARTICIPANT_ID,
-            "attempt_id": _CONVERSATION_ID,
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-    fake = _FakeEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": _CONVERSATION_ID,
-                "source_version_id": _MESSAGE_ID,
-                "matter_id": _CASE_MATTER,
-                "court_case_id": _CASE_COURT,
-                "mode_detail": _live_admission(),
-            },
-            True,
-            [_flag_row(flag_id="live"), _flag_row(flag_id="real")],
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.post("/v1/flags/proffer-potential-promotion", json=body)
-    assert response.status_code == 409 and "duplicate" in response.json()["detail"]
-    assert len(fake.calls) == 4 and all("INSERT" not in sql for sql, _ in fake.calls)
-
-
 def test_proffer_flag_rejects_target_missing_from_current_attempt(client, monkeypatch):
     handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
     attempt = "11111111-1111-1111-1111-111111111111"
@@ -1509,7 +934,6 @@ def test_proffer_flag_rejects_target_missing_from_current_attempt(client, monkey
                 "source_version_id": "22222222-2222-2222-2222-222222222222",
                 "matter_id": _CASE_MATTER,
                 "court_case_id": _CASE_COURT,
-                "mode_detail": _live_admission(),
             },
             False,
         ]
@@ -1538,80 +962,6 @@ def test_proffer_flag_rejects_target_missing_from_current_attempt(client, monkey
     assert all("INSERT INTO analysis.corroboration_flag" not in statement for statement, _ in fake.calls)
 
 
-def test_proffer_flag_rejects_mode_when_durable_matter_disagrees(client, monkeypatch):
-    fake = _FakeEngine(
-        [
-            None,
-            {
-                "normalized_generation_id": "11111111-1111-1111-1111-111111111111",
-                "mode_detail": _live_admission(),
-                "source_version_id": "22222222-2222-2222-2222-222222222222",
-                "matter_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                "court_case_id": _CASE_COURT,
-            },
-        ]
-    )
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.post(
-        "/v1/flags/proffer-potential-promotion",
-        json=_proffer_request(
-            {
-                "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-                "matter_mode": "REAL",
-                "scope": "record",
-                "target_id": "33333333-3333-3333-3333-333333333333",
-                "attempt_id": "11111111-1111-1111-1111-111111111111",
-                "actor_subject_uid": "subject-1",
-                "actor_username": "operator",
-                "claim": "Review later",
-            }
-        ),
-    )
-    assert response.status_code == 409
-    assert len(fake.calls) == 2
-
-
-@pytest.mark.parametrize(
-    "court_case_id", ["missing", None, "", "not-a-uuid", "00000000-0000-0000-0000-000000000000", _PARTICIPANT_ID]
-)
-def test_live_receipt_and_approved_matter_cannot_override_registered_source_court(
-    client, monkeypatch, authoritative_header, court_case_id
-):
-    """Deny missing, nil, invalid or foreign source courts before lookup or insert."""
-    snapshot = {
-        "normalized_generation_id": _CONVERSATION_ID,
-        "source_version_id": _MESSAGE_ID,
-        "matter_id": _CASE_MATTER,
-        "mode_detail": _live_admission(),
-    }
-    if court_case_id != "missing":
-        snapshot["court_case_id"] = court_case_id
-    fake = _FakeEngine([None, snapshot])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.post(
-        "/v1/flags/proffer-potential-promotion",
-        json=_proffer_request(
-            {
-                "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-                "matter_mode": "LIVE",
-                "scope": "record",
-                "target_id": _PARTICIPANT_ID,
-                "attempt_id": _CONVERSATION_ID,
-                "actor_subject_uid": "subject-1",
-                "actor_username": "operator",
-                "claim": "Review later",
-            }
-        ),
-    )
-    assert response.status_code == 409
-    assert "source court case" in response.json()["detail"]
-    assert len(authoritative_header) == 1
-    assert len(fake.calls) == 2
-    assert "pg_advisory_xact_lock" in fake.calls[0][0]
-    assert "version.court_case_id" in fake.calls[1][0]
-    assert all("INSERT" not in sql and "FROM analysis.corroboration_flag" not in sql for sql, _ in fake.calls)
-
-
 def test_create_flag_422_unknown_target_kind(client):
     resp = client.post("/v1/flags", json={"target_kind": "bogus", "target_id": "x", "claim": "c"})
     assert resp.status_code == 422
@@ -1638,176 +988,6 @@ def test_generic_flag_routes_cannot_forge_or_replace_proffer_provenance(client, 
     assert changed.status_code == 409
     assert len(fake.calls) == 1
     assert "FOR UPDATE" in fake.calls[0][0]
-
-
-def test_proffer_flag_list_returns_more_than_generic_default_and_rejects_overflow(client, monkeypatch):
-    handle = "preview_handle_abcdefghijklmnopqrstuvwxyz"
-    rows = [_flag_row(flag_id=f"flag-{i}", target_kind="run", target_id=handle) for i in range(75)]
-    fake = _FakeEngine([rows])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = client.get("/v1/flags/proffer-potential-promotion", params={"preview_handle": handle})
-    assert response.status_code == 200
-    assert len(response.json()["flags"]) == 75
-    assert "ORDER BY created_at, flag_id LIMIT 2001" in fake.calls[0][0]
-
-    overflow = _FakeEngine([[*rows] * 27])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: overflow)
-    response = client.get("/v1/flags/proffer-potential-promotion", params={"preview_handle": handle})
-    assert response.status_code == 409
-
-
-def test_proffer_delegation_rejects_tampered_actor_before_database(monkeypatch, tmp_path, authoritative_header):
-    key_file = tmp_path / "delegation-key"
-    key = b"test-only-proffer-delegation-key-1234567890"
-    key_file.write_bytes(key)
-    monkeypatch.setattr(inspect_routes, "_PROFFER_DELEGATION_KEY_FILE", key_file)
-    monkeypatch.setenv("PROFFER_MATTER_ID", _CASE_MATTER)
-    monkeypatch.setenv("PROFFER_REAL_MATTER_ID", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-    body = _proffer_request(
-        {
-            "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-            "matter_mode": "TEST",
-            "scope": "record",
-            "target_id": "33333333-3333-3333-3333-333333333333",
-            "attempt_id": "11111111-1111-1111-1111-111111111111",
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-    issued_at = str(int(time.time()))
-    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-    signature = hmac.new(key, issued_at.encode() + b"." + canonical, hashlib.sha256).hexdigest()
-    app = FastAPI()
-    register_inspect_routes(app, knowledge=None)
-    fake = _FakeEngine([])
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: fake)
-    response = TestClient(app).post(
-        "/v1/flags/proffer-potential-promotion",
-        json={**body, "actor_subject_uid": "forged-subject"},
-        headers={"X-Proffer-Flag-Issued-At": issued_at, "X-Proffer-Flag-Signature": signature},
-    )
-    assert response.status_code == 401
-    assert fake.calls == []
-    assert authoritative_header == []
-
-
-def test_signed_proffer_replay_is_atomic_and_stale_or_conflicting_reuse_denies(monkeypatch, tmp_path):
-    key = b"test-only-proffer-delegation-key-1234567890"
-    key_file = tmp_path / "delegation-key"
-    key_file.write_bytes(key)
-    monkeypatch.setattr(inspect_routes, "_PROFFER_DELEGATION_KEY_FILE", key_file)
-    monkeypatch.setenv("PROFFER_MATTER_ID", _CASE_MATTER)
-    monkeypatch.setenv("PROFFER_REAL_MATTER_ID", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
-
-    class ReplayEngine:
-        def __init__(self):
-            self.lock = Lock()
-            self.rows = []
-            self.calls = []
-            self.current_attempt = "11111111-1111-1111-1111-111111111111"
-
-        def begin(self):
-            return self
-
-        def __enter__(self):
-            self.lock.acquire()
-            return self
-
-        def __exit__(self, *_args):
-            self.lock.release()
-
-        def execute(self, statement, params=None):
-            sql = str(statement)
-            self.calls.append(sql)
-            if "pg_advisory_xact_lock" in sql:
-                return _FakeResult(None)
-            if "FROM context.proffer_preview_binding" in sql:
-                return _FakeResult(
-                    {
-                        "normalized_generation_id": self.current_attempt,
-                        "mode_detail": _live_admission(),
-                        "source_version_id": "22222222-2222-2222-2222-222222222222",
-                        "matter_id": _CASE_MATTER,
-                        "court_case_id": _CASE_COURT,
-                    }
-                )
-            if "SELECT EXISTS" in sql:
-                return _FakeResult(True)
-            if "ORDER BY created_at, flag_id LIMIT 2" in sql:
-                return _FakeResult(
-                    [
-                        row
-                        for row in self.rows
-                        if row["target_id"] == params["target_id"]
-                        and row["claim"] == params["claim"]
-                        and row["notes"] in (params["notes"], params["legacy_notes"])
-                    ]
-                )
-            if "INSERT INTO analysis.corroboration_flag" in sql:
-                row = _flag_row(
-                    flag_id=f"flag-{len(self.rows) + 1}",
-                    target_kind="run",
-                    target_id=params["target_id"],
-                    claim=params["claim"],
-                    notes=params["notes"],
-                )
-                self.rows.append(row)
-                return _FakeResult(row)
-            raise AssertionError(f"unexpected SQL: {sql}")
-
-    engine = ReplayEngine()
-    monkeypatch.setattr(inspect_routes, "_get_engine", lambda: engine)
-    app = FastAPI()
-    register_inspect_routes(app, knowledge=None)
-    body = _proffer_request(
-        {
-            "preview_handle": "preview_handle_abcdefghijklmnopqrstuvwxyz",
-            "matter_mode": "REAL",
-            "scope": "record",
-            "target_id": "33333333-3333-3333-3333-333333333333",
-            "attempt_id": engine.current_attempt,
-            "actor_subject_uid": "subject-1",
-            "actor_username": "operator",
-            "claim": "Review later",
-        }
-    )
-    headers = _signed_proffer_headers(key, body)
-    start = Barrier(2)
-
-    def submit():
-        start.wait()
-        return TestClient(app).post("/v1/flags/proffer-potential-promotion", json=body, headers=headers)
-
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        responses = list(workers.map(lambda _: submit(), range(2)))
-    assert [response.status_code for response in responses] == [201, 201]
-    assert [response.json()["flag_id"] for response in responses] == ["flag-1", "flag-1"]
-    assert len(engine.rows) == 1
-    assert sum("INSERT INTO analysis.corroboration_flag" in sql for sql in engine.calls) == 1
-    assert "pg_advisory_xact_lock" in engine.calls[0]
-    assert "ORDER BY created_at, flag_id LIMIT 2" in engine.calls[3]
-    assert "INSERT INTO analysis.corroboration_flag" in engine.calls[4]
-
-    repeated = TestClient(app).post("/v1/flags/proffer-potential-promotion", json=body, headers=headers)
-    assert repeated.status_code == 201
-    assert repeated.json()["flag_id"] == "flag-1"
-    assert len(engine.rows) == 1
-
-    changed_claim = {**body, "claim": "Different reason"}
-    conflict = TestClient(app).post(
-        "/v1/flags/proffer-potential-promotion",
-        json=changed_claim,
-        headers=_signed_proffer_headers(key, changed_claim),
-    )
-    assert conflict.status_code == 409
-    assert "idempotency key conflicts" in conflict.json()["detail"]
-    assert len(engine.rows) == 1
-
-    engine.current_attempt = "44444444-4444-4444-4444-444444444444"
-    stale = TestClient(app).post("/v1/flags/proffer-potential-promotion", json=body, headers=headers)
-    assert stale.status_code == 409
-    assert len(engine.rows) == 1
 
 
 def test_empty_evidence_wanted_is_a_postgresql_text_array():

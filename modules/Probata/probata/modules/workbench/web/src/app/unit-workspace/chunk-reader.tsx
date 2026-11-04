@@ -14,12 +14,11 @@ export function WorkspaceChunkReader({ handle }: { handle: string }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const client = useQueryClient();
-  const mode = params.get("mode") ?? "LIVE";
-  const queryKey = ["workspace-chunks", mode, handle];
+  const queryKey = ["workspace-chunks", handle];
   const query = useInfiniteQuery({ queryKey, initialPageParam: "",
     queryFn: ({ pageParam, signal }) => readWorkspaceChunks(handle, pageParam, signal),
     getNextPageParam: page => page.next_cursor || undefined, maxPages: 4,
-    enabled: mode === "LIVE", retry: false, refetchOnWindowFocus: false });
+    retry: false, refetchOnWindowFocus: false });
   const pages = query.data?.pages;
   const snapshot = pages?.at(-1);
   const expectedVersion = params.get("source_version");
@@ -29,14 +28,14 @@ export function WorkspaceChunkReader({ handle }: { handle: string }) {
   const items = useMemo(() => [...new Map((pages ?? []).flatMap(page => page.items).map(item => [item.id, item])).values()], [pages]);
   const selected = params.get("chunk");
   const section = snapshot?.sections.find(entry => entry.id === "chunks");
-  const readParams = new URLSearchParams({ [isHumanPreviewHandle(handle) ? "package" : "resource"]: handle, section: "chunks", mode: params.get("mode") ?? "LIVE" });
+  const readParams = new URLSearchParams({ [isHumanPreviewHandle(handle) ? "package" : "resource"]: handle, section: "chunks" });
   return <div className="min-w-0 space-y-3 p-4" aria-label="Selected source chunks">
     <div className="flex flex-wrap gap-3">
-      <AppLink className="underline" href={`/workspace?${new URLSearchParams({ mode })}`}>Choose another source</AppLink>
+      <AppLink className="underline" href="/workspace">Choose another source</AppLink>
       <AppLink className="underline" href={`/read?${readParams}`}>Open source package</AppLink>
-      <button className="pw-button" disabled={query.isFetching || mode !== "LIVE"} onClick={() => void client.resetQueries({ queryKey, exact: true })}>Reload chunks</button>
+      <button className="pw-button" disabled={query.isFetching} onClick={() => void client.resetQueries({ queryKey, exact: true })}>Reload chunks</button>
     </div>
-    {mode !== "LIVE" ? <p role="alert">This retained chunk reader is available in Live mode. The selected mode was not changed.</p> : query.isPending && <p role="status">Reading selected source chunks…</p>}
+    {query.isPending && <p role="status">Reading selected source chunks…</p>}
     {query.isError && <div role="alert"><p>{query.error.message}</p><p>The selected source is retained. No other source or historical output was substituted.</p></div>}
     {mismatch && <p role="alert">The reader returned a different source version. Reopen the selected source before reading chunks.</p>}
     {snapshot && !mismatch && <>

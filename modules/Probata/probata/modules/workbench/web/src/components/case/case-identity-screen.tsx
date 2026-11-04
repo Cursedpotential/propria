@@ -38,7 +38,6 @@ import {
   type CatalogUnknown,
 } from "@/lib/case-identity-client";
 import { buildAdvocatioEntityUrl } from "@/lib/advocatio-link";
-import { useFixedCase } from "@/lib/fixed-case-context";
 
 const ROLE_LABEL: Record<string, string> = {
   user: "Owner (you)",
@@ -440,14 +439,14 @@ function RecordDrawer({ view, open, onClose, focus }: { view: CaseIdentityView; 
 }
 
 export function CaseIdentityScreen() {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   // Changing policy discards open dialogs and their idempotency keys, even when
   // the next read hits a warm cache. A stale Live header must never save in Dev.
   return <ModeScopedCaseIdentityScreen key={mode} />;
 }
 
 function ModeScopedCaseIdentityScreen() {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const query = useQuery({ queryKey: ["case-identity", mode], queryFn: () => getCaseIdentity(mode) });
   const [identifierTarget, setIdentifierTarget] = useState<IdentifierDialogTarget | null>(null);
   const [personTarget, setPersonTarget] = useState<CasePerson | null | undefined>(undefined);

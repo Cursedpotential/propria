@@ -11,60 +11,44 @@ import json
 import os
 import uuid
 from contextlib import suppress
-from datetime import timedelta
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from surrealdb import RecordID
 from temporalio import activity
 
-from ..context.api import require_context_service
 from ..context.models import SourceVersion
 from ..context.store import source_key
-from ..projections.surrealfs_service import workspace_write_lock
-from .synapse import canonical, operation_key
+from ..identity import Identity, caller_with_matter
+from .synapse import MAX_PAYLOAD_BYTES, canonical, operation_key
 from .synapse_activity import graph_session
-from .unit_models import RegisterUnitCommand, UnitDeclaration
+from .unit_models import RegisterUnitCommand
 
 SCOPE = "intake-probata-rebuild-20261029"
 FIELDS = ("source_kind", "platform", "medium", "device", "account", "category")
-router = APIRouter(prefix="/context/unit-catalog", tags=["logical-units"],
-                   dependencies=[Depends(require_context_service)])
-
-
-def caller(request: Request) -> tuple[str, str]:
-    """Resolve trusted actor/matter headers and reject conflicting propagated subjects.
-
-    Inputs: service-authenticated request. Output: actor and approved matter. Effects:
-    none; use for command and read paths before connecting to private hosted state.
-    """
-    first = request.headers.get("X-Propria-Subject", "")
-    second = request.headers.get("X-authentik-uid", "")
-    subject = first or second
-    matter = request.headers.get("X-Propria-Matter-Id", "")
-    if first and second and first != second:
-        raise HTTPException(403, "Propagated subjects do not match")
-    if not subject.strip() or not matter.strip() or len(subject) > 512 or len(matter) > 512:
-        raise HTTPException(403, "Authenticated actor and server-approved matter required")
-    return subject, matter
+router = APIRouter(prefix="/context/unit-catalog", tags=["logical-units"])
+Caller = Annotated[Identity, Depends(caller_with_matter)]
 
 
 async def schema(store) -> None:
-    """Add projection metadata tables/indexes within the existing workspace database.
+    """Define the unit-catalog tables and indexes (additive, idempotent).
 
-    Inputs: connected repository. Output: none. Effects: additive DDL only during
-    an Activity write; the resolver index is a pointer projection, not a new authority.
+    Inputs: connected repository. Output: none. Effects: DDL only. It runs once per database per
+    process, from synapse_activity.graph_session at app and worker startup, never per request.
+    The indexes carry scope, matter and unit only: the sign-in subject is not part of any key.
     """
+    await store._query("""REMOVE INDEX IF EXISTS context_unit_catalog_scope ON context_unit_catalog;
+        REMOVE INDEX IF EXISTS context_unit_source_pin ON context_unit_source_lookup;
+        REMOVE INDEX IF EXISTS context_unit_source_membership ON context_unit_source_lookup;""")
     await store._query("""DEFINE TABLE IF NOT EXISTS context_unit_catalog SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS context_unit_catalog_scope ON context_unit_catalog
-        FIELDS scope, actor, matter_id, unit_id UNIQUE;
+        DEFINE INDEX IF NOT EXISTS context_unit_catalog_by_matter ON context_unit_catalog
+        FIELDS scope, matter_id, unit_id UNIQUE;
         DEFINE TABLE IF NOT EXISTS context_unit_source_lookup SCHEMALESS;
-        DEFINE INDEX IF NOT EXISTS context_unit_source_pin ON context_unit_source_lookup
-        FIELDS scope, actor, matter_id, source_ref, provider_version_id, active;
-        DEFINE INDEX IF NOT EXISTS context_unit_source_membership ON context_unit_source_lookup
-        FIELDS scope, actor, matter_id, unit_id;""")
+        DEFINE INDEX IF NOT EXISTS context_unit_source_by_pin ON context_unit_source_lookup
+        FIELDS scope, matter_id, source_ref, provider_version_id, active;
+        DEFINE INDEX IF NOT EXISTS context_unit_source_by_unit ON context_unit_source_lookup
+        FIELDS scope, matter_id, unit_id;""")
 
 
 def go_assigned_unit_id(subject: str, matter: str, request_key: str) -> str:
@@ -109,10 +93,13 @@ def classification(source: dict) -> dict:
 
 
 async def project(request: dict, *, enrich: bool) -> dict:
-    """Project one registered source reference with locked, retry-safe unit membership.
+    """Project one registered source reference with CAS-protected, retry-safe unit membership.
 
-    Inputs: exact LIVE actor/matter/unit/source/generation. Output: revision receipt.
-    Effects: hosted reads and mutable projection only; preserves native records and pins.
+    Inputs: exact subject/matter/unit/source/generation. Output: revision receipt.
+    Effects: hosted reads and mutable projection only; preserves native records and pins. The
+    row is rewritten whole, so top-level fields the projection does not compute (a package's
+    ``container_id``) are carried over from the previous row instead of being dropped. Choose it
+    through the register or enrich Activity; it never links a unit to a container itself.
     """
     if enrich:
         operation_key(request)
@@ -120,9 +107,7 @@ async def project(request: dict, *, enrich: bool) -> dict:
         for field in ("subject", "matter_id", "unit_id", "occurrence_id", "version_id"):
             if not isinstance(request.get(field), str) or not request[field].strip() or len(request[field]) > 512:
                 raise ValueError("Exact actor and source references are required")
-    if request.get("mode") != "LIVE":
-        raise ValueError("LIVE unit projection required")
-    async with graph_session(request["subject"]) as (store, _, binding):
+    async with graph_session(request["subject"]) as (store, _, _):
         args = [request[k] for k in ("matter_id", "occurrence_id", "version_id")]
         source = await store.get_source(*args)
         if source is None or source.unit_id != request["unit_id"]:
@@ -174,57 +159,59 @@ async def project(request: dict, *, enrich: bool) -> dict:
                    "selection": {k: request.get(k) for k in ("unit_id", "occurrence_id", "version_id", "generation_id")},
                    "generation": generation.model_dump(mode="json") if generation else None,
                    "metadata_state": "enriched_from_retained_generation" if enrich else "registered_before_extraction"}
-        key = identity([SCOPE, binding.actor, request["matter_id"], request["unit_id"]])
+        key = identity([SCOPE, request["matter_id"], request["unit_id"]])
         selection_key = identity([request["occurrence_id"], request["version_id"], request.get("generation_id") or ""])
-        async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
-            await schema(store)
-            old = (await store._query("SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}))[0]
-            row = json.loads(old["payload_json"]) if old else {"unit_id": request["unit_id"], "versions": {}}
-            if row.get("declaration"):
-                version["missing_metadata"] = [v for v in version["missing_metadata"] if v != "package_membership"]
-                version["classification"]["category"] = row["declaration"]["category"]
-                version["classification_basis"]["category"] = {"kind": "explicit_unit_declaration", "locator": "declaration.category"}
-                version["missing_metadata"] = [v for v in version["missing_metadata"] if v != "category"]
-            if enrich:
-                pending = identity([request["occurrence_id"], request["version_id"], ""])
-                row["versions"].pop(pending, None)
-            previous = row["versions"].get(selection_key)
-            if previous and previous.get("metadata_state") == "enriched_from_retained_generation" and not enrich:
-                return {"unit_id": row["unit_id"], "revision": old["revision"], "status": "already_enriched"}
-            if previous == version:
-                return {"unit_id": row["unit_id"], "revision": old["revision"], "status": "unchanged"}
-            row["versions"][selection_key] = version
-            values = list(row["versions"].values())
-            aggregate = {}
-            for field in FIELDS:
-                distinct = {v["classification"][field] for v in values}
-                aggregate[field] = next(iter(distinct)) if len(distinct) == 1 else "mixed"
-            row.update(classification=aggregate, missing_metadata=sorted({f for v in values for f in v["missing_metadata"]}))
-            starts = [v["temporal_bounds"]["start"] for v in values if v["temporal_bounds"]["start"]]
-            ends = [v["temporal_bounds"]["end"] for v in values if v["temporal_bounds"]["end"]]
-            row["date_start"] = min(starts, key=datetime.fromisoformat) if starts else None
-            row["date_end"] = max(ends, key=datetime.fromisoformat) if ends else None
-            revision = (old["revision"] if old else 0) + 1
-            document = {"scope": SCOPE, "actor": binding.actor, "matter_id": request["matter_id"],
-                        "unit_id": request["unit_id"], "revision": revision, **aggregate,
-                        "facets": {f: sorted({v["classification"][f] for v in values}) for f in FIELDS},
-                        "date_start": row["date_start"], "date_end": row["date_end"],
-                        "missing_metadata": row["missing_metadata"], "payload_json": canonical(row)}
-            await store._query("""BEGIN TRANSACTION;
-                LET $old = (SELECT * FROM ONLY $id);
-                IF ($old.revision ?? 0) != $expected { THROW 'context_unit_catalog_conflict'; };
-                UPSERT $id CONTENT $document;
-                COMMIT TRANSACTION;""", {"id": RecordID("context_unit_catalog", key),
-                                          "expected": revision - 1, "document": document})
-            return {"unit_id": row["unit_id"], "revision": revision, "metadata_state": version["metadata_state"],
-                    "missing_metadata": row["missing_metadata"]}
+        old = (await store._query("SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}))[0]
+        row = json.loads(old["payload_json"]) if old else {"unit_id": request["unit_id"], "versions": {}}
+        if row.get("declaration"):
+            version["missing_metadata"] = [v for v in version["missing_metadata"] if v != "package_membership"]
+            version["classification"]["category"] = row["declaration"]["category"]
+            version["classification_basis"]["category"] = {"kind": "explicit_unit_declaration", "locator": "declaration.category"}
+            version["missing_metadata"] = [v for v in version["missing_metadata"] if v != "category"]
+        if enrich:
+            pending = identity([request["occurrence_id"], request["version_id"], ""])
+            row["versions"].pop(pending, None)
+        previous = row["versions"].get(selection_key)
+        if previous and previous.get("metadata_state") == "enriched_from_retained_generation" and not enrich:
+            return {"unit_id": row["unit_id"], "revision": old["revision"], "status": "already_enriched"}
+        if previous == version:
+            return {"unit_id": row["unit_id"], "revision": old["revision"], "status": "unchanged"}
+        row["versions"][selection_key] = version
+        values = list(row["versions"].values())
+        aggregate = {}
+        for field in FIELDS:
+            distinct = {v["classification"][field] for v in values}
+            aggregate[field] = next(iter(distinct)) if len(distinct) == 1 else "mixed"
+        row.update(classification=aggregate, missing_metadata=sorted({f for v in values for f in v["missing_metadata"]}))
+        starts = [v["temporal_bounds"]["start"] for v in values if v["temporal_bounds"]["start"]]
+        ends = [v["temporal_bounds"]["end"] for v in values if v["temporal_bounds"]["end"]]
+        row["date_start"] = min(starts, key=datetime.fromisoformat) if starts else None
+        row["date_end"] = max(ends, key=datetime.fromisoformat) if ends else None
+        revision = (old["revision"] if old else 0) + 1
+        document = {"scope": SCOPE, "matter_id": request["matter_id"],
+                    "unit_id": request["unit_id"], "revision": revision, **aggregate,
+                    "facets": {f: sorted({v["classification"][f] for v in values}) for f in FIELDS},
+                    "date_start": row["date_start"], "date_end": row["date_end"],
+                    "missing_metadata": row["missing_metadata"], "payload_json": canonical(row)}
+        # UPSERT ... CONTENT replaces the whole row. Keep every top-level field this projection
+        # does not own (a package's `container_id` from STEP 1 above all): `packages_of`, the
+        # container's package count and the package-name check all select on it.
+        document = {**{k: v for k, v in (old or {}).items() if k != "id"}, **document}
+        await store._query("""BEGIN TRANSACTION;
+            LET $old = (SELECT * FROM ONLY $id);
+            IF ($old.revision ?? 0) != $expected { THROW 'context_unit_catalog_conflict'; };
+            UPSERT $id CONTENT $document;
+            COMMIT TRANSACTION;""", {"id": RecordID("context_unit_catalog", key),
+                                      "expected": revision - 1, "document": document})
+        return {"unit_id": row["unit_id"], "revision": revision, "metadata_state": version["metadata_state"],
+                "missing_metadata": row["missing_metadata"]}
 
 
 @activity.defn(name="context_register_unit_activity")
 async def register_unit(request: dict) -> dict:
     """Register an existing source in logical browsing before extraction.
 
-    Inputs: exact LIVE source refs. Output: revision receipt. Effects: projection write;
+    Inputs: exact source refs. Output: revision receipt. Effects: projection write;
     Go invokes this after source registration, without changing original source bytes.
     """
     return await project(request, enrich=False)
@@ -234,7 +221,7 @@ async def register_unit(request: dict) -> dict:
 async def enrich_unit(request: dict) -> dict:
     """Enrich logical metadata from a retained generation after verification.
 
-    Inputs: exact LIVE source/generation refs. Output: metadata receipt. Effects: projection
+    Inputs: exact source/generation refs. Output: metadata receipt. Effects: projection
     write only; this does not assert full extraction or independent verification succeeded.
     """
     return await project(request, enrich=True)
@@ -245,13 +232,13 @@ async def register_declaration(request: dict) -> dict:
     """Persist one Go-assigned complete declaration and register its received references.
 
     Inputs: trusted subject/matter, request key, CAS and explicit declaration. Output:
-    canonical snapshot receipt. Effects: locked CAS metadata writes plus immutable source
+    canonical snapshot receipt. Effects: CAS metadata writes plus immutable source
     registration; no parsing, raw bytes, evidence gate or generation completion.
     """
     command = RegisterUnitCommand.model_validate({k: request[k] for k in
-        ("request_key", "expected_revision", "mode", "declaration")})
-    if command.mode != "LIVE" or not command.declaration.unit_id:
-        raise ValueError("Go-assigned LIVE unit identity required")
+        ("request_key", "expected_revision", "declaration")})
+    if not command.declaration.unit_id:
+        raise ValueError("Go-assigned unit identity required")
     subject, matter = request.get("subject", ""), request.get("matter_id", "")
     if not subject or not matter or len(subject) > 512 or len(matter) > 512:
         raise ValueError("Trusted subject and matter required")
@@ -263,95 +250,91 @@ async def register_declaration(request: dict) -> dict:
             if received.get("matter_id") not in {None, matter} or received.get("unit_id") not in {None, unit_id}:
                 raise ValueError("Received source is bound to a different unit or matter")
             received.update(matter_id=matter, unit_id=unit_id)
-    if len(canonical(declaration).encode()) > 512 * 1024:
-        raise ValueError("Declaration exceeds metadata-only command bound")
     fingerprint = identity([canonical(declaration), str(command.expected_revision)])
-    async with graph_session(subject) as (store, _, binding):
-        key = identity([SCOPE, binding.actor, matter, unit_id])
+    async with graph_session(subject) as (store, _, _):
+        key = identity([SCOPE, matter, unit_id])
         record = RecordID("context_unit_catalog", key)
-        async with workspace_write_lock(Path(os.environ.get("PROPRIA_WORKSPACE_LOCK_DIR", "")), binding):
-            await schema(store)
-            old = (await store._query("SELECT * FROM ONLY $id;", {"id": record}))[0]
-            row = json.loads(old["payload_json"]) if old else {"unit_id": unit_id, "versions": {}}
-            receipt = row.get("commands", {}).get(command.request_key)
-            if receipt:
-                if receipt["fingerprint"] != fingerprint:
-                    raise ValueError("Request key already identifies a different unit declaration")
-                return {"unit_id": unit_id, "revision": receipt["revision"], "status": "unchanged",
-                        "declaration": receipt["declaration"], "received_sources": receipt["received_sources"],
-                        "missing_required_members": receipt["missing_required_members"]}
-            previous = row.get("declaration")
-            prior_revision = previous["revision"] if previous else 0
-            if prior_revision != command.expected_revision:
-                raise ValueError("Canonical unit revision conflict")
-            if prior_revision == 2**64 - 1:
-                raise ValueError("Canonical unit revision cannot exceed uint64")
-            if previous and previous["source_root"] != declaration["source_root"]:
-                raise ValueError("Existing unit identity cannot be rebound to a different original root")
-            if previous:
-                changed_members = canonical(previous["members"]) != canonical(declaration["members"])
-                if declaration["member_revision"] < previous["member_revision"] or (
-                    changed_members and declaration["member_revision"] <= previous["member_revision"]):
-                    raise ValueError("Changed membership requires an advanced member revision")
-            sources = []
-            for member in declaration["members"]:
-                received = member["source"]
-                if received is None:
-                    continue
-                if received.get("matter_id") not in {None, matter} or received.get("unit_id") not in {None, unit_id}:
-                    raise ValueError("Received source is bound to a different unit or matter")
-                received.update(matter_id=matter, unit_id=unit_id)
-                source = SourceVersion.model_validate(received)
-                await store.register_source(source)
-                sources.append({"matter_id": matter, "unit_id": unit_id, "occurrence_id": source.occurrence_id,
-                                "version_id": source.version_id, "source_ref": source.source_ref,
-                                "provider_version_id": source.provider_version_id,
-                                "source_key": source_key(matter, source.occurrence_id, source.version_id)})
-            declaration["revision"] = prior_revision + 1
-            row["declaration"] = declaration
-            row["missing_required_members"] = [m["member_id"] for m in declaration["members"] if m["required"] and m["source"] is None]
-            row.setdefault("commands", {})[command.request_key] = {"fingerprint": fingerprint,
-                "revision": declaration["revision"], "received_sources": sources,
-                "declaration": declaration, "missing_required_members": row["missing_required_members"]}
-            row.setdefault("classification", {f: "unknown" for f in FIELDS})
-            row["classification"]["category"] = declaration["category"]
-            row.setdefault("missing_metadata", [])
-            document = {**(old or {}), "scope": SCOPE, "actor": binding.actor, "matter_id": matter,
-                        "unit_id": unit_id, "revision": (old["revision"] if old else 0) + 1,
-                        **row["classification"], "payload_json": canonical(row)}
-            document.pop("id", None)
-            document["facets"] = {f: sorted({row["classification"].get(f, "unknown")} |
-                {v["classification"][f] for v in row["versions"].values()}) for f in FIELDS}
-            document["missing_metadata"] = row["missing_metadata"]
-            variables = {"id": record, "document": document, "expected": document["revision"] - 1,
-                         "actor": binding.actor, "matter": matter, "scope": SCOPE, "unit": unit_id}
-            sql = """BEGIN TRANSACTION; LET $old = (SELECT * FROM ONLY $id);
-                IF ($old.revision ?? 0) != $expected { THROW 'context_unit_catalog_conflict'; };
-                UPSERT $id CONTENT $document;
-                UPDATE context_unit_source_lookup SET active = false
-                WHERE scope = $scope AND actor = $actor AND matter_id = $matter AND unit_id = $unit;
-            """
-            for index, source in enumerate(sources):
-                lookup = {**source, "scope": SCOPE, "actor": binding.actor, "active": True,
-                          "catalog_key": key, "declaration_revision": declaration["revision"]}
-                lookup_key = identity([key, source["occurrence_id"], source["version_id"]])
-                variables[f"lookup_id_{index}"] = RecordID("context_unit_source_lookup", lookup_key)
-                variables[f"lookup_{index}"] = lookup
-                sql += f" UPSERT $lookup_id_{index} CONTENT $lookup_{index};"
-            await store._query(sql + " COMMIT TRANSACTION;", variables)
-            return {"unit_id": unit_id, "revision": declaration["revision"], "status": "registered",
-                    "declaration": declaration, "received_sources": sources,
-                    "missing_required_members": row["missing_required_members"]}
+        old = (await store._query("SELECT * FROM ONLY $id;", {"id": record}))[0]
+        row = json.loads(old["payload_json"]) if old else {"unit_id": unit_id, "versions": {}}
+        receipt = row.get("commands", {}).get(command.request_key)
+        if receipt:
+            if receipt["fingerprint"] != fingerprint:
+                raise ValueError("Request key already identifies a different unit declaration")
+            return {"unit_id": unit_id, "revision": receipt["revision"], "status": "unchanged",
+                    "declaration": receipt["declaration"], "received_sources": receipt["received_sources"],
+                    "missing_required_members": receipt["missing_required_members"]}
+        previous = row.get("declaration")
+        prior_revision = previous["revision"] if previous else 0
+        if prior_revision != command.expected_revision:
+            raise ValueError("Canonical unit revision conflict")
+        if prior_revision == 2**64 - 1:
+            raise ValueError("Canonical unit revision cannot exceed uint64")
+        if previous and previous["source_root"] != declaration["source_root"]:
+            raise ValueError("Existing unit identity cannot be rebound to a different original root")
+        if previous:
+            changed_members = canonical(previous["members"]) != canonical(declaration["members"])
+            if declaration["member_revision"] < previous["member_revision"] or (
+                changed_members and declaration["member_revision"] <= previous["member_revision"]):
+                raise ValueError("Changed membership requires an advanced member revision")
+        sources = []
+        for member in declaration["members"]:
+            received = member["source"]
+            if received is None:
+                continue
+            if received.get("matter_id") not in {None, matter} or received.get("unit_id") not in {None, unit_id}:
+                raise ValueError("Received source is bound to a different unit or matter")
+            received.update(matter_id=matter, unit_id=unit_id)
+            source = SourceVersion.model_validate(received)
+            await store.register_source(source)
+            sources.append({"matter_id": matter, "unit_id": unit_id, "occurrence_id": source.occurrence_id,
+                            "version_id": source.version_id, "source_ref": source.source_ref,
+                            "provider_version_id": source.provider_version_id,
+                            "source_key": source_key(matter, source.occurrence_id, source.version_id)})
+        declaration["revision"] = prior_revision + 1
+        row["declaration"] = declaration
+        row["missing_required_members"] = [m["member_id"] for m in declaration["members"] if m["required"] and m["source"] is None]
+        row.setdefault("commands", {})[command.request_key] = {"fingerprint": fingerprint,
+            "revision": declaration["revision"], "received_sources": sources,
+            "declaration": declaration, "missing_required_members": row["missing_required_members"]}
+        row.setdefault("classification", {f: "unknown" for f in FIELDS})
+        row["classification"]["category"] = declaration["category"]
+        row.setdefault("missing_metadata", [])
+        document = {**(old or {}), "scope": SCOPE, "matter_id": matter,
+                    "unit_id": unit_id, "revision": (old["revision"] if old else 0) + 1,
+                    **row["classification"], "payload_json": canonical(row)}
+        document.pop("id", None)
+        document["facets"] = {f: sorted({row["classification"].get(f, "unknown")} |
+            {v["classification"][f] for v in row["versions"].values()}) for f in FIELDS}
+        document["missing_metadata"] = row["missing_metadata"]
+        variables = {"id": record, "document": document, "expected": document["revision"] - 1,
+                     "matter": matter, "scope": SCOPE, "unit": unit_id}
+        sql = """BEGIN TRANSACTION; LET $old = (SELECT * FROM ONLY $id);
+            IF ($old.revision ?? 0) != $expected { THROW 'context_unit_catalog_conflict'; };
+            UPSERT $id CONTENT $document;
+            UPDATE context_unit_source_lookup SET active = false
+            WHERE scope = $scope AND matter_id = $matter AND unit_id = $unit;
+        """
+        for index, source in enumerate(sources):
+            lookup = {**source, "scope": SCOPE, "active": True,
+                      "catalog_key": key, "declaration_revision": declaration["revision"]}
+            lookup_key = identity([key, source["occurrence_id"], source["version_id"]])
+            variables[f"lookup_id_{index}"] = RecordID("context_unit_source_lookup", lookup_key)
+            variables[f"lookup_{index}"] = lookup
+            sql += f" UPSERT $lookup_id_{index} CONTENT $lookup_{index};"
+        await store._query(sql + " COMMIT TRANSACTION;", variables)
+        return {"unit_id": unit_id, "revision": declaration["revision"], "status": "registered",
+                "declaration": declaration, "received_sources": sources,
+                "missing_required_members": row["missing_required_members"]}
 
 
 ACTIVITIES = [register_unit, enrich_unit, register_declaration]
 
 
 @router.post("/commands/register", status_code=202)
-async def start_registration(request: Request) -> dict:
+async def start_registration(request: Request, who: Caller) -> dict:
     """Start the Go-owned whole-unit workflow with bounded metadata and no HTTP writes.
 
-    Inputs: service-authenticated actor, approved matter and explicit declaration.
+    Inputs: caller identity, approved matter and explicit declaration.
     Output: workflow ID plus unit_id (declared, or the Go-assigned ID when expected_revision
     is 0). Effects: Temporal dispatch only; registration never
     starts extraction, guesses folders, duplicates bytes or requires evidence admission.
@@ -361,18 +344,16 @@ async def start_registration(request: Request) -> dict:
     from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
-    subject, matter = caller(request)
+    subject, matter = who
     raw = bytearray()
     async for chunk in request.stream():
         raw.extend(chunk)
-        if len(raw) > 512 * 1024:
-            raise HTTPException(413, "Unit registration accepts at most 512 KiB of metadata")
+        if len(raw) > MAX_PAYLOAD_BYTES:
+            raise HTTPException(413, "Unit registration exceeds the 1.5 MiB Temporal payload limit")
     try:
         command = RegisterUnitCommand.model_validate_json(raw)
     except ValidationError as exc:
         raise HTTPException(422, "Invalid unit declaration: " + str(exc)) from None
-    if command.mode != "LIVE":
-        raise HTTPException(409, "DEV unit registration requires isolated storage")
     for member in command.declaration.members:
         if member.source and (member.source.matter_id not in {None, matter} or
             member.source.unit_id not in {None, command.declaration.unit_id}):
@@ -381,10 +362,10 @@ async def start_registration(request: Request) -> dict:
     queue = os.environ.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "")
     if not address or not queue:
         raise HTTPException(503, "Existing Go Intake workflow is not configured")
-    payload = command.model_dump(mode="json") | {"subject": subject, "matter_id": matter,
+    payload = command.model_dump(mode="json") | {"mode": "LIVE", "subject": subject, "matter_id": matter,
         "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex")}
-    if len(canonical(payload).encode()) > 512 * 1024:
-        raise HTTPException(413, "Complete Intake workflow command exceeds its metadata bound")
+    if len(canonical(payload).encode()) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(413, "Complete Intake workflow command exceeds the 1.5 MiB Temporal payload limit")
     fingerprint = identity([canonical(command.model_dump(mode="json"))])
     workflow_id = "intake-unit-" + identity([SCOPE, subject, matter, command.request_key, fingerprint])
     client = await Client.connect(address, namespace=os.environ.get("TEMPORAL_NAMESPACE", "default"))
@@ -399,24 +380,57 @@ async def start_registration(request: Request) -> dict:
             "request_fingerprint": fingerprint, "unit_id": unit_id}
 
 
+async def temporal_client():
+    """Connect to the configured Temporal service or answer 503 naming the missing setting.
+
+    Inputs: TEMPORAL_ADDRESS, PROPRIA_WORKSPACE_WORKFLOW_QUEUE, TEMPORAL_NAMESPACE. Output: client.
+    Effects: one connection. Choose it from any route that starts or queries a Go workflow.
+    """
+    from temporalio.client import Client
+
+    address = os.environ.get("TEMPORAL_ADDRESS", "")
+    if not address:
+        raise HTTPException(503, "Set TEMPORAL_ADDRESS to reach the Go workflow service")
+    if not os.environ.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", ""):
+        raise HTTPException(503, "Set PROPRIA_WORKSPACE_WORKFLOW_QUEUE to the Go workflow task queue")
+    return await Client.connect(address, namespace=os.environ.get("TEMPORAL_NAMESPACE", "default"))
+
+
+async def read_unit_payload(subject: str, matter: str, unit_id: str) -> dict:
+    """Read the stored unit payload or answer 404.
+
+    Inputs: subject, matter and unit ID. Output: the catalog row JSON. Effects: one keyed
+    hosted read, the same record GET /context/unit-catalog/{unit_id} serves.
+    """
+    async with graph_session(subject) as (store, _, _):
+        key = identity([SCOPE, matter, unit_id])
+        row = (
+            await store._query(
+                "SELECT revision, payload_json FROM ONLY $id;",
+                {"id": RecordID("context_unit_catalog", key)},
+            )
+        )[0]
+    if row is None:
+        raise HTTPException(404, "Logical unit is unavailable in the selected scope")
+    return json.loads(row["payload_json"])
+
+
 @router.get("/resolve-source")
-async def resolve_source(request: Request, source_ref: Annotated[str, Query(min_length=1, max_length=4096)],
+async def resolve_source(who: Caller, source_ref: Annotated[str, Query(min_length=1, max_length=4096)],
                          provider_version_id: Annotated[str, Query(min_length=1, max_length=512)],
                          unit_id: Annotated[str, Query(max_length=512)] = "",
                          occurrence_id: Annotated[str, Query(max_length=512)] = "",
                          version_id: Annotated[str, Query(max_length=512)] = "") -> dict:
     """Resolve an exact original pin through the scoped metadata index without choosing a winner.
 
-    Inputs: trusted actor/matter and complete source/provider version. Output:
+    Inputs: caller identity and complete source/provider version. Output:
     unresolved, resolved or ambiguous plus canonical declarations and all occurrences.
     Effects: indexed lookup and exact unit reads only; no catalog scan or enrollment.
     """
-    subject, matter = caller(request)
-    if request.query_params.get("mode", "LIVE") != "LIVE":
-        raise HTTPException(409, "DEV unit resolver isolation is unavailable")
-    async with graph_session(subject) as (store, _, binding):
-        where = "scope = $scope AND actor = $actor AND matter_id = $matter AND source_ref = $source AND provider_version_id = $provider AND active = true"
-        variables = {"scope": SCOPE, "actor": binding.actor, "matter": matter,
+    subject, matter = who
+    async with graph_session(subject) as (store, _, _):
+        where = "scope = $scope AND matter_id = $matter AND source_ref = $source AND provider_version_id = $provider AND active = true"
+        variables = {"scope": SCOPE, "matter": matter,
                      "source": source_ref, "provider": provider_version_id}
         for field, value in (("unit_id", unit_id), ("occurrence_id", occurrence_id), ("version_id", version_id)):
             if value:
@@ -449,7 +463,7 @@ async def resolve_source(request: Request, source_ref: Annotated[str, Query(min_
 
 
 @router.get("")
-async def list_units(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 40,
+async def list_units(who: Caller, limit: Annotated[int, Query(ge=1, le=100)] = 40,
                      after: Annotated[str, Query(max_length=512)] = "",
                      source_kind: Annotated[str, Query(max_length=100)] = "",
                      platform: Annotated[str, Query(max_length=100)] = "",
@@ -462,17 +476,15 @@ async def list_units(request: Request, limit: Annotated[int, Query(ge=1, le=100)
                      unit_id: Annotated[str, Query(max_length=512)] = "") -> dict:
     """Read real logical units with server filters, keyset pagination and whole-filter counts.
 
-    Inputs: authenticated BFF subject/matter and bounded filters. Output: exact unit refs,
+    Inputs: caller identity and bounded filters. Output: exact unit refs,
     total and next cursor. Effects: hosted reads only; no historical source enrollment.
     """
-    subject, matter = caller(request)
-    if request.query_params.get("mode", "LIVE") != "LIVE":
-        raise HTTPException(409, "DEV unit catalog isolation is unavailable")
+    subject, matter = who
     filters = dict(source_kind=source_kind, platform=platform, medium=medium, device=device,
                    account=account, category=category, unit_id=unit_id)
-    async with graph_session(subject) as (store, _, binding):
-        where = "scope = $scope AND actor = $actor AND matter_id = $matter"
-        variables = {"scope": SCOPE, "actor": binding.actor, "matter": matter,
+    async with graph_session(subject) as (store, _, _):
+        where = "scope = $scope AND matter_id = $matter"
+        variables = {"scope": SCOPE, "matter": matter,
                      "after": after, "limit": limit + 1}
         for field, value in filters.items():
             if value:
@@ -503,20 +515,18 @@ async def list_units(request: Request, limit: Annotated[int, Query(ge=1, le=100)
 
 
 @router.get("/{unit_id}")
-async def read_unit(request: Request, unit_id: str) -> dict:
-    """Reopen one exact actor-bound logical unit, canonical membership and source references.
+async def read_unit(who: Caller, unit_id: str) -> dict:
+    """Reopen one exact logical unit, canonical membership and source references.
 
-    Inputs: existing unit ID plus trusted actor/matter headers. Output: the same flat
+    Inputs: existing unit ID plus the caller identity. Output: the same flat
     unit payload as a list item, with projection revision and declaration revision
     kept separate. Effects: one direct keyed hosted read; no latest-source guessing.
     """
-    subject, matter = caller(request)
+    subject, matter = who
     if not unit_id.strip() or len(unit_id) > 512:
         raise HTTPException(422, "Exact unit identity required")
-    if request.query_params.get("mode", "LIVE") != "LIVE":
-        raise HTTPException(409, "DEV unit catalog isolation is unavailable")
-    async with graph_session(subject) as (store, _, binding):
-        key = identity([SCOPE, binding.actor, matter, unit_id])
+    async with graph_session(subject) as (store, _, _):
+        key = identity([SCOPE, matter, unit_id])
         row = (await store._query("SELECT revision, payload_json FROM ONLY $id;",
             {"id": RecordID("context_unit_catalog", key)}))[0]
         if row is None:

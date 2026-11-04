@@ -31,28 +31,24 @@ const maxOverlayRequestBytes int64 = 96 << 10
 
 // ContextReviewHTTPHandler serves the context review overlay routes.
 type ContextReviewHTTPHandler struct {
-	store            contextreview.Store
-	serviceTokenPath string
+	store contextreview.Store
 }
 
 // NewContextReviewHTTPHandler validates its store and the service token.
-func NewContextReviewHTTPHandler(store contextreview.Store, serviceTokenPath string) (*ContextReviewHTTPHandler, error) {
+func NewContextReviewHTTPHandler(store contextreview.Store) (*ContextReviewHTTPHandler, error) {
 	if store == nil {
 		return nil, errors.New("context review handler requires a store")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &ContextReviewHTTPHandler{store: store, serviceTokenPath: serviceTokenPath}, nil
+	return &ContextReviewHTTPHandler{store: store}, nil
 }
 
 // Routes returns the context review mux.
 func (h *ContextReviewHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	const base = "/reference-import/previews/{preview_handle}/messages/{message_id}"
-	mux.HandleFunc("GET "+base+"/context-review", overlayAuth(h.serviceTokenPath, "context review", h.read))
-	mux.HandleFunc("POST "+base+"/context-review", overlayAuth(h.serviceTokenPath, "context review", h.writeReview))
-	mux.HandleFunc("POST "+base+"/foreshadowing", overlayAuth(h.serviceTokenPath, "context review", h.writeForeshadowing))
+	mux.HandleFunc("GET "+base+"/context-review", overlayAuth("context review", h.read))
+	mux.HandleFunc("POST "+base+"/context-review", overlayAuth("context review", h.writeReview))
+	mux.HandleFunc("POST "+base+"/foreshadowing", overlayAuth("context review", h.writeForeshadowing))
 	return mux
 }
 
@@ -60,8 +56,8 @@ func (h *ContextReviewHTTPHandler) Routes() http.Handler {
 // Inputs: mounted token, route label, next handler. Outputs: authenticated handler.
 // Effects: per-request credential reads; downstream actor/idempotency checks remain unchanged.
 // Choose for Review, metadata, investigation, legal context and Case routes.
-func overlayAuth(serviceTokenPath, label string, next http.HandlerFunc) http.HandlerFunc {
-	return profferServiceAuth(serviceTokenPath, "proffer "+label+" service authorization required", next)
+func overlayAuth(label string, next http.HandlerFunc) http.HandlerFunc {
+	return profferServiceAuth("proffer "+label+" service authorization required", next)
 }
 
 // decodeOverlayJSON reads exactly one bounded JSON object with no unknown fields.

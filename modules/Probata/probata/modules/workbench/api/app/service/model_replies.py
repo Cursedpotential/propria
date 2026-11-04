@@ -9,6 +9,7 @@ the old silent ``categories[0]`` / 0.5 classification fallback.
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (owner decision relayed by the parent session:
 one retry, then fail clearly; delete the silent fallback; detect empty and junk replies;
 one INFO line per attempt — model, mode, prompt size, outcome, latency; never prompt text)
+Byline: Claude Code · Opus 5.5 · 2026-10-31 (asks through the LiteLLM client, not Agno)
 """
 
 from __future__ import annotations
@@ -17,9 +18,9 @@ import json
 import logging
 import time
 from collections.abc import Callable, Sequence
-from typing import Any, Protocol, TypeVar
+from typing import Any, TypeVar
 
-from agno.models.message import Message
+from app.service import litellm_client
 
 logger = logging.getLogger(__name__)
 _T = TypeVar("_T")
@@ -27,12 +28,6 @@ _T = TypeVar("_T")
 
 class ModelReplyError(Exception):
     """The model answered, but gave nothing usable in any attempt. Routes map this to HTTP 502."""
-
-
-class Answers(Protocol):
-    """Anything with Agno's ``aresponse`` coroutine."""
-
-    async def aresponse(self, messages: list[Message], **kwargs: Any) -> Any: ...
 
 
 def reply_problem(raw: str) -> str | None:
@@ -44,11 +39,11 @@ def reply_problem(raw: str) -> str | None:
     return None
 
 
-def _log_attempt(model: Any, mode: str, prompt_chars: int, outcome: str, started: float) -> None:
+def _log_attempt(model: str, mode: str, prompt_chars: int, outcome: str, started: float) -> None:
     """One INFO line per model attempt: no prompt text, no reply text, no credentials."""
     logger.info(
         "model attempt model=%s mode=%s prompt_chars=%d outcome=%s latency_ms=%d",
-        getattr(model, "id", "unknown"),
+        model,
         mode,
         prompt_chars,
         outcome,
@@ -68,27 +63,38 @@ def json_object(raw: str) -> dict[str, Any]:
 
 
 async def ask_json(
-    attempts: Sequence[tuple[str, Answers]],
-    messages: list[Message],
+    model: str,
+    attempts: Sequence[tuple[str, dict[str, Any] | None]],
+    messages: list[dict[str, str]],
     read: Callable[[dict[str, Any]], _T],
-    request: dict[str, Any] | None = None,
+    *,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+    response_format: dict[str, Any] | None = None,
 ) -> tuple[_T, str]:
-    """Ask each ``(label, model)`` attempt in turn until one reply reads cleanly.
+    """Ask the LiteLLM *model* once per ``(label, extra_body)`` attempt until one reply reads cleanly.
 
-    *request* holds extra ``aresponse`` keyword arguments (e.g. ``response_format``).
     *read* raises KeyError/TypeError/ValueError for an object it cannot use. Returns
-    ``(read(object), raw_text)``; raises ModelReplyError when every attempt fails.
+    ``(read(object), raw_text)``; raises ModelReplyError when every attempt fails, and lets an
+    LlmError (proxy missing, unreachable or rejecting) through unchanged after logging it.
     """
     problems: list[str] = []
-    prompt_chars = sum(len(str(message.content or "")) for message in messages)
-    for label, model in attempts:
+    prompt_chars = sum(len(str(message.get("content") or "")) for message in messages)
+    for label, extra_body in attempts:
         started = time.perf_counter()
         try:
-            response = await model.aresponse(messages, **(request or {}))
-        except Exception as error:
+            text = await litellm_client.complete(
+                model,
+                messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                response_format=response_format,
+                extra_body=extra_body,
+            )
+        except litellm_client.LlmError as error:
             _log_attempt(model, label, prompt_chars, f"error ({type(error).__name__})", started)
             raise
-        raw = str(response.content).strip() if response.content else ""
+        raw = text.strip()
         problem = reply_problem(raw)
         if problem is None:
             try:
@@ -100,7 +106,4 @@ async def ask_json(
                 return result, raw
         _log_attempt(model, label, prompt_chars, problem.split(" reply", 1)[0], started)
         problems.append(f"{label}: {problem}")
-    model_id = getattr(attempts[0][1], "id", "unknown") if attempts else "unknown"
-    raise ModelReplyError(
-        f"Model '{model_id}' gave no usable reply in {len(attempts)} attempts ({'; '.join(problems)})."
-    )
+    raise ModelReplyError(f"Model '{model}' gave no usable reply in {len(attempts)} attempts ({'; '.join(problems)}).")

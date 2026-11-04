@@ -15,8 +15,7 @@ from fastapi.responses import StreamingResponse
 
 from app.service.source_inspection import preview_source
 from app.types.source_inspection import SourcePreviewResponse
-from app.types.matter_mode import MatterMode
-from app.runtime.operating_mode import OperatingMode
+from app.types.matter_mode import LIVE
 from app.service.proffer import ProfferError
 from app.service.source_context import create_source_context, run_source_context
 from app.service.source_inspection import (
@@ -75,7 +74,6 @@ def source_preview_endpoint(
     expected_byte_length: Annotated[int, Query(ge=0)],
     expected_etag: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
     expected_provider_version_id: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
-    mode: Annotated[MatterMode, Query()] = "LIVE",
 ) -> SourcePreviewResponse:
     """Return read-only metadata and the existing stream URL for file selection.
 
@@ -88,7 +86,7 @@ def source_preview_endpoint(
             root_id=root_id, key=key, source_ref=source_ref,
             expected_byte_length=expected_byte_length, expected_etag=expected_etag,
             expected_provider_version_id=expected_provider_version_id,
-        ), mode=mode)
+        ), mode=LIVE)
     except SourceInspectionError as error:
         raise _translate(error) from None
 
@@ -96,13 +94,12 @@ def source_preview_endpoint(
 @router.post("/source-inspection", response_model=SourceInspectionResponse)
 def source_inspection_endpoint(
     body: SourceInspectionRequest,
-    mode: OperatingMode,
     root_id: Annotated[str, Query(min_length=1, max_length=64)],
 ):
     if body.root_id != root_id:
         raise HTTPException(status_code=409, detail="root_id in the source-inspection body must match the query")
     try:
-        return inspect_source(body, mode=mode)
+        return inspect_source(body, mode=LIVE)
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     except SourceInspectionError as error:
@@ -113,10 +110,9 @@ def source_inspection_endpoint(
 async def source_context_endpoint(
     body: SourceContextCreateRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     try:
-        return await create_source_context(body, _actor(request), mode=mode)
+        return await create_source_context(body, _actor(request), mode=LIVE)
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
 
@@ -124,11 +120,10 @@ async def source_context_endpoint(
 @router.get("/previews/{preview_handle}/source-context", response_model=ProfferRunSourceContext)
 async def run_source_context_endpoint(
     preview_handle: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{32,128}$")],
-    mode: OperatingMode,
 ):
     """The run's registration facts and newest operator context (Review Actions panel)."""
     try:
-        return await run_source_context(preview_handle, mode=mode)
+        return await run_source_context(preview_handle, mode=LIVE)
     except ProfferError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
 

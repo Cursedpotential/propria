@@ -27,7 +27,7 @@ def _glob(path: Path) -> str:
 
 
 def newest_snapshot(output_dir: Path) -> Path | None:
-    candidates = sorted((output_dir / "snapshots").glob("*/active_documents.parquet"), reverse=True)
+    candidates = sorted((output_dir / "si_snapshots").glob("*/active_documents.parquet"), reverse=True)
     return candidates[0] if candidates else None
 
 
@@ -55,7 +55,7 @@ def _is_current_catalog_object(relative_path: str) -> bool:
 
 
 def build_active_snapshot(settings: Settings) -> Path:
-    documents_glob = settings.output_dir / "datasets" / "documents" / "*.parquet"
+    documents_glob = settings.output_dir / "si_datasets" / "documents" / "*.parquet"
     if not any(documents_glob.parent.glob(documents_glob.name)):
         raise FileNotFoundError("No document Parquet artifacts exist; run indexing first")
 
@@ -92,6 +92,6 @@ def build_active_snapshot(settings: Settings) -> Path:
     ]
     table = pa.Table.from_pylist(active, schema=ACTIVE_SCHEMA)
     run_id = captured_at.strftime("%Y%m%dT%H%M%S.%fZ") + "-" + uuid4().hex[:8]
-    path = settings.output_dir / "snapshots" / run_id / "active_documents.parquet"
+    path = settings.output_dir / "si_snapshots" / run_id / "active_documents.parquet"
     write_immutable(path, parquet_bytes(table))
     return path

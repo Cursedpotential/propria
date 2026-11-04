@@ -67,8 +67,6 @@ def stage_upload(tmp_path: str, sha256: str, size: int, filename: str) -> dict:
         raise UploadError("No filename provided")
     if size == 0:
         raise UploadError("Empty file")
-    if size > settings.max_upload_bytes:
-        raise UploadError(f"File too large. Max size: {settings.max_upload_mb}MB", 413)
 
     existing = staging.get(sha256)
     if existing is not None:

@@ -1,30 +1,25 @@
-"""Model provider factory for classification and sentiment analysis.
+"""Model choice and prompts for classification and sentiment analysis.
 
-Follows the pattern from server/core/settings.py but tailored for
-workbench classification/sentiment use cases.
+The provider name picks a default LiteLLM model; the LiteLLM proxy owns routing and credentials
+(see app.service.litellm_client). A request that names a ``model_id`` uses it as the LiteLLM model name.
 
 Byline: Codex · GPT-5 · 2026-08-16
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (glm-5.1 removed — owner blanket ban; NVIDIA NIM kimi-k3 default; no Ollama default)
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (kimi-k3 on NIM: JSON mode, thinking mode per prompt size with
 one retry in the other mode (app.service.nim_kimi); replies are read by app.service.model_replies, so the
 silent categories[0]/0.5 and neutral/0.0 fallbacks are gone)
+Byline: Claude Code · Opus 5.5 · 2026-10-31 (Agno retired: one LiteLLM client, no provider objects)
 """
 
 from __future__ import annotations
 
 import os
-from typing import Any, Protocol
+from typing import Any
 
-from agno.models.message import Message
-from agno.models.anthropic import Claude
-from agno.models.google import Gemini
-from agno.models.groq import Groq
-from agno.models.ollama import Ollama
-from agno.models.openai import OpenAIChat
-from agno.models.openai.like import OpenAILike
 from app.service import nim_kimi
+from app.service.litellm_client import configured
 from app.service.model_replies import ask_json
-from app.service.nim_kimi import KIMI_K3_MODEL_ID, NVIDIA_BASE_URL_DEFAULT
+from app.service.nim_kimi import KIMI_K3_MODEL_ID
 from app.types.classification import ProviderName, SentimentLabel
 
 _SENTIMENT_LABELS = frozenset(label.value for label in SentimentLabel)
@@ -43,24 +38,12 @@ _PINNED_MODELS: dict[ProviderName, str] = {
     ProviderName.OPENAI: "gpt-4o",
     ProviderName.GOOGLE: "gemini-2.0-flash",
     ProviderName.GROQ: "llama-3.3-70b-versatile",
-    ProviderName.PORTKEY: "gpt-4o",  # Portkey routes to various models
+    ProviderName.PORTKEY: "gpt-4o",
 }
 
 
-class ModelProvider(Protocol):
-    """Protocol for model providers used in classification/sentiment."""
-
-    temperature: float | None
-    max_tokens: int | None
-
-    async def aresponse(self, messages: list[Message], **kwargs: Any) -> Any: ...
-
-    @property
-    def id(self) -> str: ...
-
-
 def _model_id(provider: ProviderName, model_id: str | None = None) -> str:
-    """Resolve model ID for provider; empty string when nothing names one and there is no pin."""
+    """Resolve the LiteLLM model name for a provider; empty string when nothing names one and there is no pin."""
     if model_id:
         return model_id
     env_key = f"{provider.value.upper()}_MODEL_ID"
@@ -70,120 +53,35 @@ def _model_id(provider: ProviderName, model_id: str | None = None) -> str:
     return os.getenv("DEFAULT_MODEL_ID") or _PINNED_MODELS.get(provider, "")
 
 
-def _try_provider(provider: ProviderName, model_id: str | None = None) -> ModelProvider | None:
-    """Construct a model provider if credentials exist."""
-    nvidia_key = os.getenv("NVIDIA_API_KEY")
-    nvidia_base = os.getenv("NVIDIA_BASE_URL", NVIDIA_BASE_URL_DEFAULT)
+def require_model(provider: ProviderName, model_id: str | None = None) -> str:
+    """Return the LiteLLM model name to call, or raise ValueError naming what to set.
 
-    resolved_model = _model_id(provider, model_id)
-
-    if provider == ProviderName.NVIDIA:
-        if not nvidia_key:
-            return None
-        # Free-tier NIM answers bursts with 429 (live 2026-09-25, after the SDK's own quick retries);
-        # agno retries rate limits and 5xx with 2 s / 4 s / 8 s backoff before giving up.
-        # kimi-k3's thinking mode is chosen per call (nim_kimi.attempts), not fixed here.
-        return OpenAILike(
-            id=resolved_model,
-            api_key=nvidia_key,
-            base_url=nvidia_base,
-            retries=3,
-            delay_between_retries=2,
-            exponential_backoff=True,
-        )
-
-    if provider == ProviderName.OPENROUTER:
-        key = os.getenv("OPENROUTER_API_KEY")
-        if not key:
-            return None
-        return OpenAILike(id=resolved_model, api_key=key, base_url="https://openrouter.ai/api/v1")
-
-    if provider == ProviderName.OLLAMA:
-        ollama_key = os.getenv("OLLAMA_API_KEY")
-        ollama_host = os.getenv("OLLAMA_HOST")
-        if not (ollama_key or ollama_host):
-            return None
-        if ollama_host:
-            return Ollama(id=resolved_model, host=ollama_host)
-        return Ollama(id=resolved_model, api_key=ollama_key)
-
-    if provider == ProviderName.OPENAI:
-        key = os.getenv("OPENAI_API_KEY")
-        if not key:
-            return None
-        return OpenAIChat(id=resolved_model, api_key=key)
-
-    if provider == ProviderName.ANTHROPIC:
-        key = os.getenv("ANTHROPIC_API_KEY")
-        auth_token = os.getenv("ANTHROPIC_AUTH_TOKEN")
-        if not (key or auth_token):
-            return None
-        return Claude(id=resolved_model, api_key=key, auth_token=auth_token)
-
-    if provider == ProviderName.GOOGLE:
-        key = os.getenv("GOOGLE_API_KEY")
-        if not key:
-            return None
-        return Gemini(id=resolved_model, api_key=key)
-
-    if provider == ProviderName.GROQ:
-        key = os.getenv("GROQ_API_KEY")
-        if not key:
-            return None
-        return Groq(id=resolved_model, api_key=key)
-
-    if provider == ProviderName.PORTKEY:
-        key = os.getenv("PORTKEY_API_KEY")
-        portkey_base = os.getenv("PORTKEY_BASE_URL", "https://api.portkey.ai/v1")
-        if not key:
-            return None
-        portkey_provider = os.getenv("PORTKEY_PROVIDER")
-        headers = {"x-portkey-provider": portkey_provider} if portkey_provider else None
-        return OpenAILike(
-            id=resolved_model,
-            api_key=key,
-            base_url=portkey_base,
-            extra_headers=headers,
-        )
-
-    return None
-
-
-def build_provider(provider: ProviderName, model_id: str | None = None) -> ModelProvider:
-    """Build a model provider instance.
-
-    Creates a fresh instance on every call - do NOT cache.
+    Inputs: provider label and an optional explicit model name. Output: the model name. Side effects: none.
+    The proxy URL is checked at call time, so a missing LITELLM_BASE_URL surfaces as its own 503 with the setting name.
     """
-    if not _model_id(provider, model_id):
+    model = _model_id(provider, model_id)
+    if not model:
         raise ValueError(
             f"Provider '{provider.value}' has no default model; choose a model_id "
-            f"(the glm-5.1 default was removed 2026-09-25 under the owner's ban)."
-        )
-    model = _try_provider(provider, model_id)
-    if model is None:
-        available = [p.value for p in ProviderName if _try_provider(p) is not None]
-        raise ValueError(
-            f"Provider '{provider.value}' not configured. "
-            f"Available: {available}. "
-            f"Set API key or host for {provider.value}."
+            f"(or set {provider.value.upper()}_MODEL_ID / DEFAULT_MODEL_ID)."
         )
     return model
 
 
 def list_available_providers() -> dict[ProviderName, bool]:
-    """Check which providers have valid credentials."""
-    return {p: _try_provider(p) is not None for p in ProviderName}
+    """Every provider is served by the one LiteLLM proxy, so availability is whether LITELLM_BASE_URL is set."""
+    return dict.fromkeys(ProviderName, configured())
 
 
 async def run_classification(
-    provider: ModelProvider,
+    model: str,
     text: str,
     categories: list[str],
     system_prompt: str | None = None,
     temperature: float = 0.0,
     max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: default model kimi-k3 reasons before answering
 ) -> tuple[str, float, str, str]:
-    """Run classification with a provider.
+    """Run classification with a LiteLLM model.
 
     Returns: (category, confidence, reasoning, raw_response)
     """
@@ -199,12 +97,9 @@ Return ONLY a JSON object with this exact structure:
 }}"""
 
     messages = [
-        Message(role="system", content=system_prompt or default_system),
-        Message(role="user", content=text),
+        {"role": "system", "content": system_prompt or default_system},
+        {"role": "user", "content": text},
     ]
-
-    provider.temperature = temperature
-    provider.max_tokens = max_tokens
 
     def read(parsed: dict[str, Any]) -> tuple[str, float, str]:
         category = parsed["category"]
@@ -216,20 +111,26 @@ Return ONLY a JSON object with this exact structure:
         return category, confidence, str(parsed.get("reasoning") or "No reasoning provided")
 
     (category, confidence, reasoning), raw = await ask_json(
-        nim_kimi.attempts(provider, messages), messages, read, nim_kimi.json_mode(provider)
+        model,
+        nim_kimi.attempts(model, messages),
+        messages,
+        read,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        response_format=nim_kimi.json_mode(model),
     )
     return category, confidence, reasoning, raw
 
 
 async def run_sentiment(
-    provider: ModelProvider,
+    model: str,
     text: str,
     system_prompt: str | None = None,
     temperature: float = 0.0,
     max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: default model kimi-k3 reasons before answering
     include_emotions: bool = True,
 ) -> tuple[str, float, dict[str, float], str, str]:
-    """Run sentiment analysis with a provider.
+    """Run sentiment analysis with a LiteLLM model.
 
     Returns: (sentiment, score, emotions, reasoning, raw_response)
     """
@@ -246,12 +147,9 @@ async def run_sentiment(
 The emotions object should contain scores 0.0-1.0 for each emotion present."""
 
     messages = [
-        Message(role="system", content=system_prompt or default_system),
-        Message(role="user", content=text),
+        {"role": "system", "content": system_prompt or default_system},
+        {"role": "user", "content": text},
     ]
-
-    provider.temperature = temperature
-    provider.max_tokens = max_tokens
 
     def read(parsed: dict[str, Any]) -> tuple[str, float, dict[str, float], str]:
         sentiment = str(parsed["sentiment"]).strip().lower()
@@ -267,6 +165,12 @@ The emotions object should contain scores 0.0-1.0 for each emotion present."""
         return sentiment, score, emotion_scores, str(parsed.get("reasoning") or "No reasoning provided")
 
     (sentiment, score, emotions, reasoning), raw = await ask_json(
-        nim_kimi.attempts(provider, messages), messages, read, nim_kimi.json_mode(provider)
+        model,
+        nim_kimi.attempts(model, messages),
+        messages,
+        read,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        response_format=nim_kimi.json_mode(model),
     )
     return sentiment, score, emotions, reasoning, raw

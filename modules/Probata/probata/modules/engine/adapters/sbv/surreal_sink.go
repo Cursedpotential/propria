@@ -27,25 +27,24 @@ type ContextSelection struct {
 	OccurrenceID string `json:"occurrence_id"`
 	VersionID    string `json:"version_id"`
 	GenerationID string `json:"generation_id"`
-	Mode         string `json:"mode"`
 }
 
 // ContextBackend sends bounded authenticated parser output to the existing backend.
-// Inputs: configured URL/token and trusted subject. Outputs: decoded receipts.
+// Inputs: configured URL and trusted subject. Outputs: decoded receipts.
 // Effects: HTTP only; use from parsing Activities, never workflow code.
 type ContextBackend struct {
-	URL, Token, Subject string
-	HTTP                *http.Client
+	URL, Subject string
+	HTTP         *http.Client
 }
 
 // NewContextBackend validates explicit existing-service configuration without making requests.
-// Inputs: URL, mounted token text and subject. Output: transport; effects: none.
-func NewContextBackend(endpoint, token, subject string) (*ContextBackend, error) {
+// Inputs: URL and subject; no Authorization header is sent. Output: transport; effects: none.
+func NewContextBackend(endpoint, subject string) (*ContextBackend, error) {
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.TrimSpace(subject) == "" || strings.TrimSpace(token) == "" {
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.TrimSpace(subject) == "" {
 		return nil, errors.New("SBV context backend configuration is incomplete")
 	}
-	return &ContextBackend{URL: strings.TrimRight(endpoint, "/"), Token: strings.TrimSpace(token), Subject: subject, HTTP: &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("SBV context redirects forbidden") }}}, nil
+	return &ContextBackend{URL: strings.TrimRight(endpoint, "/"), Subject: subject, HTTP: &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("SBV context redirects forbidden") }}}, nil
 }
 
 // Call sends JSON or a bounded binary chunk and decodes one bounded receipt.
@@ -65,16 +64,12 @@ func (b *ContextBackend) Call(ctx context.Context, method, path string, body any
 		if err != nil {
 			return errors.New("SBV context request encoding failed")
 		}
-		if len(raw) > 5*1024*1024 {
-			return errors.New("SBV context request exceeds metadata bound")
-		}
 		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, b.URL+path, reader)
 	if err != nil {
 		return errors.New("SBV context request invalid")
 	}
-	req.Header.Set("Authorization", "Bearer "+b.Token)
 	req.Header.Set("X-Propria-Subject", b.Subject)
 	req.Header.Set("Content-Type", contentType)
 	response, err := b.HTTP.Do(req)

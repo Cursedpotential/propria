@@ -58,10 +58,9 @@ container, so a heavy import there FATAL-loops that container (ADR-0035).
 |---|---|
 | Adding/changing a parser or extractor | `tools/AGENTS.md` |
 | Evidence custody/normalize/store work | `evidence/AGENTS.md` |
-| Building/changing an agent or team | `agents/AGENTS.md` |
 | Touching the record schema | `contracts/AGENTS.md` |
 | Timeline membership or Timesketch projection | `timeline/AGENTS.md` |
-| DB session, embedder, model provider chain | `core/settings.py`, `core/session.py` (no nested map — small, read the file) |
+| Model calls (LiteLLM proxy) | `core/llm.py` (no nested map — small, read the file) |
 
 ---
 

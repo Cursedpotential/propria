@@ -26,7 +26,7 @@ func TestSynapseReadbackRejectsMismatch(t *testing.T) {
 			}
 			return v, nil
 		}, activity.RegisterOptions{Name: "synapse_verify_context_activity"})
-		env.ExecuteWorkflow(SynapseContextWorkflow, SynapseRequest{Subject: "owner", MatterID: "matter", UnitID: "unit", OccurrenceID: "occurrence", VersionID: "version", GenerationID: "parser", Mode: "LIVE"})
+		env.ExecuteWorkflow(SynapseContextWorkflow, SynapseRequest{Subject: "owner", MatterID: "matter", UnitID: "unit", OccurrenceID: "occurrence", VersionID: "version", GenerationID: "parser"})
 		if (env.GetWorkflowError() != nil) != mismatch {
 			t.Fatalf("mismatch=%v error=%v", mismatch, env.GetWorkflowError())
 		}

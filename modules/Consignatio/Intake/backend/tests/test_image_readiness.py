@@ -27,7 +27,7 @@ def _inventory(out: Path, keys: list[str]) -> bytes:
     data = io.BytesIO()
     Image.new("RGB", (20, 20), "white").save(data, format="PNG")
     payload = data.getvalue()
-    path = out / "inventory" / "represented" / "proof.parquet"
+    path = out / "si_inventory" / "represented" / "proof.parquet"
     path.parent.mkdir(parents=True)
     pq.write_table(
         pa.Table.from_pylist(
@@ -128,7 +128,7 @@ async def test_pdf_source_and_rendered_page_byte_caps_retain_overflow_and_never_
         ("page", len(payload) + 4096, len(payload) + 1, "pdf_page_exceeds_slice_byte_budget"),
     ):
         out = tmp_path / name
-        inventory = out / "inventory" / "pdf" / "proof.parquet"
+        inventory = out / "si_inventory" / "pdf" / "proof.parquet"
         inventory.parent.mkdir(parents=True)
         pq.write_table(
             pa.Table.from_pylist(
@@ -145,7 +145,7 @@ async def test_pdf_source_and_rendered_page_byte_caps_retain_overflow_and_never_
             ),
             inventory,
         )
-        docs = out / "datasets" / "documents"
+        docs = out / "si_datasets" / "documents"
         docs.mkdir(parents=True)
         pq.write_table(
             pa.Table.from_pylist(

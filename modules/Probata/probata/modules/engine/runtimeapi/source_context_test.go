@@ -35,7 +35,7 @@ func (s *sourceContextWriterStub) PersistSourceContext(_ context.Context, spec s
 
 func TestSourceContextHandlerBindsActorAndReturnsReferenceOnlyReceipt(t *testing.T) {
 	writer := &sourceContextWriterStub{}
-	handler, err := NewSourceContextHTTPHandler(writer, serviceTokenPath(t))
+	handler, err := NewSourceContextHTTPHandler(writer)
 	require.NoError(t, err)
 	body := []byte(`{
 		"request_id":"request-1",
@@ -70,14 +70,13 @@ func TestSourceContextHandlerDeniesDevInvalidAndForeignPolicyBeforeWriter(t *tes
 		name, query, body string
 		status            int
 	}{
-		{"query DEV", "?mode=DEV", `{}`, http.StatusConflict},
 		{"body DEV", "", `{"operating_mode":"DEV"}`, http.StatusConflict},
 		{"unknown", "", `{"operating_mode":"unknown"}`, http.StatusUnprocessableEntity},
 		{"foreign", "", `{"operating_mode":"LIVE","matter_id":"11111111-1111-1111-1111-111111111111","court_case_id":"22222222-2222-2222-2222-222222222222"}`, http.StatusUnprocessableEntity},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			writer := &sourceContextWriterStub{}
-			handler, err := NewSourceContextHTTPHandler(writer, serviceTokenPath(t))
+			handler, err := NewSourceContextHTTPHandler(writer)
 			require.NoError(t, err)
 			req := newPreviewRequest(http.MethodPost, "/reference-import/source-contexts"+tc.query, []byte(tc.body))
 			req.Header.Set("Idempotency-Key", "denied")
@@ -89,7 +88,7 @@ func TestSourceContextHandlerDeniesDevInvalidAndForeignPolicyBeforeWriter(t *tes
 
 func TestSourceContextHandlerRejectsSourceObservationThatDoesNotMatchTheAuthorizedReference(t *testing.T) {
 	writer := &sourceContextWriterStub{}
-	handler, err := NewSourceContextHTTPHandler(writer, serviceTokenPath(t))
+	handler, err := NewSourceContextHTTPHandler(writer)
 	require.NoError(t, err)
 	body := []byte(`{
 		"request_id":"request-1",

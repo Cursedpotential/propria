@@ -297,7 +297,7 @@ def _deepest_candidates(path: str, roots: dict[str, list[Candidate]]) -> list[Ca
 
 def _attach_index_metadata(settings: Settings, candidates: list[Candidate]) -> None:
     snapshot = newest_snapshot(settings.output_dir)
-    document_dir = settings.output_dir / "datasets" / "documents"
+    document_dir = settings.output_dir / "si_datasets" / "documents"
     if snapshot is None or not document_dir.exists():
         return
     roots = _candidate_roots(candidates)

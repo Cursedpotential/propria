@@ -245,7 +245,7 @@ spec.relative_path,
                           ("member_path", pa.string()), ("observed_at", pa.timestamp("us", \
 tz="UTC"))]),
     )
-    _write_artifact_once(output_dir / "datasets" / "locators" / f"{stem}.parquet", table)
+    _write_artifact_once(output_dir / "si_datasets" / "locators" / f"{stem}.parquet", table)
 
 
 async def index_object(
@@ -292,7 +292,7 @@ async def index_object(
     #lands here with a new key, so a move costs no bucket read and no embedding (owner
     #  2026-09-22 10:48); the new
     # key is recorded as a locator for the publish stage to patch into Weaviate.
-    existing = params.output_dir / "datasets" / "documents" / \
+    existing = params.output_dir / "si_datasets" / "documents" / \
 f"{document_id}--{version_id}--{artifact[:16]}.parquet"
     if await asyncio.to_thread(existing.exists):
         await asyncio.to_thread(_note_locator, params.output_dir, document_id, spec, now)
@@ -717,7 +717,7 @@ member.path.casefold().endswith(".zip"):
         )
         stem = f"{document_id}--d{depth}--{hashlib.sha256(path_prefix.encode()).hexdigest()[:12]}"
         await asyncio.to_thread(
-            _write_artifact_once, params.output_dir / "datasets" / "members" / \
+            _write_artifact_once, params.output_dir / "si_datasets" / "members" / \
 f"{stem}.parquet", table
         )
     return indexed, len(inventory_rows), notes

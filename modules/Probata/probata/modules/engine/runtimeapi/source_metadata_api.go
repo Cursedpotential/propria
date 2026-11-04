@@ -23,19 +23,15 @@ import (
 
 // SourceMetadataHTTPHandler serves the metadata screen routes.
 type SourceMetadataHTTPHandler struct {
-	store            sourcemeta.Store
-	serviceTokenPath string
+	store sourcemeta.Store
 }
 
 // NewSourceMetadataHTTPHandler validates its store and the service token.
-func NewSourceMetadataHTTPHandler(store sourcemeta.Store, serviceTokenPath string) (*SourceMetadataHTTPHandler, error) {
+func NewSourceMetadataHTTPHandler(store sourcemeta.Store) (*SourceMetadataHTTPHandler, error) {
 	if store == nil {
 		return nil, errors.New("source metadata handler requires a store")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &SourceMetadataHTTPHandler{store: store, serviceTokenPath: serviceTokenPath}, nil
+	return &SourceMetadataHTTPHandler{store: store}, nil
 }
 
 // Routes mounts legacy metadata corrections and native source-version package review together.
@@ -44,9 +40,9 @@ func NewSourceMetadataHTTPHandler(store sourcemeta.Store, serviceTokenPath strin
 func (h *SourceMetadataHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	const base = "/reference-import/previews/{preview_handle}/metadata"
-	mux.HandleFunc("GET "+base, overlayAuth(h.serviceTokenPath, "metadata", h.read))
-	mux.HandleFunc("POST "+base+"/corrections", overlayAuth(h.serviceTokenPath, "metadata", h.correct))
-	mux.HandleFunc("POST /reference-import/context/packages/{source_version_ref}/review", overlayAuth(h.serviceTokenPath, "metadata", h.correctPackage))
+	mux.HandleFunc("GET "+base, overlayAuth("metadata", h.read))
+	mux.HandleFunc("POST "+base+"/corrections", overlayAuth("metadata", h.correct))
+	mux.HandleFunc("POST /reference-import/context/packages/{source_version_ref}/review", overlayAuth("metadata", h.correctPackage))
 	return mux
 }
 

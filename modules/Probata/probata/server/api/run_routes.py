@@ -1,61 +1,19 @@
 # Byline amendment: Codex · GPT-5 · 2026-08-18 (combined-change hygiene)
-"""server/api/run_routes.py — REST surface for the C0/C2 operator-console run ledger.
+"""server/api/run_routes.py — REST surface for the operator-console run ledger.
 
-Modeled on server/api/evidence_routes.py's multipart pattern (same base_app
-registration convention as register_knowledge_routes / register_evidence_routes
-— see server/api/main.py), but "fire-and-watch" instead of request/response:
-
-  POST /v1/runs                   — save the upload, seed the run + its stage
-                                     rows, kick the workflow off in the
-                                     background, return 202 {run_id, workflow,
-                                     mode} immediately.
   GET  /v1/runs                   — list recent runs (+ per-stage pairs).
   GET  /v1/runs/{run_id}          — full run detail (run row + ordered stages).
-  POST /v1/runs/{run_id}/continue — release a supervised-mode gate (C2).
-  POST /v1/runs/{run_id}/abort    — abort a paused or running run (C2).
-  POST /v1/runs/{run_id}/retry    — re-run a terminal-failed run from its
-                                     original custody blob, linked via
-                                     parent_run_id (C2). Optional JSON body
-                                     {"from_stage": "knowledge"} (C2.6) skips
-                                     straight to re-running the knowledge
-                                     stage over the parent's already-stored
-                                     records instead of a full rerun.
-  GET  /v1/health/deps            — cheap parallel pg + Milvus connectivity
-                                     check, 3s timeout each (C2.6 requirement 4).
+  GET  /v1/runs/{run_id}/report   — versioned run report.
+  POST /v1/runs/{run_id}/review-actions — append a human review decision.
+  POST /v1/runs/{run_id}/continue — release a supervised-mode gate.
+  POST /v1/runs/{run_id}/abort    — abort a paused or running run.
+  GET  /v1/health/deps            — PostgreSQL connectivity check with a 3 s timeout.
 
-The caller polls GET /v1/runs/{run_id} to watch ops.workflow_run_stage
-rows fill in as server/evidence/workflows.py executes (server/evidence/
-run_ledger.py is the write side; this module never touches the DB directly).
-
-C2 supervised gates (server/evidence/workflows.py's
-`_wrap_step_for_run_control`): when mode="supervised", the run pauses after
-every non-final stage and waits on POST .../continue or .../abort. The
-run's own background asyncio task (`_execute_run` below, still alive for as
-long as the process is) is the ONLY thing that ever calls finish_run() —
-these control endpoints only flip ops.workflow_run.gate_state (and, for
-/continue and a /abort-while-paused, also flip status directly so the HTTP
-response is truthful immediately); single-writer discipline for run
-termination is preserved exactly the way custody.py is the sole writer of
-the evidence schema.
-
-C2.6 retry `from_stage` (requirement 1 — the real prod bug this fixes): a
-plain retry re-ingests from the custody blob, custody dedupes (same bytes,
-duplicate=True), parse/store re-run but store sees 0 NEW rows to insert
-(the records are already there) — under the OLD behavior, the knowledge
-step then saw an empty `ctx['records']` and reported a false success with
-docs_ingested=0. `{"from_stage": "knowledge"}` sidesteps that trap entirely:
-it creates a child run that skips custody/parse/store (recorded 'skipped',
-content "inherited from parent") and re-runs ONLY the knowledge stage over
-the parent's already-stored working.normalized_record rows
-(server/evidence/workflows.py's `run_knowledge_from_store`). A plain retry
-(no body / from_stage omitted) ALSO got safer this task: if its custody
-step dedupes AND the parent's knowledge stage had failed, `_store_step_impl`
-auto-routes into the same reload-and-reingest path instead of silently
-reporting 0 records, logging it loudly on the store stage's content.
+POST /v1/runs and POST /v1/runs/{run_id}/retry were removed on 2026-10-31: both always answered 409.
+server/evidence/run_ledger.py is the write side; this module never touches the DB directly.
 """
-# Byline: Claude Code · Sonnet (agent) · 2026-07-22 (C2 gates+retry+custody_tier 2026-07-20; C2.6 retry from_stage + health/deps 2026-07-21; C3 KnowledgeHandle live-resolve + retry-gap for completed parents 2026-07-22)
-# Byline: Codex · GPT-5 · 2026-08-13 (ADR-0053 five-lane alignment)
-# Byline: Codex · GPT-5 · 2026-09-12 (reject unsupported retry before creating an orphan child)
+# Byline: Claude Code · Sonnet (agent) · 2026-07-22
+# Byline: Claude Code · Opus 5.5 · 2026-10-31 (start/retry routes, Weaviate health check and knowledge plumbing removed)
 
 from __future__ import annotations
 
@@ -64,23 +22,18 @@ import hashlib
 import json
 import logging
 import os
-import shutil
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from server.core.knowledge_handle import resolve_knowledge
 from server.evidence.run_ledger import (
-    create_run,
     get_run,
     list_review_actions,
     list_runs,
     ping,
     record_review_action,
-    seed_stages,
     set_gate,
 )
 from server.evidence.run_report import build_run_report
@@ -89,39 +42,8 @@ logger = logging.getLogger("evidence.runs")  # same logger name workflows.py/sto
 
 # ADR-0053 (2026-08-13): five-lane vocabulary; relationship history is part
 # of personal_history. AI-chat routing still cannot produce evidence.
-_ALLOWED_DOMAINS = {
-    "platform",
-    "legal",
-    "personal_history",
-    "context",
-    "evidence",
-}
-_ALLOWED_WORKFLOWS = {"chat-transcript", "sms-xml"}
-_ALLOWED_MODES = {"auto", "supervised"}
-_ALLOWED_CUSTODY_TIERS = {"full", "light"}
-# C2.6 requirement 1: only "knowledge" is supported today — the retry-stage
-# fix only exists for the knowledge stage's dedupe/no-new-rows trap. Any
-# other value 422s rather than silently falling back to a full rerun.
-_ALLOWED_RETRY_FROM_STAGES = {"knowledge"}
 # C2.6 requirement 4: per-check timeout for GET /v1/health/deps.
 _HEALTH_DEPS_TIMEOUT_S = 3.0
-
-# ADR-0050 lane defaults: AI chats are CONTEXT (ADR-0044 §1); SMS/MMS custody
-# imports are EVIDENCE (they vector into evidence_knowledge via
-# `_knowledge_for` above — the lane tag and the destination handle agree).
-_DEFAULT_DOMAIN: dict[str, str] = {
-    "chat-transcript": "context",
-    "sms-xml": "evidence",
-}
-
-# Two-tier custody (operator-console-requirements.md addendum 2): the
-# knowledge-lane AI-chat vertical defaults to 'light' (whole-file sha256 +
-# blob + dedupe only — this is the owner's STORY, not evidence); the
-# evidence vertical (sms-xml) keeps the historical 'full' default.
-_DEFAULT_CUSTODY_TIER: dict[str, str] = {
-    "chat-transcript": "light",
-    "sms-xml": "full",
-}
 
 _TERMINAL_STATUSES = {"completed", "failed"}
 
@@ -162,231 +84,12 @@ def _audit_report_read(run_id: str, report: dict[str, Any]) -> None:
     )
 
 
-def register_run_routes(
-    app: FastAPI,
-    knowledge: Any,
-    evidence_knowledge: Any | None = None,
-    native_projector: Any | None = None,
-) -> None:
-    """Register the C0 run-ledger REST surface on the FastAPI app.
+def register_run_routes(app: FastAPI) -> None:
+    """Register the run-ledger read and review REST surface on the FastAPI app.
 
-    Parameters
-    ----------
-    app:
-        The FastAPI application instance (base app, pre-AgentOS wrap).
-    knowledge:
-        Agno Knowledge instance handed through to the workflow's knowledge step
-        (same handle register_evidence_routes uses). C3 (spine boot resilience,
-        server/core/knowledge_handle.py): may ALSO be a `KnowledgeHandle` —
-        every usage site below resolves it via `resolve_knowledge()` freshly
-        at call time (not once at registration), so a run started AFTER a
-        background reconnect succeeds sees the real knowledge engine even
-        though this module was only ever registered once. A raw Knowledge
-        instance or None (every pre-C3 caller/test) passes through unchanged.
-    evidence_knowledge:
-        Deprecated compatibility input. It is never selected for evidence.
-    native_projector:
-        Native PostgreSQL-outbox projector selected for every SMS/evidence run.
-        None leaves projection pending; it never falls back to Agno.
+    The multipart start and retry routes were removed on 2026-10-31 (they always returned 409);
+    ingestion is context-first and owned by the Go engine.
     """
-
-    def _knowledge_for(workflow: str) -> Any:
-        # Evidence writes are native-only. The Agno evidence handle remains a
-        # deprecated parameter solely so older callers do not break at import.
-        if workflow == "sms-xml":
-            return native_projector
-        return resolve_knowledge(knowledge)
-
-    async def _execute_run(
-        run_id: str,
-        workflow: str,
-        tmp_path: Path,
-        tmpdir: Path,
-        meta: dict[str, Any],
-        domain: str,
-        mode: str = "auto",
-        custody_tier: str = "full",
-        parent_run_id: str | None = None,
-    ) -> None:
-        """Background task body: run the workflow with the ledger wired in,
-        then clean up the private temp dir regardless of outcome. The runner's
-        own finally-block (workflows.py) calls finish_run — this task doesn't
-        need to (and must not swallow/re-report status; the ledger IS the
-        result surface for a fire-and-watch run).
-
-        This same task is what stays alive to service a supervised-mode run's
-        gate poll loop (server/evidence/workflows.py's
-        `_wrap_step_for_run_control`) — POST .../continue and .../abort below
-        only flip ops.workflow_run.gate_state; THIS coroutine is what
-        actually observes it and resumes/halts the workflow.
-
-        parent_run_id (C2.6, optional): only set for a FULL rerun kicked off
-        by POST .../retry (not a from_stage='knowledge' retry, which never
-        calls this function — see `_retry_from_knowledge`) — threaded to the
-        runner so its store step can auto-route a custody-dedupe no-op into
-        knowledge-from-store when the parent's knowledge stage had failed."""
-        from opentelemetry import trace
-
-        from server.evidence.run_ledger import set_trace_id
-        from server.evidence.workflows import run_chat_transcript, run_sms_xml
-
-        runner = run_chat_transcript if workflow == "chat-transcript" else run_sms_xml
-        tracer = trace.get_tracer("server.evidence.workflow")
-        with tracer.start_as_current_span("evidence.workflow.run") as span:
-            span.set_attribute("platform.run_id", run_id)
-            span.set_attribute("platform.workflow", workflow)
-            span.set_attribute("platform.domain", domain)
-            span.set_attribute("platform.mode", mode)
-            span_context = span.get_span_context()
-            if span_context.is_valid:
-                set_trace_id(run_id, format(span_context.trace_id, "032x"))
-            try:
-                await runner(
-                    str(tmp_path),
-                    source_meta=meta,
-                    domain=domain,
-                    knowledge=_knowledge_for(workflow),
-                    run_id=run_id,
-                    mode=mode,
-                    custody_tier=custody_tier,
-                    parent_run_id=parent_run_id,
-                )
-            except Exception as exc:
-                span.record_exception(exc)
-                # workflows.py's own finally-block already recorded this failure
-                # into the ledger; this background task has no caller left.
-            finally:
-                shutil.rmtree(tmpdir, ignore_errors=True)
-
-    async def _retry_from_knowledge(run_id: str, run: dict[str, Any]) -> dict[str, Any]:
-        """C2.6 requirement 1 — the explicit `{"from_stage": "knowledge"}`
-        retry path. Validates the parent run actually has something to
-        re-ingest (custody/parse/store all succeeded, artifact_id/sha256
-        recorded), then starts `run_knowledge_from_store` as a background
-        task exactly like a normal retry starts `_execute_run`."""
-        if run.get("artifact_id") is None or run.get("sha256") is None:
-            raise HTTPException(
-                409,
-                f"run {run_id!r} has no artifact_id/sha256 recorded — cannot retry "
-                "from_stage='knowledge' (nothing to reload from working.normalized_record)",
-            )
-        stage_by_name = {s["name"]: s for s in run["stages"]}
-        for name in ("custody", "parse", "store"):
-            stage = stage_by_name.get(name)
-            if stage is None or stage["status"] != "success":
-                got = stage["status"] if stage else "missing"
-                raise HTTPException(
-                    409,
-                    f"run {run_id!r}: retry from_stage='knowledge' requires custody/parse/store to "
-                    f"have succeeded on the parent run — stage {name!r} is {got!r}",
-                )
-
-        from server.evidence.workflows import WORKFLOW_STAGE_NAMES, run_knowledge_from_store
-
-        workflow = run["workflow"]
-        domain = run["domain"]
-        custody_tier = run.get("custody_tier") or _DEFAULT_CUSTODY_TIER.get(workflow, "full")
-        custody_stage = stage_by_name.get("custody") or {}
-        blob_key = (custody_stage.get("output") or {}).get("blob_key")
-
-        new_run_id = create_run(
-            workflow=workflow,
-            mode=run["mode"],
-            source_name=run.get("source_name"),
-            source_path=None,
-            domain=domain,
-            parent_run_id=run_id,
-            custody_tier=custody_tier,
-            source_context=run.get("source_context") or {},
-        )
-        seed_stages(new_run_id, WORKFLOW_STAGE_NAMES[workflow])
-
-        async def _traced_retry() -> None:
-            from opentelemetry import trace
-
-            from server.evidence.run_ledger import set_trace_id
-
-            tracer = trace.get_tracer("server.evidence.workflow")
-            with tracer.start_as_current_span("evidence.workflow.retry_from_knowledge") as span:
-                span.set_attribute("platform.run_id", new_run_id)
-                span.set_attribute("platform.parent_run_id", run_id)
-                span.set_attribute("platform.workflow", workflow)
-                span_context = span.get_span_context()
-                if span_context.is_valid:
-                    set_trace_id(new_run_id, format(span_context.trace_id, "032x"))
-                await run_knowledge_from_store(
-                    parent_run_id=run_id,
-                    run_id=new_run_id,
-                    workflow=workflow,
-                    domain=domain,
-                    knowledge=_knowledge_for(workflow),
-                    artifact_id=run["artifact_id"],
-                    sha256=run["sha256"],
-                    blob_key=blob_key,
-                    custody_tier=custody_tier,
-                )
-
-        asyncio.create_task(_traced_retry())
-
-        return {"run_id": new_run_id, "parent_run_id": run_id}
-
-    async def _knowledge_doc_exists_for_artifact(workflow: str, knowledge_instance: Any, sha256: str) -> bool | None:
-        """C3 retry-gap ("closes the reingest-after-collection-loss hole"):
-        cheap, GUARDED Milvus existence check — does the knowledge collection
-        still have at least one doc for this artifact? Filters on
-        ``metadata['sha256']`` (every doc `ingest_into_knowledge` inserts
-        carries this — server/evidence/store.py's `_do_insert`), which is a
-        more robust "artifact-derived" check than reconstructing a doc's
-        exact name (the name also encodes a per-conversation slug this
-        endpoint has no cheap way to reconstruct without first loading the
-        artifact's stored records — see `ingest_into_knowledge`'s
-        `doc_path = out_dir / f"{artifact.sha256[:12]}-{safe}.md"`).
-
-        Returns True (doc verifiably exists — caller should keep the 409),
-        False (query succeeded, zero hits — the collection genuinely lacks
-        the doc, e.g. after a collection recreate), or None (the query
-        itself failed, or there's no knowledge instance to query — UNKNOWN).
-        The task spec is explicit that a 409 is only warranted when the doc
-        VERIFIABLY exists, so callers must treat None the same as False
-        (allow the retry), never as an implicit True.
-        """
-        if workflow == "sms-xml":
-            if native_projector is None:
-                return None
-            try:
-                return await asyncio.wait_for(
-                    asyncio.to_thread(native_projector.source_projection_exists, sha256),
-                    timeout=_HEALTH_DEPS_TIMEOUT_S,
-                )
-            except Exception as exc:
-                logger.warning("retry-gap: native source lookup failed (%s) — treating as unknown/allow", exc)
-                return None
-        if knowledge_instance is None:
-            return None
-
-        def _do() -> bool:
-            vector_db = getattr(knowledge_instance, "vector_db", None)
-            if vector_db is None:
-                raise RuntimeError("no vector_db available on this knowledge instance")
-            client = vector_db.get_client()
-            # agno's Weaviate stores meta_data as a JSON STRING property, so the
-            # sha256 can't be filtered as a structured key — LIKE-match the hex
-            # token inside the serialized JSON (a sha256 hex string is a single
-            # token; false positives would need a 64-hex-char collision in other
-            # metadata, which "verifiably exists" tolerates for a 409 gate).
-            from weaviate.classes.query import Filter
-
-            result = client.collections.get(vector_db.collection).query.fetch_objects(
-                limit=1,
-                filters=Filter.by_property("meta_data").like(f"*{sha256}*"),
-            )
-            return bool(result.objects)
-
-        try:
-            return await asyncio.wait_for(asyncio.to_thread(_do), timeout=_HEALTH_DEPS_TIMEOUT_S)
-        except Exception as exc:
-            logger.warning("retry-gap: knowledge doc-existence check failed (%s) — treating as unknown/allow", exc)
-            return None
 
     async def _check_pg() -> dict[str, Any]:
         """GET /v1/health/deps' pg check — SELECT 1 via run_ledger's engine,
@@ -398,80 +101,10 @@ def register_run_routes(
         except Exception as exc:
             return {"status": "error", "error": str(exc)[:300]}
 
-    async def _check_weaviate() -> dict[str, Any]:
-        """GET /v1/health/deps' vector-store check — reuses the already-connected
-        Knowledge instance's Weaviate client when available (agno's
-        `Weaviate.get_client()`, a lazily-created v4 client) so this doesn't
-        open a second connection; falls back to a fresh client
-        (server.core.session.get_weaviate_client) when `knowledge` is None
-        (e.g. this route registered without a live knowledge handle, as in
-        tests)."""
-
-        def _do() -> None:
-            client = None
-            live_knowledge = resolve_knowledge(knowledge)
-            vector_db = getattr(live_knowledge, "vector_db", None) if live_knowledge is not None else None
-            if vector_db is not None and getattr(vector_db, "get_client", None) is not None:
-                client = vector_db.get_client()
-            if client is None:
-                from server.core.session import get_weaviate_client
-
-                client = get_weaviate_client()
-            if not client.is_ready():
-                raise RuntimeError("weaviate not ready")
-
-        try:
-            await asyncio.wait_for(asyncio.to_thread(_do), timeout=_HEALTH_DEPS_TIMEOUT_S)
-            return {"status": "ok"}
-        except Exception as exc:
-            return {"status": "error", "error": str(exc)[:300]}
-
     @app.get("/v1/health/deps")
     async def health_deps() -> dict[str, Any]:
-        """C2.6 requirement 4 — cheap, parallel dependency health check.
-
-        Returns ``{"pg": {"status": "ok"|"error", "error"?: str},
-        "weaviate": {...}, "milvus": <deprecated alias of weaviate>,
-        "checked_at": <iso8601>}``. The ``milvus`` key is a TRANSITIONAL alias
-        (ADR-0040 cutover 2026-07-29) kept only until the workbench health proxy
-        (workbench/api/app/runtime/health.py) and its UI read ``weaviate``; it
-        now reports the Weaviate check, not Milvus. Object-store health is
-        workbench-side only (this spine doesn't touch R2 directly) — the
-        workbench's own GET /api/health/deps merges its lancedb/object_store
-        checks with a proxy of THIS endpoint.
-        """
-        pg_result, vector_result = await asyncio.gather(_check_pg(), _check_weaviate())
-        return {
-            "pg": pg_result,
-            "weaviate": vector_result,
-            "milvus": vector_result,  # deprecated alias — see docstring
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-        }
-
-    @app.post("/v1/runs", status_code=202)
-    async def start_run(
-        file: UploadFile = File(...),
-        workflow: str = Form("chat-transcript"),
-        domain: str | None = Form(None),
-        mode: str = Form("auto"),
-        custody_tier: str | None = Form(None),
-        source_meta: str = Form("{}"),
-    ) -> dict[str, Any]:
-        """Reject the retired multipart processing route before reading or retaining bytes.
-
-        Inputs: legacy multipart upload and workflow controls. Output: actionable
-        placement_required conflict. Effects: none; choose Sources upload, exact unit
-        placement and explicit Proffer processing with completed placement proof instead.
-        """
-        raise HTTPException(
-            409,
-            detail={
-                "code": "placement_required",
-                "message": "Legacy multipart processing is retired. Upload in Sources, register the exact source unit, verify permanent placement, then explicitly Process the receipt-pinned members.",
-                "action": "open_sources_placement",
-                "sources_url": "/sources",
-            },
-        )
+        """Return the PostgreSQL health check and the check time; the only dependency this API requires."""
+        return {"pg": await _check_pg(), "checked_at": datetime.now(timezone.utc).isoformat()}
 
     @app.get("/v1/runs")
     async def get_runs(
@@ -570,22 +203,3 @@ def register_run_routes(
         set_gate(run_id, "abort")
         record_review_action(run_id, "abort", "Owner requested abort at the next safe stage boundary.")
         return {"run_id": run_id, "status": "failed"}
-
-    @app.post("/v1/runs/{run_id}/retry", status_code=202)
-    async def retry_run(run_id: str, request: Request) -> dict[str, Any]:
-        """Reject legacy retry dispatch without exact completed placement proof.
-
-        Inputs: historical run identity and retry request. Output: actionable
-        placement_required conflict preserving the run reference. Effects: none;
-        choose explicit Proffer retry using the same verified source/home/receipt.
-        """
-        raise HTTPException(
-            409,
-            detail={
-                "code": "placement_required",
-                "message": "Legacy run retry cannot prove exact completed source placement. Open Sources, load the original stable unit and completed receipt, then explicitly Process in place.",
-                "action": "open_sources_placement",
-                "sources_url": "/sources",
-                "run_id": run_id,
-            },
-        )

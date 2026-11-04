@@ -107,7 +107,7 @@ async def analysis_walk_step(workflow_id: str, index: int, request: Request):
 
 def _case() -> dict[str, str]:
     """Resolve the existing personal case without adding a role or approval step."""
-    return {"matter_id": str(configured_matter_id("LIVE")), "court_case_id": str(configured_court_case_id("LIVE"))}
+    return {"matter_id": str(configured_matter_id()), "court_case_id": str(configured_court_case_id())}
 
 
 def _fail(error):

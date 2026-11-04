@@ -247,7 +247,6 @@ with their original locations recorded in the dated handoffs and Git history.
 | `modules/contracts/` (PLANNED-PATH) | **Future home** of cross-language contract schemas (JSON/YAML consumed by Go + Python + n8n). Owner ruling 2026-09-01: the old root `contracts/` (a never-populated placeholder) was removed; recreate HERE — not `docs/` (machine-consumed artifacts drift as docs), not hidden `.contracts/` (boundary definitions must stay reviewable) — only when H-02 lands the first real schema files, so the directory is born with content. | — |
 | `server/evidence/` | The evidence spine: custody, store, workflows, cli | `server/evidence/AGENTS.md` |
 | `server/tools/` | Cross-domain parser/extractor/gateway registry | `server/tools/AGENTS.md` |
-| `server/agents/` | Agent/team constructors, providers, `@tool` wrappers | `server/agents/AGENTS.md` |
 | `server/timeline/` | Canonical timeline membership and Timesketch projection | `server/timeline/AGENTS.md` |
 | `server/api/`, `server/core/`, `server/analysis/` | Entrypoint/config, DB session/model factory, behavioral analysis (the former ingest application service directory is gone from this tree; corrected 2026-10-31) | see `server/AGENTS.md` |
 | `server/case_management/`, `server/observability/`, `server/temporal/` | Case views/workflows, audit/telemetry, and Temporal integration | see `server/AGENTS.md` |
@@ -323,22 +322,12 @@ artifacts. Configured in `server/observability/pytest_reporter.py`; recorded in
   is only for sandboxed Local-Agent-Mode sessions that cannot unlink `.git`
   locks or push (see `AGENT_MEMORY.md`).
 
-## Agent Topology
+## Agent Topology and model calls
 
-D-107 retired AgentOS and the Agno-native platform topology. Retained Agno
-definitions are disabled adapters, not the durable workflow or control plane.
-D-107 requires an explicit Temporal task ID, reference-only input/output
-contract, scope, tool allowlist and tested approval path before one is callable.
-Read `server/agents/AGENTS.md` for the retained source roster (the agent factory module
-was removed in 99152181, "Retire quarantined Agno agent stack"; it remains in Git history); apply D-107 and the Activity boundary above when working on it.
-The former Router / Platform Ops / Builder diagram remains in Git history.
-
-## Model gateway and legacy provider settings
-
-Portkey owns model routing under D-107. Inspect the active caller and gateway
-configuration for current selection. The fallback settings in
-`server/core/settings.py` describe the retained Agno adapter; they do not define
-the platform's orchestration or authorize reactivating that adapter.
+Agno is retired (owner, 2026-10-31). There is no agent package; model features
+call models through the LiteLLM proxy on the server (OpenAI-compatible) via
+`server/core/llm.py`. The former Agno agent stack and its settings remain in
+Git history only.
 
 The dated 2026-09-25 correction (Claude Code · Opus 5.5) selected NVIDIA NIM
 `moonshotai/kimi-k3` and made Ollama Cloud non-default. The owner's blanket ban

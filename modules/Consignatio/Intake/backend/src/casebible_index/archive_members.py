@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .object_store import ObjectStore, ObjectStoreError
+from .object_store import ObjectStore, ObjectStoreError, canonical_query
 
 MAX_MEMBER_BYTES_IN_MEMORY = 32 * 1024 * 1024
 
@@ -42,7 +42,16 @@ class ArchiveMember:
 class RangedObjectFile(io.RawIOBase):
     """A seekable read-only view of one bucket object, served by ranged GETs."""
 
-    def __init__(self, store: ObjectStore, key: str, size: int, client: httpx.Client) -> None:
+    def __init__(
+        self,
+        store: ObjectStore,
+        key: str,
+        size: int,
+        client: httpx.Client,
+        *,
+        version_id: str | None = None,
+    ) -> None:
+        self._version_id = version_id
         self._store = store
         self._key = key
         self._size = size
@@ -85,9 +94,12 @@ class RangedObjectFile(io.RawIOBase):
     # -- the one network call ----------------------------------------------------
     def _get_range(self, start: int, length: int) -> bytes:
         end = start + length - 1
-        headers = self._store._headers("GET", self._key, {"range": f"bytes={start}-{end}"})
+        query = {"versionId": self._version_id} if self._version_id else None
+        headers = self._store._headers(
+            "GET", self._key, {"range": f"bytes={start}-{end}"}, query=canonical_query(query)
+        )
         try:
-            response = self._client.get(self._store._url(self._key), headers=headers)
+            response = self._client.get(self._store._url(self._key, query), headers=headers)
             if response.status_code not in {200, 206}:
                 response.raise_for_status()
         except httpx.HTTPError as exc:
@@ -97,16 +109,27 @@ class RangedObjectFile(io.RawIOBase):
 
 
 def open_archive(
-    store: ObjectStore, key: str, size: int, client: httpx.Client
+    store: ObjectStore,
+    key: str,
+    size: int,
+    client: httpx.Client,
+    *,
+    version_id: str | None = None,
 ) -> zipfile.ZipFile:
-    return zipfile.ZipFile(RangedObjectFile(store, key, size, client))
+    return zipfile.ZipFile(RangedObjectFile(store, key, size, client, version_id=version_id))
 
 
 def list_members(
-    store: ObjectStore, key: str, size: int, client: httpx.Client, *, limit: int = 0
+    store: ObjectStore,
+    key: str,
+    size: int,
+    client: httpx.Client,
+    *,
+    limit: int = 0,
+    version_id: str | None = None,
 ) -> list[ArchiveMember]:
     """List members from the central directory. Two ranged reads, not the whole archive."""
-    with open_archive(store, key, size, client) as archive:
+    with open_archive(store, key, size, client, version_id=version_id) as archive:
         members: list[ArchiveMember] = []
         for info in archive.infolist():
             if info.is_dir():

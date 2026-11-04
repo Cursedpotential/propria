@@ -33,7 +33,7 @@ func mountEntityExtractionRoutes(existing, extraction http.Handler) (http.Handle
 // Inputs: database, Temporal client, task queue and existing service token file. Outputs: HTTP routes.
 // Effects: constructs adapters only; request handlers verify retained originals before pending AI writes.
 // Choose for both normalized-message extraction and native AI review using the same owner decision surface.
-func entityExtractionHandler(db platformpostgres.DB, temporalClient client.Client, taskQueue, serviceTokenFile string) (http.Handler, error) {
+func entityExtractionHandler(db platformpostgres.DB, temporalClient client.Client, taskQueue string) (http.Handler, error) {
 	openOriginal, err := runtimeapi.NewRetainedObjectOpener(db)
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func entityExtractionHandler(db platformpostgres.DB, temporalClient client.Clien
 	if err != nil {
 		return nil, err
 	}
-	handler, err := runtimeapi.NewEntityExtractionHTTPHandler(store, workflows, serviceTokenFile)
+	handler, err := runtimeapi.NewEntityExtractionHTTPHandler(store, workflows)
 	if err != nil {
 		return nil, err
 	}

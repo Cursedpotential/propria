@@ -13,7 +13,6 @@ import pytest
 from app.config import Settings
 from app.runtime import proffer as runtime
 from app.service import proffer, proffer_operations
-from app.service.matter_mode import _clear_preview_modes_for_tests, bind_preview_mode
 from app.types.proffer import (
     ProfferDecisionActor,
     ProfferDecisionRequest,
@@ -33,10 +32,7 @@ COURT_CASE_ID = "22222222-2222-4222-8222-222222222222"
 
 @pytest.fixture(autouse=True)
 def preview_mode_binding():
-    _clear_preview_modes_for_tests()
-    bind_preview_mode(PREVIEW_HANDLE, "LIVE")
     yield
-    _clear_preview_modes_for_tests()
 
 
 def preview_payload(preview_handle: str = PREVIEW_HANDLE) -> dict:
@@ -85,13 +81,11 @@ def authenticated_request() -> Request:
     return request
 
 
-def test_proffer_service_auth_configuration_contains_only_a_secret_path(monkeypatch) -> None:
-    monkeypatch.delenv("PROFFER_SERVICE_TOKEN", raising=False)
-    monkeypatch.delenv("PROFFER_SERVICE_TOKEN_FILE", raising=False)
+def test_proffer_has_no_internal_service_token_setting() -> None:
     configured = Settings(_env_file=None)
 
-    assert configured.proffer_service_token_file == "/run/secrets/proffer-service-token"
     assert not hasattr(configured, "proffer_service_token")
+    assert not hasattr(configured, "proffer_service_token_file")
 
 
 def test_models_reject_unknown_fields() -> None:
@@ -118,7 +112,6 @@ def test_decision_route_rejects_without_reason() -> None:
             PREVIEW_HANDLE,
             ProfferDecisionRequest(approved=False, reason=""),
             authenticated_request(),
-            "LIVE",
         )
 
     try:
@@ -311,7 +304,6 @@ def test_decision_identity_is_derived_from_authentik_request_state(monkeypatch) 
             PREVIEW_HANDLE,
             ProfferDecisionRequest(approved=True, reason=""),
             authenticated_request(),
-            "LIVE",
         )
     )
     assert result == {"preview_handle": PREVIEW_HANDLE, "status": "accepted"}
@@ -354,7 +346,6 @@ def test_decision_fails_closed_without_authenticated_subject() -> None:
                 PREVIEW_HANDLE,
                 ProfferDecisionRequest(approved=True, reason=""),
                 request,
-                "LIVE",
             )
         )
     except HTTPException as error:
@@ -373,7 +364,6 @@ def test_decision_fails_closed_for_header_unsafe_authenticated_identity() -> Non
                 PREVIEW_HANDLE,
                 ProfferDecisionRequest(approved=True, reason=""),
                 request,
-                "LIVE",
             )
         )
     except HTTPException as error:
@@ -507,175 +497,20 @@ def test_preview_events_fail_closed_on_non_monotonic_replay() -> None:
         raise AssertionError("duplicate Proffer preview event ids must fail closed")
 
 
-def test_service_replaces_browser_authorization_with_runtime_service_token(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "proffer-service-token"
-    service_token = "s" * 32
-    secret.write_text(service_token, encoding="utf-8")
-
-    class Client:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-        async def request(self, method, url, **kwargs):
-            assert kwargs["headers"]["Authorization"] == f"Bearer {service_token}"
-            assert "authorization" not in kwargs["headers"]
-            return httpx.Response(200, json={"workflow_id": "wf-1", "run_id": "run-1"})
-
-    monkeypatch.setattr(proffer.settings, "proffer_starter_url", "https://starter.internal")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-    monkeypatch.setattr(proffer.httpx, "AsyncClient", Client)
-
-    async def exercise():
-        return await proffer._request("GET", "/reference-import/wf-1/preview", headers={"Authorization": "forbidden"})
-
-    asyncio.run(exercise())
 
 
-def test_proffer_service_token_is_read_fresh_for_every_request(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "proffer-service-token"
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-    first_token = "a" * 32
-    rotated_token = "b" * 32
-    secret.write_text(first_token, encoding="utf-8")
-
-    assert proffer._service_authorization_headers() == {"Authorization": f"Bearer {first_token}"}
-
-    secret.write_text(rotated_token, encoding="utf-8")
-    assert proffer._service_authorization_headers() == {"Authorization": f"Bearer {rotated_token}"}
 
 
-def test_proffer_service_token_accepts_maximum_token_with_crlf(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "proffer-service-token"
-    maximum_token = "m" * 4096
-    secret.write_bytes(maximum_token.encode() + b"\r\n")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-
-    assert proffer._service_authorization_headers() == {"Authorization": f"Bearer {maximum_token}"}
 
 
-def test_invalid_proffer_service_token_fails_closed_without_leaking_value_or_path(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "private-proffer-token"
-    secret.write_text("forbidden token value", encoding="utf-8")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-
-    try:
-        proffer._service_authorization_headers()
-    except proffer.ProfferError as error:
-        assert error.status_code == 503
-        assert error.detail == "Proffer service authentication is unavailable or invalid"
-        assert "forbidden token value" not in error.detail
-        assert str(secret) not in error.detail
-    else:
-        raise AssertionError("invalid Proffer service token must fail closed")
 
 
-def test_short_proffer_service_token_fails_closed(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "private-proffer-token"
-    secret.write_text("s" * 31, encoding="utf-8")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-
-    try:
-        proffer._service_authorization_headers()
-    except proffer.ProfferError as error:
-        assert error.status_code == 503
-        assert error.detail == "Proffer service authentication is unavailable or invalid"
-    else:
-        raise AssertionError("short Proffer service token must fail closed")
 
 
-def test_missing_proffer_service_token_fails_closed_without_leaking_path(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "missing-private-proffer-token"
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-
-    try:
-        proffer._service_authorization_headers()
-    except proffer.ProfferError as error:
-        assert error.status_code == 503
-        assert error.detail == "Proffer service authentication is unavailable or invalid"
-        assert str(secret) not in error.detail
-    else:
-        raise AssertionError("missing Proffer service token must fail closed")
 
 
-def test_preview_event_stream_reads_and_forwards_service_token(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "proffer-service-token"
-    stream_token = "e" * 32
-    secret.write_text(stream_token, encoding="utf-8")
-    captured = {}
-
-    class Client:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def build_request(self, method, url, **kwargs):
-            request = httpx.Request(method, url, **kwargs)
-            captured["request"] = request
-            return request
-
-        async def send(self, request, stream=False):
-            return httpx.Response(
-                200,
-                headers={"content-type": "text/event-stream"},
-                content=b"",
-                request=request,
-            )
-
-        async def aclose(self):
-            return None
-
-    monkeypatch.setattr(proffer.settings, "proffer_starter_url", "https://starter.internal")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-    monkeypatch.setattr(proffer.httpx, "AsyncClient", Client)
-
-    client, response = asyncio.run(proffer.open_preview_event_stream(PREVIEW_HANDLE, mode="LIVE", last_event_id=4))
-    assert captured["request"].headers["Authorization"] == f"Bearer {stream_token}"
-    assert captured["request"].headers["Last-Event-ID"] == "4"
-    asyncio.run(response.aclose())
-    asyncio.run(client.aclose())
 
 
-def test_upload_stream_reads_and_forwards_service_token(monkeypatch, tmp_path) -> None:
-    secret = tmp_path / "proffer-service-token"
-    upload_token = "u" * 32
-    secret.write_text(upload_token, encoding="utf-8")
-    captured = {}
-
-    class Client:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def build_request(self, method, url, **kwargs):
-            kwargs.pop("content")
-            request = httpx.Request(method, url, **kwargs)
-            captured["request"] = request
-            return request
-
-        async def send(self, request, stream=False):
-            return httpx.Response(201, content=b"{}", request=request)
-
-        async def aclose(self):
-            return None
-
-    async def body():
-        yield b"payload"
-
-    monkeypatch.setattr(proffer.settings, "proffer_starter_url", "https://starter.internal")
-    monkeypatch.setattr(proffer.settings, "proffer_service_token_file", str(secret))
-    monkeypatch.setattr(proffer.httpx, "AsyncClient", Client)
-
-    client, response = asyncio.run(
-        proffer.open_upload_stream(body(), mode="LIVE", content_type="application/octet-stream", content_length="7")
-    )
-    assert captured["request"].headers["Authorization"] == f"Bearer {upload_token}"
-    assert captured["request"].headers["Content-Length"] == "7"
-    asyncio.run(response.aclose())
-    asyncio.run(client.aclose())
 
 
 def test_preview_requires_full_correlation_and_digest() -> None:
@@ -940,7 +775,6 @@ def test_repair_decision_route_fails_closed_without_authenticated_identity() -> 
                 PREVIEW_HANDLE,
                 ProfferRepairDecisionRequest(approved=True, apply_repair=False),
                 request,
-                "LIVE",
             )
         )
     except HTTPException as error:
@@ -989,7 +823,6 @@ def test_repair_decision_route_preserves_upstream_error(monkeypatch) -> None:
                 PREVIEW_HANDLE,
                 ProfferRepairDecisionRequest(approved=True, apply_repair=False),
                 authenticated_request(),
-                "LIVE",
             )
         )
     except HTTPException as error:
@@ -1018,7 +851,7 @@ def test_start_passes_the_already_imported_refusal_through(monkeypatch) -> None:
         })
 
     monkeypatch.setattr(runtime, "start", refuse)
-    response = asyncio.run(runtime.start_endpoint(_start_request(), "LIVE"))
+    response = asyncio.run(runtime.start_endpoint(_start_request()))
     assert response.status_code == 409
     assert json.loads(response.body) == {
         "detail": "This content has already been imported.",
@@ -1035,7 +868,7 @@ def test_start_keeps_other_errors_as_plain_detail(monkeypatch) -> None:
 
         monkeypatch.setattr(runtime, "start", refuse)
         try:
-            asyncio.run(runtime.start_endpoint(_start_request(), "LIVE"))
+            asyncio.run(runtime.start_endpoint(_start_request()))
         except HTTPException as error:
             assert error.status_code == status
             assert error.detail == "refused"

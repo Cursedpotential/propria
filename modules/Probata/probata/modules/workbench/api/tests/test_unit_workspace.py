@@ -1,7 +1,6 @@
 """Validate source-return authority and authenticated subject propagation at the BFF seam."""
 
 import copy
-from pathlib import Path
 
 import pytest
 from app.service import unit_workspace as service
@@ -9,46 +8,13 @@ from app.service.source_inspection import SourceInspectionError
 from app.types.source_roots import SourceRoot
 
 
-@pytest.mark.parametrize("kind", ["missing", "directory", "short", "large", "utf8", "symlink", "unreadable", "growing"])
-def test_workspace_credentials_fail_closed(monkeypatch, tmp_path, kind):
-    """Reject nonregular, unbounded, unreadable and malformed credentials without disclosure."""
-    path = tmp_path / "credential"
-    if kind == "directory":
-        path.mkdir()
-    elif kind != "missing":
-        data = b"s" * 40
-        if kind == "short":
-            data = b"s"
-        elif kind == "large":
-            data = b"s" * 4099
-        elif kind == "utf8":
-            data = b"\xff" * 40
-        path.write_bytes(data)
-    if kind == "symlink":
-        link = tmp_path / "link"
-        link.symlink_to(path)
-        path = link
-    if kind == "unreadable":
-
-        def denied(*args, **kwargs):
-            raise PermissionError("sensitive private path")
-
-        monkeypatch.setattr(service.os, "open", denied)
-    if kind == "growing":
-        original = Path.lstat
-
-        def growing(self, *args, **kwargs):
-            info = original(self, *args, **kwargs)
-            if self == path:
-                self.write_bytes(b"s" * 9000)
-            return info
-
-        monkeypatch.setattr(Path, "lstat", growing)
-    monkeypatch.setenv("PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE", str(path))
-    with pytest.raises(SourceInspectionError) as error:
-        service.workspace_headers("actor")
-    assert error.value.status_code == 503
-    assert error.value.detail == "Workspace service authentication is unavailable"
+def test_workspace_headers_carry_only_the_verified_subject():
+    """No internal service token is sent; the subject is the only identity header."""
+    assert service.workspace_headers("actor") == {"X-Propria-Subject": "actor"}
+    for bad in ("", "x" * 513, "a\nb"):
+        with pytest.raises(SourceInspectionError) as error:
+            service.workspace_headers(bad)
+        assert error.value.status_code == 401
 
 
 @pytest.mark.asyncio

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer_messages import NonBlank, OpaquePreviewHandle
 
 PotentialPromotionScope = Literal["record", "chunk", "entity"]
@@ -29,7 +29,7 @@ class ProfferPotentialPromotionFlag(BaseModel):
     flag_id: NonBlank
     classification: Literal["potential_promotion"] = "potential_promotion"
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     scope: PotentialPromotionScope
     target_id: NonBlank
     attempt_id: NonBlank

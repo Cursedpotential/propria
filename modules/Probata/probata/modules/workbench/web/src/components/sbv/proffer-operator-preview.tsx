@@ -10,7 +10,6 @@ import { Check, ChevronDown, CircleDot, Database, FileSearch, Flag, RefreshCw, S
 import { useMemo, useState } from "react";
 
 import { EntitiesPanel } from "@/components/entities/entities-panel";
-import { MODE_LABEL } from "@/components/intake/matter-mode-selector";
 import { FileMetadataScreen } from "@/components/metadata/file-metadata-screen";
 import { CallsTable, parseCallRecords } from "@/components/sbv/calls-table";
 import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
@@ -257,9 +256,6 @@ export function ProfferOperatorPreview({
   const [reason, setReason] = useState("");
   const [metadataOpen, setMetadataOpen] = useState(false);
   const actionNames = new Set(snapshot.valid_actions.map((item) => item.action));
-  const modeTone = snapshot.matter_mode === "LIVE"
-    ? "border-[#b5433b] text-[#7e2924] dark:text-[#ffd3ce]"
-    : "border-[#c69027] text-[#6a480c] dark:text-[#ffe0a6]";
   const attemptId = content?.attempt.attempt_ref || content?.attempt.projection_ref || "";
   // Approve / Reject are unchanged: only at the preview decision stop, and only once the
   // exact attempt is readable (`decisionReady`).
@@ -287,13 +283,6 @@ export function ProfferOperatorPreview({
           </button>
         </h2>
         <Badge variant="outline">{snapshot.lifecycle.replaceAll("_", " ")}</Badge>
-        <span
-          className={cn("rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold", modeTone)}
-          title={`Matter ${snapshot.matter_id} · Court case ${snapshot.court_case_id} · Run ${snapshot.preview_handle} · Request ${snapshot.request_id}`}
-          data-testid="review-mode-flag"
-        >
-          {MODE_LABEL[snapshot.matter_mode]} · {snapshot.matter_mode === "LIVE" ? "Live policy" : "Development policy"}
-        </span>
         <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={onRefresh} disabled={actionPending}><RefreshCw className="size-3.5" /> Refresh</Button>
       </header>
       <FileMetadataScreen open={metadataOpen} onOpenChange={setMetadataOpen} previewHandle={snapshot.preview_handle} mode={snapshot.matter_mode} />

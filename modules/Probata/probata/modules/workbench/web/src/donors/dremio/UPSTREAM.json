@@ -1,0 +1,735 @@
+{
+  "name": "dremio-oss",
+  "repo": "dremio/dremio-oss",
+  "source_url": "https://github.com/dremio/dremio-oss/tree/799ccbda47e6f2e1bfacf1ccbded174e00d4150a",
+  "revision": "799ccbda47e6f2e1bfacf1ccbded174e00d4150a",
+  "release": "26.0.5",
+  "license": "Apache-2.0",
+  "license_sha256": "1c9b37c4ea7218ccdc70e72b32b094559dc39ce5b284a9834369062f80917bc6",
+  "notice_sha256": "b90aefb82709b149340e690d9b049a84d5e5877b42e3f050fe51933c1d0217ce",
+  "mode": "PART",
+  "engine_run": false,
+  "scope": "Web UI only (dac/ui, dac/ui-common, dac/ui-lib). No Dremio engine, REST server, SQL or reflections are run or shipped.",
+  "pristine_copy_note": "Every file in `files` is stored byte-identical under upstream/ with a .txt suffix so it is reviewable side by side and never compiled. sha256 is of the original bytes.",
+  "files": [
+    {
+      "path": "dac/ui/src/components/Tree/TreeNode.jsx",
+      "copy": "upstream/dac/ui/src/components/Tree/TreeNode.jsx.txt",
+      "sha256": "56aeb3a6c07e0b9f6353d002c75b4544fd77e17534b171c573aa26602c615d93",
+      "runtime": "tree-node.tsx",
+      "adaptation": "redux connect/Immutable/Nessie/star/drag removed; node state arrives as props from the adapter; selection checkbox, paged load-more row and ARIA tree patches added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/TreeNode.less",
+      "copy": "upstream/dac/ui/src/components/Tree/TreeNode.less.txt",
+      "sha256": "510269a1d98a04724f5ec6dfef760f2dfc356ba05e4e9adcfb5e3f1c129578d8",
+      "runtime": "tree-node.tsx",
+      "adaptation": "redux connect/Immutable/Nessie/star/drag removed; node state arrives as props from the adapter; selection checkbox, paged load-more row and ARIA tree patches added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/ResourceTree.less",
+      "copy": "upstream/dac/ui/src/components/Tree/ResourceTree.less.txt",
+      "sha256": "157fbc5fecfac232572fb37c026be2b070a011531d89b38258e7bc1932d522ff",
+      "runtime": "tree-node.tsx",
+      "adaptation": "redux connect/Immutable/Nessie/star/drag removed; node state arrives as props from the adapter; selection checkbox, paged load-more row and ARIA tree patches added"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/EntityIcon.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/EntityIcon.jsx.txt",
+      "sha256": "66431285878ae6527c605ffeea993365b88bb7f2ccf26d01d56f1686e195e578",
+      "runtime": "entity-icon.tsx",
+      "adaptation": "redux and source-type icon table removed; same getIconByEntityType switch; ARCHIVE type added"
+    },
+    {
+      "path": "dac/ui/src/utils/iconUtils.js",
+      "copy": "upstream/dac/ui/src/utils/iconUtils.js.txt",
+      "sha256": "798976d4a66215dbd7277a8467b0b372abd92d335a743322d91a5342589b1edf",
+      "runtime": "entity-icon.tsx",
+      "adaptation": "redux and source-type icon table removed; same getIconByEntityType switch; ARCHIVE type added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/ResourceTree.jsx",
+      "copy": "upstream/dac/ui/src/components/Tree/ResourceTree.jsx.txt",
+      "sha256": "20f7a8363e4c2039fae440e01ea1de5120230c91d5d560a4d71343deef60bdc0",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/Tree.jsx",
+      "copy": "upstream/dac/ui/src/components/Tree/Tree.jsx.txt",
+      "sha256": "1a173098e65cea70cf41f7c648ca0267b5b0be2b27ac569877828b4e63269f0c",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/TreeBrowser.jsx",
+      "copy": "upstream/dac/ui/src/components/Tree/TreeBrowser.jsx.txt",
+      "sha256": "bfa03c1140fa4f27785a0a66bd1eb8ef5ef5489e67137d05884a867fa1c99e05",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/TreeBrowser.less",
+      "copy": "upstream/dac/ui/src/components/Tree/TreeBrowser.less.txt",
+      "sha256": "23ee60601381db163f990c3c0ba3924a92c74706aac887f0457e3135c909d2d9",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/treeConfigContext.tsx",
+      "copy": "upstream/dac/ui/src/components/Tree/treeConfigContext.tsx.txt",
+      "sha256": "4c1655a81dd2216b089c4a98d7d5a547825a476aff3dba11f4044a8fa76d9e16",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/DatasetList/SearchDatasetsPopover.jsx",
+      "copy": "upstream/dac/ui/src/components/DatasetList/SearchDatasetsPopover.jsx.txt",
+      "sha256": "cb1f6b8a05dece46a886bf8af0fff05b2677fdd8ab402c2441b98f808f71945c",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/DatasetList/SearchDatasetsPopover.less",
+      "copy": "upstream/dac/ui/src/components/DatasetList/SearchDatasetsPopover.less.txt",
+      "sha256": "c4df4a2dfb2be4982ceb7d329375a595bdfff4788b1b6023c381629a4ae50f60",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/SortDropDownMenu.tsx",
+      "copy": "upstream/dac/ui/src/components/SortDropDownMenu.tsx.txt",
+      "sha256": "8c49b66bc51cd8cdb153d515a7e2f32e13b07869f7cf0d5e385d9d3480fc2fe5",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/SortDropDownMenu.less",
+      "copy": "upstream/dac/ui/src/components/SortDropDownMenu.less.txt",
+      "sha256": "a355fd256928a92c3dad3dab7716d19c2655f2141e78c94815df3004f15759ef",
+      "runtime": "resource-tree.tsx",
+      "adaptation": "TreeBrowser heading, sort menu, search popover and home-first ordering kept; SQL-editor tabs, scripts and starring omitted (no SQL editor); ARIA tree keys added"
+    },
+    {
+      "path": "dac/ui/src/components/Tree/resourceTreeUtils.ts",
+      "copy": "upstream/dac/ui/src/components/Tree/resourceTreeUtils.ts.txt",
+      "sha256": "48ea467bacf867ba1e6323e982bf0235b70241e137b60255d1987859c61afa6e",
+      "runtime": "resource-tree-utils.ts",
+      "adaptation": "pure sort/merge helpers kept; redux store and Immutable removed"
+    },
+    {
+      "path": "dac/ui/src/components/FinderNav.jsx",
+      "copy": "upstream/dac/ui/src/components/FinderNav.jsx.txt",
+      "sha256": "6acb7f8da4c0c42b56e4e7ad5b2a08e0999ddb26cadd27b8a8ab6ac4c7a8da03",
+      "runtime": "finder-nav.tsx",
+      "adaptation": "react-router Link replaced by buttons; Immutable lists replaced by arrays; right-click menus omitted (marking moves nothing)"
+    },
+    {
+      "path": "dac/ui/src/components/FinderNavItem.jsx",
+      "copy": "upstream/dac/ui/src/components/FinderNavItem.jsx.txt",
+      "sha256": "73f9429d655d06d0489ba1ab5fec1d8b54bf3de93959895fa4b7a2c299b7afe8",
+      "runtime": "finder-nav.tsx",
+      "adaptation": "react-router Link replaced by buttons; Immutable lists replaced by arrays; right-click menus omitted (marking moves nothing)"
+    },
+    {
+      "path": "dac/ui/src/components/FinderNavSection.jsx",
+      "copy": "upstream/dac/ui/src/components/FinderNavSection.jsx.txt",
+      "sha256": "ba13af8dcea2f9ab2461d4a0d11a7c230e0126e83ef7b5a98d9c392df8d8a3db",
+      "runtime": "finder-nav.tsx",
+      "adaptation": "react-router Link replaced by buttons; Immutable lists replaced by arrays; right-click menus omitted (marking moves nothing)"
+    },
+    {
+      "path": "dac/ui/src/components/FinderNav.less",
+      "copy": "upstream/dac/ui/src/components/FinderNav.less.txt",
+      "sha256": "d19efce70bafbefbdfbc7adc5bb35ac640028715e7c15ab4e37721cfe04bf1ec",
+      "runtime": "finder-nav.tsx",
+      "adaptation": "react-router Link replaced by buttons; Immutable lists replaced by arrays; right-click menus omitted (marking moves nothing)"
+    },
+    {
+      "path": "dac/ui/src/components/FinderNavItem.less",
+      "copy": "upstream/dac/ui/src/components/FinderNavItem.less.txt",
+      "sha256": "8baa61fcb991f89f53e04d8932339db16454b87ab82de453aab874be960d5fd6",
+      "runtime": "finder-nav.tsx",
+      "adaptation": "react-router Link replaced by buttons; Immutable lists replaced by arrays; right-click menus omitted (marking moves nothing)"
+    },
+    {
+      "path": "dac/ui/src/components/BreadCrumbs.tsx",
+      "copy": "upstream/dac/ui/src/components/BreadCrumbs.tsx.txt",
+      "sha256": "2331e2ec08494dcefbaadcc30a8b96175b21fb37a99b81341425e1e7af511eaa",
+      "runtime": "bread-crumbs.tsx",
+      "adaptation": "MUI Menu replaced by a native menu; react-router Link replaced by buttons; nav landmark and aria-current added"
+    },
+    {
+      "path": "dac/ui/src/components/BreadCrumbs.less",
+      "copy": "upstream/dac/ui/src/components/BreadCrumbs.less.txt",
+      "sha256": "ee99b9e937d0071cfc4c37569c4fdde6e36688a6d38c431cc1d1fb9ac54ec54e",
+      "runtime": "bread-crumbs.tsx",
+      "adaptation": "MUI Menu replaced by a native menu; react-router Link replaced by buttons; nav landmark and aria-current added"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/TagList.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/TagList.jsx.txt",
+      "sha256": "23c878297bdf61b762b5209dd0bb5d65b57bed3f28353e442b409911c1f5a3fe",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/TagList.less",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/TagList.less.txt",
+      "sha256": "a5c96155b8b03427eb0419b34f2f0423f2830e09980d511e84f3ac6368a49054",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/TagsEditor/Tag.jsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/TagsEditor/Tag.jsx.txt",
+      "sha256": "830d34c5237d007fe7a2582ecac97b64e6f9337bff23dfd4e7f6a0907b63b08a",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/TagsEditor/Tag.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/TagsEditor/Tag.less.txt",
+      "sha256": "b8d83b8ab81345321d80a5fcceb03a4b36514e6373622946a53d990ddccf209d",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/modals/TagsModal/TagsModal.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/modals/TagsModal/TagsModal.jsx.txt",
+      "sha256": "cb89094c6e9e3b92776c9545c8f46bd1561a1d172863ce2d4ae15c770292955d",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui-lib/components/utilities/useOverflowIndex.ts",
+      "copy": "upstream/dac/ui-lib/components/utilities/useOverflowIndex.ts.txt",
+      "sha256": "fea76adc7c752084589f8de9e311bce8dd70d2583c9fbed22f4f5bf8e831aee6",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui-lib/components/utilities/findOverflowIndex.ts",
+      "copy": "upstream/dac/ui-lib/components/utilities/findOverflowIndex.ts.txt",
+      "sha256": "823457583193af555a9a8984f1ade808cf4e7087ac97d7378a774343a303a174",
+      "runtime": "tag-list.tsx",
+      "adaptation": "useOverflowIndex ported inline with ResizeObserver; TagsModal overflow menu replaced by a ... pill that opens the remaining tags"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/CatalogListingView/CatalogListingView.tsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/CatalogListingView/CatalogListingView.tsx.txt",
+      "sha256": "4cdee1fe5e2530ee7e8ebed33abf7e11f257c0c454f71df07722cd78ceded7af",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/CatalogListingView/CatalogListingView.module.less",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/CatalogListingView/CatalogListingView.module.less.txt",
+      "sha256": "77a1ad66a77b5e3c911544890f6ffc838cd82606221ecc2429a17252efe99bf7",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/MainInfoItemName.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/MainInfoItemName.jsx.txt",
+      "sha256": "d581f8c20aeeb3833eed5ca95a978bcd6de50c50b7f8000d3a0a9abdc5a1d32d",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/MainInfoItemNameAndTag.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/MainInfoItemNameAndTag.jsx.txt",
+      "sha256": "2cb8f2dda29a9f2d5d59e133fd436b2c3a7cf6afe29c7edf4a4ad4629be1feaa",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/MainInfo.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/MainInfo.jsx.txt",
+      "sha256": "8acb6902a1c3289e0240eb7b2b9f5c08a54c23c9e0feffeb4adbcfc9c00c93bd",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/BrowseTable.jsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/BrowseTable.jsx.txt",
+      "sha256": "94e8ec7cf59b92fc1c965a05365911950b919c03354757af3ec2a3479a82ffbd",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/EmptyStateContainer.tsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/EmptyStateContainer.tsx.txt",
+      "sha256": "4934e00f5f32334df08365117db6aeda9a2242cc4f1987c2554f5895d4198118",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/EmptyStateContainer.module.less",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/EmptyStateContainer.module.less.txt",
+      "sha256": "9ec376bd98719552461bb1afee9e27982de6edaaa5ac0f7da7b940aa116da9bb",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui-common/src/sonar/components/CatalogListingTable/catalogListingColumns.tsx",
+      "copy": "upstream/dac/ui-common/src/sonar/components/CatalogListingTable/catalogListingColumns.tsx.txt",
+      "sha256": "fd0fae2070b6d70c64cfd6eb48512629f3d33dd5a5fe9d2662b2d8ffbcda5dd8",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui-common/src/sonar/components/CatalogListingTable/CatalogListingTable.tsx",
+      "copy": "upstream/dac/ui-common/src/sonar/components/CatalogListingTable/CatalogListingTable.tsx.txt",
+      "sha256": "7478db2476d8747284a67a566136bb9364b2b1f37c8069ae72748d7d7475148b",
+      "runtime": "catalog-listing.tsx",
+      "adaptation": "leantable replaced by a semantic sortable table (th scope, aria-sort); columns Name, Size, Uploaded, Status, Actions in place of Name, Jobs, Created, Actions; Ctrl+F scoped to the listing"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/Labels/Labels.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/Labels/Labels.tsx.txt",
+      "sha256": "3a5992ee1096968e7ddeb03934176721ca46ccacf9ca5c0db14cfc1e30712587",
+      "runtime": "labels.tsx",
+      "adaptation": "Immutable tags replaced by arrays; @mantine useClickOutside replaced by a local hook; write handlers optional (read-only until a label route exists)"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/Labels/Labels.module.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/Labels/Labels.module.less.txt",
+      "sha256": "e34aae433139a9525109b504b9df7a4685971928624fdf7a5ee5220b75703d2c",
+      "runtime": "labels.tsx",
+      "adaptation": "Immutable tags replaced by arrays; @mantine useClickOutside replaced by a local hook; write handlers optional (read-only until a label route exists)"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/Wiki.jsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/Wiki.jsx.txt",
+      "sha256": "c4eb3f5d70f9676679831cb4bd25e82357bc78fc2ff216720e4e45f46f8cc730",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/WikiModal/WikiWrapper.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/WikiModal/WikiWrapper.tsx.txt",
+      "sha256": "6fb455068dd1bc95e7df39d4028137443373950d9b31eb2dd5be2666acf0f430",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/WikiModal/WikiWrapper.module.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/WikiModal/WikiWrapper.module.less.txt",
+      "sha256": "c75768c4ebcdccbab2344983e113d0f00bc85b66d8ebb688dee97ded03ca549e",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/Collapsible/Collapsible.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/Collapsible/Collapsible.tsx.txt",
+      "sha256": "2b35639fb1bdddf02d76cd64fa28339d246eebd3db6b8294c9c8c4e759d7973d",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/Collapsible/Collapsible.module.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/Collapsible/Collapsible.module.less.txt",
+      "sha256": "493f5b0f8a5781214e0242864515c59aa6d61314fe524134ff6f1d41cfab19fc",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/DataColumns/DataColumns.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/DataColumns/DataColumns.tsx.txt",
+      "sha256": "eadbd3d131e462ab0143bb8c2adfa6d9f069ab75023c1f9e96061cecb3b760df",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/DataColumns/DataColumns.module.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/DataColumns/DataColumns.module.less.txt",
+      "sha256": "08ec5bd2e230a645320d2ddac16a26d9d0c03fc271cde9c08294fd46fbbb1bd0",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/ShrinkableSearch/ShrinkableSearch.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/ShrinkableSearch/ShrinkableSearch.tsx.txt",
+      "sha256": "37e0b9fa5e6a02b62ccbe4ba0894e12fc67a2df0be7507f5699557ca75d1f5e6",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/Wiki/ShrinkableSearch/ShrinkableSearch.module.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/Wiki/ShrinkableSearch/ShrinkableSearch.module.less.txt",
+      "sha256": "8f1f0def73acf3a5aed3070568584de91b1f97145023be7e57ba4bfd16754d71",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/DataColumns/DataColumn.jsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/DataColumns/DataColumn.jsx.txt",
+      "sha256": "ebfcce1c65727a7e2a3f834fef43b50862460161014064a7789580eab51e7692",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/DataColumns/DataColumn.less",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/DataColumns/DataColumn.less.txt",
+      "sha256": "8503dc24958103c27df22aefb71d98f586e7e9a43e7ad6c64960fc2eef78be14",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/ExplorePage/components/DataColumns/HighlightedColumnName.tsx",
+      "copy": "upstream/dac/ui/src/pages/ExplorePage/components/DataColumns/HighlightedColumnName.tsx.txt",
+      "sha256": "2014219c9def16571798192e4bc61150ee7ae51996a34cd35027513a3a7d7a05",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/components/WikiEmptyState.tsx",
+      "copy": "upstream/dac/ui/src/components/WikiEmptyState.tsx.txt",
+      "sha256": "8fb86bc0f891388067c92df17756215d91e21ab5861ecd2d35ea004b5e1ccba2",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/components/WikiEmptyState.module.less",
+      "copy": "upstream/dac/ui/src/components/WikiEmptyState.module.less.txt",
+      "sha256": "b1b8444c25264f7608b9914137144e68ff8915a7e18ca980483a6da6ea0b682d",
+      "runtime": "wiki.tsx",
+      "adaptation": "REST fetches replaced by adapter props; markdown edit (easymde) omitted because the intake contract has no wiki write route"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/CatalogDetailsPanel/CatalogDetailsPanel.tsx",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/CatalogDetailsPanel/CatalogDetailsPanel.tsx.txt",
+      "sha256": "c6155fb58ee3c1aec95152a194196a12fc1d82e8cc736cfe2284fcc8e04cc913",
+      "runtime": "catalog-details-panel.tsx",
+      "adaptation": "Wiki panel mounted over adapter data"
+    },
+    {
+      "path": "dac/ui/src/pages/HomePage/components/CatalogDetailsPanel/CatalogDetailsPanel.module.less",
+      "copy": "upstream/dac/ui/src/pages/HomePage/components/CatalogDetailsPanel/CatalogDetailsPanel.module.less.txt",
+      "sha256": "102b746ba5dc67a93164624ad1c05a2317282d362a77803e5e2d0b525bcacc5c",
+      "runtime": "catalog-details-panel.tsx",
+      "adaptation": "Wiki panel mounted over adapter data"
+    },
+    {
+      "path": "dac/ui/src/locales/en.json",
+      "copy": "upstream/dac/ui/src/locales/en.json.txt",
+      "sha256": "a3caa3c29ea6f0bd3ca7ff2ab83eb3e5daa46d1ad562088b07f1efc387ade5f0",
+      "runtime": "messages.ts",
+      "adaptation": "Only the message ids the ported components use are exported; values are verbatim"
+    }
+  ],
+  "icons": [
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/space.svg",
+      "copy": "icons/entities__space.svg",
+      "sha256": "b63651dfc35476b6e3a24d1eed88d380f7fd20ab7626639b9baf18f429bad8c4"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/space-locked.svg",
+      "copy": "icons/entities__space-locked.svg",
+      "sha256": "3dd0d2a60ed6880e123c81cf04e18810300c9cba42b394e8dc22364c0331105a"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/blue-folder.svg",
+      "copy": "icons/entities__blue-folder.svg",
+      "sha256": "6e658d9c03aa76b7d59b79e5c3853bbb10d808ccb4a33609296109cc12eb4b1c"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/purple-folder.svg",
+      "copy": "icons/entities__purple-folder.svg",
+      "sha256": "1a83b1318a27517699cd8e7edf7d64153dd659b88f033a769867433e41137593"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/dataset-view.svg",
+      "copy": "icons/entities__dataset-view.svg",
+      "sha256": "d40e1781c3863353fa943496b3a788939221215cf7f2efa4919acbcad18f4692"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/dataset-table.svg",
+      "copy": "icons/entities__dataset-table.svg",
+      "sha256": "a2a9af64a2a0fcd4ae4648c20287117d5d95d315b54d636bea1cda593699c315"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/dataset-other.svg",
+      "copy": "icons/entities__dataset-other.svg",
+      "sha256": "570a7fe6ffd7232287db35a6ac89b9ef551d8f47e1a6355b4890f20a552cb323"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/empty-file.svg",
+      "copy": "icons/entities__empty-file.svg",
+      "sha256": "2abb6b0ed83da2bd887722d8789f089b01075833f493ffb21b8cc64a6daea5c1"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/home.svg",
+      "copy": "icons/entities__home.svg",
+      "sha256": "ce1757084d90b9388753421a2f958d6580058e66976b576340fc9fd066a5d856"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/datalake-source.svg",
+      "copy": "icons/entities__datalake-source.svg",
+      "sha256": "5101adbe23b8dee78337710650690c0b69bfbae32eece085a33a3ec30f3f3cab"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/datalake-source-bad.svg",
+      "copy": "icons/entities__datalake-source-bad.svg",
+      "sha256": "994bb1ea802fd64ccf807c7cc7269a2e5b332f1ed1b481e68f3a8b45a9e9966f"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/datalake-source-degraded.svg",
+      "copy": "icons/entities__datalake-source-degraded.svg",
+      "sha256": "52d214c0a70d265f56236146fa368eb41ef821a8a89f54ddafa7fd854e2dabbc"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/entities/empty-space.svg",
+      "copy": "icons/entities__empty-space.svg",
+      "sha256": "8502cdfdece662abcaafe48bf5d8545e129cdc5a6558643f90fae9e68895ed83"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/right-chevron.svg",
+      "copy": "icons/interface__right-chevron.svg",
+      "sha256": "f96be58758f31c71f949353d305490f5c3419fab87ac0c4f884b00ab45be619f"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/down-chevron.svg",
+      "copy": "icons/interface__down-chevron.svg",
+      "sha256": "917df3801b3d481ac62e710f40959130a698c3283acf6cf68a3fb0aa300c2626"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/up-chevron.svg",
+      "copy": "icons/interface__up-chevron.svg",
+      "sha256": "6dd0e6a4dddb33e1109a33dec4780a000e5a1cd2602de744e2b9a6c346dc2c0c"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/add-small.svg",
+      "copy": "icons/interface__add-small.svg",
+      "sha256": "25d6e641ad59ca472fd181bff5209feb2cfe1b0a220e2b796211a2d4c000e7df"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/search.svg",
+      "copy": "icons/interface__search.svg",
+      "sha256": "2f189eab233ebe5975c6ff1a4199d61991ee8a21bbe6afdcf761749f89cc8bfb"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/close-big.svg",
+      "copy": "icons/interface__close-big.svg",
+      "sha256": "28b59d0508e56dd33b585666e4e3807095734db1230d72dc1225296a68aa03e1"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/close-small.svg",
+      "copy": "icons/interface__close-small.svg",
+      "sha256": "8fc48f1df5cf98e5f55609c05b732bc88f20f624b4ec951338d00b327f156c27"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/edit.svg",
+      "copy": "icons/interface__edit.svg",
+      "sha256": "e423c9235f343311c83efdd2daea68d93ab59dae0b183773b2c9905f65e31b0d"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/copy.svg",
+      "copy": "icons/interface__copy.svg",
+      "sha256": "18f22772ebf7ba34fbbe4d2a7e5afeb081636b101f6284671b3d5ee3e754f94a"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/more.svg",
+      "copy": "icons/interface__more.svg",
+      "sha256": "303b279ff9a5841fbb1a8115e5904b63075403479ac4287a1330d96fba7be8ea"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/meta.svg",
+      "copy": "icons/interface__meta.svg",
+      "sha256": "65478f396784f9cb207ae385869f852028818997fcdb57fc466a22df6ef3e744"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/sort.svg",
+      "copy": "icons/interface__sort.svg",
+      "sha256": "f67d48497e5250e73aecc40e1ef6cf5676af4b4c09eef3c043f78cb826ad12c8"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/sort-up.svg",
+      "copy": "icons/interface__sort-up.svg",
+      "sha256": "80b9d0ee0b3875f26bca8dadd25f362801b6f482a80df05e4b221bbf3c806a56"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/sort-down.svg",
+      "copy": "icons/interface__sort-down.svg",
+      "sha256": "95d3c7fea688684d322a4179a8a7d61a3ce7a34880381a1046eebef51cb7674a"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/check.svg",
+      "copy": "icons/interface__check.svg",
+      "sha256": "899553b58051720fa21ee0f3ce3693e89e1ceb5f77d3f720f6ec1cef37000186"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/circle-error.svg",
+      "copy": "icons/interface__circle-error.svg",
+      "sha256": "c621901d4e59b045ba9e1f855a115566903992d614f865802f6ca3a2df099e11"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/warning.svg",
+      "copy": "icons/interface__warning.svg",
+      "sha256": "b660bfb8aa013ba6c8ddbdb8741d9c5c276a8d9f80a136edd7083b7462b53050"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/refresh.svg",
+      "copy": "icons/interface__refresh.svg",
+      "sha256": "6655c6e2a596eea454db24fdd0dbdf721f90833c7d9dd0acefe25b0027374761"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/external-link.svg",
+      "copy": "icons/interface__external-link.svg",
+      "sha256": "d687947db0e305e3ba7a4be0592792c9b566e53bcf96f6842cc9f99f49d5bd12"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/list-view.svg",
+      "copy": "icons/interface__list-view.svg",
+      "sha256": "1e539c27353d45f42b7edc97ba3b91755a5032234a991daef11765069181223f"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/information.svg",
+      "copy": "icons/interface__information.svg",
+      "sha256": "bd7cab4206869551f0b016a646614f1a65d21c14af3e6b8571a181ae01175461"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/empty-content.svg",
+      "copy": "icons/interface__empty-content.svg",
+      "sha256": "b4c38ba38b22a809ad4565b569a2771b542ec5a1a4470607827428b4abd10261"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/spinner.svg",
+      "copy": "icons/interface__spinner.svg",
+      "sha256": "8ca521071ff9f211d4557ca52d32952d025cd81603f74fba94f821d49884e598"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/dataset-details.svg",
+      "copy": "icons/interface__dataset-details.svg",
+      "sha256": "be23c4e68f31a332c65ee721e67698671b5d35346d2ad7ff1c8c86baf1a161f0"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/interface/edit-wiki.svg",
+      "copy": "icons/interface__edit-wiki.svg",
+      "sha256": "078d25c4749254551341aafb7ec636e5569d53e4f3ffa7fbedd4eb2862c2970e"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/scripts/CollapseLeft.svg",
+      "copy": "icons/scripts__CollapseLeft.svg",
+      "sha256": "519f39e83235e2c723dc8bfa6e7d6ddcbaff87b9a5c2ad7fdbe8d52724256918"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/scripts/CollapseRight.svg",
+      "copy": "icons/scripts__CollapseRight.svg",
+      "sha256": "cb19314f47873e7347741473c3e70290664a55e45aef60cdcccd78a05f103e67"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/data-types/TypeText.svg",
+      "copy": "icons/data-types__TypeText.svg",
+      "sha256": "ab61f1b1a6053cc411b655a982b168df23600387a1439210c17f13ec9a30a932"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/data-types/TypeInteger.svg",
+      "copy": "icons/data-types__TypeInteger.svg",
+      "sha256": "46086b79ccd91734873807e59db6c208b3d2c7b62f0bb66badcc7dfa8f6bf100"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/data-types/TypeDateTime.svg",
+      "copy": "icons/data-types__TypeDateTime.svg",
+      "sha256": "34dca2cff201e99cee822342ee5c21f46b60502b0633cd3b96a15e86d6756d66"
+    },
+    {
+      "path": "dac/ui-lib/icons/dremio-dark/data-types/TypeOther.svg",
+      "copy": "icons/data-types__TypeOther.svg",
+      "sha256": "4304ae2f15523879d0e0bb13008803997e70f170611cb0355f24b8b30ddcca59"
+    }
+  ],
+  "support_files": {
+    "adapter.ts": "Propria-authored glue (no Dremio source): maps /api/intake responses to the node and entity shapes the ports expect",
+    "dremio-ui.tsx": "Propria stand-ins for dremio-ui-lib Icon, IconButton and Spinner",
+    "dremio-util.ts": "clsx, icon lookup and click-outside helpers",
+    "dremio.css": "the .less rules of the files above rewritten as plain CSS with the same class names and Dremio token names"
+  },
+  "patches": [
+    {
+      "id": "aria-tree",
+      "upstream": "components/Tree/TreeNode.jsx, ResourceTree.jsx",
+      "gap": "Rows are divs with onClick: no tree/treeitem roles, no aria-level/setsize/posinset/expanded/checked/busy, no roving tabindex, no keyboard beyond Tab.",
+      "patch": "role=tree with aria-multiselectable; treeitem rows with aria-level, aria-setsize, aria-posinset, aria-expanded, aria-checked (true/false/mixed), aria-busy and a name-plus-marks label; roving tabindex; Up/Down/Home/End/Left/Right, type-ahead, Space toggles the check, Shift+Space checks the range, Enter opens (WAI-ARIA APG tree).",
+      "files": [
+        "tree-node.tsx",
+        "resource-tree.tsx"
+      ]
+    },
+    {
+      "id": "tree-load-error",
+      "upstream": "components/Tree/TreeNode.jsx#renderResources",
+      "gap": "A failed load shows the raw server errorMessage in a Message with no named subject and no retry.",
+      "patch": "Inline role=alert text \"Couldn't list <prefix>: <reason>\" with a Retry button.",
+      "files": [
+        "tree-node.tsx"
+      ]
+    },
+    {
+      "id": "search-label",
+      "upstream": "components/DatasetList/SearchDatasetsPopover.jsx",
+      "gap": "Search box has no landmark and is labelled Search Datasets, which is wrong on this surface; results appear after a 1000 ms delay.",
+      "patch": "role=search, accessible name and placeholder \"Search intake catalog\", 400 ms delay; / focuses it when focus is not in a text field.",
+      "files": [
+        "resource-tree.tsx"
+      ]
+    },
+    {
+      "id": "breadcrumb-landmark",
+      "upstream": "components/BreadCrumbs.tsx",
+      "gap": "Crumbs are in a plain div with no landmark and the current page is not marked.",
+      "patch": "nav aria-label=Path and aria-current=page on the last crumb.",
+      "files": [
+        "bread-crumbs.tsx"
+      ]
+    },
+    {
+      "id": "collapsible-controls",
+      "upstream": "pages/ExplorePage/components/Wiki/Collapsible/Collapsible.tsx",
+      "gap": "aria-controls points at the title text, which is not an element id and can repeat.",
+      "patch": "aria-controls uses a generated unique id on the body.",
+      "files": [
+        "wiki.tsx"
+      ]
+    },
+    {
+      "id": "listing-table",
+      "upstream": "ui-common CatalogListingTable (leantable)",
+      "gap": "Div-based table: no th scope, no aria-sort, row actions only by hover.",
+      "patch": "Native table with th scope=col, aria-sort on the active column and a labelled checkbox per row; the copy button also shows on focus.",
+      "files": [
+        "catalog-listing.tsx"
+      ]
+    },
+    {
+      "id": "tag-delete",
+      "upstream": "pages/ExplorePage/components/TagsEditor/Tag.jsx",
+      "gap": "The delete icon is a dremio-icon with an onClick and no role or name.",
+      "patch": "role=button with aria-label Delete; keyboard removal stays in Labels (Backspace/Delete on a focused pill).",
+      "files": [
+        "tag-list.tsx"
+      ]
+    },
+    {
+      "id": "theme-contrast",
+      "upstream": "DataColumn.less, Tag.less, FinderNav.less",
+      "gap": "Highlight and link colours use Dremio brand teal (--color--brand--300); control edges use a border that is 1.26:1 on the card.",
+      "patch": "Highlights and links use the workspace primary #57b2ff; controls use --ctl #646f7c (3.52:1 on the card); a checked row has a 2 px left bar plus the checkbox.",
+      "files": [
+        "dremio.css"
+      ]
+    },
+    {
+      "id": "reduced-motion",
+      "upstream": "all ported .less",
+      "gap": "Transitions and animations ignore prefers-reduced-motion.",
+      "patch": "All transitions and animations become 0 ms under prefers-reduced-motion.",
+      "files": [
+        "dremio.css"
+      ]
+    }
+  ],
+  "adapter": "adapter.ts maps /api/intake responses to the Dremio tree-node and catalog-entity shapes the ports expect."
+}

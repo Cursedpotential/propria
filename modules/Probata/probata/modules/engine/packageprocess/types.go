@@ -1,0 +1,250 @@
+package packageprocess
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+)
+
+// Workflow, Activity, query and signal names. The progress contract served to the Workbench is documented on
+// Progress; the names below are the Temporal-level contract between Go and the Python worker.
+const (
+	// PackageProcessWorkflowName is the registered name of PackageProcessWorkflow.
+	PackageProcessWorkflowName = "PackageProcessWorkflow"
+	// MemberExtractWorkflowName is the registered name of MemberExtractWorkflow.
+	MemberExtractWorkflowName = "MemberExtractWorkflow"
+	// DetectActivityName is the Go Activity that reads a member prefix and decides its route.
+	DetectActivityName = "detect_member_format_activity"
+	// ResolveMembersActivityName is the Python Activity that reads a package's members from the unit catalog.
+	ResolveMembersActivityName = "package_resolve_members_activity"
+	// RegisterMemberSourceActivityName is the Python Activity that registers a container member as a context source
+	// once its source kind is known. The kind is derived from the detected format (SourceKindFor), so registration
+	// follows detection for a member that arrives unregistered.
+	RegisterMemberSourceActivityName = "package_register_member_source_activity"
+	// EnrichUnitMetadataActivityName is the Python Activity (context_enrich_unit_metadata_activity) that publishes a
+	// verified generation to the unit catalog: it adds the member's version entry pinned to that generation, which is
+	// what the reader's selection check matches. Registration alone leaves the entry without a generation, so "Open in
+	// reader" is refused until this has run.
+	EnrichUnitMetadataActivityName = "context_enrich_unit_metadata_activity"
+	// ProgressQuery is the Temporal query that returns the live Progress.
+	ProgressQuery = "progress"
+	// MemberStepSignal is the signal a member child sends its parent whenever its step changes.
+	MemberStepSignal = "member_step"
+
+	// SBVVerifyActivityName and the two DuckDB names are the existing Python Activities this pipeline reuses.
+	SBVVerifyActivityName    = "sbv_verify_context_activity"
+	DuckDBExtractActivity    = "duckdb_extract_context_activity"
+	DuckDBVerifyActivity     = "duckdb_verify_context_activity"
+	pythonTaskQueueDefault   = "superindex"
+	generationIdentityMarker = "package-process-v1"
+)
+
+// Member steps and package states of the progress contract.
+const (
+	StepPending     = "pending"
+	StepDetecting   = "detecting"
+	StepExtracting  = "extracting"
+	StepVerifying   = "verifying"
+	StepVerified    = "verified"
+	StepDeferred    = "deferred"
+	StepNeedsParser = "needs_parser"
+	StepFailed      = "failed"
+
+	StateRunning             = "running"
+	StateCompleted           = "completed"
+	StateCompletedWithIssues = "completed_with_issues"
+	StateFailed              = "failed"
+)
+
+// Liveness and retry settings. Extraction streams files of any size, so no Activity carries a size cap: the
+// heartbeat timeout detects a dead worker within ten minutes, and StartToClose is a ceiling far above any real
+// run (72 hours) that exists only because Temporal requires one timeout to be set.
+const (
+	livenessHeartbeat   = 10 * time.Minute
+	extractionCeiling   = 72 * time.Hour
+	shortActivityBudget = 5 * time.Minute
+	// enrichCeiling bounds the catalog enrichment, which scans the generation's records for date bounds. That Activity
+	// does not heartbeat, so it carries no heartbeat timeout and this finite ceiling is what detects a dead worker.
+	enrichCeiling = time.Hour
+	// memberConcurrency matches the two extraction slots of the dedicated duckdb-elt server; a third concurrent
+	// extraction would only be answered with HTTP 429 and retried.
+	memberConcurrency = 2
+)
+
+// ProcessRequest is the complete command that starts PackageProcessWorkflow.
+// Inputs: the trusted LIVE actor and matter, the idempotency key, the package (unit) ID and the Python queue.
+// Outputs: the workflow payload. Effects: none. It carries no member list and no format or parser choice: the
+// workflow resolves members itself and the orchestrator picks every parser.
+type ProcessRequest struct {
+	Subject           string `json:"subject"`
+	MatterID          string `json:"matter_id"`
+	RequestKey        string `json:"request_key"`
+	PackageID         string `json:"package_id"`
+	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+}
+
+// Validate rejects a command without every identity present.
+// Inputs: none. Outputs: an error naming the problem. Effects: none.
+func (r ProcessRequest) Validate() error {
+	if strings.TrimSpace(r.Subject) == "" || strings.TrimSpace(r.MatterID) == "" || strings.TrimSpace(r.RequestKey) == "" || strings.TrimSpace(r.PackageID) == "" {
+		return errors.New("subject, matter, request key and package required")
+	}
+	return nil
+}
+
+// Member is one package member as resolved from the unit catalog.
+// Inputs: the Python resolve Activity's output. Outputs: the exact B2 pins of one member. Effects: none.
+// A member of a direct unit arrives registered (OccurrenceID, VersionID and SourceKind set). A member of a package
+// marked in a container (ADR-0101) arrives unregistered: OccurrenceID, VersionID and SourceKind are empty, and
+// SourceRef, B2Version and ByteLength are the pins the package recorded. MemberExtractWorkflow registers it after
+// detection, once the source kind is known.
+type Member struct {
+	Path         string `json:"path"`
+	MemberID     string `json:"member_id"`
+	OccurrenceID string `json:"occurrence_id"`
+	VersionID    string `json:"version_id"`
+	B2Version    string `json:"b2_version"`
+	SourceRef    string `json:"source_ref"`
+	SourceKind   string `json:"source_kind"`
+	// ByteLength is the pinned size in bytes; only container members carry it.
+	ByteLength int64 `json:"byte_length,omitempty"`
+}
+
+// RegisterSourceRequest asks the Python Activity to register one container member as a context source.
+// Inputs: the trusted identities, the member's pins and the source kind SourceKindFor derived. Outputs: the
+// payload. Effects: none.
+type RegisterSourceRequest struct {
+	Subject    string `json:"subject"`
+	MatterID   string `json:"matter_id"`
+	PackageID  string `json:"package_id"`
+	Path       string `json:"path"`
+	B2Version  string `json:"b2_version"`
+	SourceRef  string `json:"source_ref"`
+	ByteLength int64  `json:"byte_length"`
+	SourceKind string `json:"source_kind"`
+}
+
+// RegisterSourceResult is the register Activity's answer: the pins the reader and the extractors select by.
+// Inputs: the unit catalog. Outputs: the member's occurrence and version IDs. Effects: none.
+type RegisterSourceResult struct {
+	OccurrenceID string `json:"occurrence_id"`
+	VersionID    string `json:"version_id"`
+}
+
+// ResolveRequest asks the Python Activity for a package's members.
+// Inputs: trusted actor, matter and package ID. Outputs: the payload. Effects: none.
+type ResolveRequest struct {
+	Subject   string `json:"subject"`
+	MatterID  string `json:"matter_id"`
+	PackageID string `json:"package_id"`
+}
+
+// ResolveResult is the resolve Activity's answer.
+// Inputs: the unit catalog. Outputs: every member that has a received source. Effects: none.
+type ResolveResult struct {
+	PackageID string   `json:"package_id"`
+	Members   []Member `json:"members"`
+}
+
+// MemberProgress is the observable state of one member and one element of the progress contract's members list.
+// Inputs: workflow bookkeeping. Outputs: JSON. Effects: none. DetectedFormat and Route are empty strings until
+// detection completes. RecordCount is set only after independent readback. Error carries the failure message for
+// a failed member and the reason for a needs_parser or deferred member (and a partial-decode note for a verified one).
+type MemberProgress struct {
+	Path      string `json:"path"`
+	B2Version string `json:"b2_version"`
+	// OccurrenceID and VersionID are the unit-catalog pins the reader selects by (with the package ID and GenerationID).
+	OccurrenceID   string `json:"occurrence_id,omitempty"`
+	VersionID      string `json:"version_id,omitempty"`
+	DetectedFormat string `json:"detected_format"`
+	Route          string `json:"route"`
+	Step           string `json:"step"`
+	RecordCount    *int   `json:"record_count,omitempty"`
+	GenerationID   string `json:"generation_id,omitempty"`
+	// NativeCount is the record count the format declares about itself (SMS XML root count), omitted when it declares none.
+	NativeCount *int `json:"native_count,omitempty"`
+	// VerifyResult is "verified", "partial" or "mismatch" once the independent readback has run; VerifyMessage
+	// explains a mismatch or partial result. A mismatch never fails the member: the generation is still published.
+	VerifyResult  string `json:"verify_result,omitempty"`
+	VerifyMessage string `json:"verify_message,omitempty"`
+	Error         string `json:"error,omitempty"`
+}
+
+// Progress is both the `progress` query answer and the workflow result.
+// Inputs: workflow bookkeeping. Outputs: {package_id, state, members[]}; the Intake API adds temporal_status.
+// Effects: none. Error is set only when the package failed before any member ran.
+type Progress struct {
+	PackageID string           `json:"package_id"`
+	State     string           `json:"state"`
+	Members   []MemberProgress `json:"members"`
+	Error     string           `json:"error,omitempty"`
+}
+
+// snapshot copies progress so a query never aliases state the workflow goes on mutating.
+func (p *Progress) snapshot() Progress {
+	out := Progress{PackageID: p.PackageID, State: p.State, Error: p.Error, Members: make([]MemberProgress, len(p.Members))}
+	for i, m := range p.Members {
+		if m.RecordCount != nil {
+			n := *m.RecordCount
+			m.RecordCount = &n
+		}
+		if m.NativeCount != nil {
+			n := *m.NativeCount
+			m.NativeCount = &n
+		}
+		out.Members[i] = m
+	}
+	return out
+}
+
+// MemberRequest starts one MemberExtractWorkflow child.
+// Inputs: the trusted identities, the member, the parent workflow ID and the member's index. Outputs: the payload.
+// Effects: none.
+type MemberRequest struct {
+	Subject           string `json:"subject"`
+	MatterID          string `json:"matter_id"`
+	PackageID         string `json:"package_id"`
+	Index             int    `json:"index"`
+	Member            Member `json:"member"`
+	ParentWorkflowID  string `json:"parent_workflow_id"`
+	ActivityTaskQueue string `json:"activity_task_queue"`
+}
+
+// MemberUpdate is both the child's step signal and its final result.
+// Inputs: the child's bookkeeping. Outputs: JSON. Effects: none.
+type MemberUpdate struct {
+	Index int    `json:"index"`
+	Step  string `json:"step"`
+	// OccurrenceID and VersionID are set once a container member has been registered as a source; the parent copies
+	// them into MemberProgress so the reader link can select the member.
+	OccurrenceID   string `json:"occurrence_id,omitempty"`
+	VersionID      string `json:"version_id,omitempty"`
+	DetectedFormat string `json:"detected_format,omitempty"`
+	Route          string `json:"route,omitempty"`
+	RecordCount    *int   `json:"record_count,omitempty"`
+	GenerationID   string `json:"generation_id,omitempty"`
+	NativeCount    *int   `json:"native_count,omitempty"`
+	VerifyResult   string `json:"verify_result,omitempty"`
+	VerifyMessage  string `json:"verify_message,omitempty"`
+	Error          string `json:"error,omitempty"`
+}
+
+// Verify results of the independent readback.
+const (
+	VerifyVerified = "verified"
+	VerifyPartial  = "partial"
+	VerifyMismatch = "mismatch"
+)
+
+// GenerationID derives the deterministic generation ID for one member and one parser.
+// Inputs: package, occurrence, version and a parser identity such as "duckdb:plain_text_document". Outputs: a hex
+// SHA-256. Effects: none. A retried Activity and a second request key for the same member and parser therefore
+// reuse the same immutable generation.
+func GenerationID(packageID, occurrenceID, versionID, parser string) string {
+	encoded, _ := json.Marshal([]string{packageID, occurrenceID, versionID, parser, generationIdentityMarker})
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}

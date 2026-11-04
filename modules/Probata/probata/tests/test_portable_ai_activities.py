@@ -84,17 +84,13 @@ class PortableActivityTests(unittest.TestCase):
         ):
             acts.portable_ai_scan_tag_activity(self.params)
 
-    def test_invalid_contract_mode_and_foreign_predecessor_fail_without_provider(self):
+    def test_invalid_contract_and_foreign_predecessor_fail_without_provider(self):
         with patch.object(
             ai_context_segments, "default_segmenter", side_effect=AssertionError("provider must not run")
         ):
-            for params in (
-                replace(self.params, contract_version="future/v9"),
-                replace(self.params, operating_mode="DEV"),
-            ):
-                with self.assertRaises(ApplicationError) as caught:
-                    acts.portable_ai_scan_tag_activity(params)
-                self.assertTrue(caught.exception.non_retryable)
+            with self.assertRaises(ApplicationError) as caught:
+                acts.portable_ai_scan_tag_activity(replace(self.params, contract_version="future/v9"))
+            self.assertTrue(caught.exception.non_retryable)
             with self.assertRaises(ApplicationError) as caught:
                 acts.portable_ai_split_activity(replace(self.params, scan_tag_ref="file:///foreign.json"))
             self.assertTrue(caught.exception.non_retryable)

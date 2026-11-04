@@ -21,22 +21,18 @@ type HumanSourceViewStore interface {
 // Inputs: existing tailnet service token path, native metadata repository and read-only shared bundle root.
 // Outputs: reference-only snapshot plus bounded native content pages; effects: read-only metadata/files.
 type HumanContextViewerHandler struct {
-	Metadata         HumanSourceViewStore
-	Bundles          *humancontext.Bundles
-	ServiceTokenPath string
+	Metadata HumanSourceViewStore
+	Bundles  *humancontext.Bundles
 }
 
 // NewHumanContextViewerHandler validates the native metadata/bundle seam and existing service token.
 // Inputs: metadata reader, read-only mounted bundle root and existing token path. Outputs: additive handler.
 // Effects: existing token validation only; choose beside ContextSourceHTTPHandler without a second service.
-func NewHumanContextViewerHandler(metadata HumanSourceViewStore, bundles *humancontext.Bundles, tokenPath string) (*HumanContextViewerHandler, error) {
+func NewHumanContextViewerHandler(metadata HumanSourceViewStore, bundles *humancontext.Bundles) (*HumanContextViewerHandler, error) {
 	if metadata == nil || bundles == nil || strings.TrimSpace(bundles.Root) == "" {
 		return nil, errors.New("human viewer dependencies unavailable")
 	}
-	if _, err := loadServiceToken(tokenPath); err != nil {
-		return nil, err
-	}
-	return &HumanContextViewerHandler{metadata, bundles, tokenPath}, nil
+	return &HumanContextViewerHandler{metadata, bundles}, nil
 }
 
 // Routes mounts native human snapshots and pages beside existing context start/status routes.
@@ -44,8 +40,8 @@ func NewHumanContextViewerHandler(metadata HumanSourceViewStore, bundles *humanc
 // Effects: registration only; existing tailnet service authentication is reused without new groups or approvals.
 func (h *HumanContextViewerHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /reference-import/context/previews/{handle}", tailnetServiceAuth(h.ServiceTokenPath, "context source tailnet authorization required", h.snapshot))
-	mux.HandleFunc("GET /reference-import/context/previews/{handle}/content", tailnetServiceAuth(h.ServiceTokenPath, "context source tailnet authorization required", h.content))
+	mux.HandleFunc("GET /reference-import/context/previews/{handle}", tailnetServiceAuth("context source tailnet authorization required", h.snapshot))
+	mux.HandleFunc("GET /reference-import/context/previews/{handle}/content", tailnetServiceAuth("context source tailnet authorization required", h.content))
 	return mux
 }
 func (h *HumanContextViewerHandler) view(r *http.Request) (postgres.HumanSourceView, error) {

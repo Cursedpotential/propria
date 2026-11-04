@@ -22,7 +22,6 @@ async def cancel(
     *,
     mode: MatterMode,
 ) -> ProfferCancelResponse:
-    await proffer._require_mode(preview_handle, mode)
     response = await proffer._request(
         "POST",
         f"/reference-import/previews/{preview_handle}/cancel",

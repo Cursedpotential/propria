@@ -20,22 +20,18 @@ type ApprovedGraphQueryWorkflows interface {
 
 // ApprovedGraphQueryHTTPHandler serves actor-bound, revision-pinned query starts and status.
 type ApprovedGraphQueryHTTPHandler struct {
-	workflows        ApprovedGraphQueryWorkflows
-	serviceTokenPath string
-	freshness        ApprovedProjectionFreshness
+	workflows ApprovedGraphQueryWorkflows
+	freshness ApprovedProjectionFreshness
 }
 
 // NewApprovedGraphQueryHTTPHandler checks the shared workflow seam and service credential.
 // Inputs: existing Temporal workflow starter and mounted token path. Output: guarded handler.
 // Effects: reads the token for validation; choose this for approved graph reads, not a new query store.
-func NewApprovedGraphQueryHTTPHandler(workflows ApprovedGraphQueryWorkflows, serviceTokenPath string, freshness ...ApprovedProjectionFreshness) (*ApprovedGraphQueryHTTPHandler, error) {
+func NewApprovedGraphQueryHTTPHandler(workflows ApprovedGraphQueryWorkflows, freshness ...ApprovedProjectionFreshness) (*ApprovedGraphQueryHTTPHandler, error) {
 	if workflows == nil {
 		return nil, errors.New("approved graph query handler requires a workflow client")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	handler := &ApprovedGraphQueryHTTPHandler{workflows: workflows, serviceTokenPath: serviceTokenPath}
+	handler := &ApprovedGraphQueryHTTPHandler{workflows: workflows}
 	if len(freshness) > 0 {
 		handler.freshness = freshness[0]
 	}
@@ -47,8 +43,8 @@ func NewApprovedGraphQueryHTTPHandler(workflows ApprovedGraphQueryWorkflows, ser
 // Effects: route registration; choose beside the existing Proffer starter routes.
 func (h *ApprovedGraphQueryHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/analysis/queries", tailnetServiceAuth(h.serviceTokenPath, "approved graph query tailnet authorization required", h.start))
-	mux.HandleFunc("GET /reference-import/analysis/workflows/{workflow_id}", tailnetServiceAuth(h.serviceTokenPath, "approved graph query tailnet authorization required", h.status))
+	mux.HandleFunc("POST /reference-import/analysis/queries", tailnetServiceAuth("approved graph query tailnet authorization required", h.start))
+	mux.HandleFunc("GET /reference-import/analysis/workflows/{workflow_id}", tailnetServiceAuth("approved graph query tailnet authorization required", h.status))
 	return mux
 }
 

@@ -1,5 +1,5 @@
 # Byline: Claude Code · Sonnet (agent) · 2026-07-23 (C4: knowledge router — Knowledge browser + Graphiti pane)
-# Byline: Codex · GPT-5 · 2026-08-16 (neutral Portkey streaming chat)
+# Byline: Codex · GPT-5 · 2026-08-16 (neutral streaming chat; LiteLLM route 2026-10-31)
 # Byline: Codex · GPT-5 · 2026-08-27 (durable run-event SSE proxy)
 # Byline: Claude Code · Opus 5.5 · 2026-09-26 (repair workflow builder routes, /api/proffer/repair/*)
 # Byline: Claude Code · Opus 5.5 · 2026-09-27 (DF-23 restored the byline above; DF-24 Graphiti removed, DD-06 docstring)
@@ -62,7 +62,8 @@ from app.runtime import (
     upload,
 )
 from app.runtime import context_packages
-from app.runtime import context_reader, unit_catalog
+from app.runtime import context_reader, intake_containers, intake_packages, unit_catalog
+from app.runtime import errors
 from app.runtime.auth import authentication_middleware
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -84,12 +85,11 @@ Staging + promote surface over the existing platform ingestion API.
 This API includes a comprehensive test system for running conversation chunks and AI chat chunks through classification and sentiment analysis via LLM.
 
 ### Features
-- **Multi-provider support**: Ollama, NVIDIA NIM, Portkey, OpenRouter, Anthropic, OpenAI, Google, Groq
+- **One model route**: every model call goes through the LiteLLM proxy (`LITELLM_BASE_URL`)
 - **Classification**: Categorize texts into custom categories with confidence scores
 - **Sentiment Analysis**: Detect sentiment (positive/negative/neutral/mixed) with emotion breakdown
 - **Comparison**: Run same texts across multiple providers simultaneously
 - **Export**: JSON/CSV export of results
-- **Portkey Integration**: Unified gateway with tracing, fallbacks, cost tracking
 
 ### Authentication
 Traefik + Authentik ingress only. Socket peer must be inside explicitly
@@ -117,7 +117,7 @@ Workbench are not accepted. Only `/health` is public.
         {"name": "tools", "description": "MCP tool proxy"},
         {"name": "repairs", "description": "Automated repair agents"},
         {"name": "copilot", "description": "Copilot chat interface"},
-        {"name": "chat", "description": "Framework-neutral Portkey streaming chat"},
+        {"name": "chat", "description": "Streaming chat through the LiteLLM proxy"},
         {"name": "metrics", "description": "API metrics"},
         {"name": "classification", "description": "Text classification (single/batch)"},
         {"name": "sentiment", "description": "Sentiment analysis (single/batch)"},
@@ -126,27 +126,11 @@ Workbench are not accepted. Only `/health` is public.
 )
 
 
-async def development_write_guard(request: Request, call_next):
-    """Deny Dev API mutations before any downstream engine or spine dispatch.
-
-    Inputs: request mode query and HTTP method. Output: 409/422 or downstream response.
-    Side effects: none on rejection. Use until a genuinely isolated Dev data
-    workspace is implemented; this is not an authorization substitute.
-    """
-    if request.url.path.startswith("/api/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-        operating_mode = request.query_params.get("mode")
-        if operating_mode is not None and operating_mode not in {"DEV", "LIVE", "TEST", "REAL"}:
-            return JSONResponse({"detail": "Unknown operating mode"}, status_code=422)
-        if operating_mode in {"DEV", "TEST"}:
-            return JSONResponse(
-                {"detail": "Development writes require an isolated data workspace; no canonical write was dispatched"},
-                status_code=409,
-            )
-    return await call_next(request)
+# Escaped errors answer with their real status and message, never a bare 500.
+errors.install(app)
 
 # Request timing + in-process metrics counters (app.runtime.metrics)
 app.add_middleware(BaseHTTPMiddleware, dispatch=metrics.timing_middleware)
-app.add_middleware(BaseHTTPMiddleware, dispatch=development_write_guard)
 # Added after timing so authentication is the outermost boundary around API,
 # documentation, and the static frontend alike.
 app.add_middleware(BaseHTTPMiddleware, dispatch=authentication_middleware)
@@ -157,6 +141,8 @@ app.include_router(context_sources.router)
 app.include_router(context_packages.router)
 app.include_router(context_reader.router)
 app.include_router(unit_catalog.router)
+app.include_router(intake_containers.router)
+app.include_router(intake_packages.router)
 app.include_router(intake_discovery.router)
 app.include_router(retrieval.router)
 app.include_router(upload.router)

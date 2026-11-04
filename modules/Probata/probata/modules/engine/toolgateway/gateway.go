@@ -71,6 +71,10 @@ type Gateway struct {
 	Runner         ToolRunner
 	Resolve        platformpostgres.ImmutableAcquisitionResolver
 	MaterializeDir string
+	// Open reads a non-file ObjectURI (a pinned bucket reference or an upload-origin URL) that the
+	// copy-free resolvers return (owner, 2026-11-04: sources are never copied onto a server; only the
+	// short-lived materialized scratch copy exists, and it is removed after the tool runs).
+	Open func(ctx context.Context, objectURI string) (io.ReadCloser, error)
 }
 
 // pathArgKey is the argument the Python tools expect. Every file-taking tool in
@@ -219,7 +223,7 @@ func (g *Gateway) materialize(ctx context.Context, acquired platformpostgres.Imm
 		}
 	}
 
-	source, err := openAcquiredObject(acquired)
+	source, err := g.openAcquiredObject(ctx, acquired)
 	if err != nil {
 		return "", noop, err
 	}
@@ -256,11 +260,17 @@ func (g *Gateway) materialize(ctx context.Context, acquired platformpostgres.Imm
 	return target, func() { _ = os.Remove(target) }, nil
 }
 
-// openAcquiredObject reads the sealed object the resolver returned. Inline
-// bytes are supported because small acquisitions may be delivered that way.
-func openAcquiredObject(acquired platformpostgres.ImmutableAcquisition) (io.ReadCloser, error) {
+// openAcquiredObject reads the object the resolver returned: inline bytes, a local file:// object on this
+// host, or (through g.Open) a pinned bucket reference / upload-origin URL streamed from where it lives.
+func (g *Gateway) openAcquiredObject(ctx context.Context, acquired platformpostgres.ImmutableAcquisition) (io.ReadCloser, error) {
 	if len(acquired.InlineBytes) > 0 {
 		return io.NopCloser(strings.NewReader(string(acquired.InlineBytes))), nil
+	}
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(acquired.ObjectURI)), "file://") {
+		if g.Open == nil {
+			return nil, fmt.Errorf("tool gateway: no opener configured for %q", acquired.ObjectURI)
+		}
+		return g.Open(ctx, acquired.ObjectURI)
 	}
 	path, err := localPathFromFileURI(acquired.ObjectURI)
 	if err != nil {

@@ -43,24 +43,11 @@ def test_table_detail_forwards_bounded_request(monkeypatch):
     assert captured == {"schema": "working", "table_name": "normalized_record", "limit": 8}
 
 
-def test_vector_detail_forwards_bounded_request(monkeypatch):
-    captured = {}
-
-    def fake_detail(collection_name, **kwargs):
-        captured.update(collection_name=collection_name, **kwargs)
-        return {"collection": collection_name, "objects": []}
-
-    monkeypatch.setattr(runtime.inspect_service, "get_vector_detail", fake_detail)
-    response = _client().get("/api/schemas/weaviate/Platform_knowledge", params={"limit": 4})
-
-    assert response.status_code == 200
-    assert captured == {"collection_name": "Platform_knowledge", "limit": 4}
 
 
 def test_data_explorer_limits_fail_closed_before_spine():
     client = _client()
     assert client.get("/api/schemas/postgresql/working/normalized_record", params={"limit": 26}).status_code == 422
-    assert client.get("/api/schemas/weaviate/Platform_knowledge", params={"limit": 11}).status_code == 422
 
 
 def test_third_party_approval_forwards_required_review(monkeypatch):

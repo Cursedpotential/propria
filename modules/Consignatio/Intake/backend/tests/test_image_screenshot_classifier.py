@@ -102,7 +102,7 @@ def _bundle(root: Path, *, version: str = "refs-v1"):
     Inputs: test output root and set version. Output: manifest path and loaded bundle. Side
     effects: fixture files under the test root. Pick this for single-image provider tests.
     """
-    folder = root / "datasets" / "images" / "classifier-references" / version
+    folder = root / "si_datasets" / "images" / "classifier-references" / version
     folder.mkdir(parents=True, exist_ok=True)
     refs = []
     for index, app in enumerate(("messages", "snapchat")):

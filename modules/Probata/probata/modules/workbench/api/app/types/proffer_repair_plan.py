@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 from app.types.proffer import OpaquePreviewHandle
 
 # The engine's WorkflowIDPattern: a repair run's workflow id.
@@ -70,7 +70,7 @@ class RepairPlan(BaseModel):
     plan_id: str = Field(max_length=96)
     source_ref: str = Field(max_length=2048)
     preview_handle: OpaquePreviewHandle
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     steps: list[RepairPlanStep] = Field(max_length=32)
 
 
@@ -104,7 +104,7 @@ class RepairTool(_EngineModel):
 
 class RepairToolsResponse(_EngineModel):
     tools: list[RepairTool] = Field(default_factory=list)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
     _tools = field_validator("tools", mode="before")(_empty_list)
 
@@ -132,7 +132,7 @@ class RepairProposeResponse(_EngineModel):
     signature: str = ""
     proposals: list[RepairProposal] = Field(default_factory=list)
     agent_available: bool = False
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
     _proposals = field_validator("proposals", mode="before")(_empty_list)
 
@@ -146,7 +146,7 @@ class RepairCheck(_EngineModel):
 class RepairValidateResponse(_EngineModel):
     ok: bool
     checks: list[RepairCheck] = Field(default_factory=list)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
     _checks = field_validator("checks", mode="before")(_empty_list)
 
@@ -154,7 +154,7 @@ class RepairValidateResponse(_EngineModel):
 class RepairRunResponse(_EngineModel):
     workflow_id: RepairWorkflowID
     run_id: str = Field(min_length=1)
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
 
 
 class RepairRunRefused(BaseModel):
@@ -186,7 +186,7 @@ class RepairRunStatus(_EngineModel):
     workflow_id: RepairWorkflowID
     plan_id: str = ""
     preview_handle: str | None = None
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     status: RepairRunState
     reason: str = ""
     steps: list[RepairStepStatus] = Field(default_factory=list)

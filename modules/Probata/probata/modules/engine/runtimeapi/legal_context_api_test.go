@@ -25,15 +25,12 @@ func (s *legalContextStub) ReadLegalContext(_ context.Context, q platformpostgre
 
 func TestLegalContextAuthValidationAndScopedRead(t *testing.T) {
 	store := &legalContextStub{}
-	handler, err := NewLegalContextHTTPHandler(store, serviceTokenPath(t))
+	handler, err := NewLegalContextHTTPHandler(store)
 	require.NoError(t, err)
 	routes := handler.Routes()
 	outside := newPreviewRequest(http.MethodGet, "/legal-context/records?mode=REAL&kind=event", nil)
 	outside.RemoteAddr = "203.0.113.9:4444"
 	require.Equal(t, 401, servePreviewRequest(routes, outside).Code)
-	wrongToken := newPreviewRequest(http.MethodGet, "/legal-context/records?mode=REAL&kind=event", nil)
-	wrongToken.Header.Set("Authorization", "Bearer "+strings.Repeat("x", 32))
-	require.Equal(t, 401, servePreviewRequest(routes, wrongToken).Code)
 	for _, query := range []string{"mode=other&kind=event", "mode=REAL&kind=assertion", "mode=REAL&kind=event&limit=0", "mode=REAL&kind=event&limit=101", "mode=REAL&kind=event&record_id=not-an-id", "mode=REAL&kind=event&q=" + strings.Repeat("a", 201)} {
 		require.Equal(t, 422, servePreviewRequest(routes, newPreviewRequest(http.MethodGet, "/legal-context/records?"+query, nil)).Code, query)
 	}

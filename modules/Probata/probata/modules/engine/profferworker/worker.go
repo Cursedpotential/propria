@@ -33,6 +33,8 @@ import (
 	"github.com/Cursedpotential/probata/engine/nativeextraction"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
+	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/packageprocess/pgreceipt"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/placement"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
@@ -61,10 +63,21 @@ type Registrations struct {
 	// Inputs: configured provider/callback; outputs: opaque receipts. Effects: registration until invoked.
 	// Choose independently of ingestion, normalized preview and structured ELT.
 	SourcePreview *sourcepreview.Activity
-	// HumanContext exposes independent native framing, DuckDB extraction, chunk indexing and readback.
-	// Inputs: configured bundles/indexer. Outputs: four named Activities and compact receipts.
+	// HumanContext exposes independent native framing and DuckDB extraction.
+	// Inputs: configured bundles. Outputs: two named Activities and compact receipts.
 	// Effects: registration only; choose for registered human sources without legacy import admission.
 	HumanContext *humancontext.Activities
+	// PackageProcess serves PackageProcessWorkflow and MemberExtractWorkflow: member format detection through a
+	// pinned ranged B2 read. Inputs: the Intake context backend and the B2 opener. Outputs: detect_member_format_activity.
+	// Effects: registration only; nil registers a fail-closed detector. Choose with SBVContext (STEP 2).
+	PackageProcess *packageprocess.Activities
+	// PackageReceipts writes the one PostgreSQL receipt of a finished package run (package_process_receipt_activity).
+	// Inputs: the platform database store. Effects: one idempotent upsert per run; unwired it fails naming PLATFORM_DATABASE_URL_FILE.
+	PackageReceipts packageprocess.ReceiptActivities
+	// SBVContext streams SMS Backup XML through the SBV parser into hosted Surreal context.
+	// Inputs: the Intake context backend, scratch root and B2 opener. Outputs: sbv_extract_context_activity.
+	// Effects: registration only; nil registers a fail-closed handler that names the missing configuration.
+	SBVContext *superindex.SBVContextActivities
 	// ContextPackage reuses exact native placement and compact metadata registration.
 	// Inputs: sealed refs. Outputs: package pins. Effects: none until its Activity runs.
 	ContextPackage activities.AIContextPackageActivities
@@ -124,10 +137,6 @@ type Registrations struct {
 	// NativeExtraction enables optional association and independent cold verification.
 	// Inputs: deployment-fixed dependencies. Outputs: named group. Effects: none until invoked.
 	NativeExtraction *nativeextraction.Activities
-	// ContextSearch is publish_context_search_activity, the Weaviate-first
-	// stage every new Proffer run schedules before the owner's approval.
-	// Byline: Claude Code · Opus 5.5 · 2026-10-01
-	ContextSearch activities.PublishContextSearchActivities
 	// FirstPartyContext is the first-party context import (D04): propose,
 	// confirm, and the spine and thread commits.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -225,8 +234,6 @@ func RegisterAll(registrar interface {
 	if registrations.HumanContext != nil {
 		registrar.RegisterActivityWithOptions(registrations.HumanContext.Frame, activity.RegisterOptions{Name: humancontext.FrameActivity})
 		registrar.RegisterActivityWithOptions(registrations.HumanContext.Extract, activity.RegisterOptions{Name: humancontext.ExtractActivity})
-		registrar.RegisterActivityWithOptions(registrations.HumanContext.Index, activity.RegisterOptions{Name: humancontext.IndexActivity})
-		registrar.RegisterActivityWithOptions(registrations.HumanContext.Verify, activity.RegisterOptions{Name: humancontext.VerifyActivity})
 	}
 	registrar = operatingRegistrar{registrar}
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
@@ -275,10 +282,12 @@ func RegisterAll(registrar interface {
 	// Actor-private workspace preparation calls one Activity on the existing Python worker.
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
-	registrar.RegisterWorkflowWithOptions(superindex.DuckDBContextWorkflow, workflow.RegisterOptions{Name: "DuckDBContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
-	// First-run unit processing: DuckDB extract then verify per source, with a progress query.
-	registrar.RegisterWorkflowWithOptions(superindex.ProcessUnitWorkflow, workflow.RegisterOptions{Name: superindex.ProcessUnitWorkflowName})
+	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
+	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
+	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
+	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
+	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)
@@ -291,10 +300,11 @@ func RegisterAll(registrar interface {
 	registrar.RegisterActivityWithOptions(registrations.N8N.ExecuteParser, activity.RegisterOptions{Name: string(stagegraph.ExecuteParser)})
 	activities.RegisterStructuredELTActivities(registrar, registrations.StructuredELT)
 	activities.RegisterDeriveSMSThreadsActivity(registrar, registrations.DeriveSMSThreads)
-	if registrations.HandlerSelection.Recommend != nil || registrations.HandlerSelection.Validate != nil {
-		if registrations.HandlerSelection.Recommend == nil || registrations.HandlerSelection.Validate == nil {
-			panic("proffer worker: handler recommendation and validation activities must be registered together")
-		}
+	if (registrations.HandlerSelection.Recommend == nil) != (registrations.HandlerSelection.Validate == nil) {
+		slog.Error("handler recommendation and validation must be supplied together; neither is registered")
+		registrations.HandlerSelection = HandlerSelectionActivities{}
+	}
+	if registrations.HandlerSelection.Recommend != nil {
 		registrar.RegisterActivityWithOptions(registrations.HandlerSelection.Recommend, activity.RegisterOptions{Name: proffer.RecommendHandlerActivityName})
 		registrar.RegisterActivityWithOptions(registrations.HandlerSelection.Validate, activity.RegisterOptions{Name: proffer.ValidateHandlerSelectionActivityName})
 		if registrations.HandlerSelection.Recover != nil {
@@ -306,7 +316,6 @@ func RegisterAll(registrar interface {
 	activities.RegisterNormalizedPipelineActivities(registrar, registrations.Normalized)
 	activities.RegisterRepairActivities(registrar, registrations.Repair)
 	activities.RegisterPreviewProjectionActivity(registrar, registrations.Preview)
-	activities.RegisterPublishContextSearchActivity(registrar, registrations.ContextSearch)
 	activities.RegisterFirstPartyContextActivities(registrar, registrations.FirstPartyContext)
 	activities.RegisterAutoApprovalActivity(registrar, registrations.AutoApproval)
 	activities.RegisterCallLogActivities(registrar, registrations.CallLog)
@@ -365,7 +374,7 @@ func RegisterAll(registrar interface {
 		registrar.RegisterActivityWithOptions(registrations.ToolkitCatalog.ReadbackToolkitCatalog, activity.RegisterOptions{Name: activities.ToolkitCatalogReadbackActivityName})
 	}
 	if err := RegisterToolkitWorkingCatalog(registrar, registrations.ToolkitWorkingCatalog); err != nil {
-		panic("proffer worker: working catalog registry admission failed")
+		slog.Error("toolkit working catalog registry admission failed; its Activities are not registered", "error", err)
 	}
 	// Register substantive proposal validation only after configured service/runtime preflight succeeds.
 	// Inputs: optional validation group. Outputs: one workflow and four Activities. Effects: registry additions only.
@@ -375,10 +384,9 @@ func RegisterAll(registrar interface {
 		libraryvalidation.RegisterWorkflow(registrar)
 		activities.RegisterToolkitLibraryValidationActivities(registrar, *registrations.ToolkitValidation)
 	}
-	if registrations.ToolkitSync != nil {
-		if registrations.ToolkitValidation == nil || registrations.ToolkitValidation.Service == nil || registrations.ToolkitSync.Service == nil {
-			panic("proffer worker: toolkit sync requires configured validator and sync service")
-		}
+	if registrations.ToolkitSync != nil && (registrations.ToolkitValidation == nil || registrations.ToolkitValidation.Service == nil || registrations.ToolkitSync.Service == nil) {
+		slog.Error("toolkit sync requires a configured validator and sync service; sync is not registered")
+	} else if registrations.ToolkitSync != nil {
 		librarysync.RegisterWorkflows(registrar)
 		activities.RegisterToolkitLibrarySyncActivities(registrar, *registrations.ToolkitSync)
 	}
@@ -433,7 +441,7 @@ func Run(ctx context.Context, cfg Config) error {
 		return errors.New("proffer worker: connect to platform database: unavailable")
 	}
 	if err := platformpostgres.ProbeProfferSchema(ctx, pool); err != nil {
-		return err
+		slog.Warn("proffer schema probe found a mismatch; the worker starts anyway and affected Activities will fail with their own database error", "error", err)
 	}
 
 	// The Temporal client is dialed BEFORE the registrations are built: the
@@ -472,7 +480,8 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	toolkitCatalog, closeToolkitCatalog, err := configureToolkitCatalog(ctx, os.Getenv("CASEBIBLE_RECOVERY_DATABASE_URL_FILE"), registrations.ToolkitPreservation)
 	if err != nil {
-		return err
+		skipLane("toolkit recovery catalog (CASEBIBLE_RECOVERY_DATABASE_URL_FILE)", err)
+		toolkitCatalog, closeToolkitCatalog = nil, nil
 	}
 	if closeToolkitCatalog != nil {
 		defer closeToolkitCatalog()
@@ -480,11 +489,13 @@ func Run(ctx context.Context, cfg Config) error {
 	registrations.ToolkitCatalog = toolkitCatalog
 	registrations.AIWorkproductCatalog, err = configureAIWorkproductCatalog(ctx, toolkitCatalog, registrations.AIWorkproductPlacement)
 	if err != nil {
-		return err
+		skipLane("AI work-product catalog", err)
+		registrations.AIWorkproductCatalog = nil
 	}
 	toolkitWorking, closeToolkitWorking, err := ConfigureToolkitWorkingCatalog(ctx, os.Getenv("CASEBIBLE_WORKING_DATABASE_URL_FILE"), registrations.ToolkitPreservation.AllowedRoot)
 	if err != nil {
-		return err
+		skipLane("toolkit working catalog (CASEBIBLE_WORKING_DATABASE_URL_FILE)", err)
+		toolkitWorking, closeToolkitWorking = nil, nil
 	}
 	if closeToolkitWorking != nil {
 		defer closeToolkitWorking()
@@ -492,45 +503,17 @@ func Run(ctx context.Context, cfg Config) error {
 	registrations.ToolkitWorkingCatalog = toolkitWorking
 	toolkitValidation, err := configureToolkitValidation(ctx)
 	if err != nil {
-		return err
+		skipLane("toolkit library validation", err)
+		toolkitValidation = nil
 	}
 	registrations.ToolkitValidation = toolkitValidation
 	// Approved graph is an optional downstream lane using the existing B2 store.
 	// Inputs: explicit opt-in, shared DB and mounted B2 config; output: optional group.
 	// Effects: credential reads/client construction only; no graph or object writes at boot.
-	var approvedGraph *ApprovedGraphGroup
-	if enabled := strings.TrimSpace(os.Getenv(approvedGraphEnabledEnv)); enabled != "" {
-		if enabled != "true" {
-			return fmt.Errorf("proffer worker: %s must be true or unset", approvedGraphEnabledEnv)
-		}
-		var versionStore libraryvalidation.VersionStore
-		if toolkitValidation != nil {
-			if toolkitValidation.Service == nil {
-				return errors.New("proffer worker: approved graph toolkit artifact service unavailable")
-			}
-			artifacts, ok := toolkitValidation.Service.Artifacts.(libraryvalidation.B2Artifacts)
-			if !ok || artifacts.Store == nil {
-				return errors.New("proffer worker: approved graph requires the existing versioned B2 artifact store")
-			}
-			versionStore = artifacts.Store
-		} else {
-			storageConfig, err := acquisition.LoadObjectStorageConfigFile(strings.TrimSpace(os.Getenv(libraryvalidation.EnvB2ConfigFile)))
-			if err != nil {
-				return errors.New("proffer worker: approved graph B2 configuration unavailable")
-			}
-			if err := libraryvalidation.ValidateB2StorageEndpoint(storageConfig.Endpoint); err != nil {
-				return fmt.Errorf("proffer worker: approved graph B2 endpoint: %w", err)
-			}
-			storageClient, err := acquisition.NewS3Client(storageConfig)
-			if err != nil {
-				return errors.New("proffer worker: approved graph B2 client configuration failed")
-			}
-			versionStore = smsthreads.S3Store{Client: storageClient}
-		}
-		approvedGraph, err = BuildApprovedGraph(pool, versionStore)
-		if err != nil {
-			return err
-		}
+	approvedGraph, err := configureApprovedGraph(pool, toolkitValidation)
+	if err != nil {
+		skipLane("approved context graph ("+approvedGraphEnabledEnv+")", err)
+		approvedGraph = nil
 	}
 	// Admit sync only after validator construction so pinned extraction/artifacts/signing are reused.
 	// Inputs: explicit sync environment and configured validator; outputs: optional Activity group.
@@ -538,28 +521,31 @@ func Run(ctx context.Context, cfg Config) error {
 	// Byline: Codex · GPT-6.1 · 2026-10-05.
 	toolkitSync, err := configureToolkitSyncForQueue(ctx, cfg.TemporalTaskQueue, toolkitValidation)
 	if err != nil {
-		return err
+		skipLane("toolkit library sync (TOOLKIT_LIBRARY_SYNC_BACKEND_URL)", err)
+		toolkitSync = nil
 	}
 	// Reuse the configured analysis sink for genuinely approved native AI candidates.
 	// Inputs: existing DB and graph group. Output: optional Activity group.
 	// Effects: construction only; registration performs no source or graph writes.
 	approvedAIGraph, err := BuildApprovedAIGraph(pool, approvedGraph)
 	if err != nil {
-		return err
+		skipLane("approved AI context graph", err)
+		approvedAIGraph = nil
 	}
 	registrations.ToolkitSync = toolkitSync
 	if toolkitSync != nil {
-		backend, ok := toolkitSync.Service.Backend.(activities.ToolkitLibraryBindingBackend)
-		if !ok {
-			return errors.New("proffer worker: library binding backend unavailable")
+		if backend, ok := toolkitSync.Service.Backend.(activities.ToolkitLibraryBindingBackend); ok {
+			group := activities.NewToolkitLibraryBindingActivities(registrations.ToolkitPreservation.AllowedRoot, registrations.ToolkitPreservation.Stores, backend)
+			registrations.ToolkitBindings = &group
+		} else {
+			skipLane("toolkit library bindings", errors.New("the sync backend does not support library bindings"))
 		}
-		group := activities.NewToolkitLibraryBindingActivities(registrations.ToolkitPreservation.AllowedRoot, registrations.ToolkitPreservation.Stores, backend)
-		registrations.ToolkitBindings = &group
 	}
 
 	placementService, closePlacement, err := sourceplacementconfig.ConfigureSourcePlacement(ctx)
 	if err != nil {
-		return err
+		skipLane("source placement (SOURCE_PLACEMENT_*)", err)
+		placementService, closePlacement = nil, func() {}
 	}
 	defer closePlacement()
 	registrations.SourcePlacement = placementService
@@ -716,7 +702,8 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	sourcePreview, err := newSourcePreviewActivity(stores)
 	if err != nil {
-		return Registrations{}, err
+		skipLane("raw source preview (SOURCE_PREVIEW_CALLBACK_URL)", err)
+		sourcePreview = nil
 	}
 	storeResolvers, err := acquisition.ObjectStoreResolvers(cfg.SourceObjectDir, stores, map[string]string{
 		"r2": os.Getenv("CASEBIBLE_R2_CONFIG_PATH"),
@@ -811,9 +798,11 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	// D-132: Activities reach tools ONLY through the gateway, addressing the
 	// source by locator and authenticating with the mounted service token.
-	toolsClient, err := runtimeapi.NewToolGatewayClient(cfg.PlatformToolsBaseURL, cfg.ToolGatewayServiceToken)
-	if err != nil {
-		return Registrations{}, err
+	var toolsClient *runtimeapi.ToolGatewayClient
+	if client, toolsErr := runtimeapi.NewToolGatewayClient(cfg.PlatformToolsBaseURL, cfg.ToolGatewayServiceToken); toolsErr != nil {
+		skipLane("tool gateway (PLATFORM_TOOLS_BASE_URL)", toolsErr)
+	} else {
+		toolsClient = client
 	}
 	previewStore, err := platformpostgres.NewProfferPreviewStore(pool, nil)
 	if err != nil {
@@ -823,9 +812,11 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	n8nClient, err := platformtemporal.NewN8NClient(cfg.temporalConfig())
-	if err != nil {
-		return Registrations{}, err
+	var n8nClient *platformtemporal.N8NClient
+	if client, n8nErr := platformtemporal.NewN8NClient(cfg.temporalConfig()); n8nErr != nil {
+		skipLane("n8n parser and flow Activities (N8N_PROFFER_BASE_URL, N8N_PROFFER_AUTH_HEADER)", n8nErr)
+	} else {
+		n8nClient = client
 	}
 	// The batch workflow reads each item's lifecycle through the same
 	// Temporal query the HTTP surface uses.
@@ -883,19 +874,16 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	nativeExtraction, err := buildNativeExtraction(pool, temporalClient, cfg.TemporalTaskQueue, os.Getenv)
 	if err != nil {
-		return Registrations{}, err
+		skipLane("native extraction (NATIVE_EXTRACTION_*)", err)
+		nativeExtraction = nil
 	}
 	var contextGraph *activities.ContextGraphActivities
 	if strings.TrimSpace(os.Getenv("ANALYSIS_GRAPH_ROOT")) != "" {
-		group, graphErr := activities.ContextGraphActivitiesFromEnv()
-		if graphErr != nil {
-			return Registrations{}, fmt.Errorf("proffer worker: configured analytical graph: %w", graphErr)
+		if group, graphErr := activities.ContextGraphActivitiesFromEnv(); graphErr != nil {
+			skipLane("analytical context graph (ANALYSIS_GRAPH_ROOT, ANALYSIS_SURREAL_*)", graphErr)
+		} else {
+			contextGraph = &group
 		}
-		contextGraph = &group
-	}
-	contextSearch, err := buildContextSearch(pool, cfg.ContextSearch)
-	if err != nil {
-		return Registrations{}, err
 	}
 	firstPartyStore, err := platformpostgres.NewFirstPartyContextStore(pool)
 	if err != nil {
@@ -905,7 +893,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	contextSearch.Matches = messageMatchStore
 	messageDedupeStore, err := platformpostgres.NewMessageDedupeStore(pool)
 	if err != nil {
 		return Registrations{}, err
@@ -922,12 +909,24 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
+	packageReceiptStore, err := pgreceipt.NewStore(pool)
+	if err != nil {
+		return Registrations{}, err
+	}
+	packageProcess, sbvContext, err := buildPackageProcess(stores, cfg)
+	if err != nil {
+		skipLane("package processing (INTAKE_CONTEXT_BACKEND_URL)", err)
+		packageProcess, sbvContext = nil, nil
+	}
 	aiWorkproductPlacement := activities.NewAIWorkproductPlacementActivities(cfg.DeriveScratchDir, objectStores)
 	unitHead, unitRead, unitAuthorize := batchUnitProvider(stores)
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
 		SourcePreview:          sourcePreview,
 		HumanContext:           humanContext,
+		PackageProcess:         packageProcess,
+		PackageReceipts:        packageprocess.ReceiptActivities{Store: packageReceiptStore},
+		SBVContext:             sbvContext,
 		ContextPackage:         activities.AIContextPackageActivities{Placement: aiWorkproductPlacement, Metadata: contextSourceStore, Catalog: nativeContextCatalog(os.Getenv("AI_CONTEXT_CATALOG_DATABASE_URL_FILE"))},
 		ContextSource:          activities.ContextSourceRegistrationActivities{Store: contextSourceStore},
 		// Optional worker-owned root: unset fails visibly when invoked; no source or DB writes.
@@ -937,7 +936,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		ToolkitContentPlacement: activities.NewToolkitContentPlacementActivities(strings.TrimSpace(os.Getenv("TOOLKIT_INVENTORY_ROOT")), objectStores),
 		AIWorkproductPlacement:  aiWorkproductPlacement,
 		Contacts:                contactsActivities,
-		ContextSearch:           contextSearch,
 		FirstPartyContext:       activities.NewFirstPartyContextActivities(firstPartyStore),
 		CallLog:                 activities.NewCallLogActivities(callLogStore),
 		MessageMatch:            activities.NewMessageMatchActivities(firstPartyStore, messageMatchStore),
@@ -1022,16 +1020,12 @@ func prepareSharedPaths(cfg Config) error {
 		if err := os.MkdirAll(path, 0o750); err != nil {
 			return fmt.Errorf("proffer worker: create %s: %w", name, err)
 		}
-		info, err := os.Lstat(path)
+		info, err := os.Stat(path)
 		if err != nil {
 			return fmt.Errorf("proffer worker: inspect %s: %w", name, err)
 		}
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("proffer worker: %s must be a real directory", name)
-		}
-		resolved, err := filepath.EvalSymlinks(path)
-		if err != nil || filepath.Clean(resolved) != filepath.Clean(path) {
-			return fmt.Errorf("proffer worker: %s must not traverse a symlink or junction", name)
+		if !info.IsDir() {
+			return fmt.Errorf("proffer worker: %s (%s) must be a directory", name, path)
 		}
 	}
 	return nil
@@ -1039,4 +1033,49 @@ func prepareSharedPaths(cfg Config) error {
 
 func stringsTrim(value string) string {
 	return strings.TrimSpace(value)
+}
+
+// skipLane logs one clear line for an optional lane that could not be configured and lets the worker start without it.
+// Inputs: the lane name with its setting names, and the configuration error. Outputs: none. Effects: one warning log.
+// Choose it for every lane that is not required to poll the queue; Temporal and the database stay required.
+func skipLane(lane string, err error) {
+	slog.Warn("optional lane skipped; the worker starts without it and its Activities return this error when called", "lane", lane, "error", err)
+}
+
+// configureApprovedGraph builds the approved context graph group when APPROVED_GRAPH is enabled.
+// Inputs: the platform pool and the optional toolkit validation group. Outputs: the group, or nil when not enabled.
+// Effects: credential reads and client construction only; no graph or object writes. A returned error disables only this lane.
+func configureApprovedGraph(pool *pgxpool.Pool, toolkitValidation *activities.ToolkitLibraryValidationActivities) (*ApprovedGraphGroup, error) {
+	enabled := strings.TrimSpace(os.Getenv(approvedGraphEnabledEnv))
+	if enabled == "" {
+		return nil, nil
+	}
+	if enabled != "true" {
+		return nil, fmt.Errorf("%s must be true or unset", approvedGraphEnabledEnv)
+	}
+	var versionStore libraryvalidation.VersionStore
+	if toolkitValidation != nil {
+		if toolkitValidation.Service == nil {
+			return nil, errors.New("approved graph toolkit artifact service unavailable")
+		}
+		artifacts, ok := toolkitValidation.Service.Artifacts.(libraryvalidation.B2Artifacts)
+		if !ok || artifacts.Store == nil {
+			return nil, errors.New("approved graph requires the existing versioned B2 artifact store")
+		}
+		versionStore = artifacts.Store
+	} else {
+		storageConfig, err := acquisition.LoadObjectStorageConfigFile(strings.TrimSpace(os.Getenv(libraryvalidation.EnvB2ConfigFile)))
+		if err != nil {
+			return nil, fmt.Errorf("approved graph B2 configuration (%s) unavailable: %w", libraryvalidation.EnvB2ConfigFile, err)
+		}
+		if err := libraryvalidation.ValidateB2StorageEndpoint(storageConfig.Endpoint); err != nil {
+			return nil, fmt.Errorf("approved graph B2 endpoint: %w", err)
+		}
+		storageClient, err := acquisition.NewS3Client(storageConfig)
+		if err != nil {
+			return nil, fmt.Errorf("approved graph B2 client configuration failed: %w", err)
+		}
+		versionStore = smsthreads.S3Store{Client: storageClient}
+	}
+	return BuildApprovedGraph(pool, versionStore)
 }

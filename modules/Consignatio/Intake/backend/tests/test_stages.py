@@ -91,7 +91,7 @@ async def test_embed_gives_each_distinct_text_one_vector_and_is_idempotent(
     async with embed_client(3, seen) as client:
         result = await run_embed(out, SlotEmbedder(SLOT, client, api_key="k"), max_texts=1000)
     assert result["embedded_ok"] == len(distinct) == len(seen) and result["more"] is False
-    files = list((out / "datasets" / "vectors" / "text_nim").glob("*.parquet"))
+    files = list((out / "si_datasets" / "vectors" / "text_nim").glob("*.parquet"))
     assert files
     async with embed_client(3, seen) as client:
         again = await run_embed(out, SlotEmbedder(SLOT, client, api_key="k"), max_texts=1000)
@@ -406,7 +406,7 @@ def test_graph_projection_runs_only_when_the_snapshot_changed_and_the_interval_p
     ledger.write_stage_receipt(
         tmp_path, "20261003T000000Z", "graph", {"projected": True, "snapshot": str(snap_a)}
     )
-    receipts = list((tmp_path / "cycles").glob("*/*-graph.json"))
+    receipts = list((tmp_path / "si_cycles").glob("*/*-graph.json"))
     data = json.loads(receipts[0].read_text(encoding="utf-8"))
     data["recorded_at"] = (now - timedelta(hours=2)).isoformat()
     receipts[0].write_text(json.dumps(data), encoding="utf-8")

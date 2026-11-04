@@ -419,7 +419,6 @@ def _ingest_file_once(
         from server.proffer.chunking import chunk_records
 
         chunked = chunk_records(source_records)
-        projection_records = chunked.records
         chunk_count = chunked.chunk_count
         _stage_finish(
             journal,
@@ -487,68 +486,11 @@ def _ingest_file_once(
         )
         active_stage = 4
         _stage_start(journal, receipt_id, active_stage)
-        projections: list[ProjectionResult]
-        if request.message_corpus == "acquired_third_party":
-            projections = [
-                ProjectionResult(
-                    sink="weaviate",
-                    status="skipped",
-                    detail="awaiting approved PostgreSQL source_available_from",
-                )
-            ]
-        elif projector is None:
-            pending_jobs: int | None = None
-            if persist is None and not canonical_duplicate:
-                from server.evidence.store import native_projection_jobs_for_artifact
-
-                pending_jobs = native_projection_jobs_for_artifact(artifact.artifact_id)
-            if pending_jobs:
-                projections = [
-                    ProjectionResult(
-                        sink="weaviate",
-                        status="pending",
-                        detail=f"{pending_jobs} native projection job(s) durably enqueued",
-                    )
-                ]
-            elif pending_jobs == 0 and chunk_count:
-                projections = [
-                    ProjectionResult(
-                        sink="weaviate",
-                        status="failed",
-                        detail="native outbox exists but no projection job was committed",
-                    )
-                ]
-            else:
-                projections = [
-                    ProjectionResult(
-                        sink="weaviate",
-                        status="skipped",
-                        detail="native outbox not applied or custom persistence path; projector not attached",
-                    )
-                ]
-        else:
-            try:
-                from server.evidence.vector_projection import NativeEvidenceProjector
-
-                if isinstance(projector, NativeEvidenceProjector):
-                    drained = projector.drain()
-                    if drained.failed:
-                        raise RuntimeError(f"native vector projection failed for {drained.failed} queued chunk(s)")
-                    projections = [
-                        ProjectionResult(
-                            sink="weaviate",
-                            status="completed",
-                            detail=(
-                                f"native outbox drained {drained.completed} chunk(s) "
-                                f"({drained.deactivated} authority-deactivated)"
-                            ),
-                        )
-                    ]
-                else:
-                    detail = projector(projection_records, artifact, request)
-                    projections = [ProjectionResult(sink="weaviate", status="completed", detail=detail)]
-            except Exception as projection_error:
-                projections = [ProjectionResult(sink="weaviate", status="failed", detail=str(projection_error)[:300])]
+        projections = [
+            ProjectionResult(
+                sink="none", status="skipped", detail="vector projection is retired; SurrealDB owns search"
+            )
+        ]
         projection = projections[0]
         _stage_finish(
             journal,
@@ -610,7 +552,7 @@ def _ingest_file_once(
             chunker_id=CHUNKER_ID,
             rejections=[IngestRejection(code="ingest_failed", detail=str(error)[:500])],
             attempts=attempts,
-            projections=[ProjectionResult(sink="weaviate", status="skipped", detail="canonical ingest failed")],
+            projections=[ProjectionResult(sink="none", status="skipped", detail="canonical ingest failed")],
             started_at=started,
             completed_at=datetime.now(timezone.utc),
         )

@@ -1,0 +1,44 @@
+# b2-mount: the B2 bucket area server-staging/<host>/ mounted on the host at /mnt/b2 (owner, 2026-11-04).
+# Rule: nothing archived, snapshotted, exported, rescued or staged is stored on server disk; it goes under /mnt/b2,
+# which writes straight to B2. Only a small, self-evicting local cache (B2_CACHE_MAX, default 2G) stays on disk.
+# Reads and writes are limited to the one prefix; originals elsewhere in the bucket are out of reach of this mount.
+# Credentials: the scoped key file /data/probata/secrets/casebible-b2.json (never the master key).
+# Other containers use it with a bind: - /mnt/b2:/mnt/b2:rslave
+services:
+  b2-mount:
+    image: rclone/rclone:1.74
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    environment:
+      B2_BUCKET: salem-data
+      B2_PREFIX: ${B2_PREFIX:-server-staging/unnamed-host}
+      B2_CACHE_MAX: ${B2_CACHE_MAX:-2G}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        k=/run/secrets/b2.json
+        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
+        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
+        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
+        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
+        # Clear only a stale FUSE mount; unmounting /mnt/b2 otherwise would drop the shared bind itself.
+        if grep -q ' /mnt/b2 fuse' /proc/mounts; then fusermount3 -uz /mnt/b2 2>/dev/null || fusermount -uz /mnt/b2 2>/dev/null || true; fi
+        exec rclone mount "B:$$B2_BUCKET/$$B2_PREFIX" /mnt/b2 --allow-other --allow-non-empty --vfs-cache-mode writes --vfs-cache-max-size "$$B2_CACHE_MAX" --vfs-cache-max-age 1h --cache-dir /cache --dir-cache-time 1m --umask 002 --log-level NOTICE
+    volumes:
+      - /mnt/b2:/mnt/b2:rshared
+      - /var/cache/b2-mount:/cache
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/b2 fuse' /proc/mounts"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

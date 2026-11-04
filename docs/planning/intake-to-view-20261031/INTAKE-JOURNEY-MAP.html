@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intake to view: journey map</title>
+<style>
+:root{--bg:#0c0f12;--card:#12171c;--fg:#ecf0f4;--muted:#9aa6b5;--primary:#57b2ff;--accent:#17222e;--destr:#e06e65;--border:#262b31}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;margin:0;padding:24px 32px;max-width:1280px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;color:var(--primary)}
+.m{color:var(--muted)}code{background:var(--accent);padding:1px 4px;border-radius:3px;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:13px}th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#161c22;color:var(--muted);font-weight:600}tr:nth-child(even) td{background:#0f1418}
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin:8px 0}
+.flag{border-left:3px solid var(--destr)}.dec{border-left:3px solid var(--primary)}
+.p0{color:var(--primary);font-weight:600}.later{color:var(--muted);font-weight:600}
+pre{background:#0f1418;border:1px solid var(--border);padding:10px;overflow:auto;font-size:12.5px}
+</style>
+</head>
+<body>
+<h1>Intake to view: journey map</h1>
+<p class="m">2026-10-31. Covers the seven stages of the plan (Intake → Parse → Examine → Extract → Correct → Import → View) as one walk-through by the owner. Authority: ADR-0101, docs/DONORS.md, PLAN.html, SELECTION-INTERACTION-SPEC.html. <span class="p0">P0</span> = being built now. <span class="later">P1+</span> = later phase.</p>
+
+<h2>1. Persona</h2>
+<div class="card">
+<p><b>The owner:</b> sole operator, architect-level, desktop. The job: get a raw export (a phone backup, a Facebook download, a Claude export) into context as normalized, named, viewable messages, without losing or altering the original.</p>
+<p><b>Arrives:</b> task-focused, short on time, low tolerance. He has been burned by knockoffs, placeholders and re-asked decisions.</p>
+<p><b>Trust test:</b> does it look and behave like the real donor? Is every number real? Can he see where each record came from?</p>
+</div>
+
+<h2>2. Entry points</h2>
+<pre>
+[Sidebar: Sources] ─────────────┐
+[Source Package card: Open] ────┼─→ Intake tree (root dropdown) ─→ Select ─→ Mark ─→ Process ─→ Examine/Extract ─→ Correct ─→ View
+[Deep link /workspace?container=…|package=…] ─→ Container or package page (skips the tree)
+[Activity/Workflow card: failed or completed run] ─→ Package process view at that run
+[Search hit: "show in original"] ─→ Reader at that message ─→ "Open package" ─→ Package page
+[Reload mid-run] ─→ Same view, resumed from the stored workflow_id (nothing re-posted)
+</pre>
+
+<h2>3. Happy path: a phone backup, start to finish</h2>
+<table>
+<tr><th>#</th><th>Stage / view</th><th>Owner action</th><th>System response</th><th>Emotion</th><th>Phase · notes</th></tr>
+<tr><td>1</td><td>Workbench → Source Package card</td><td>Clicks Open</td><td>The expanded module opens with three panes: Dremio tree, contents, empty tray. The last-used root is preselected.</td><td>Neutral, testing whether it is real</td><td><span class="p0">P0</span>. Rendered in the dark shell, with no placeholder text.</td></tr>
+<tr><td>2</td><td>Intake tree</td><td>Picks a root from the dropdown and expands folders</td><td>Lazy-loaded live B2 listing. Existing container and package marks appear on rows.</td><td>Oriented. It looks like Dremio.</td><td><span class="p0">P0</span>. This is the side-by-side check against the real Dremio.</td></tr>
+<tr><td>3</td><td>Intake tree</td><td>Checks the backup folder (or <code>.zip</code>)</td><td>The tray shows "1 folder"; Mark container is enabled. With an archive and its extracted sibling, both are shown as one pair.</td><td>Confident</td><td><span class="p0">P0</span></td></tr>
+<tr><td>4</td><td>Mark container dialog</td><td>Accepts the default label and presses Enter</td><td>Submits with an idempotency key. The tray shows "Marked …", and the tree row gets a container badge.</td><td>Relieved: nothing moved</td><td><span class="p0">P0</span>. The B2 versions are pinned.</td></tr>
+<tr><td>5</td><td>Container page</td><td>Opens the container</td><td>Shows the manifest status (rev n, or the credential blocker), the archive inventory and mismatches, and the members with ok/changed/missing.</td><td>Reassured: he can see the custody facts</td><td><span class="p0">P0</span>. Manifest writing is blocked until the B2 write credential exists (§5 E3).</td></tr>
+<tr><td>6</td><td>Intake tree, inside the container</td><td>Checks the SMS XML plus its attachments folder</td><td>Mark package is enabled, because everything is inside one container.</td><td>Focused</td><td><span class="p0">P0</span></td></tr>
+<tr><td>7</td><td>Mark package dialog</td><td>Names it ("Pixel 7 SMS backup 2025-08"); Enter</td><td>A package node appears under the container.</td><td>Confident</td><td><span class="p0">P0</span>. Device holder, party and timezone are <b>not</b> asked here; they are resolved downstream.</td></tr>
+<tr><td>8</td><td>Package process view</td><td>Presses Process</td><td>The run starts. Each member row shows its detected format, its route (SBV stream / DuckDB template), the current step, and live record counts. The Activity card mirrors the run.</td><td>Hopeful, then engaged as the counts rise</td><td><span class="p0">P0</span>. No format picker; the orchestrator routes.</td></tr>
+<tr><td>9</td><td>Package process view</td><td>Sees Completed</td><td>"Completed · 48,211 records". Each verified member has "Open in reader".</td><td>Satisfied, <i>if the number is believable</i></td><td><span class="p0">P0</span></td></tr>
+<tr><td>10</td><td>Examine: split pane</td><td>Opens a member</td><td>The original is on the left and the parsed rows on the right. Clicking a row highlights its exact spot in the original.</td><td>Trust building</td><td><span class="later">P1+</span>. In P0 the endpoint is the existing reader with "Open exact original".</td></tr>
+<tr><td>11</td><td>Extract</td><td>Reviews the package header and the unresolved queue</td><td>Shows the device holder (a named person), device, platform, source party, timezone and acquisition. Messages show named sender and recipients, the communication party, and <code>unresolved: &lt;raw id&gt;</code> where unknown.</td><td>Critical, alert to wrong attribution</td><td><span class="later">P1+</span></td></tr>
+<tr><td>12</td><td>Correct / Fill</td><td>Assigns a number to a person and fixes the device timezone</td><td>Each edit is an append-only overlay (who, when, why). The original is untouched. Affected messages re-project.</td><td>In control</td><td><span class="later">P1+</span>. The existing identity UI is re-pointed to SurrealDB.</td></tr>
+<tr><td>13</td><td>Import (automatic)</td><td>Nothing; this step runs after verify</td><td>Normalized messages with named parties. Duplicates across sources become linked occurrences of one origin.</td><td>Unaware, which is correct</td><td><span class="later">P1+</span>. Safe to re-run.</td></tr>
+<tr><td>14</td><td>View (SBV)</td><td>Opens the conversation list and the thread; searches</td><td>Threaded bubbles, a media grid, filters (person, date, platform, type, package), and one search across everything. AI hits are labelled "context, not evidence".</td><td>Payoff: "that's my data, readable"</td><td><span class="later">P1+</span>. SBV is re-pointed to the SurrealDB normalized records.</td></tr>
+</table>
+
+<h2>4. Alternate paths</h2>
+<table>
+<tr><th>Path</th><th>Difference</th><th>Design response</th></tr>
+<tr><td>First time (empty catalog)</td><td>No marks anywhere; the containers list is empty</td><td>The tree is the start, with no wizard. The Containers list says "No containers yet. Check a folder or archive in the tree and Mark container."</td></tr>
+<tr><td>Returning</td><td>Marks exist; runs may be in flight</td><td>The last root and prefix are remembered. The compact card shows the last run state; a running run resumes live.</td></tr>
+<tr><td>Power use</td><td>Many members, several packages per container</td><td>Shift+Space range checks; search inside the root; packages may overlap without copying; "Process" per package, repeatable.</td></tr>
+<tr><td>Huge container (Facebook download)</td><td>Thousands of entries</td><td>A paged, virtualised tree with no total count. Container members are paged, and processing streams with no caps.</td></tr>
+<tr><td>Archive only, not yet extracted</td><td>Only <code>.zip</code> exists</td><td>The container workflow runs a streaming extract and shows it as a step. The archive becomes immutable.</td></tr>
+<tr><td>Second-party source (Katrina's phone)</td><td>"Sent" means Katrina sent it</td><td>The device holder is resolved by the Oct 15 rule; conflicts escalate to the Extract queue. The UI never shows "me" or "them".</td></tr>
+<tr><td>AI chat export</td><td>Context layer, not messaging</td><td>Same select → mark → process. In View it lands in the AI conversation layer, is searchable per turn, and is labelled context.</td></tr>
+<tr><td>Dev mode</td><td>Dev operating mode is on</td><td>Mark and Process must fail before persistence with the blocker stated (AGENTS.md, 2026-10-05). See gap G2.</td></tr>
+<tr><td>Mobile</td><td>Stopped (owner, 2026-10-28)</td><td>Not designed. Narrow widths must not break, and no action is reachable by hover only.</td></tr>
+</table>
+
+<h2>5. Error and edge paths</h2>
+<table>
+<tr><th>ID</th><th>Where</th><th>Failure</th><th>What the owner sees</th><th>Recovery</th></tr>
+<tr><td>E1</td><td>Tree</td><td>B2 listing fails</td><td>An inline row: "Couldn't list &lt;prefix&gt;: &lt;reason&gt;"</td><td>Retry on that node; other nodes stay usable</td></tr>
+<tr><td>E2</td><td>Tree</td><td>Catalog lags B2 (file uploaded, not catalogued)</td><td>B2 roots list live, so the file is visible; a catalog root may lag</td><td>Refresh the folder (ADR-0101 §3); a refresh never drops a mark</td></tr>
+<tr><td>E3</td><td>Container</td><td>B2 write credential missing</td><td>"Mark saved in catalog. Manifest not written: B2 write credential missing."</td><td>The owner provisions the key, then Retry write. <b>Known P0 blocker.</b></td></tr>
+<tr><td>E4</td><td>Container</td><td>Archive vs extracted mismatch</td><td>"&lt;n&gt; archive mismatches", listed per entry</td><td>Shown, never auto-fixed. Processing still allowed; mismatches are recorded as context metadata.</td></tr>
+<tr><td>E5</td><td>Container (later visit)</td><td>A member changed or vanished after the mark</td><td>Δ changed / missing on that member row; a count on the container</td><td>Flagged, never silently re-pinned. Re-marking is an explicit action (new revision).</td></tr>
+<tr><td>E6</td><td>Mark</td><td>Invalid selection (spans containers, outside any container)</td><td>The reason is shown as text under the disabled button</td><td>Adjust the selection</td></tr>
+<tr><td>E7</td><td>Process</td><td>A member has no parser route</td><td>"No route for &lt;format&gt;"</td><td>No picker. Recorded as context metadata; the source stays in context. The fix is a new route (engineering).</td></tr>
+<tr><td>E8</td><td>Process</td><td>A member fails mid-parse</td><td>Failed rows sort first; the error is verbatim and copyable</td><td>Process again (idempotent; finished members are not duplicated)</td></tr>
+<tr><td>E9</td><td>Process</td><td>No worker is polling the queue</td><td>Today it would look like "running" forever</td><td>Must show "Queued: no worker polling &lt;queue&gt;". See gap G3.</td></tr>
+<tr><td>E10</td><td>Any</td><td>Network drop or reload mid-run</td><td>The view reloads to the same run</td><td>Resume from the stored workflow_id; retries reuse the request_key</td></tr>
+<tr><td>E11</td><td>Extract / View</td><td>Identity unresolved</td><td><code>unresolved: &lt;raw id&gt;</code>; a count in the queue</td><td>Correct / Fill overlay (P1+). Never guessed.</td></tr>
+</table>
+
+<h2>6. Friction points</h2>
+<ul>
+<li><b>F1 · Step 5:</b> the manifest blocker reads like failure.
+<ul><li><i>Mitigation:</i> lead with "Mark saved". Name the one missing thing and the one action.</li></ul></li>
+<li><b>F2 · Step 6:</b> having to mark the container before a package is an extra step.
+<ul><li><i>Mitigation:</i> when a selection sits inside an unmarked folder or archive, the disabled reason names the folder and offers "Mark &lt;folder&gt; as container" inline.</li></ul></li>
+<li><b>F3 · Step 9:</b> a count alone doesn't prove the parse was right.
+<ul><li><i>Mitigation:</i> show per-member counts beside the native counts where known (e.g. the SMS XML <code>count=</code> attribute), and flag differences.</li></ul></li>
+<li><b>F4 · Steps 9→14 in P0:</b> the journey ends at the flat reader, not at named, threaded messages.
+<ul><li><i>Mitigation:</i> P0 states this plainly in the package view ("Normalized view: next phase"). No fake thread view.</li></ul></li>
+<li><b>F5 · Step 11:</b> wrong device holder poisons every message.
+<ul><li><i>Mitigation:</i> the holder is shown first, with the rule that resolved it. One correction re-projects the whole package.</li></ul></li>
+<li><b>F6 · Step 2:</b> a big tree with no orientation.
+<ul><li><i>Mitigation:</i> breadcrumbs, a remembered last prefix, and search scoped to the root.</li></ul></li>
+</ul>
+
+<h2>7. Delight moments</h2>
+<ul>
+<li><b>Step 2:</b> marks are visible on the tree, so the owner sees at a glance what is already in.</li>
+<li><b>Step 8:</b> live counts per member, with routes visible. The machine is visibly doing the work, and he never picks a parser.</li>
+<li><b>Step 9 → 14:</b> "Open in reader" lands on the exact message. A search hit "show in original" lands on the exact spot in the file.</li>
+<li><b>Step 12:</b> one fix (number → person) updates every message in every package that uses it, with history kept.</li>
+<li><b>E10:</b> close the tab mid-run, come back, and it's still going, in the same place.</li>
+</ul>
+
+<h2>8. Gaps found while mapping (raise before the agents report)</h2>
+<div class="card flag"><b>G1 · PLAN.html contradicts ADR-0101 §10.</b>
+<ul><li>Stage 2 still says "Override the format if detection is wrong, then commit".</li>
+<li>Stage 1's build column still says "Add a source-type selector".</li>
+<li>Both are owner-facing format choices, which ADR-0101 forbids.</li></ul>
+Recommend striking both lines. The P0 agents were already told no picker.</div>
+<div class="card flag"><b>G2 · Dev mode is not in the P0 API contract.</b>
+<ul><li>Mark and Process in Dev must fail before persistence with the blocker stated.</li>
+<li>The contract has no response shape for that.</li></ul>
+Default: <code>409 {"blocker":"dev_mode_canonical_mutation", "detail": …}</code>, rendered as <code>role=alert</code> in the tray or process view.</div>
+<div class="card flag"><b>G3 · "Queued, no worker" is invisible.</b>
+<ul><li><code>temporal_status</code> reads RUNNING while nothing is polling.</li>
+<li>This bit us this week: the worker crashed on missing dirs and missing placement tables.</li></ul>
+Default: the BFF adds <code>pollers: n</code> from Temporal DescribeTaskQueue to the workflow and process status responses. The UI shows "No worker polling &lt;queue&gt;" when it is 0.</div>
+<div class="card flag"><b>G4 · Native count check (F3)</b> needs <code>native_count?</code> per member in the process response. Default: add it as optional and populate it where the format declares one.</div>
+<div class="card dec"><b>G5 · Owner action:</b> the B2 write credential for manifests (E3). Without it, P0 works end to end except for writing the manifest file. The mark is saved in the catalog, and the manifest is retried once the key exists.</div>
+
+<h2>Quality checks</h2>
+<ul>
+<li>Every step has an emotion; every failing step has an error path and a recovery.</li>
+<li>Empty state is designed: the tree as the start, plus a Containers-list message.</li>
+<li>First-time and returning use, power use, and huge, archive-only, second-party, AI and Dev cases are covered. Mobile is explicitly out of scope.</li>
+<li>Friction is mitigated, and delight moments are identified.</li>
+<li>P0 and P1+ are separated honestly, with no promised view that P0 doesn't build.</li>
+</ul>
+</body>
+</html>

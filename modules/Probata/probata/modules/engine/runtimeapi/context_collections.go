@@ -19,20 +19,16 @@ type ContextCollectionsHTTPHandler struct {
 	registry collectionreview.Registry
 	scopes   caseidentity.ScopeReader
 	members  collectionreview.MembershipResolver
-	token    string
 }
 
 // NewContextCollectionsHTTPHandler requires real authority dependencies before exposing membership writes.
 // Inputs: registry, canonical scope reader, member resolver, mounted token path. Outputs: handler/error.
 // Effects: token validation only; choose on the existing starter, never a separate authentication service.
-func NewContextCollectionsHTTPHandler(registry collectionreview.Registry, scopes caseidentity.ScopeReader, members collectionreview.MembershipResolver, token string) (*ContextCollectionsHTTPHandler, error) {
+func NewContextCollectionsHTTPHandler(registry collectionreview.Registry, scopes caseidentity.ScopeReader, members collectionreview.MembershipResolver) (*ContextCollectionsHTTPHandler, error) {
 	if registry == nil || scopes == nil || members == nil {
 		return nil, collectionreview.ErrUnavailable
 	}
-	if _, e := loadServiceToken(token); e != nil {
-		return nil, e
-	}
-	return &ContextCollectionsHTTPHandler{registry, scopes, members, token}, nil
+	return &ContextCollectionsHTTPHandler{registry, scopes, members}, nil
 }
 
 // Routes mounts collection creation, revision appends and explicit historical reads.
@@ -40,9 +36,9 @@ func NewContextCollectionsHTTPHandler(registry collectionreview.Registry, scopes
 // Actor headers are trusted only behind the existing direct-peer and mounted-token boundary.
 func (h *ContextCollectionsHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /reference-import/context/collections", overlayAuth(h.token, "context collections", h.change))
-	mux.HandleFunc("POST /reference-import/context/collections/{collection_id}/revisions", overlayAuth(h.token, "context collections", h.change))
-	mux.HandleFunc("GET /reference-import/context/collections/{collection_id}/revisions/{revision}", overlayAuth(h.token, "context collections", h.read))
+	mux.HandleFunc("POST /reference-import/context/collections", overlayAuth("context collections", h.change))
+	mux.HandleFunc("POST /reference-import/context/collections/{collection_id}/revisions", overlayAuth("context collections", h.change))
+	mux.HandleFunc("GET /reference-import/context/collections/{collection_id}/revisions/{revision}", overlayAuth("context collections", h.read))
 	return mux
 }
 

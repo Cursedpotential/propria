@@ -19,21 +19,17 @@ type ApprovedProjectionLister interface {
 
 // ApprovedGraphProjectionsHTTPHandler serves source-pinned revision descriptors for the fixed service policy.
 type ApprovedGraphProjectionsHTTPHandler struct {
-	lister           ApprovedProjectionLister
-	serviceTokenPath string
+	lister ApprovedProjectionLister
 }
 
 // NewApprovedGraphProjectionsHTTPHandler validates the existing service credential and listing seam.
 // Inputs: configured analytical lister and mounted service token path. Outputs: guarded handler.
 // Effects: reads token for startup validation; choose for completed projection discovery.
-func NewApprovedGraphProjectionsHTTPHandler(lister ApprovedProjectionLister, serviceTokenPath string) (*ApprovedGraphProjectionsHTTPHandler, error) {
+func NewApprovedGraphProjectionsHTTPHandler(lister ApprovedProjectionLister) (*ApprovedGraphProjectionsHTTPHandler, error) {
 	if lister == nil {
 		return nil, errors.New("approved graph projections require a configured analytical lister")
 	}
-	if _, err := loadServiceToken(serviceTokenPath); err != nil {
-		return nil, err
-	}
-	return &ApprovedGraphProjectionsHTTPHandler{lister: lister, serviceTokenPath: serviceTokenPath}, nil
+	return &ApprovedGraphProjectionsHTTPHandler{lister: lister}, nil
 }
 
 // Routes mounts only the completed projection GET path beside existing query routes.
@@ -41,7 +37,7 @@ func NewApprovedGraphProjectionsHTTPHandler(lister ApprovedProjectionLister, ser
 // Effects: route registration; choose in the shared starter without replacing its analysis subtree.
 func (h *ApprovedGraphProjectionsHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /reference-import/analysis/projections", tailnetServiceAuth(h.serviceTokenPath, "approved graph projection tailnet authorization required", h.list))
+	mux.HandleFunc("GET /reference-import/analysis/projections", tailnetServiceAuth("approved graph projection tailnet authorization required", h.list))
 	return mux
 }
 

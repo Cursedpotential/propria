@@ -12,23 +12,19 @@ const InvestigationCreateRoutePattern = "POST /legal-context/investigations"
 const InvestigationReadRoutePattern = "GET /legal-context/investigations/{request_id}"
 
 type InvestigationHTTPHandler struct {
-	store            investigation.Store
-	serviceTokenPath string
+	store investigation.Store
 }
 
-func NewInvestigationHTTPHandler(store investigation.Store, path string) (*InvestigationHTTPHandler, error) {
+func NewInvestigationHTTPHandler(store investigation.Store) (*InvestigationHTTPHandler, error) {
 	if store == nil {
 		return nil, errors.New("investigation handler requires a store")
 	}
-	if _, e := loadServiceToken(path); e != nil {
-		return nil, e
-	}
-	return &InvestigationHTTPHandler{store, path}, nil
+	return &InvestigationHTTPHandler{store}, nil
 }
 func (h *InvestigationHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc(InvestigationCreateRoutePattern, overlayAuth(h.serviceTokenPath, "investigation", h.create))
-	mux.HandleFunc(InvestigationReadRoutePattern, overlayAuth(h.serviceTokenPath, "investigation", h.read))
+	mux.HandleFunc(InvestigationCreateRoutePattern, overlayAuth("investigation", h.create))
+	mux.HandleFunc(InvestigationReadRoutePattern, overlayAuth("investigation", h.read))
 	return mux
 }
 func (h *InvestigationHTTPHandler) fail(w http.ResponseWriter, e error) {

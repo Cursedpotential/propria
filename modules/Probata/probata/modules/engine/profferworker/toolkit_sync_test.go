@@ -207,16 +207,15 @@ func TestToolkitSyncRegistryAddsExactlyTwoWorkflowsAndSixteenActivities(t *testi
 }
 
 // TestToolkitSyncRegistryRejectsUnwiredValidator proves direct registration cannot bypass optional admission dependency gates.
-// Inputs: invalid Activity groups. Outputs: safe panic assertions. Effects: in-memory registration only.
+// Inputs: invalid Activity groups. Outputs: assertions that sync is not registered and nothing panics. Effects: in-memory registration only.
 func TestToolkitSyncRegistryRejectsUnwiredValidator(t *testing.T) {
 	for _, in := range []Registrations{{ToolkitSync: &activities.ToolkitLibrarySyncActivities{Service: &librarysync.Service{}}}, {ToolkitValidation: &activities.ToolkitLibraryValidationActivities{}, ToolkitSync: &activities.ToolkitLibrarySyncActivities{Service: &librarysync.Service{}}}, {ToolkitValidation: syncValidatorFixture(), ToolkitSync: &activities.ToolkitLibrarySyncActivities{}}} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Error("unwired sync registered")
-				}
-			}()
-			RegisterAll(&registrationRecorder{}, in)
-		}()
+		recorder := &registrationRecorder{}
+		RegisterAll(recorder, in)
+		for _, name := range recorder.names {
+			if strings.HasPrefix(name, "toolkit_library_sync") {
+				t.Errorf("unwired sync registered %q", name)
+			}
+		}
 	}
 }

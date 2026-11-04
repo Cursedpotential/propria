@@ -2,6 +2,8 @@
 
 Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
+**Before UI, donor or intake work, read** [docs/DONORS.md](docs/DONORS.md) and [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) (container/package/conversation/party definitions). Don't re-ask the owner (owner, 2026-10-31).
+
 ## Sections
 
 | # | Section |
@@ -124,13 +126,15 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
 - Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
 - Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
+- Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. No feature-branch deploys. Retiring worktrees is a separate, later task.
 
 ### Context-first ingestion is the current operating rule (owner, 2026-10-08)
 
 **Every source enters context first, without an admission, approval, custody, evidence-promotion, or hashing gate.** Context is usable and searchable before optional review or deeper analysis.
 
 - Keep three distinct source types and parser contracts: first-party human messaging, second-party human messaging, and the owner's conversations with AI.
-- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats without publishing individual messages as search results.
+- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats as additional searchable records.
+- Search has no source-type barrier (owner correction, 2026-10-31; supersedes the 2026-10-08 wording that kept individual AI messages out of search results). Every record is searchable by any query: human messages, individual AI messages, whole chats, created works, chunks, documents. Source type (SMS, AI chat assistant/user, work product, etc.) is a label and a filter on results, never an exclusion. AI-chat hits are labelled as context, not evidence; each hit opens in its full conversation at that exact message and links to its exact original locator. Applies both before intake (SuperIndex discovery over the vault) and after intake (parsed context).
 - All three types can feed context analysis. Only qualifying real messages, documents, media or other primary material may later enter a **separate, owner-directed evidence-promotion process**. AI chats remain context and are never evidence.
 - Do not run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion, or a hash-mandatory context table merely to reuse an older workflow.
 - Uncertainty becomes context metadata for later work, not a reason to withhold the source from context/search.
@@ -146,6 +150,8 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 _Byline: Codex · GPT-6 · 2026-10-08; direct owner correction in this chat._
 
 ### One case identity; independent operating and feature flags (owner, 2026-10-05)
+
+> **Superseded in part (owner, 2026-10-31): Dev mode is removed.** There is one operating mode, Live. Delete Dev/Live mode parameters, selectors, guards and blockers; do not add new ones. The single case identity below still holds. Errors are never hidden: a missing setting or failed step returns a clear error that names what to fix, at the point of use, and never stops unrelated services.
 
 **Live is the normal operating mode. Dev is an explicit operating policy, not a different case, dataset identity, person or source identity.** Every surface uses the same approved matter and court-case identifiers in both modes. Use **Dev / Live** and **Case page** in current product guidance.
 
@@ -204,6 +210,14 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 - Indexing eligibility, duplicate provenance and the human-agent organizing workflow: [SYSTEM-BOUNDARIES.md](SYSTEM-BOUNDARIES.md).
 
 ### Product ownership
+
+- **Move to the case vault (owner, 2026-10-31):** the owner can select a file, package or container and move it to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted; a failed verify stops the move and keeps the old copy, with a visible error. This supersedes ADR-0101's "refuse to move or delete marked members" for this owner-directed move only; nothing else moves or deletes originals. A marked package or container moves only whole: every move or delete checks the intake catalog first, and a file that belongs to a package cannot be moved or deleted on its own (the error names the package to move instead).
+- **Stores (owner, 2026-10-31):** Weaviate and Neo4j are dead; don't route new work to them. The one exception is Superindex search: leave its Weaviate data and code alone; the owner will handle it later. Everything else is SurrealDB (data, graph, full-text and vector search), including evidence, which is SurrealDB-only and currently empty. Only if Surreal can't run an advanced graph algorithm, Kuzu may be added alongside to compute it, with results written back to Surreal. That is a possibility, not a plan.
+- **Data boundary (owner, 2026-10-31):** PostgreSQL holds the records about the work: what a unit, container or package is and its members, marks and pinned B2 versions, processing runs, status and receipts (including move and verification receipts). SurrealDB holds the actual data: native records, normalized messages, attachments, chunks, search data, corrections and extracted results. Originals stay in B2 with manifests next to them. Every SurrealDB record carries its unit, source version and processing generation IDs so it traces to its PostgreSQL record; never copy catalog or receipt tables into SurrealDB.
+- **Internal calls (owner, 2026-10-31):** Probata services trust the private tailnet. Never add service-to-service tokens or bearer checks between them.
+- **Stage order (owner, 2026-10-31):** everything is context first, then analysis; it becomes evidence only when the owner flags it. Evidence is empty until then. AI chats are never evidence.
+- **Model calls (owner, 2026-10-31):** Agno is retired. The Workbench's model features (copilot, classification, sentiment, repairs, tools) call models through the LiteLLM proxy on the server (OpenAI-compatible); the web chat uses the Vercel AI SDK against the same proxy. DuckDB is 2.0 everywhere.
+- **One Probata backend (owner, 2026-10-31):** the Workbench is Probata. The Probata Platform API (`modules/Probata/probata/server/`) is the one backend: the Workbench API routes and the Intake (superindex) routes fold into it, giving one Python app and one URL behind the Workbench screen. No relay layer, no service token between them. This supersedes the 2026-09-12 isolation line above for Intake, the Workbench and Probata. Python Activities may still run in a separate worker process from the same codebase.
 
 - Module-local contracts govern product responsibilities. One Git repository does not merge runtime, credential, storage or evidence authority.
 - The evidence platform owns accepted evidence.
@@ -374,5 +388,6 @@ cd modules/Consignatio/Intake/backend && uv sync
 | [docs/agents/data_model.md](docs/agents/data_model.md) | Stores, schemas, data model |
 | [docs/agents/dependencies.md](docs/agents/dependencies.md) | Dependencies and package managers |
 | [docs/agents/domain_rules.md](docs/agents/domain_rules.md) | Domain and business rules |
+| [docs/DONORS.md](docs/DONORS.md) | Donor decision per Workbench surface; anti-knockoff rule (mandatory before UI work) |
 
 _End of AGENTS.md_

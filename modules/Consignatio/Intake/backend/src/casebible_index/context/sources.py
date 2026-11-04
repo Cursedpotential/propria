@@ -10,7 +10,6 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
-from ..config import _source_buckets_from_env
 from ..object_store import ObjectStore, ObjectStoreError, StoreCredentials, configured_credentials
 from .models import SourceVersion
 
@@ -95,7 +94,7 @@ class _ByteRange:
 class PinnedSourceReader:
     """Read only configured buckets and exact versions, reusing the existing HTTP client.
 
-    Inputs: client, permitted provider/bucket pairs and existing credential resolver.
+    Inputs: client, permitted (provider:bucket, key prefix) roots and the credential resolver.
     Outputs: original bytes or a streamed response. Effects: signed GET requests only.
     """
 
@@ -103,25 +102,23 @@ class PinnedSourceReader:
         self,
         client: httpx.AsyncClient,
         *,
-        buckets: tuple[str, ...],
-        prefix: str = "",
+        roots: tuple[tuple[str, str], ...],
         credentials: Callable[[str], StoreCredentials] = configured_credentials,
     ):
         self.client = client
-        self.buckets = frozenset(buckets)
-        self.prefix = prefix
+        self.roots = roots
         self.credentials = credentials
 
     @classmethod
     def configured(cls, client: httpx.AsyncClient) -> PinnedSourceReader:
-        """Reuse explicit Intake bucket and prefix settings; never invent a wider root."""
-        import os
+        """Permit exactly the roots in SOURCE_ROOTS_JSON (or its owner default); nothing wider."""
+        from ..investigation.container_models import ROOTS_ENV, configured_roots
 
-        return cls(
-            client,
-            buckets=_source_buckets_from_env(),
-            prefix=os.getenv("INTAKE_CATALOG_PATH_PREFIX", ""),
-        )
+        try:
+            roots = configured_roots().values()
+        except ValueError as exc:
+            raise SourceReadError(f"{ROOTS_ENV} is invalid: {exc}", 503) from None
+        return cls(client, roots=tuple((f"{r.scheme}:{r.bucket}", r.prefix) for r in roots))
 
     def validate(self, source: SourceVersion) -> tuple[str, str, str, str | None, str | None]:
         """Check existing source scope and pins without reading bytes or requiring parse success."""
@@ -137,10 +134,12 @@ class PinnedSourceReader:
             or not key
         ):
             raise SourceReadError("Expected a configured object-store source reference", 422)
-        if f"{location.scheme}:{location.netloc}" not in self.buckets:
-            raise SourceReadError("Source bucket is outside the configured Intake scope", 403)
-        if self.prefix and not key.startswith(self.prefix):
-            raise SourceReadError("Source key is outside the configured Intake prefix", 403)
+        bucket = f"{location.scheme}:{location.netloc}"
+        if not any(b == bucket and key.startswith(prefix) for b, prefix in self.roots):
+            raise SourceReadError(
+                f"{bucket}/{key} is outside every root in SOURCE_ROOTS_JSON; add its root there",
+                403,
+            )
         etag = source.metadata.get("etag")
         if etag is not None and (not isinstance(etag, str) or not etag.strip()):
             raise SourceReadError("Source ETag must be a nonempty string", 422)
@@ -251,8 +250,11 @@ class PinnedSourceReader:
         except (httpx.HTTPError, ObjectStoreError, OSError, ValueError) as exc:
             raise SourceReadError("Original-source storage is unavailable") from exc
 
-    async def read(self, source: SourceVersion, *, maximum_bytes: int) -> bytes:
-        """Read within the selected decoder's capacity; oversize never becomes truncated success."""
+    async def read(self, source: SourceVersion, *, maximum_bytes: int | None = None) -> bytes:
+        """Read the whole pinned original; a short read is an error, never a truncated success.
+
+        ``maximum_bytes`` is an optional caller bound; by default there is no size cap.
+        """
         async with self.open(source) as response:
             length = response.headers.get("content-length")
             if length is not None:
@@ -262,7 +264,7 @@ class PinnedSourceReader:
                     raise SourceReadError("Provider returned invalid source length") from exc
                 if expected < 0:
                     raise SourceReadError("Provider returned invalid source length")
-                if expected > maximum_bytes:
+                if maximum_bytes is not None and expected > maximum_bytes:
                     raise SourceReadError(
                         "This decoder cannot process that source size; original remains available",
                         413,
@@ -272,7 +274,7 @@ class PinnedSourceReader:
             chunks, size = [], 0
             async for chunk in response.aiter_raw():
                 size += len(chunk)
-                if size > maximum_bytes:
+                if maximum_bytes is not None and size > maximum_bytes:
                     raise SourceReadError(
                         "This decoder cannot process that source size; original remains available",
                         413,

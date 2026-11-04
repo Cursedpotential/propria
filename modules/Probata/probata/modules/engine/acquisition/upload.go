@@ -12,7 +12,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Cursedpotential/probata/engine/caseidentity"
 	platformpostgres "github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/servicepeer"
@@ -38,8 +37,7 @@ type UploadIngressConfig struct {
 	// same SOURCE_OBJECT_DIR the filesystem resolver already uses) so every
 	// acquisition path shares one physical immutable object store.
 	Root string
-	// MaxBytes bounds one upload's body size. Required; there is no
-	// unbounded default.
+	// MaxBytes optionally bounds one upload's body size. Zero means no cap (owner, 2026-10-31).
 	MaxBytes int64
 	// SigningKey authenticates per-acquisition identity separately from the content address.
 	SigningKey []byte
@@ -55,8 +53,8 @@ func (c UploadIngressConfig) validate() error {
 	if strings.TrimSpace(c.Root) == "" {
 		problems = append(problems, "root is required")
 	}
-	if c.MaxBytes <= 0 {
-		problems = append(problems, "max bytes must be positive")
+	if c.MaxBytes < 0 {
+		problems = append(problems, "max bytes must not be negative")
 	}
 	if len(problems) > 0 {
 		return fmt.Errorf("acquisition: upload ingress config invalid: %s", strings.Join(problems, "; "))
@@ -112,19 +110,9 @@ func (u *UploadIngress) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	for _, raw := range []string{r.URL.Query().Get("mode"), r.URL.Query().Get("operating_mode"), r.Header.Get("X-Propria-Operating-Mode")} {
-		mode, modeErr := caseidentity.ParseMode(raw)
-		if modeErr != nil {
-			http.Error(w, modeErr.Error(), http.StatusUnprocessableEntity)
-			return
-		}
-		if modeErr = caseidentity.RequireCanonicalWrite(mode); modeErr != nil {
-			http.Error(w, modeErr.Error(), http.StatusConflict)
-			return
-		}
+	if u.cfg.MaxBytes > 0 {
+		r.Body = http.MaxBytesReader(w, r.Body, u.cfg.MaxBytes)
 	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, u.cfg.MaxBytes)
 	sealed, err := sealStream(r.Context(), u.cfg.Root, r.Body)
 	if err != nil {
 		var maxBytesErr *http.MaxBytesError

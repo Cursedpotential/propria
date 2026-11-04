@@ -10,8 +10,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from app.runtime import operating_mode
 from app.runtime.proffer_batch import router
 from app.service import proffer_batch as service
 from app.service.proffer_errors import ProfferError
@@ -39,7 +37,6 @@ def _body(**overrides):
 def client(monkeypatch):
     async def verified_scope(_mode):
         return None
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
     app = FastAPI()
     app.include_router(router)
     return TestClient(app)
@@ -123,10 +120,6 @@ def test_package_parent_may_be_the_explicitly_configured_bucket_root(monkeypatch
     service.validate_unit_roots("b2://fixture/", ["b2://fixture/Incoming/A/", "b2://fixture/Incoming/B/"])
 
 
-def test_a_body_mode_that_contradicts_the_query_is_refused(client, monkeypatch):
-    monkeypatch.setattr(service, "require_scope", lambda *args: None)
-    response = client.post("/api/proffer/start-batch?mode=DEV", json=_body())
-    assert response.status_code == 409
 
 
 def test_a_different_batch_id_coming_back_is_a_bad_gateway(client, monkeypatch):

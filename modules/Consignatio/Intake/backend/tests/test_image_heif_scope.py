@@ -124,7 +124,7 @@ def _inventory(root: Path) -> None:
     Inputs: test lake path. Output: none. Side effects: fixture Parquet only. Pick this to prove
     selection filters before content identities are grouped.
     """
-    path = root / "inventory" / "represented" / "proof.parquet"
+    path = root / "si_inventory" / "represented" / "proof.parquet"
     path.parent.mkdir(parents=True)
     rows = [
         {

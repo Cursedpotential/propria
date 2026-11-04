@@ -11,60 +11,42 @@ Measured live 2026-09-25 against NIM ``moonshotai/kimi-k3``:
 So a short prompt asks with thinking OFF first and retries with thinking ON. A long prompt
 asks with thinking ON and retries with thinking ON again: with thinking off, 10k-57k-token
 prompts came back as junk every time (6 of 6), so switching modes never helps a long prompt
-(owner decision 2026-09-26, option B). Every attempt gets a fresh model object, because a
-batch shares one provider across concurrent calls.
+(owner decision 2026-09-26, option B). The mode travels as ``chat_template_kwargs`` in the
+request body, which the LiteLLM proxy passes through to NIM.
 
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (owner decision relayed by the parent session)
 Byline: Claude Code · Opus 5.5 · 2026-09-26 (long prompts retry thinking ON; owner option B)
+Byline: Claude Code · Opus 5.5 · 2026-10-31 (model named through LiteLLM; no Agno model objects)
 """
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
-from agno.models.message import Message
-from agno.models.openai.like import OpenAILike
-
-NVIDIA_BASE_URL_DEFAULT = "https://integrate.api.nvidia.com/v1"
 KIMI_K3_MODEL_ID = "moonshotai/kimi-k3"
 SHORT_PROMPT_CHARS = 32_000  # about 8k tokens at ~4 characters per token
 
 
-def is_kimi_k3_on_nim(model: Any) -> bool:
-    """Whether *model* calls moonshotai/kimi-k3 on the NVIDIA NIM endpoint."""
-    base = str(getattr(model, "base_url", "") or "").rstrip("/")
-    nim = os.getenv("NVIDIA_BASE_URL", NVIDIA_BASE_URL_DEFAULT).rstrip("/")
-    return getattr(model, "id", None) == KIMI_K3_MODEL_ID and base == nim
+def is_kimi_k3(model: str) -> bool:
+    """Whether the LiteLLM model name is moonshotai/kimi-k3, with or without a provider prefix."""
+    return model == KIMI_K3_MODEL_ID or model.endswith("/" + KIMI_K3_MODEL_ID)
 
 
-def json_mode(model: Any) -> dict[str, Any]:
-    """``aresponse`` arguments for a JSON answer: JSON mode for kimi-k3 on NIM, else none."""
-    return {"response_format": {"type": "json_object"}} if is_kimi_k3_on_nim(model) else {}
+def json_mode(model: str) -> dict[str, Any] | None:
+    """The ``response_format`` for a JSON answer: JSON mode for kimi-k3, else None."""
+    return {"type": "json_object"} if is_kimi_k3(model) else None
 
 
-def _with_thinking(model: Any, thinking: bool) -> OpenAILike:
-    """A fresh copy of a kimi-k3-on-NIM model that asks for *thinking*; the shared one is untouched."""
-    return OpenAILike(
-        id=model.id,
-        api_key=model.api_key,
-        base_url=model.base_url,
-        extra_body={"chat_template_kwargs": {"thinking": thinking}},
-        retries=model.retries,
-        delay_between_retries=model.delay_between_retries,
-        exponential_backoff=model.exponential_backoff,
-        temperature=model.temperature,
-        max_tokens=model.max_tokens,
-    )
-
-
-def attempts(model: Any, messages: list[Message]) -> list[tuple[str, Any]]:
-    """``(label, model)`` for each attempt: short = thinking off, then on; long = thinking on, twice."""
-    if not is_kimi_k3_on_nim(model):
-        return [("first try", model), ("retry", model)]
-    long_prompt = sum(len(str(message.content or "")) for message in messages) > SHORT_PROMPT_CHARS
+def attempts(model: str, messages: list[dict[str, str]]) -> list[tuple[str, dict[str, Any] | None]]:
+    """``(label, extra_body)`` for each attempt: short = thinking off, then on; long = thinking on, twice."""
+    if not is_kimi_k3(model):
+        return [("first try", None), ("retry", None)]
+    long_prompt = sum(len(str(message.get("content") or "")) for message in messages) > SHORT_PROMPT_CHARS
     order = (True, True) if long_prompt else (False, True)
     return [
-        (f"thinking {'on' if thinking else 'off'}{' again' if index and thinking == order[0] else ''}", _with_thinking(model, thinking))
+        (
+            f"thinking {'on' if thinking else 'off'}{' again' if index and thinking == order[0] else ''}",
+            {"chat_template_kwargs": {"thinking": thinking}},
+        )
         for index, thinking in enumerate(order)
     ]

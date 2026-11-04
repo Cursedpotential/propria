@@ -49,8 +49,8 @@ def test_start_forwards_canonical_identity_and_exact_source_pin(monkeypatch) -> 
 
     monkeypatch.setattr(actions.proffer, "_request", fake_request)
     monkeypatch.setattr(actions.proffer, "_json_payload", lambda _response, _label: {"workflow_id": "source-pinned-tool:run", "run_id": "run"})
-    monkeypatch.setattr(actions, "configured_matter_id", lambda _mode: "matter-a")
-    monkeypatch.setattr(actions, "configured_court_case_id", lambda _mode: "case-a")
+    monkeypatch.setattr(actions, "configured_matter_id", lambda *_: "matter-a")
+    monkeypatch.setattr(actions, "configured_court_case_id", lambda *_: "case-a")
     body = actions.SourceAction(tool_id="repair.detect", source_ref="upload://source", source_sha256="a" * 64)
 
     result = asyncio.run(actions.start_source_action(body, _request(), "click-1"))

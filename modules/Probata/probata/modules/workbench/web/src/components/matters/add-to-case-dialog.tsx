@@ -24,7 +24,6 @@ import {
   listMatters,
   resolveKnowledgeSource,
 } from "@/lib/api-client";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import type {
   EvidencePromotionResult,
   KnowledgeSourceRef,
@@ -52,7 +51,7 @@ export function AddToCaseDialog({
   defaultCourtCaseId,
   onPromoted,
 }: AddToCaseDialogProps) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [matters, setMatters] = useState<Matter[]>([]);

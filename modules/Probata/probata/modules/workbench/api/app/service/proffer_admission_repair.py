@@ -17,7 +17,7 @@ async def start_repair(handle, body: AdmissionRepairRequest, actor, key: str) ->
     Effects: existing Proffer request only; no source changes or inferred old admission.
     """
     try:
-        require_scope(body.operating_mode, body.matter_id, body.court_case_id)
+        require_scope(body.matter_id, body.court_case_id)
     except MatterModeError as exc:
         raise ProfferError(exc.detail, exc.status_code) from exc
     headers = {"X-authentik-uid": actor.subject_uid, "X-authentik-username": actor.username, "Idempotency-Key": key}

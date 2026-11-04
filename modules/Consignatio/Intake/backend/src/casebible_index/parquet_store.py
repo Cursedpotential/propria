@@ -400,8 +400,8 @@ def write_document_bundle(
     chunk_table: pa.Table,
 ) -> tuple[Path, Path]:
     stem = f"{document_id}--{version_id}--{artifact[:16]}"
-    document_path = output_dir / "datasets" / "documents" / f"{stem}.parquet"
-    chunk_path = output_dir / "datasets" / "chunks" / f"{stem}.parquet"
+    document_path = output_dir / "si_datasets" / "documents" / f"{stem}.parquet"
+    chunk_path = output_dir / "si_datasets" / "chunks" / f"{stem}.parquet"
     write_immutable(document_path, parquet_bytes(document_table))
     write_immutable(chunk_path, parquet_bytes(chunk_table))
     return document_path, chunk_path
@@ -446,7 +446,7 @@ def write_chunk_shard(
     Byline: Claude Code · Opus 5 · 2026-09-22.
     """
     stem = f"{document_id}--{version_id}--{artifact[:16]}--p{part:05d}"
-    return _write_artifact_once(output_dir / "datasets" / "chunks" / f"{stem}.parquet", table)
+    return _write_artifact_once(output_dir / "si_datasets" / "chunks" / f"{stem}.parquet", table)
 
 
 def write_document_row(
@@ -458,7 +458,7 @@ def write_document_row(
     table: pa.Table,
 ) -> Path:
     stem = f"{document_id}--{version_id}--{artifact[:16]}"
-    return _write_artifact_once(output_dir / "datasets" / "documents" / f"{stem}.parquet", table)
+    return _write_artifact_once(output_dir / "si_datasets" / "documents" / f"{stem}.parquet", table)
 
 
 def write_json_immutable(path: Path, value: dict[str, Any]) -> None:

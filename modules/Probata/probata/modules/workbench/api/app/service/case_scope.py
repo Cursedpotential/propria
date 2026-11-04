@@ -18,11 +18,10 @@ from app.service.matter_mode import (
     configured_matter_id,
 )
 from app.service.proffer_errors import ProfferError
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE
 
 _TIMEOUT_SECONDS = 5.0
-_MAX_RESPONSE_BYTES = 65536
-_CONFIG_ERROR = "Proffer case verification is not configured or is invalid"
+_CONFIG_ERROR = "Proffer case verification is not configured or is invalid; set PROFFER_STARTER_URL to the starter base URL"
 _UPSTREAM_ERROR = "Proffer authoritative case verification is unavailable"
 _HEADER_ERROR = "Proffer authoritative case header is invalid"
 
@@ -66,68 +65,59 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-async def _read_scope(mode: MatterMode) -> dict[str, Any]:
-    """Fetch a fresh bounded scope receipt without proxies, redirects or retries.
+async def _read_scope() -> dict[str, Any]:
+    """Fetch a fresh scope receipt without proxies, redirects or retries.
 
-    Input: canonical policy after local config checks. Output: JSON scope or safe
-    502/503 error. Effects: mounted-token read and one streamed authenticated GET,
-    limited to 64 KiB and five seconds total. Pick over generic _request only for
-    approval; full Case content and upload transport retain their own contracts.
+    Output: the engine's JSON scope object, or a ProfferError (503 when the engine cannot be read, 502 when its
+    answer is not a usable scope) whose text says what failed. Effects: one GET with a five-second total deadline.
     """
-    from app.service.proffer import _service_authorization_headers
-
     url = _scope_url()
-    headers = {**_service_authorization_headers(), "Accept": "application/json", "Accept-Encoding": "identity"}
+    headers = {"Accept": "application/json", "Accept-Encoding": "identity"}
     raw = bytearray()
     try:
         async with (
             asyncio.timeout(_TIMEOUT_SECONDS),
             httpx.AsyncClient(timeout=_TIMEOUT_SECONDS, trust_env=False, follow_redirects=False) as client,
-            client.stream("GET", url, params={"mode": mode}, headers=headers) as response,
+            client.stream("GET", url, params={"mode": LIVE}, headers=headers) as response,
         ):
             if response.status_code != 200:
-                raise ProfferError(_UPSTREAM_ERROR, 503)
+                raise ProfferError(f"{_UPSTREAM_ERROR}: {url} answered {response.status_code}", 503)
             if response.headers.get("content-encoding", "identity").lower() != "identity":
-                raise ProfferError(_HEADER_ERROR, 502)
-            length = response.headers.get("content-length")
-            if length is not None and (not length.isdecimal() or int(length) > _MAX_RESPONSE_BYTES):
-                raise ProfferError(_HEADER_ERROR, 502)
+                raise ProfferError(f"{_HEADER_ERROR}: the answer is compressed", 502)
             async for chunk in response.aiter_raw():
-                if len(raw) + len(chunk) > _MAX_RESPONSE_BYTES:
-                    raise ProfferError(_HEADER_ERROR, 502)
                 raw.extend(chunk)
-    except (TimeoutError, httpx.HTTPError, OSError, ValueError):
-        raise ProfferError(_UPSTREAM_ERROR, 503) from None
+    except (TimeoutError, httpx.HTTPError, OSError, ValueError) as error:
+        raise ProfferError(f"{_UPSTREAM_ERROR}: {type(error).__name__} {error}".strip(), 503) from None
     try:
         header = json.loads(raw, object_pairs_hook=_unique_object)
-    except (UnicodeDecodeError, ValueError, RecursionError):
-        raise ProfferError(_HEADER_ERROR, 502) from None
+    except (UnicodeDecodeError, ValueError, RecursionError) as error:
+        raise ProfferError(f"{_HEADER_ERROR}: {error}", 502) from None
     if not isinstance(header, dict):
-        raise ProfferError(_HEADER_ERROR, 502)
+        raise ProfferError(f"{_HEADER_ERROR}: not a JSON object", 502)
     return header
 
 
-async def verify_case_scope(mode: MatterMode, header: dict[str, Any] | None = None) -> None:
+async def verify_case_scope(header: dict[str, Any] | None = None) -> None:
     """Compare the configured pair with the single approved engine case.
 
-    Inputs: canonical mode and optional already-fetched header. Outputs: None or
+    Inputs: optional already-fetched header. Outputs: None or
     ProfferError (503 for bad config, 502 for a wrong/unverifiable case).
     Side effects: one bounded authenticated GET when header is absent; no writes,
     catalog reads or caching. Pick for admission, not preview-mode recovery.
     """
     try:
-        matter_id = str(configured_matter_id(mode))
-        court_case_id = str(configured_court_case_id(mode))
+        matter_id = str(configured_matter_id())
+        court_case_id = str(configured_court_case_id())
     except MatterModeError as error:
         raise ProfferError(error.detail, error.status_code) from None
     if header is None:
-        header = await _read_scope(mode)
+        header = await _read_scope()
     if not isinstance(header, dict):
         raise ProfferError("The authoritative case header is unavailable", 502)
     matter = header.get("matter")
     court_case = header.get("court_case")
     if (
-        header.get("mode") != mode
+        header.get("mode") != LIVE
         or not isinstance(matter, dict)
         or not isinstance(court_case, dict)
         or matter.get("id") != matter_id

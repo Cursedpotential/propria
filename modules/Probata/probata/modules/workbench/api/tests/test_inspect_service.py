@@ -111,19 +111,3 @@ def test_schema_catalog_labels_mixed_postgresql_authority(monkeypatch):
     assert result["pg"]["working"][3]["authority"] == "audit-control"
 
 
-def test_vector_detail_uses_neutral_spine_route(monkeypatch):
-    captured = {}
-
-    def fake_spine_json(method, path, **kwargs):
-        captured.update(method=method, path=path, kwargs=kwargs)
-        return {"collection": "Platform_knowledge", "objects": []}
-
-    monkeypatch.setattr(inspect, "spine_json", fake_spine_json)
-    result = inspect.get_vector_detail("Platform_knowledge", limit=3)
-
-    assert result["collection"] == "Platform_knowledge"
-    assert captured == {
-        "method": "GET",
-        "path": "/v1/inspect/weaviate/Platform_knowledge",
-        "kwargs": {"params": {"limit": 3}},
-    }

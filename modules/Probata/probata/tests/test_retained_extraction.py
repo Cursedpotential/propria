@@ -151,25 +151,6 @@ class RetainedExecutionTests(unittest.TestCase):
             with self.subTest(units=len(units)), self.assertRaises(MasterInvalid):
                 run_retained_page(self.request)
 
-    def test_dev_or_unknown_mode_fails_before_read_tool_or_persistence(self):
-        for mode in ("DEV", "", "TEST", "REAL", "unknown"):
-            self.request.operating_mode = mode
-            with (
-                self.subTest(mode=mode),
-                patch("server.analysis.retained_extraction.reopen") as reader,
-                patch.object(semantica_extractor, "extract_page") as extract,
-                patch.object(retained_result_io, "_save") as writer,
-                self.assertRaises(MasterInvalid),
-            ):
-                run_retained_page(self.request)
-            reader.assert_not_called()
-            extract.assert_not_called()
-            writer.assert_not_called()
-            with self.assertRaises(ApplicationError) as raised:
-                ActivityEnvironment().run(extract_retained_semantica_activity, self.request)
-            self.assertTrue(raised.exception.non_retryable)
-            self.assertIn("isolated DEV result storage is not implemented", str(raised.exception))
-
     def test_foreign_extractor_support_is_not_reported_as_success(self):
         fake = {
             "extractor": "semantica",

@@ -16,10 +16,10 @@ router = APIRouter(tags=["chat"])
 
 @router.post("/v1/chat")
 async def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
-    """Stream plain text through Portkey; the browser uses TextStreamChatTransport."""
+    """Stream plain text from the LiteLLM proxy; the browser uses TextStreamChatTransport."""
     principal = getattr(request.state, "principal", "owner")
     try:
-        chunks, trace_id = await open_chat_stream(body, principal=principal)
+        chunks, request_id = await open_chat_stream(body, principal=principal)
     except ChatGatewayError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     return StreamingResponse(
@@ -28,7 +28,7 @@ async def chat_endpoint(body: ChatRequest, request: Request) -> StreamingRespons
         headers={
             "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
-            "X-Horizon-Model-Route": "portkey",
-            "X-Portkey-Trace-Id": trace_id,
+            "X-Horizon-Model-Route": "litellm",
+            "X-Request-Id": request_id,
         },
     )

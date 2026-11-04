@@ -16,17 +16,11 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import ValidationError
 
-from server.api.platform_auth import require_platform_owner
 from server.api.uploads import safe_upload_name
 from server.contracts.ingest import IngestLane, IngestRequest
 from server.proffer.service import IngestError, PostgresReceiptJournal, ingest_file
 
-_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 _INGEST_TASKS: set[asyncio.Task[None]] = set()
-
-
-def _authorize(request: Request) -> None:
-    require_platform_owner(request)
 
 
 def _staging_root() -> Path:
@@ -36,17 +30,12 @@ def _staging_root() -> Path:
 
 
 async def _stage_upload(upload: Any) -> Path:
+    """Stream the upload into the staging root under a unique name and return its path."""
     root = _staging_root()
     destination = root / f"{uuid4()}-{safe_upload_name(getattr(upload, 'filename', None))}"
-    written = 0
     with destination.open("xb") as stream:
         while chunk := await upload.read(1024 * 1024):
-            written += len(chunk)
             stream.write(chunk)
-            if written > _MAX_UPLOAD_BYTES:
-                rejected = destination.with_suffix(destination.suffix + ".rejected-too-large")
-                destination.replace(rejected)
-                raise HTTPException(413, f"upload exceeds {_MAX_UPLOAD_BYTES} bytes; staged copy retained as rejected")
     return destination
 
 
@@ -62,47 +51,35 @@ def _json_object(raw: Any, field: str) -> dict[str, Any]:
     return value
 
 
-def _receipt_response(receipt) -> dict[str, Any]:
-    return {
-        "run_id": receipt.receipt_id,
-        "workflow": "framework-neutral-ingest",
-        "mode": "auto",
-        "receipt": receipt.model_dump(mode="json"),
-    }
-
-
 async def _run_reserved_ingest(
     payload: IngestRequest,
     journal: PostgresReceiptJournal,
     receipt_id: str,
-    projector: Any | None = None,
 ) -> None:
+    """Run one reserved ingest in a thread; a failed ingest has already persisted its failed receipt."""
     try:
-        await asyncio.to_thread(ingest_file, payload, journal=journal, receipt_id=receipt_id, projector=projector)
+        await asyncio.to_thread(ingest_file, payload, journal=journal, receipt_id=receipt_id)
     except IngestError:
         # ingest_file already persisted the failed receipt.
         return
 
 
-async def _submit_ingest(payload: IngestRequest, projector: Any | None = None) -> str:
+async def _submit_ingest(payload: IngestRequest) -> str:
+    """Reserve a receipt, start the ingest in the background and return the receipt id."""
     journal = PostgresReceiptJournal()
     path = Path(payload.staged_path).resolve(strict=True)
     receipt_id = await asyncio.to_thread(journal.start, payload, path)
-    worker = (
-        _run_reserved_ingest(payload, journal, receipt_id)
-        if projector is None
-        else _run_reserved_ingest(payload, journal, receipt_id, projector)
-    )
-    task = asyncio.create_task(worker)
+    task = asyncio.create_task(_run_reserved_ingest(payload, journal, receipt_id))
     _INGEST_TASKS.add(task)
     task.add_done_callback(_INGEST_TASKS.discard)
     return receipt_id
 
 
-def register_ingest_routes(app: FastAPI, native_projector: Any | None = None) -> None:
+def register_ingest_routes(app: FastAPI) -> None:
+    """Register the Workbench BFF ingest upload and canonical knowledge-read routes."""
+
     @app.post("/v1/ingest", status_code=202)
     async def ingest_upload(request: Request) -> dict[str, Any]:
-        _authorize(request)
         form = await request.form()
         upload = form.get("file")
         if upload is None or not hasattr(upload, "read"):
@@ -133,11 +110,7 @@ def register_ingest_routes(app: FastAPI, native_projector: Any | None = None) ->
         except ValidationError as error:
             raise HTTPException(422, json.loads(error.json())) from None
         try:
-            receipt_id = (
-                await _submit_ingest(payload)
-                if native_projector is None
-                else await _submit_ingest(payload, native_projector)
-            )
+            receipt_id = await _submit_ingest(payload)
         except Exception as error:
             raise HTTPException(503, f"cannot reserve ingest receipt: {error}") from None
         return {
@@ -147,42 +120,18 @@ def register_ingest_routes(app: FastAPI, native_projector: Any | None = None) ->
             "status": "running",
         }
 
-    @app.post("/v1/ingest/path", status_code=201)
-    async def ingest_staged_path(payload: IngestRequest, request: Request) -> dict[str, Any]:
-        _authorize(request)
-        if payload.acquisition is not None:
-            payload = payload.model_copy(
-                update={
-                    "acquisition": payload.acquisition.model_copy(
-                        update={"asserted_by": "owner", "asserted_by_category": "human"}
-                    )
-                }
-            )
-        try:
-            receipt = await asyncio.to_thread(ingest_file, payload, projector=native_projector)
-        except (FileNotFoundError, IngestError) as error:
-            detail = (
-                {"message": str(error), "receipt": error.receipt.model_dump(mode="json")}
-                if isinstance(error, IngestError)
-                else str(error)
-            )
-            raise HTTPException(422, detail) from None
-        return _receipt_response(receipt)
-
     @app.get("/v1/knowledge/items")
     async def knowledge_items(
         request: Request, matter_id: str = "primary", lane: IngestLane | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:
-        _authorize(request)
-        if not 1 <= limit <= 500:
-            raise HTTPException(422, "limit must be between 1 and 500")
+        if limit < 1:
+            raise HTTPException(422, "limit must be at least 1")
         from server.proffer.query import list_items
 
         return await asyncio.to_thread(list_items, matter_id=matter_id, lane=lane, limit=limit)
 
     @app.get("/v1/knowledge/items/{artifact_id}")
     async def knowledge_item(artifact_id: str, request: Request, matter_id: str = "primary") -> dict[str, Any]:
-        _authorize(request)
         from server.proffer.query import get_item
 
         item = await asyncio.to_thread(get_item, artifact_id, matter_id=matter_id)

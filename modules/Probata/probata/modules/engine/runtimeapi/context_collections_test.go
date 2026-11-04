@@ -48,7 +48,7 @@ func (s *collectionAPIFixture) ReadScope(_ context.Context, mode caseidentity.Mo
 // Effects: test HTTP calls only; PostgreSQL behavior is independently covered by the isolated integration test.
 func TestContextCollectionHTTPBoundary(t *testing.T) {
 	fixture := &collectionAPIFixture{}
-	h, e := NewContextCollectionsHTTPHandler(fixture, fixture, fixture, serviceTokenPath(t))
+	h, e := NewContextCollectionsHTTPHandler(fixture, fixture, fixture)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -76,11 +76,6 @@ func TestContextCollectionHTTPBoundary(t *testing.T) {
 	r.Header.Del("X-authentik-uid")
 	if out = servePreviewRequest(h.Routes(), r); out.Code != 401 {
 		t.Fatalf("missing actor %d", out.Code)
-	}
-	r = request(valid)
-	r.Header.Set("X-Propria-Operating-Mode", "DEV")
-	if out = servePreviewRequest(h.Routes(), r); out.Code != 409 || fixture.writes != 1 {
-		t.Fatalf("DEV wrote: %d", out.Code)
 	}
 	r = request(valid)
 	r.RemoteAddr = "203.0.113.9:4444"

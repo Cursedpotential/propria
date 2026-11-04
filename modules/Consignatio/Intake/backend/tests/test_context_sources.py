@@ -19,7 +19,6 @@ from casebible_index.context.models import SourceVersion
 
 pytestmark = pytest.mark.asyncio
 
-TOKEN = "context-test-service-token-0123456789"
 MATTER_A = "test-matter-a"
 MATTER_B = "test-matter-b"
 
@@ -53,10 +52,7 @@ async def ingest_sources(store: ContextStore, sources: list[SourceVersion]) -> N
 
 @pytest_asyncio.fixture
 async def client(tmp_path, monkeypatch):
-    """Bind the router to a disposable real database and a test-only service credential."""
-    credential = tmp_path / "token"
-    credential.write_text(TOKEN)
-    monkeypatch.setenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE", str(credential))
+    """Bind the router to a disposable real database."""
     async with AsyncSurreal("mem://") as db:
         store = ContextStore(db)
         await store.initialize_schema()
@@ -66,7 +62,6 @@ async def client(tmp_path, monkeypatch):
         async with AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
-            headers={"Authorization": f"Bearer {TOKEN}"},
         ) as session:
             yield session, store
 
@@ -223,29 +218,6 @@ async def test_list_sources_invalid_cursor_is_rejected(client):
             "/context/sources", params={"matter_id": MATTER_A, "after_key": cursor}
         )
         assert response.status_code == 422, response.text
-
-
-async def test_list_sources_missing_credential_never_reads(client, monkeypatch):
-    session, store = client
-    # Ingest a source first
-    await ingest_sources(store, [source()])
-
-    # Remove credential
-    monkeypatch.delenv("PROFFER_PLACEMENT_SERVICE_TOKEN_FILE")
-    response = await session.get("/context/sources", params={"matter_id": MATTER_A})
-    assert response.status_code == 503
-
-
-async def test_list_sources_wrong_credential_never_reads(client):
-    session, store = client
-    await ingest_sources(store, [source()])
-
-    response = await session.get(
-        "/context/sources",
-        params={"matter_id": MATTER_A},
-        headers={"Authorization": "Bearer wrong-token"},
-    )
-    assert response.status_code == 401
 
 
 async def test_list_sources_db_failure_returns_503(client, monkeypatch):

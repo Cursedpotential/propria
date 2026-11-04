@@ -1,20 +1,13 @@
 """Publish and reopen private unit pointers in the existing Superindex process.
 
-Inputs: server-selected DB credentials, authenticated subject and exact PG receipt.
+Inputs: server-selected DB credentials, the caller's subject and exact PG receipt.
 Outputs: readback manifests/pointers. Effects: immutable SurrealFS projections only.
 Choose for package workspaces; this does not admit context, ingest or promote evidence.
 """
 
 from __future__ import annotations
 
-import asyncio
-import hashlib
 import json
-import os
-import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from pathlib import Path
 
 from .surrealfs_runtime import SurrealWorkspaceBinding
 from .surrealfs_units import (
@@ -24,44 +17,6 @@ from .surrealfs_units import (
     prepare_unit_projection,
     project_accepted_unit,
 )
-
-
-@asynccontextmanager
-async def workspace_write_lock(
-    directory: Path,
-    binding: SurrealWorkspaceBinding,
-    timeout: float = 30,
-) -> AsyncIterator[None]:
-    """Serialize same-host workers sharing a preprovisioned persistent lock volume.
-
-    Inputs: trusted absolute directory and database binding. Output: held kernel lock.
-    Effects: creates one retained lock file; crash/close releases the lock automatically.
-    All publishers of this DB must share this volume; multi-host publishing is unsupported.
-    DB-wide scope also protects shared home/directory creation across different actors.
-    """
-    import fcntl
-
-    if not directory.is_absolute() or not directory.is_dir():
-        raise UnitProjectionError("workspace shared lock directory is unavailable")
-    key = hashlib.sha256(
-        json.dumps([binding.endpoint, binding.namespace, binding.database]).encode()
-    ).hexdigest()
-    fd = os.open(directory / f"{key}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    try:
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(
-                        "workspace publisher is busy; retry the same revision"
-                    ) from None
-                await asyncio.sleep(0.05)
-        yield
-    finally:
-        os.close(fd)
 
 
 async def describe_workspace(fs, authority, binding, unit_id: str, revision: str) -> dict:
@@ -95,6 +50,35 @@ async def describe_workspace(fs, authority, binding, unit_id: str, revision: str
     }
 
 
+async def open_workspace(fs, binding, unit_id: str, revision: str) -> dict:
+    """Read a persisted workspace back from SurrealFS without consulting any placement receipt.
+
+    Inputs: bound filesystem and exact unit/revision. Output: the stored manifest and member
+    pointers, as written. Effects: reads only. A missing manifest or pointer raises
+    UnitProjectionError naming the path, so an unprepared or half-written workspace is visible.
+    """
+    root = f"{binding.base_path}/{unit_id}/revisions/{revision}"
+    manifest_path = f"{root}/manifest.json"
+    if not await fs.exists(manifest_path):
+        raise UnitProjectionError(
+            f"workspace is not prepared: {manifest_path} does not exist; POST to prepare it"
+        )
+    manifest = json.loads(await fs.read_text(manifest_path))
+    members = []
+    for summary in manifest["members"]:
+        pointer = f"{root}/{summary['pointer']}"
+        if not await fs.exists(pointer):
+            raise UnitProjectionError(f"workspace is incomplete: {pointer} is missing; retry POST")
+        members.append(json.loads(await fs.read_text(pointer)))
+    return {
+        "status": "opened",
+        "workspace_path": root,
+        "files_verified": len(members) + 1,
+        "manifest": manifest,
+        "members": members,
+    }
+
+
 async def access_workspace(
     binding: SurrealWorkspaceBinding,
     authority: AcceptedUnitReader,
@@ -102,13 +86,12 @@ async def access_workspace(
     unit_id: str,
     revision: str,
     publish: bool = False,
-    lock_directory: Path | None = None,
 ) -> dict:
     """Connect actual SurrealFS and optionally finish an interrupted pointer projection.
 
-    Inputs: trusted actor binding and PG authority. Output: complete verified workspace.
-    Effects: DB connection and reads, plus add-only pointers under a kernel lock on publish.
-    Choose publish for explicit prepare/retry; ordinary reopen never repairs silently.
+    Inputs: actor binding and PG authority. Output: complete verified workspace.
+    Effects: DB connection and reads, plus add-only pointers on publish (retries are
+    idempotent). Choose publish for explicit prepare/retry; ordinary reopen never repairs.
     """
     from surrealdb import AsyncSurreal
     from surrealfs import SurrealFs
@@ -125,15 +108,37 @@ async def access_workspace(
         await db.use(binding.namespace, binding.database)
         fs = SurrealFs(db, user=binding.actor)
         if publish:
-            if lock_directory is None:
-                raise UnitProjectionError("a shared publisher lock directory is required")
-            async with workspace_write_lock(lock_directory, binding):
-                await project_accepted_unit(
-                    fs,
-                    authority,
-                    unit_id=unit_id,
-                    revision=revision,
-                    base_path=binding.base_path,
-                )
-                return await describe_workspace(fs, authority, binding, unit_id, revision)
+            await project_accepted_unit(
+                fs,
+                authority,
+                unit_id=unit_id,
+                revision=revision,
+                base_path=binding.base_path,
+            )
+            return await describe_workspace(fs, authority, binding, unit_id, revision)
         return await describe_workspace(fs, authority, binding, unit_id, revision)
+
+
+async def open_persisted_workspace(
+    binding: SurrealWorkspaceBinding, unit_id: str, revision: str
+) -> dict:
+    """Connect SurrealFS and read a prepared workspace back with no placement receipt.
+
+    Inputs: actor binding and exact unit/revision. Output: stored manifest and member pointers.
+    Effects: DB connection and reads only. Choose it to open; use access_workspace(publish=True)
+    only to prepare or retry, because that is the step that needs the placement authority.
+    """
+    from surrealdb import AsyncSurreal
+    from surrealfs import SurrealFs
+
+    async with AsyncSurreal(binding.endpoint) as db:
+        await db.signin(
+            {
+                "namespace": binding.namespace,
+                "database": binding.database,
+                "username": binding.username,
+                "password": binding.password,
+            }
+        )
+        await db.use(binding.namespace, binding.database)
+        return await open_workspace(SurrealFs(db, user=binding.actor), binding, unit_id, revision)

@@ -10,7 +10,6 @@ Byline: Codex · GPT-6 · 2026-10-08.
 
 from __future__ import annotations
 
-from typing import Literal
 from uuid import UUID
 
 import httpx
@@ -18,7 +17,6 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 
 from app.runtime.analysis import _actor_headers
-from app.runtime.operating_mode import DEV_WRITE_DENIED
 from app.runtime import ai_candidate_review
 from app.service import proffer
 from app.service.proffer_errors import ProfferError
@@ -37,15 +35,12 @@ async def submit_ai_context_source(
     body: AIContextSource | HumanContextSource | DocumentContextSource,
     request: Request,
     idempotency_key: str = Header(alias="Idempotency-Key"),
-    mode: Literal["DEV", "LIVE"] = "LIVE",
 ) -> dict[str, str]:
     """Start or join the Go context workflow for an explicitly typed source.
 
     Inputs: actor, mode, key and original source/version/package refs. Output: real
     workflow/run IDs. Effect: Go Temporal start only; no direct Python reader.
     """
-    if mode == "DEV":
-        raise HTTPException(status_code=409, detail=DEV_WRITE_DENIED)
     headers = _actor_headers(request, idempotency_key)
     try:
         response = await proffer._request(
@@ -176,23 +171,19 @@ async def _human_context_read(handle: str, request: Request, *, offset: int | No
 
 
 async def _native_bounded_get(path: str, headers: dict[str, str]) -> httpx.Response:
-    """Stream a native reader response under a four MiB limit using existing service credentials.
+    """Read a native reader response whole.
 
-    Inputs: validated reader path and current actor headers. Outputs: bounded HTTP response.
+    Inputs: validated reader path and current actor headers. Outputs: HTTP response.
     Effects: one read-only request; choose for native pages without changing legacy request behavior.
     """
     if not proffer.settings.proffer_starter_url.strip():
         raise ProfferError("Proffer starter is not configured", 503)
     headers = {key: value for key, value in headers.items() if key.lower() != "authorization"}
-    headers.update(proffer._service_authorization_headers())
-    limit = 4 * 1024 * 1024
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             async with client.stream("GET", f"{proffer.settings.proffer_starter_url.rstrip('/')}{path}", headers=headers) as upstream:
                 payload = bytearray()
                 async for chunk in upstream.aiter_bytes(chunk_size=65536):
-                    if len(payload) + len(chunk) > limit:
-                        raise ProfferError("native page exceeds relay byte budget", 502)
                     payload.extend(chunk)
                 response = httpx.Response(upstream.status_code, headers=upstream.headers, content=bytes(payload))
     except httpx.HTTPError as error:
@@ -204,16 +195,13 @@ async def _native_bounded_get(path: str, headers: dict[str, str]) -> httpx.Respo
 
 @router.post("/sources/workflows/{workflow_id}/document/resume", status_code=202)
 async def resume_context_document(workflow_id: str, body: DocumentResumeRequest, request: Request,
-                                  idempotency_key: str = Header(alias="Idempotency-Key"),
-                                  mode: Literal["DEV", "LIVE"] = "LIVE") -> dict[str, str]:
+                                  idempotency_key: str = Header(alias="Idempotency-Key")) -> dict[str, str]:
     """Resume a terminal document attempt using the actor-bound Go recovery contract.
 
     Inputs: exact workflow/run/version, active mode and stable retry key. Output: actual execution IDs.
     Effects: one Go resume POST; Go derives retained inputs/history and stable generation identity.
     Pick for partial document processing, never candidate extraction retry or a new import.
     """
-    if mode == "DEV":
-        raise HTTPException(status_code=409, detail=DEV_WRITE_DENIED)
     if not workflow_id or len(workflow_id) > 160 or any(char in workflow_id for char in "/?#"):
         raise HTTPException(status_code=404, detail="unknown context workflow")
     try:

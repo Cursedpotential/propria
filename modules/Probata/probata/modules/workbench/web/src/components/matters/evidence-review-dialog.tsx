@@ -17,7 +17,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { listEvidenceReviews, reviewEvidenceItem } from "@/lib/api-client";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import type {
   EvidenceDetail,
   EvidenceItem,
@@ -49,7 +48,7 @@ function errorMessage(error: unknown) {
 }
 
 export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogProps) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [decision, setDecision] = useState<EvidenceReviewDecision>("needs_context");
@@ -205,7 +204,7 @@ interface EvidenceReviewHistoryDialogProps {
 }
 
 export function EvidenceReviewHistoryDialog({ item }: EvidenceReviewHistoryDialogProps) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<EvidenceReviewRecord[]>([]);

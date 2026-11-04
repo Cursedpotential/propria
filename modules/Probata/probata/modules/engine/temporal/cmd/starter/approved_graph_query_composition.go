@@ -27,7 +27,7 @@ func mountApprovedGraphQueryRoutes(existing, queries http.Handler) (http.Handler
 // approvedGraphQueryHandler binds approved reads to the shared Temporal client and token.
 // Inputs: existing client, task queue and service token path. Output: guarded routes.
 // Effects: validates the seams, then starts workflows only on requests; choose over a second scheduler.
-func approvedGraphQueryHandler(temporalClient client.Client, taskQueue, serviceTokenFile string, databases ...platformpostgres.DB) (http.Handler, error) {
+func approvedGraphQueryHandler(temporalClient client.Client, taskQueue string, databases ...platformpostgres.DB) (http.Handler, error) {
 	starter, err := approvedgraphqueryflow.NewStarter(temporalClient, taskQueue)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func approvedGraphQueryHandler(temporalClient client.Client, taskQueue, serviceT
 			return nil, err
 		}
 	}
-	handler, err := runtimeapi.NewApprovedGraphQueryHTTPHandler(starter, serviceTokenFile, checker)
+	handler, err := runtimeapi.NewApprovedGraphQueryHTTPHandler(starter, checker)
 	if err != nil {
 		return nil, err
 	}

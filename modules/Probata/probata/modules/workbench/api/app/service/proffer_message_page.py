@@ -22,7 +22,6 @@ async def preview_messages(
     limit: int,
     search: PreviewMessageFilter | None = None,
 ) -> ProfferPreviewMessagesResponse:
-    await proffer._require_mode(preview_handle, mode)
     params: dict[str, str | int] = {"limit": limit}
     if cursor:
         params["cursor"] = cursor

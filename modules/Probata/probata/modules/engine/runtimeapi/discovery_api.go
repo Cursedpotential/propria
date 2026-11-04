@@ -25,20 +25,16 @@ type DiscoveryDispatcher interface {
 type DiscoveryHTTPHandler struct {
 	store      discovery.Store
 	dispatcher DiscoveryDispatcher
-	tokenPath  string
 }
 
 // NewDiscoveryHTTPHandler validates the configured analysis transport dependencies.
 // Inputs: canonical store, Temporal dispatcher and credential path. Outputs: handler.
 // Effects: reads the mounted credential. Choose for the optional discovery endpoint.
-func NewDiscoveryHTTPHandler(store discovery.Store, dispatcher DiscoveryDispatcher, tokenPath string) (*DiscoveryHTTPHandler, error) {
+func NewDiscoveryHTTPHandler(store discovery.Store, dispatcher DiscoveryDispatcher) (*DiscoveryHTTPHandler, error) {
 	if store == nil || dispatcher == nil {
 		return nil, errors.New("discovery requires canonical persistence and dispatch")
 	}
-	if _, err := loadServiceToken(tokenPath); err != nil {
-		return nil, err
-	}
-	return &DiscoveryHTTPHandler{store: store, dispatcher: dispatcher, tokenPath: tokenPath}, nil
+	return &DiscoveryHTTPHandler{store: store, dispatcher: dispatcher}, nil
 }
 
 // Routes registers scoped reads and attributed analysis corrections.
@@ -46,12 +42,12 @@ func NewDiscoveryHTTPHandler(store discovery.Store, dispatcher DiscoveryDispatch
 // Choose independently of existing Review decisions and Surreal publication.
 func (h *DiscoveryHTTPHandler) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /discovery/datasets", overlayAuth(h.tokenPath, "discovery", h.datasets))
-	mux.HandleFunc("POST /discovery/runs", overlayAuth(h.tokenPath, "discovery", h.create))
-	mux.HandleFunc("GET /discovery/runs/{run_id}", overlayAuth(h.tokenPath, "discovery", h.read))
-	mux.HandleFunc("GET /discovery/runs/{run_id}/candidates", overlayAuth(h.tokenPath, "discovery", h.candidates))
-	mux.HandleFunc("GET /discovery/runs/{run_id}/context/{candidate_id}", overlayAuth(h.tokenPath, "discovery", h.sourceContext))
-	mux.HandleFunc("POST /discovery/runs/{run_id}/feedback", overlayAuth(h.tokenPath, "discovery", h.feedback))
+	mux.HandleFunc("GET /discovery/datasets", overlayAuth("discovery", h.datasets))
+	mux.HandleFunc("POST /discovery/runs", overlayAuth("discovery", h.create))
+	mux.HandleFunc("GET /discovery/runs/{run_id}", overlayAuth("discovery", h.read))
+	mux.HandleFunc("GET /discovery/runs/{run_id}/candidates", overlayAuth("discovery", h.candidates))
+	mux.HandleFunc("GET /discovery/runs/{run_id}/context/{candidate_id}", overlayAuth("discovery", h.sourceContext))
+	mux.HandleFunc("POST /discovery/runs/{run_id}/feedback", overlayAuth("discovery", h.feedback))
 	return mux
 }
 

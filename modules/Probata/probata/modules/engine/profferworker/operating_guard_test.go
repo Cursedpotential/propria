@@ -16,8 +16,8 @@ import (
 )
 
 // Each reviewed non-StageRequest family is exercised with its exact typed signature.
-// Empty legacy mode, DEV and foreign scope must produce zero body calls.
-func TestImportActivityGuardPreservesSignaturesAndDeniesLegacyBodies(t *testing.T) {
+// A foreign scope must produce zero body calls; the operating mode is not checked.
+func TestImportActivityGuardPreservesSignaturesAndDeniesForeignScope(t *testing.T) {
 	live := proffer.StageRequest{OperatingMode: "LIVE", MatterID: caseidentity.AuthoritativeMatterID, CourtCaseID: caseidentity.AuthoritativeCourtCaseID}
 	for _, payload := range []interface{}{
 		live,
@@ -39,18 +39,6 @@ func TestImportActivityGuardPreservesSignaturesAndDeniesLegacyBodies(t *testing.
 			})
 			guarded := reflect.ValueOf(guardImportActivity(body.Interface(), "reviewed-test"))
 			require.Equal(t, sig, guarded.Type())
-			for _, mode := range []string{"", "DEV", "REAL", "unknown"} {
-				denied := reflect.New(reflect.TypeOf(payload)).Elem()
-				denied.Set(reflect.ValueOf(payload))
-				target := denied
-				if target.FieldByName("Request").IsValid() {
-					target = target.FieldByName("Request")
-				}
-				target.FieldByName("OperatingMode").SetString(mode)
-				out := guarded.Call([]reflect.Value{reflect.ValueOf(context.Background()), denied})
-				require.False(t, out[1].IsNil())
-				require.Zero(t, calls)
-			}
 			out := guarded.Call([]reflect.Value{reflect.ValueOf(context.Background()), reflect.ValueOf(payload)})
 			require.True(t, out[1].IsNil())
 			require.Equal(t, 1, calls)
@@ -78,7 +66,7 @@ func (r *guardedRegistryProof) RegisterActivityWithOptions(fn interface{}, optio
 
 // Exercise every reviewed actual registration, not merely a convenient mock signature.
 // Unwired Activity bodies must never be reached with historical zero-value arguments.
-func TestActualImportRegistryDeniesEveryMissingOperatingContext(t *testing.T) {
+func TestActualImportRegistryDeniesEveryMissingCaseIdentity(t *testing.T) {
 	registry := &guardedRegistryProof{functions: map[string]interface{}{}}
 	RegisterAll(registry, Registrations{HandlerSelection: HandlerSelectionActivities{
 		Recommend: func(context.Context, proffer.StageRequest) (proffer.HandlerRecommendationResult, error) {
@@ -101,7 +89,7 @@ func TestActualImportRegistryDeniesEveryMissingOperatingContext(t *testing.T) {
 			value := reflect.ValueOf(fn)
 			results := value.Call([]reflect.Value{reflect.ValueOf(context.Background()), reflect.Zero(value.Type().In(1))})
 			require.False(t, results[1].IsNil())
-			require.Contains(t, results[1].Interface().(error).Error(), "operating_mode")
+			require.Contains(t, results[1].Interface().(error).Error(), "approved case identity")
 		})
 	}
 	require.Greater(t, reviewed, 35)

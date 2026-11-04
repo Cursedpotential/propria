@@ -6,7 +6,6 @@ import hashlib
 import json
 
 from app.service import proffer as adapter
-from app.service.matter_mode import MatterModeError, require_preview_mode
 from app.types.matter_mode import MatterMode
 from app.types.proffer import ProfferDecisionActor
 from app.types.proffer_handler import (
@@ -22,10 +21,6 @@ async def decide_handler_selection(
     *,
     mode: MatterMode,
 ) -> ProfferHandlerSelectionDecisionResponse:
-    try:
-        require_preview_mode(preview_handle, mode)
-    except MatterModeError as error:
-        raise adapter.ProfferError(error.detail, error.status_code) from None
     snapshot = await adapter.preview(preview_handle, mode=mode)
     if snapshot.phase != "awaiting_handler_selection":
         raise adapter.ProfferError("preview is not awaiting handler selection", 409)

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -61,7 +61,7 @@ class ProfferPreviewMessagesResponse(BaseModel):
     participants: Annotated[list[ProfferPreviewParticipant], Field(max_length=256)]
     messages: Annotated[list[ProfferPreviewMessage], Field(max_length=250)]
     next_cursor: OpaqueCursor | None = None
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE
     # Totals for the active filter and for the whole thread, so the operator
     # surface can say "12 of 927" instead of a page-local number. Optional: a
     # preview store without server-side search reports -1, and an older engine
@@ -89,4 +89,4 @@ class ProfferPreviewEvent(BaseModel):
     receipt_ref: str | None = None
     message_count: Annotated[int, Field(ge=0)] | None = None
     detail: BoundedReason = ""
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

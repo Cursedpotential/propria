@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Propria — Intake to View: build plan (2026-10-31)</title>
+<style>
+:root{--bg:#0c0f12;--panel:#12171c;--panel2:#171d24;--line:#262b31;--text:#e6ebf0;--mute:#8a96a3;--blue:#57b2ff;--ok:#3fb97a;--part:#e0a33a;--miss:#e5534b;--code:#9cc9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:34px 0 10px;color:var(--blue);border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:15px;margin:0 0 6px}.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600;background:var(--panel2)}
+code{color:var(--code);font-size:12px;word-break:break-word}
+.b{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid}
+.ok{color:var(--ok);border-color:var(--ok)}.part{color:var(--part);border-color:var(--part)}.miss{color:var(--miss);border-color:var(--miss)}
+.rail{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}.rail span{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-weight:600}
+.rail span b{color:var(--blue);margin-right:6px}
+.q{border-left:3px solid var(--blue)}.warn{border-left:3px solid var(--miss)}
+ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}.mute{color:var(--mute)}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>Intake → Parse → Examine → Extract → Correct → Import → View</h1>
+<p class="sub">Build plan for the Propria Workbench. Mapped against <code>main</code> @ 35140b6e on 2026-10-31. Read-only mapping; nothing below is built yet. Mark it up; building starts when you say so.</p>
+
+<div class="card warn">
+<h3>Where things actually stand</h3>
+<ul>
+<li><b>AI chat exports (ChatGPT, Claude):</b> the backend chain exists and is deployed. It runs vault → register → process → DuckDB → SurrealDB → a flat reader. No one has clicked it through end to end yet.</li>
+<li><b>SMS XML:</b> both parsers exist, the DuckDB <code>sms_xml</code> template and the SBV streaming extractor. Neither is wired in: the picker hard-codes "AI chat" and the SBV Activity is registered on no worker.</li>
+<li><b>No normalized messages exist yet.</b> SurrealDB holds lossless native rows (<code>context_record</code>). Participants, threads and attachments sit only inside raw JSON. The older normalized schema lives in PostgreSQL, which your 10-30 store rule retires for data.</li>
+<li><b>Correct/fill and the good thread viewer</b> exist, but only on the old PostgreSQL/Weaviate path. Nothing edits or groups the new SurrealDB records.</li>
+<li><b>The light-themed picker</b> was a styling bug. <code>/workspace</code> sits outside the app's theme provider, so shadcn components fell back to the light "paper" colors. The fix is one token block (Phase 0).</li>
+<li><b>Six of nine cards are placeholders:</b> Metadata, Provenance, Timeline, Claims, Graph and the Review/Export buttons. Source Package, Viewer, Chunks and Activity are real but thin.</li>
+</ul>
+</div>
+
+<div class="card warn"><h3>Anti-knockoff rule (owner, 2026-10-30)</h3><ol style="margin:4px 0 4px 18px;padding:0"><li>Prefer PART: transplant the donor's real code with an <code>UPSTREAM.json</code> pin.</li><li>If a UI must be rebuilt, the donor's source is the spec: a capability checklist from that source, plus a side-by-side review against the real donor before acceptance.</li><li>Never ship a reduced imitation under the donor's name. The 2026-10-31 vault picker broke this rule.</li></ol><p class="mute">Definitions (container, package, conversation layers, parties, device holder): <code>docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md</code>. Every surface's donor is listed in <code>docs/DONORS.md</code>, which root <code>AGENTS.md</code> makes mandatory reading. Donor plan of record: Docstore <code>document:l1mydjz1b6oqysu7pwnp</code> / Engram <code>conv_ijQJ3txhfp5dMcu3t5Sov</code>.</p></div>
+
+<h2>The screen</h2>
+<div class="card">
+<p>One unit workspace with a <b>stage rail</b> across the top. Each stage is a full working view, not a collapsed card. The nine cards remain as the unit's overview dashboard and link into the stages.</p>
+<div class="rail"><span><b>1</b>Intake</span><span><b>2</b>Parse</span><span><b>3</b>Examine</span><span><b>4</b>Extract</span><span><b>5</b>Correct / Fill</span><span><b>6</b>Import</span><span><b>7</b>View</span></div>
+<p class="mute">Everything uses the charcoal and blue/slate theme from <code>workspace.css</code>, with no yellow, no light panels and no browser-default tables.</p>
+</div>
+
+<h2>Stage by stage</h2>
+<table>
+<tr><th style="width:11%">Stage</th><th style="width:25%">What you do / see</th><th style="width:22%">Donor UI</th><th style="width:24%">What exists now</th><th style="width:18%">Build</th></tr>
+
+<tr><td><b>1 Intake</b><br><span class="b part">PARTIAL</span></td>
+<td>Navigate <b>catalog → container → package → dataset</b> the way Dremio does: a source/space dropdown (a B2 root or prefix, or the catalog), a Spaces and folder tree, and dataset pages with wiki and labels. Check files or folders and see them in a "Selected" panel, then <b>Mark container</b> or <b>Mark package</b> (ADR-0101). The exact B2 versions are pinned, a manifest is written, and nothing is copied. Datasets are composed from packages, never created name-first.</td>
+<td><b>Dremio</b> (<code>dremio/dremio-oss</code>, Apache-2.0, React <code>dac/ui</code>), <b>PART</b>: transplant the real Spaces/folder tree, virtual-dataset pages and wiki/labels, behind an adapter serving Dremio's REST shapes from the SurrealDB package catalog. The Dremio engine is not run (owner, 2026-10-30). <code>source-tree.tsx</code> provides live B2 listing. <b>Not Xplorer</b>: that is a separate AI-assisted file-management project (owner, 2026-10-31).</td>
+<td>The backend works: B2 listing, version HEAD, register via <code>IntakeUnitWorkflow</code>, SurrealDB unit catalog. The UI is a bare table, and the source type is locked to "AI chat".</td>
+<td>Pin <code>dremio-oss</code> (<code>UPSTREAM.json</code>) and inventory its <code>dac/ui</code> components. Transplant the tree, dataset and wiki/label components. Add the adapter over the SurrealDB catalog and the B2 listing. Add the selection panel with Mark container / Mark package, plus a Go <code>ContainerWorkflow</code>, a manifest writer and archive inventory (zip/tar members). The source type is detected per member, not selected (ADR-0101 §10).</td></tr>
+
+<tr><td><b>2 Parse</b><br><span class="b part">PARTIAL</span></td>
+<td>The format is auto-detected per file and shows which parser was picked. Preview the first rows <i>before</i> committing. The orchestrator picks the parser, template and schema; there is no format choice for the owner (ADR-0101 §10). A member with no route is shown as "No route for &lt;format&gt;" and stays in context.</td>
+<td>SBV <code>parseonly.DetectFormat</code>, which covers 13 formats; the RAGFlow text preview</td>
+<td>The DuckDB ELT has 11 templates. Only ChatGPT and Claude are reachable from the unit path, and the allowed formats are a closed list of 3. The 16 MiB read cap per original is shared.</td>
+<td>Open up the format list (<code>sms_xml</code>, Messenger, iMessage, CSV/NDJSON, HTML/text). Add a dry-run preview route. Route SMS through SBV streaming (see decision D1).</td></tr>
+
+<tr><td><b>3 Examine</b><br><span class="b part">PARTIAL</span></td>
+<td>A split pane: the original source on the left, the parsed rows on the right. Click a row and the original scrolls to and highlights that spot.</td>
+<td>Existing Workbench readers: <code>ai-master-reader</code> (AI exports) and <code>source-message-preview</code> (raw SMS). <b>Documents: Retab / Extend</b> for extraction, preview and source-backed markup/review (repos to identify, then PART).</td>
+<td>The reader and record inspector are real. "Open exact original" opens the file in a new tab. Rows only know their row number in the original, not their position in the file.</td>
+<td>Build the split pane. Add a character or byte position for each row during processing. SMS uses the SBV raw locator.</td></tr>
+
+<tr><td><b>4 Extract</b><br><span class="b part">PARTIAL</span></td>
+<td>Per package, see the <b>device holder</b> (named person), device, platform, <b>source party</b> (first/second/third), each device's timezone and clock, and acquisition. Per message, see the <b>named sender and recipients</b> with their raw identifiers, the <b>communication party</b>, and attachments. Native sent/received flags are converted using the device holder. Unresolved items are listed as <code>unresolved: &lt;raw id&gt;</code> and never guessed (ADR-0101 §7–9).</td>
+<td>The ported SBV identity components; <code>components/identity/*</code></td>
+<td>The fields exist inside the raw JSON. Times are only parsed if they already carry a timezone; otherwise they're kept raw. Participant/identity logic exists in Go, but only against PostgreSQL.</td>
+<td>A projection step (stage 6) produces these. This view lists them with an "unresolved" queue.</td></tr>
+
+<tr><td><b>5 Correct / Fill</b><br><span class="b miss">MISSING (new path)</span></td>
+<td>Fix or fill context: which person a number belongs to (resolving <code>unresolved</code> ids), the device holder, source and communication party, each device's timezone and clock (conflicts are escalated, otherwise inferred), and missing dates. Every edit is append-only with who, when and why. Originals are never changed.</td>
+<td>Existing <code>who-is-this</code>, <code>unknown-numbers-list</code>, <code>number-source-sheet</code>, <code>source-metadata-panel</code>; Timesketch later for bulk curation</td>
+<td>This exists only on the old PostgreSQL handle path (<code>case_identity</code>, <code>review_overlays</code>). Nothing overlays SurrealDB records.</td>
+<td>Add correction-layer tables in SurrealDB (participant map, time, thread, metadata) and point the existing identity UI at them.</td></tr>
+
+<tr><td><b>6 Import</b><br><span class="b miss">MISSING (normalized)</span></td>
+<td><b>Human conversation layer:</b> normalized messages with named parties and labels. The same message found in two sources becomes two linked occurrences of one origin, never merged. Conversations are actual exchanges and can span platforms and packages; a single source's thread is not a conversation, and conversation boundary rules are a later design. <b>AI conversation layer:</b> each AI chat is normalized once per conversation, with no per-turn relational rows. Its turns are searchable, and created works and topic chunks are extracted (scan/tag → split → Chonkie). Every record traces to its package, member and native record.</td>
+<td>The field vocabulary comes from Go <code>engine/normalize</code> (<code>RecordEnvelope</code>, <code>Participant</code>, timestamp certainty) and is reused, not its PostgreSQL storage</td>
+<td>The lossless raw rows work (ChatGPT: 11 records accepted 10-30). No normalized tables exist in SurrealDB.</td>
+<td>Add normalized SurrealDB tables, plus a new step after verify in <code>ProcessUnitWorkflow</code> that builds them and applies the corrections. Re-running it is safe and gives the same result.</td></tr>
+
+<tr><td><b>7 View</b><br><span class="b part">PARTIAL</span></td>
+<td>A threaded viewer with a conversation list, chat bubbles and a media grid. AI chats show branches and tool turns. <b>One search across everything</b>: SMS, Messenger, individual AI messages, whole chats, created works and chunks. Source type is a label and a filter, never an exclusion. AI hits are labelled "context, not evidence". Filters cover person, date, platform, type and unit. Every hit opens in its full conversation at that message, with "show in original".</td>
+<td><b>SBV</b>: <code>conversation-list, message-thread-view, message-bubble, media-only-grid, attachment-preview, date-range-filter</code> (already ported, MIT)</td>
+<td>The good viewer is real but reads PostgreSQL and Weaviate, which are being retired. The SurrealDB reader is one flat list.</td>
+<td>Add thread, message and search routes over the normalized SurrealDB tables, then reconnect the SBV components' data to them. Search covers every record type, filtered and labelled by type.</td></tr>
+</table>
+
+<h2>Cards on the overview</h2>
+<table>
+<tr><th>Card</th><th>Now</th><th>Plan</th></tr>
+<tr><td>Source Package</td><td><span class="b part">thin</span></td><td>Summary of the pinned members and source type; opens Intake</td></tr>
+<tr><td>Metadata</td><td><span class="b miss">placeholder</span></td><td>Real source and generation metadata, plus corrected values (stage 5)</td></tr>
+<tr><td>Provenance</td><td><span class="b miss">placeholder</span></td><td>Chain from B2 version through parser and generation to normalized rows, including corrections</td></tr>
+<tr><td>Conversation / Viewer</td><td><span class="b part">flat reader</span></td><td>Opens View (stage 7)</td></tr>
+<tr><td>RAGFlow Chunks</td><td><span class="b part">old data</span></td><td><b>RAGFlow PART</b> (preview, chunk list and editing, retrieval testing, parse configuration) on packages and datasets, plus chunk/vector viewing features from <b>turbopuffer-gui</b> and <b>Weavit UI</b>. Reads chunks of the normalized records (after stage 6).</td></tr>
+<tr><td>Activity / Workflow</td><td><span class="b ok">real</span></td><td>Keep; add per-stage history</td></tr>
+<tr><td>Timeline</td><td><span class="b miss">placeholder</span></td><td><b>Timesketch option B</b> (owner, 2026-10-30): a React vis-timeline over SurrealDB, with the fork's analyzers run as Activities through a SurrealDataStore adapter. No OpenSearch.</td></tr>
+<tr><td>Claims &amp; Knowledge / Graph</td><td><span class="b miss">placeholder</span></td><td>Model extraction plus Synapse/Brain (later phase, after the context-first path works)</td></tr>
+</table>
+
+<h2>Build order</h2>
+<table>
+<tr><th>Phase</th><th>Delivers</th><th>You can then</th></tr>
+<tr><td><b>P0</b> (owner GO, 2026-10-31)</td><td>Dark theme for the whole workspace, including the embedded dataset panels. Containers and packages: a Go <code>ContainerWorkflow</code>, manifests next to the files, archive inventory. The Dremio transplant for selection, with Mark container / Mark package. Package processing with automatic per-member format detection and routing (SBV streaming for SMS, DuckDB templates), streaming with no caps. There is no owner-facing format or source-type choice (ADR-0101 &sect;10).</td><td>Select, mark and process an SMS backup or AI export in a real catalog browser, and watch each member's route and record count</td></tr>
+<tr><td><b>P1</b></td><td>Dry-run preview, plus the Examine split pane with click-to-original</td><td>See exactly what the parser did against the original</td></tr>
+<tr><td><b>P2</b></td><td>Normalized SurrealDB schema, plus a projection step for AI chat and SMS</td><td>Get real conversations, messages, participants and attachments</td></tr>
+<tr><td><b>P3</b></td><td>Extract view with the unresolved queue, plus Correct/Fill on SurrealDB</td><td>Fix numbers to people, timezones and threads, with history</td></tr>
+<tr><td><b>P4</b></td><td>The SBV threaded viewer on normalized messages, plus one search across every record type (human messages, AI messages, chats, works, chunks), with type filters and labels</td><td>Read anything, search anything, and narrow results by type, person, date or source</td></tr>
+<tr><td><b>P5</b></td><td>Real Metadata and Provenance cards; Chunks re-pointed to the new data</td><td>A dashboard with no placeholders on the intake path</td></tr>
+<tr><td><b>P6</b></td><td>Timeline (Timesketch), then model extraction feeding Claims and Graph</td><td>Analysis on top of the clean context</td></tr>
+</table>
+<p class="mute">Each phase ships, gets deployed and gets clicked through by you before the next one starts. I'll check every phase in a real browser against the deployed app, not just with tests.</p>
+
+<h2>Decisions (all settled)</h2>
+<div class="grid">
+<div class="card q"><h3>D1 — SMS parser</h3><p><b>Decided (ADR-0101 §10):</b> streaming SBV.</p></div>
+<div class="card q"><h3>D2 — Intake selection donor</h3>
+<p><b>Decided:</b> Dremio PART transplant (owner, 2026-10-30), not Xplorer (owner, 2026-10-31).</p></div>
+<div class="card q"><h3>D3 — Size cap</h3><p><b>Decided (ADR-0101 §10):</b> no arbitrary caps, and files stream.</p></div>
+<div class="card q"><h3>D4 — Where data lives</h3><p><b>Decided (owner, 2026-10-30):</b> all data, identities included, goes in SurrealDB. PostgreSQL holds catalog metadata, membership, receipts and status only.</p></div>
+<div class="card q"><h3>D5 — Namespace</h3><p>SurrealDB <code>intake</code> for normalized records and corrections, <code>analysis</code> for model output (10-27 plan: exactly these two namespaces).</p></div>
+<div class="card q"><h3>D6 — Timezone</h3><p><b>Decided (ADR-0101 §9):</b> keep each device's timezone and clock per package. Conflicts are escalated; otherwise values are inferred. No blanket default.</p></div>
+</div>
+
+<h2>Out of scope for this plan</h2>
+<ul class="mute">
+<li>Evidence promotion: it stays a separate step you take yourself. Nothing here promotes anything.</li>
+<li>PDF, image and geodata intake (their pipelines exist elsewhere and come after messages).</li>
+<li>Xplorer AI-assisted file management and sorting: a separate project.</li>
+<li>Re-enabling the old PostgreSQL placement lane, which needs its schema applied first.</li>
+<li>The 81 old Probata pytest failures, which go in their own PR, as you decided.</li>
+</ul>
+
+</div></body></html>

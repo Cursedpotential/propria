@@ -11,7 +11,7 @@ import pytest
 from app.config import settings
 from app.repo import case_identity_catalog as catalog
 from app.runtime import case_identity as runtime
-from app.runtime import operating_mode
+from app.service import case_identity as case_identity_service
 from app.service import proffer
 from app.service.proffer_errors import ProfferError
 from fastapi import FastAPI, Request
@@ -74,9 +74,9 @@ class _Engine:
 def engine(monkeypatch):
     monkeypatch.setattr(settings, "proffer_matter_id", _view()["matter"]["id"])
     monkeypatch.setattr(settings, "proffer_court_case_id", _view()["court_case"]["id"])
-    async def verified_scope(_mode):
+    async def verified_scope(_header=None):
         return None
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_scope)
+    monkeypatch.setattr(case_identity_service, "verify_case_scope", verified_scope)
     stub = _Engine()
     monkeypatch.setattr(proffer, "_request", stub.request)
     return stub

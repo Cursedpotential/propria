@@ -5,19 +5,17 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-// TestToolkitConfiguredNetworksPreserveDedicatedCredentials covers inventory/multi-network toolkit admission.
-// Inputs: explicit owned network union, actual socket peers and distinct synthetic credentials.
+// TestToolkitConfiguredNetworksAdmitOnlyConfiguredPeers covers inventory/multi-network toolkit admission.
+// Inputs: explicit owned network union and actual socket peers.
 // Outputs: status and dispatch assertions. Effects: isolated callbacks only.
 // Choose to verify configurable network rollout without merging toolkit and Proffer token contracts.
-func TestToolkitConfiguredNetworksPreserveDedicatedCredentials(t *testing.T) {
+func TestToolkitConfiguredNetworksAdmitOnlyConfiguredPeers(t *testing.T) {
 	var cidrs []string
 	for subnet := 0; subnet <= 23; subnet++ {
 		cidrs = append(cidrs, fmt.Sprintf("10.200.%d.0/24", subnet))
@@ -34,28 +32,21 @@ func TestToolkitConfiguredNetworksPreserveDedicatedCredentials(t *testing.T) {
 	require.Len(t, networks, 58, "57 explicitly configured networks plus tailnet")
 	for _, kind := range []string{"validation", "sync"} {
 		t.Run(kind, func(t *testing.T) {
-			token := "synthetic-dedicated-" + kind + "-credential-32bytes"
-			file := filepath.Join(t.TempDir(), "token")
-			require.NoError(t, os.WriteFile(file, []byte(token), 0600))
 			calls := 0
-			gate := toolkitValidationServiceAuth(file, networks, func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(204) })
+			gate := toolkitValidationServiceAuth(networks, func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(204) })
 			for _, peer := range []string{"172.25.0.27:4444", "10.200.23.4:4444", "10.201.8.3:4444", "192.168.244.8:4444"} {
-				for _, supplied := range []string{token, "", strings.Repeat("s", 32)} {
-					r := httptest.NewRequest("POST", "/toolkit/library/"+kind, nil)
-					r.RemoteAddr = peer
-					if supplied != "" {
-						r.Header.Set("Authorization", "Bearer "+supplied)
-					}
-					w := httptest.NewRecorder()
-					gate(w, r)
-					if supplied == token {
-						require.Equal(t, 204, w.Code)
-					} else {
-						require.Equal(t, 401, w.Code)
-					}
-				}
+				r := httptest.NewRequest("POST", "/toolkit/library/"+kind, nil)
+				r.RemoteAddr = peer
+				w := httptest.NewRecorder()
+				gate(w, r)
+				require.Equal(t, 204, w.Code, peer)
 			}
-			require.Equal(t, 4, calls, "only dedicated credentials may invoke toolkit effects")
+			outside := httptest.NewRequest("POST", "/toolkit/library/"+kind, nil)
+			outside.RemoteAddr = "203.0.113.9:4444"
+			w := httptest.NewRecorder()
+			gate(w, outside)
+			require.Equal(t, 401, w.Code)
+			require.Equal(t, 4, calls, "only configured private peers may invoke toolkit effects")
 		})
 	}
 }

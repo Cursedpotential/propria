@@ -119,11 +119,6 @@ async def test_path_identities_are_encoded_and_bounded(intake):
     assert "?" not in calls[0][1] and calls[0][1].endswith("a%3Fb")
 
 
-async def test_oversized_command_is_refused_before_any_upstream_call(intake):
-    calls, client = intake
-    response = await client.post("/api/unit-catalog/commands/register", content=b"x" * (512 * 1024 + 1))
-    assert response.status_code == 413
-    assert calls == []
 
 
 async def test_dev_mode_and_unreachable_intake(intake, monkeypatch):

@@ -15,7 +15,7 @@ import (
 func rawPreviewFixture(t *testing.T) (*SourceReadPreviewHandler, string) {
 	t.Helper()
 	id := strings.Repeat("a", 43)
-	guard := &PreviewHTTPHandler{serviceTokenPath: serviceTokenPath(t)}
+	guard := &PreviewHTTPHandler{}
 	h := &SourceReadPreviewHandler{auth: guard.auth, entries: map[string]*rawPreviewEntry{}, cursors: map[string]string{}}
 	h.entries[id] = &rawPreviewEntry{task: sourcepreview.Task{Request: sourcepreview.Request{SourceRef: "b2://synthetic/messages.xml", ExpectedETag: "etag", VersionID: "v1", Limit: 25}}, actor: "authentik-user-1", created: time.Now(), done: make(chan struct{})}
 	return h, id

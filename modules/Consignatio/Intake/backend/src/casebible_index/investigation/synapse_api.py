@@ -1,17 +1,18 @@
 """Expose authenticated durable graph projection and source-pinned cold reads.
 
-Inputs: existing BFF credential/subject plus exact refs. Outputs: workflow or graph.
+Inputs: the caller subject plus exact refs. Outputs: workflow or graph.
 Effects: explicit Temporal start or hosted reads; no alternative direct write path.
 """
 
 import os
 from contextlib import suppress
 from datetime import timedelta
-from typing import Annotated, Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..identity import Identity, caller
 from .synapse import operation_key, read_snapshot
 from .synapse_activity import graph_session
 
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/context/synapse", tags=["synapse-context"])
 class Selection(BaseModel):
     """Validate exact source refs without accepting credentials or arbitrary filesystem paths.
 
-    Inputs: existing identities and operating mode. Outputs: validated selection.
+    Inputs: existing identities. Outputs: validated selection.
     Effects: none; choose for both start and readback to prevent scope drift.
     """
 
@@ -31,18 +32,15 @@ class Selection(BaseModel):
     occurrence_id: str = Field(min_length=1, max_length=512)
     version_id: str = Field(min_length=1, max_length=512)
     generation_id: str = Field(min_length=1, max_length=512)
-    mode: Literal["LIVE", "DEV"] = "LIVE"
+    mode: str = "LIVE"  # legacy field: accepted and ignored, there is only one mode
 
 
-def authenticated(selection: Selection, authorization: str, subject: str) -> dict:
-    """Authenticate the existing BFF identity before constructing graph request refs.
+def authenticated(selection: Selection, subject: str) -> dict:
+    """Build the trusted graph request refs from a selection and the caller's subject.
 
-    Inputs: credential, subject, selection. Output: trusted refs. Effects: mounted
-    secret read; choose before Temporal start or any database read.
+    Inputs: selection, subject. Output: trusted refs. Effects: none; choose before Temporal
+    start or any database read.
     """
-    from ..surrealfs_api import actor_binding
-
-    actor_binding(authorization, subject)
     request = selection.model_dump() | {"subject": subject}
     operation_key(request)
     return request
@@ -51,8 +49,7 @@ def authenticated(selection: Selection, authorization: str, subject: str) -> dic
 @router.post("/project")
 async def start_projection(
     selection: Selection,
-    authorization: Annotated[str, Header()] = "",
-    subject: Annotated[str, Header(alias="X-Propria-Subject")] = "",
+    who: Annotated[Identity, Depends(caller)],
 ) -> dict:
     """Start or join Go-owned durable projection of one retained context generation.
 
@@ -63,9 +60,7 @@ async def start_projection(
     from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
-    request = authenticated(selection, authorization, subject)
-    if selection.mode != "LIVE":
-        raise HTTPException(409, "DEV writes require isolated storage")
+    request = authenticated(selection, who.subject)
     address = os.environ.get("TEMPORAL_ADDRESS", "")
     queue = os.environ.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE", "")
     if not address or not queue:
@@ -95,17 +90,16 @@ async def start_projection(
 @router.post("/read")
 async def reopen_graph(
     selection: Selection,
-    authorization: Annotated[str, Header()] = "",
-    subject: Annotated[str, Header(alias="X-Propria-Subject")] = "",
+    who: Annotated[Identity, Depends(caller)],
 ) -> dict:
     """Read a persisted graph and native citation drilldowns without reprocessing.
 
     Inputs: authenticated exact refs. Output: actual hosted graph and digest receipt.
     Effects: reads only; choose on refresh/reconnect instead of repeating inference.
     """
-    request = authenticated(selection, authorization, subject)
+    request = authenticated(selection, who.subject)
     try:
-        async with graph_session(subject) as (_, fs, binding):
+        async with graph_session(who.subject) as (_, fs, binding):
             graph, receipt = await read_snapshot(fs, binding, request)
             return {"receipt": receipt, "graph": graph}
     except ValueError as exc:

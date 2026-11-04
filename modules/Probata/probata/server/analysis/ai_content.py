@@ -87,9 +87,7 @@ def pins(params: dict[str, Any]) -> dict[str, str]:
             out[name] = str(value)
         except ValueError:
             raise ContentInvalid(f"{name} must be a non-nil UUID") from None
-    out["operating_mode"] = out["operating_mode"].upper()
-    if out["operating_mode"] != "LIVE":
-        raise ContentInvalid("AI content processing requires explicit LIVE operating_mode")
+    out["operating_mode"] = "LIVE"
     return out
 
 
@@ -274,11 +272,8 @@ def source_binding(conn: Any, pin: dict[str, str]) -> dict[str, Any]:
     admission = row["admission"] or {}
     if not isinstance(admission, dict):
         raise ContentInvalid("durable operating admission is malformed")
-    if (
-        any(row[name] != pin[name] or admission.get(name) != pin[name] for name in ("matter_id", "court_case_id"))
-        or admission.get("operating_mode") != "LIVE"
-    ):
-        raise ContentInvalid("stored source scope or durable LIVE admission differs from request pins")
+    if any(row[name] != pin[name] or admission.get(name) != pin[name] for name in ("matter_id", "court_case_id")):
+        raise ContentInvalid("stored source scope differs from request pins")
     if row["declared_format"] not in FORMATS:
         raise ContentInvalid(
             "this bounded AI content rollout admits standard ChatGPT/Claude exports only; journals unsupported"
@@ -2429,17 +2424,14 @@ def search_objects(
 def publish_content(
     params: dict[str, Any], *, store: Any = None, beat: Callable[[str], None] = lambda _: None
 ) -> dict[str, Any]:
-    """Publish retained conversation chunks additively after independent LIVE authority.
+    """Publish retained conversation chunks additively after independent verification.
 
-    Inputs: all prerequisite refs and exact LIVE pins. Outputs: published ref and
-    complete/idempotent object count. Effects: fresh authority, DB/file reads and
+    Inputs: all prerequisite refs and exact pins. Outputs: published ref and
+    complete/idempotent object count. Effects: DB/file reads and
     additive search inserts; no canonical facts, deletion or replacement. Pick
     after extraction and embedding, separately from independent verification.
     """
-    from server.temporal.chunk_write_guard import require_live_chunk_write
-
     pin = pins(params)
-    require_live_chunk_write(pin["operating_mode"], pin["matter_id"], pin["court_case_id"])
     pin, prepared, candidates, embedded = publication_inputs(params)
     store = store or _search_store()
     store.schema()

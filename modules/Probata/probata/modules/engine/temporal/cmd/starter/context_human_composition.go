@@ -48,7 +48,7 @@ func humanContextBundleRoot() (string, error) {
 // Inputs: existing routes, platform pool, shared Temporal client/queue and service-token path. Outputs: guarded routes.
 // Effects: validates existing authentication and mount configuration; no source reads, schema calls or workflow starts.
 // Choose to expose the native human-source contract beside the established raw preview and legacy import surfaces.
-func nativeHumanContextRoutes(existing http.Handler, pool *pgxpool.Pool, temporalClient client.Client, queue, tokenPath string) (http.Handler, error) {
+func nativeHumanContextRoutes(existing http.Handler, pool *pgxpool.Pool, temporalClient client.Client, queue string) (http.Handler, error) {
 	if pool == nil {
 		return nil, errors.New("native human context routes require the existing platform pool")
 	}
@@ -56,11 +56,11 @@ func nativeHumanContextRoutes(existing http.Handler, pool *pgxpool.Pool, tempora
 	if err != nil {
 		return nil, err
 	}
-	sources, err := contextSourceHandler(temporalClient, queue, tokenPath)
+	sources, err := contextSourceHandler(temporalClient, queue)
 	if err != nil {
 		return nil, err
 	}
-	viewer, err := runtimeapi.NewHumanContextViewerHandler(&platformpostgres.HumanSourceMetadata{DB: pool}, &humancontext.Bundles{Root: root}, tokenPath)
+	viewer, err := runtimeapi.NewHumanContextViewerHandler(&platformpostgres.HumanSourceMetadata{DB: pool}, &humancontext.Bundles{Root: root})
 	if err != nil {
 		return nil, err
 	}

@@ -177,7 +177,7 @@ def _settings(
 def _receipt_path(settings: Settings, operation: str) -> Path:
     now = datetime.now(UTC)
     name = now.strftime("%Y%m%dT%H%M%S.%fZ") + f"-{operation}-" + uuid4().hex[:8] + ".json"
-    return settings.output_dir / "receipts" / name
+    return settings.output_dir / "si_receipts" / name
 
 
 @app.command()
@@ -492,10 +492,10 @@ def status(output: Annotated[Path | None, typer.Option()] = None) -> None:
                 "inventory": str(newest_inventory(settings.output_dir) or ""),
                 "fingerprints": str(newest_fingerprints(settings.output_dir) or ""),
                 "document_shards": len(
-                    list((settings.output_dir / "datasets" / "documents").glob("*.parquet"))
+                    list((settings.output_dir / "si_datasets" / "documents").glob("*.parquet"))
                 ),
                 "chunk_shards": len(
-                    list((settings.output_dir / "datasets" / "chunks").glob("*.parquet"))
+                    list((settings.output_dir / "si_datasets" / "chunks").glob("*.parquet"))
                 ),
             },
             indent=2,

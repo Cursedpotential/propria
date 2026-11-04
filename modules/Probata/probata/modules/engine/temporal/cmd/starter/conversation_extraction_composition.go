@@ -27,12 +27,12 @@ func mountConversationExtractionRoutes(existing, conversation http.Handler) (htt
 }
 
 // conversationExtractionHandler builds the routes over the starter's Temporal client (same task queue as the worker).
-func conversationExtractionHandler(db platformpostgres.DB, temporalClient client.Client, taskQueue, serviceTokenFile string) (http.Handler, error) {
+func conversationExtractionHandler(db platformpostgres.DB, temporalClient client.Client, taskQueue string) (http.Handler, error) {
 	starter, err := flow.NewStarter(temporalClient, taskQueue)
 	if err != nil {
 		return nil, err
 	}
-	handler, err := runtimeapi.NewConversationExtractionHTTPHandler(starter, serviceTokenFile)
+	handler, err := runtimeapi.NewConversationExtractionHTTPHandler(starter)
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.types.matter_mode import MatterMode
+from app.types.matter_mode import LIVE, MatterMode
 
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -86,4 +86,4 @@ class ProfferSourceBrowserResponse(BaseModel):
     continuation_token: str | None = None
     prefixes: list[ProfferSourcePrefix]
     objects: list[ProfferSourceObject]
-    matter_mode: MatterMode
+    matter_mode: MatterMode = LIVE

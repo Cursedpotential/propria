@@ -23,7 +23,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
 
-from app.runtime.operating_mode import OperatingMode
 from app.service import entity_extraction as service
 from app.service.proffer_errors import ProfferError
 from app.types.entity_extraction import (
@@ -50,6 +49,7 @@ from app.types.entity_extraction import (
     WorkflowProgress,
 )
 from app.types.proffer import ProfferDecisionActor
+from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/api", tags=["entities"])
 
@@ -74,40 +74,40 @@ def _actor(request: Request) -> ProfferDecisionActor:
 
 @router.post("/entities/extract", response_model=ExtractionStarted, status_code=202)
 async def extract_endpoint(
-    body: EntityExtractRequest, request: Request, mode: OperatingMode, key: RequiredKey
+    body: EntityExtractRequest, request: Request, key: RequiredKey
 ):
     actor = _actor(request)
     try:
-        return await service.extract(body, actor, key, mode=mode)
+        return await service.extract(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.get("/entities/extractions/{workflow_id}", response_model=WorkflowProgress)
 async def extraction_progress_endpoint(
-    workflow_id: WorkflowId, preview_handle: Annotated[PreviewHandle, Query()], mode: OperatingMode
+    workflow_id: WorkflowId, preview_handle: Annotated[PreviewHandle, Query()]
 ):
     try:
-        return await service.workflow_progress("extraction", workflow_id, preview_handle, mode=mode)
+        return await service.workflow_progress("extraction", workflow_id, preview_handle, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.get("/entities/proposals", response_model=ProposalsResponse)
-async def proposals_endpoint(preview_handle: Annotated[PreviewHandle, Query()], mode: OperatingMode):
+async def proposals_endpoint(preview_handle: Annotated[PreviewHandle, Query()]):
     try:
-        return await service.proposals(preview_handle, mode=mode)
+        return await service.proposals(preview_handle, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/entities/corrections", response_model=CorrectionApplied)
 async def corrections_endpoint(
-    body: EntityCorrectionRequest, request: Request, mode: OperatingMode, key: RequiredKey
+    body: EntityCorrectionRequest, request: Request, key: RequiredKey
 ):
     actor = _actor(request)
     try:
-        return await service.correct(body, actor, key, mode=mode)
+        return await service.correct(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -116,10 +116,9 @@ async def corrections_endpoint(
 async def record_endpoint(
     record_id: Annotated[str, Path(min_length=1, max_length=64)],
     preview_handle: Annotated[PreviewHandle, Query()],
-    mode: OperatingMode,
 ):
     try:
-        return await service.record(preview_handle, record_id, mode=mode)
+        return await service.record(preview_handle, record_id, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -135,41 +134,41 @@ async def registry_endpoint(
 
 
 @router.post("/entities/validate", response_model=ValidationReport)
-async def validate_endpoint(body: EntityRunRequest, mode: OperatingMode):
+async def validate_endpoint(body: EntityRunRequest):
     try:
-        return await service.validate(body, mode=mode)
+        return await service.validate(body, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/entities/commit", response_model=CommitStarted, status_code=202)
 async def commit_endpoint(
-    body: EntityCommitRequest, request: Request, mode: OperatingMode, key: RequiredKey
+    body: EntityCommitRequest, request: Request, key: RequiredKey
 ):
     actor = _actor(request)
     try:
-        return await service.commit(body, actor, key, mode=mode)
+        return await service.commit(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.get("/entities/commits/{workflow_id}", response_model=WorkflowProgress)
 async def commit_progress_endpoint(
-    workflow_id: WorkflowId, preview_handle: Annotated[PreviewHandle, Query()], mode: OperatingMode
+    workflow_id: WorkflowId, preview_handle: Annotated[PreviewHandle, Query()]
 ):
     try:
-        return await service.workflow_progress("commit", workflow_id, preview_handle, mode=mode)
+        return await service.workflow_progress("commit", workflow_id, preview_handle, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/events/from-record", response_model=MarkedEvent, status_code=201)
 async def event_from_record_endpoint(
-    body: EventFromRecordRequest, request: Request, mode: OperatingMode, key: RequiredKey
+    body: EventFromRecordRequest, request: Request, key: RequiredKey
 ):
     actor = _actor(request)
     try:
-        return await service.mark_event(body, actor, key, mode=mode)
+        return await service.mark_event(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
@@ -180,7 +179,6 @@ async def ai_candidates_endpoint(
     source_version_id: Annotated[str, Query(min_length=36, max_length=36)],
     source_object_id: Annotated[str, Query(min_length=36, max_length=36)],
     source_sha256: Annotated[Digest, Query()],
-    mode: OperatingMode,
     version_id: Annotated[str | None, Query(max_length=512)] = None,
     after_id: Annotated[str, Query(max_length=36)] = "",
 ):
@@ -197,14 +195,14 @@ async def ai_candidates_endpoint(
         version_id=version_id,
     )
     try:
-        return await service.ai_candidates(preview_handle, pin, after_id, mode=mode)
+        return await service.ai_candidates(preview_handle, pin, after_id, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None
 
 
 @router.post("/ai-candidates/decision", response_model=AIReviewDecisionApplied)
 async def ai_candidate_decision_endpoint(
-    body: AIReviewDecision, request: Request, mode: OperatingMode, key: RequiredKey
+    body: AIReviewDecision, request: Request, key: RequiredKey
 ):
     """Record one attributed AI candidate decision while leaving promotion gated.
 
@@ -214,6 +212,6 @@ async def ai_candidate_decision_endpoint(
     """
     actor = _actor(request)
     try:
-        return await service.decide_ai_candidate(body, actor, key, mode=mode)
+        return await service.decide_ai_candidate(body, actor, key, mode=LIVE)
     except ProfferError as error:
         raise _translate(error) from None

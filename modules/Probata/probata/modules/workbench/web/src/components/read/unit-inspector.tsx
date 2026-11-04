@@ -9,7 +9,6 @@ import { RecordInspection } from "@/components/read/record-inspection";
 import { ErrorBox } from "@/components/mobile/mobile-ui";
 import { Button } from "@/components/ui/button";
 import { importedApi } from "@/lib/imported-client";
-import { useOperatingMode } from "@/lib/fixed-case-context";
 import type { ImportedUnit, UnitMessage } from "@/lib/unit-workspace-types";
 
 /** Keep complete stored values available without covering the conversation.
@@ -19,7 +18,7 @@ import type { ImportedUnit, UnitMessage } from "@/lib/unit-workspace-types";
 export function UnitInspector({ unit, message, recordId }: {
   unit: ImportedUnit; message: UnitMessage | null; recordId: string | null;
 }) {
-  const mode = useOperatingMode();
+  const mode = "LIVE";
   const [expanded, setExpanded] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
   const record = useQuery({

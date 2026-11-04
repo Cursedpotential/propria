@@ -3,7 +3,7 @@
 
 Registered on the base FastAPI app the same way run_routes.py/evidence_routes.py
 are (base_app pattern, server/api/main.py's `_build_app`). Read paths hit
-PostgreSQL/Weaviate directly and cheaply; write paths are analysis-lane ONLY —
+PostgreSQL directly and cheaply; write paths are analysis-lane ONLY —
 evidence blobs/hashes (evidence.evidence_hash, evidence.source,
 evidence.custody_event) are never mutated here, matching custody.py's
 sole-writer guarantee (this module never imports anything that writes to the
@@ -12,10 +12,8 @@ sole-writer guarantee (this module never imports anything that writes to the
 Routes:
   GET   /v1/records                        — paged working.normalized_record
                                               browser (addendum 1).
-  GET   /v1/inspect/schemas                 — live PG table/column + Weaviate
-                                              collection introspection.
+  GET   /v1/inspect/schemas                 — live PG table/column introspection.
   GET   /v1/inspect/tables/{schema}/{table} — bounded PG row/field previews.
-  GET   /v1/inspect/weaviate/{collection}   — bounded vector/property previews.
   POST  /v1/verify/{sha256}                 — two-tier hash verification,
                                               full-tier H1/H2/H3 chain walk
                                               (addendum 2).
@@ -46,11 +44,9 @@ Routes:
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import shutil
 import tempfile
-import time
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -61,12 +57,7 @@ from server.api.uploads import safe_upload_name
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine, text
 
-from server.core.knowledge_handle import resolve_knowledge
-from server.case_management.authoritative_case_scope import (
-    CaseScopeVerificationError,
-    configured_case_scope,
-    require_authoritative_live_case_scope_async,
-)
+from server.case_management.authoritative_case_scope import configured_matter_id
 from server.evidence.custody import blob_root
 
 _engine = None
@@ -88,12 +79,9 @@ _INSPECT_SCHEMAS = ("evidence", "working", "analysis", "reference", "ops")
 _TABLE_SAMPLE_MAX = 25
 _CELL_PREVIEW_CHARS = 2_000
 _BINARY_PREVIEW_BYTES = 256
-_VECTOR_SAMPLE_MAX = 10
-_VECTOR_PREVIEW_VALUES = 16
 
 # GET /v1/records' `text` field (task spec's name; the actual DB column is
 # `content` — see the docstring on `_row_to_record` for the rename decision).
-_TEXT_TRUNCATE_CHARS = 2000
 # POST /v1/runs/{run_id}/parse-dryrun's sample_records truncation — matches
 # workflows.py's `_ledger_stage_output`'s existing convention exactly (same
 # 500-char/json.dumps(default=str) shape) so a dry-run's "sample_records" and
@@ -221,7 +209,7 @@ def _row_to_record(row: dict[str, Any]) -> dict[str, Any]:
         "occurred_at": row["occurred_at"],
         "knowledge_time": row["knowledge_time"],
         "disclosure_tier": row["disclosure_tier"],
-        "text": full_text[:_TEXT_TRUNCATE_CHARS],
+        "text": full_text,
         "full_len": len(full_text),
         "attrs": _jsonb(row["attrs"]) or {},
         "created_at": row["created_at"],
@@ -360,7 +348,7 @@ def _register_records_routes(app: FastAPI) -> None:
 
 
 # =============================================================================
-# GET /v1/inspect/schemas — live PG table/column + Weaviate collection
+# GET /v1/inspect/schemas — live PG table/column
 # introspection
 # =============================================================================
 
@@ -491,130 +479,14 @@ def _inspect_pg_table(schema: str, table_name: str, *, limit: int) -> dict[str, 
     }
 
 
-def _weaviate_client(knowledge: Any) -> Any:
-    client = None
-    vector_db = getattr(knowledge, "vector_db", None) if knowledge is not None else None
-    if vector_db is not None and getattr(vector_db, "get_client", None) is not None:
-        client = vector_db.get_client()
-    if client is None:
-        from server.core.session import get_weaviate_client
-
-        client = get_weaviate_client()
-    return client
-
-
-def _collection_configs(client: Any, *, detailed: bool) -> dict[str, Any]:
-    try:
-        return client.collections.list_all(simple=not detailed)
-    except TypeError:
-        # Compatibility with older/fake clients whose list_all had no simple flag.
-        return client.collections.list_all()
-
-
-def _inspect_weaviate_collections(knowledge: Any) -> Any:
-    """Guarded (task spec: "guard failures -> {"error"}") — returns a list of
-    {name, fields, num_entities} on success, or {"error": str} on any failure
-    (Weaviate down, collection introspection error, missing client).
-    ADR-0040 cutover 2026-07-29: inspects Weaviate, not Milvus."""
-    try:
-        client = _weaviate_client(knowledge)
-
-        collections = []
-        for name, cfg in _collection_configs(client, detailed=True).items():
-            fields = [
-                {
-                    "name": p.name,
-                    "type": str(p.data_type),
-                    "index_filterable": getattr(p, "index_filterable", None),
-                    "index_searchable": getattr(p, "index_searchable", None),
-                }
-                for p in (cfg.properties or [])
-            ]
-            try:
-                agg = client.collections.get(name).aggregate.over_all(total_count=True)
-                num_entities = agg.total_count
-            except Exception:
-                num_entities = None
-            raw = cfg.to_dict() if callable(getattr(cfg, "to_dict", None)) else {}
-            collections.append(
-                {
-                    "name": name,
-                    "description": getattr(cfg, "description", None),
-                    "fields": fields,
-                    "num_entities": num_entities,
-                    "vectorizer": raw.get("vectorizer") or getattr(cfg, "vectorizer", None),
-                    "vector_index_type": raw.get("vectorIndexType")
-                    or str(getattr(cfg, "vector_index_type", "") or "")
-                    or None,
-                    "vector_index_config": raw.get("vectorIndexConfig"),
-                    "named_vectors": raw.get("vectorConfig"),
-                }
-            )
-        return collections
-    except Exception as exc:
-        return {"error": str(exc)[:300]}
-
-
-def _vector_previews(vector: Any) -> list[dict[str, Any]]:
-    values_by_name = vector if isinstance(vector, dict) else {"default": vector}
-    previews = []
-    for name, values in values_by_name.items():
-        if not isinstance(values, (list, tuple)):
-            continue
-        previews.append(
-            {
-                "name": str(name),
-                "dimensions": len(values),
-                "preview": [float(value) for value in values[:_VECTOR_PREVIEW_VALUES]],
-                "truncated": len(values) > _VECTOR_PREVIEW_VALUES,
-            }
-        )
-    return previews
-
-
-def _inspect_weaviate_objects(knowledge: Any, collection_name: str, *, limit: int) -> dict[str, Any]:
-    """Return bounded object metadata and short vector previews for one collection."""
-    if not 1 <= limit <= _VECTOR_SAMPLE_MAX:
-        raise HTTPException(422, f"limit must be between 1 and {_VECTOR_SAMPLE_MAX}")
-    try:
-        client = _weaviate_client(knowledge)
-        configs = _collection_configs(client, detailed=False)
-        if collection_name not in configs:
-            raise HTTPException(404, f"Weaviate collection {collection_name!r} not found")
-        result = client.collections.get(collection_name).query.fetch_objects(limit=limit, include_vector=True)
-        objects = []
-        for item in result.objects:
-            objects.append(
-                {
-                    "uuid": str(item.uuid),
-                    "properties": _preview_value(dict(item.properties or {})),
-                    "vectors": _vector_previews(item.vector),
-                }
-            )
-        return {"collection": collection_name, "limit": limit, "objects": objects}
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(503, f"Weaviate inspection failed: {str(exc)[:300]}") from None
-
-
-def _register_schemas_route(app: FastAPI, knowledge: Any) -> None:
+def _register_schemas_route(app: FastAPI) -> None:
     @app.get("/v1/inspect/schemas")
     async def inspect_schemas() -> dict[str, Any]:
-        vector = _inspect_weaviate_collections(resolve_knowledge(knowledge))
-        return {
-            "pg": _inspect_pg_schemas(),
-            "weaviate": vector,
-            "milvus": vector,  # deprecated compatibility alias (ADR-0040 cutover)
-        }
+        return {"pg": _inspect_pg_schemas()}
 
     @app.get("/v1/inspect/tables/{schema}/{table_name}")
     async def inspect_table(schema: str, table_name: str, limit: int = Query(5, ge=1, le=_TABLE_SAMPLE_MAX)):
         return _inspect_pg_table(schema, table_name, limit=limit)
-
-    @app.get("/v1/inspect/weaviate/{collection_name}")
-    async def inspect_weaviate_collection(collection_name: str, limit: int = Query(5, ge=1, le=_VECTOR_SAMPLE_MAX)):
-        return _inspect_weaviate_objects(resolve_knowledge(knowledge), collection_name, limit=limit)
 
 
 # =============================================================================
@@ -879,68 +751,6 @@ class RecordMetaPatch(BaseModel):
     attrs_patch: dict[str, Any] | None = None
 
 
-class ThirdPartyApprovalRequest(BaseModel):
-    """Exact row-ID resolutions supplied by a human reviewer."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    sender_entity_ids: dict[UUID, UUID]
-    participant_entity_ids: dict[UUID, UUID]
-    reason: str
-
-
-def _register_third_party_review_route(app: FastAPI, native_projector: Any | None) -> None:
-    @app.post("/v1/third-party-conversations/{conversation_id}/approve")
-    async def approve_third_party(conversation_id: UUID, body: ThirdPartyApprovalRequest) -> dict[str, Any]:
-        from server.evidence.message_projection import approve_third_party_conversation
-        from server.evidence.workflows import reproject_approved_third_party
-
-        try:
-            result = approve_third_party_conversation(
-                str(conversation_id),
-                sender_entity_ids={str(key): str(value) for key, value in body.sender_entity_ids.items()},
-                participant_entity_ids={str(key): str(value) for key, value in body.participant_entity_ids.items()},
-                actor="owner",
-                reason=body.reason,
-            )
-        except ValueError as exc:
-            status = 404 if str(exc) == "third-party conversation does not exist" else 422
-            raise HTTPException(status, str(exc)) from None
-        except RuntimeError as exc:
-            raise HTTPException(409, str(exc)) from None
-
-        approval = {
-            "conversation_id": result.conversation_id,
-            "approved_record_count": result.approved_record_count,
-            "audit_ledger_id": result.audit_ledger_id,
-            "vector_reprojection": {
-                "artifact_id": result.vector_reprojection.artifact_id,
-                "normalized_record_ids": list(result.vector_reprojection.normalized_record_ids),
-                "source_available_from": result.vector_reprojection.source_available_from,
-            },
-        }
-        projector = native_projector
-        if projector is None:
-            return {
-                "approval": approval,
-                "reprojection": {
-                    "status": "replay_pending",
-                    "reason": "knowledge projector unavailable; approval handoff is retained for explicit replay",
-                },
-            }
-        try:
-            replayed = await reproject_approved_third_party(result.vector_reprojection, projector)
-        except Exception as exc:  # noqa: BLE001 - approval committed; surface durable replay debt
-            return {
-                "approval": approval,
-                "reprojection": {
-                    "status": "replay_pending",
-                    "reason": f"knowledge replay failed; retry the returned approval handoff ({str(exc)[:200]})",
-                },
-            }
-        return {"approval": approval, "reprojection": {"status": "completed", "record_count": replayed}}
-
-
 def _register_record_meta_route(app: FastAPI) -> None:
     @app.patch("/v1/records/{record_id}/meta")
     async def patch_record_meta(record_id: str, body: RecordMetaPatch) -> dict[str, Any]:
@@ -1014,9 +824,6 @@ def _register_record_meta_route(app: FastAPI) -> None:
 _ALLOWED_TARGET_KINDS = {"record", "knowledge", "run"}
 _ALLOWED_FLAG_STATUSES = {"open", "partial", "corroborated", "unobtainable"}
 _PROFFER_FLAG_CONTRACT = "proffer-potential-promotion/v1"
-_PROFFER_DELEGATION_KEY_FILE = Path("/run/secrets/proffer-flag-delegation-key")
-ProfferWireMode = Literal["DEV", "LIVE", "TEST", "REAL"]
-ProfferOperatingMode = Literal["DEV", "LIVE"]
 
 
 def _reserved_proffer_notes(notes: str | None) -> bool:
@@ -1027,67 +834,6 @@ def _reserved_proffer_notes(notes: str | None) -> bool:
     except (ValueError, TypeError):
         return False
     return isinstance(parsed, dict) and parsed.get("contract") == _PROFFER_FLAG_CONTRACT
-
-
-def _verify_proffer_delegation(
-    request: Request,
-    wire_payload: dict[str, Any],
-) -> None:
-    """Verify the BFF's signature over the exact request representation.
-
-    Inputs: request headers and the raw validated JSON fields.
-    Outputs: None when attestation is valid; raises HTTPException otherwise.
-    Side effects: reads the mounted delegation key; never accesses the database.
-    Sibling choice: this authenticates a Proffer BFF actor and does not replace
-    the platform's normal user authentication or generic flag authorization.
-    """
-    try:
-        key = _PROFFER_DELEGATION_KEY_FILE.read_bytes().strip()
-    except OSError:
-        raise HTTPException(503, "Proffer flag delegation is not configured") from None
-    if not 32 <= len(key) <= 4096:
-        raise HTTPException(503, "Proffer flag delegation is not configured")
-    issued_at = request.headers.get("x-proffer-flag-issued-at", "")
-    signature = request.headers.get("x-proffer-flag-signature", "")
-    if not issued_at.isascii() or not issued_at.isdecimal() or len(issued_at) > 12:
-        raise HTTPException(401, "Proffer flag delegation is required")
-    if abs(int(time.time()) - int(issued_at)) > 60:
-        raise HTTPException(401, "Proffer flag delegation expired")
-    canonical = json.dumps(wire_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    expected = hmac.new(key, issued_at.encode("ascii") + b"." + canonical, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature, expected):
-        raise HTTPException(401, "Proffer flag delegation is invalid")
-
-
-def _canonical_proffer_mode(mode: ProfferWireMode) -> ProfferOperatingMode:
-    """Normalize the legacy Proffer wire aliases to the current operating policy.
-
-    Inputs: DEV/LIVE or rollout aliases TEST/REAL.
-    Outputs: canonical DEV/LIVE policy value.
-    Side effects: none.
-    Sibling choice: use this only at the Proffer flag API compatibility boundary.
-    """
-    if mode == "TEST":
-        return "DEV"
-    if mode == "REAL":
-        return "LIVE"
-    return mode
-
-
-def _configured_proffer_matter(mode: ProfferWireMode) -> UUID:
-    """Resolve the single configured Proffer matter independent of operating mode.
-
-    Inputs: canonical DEV/LIVE or rollout aliases TEST/REAL.
-    Outputs: the configured matter UUID shared by every operating mode.
-    Side effects: reads environment configuration only.
-    Sibling choice: use this for potential-promotion preview validation; it is
-    not a general case-identity resolver or feature-flag selector.
-    """
-    _canonical_proffer_mode(mode)
-    try:
-        return UUID(configured_case_scope()[0])
-    except ValueError:
-        raise HTTPException(503, "Proffer case identity is not configured or is invalid") from None
 
 
 class FlagCreate(BaseModel):
@@ -1109,19 +855,19 @@ class FlagPatch(BaseModel):
 
 
 class ProfferPotentialPromotionFlagCreate(BaseModel):
-    """Describe a potential-promotion flag request from the trusted Proffer BFF."""
+    """Describe a potential-promotion flag request from the Proffer BFF."""
 
     model_config = ConfigDict(extra="forbid")
 
-    preview_handle: str = Field(min_length=32, max_length=64)
-    matter_mode: ProfferWireMode = "LIVE"
+    preview_handle: str = Field(min_length=1)
+    matter_mode: str | None = None  # accepted from older callers and ignored; only Live exists
     scope: Literal["record", "chunk"]
     target_id: UUID
     attempt_id: UUID
     actor_subject_uid: str = Field(min_length=1, max_length=256)
     actor_username: str = Field(min_length=1, max_length=256)
     claim: str = Field(min_length=1, max_length=2000)
-    idempotency_key: str = Field(pattern=r"^[0-9a-f]{64}$")
+    idempotency_key: str = Field(min_length=1)
 
 
 def _row_to_flag(row: dict[str, Any]) -> dict[str, Any]:
@@ -1188,49 +934,22 @@ def _register_flags_routes(app: FastAPI) -> None:
     ) -> dict[str, Any]:
         """Record a governed potential-promotion flag for a verified Proffer preview.
 
-        Inputs: signed BFF actor attestation and the preview, target, mode, and claim.
+        Inputs: the preview handle, target, attempt and claim.
         Outputs: the existing or newly persisted corroboration flag.
-        Side effects: verifies the configured pair through an authenticated starter
-        read with an async total deadline before SQL, then persists only after the current
-        preview's Live admission receipt, full case pair and target are verified;
-        DEV requests are rejected before any database access while isolation is absent.
+        Side effects: checks the preview's matter against PROFFER_MATTER_ID, then persists
+        only when the target belongs to the current preview attempt.
         Sibling choice: use this content-review route instead of generic feature flags
         or `/v1/flags` when recording a Proffer promotion candidate.
         """
-        wire_payload = await request.json()
-        _verify_proffer_delegation(request, wire_payload)
-        canonical_mode = _canonical_proffer_mode(body.matter_mode)
-        wire_request = {key: value for key, value in wire_payload.items() if key != "idempotency_key"}
-        canonical_request = json.dumps(wire_request, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        canonicalized_wire_request = dict(wire_request)
-        canonicalized_wire_request["matter_mode"] = canonical_mode
-        normalized_request = json.dumps(canonicalized_wire_request, sort_keys=True, separators=(",", ":")).encode(
-            "utf-8"
-        )
-        accepted_idempotency_keys = {
-            hashlib.sha256(canonical_request).hexdigest(),
-            hashlib.sha256(normalized_request).hexdigest(),
-        }
-        if not any(hmac.compare_digest(body.idempotency_key, accepted) for accepted in accepted_idempotency_keys):
-            raise HTTPException(409, "Proffer flag idempotency key conflicts with the request")
-
-        if canonical_mode == "DEV":
-            raise HTTPException(409, "Dev promotion flags are blocked until isolated workspace support is available")
-
         try:
-            configured_matter_id, configured_court_case_id = configured_case_scope()
-            expected_matter_id, expected_court_case_id = await require_authoritative_live_case_scope_async(
-                canonical_mode, configured_matter_id, configured_court_case_id
-            )
-        except CaseScopeVerificationError as error:
-            raise HTTPException(error.http_status, str(error)) from None
-        except ValueError:
-            raise HTTPException(503, "Proffer case identity is not configured or is invalid") from None
+            expected_matter_id = configured_matter_id()
+        except ValueError as error:
+            raise HTTPException(503, str(error)) from None
         metadata = {
             "contract": _PROFFER_FLAG_CONTRACT,
             "classification": "potential_promotion",
             "preview_handle": body.preview_handle,
-            "matter_mode": canonical_mode,
+            "matter_mode": "LIVE",
             "scope": body.scope,
             "target_id": str(body.target_id),
             "attempt_id": str(body.attempt_id),
@@ -1271,21 +990,6 @@ def _register_flags_routes(app: FastAPI) -> None:
                 raise HTTPException(409, "preview attempt is unavailable")
             if snapshot["matter_id"] is None or str(snapshot["matter_id"]) != str(expected_matter_id):
                 raise HTTPException(409, "preview matter does not match the configured case")
-            if str(snapshot.get("court_case_id", "")) != expected_court_case_id:
-                raise HTTPException(409, "preview source court case does not match the configured case")
-            # A shared case ID is not mode evidence. Only the initial admission
-            # receipt may authorize this write; old/unknown receipts stay closed.
-            try:
-                admission = json.loads(snapshot.get("mode_detail", ""))
-            except (TypeError, ValueError):
-                admission = None
-            if not isinstance(admission, dict) or admission.get("operating_mode") != "LIVE":
-                raise HTTPException(409, "preview has no verified Live operating-mode admission")
-            if (
-                admission.get("matter_id") != expected_matter_id
-                or admission.get("court_case_id") != expected_court_case_id
-            ):
-                raise HTTPException(409, "preview admission case does not match the configured case")
             normalized_generation_id = str(snapshot["normalized_generation_id"])
             if normalized_generation_id != str(body.attempt_id):
                 raise HTTPException(409, "flag attempt does not match the current preview attempt")
@@ -1366,7 +1070,7 @@ def _register_flags_routes(app: FastAPI) -> None:
 
     @app.get("/v1/flags/proffer-potential-promotion")
     async def list_proffer_potential_promotion_flags(
-        preview_handle: str = Query(min_length=32, max_length=64),
+        preview_handle: str = Query(min_length=1),
     ) -> dict[str, Any]:
         with _get_engine().connect() as conn:
             rows = (
@@ -1374,15 +1078,13 @@ def _register_flags_routes(app: FastAPI) -> None:
                     text(
                         "SELECT * FROM analysis.corroboration_flag "
                         "WHERE target_kind = 'run' AND target_id = :preview_handle "
-                        "ORDER BY created_at, flag_id LIMIT 2001"
+                        "ORDER BY created_at, flag_id"
                     ),
                     {"preview_handle": preview_handle},
                 )
                 .mappings()
                 .all()
             )
-        if len(rows) > 2000:
-            raise HTTPException(409, "Proffer flag list exceeds the governed limit")
         return {"flags": [_row_to_flag(dict(row)) for row in rows]}
 
     @app.get("/v1/flags")
@@ -1481,23 +1183,17 @@ def _register_flags_routes(app: FastAPI) -> None:
 # =============================================================================
 
 
-def register_inspect_routes(app: FastAPI, knowledge: Any, native_projector: Any | None = None) -> None:
+def register_inspect_routes(app: FastAPI) -> None:
     """Register every C3 inspector/curation route on the FastAPI app.
 
     Parameters
     ----------
     app:
-        The FastAPI application instance (base app, pre-AgentOS wrap).
-    knowledge:
-        Agno Knowledge instance (or a `server.core.knowledge_handle.
-        KnowledgeHandle`, C3 addendum 9) — used only by the Weaviate
-        collection/vector inspection routes and resolved fresh per request
-        via `resolve_knowledge()`.
+        The FastAPI application instance.
     """
     _register_records_routes(app)
-    _register_schemas_route(app, knowledge)
+    _register_schemas_route(app)
     _register_verify_route(app)
     _register_parse_dryrun_route(app)
     _register_record_meta_route(app)
-    _register_third_party_review_route(app, native_projector)
     _register_flags_routes(app)

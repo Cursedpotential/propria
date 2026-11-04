@@ -1,0 +1,37 @@
+# Alloy collector for ovh-app: host + container metrics, container logs and app OTLP traces -> OpenObserve
+# on ovh-files (owner, 2026-11-02). Config and password file are host paths (see openobserve.yaml).
+services:
+  alloy:
+    image: grafana/alloy:v1.21.3
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    # cgroup v2: share the host cgroup namespace so cAdvisor sees every container, not only its own.
+    cgroup: host
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy
+      - /etc/alloy/config.alloy
+    environment:
+      O2_ENDPOINT: http://100.91.190.107:5080/api/default
+      O2_USER: admin@propria.local
+      HOST_LABEL: ovh-app
+      LOG_STREAM: logs_ovh_app
+    volumes:
+      - /data/probata/config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /data/probata/secrets/openobserve/root-password:/run/secrets/openobserve-password:ro
+      - /data/probata/volumes/alloy:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Docker 29 keeps container state in containerd; cAdvisor needs its socket to name containers.
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+      - /:/host/root:ro,rslave
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    ports:
+      - "100.72.169.40:4317:4317"
+      - "100.72.169.40:4318:4318"

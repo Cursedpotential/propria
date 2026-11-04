@@ -21,13 +21,13 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.runtime.bulk_review import router as bulk_review_router
-from app.runtime.operating_mode import OperatingMode
 from app.service.context_review import read_context_review, write_context_review, write_foreshadowing
 from app.service.proffer import ProfferError
 from app.service.source_metadata import correct_metadata, metadata_screen
 from app.types.context_review import ContextReviewReceipt, ContextReviewRequest, ForeshadowingRequest, Horizon
 from app.types.proffer import ProfferDecisionActor
 from app.types.source_metadata import MetadataCorrectionReceipt, MetadataCorrectionRequest, MetadataScreenResponse
+from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/api/proffer", tags=["proffer"])
 
@@ -56,12 +56,11 @@ def _http(error: ProfferError) -> HTTPException:
 @router.get("/previews/{preview_handle}/metadata", response_model=MetadataScreenResponse)
 async def metadata_screen_endpoint(
     preview_handle: PreviewHandle,
-    mode: OperatingMode,
     subject_sha256: Digest = None,
 ):
     """Every metadata fact the platform holds for one file of the run, with its sidecars."""
     try:
-        return await metadata_screen(preview_handle, mode=mode, subject_sha256=subject_sha256)
+        return await metadata_screen(preview_handle, mode=LIVE, subject_sha256=subject_sha256)
     except ProfferError as error:
         raise _http(error) from None
 
@@ -75,11 +74,10 @@ async def metadata_correction_endpoint(
     preview_handle: PreviewHandle,
     body: MetadataCorrectionRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     """Append one attributed correction overlay; the observed value is never written."""
     try:
-        return await correct_metadata(preview_handle, body, _actor(request), mode=mode)
+        return await correct_metadata(preview_handle, body, _actor(request), mode=LIVE)
     except ProfferError as error:
         raise _http(error) from None
 
@@ -88,12 +86,11 @@ async def metadata_correction_endpoint(
 async def context_review_endpoint(
     preview_handle: PreviewHandle,
     message_id: MessageID,
-    mode: OperatingMode,
     horizon: Annotated[Horizon, Query()] = "as_lived",
 ) -> JSONResponse:
     """Review history of one message. `foreshadowing` is present only for horizon=hindsight."""
     try:
-        view = await read_context_review(preview_handle, message_id, mode=mode, horizon=horizon)
+        view = await read_context_review(preview_handle, message_id, mode=LIVE, horizon=horizon)
     except ProfferError as error:
         raise _http(error) from None
     content = view.model_dump(mode="json")
@@ -112,11 +109,10 @@ async def context_review_write_endpoint(
     message_id: MessageID,
     body: ContextReviewRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     """Append one review revision: to, about, about the child, relevant."""
     try:
-        return await write_context_review(preview_handle, message_id, body, _actor(request), mode=mode)
+        return await write_context_review(preview_handle, message_id, body, _actor(request), mode=LIVE)
     except ProfferError as error:
         raise _http(error) from None
 
@@ -131,10 +127,9 @@ async def foreshadowing_write_endpoint(
     message_id: MessageID,
     body: ForeshadowingRequest,
     request: Request,
-    mode: OperatingMode,
 ):
     """Set or clear the hindsight-only foreshadowing flag."""
     try:
-        return await write_foreshadowing(preview_handle, message_id, body, _actor(request), mode=mode)
+        return await write_foreshadowing(preview_handle, message_id, body, _actor(request), mode=LIVE)
     except ProfferError as error:
         raise _http(error) from None

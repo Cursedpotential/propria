@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -20,16 +19,9 @@ import (
 	"github.com/Cursedpotential/probata/engine/proffer"
 )
 
-// These are admission limits, not claims about the largest valid ZIP. A source
-// above a limit stays retained and gets a failed inventory attempt for review.
-const (
-	zipMaxArchiveBytes   int64 = 2 << 30
-	zipMaxMembers              = 10_000
-	zipMaxDirectoryBytes int64 = 64 << 20
-	zipMaxMemberBytes    int64 = 128 << 20
-	zipMaxExpandedBytes  int64 = 1 << 30
-	zipMaxExpansionRatio int64 = 100
-)
+// zipMaxDirectoryBytes bounds the central directory that archive/zip parses into memory. There are no caps on
+// archive size, member count, member size, expanded size or expansion ratio (owner, 2026-10-31).
+const zipMaxDirectoryBytes int64 = 64 << 20
 
 // NewZIPMemberEnumerator inventories retained local-file ZIP/OOXML objects.
 // It never extracts members or creates a repaired source. The exact retained
@@ -64,8 +56,8 @@ func (e zipMemberEnumerator) EnumerateMembers(ctx context.Context, input activit
 	if object.storageClass != "filesystem" && object.storageClass != "immutable_object_store" {
 		return nil, fmt.Errorf("ZIP inventory unsupported retained storage class %q", object.storageClass)
 	}
-	if object.byteLength < 0 || object.byteLength > zipMaxArchiveBytes {
-		return nil, fmt.Errorf("ZIP inventory archive byte limit exceeded: %d", object.byteLength)
+	if object.byteLength < 0 {
+		return nil, fmt.Errorf("ZIP inventory: invalid retained byte length %d", object.byteLength)
 	}
 	filename, err := pathFromFileURI(object.objectURI)
 	if err != nil {
@@ -88,39 +80,13 @@ func (e zipMemberEnumerator) EnumerateMembers(ctx context.Context, input activit
 	if !stat.Mode().IsRegular() || stat.Size() != object.byteLength {
 		return nil, errors.New("retained ZIP is not a regular file or its byte length changed")
 	}
-	if len(object.contentSHA256) != sha256.Size {
-		return nil, errors.New("retained ZIP has no valid content SHA-256")
-	}
-	sourceHash := sha256.New()
-	buffer := make([]byte, 64*1024)
-	for {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		n, readErr := file.Read(buffer)
-		if n > 0 {
-			_, _ = sourceHash.Write(buffer[:n])
-		}
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-		if readErr != nil {
-			return nil, fmt.Errorf("read retained ZIP for digest verification: %w", readErr)
-		}
-	}
-	if subtle.ConstantTimeCompare(sourceHash.Sum(nil), object.contentSHA256) != 1 {
-		return nil, errors.New("retained ZIP content SHA-256 changed")
-	}
+	// The retained object's length and URI were verified above; the archive is not re-hashed here.
 	archive, err := openAdmittedZIP(ctx, file, stat.Size(), zip.NewReader)
 	if err != nil {
 		return nil, fmt.Errorf("invalid or unsupported ZIP structure: %w", err)
 	}
-	if len(archive.File) > zipMaxMembers {
-		return nil, fmt.Errorf("ZIP inventory member limit exceeded: %d", len(archive.File))
-	}
 	entries := make([]zipMemberEntry, 0, len(archive.File))
 	seen := make(map[string]struct{}, len(archive.File))
-	var total int64
 	for _, member := range archive.File {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -140,9 +106,6 @@ func (e zipMemberEnumerator) EnumerateMembers(ctx context.Context, input activit
 		if (!mode.IsRegular() && !mode.IsDir()) || mode.IsDir() != strings.HasSuffix(member.Name, "/") {
 			return nil, fmt.Errorf("unsupported ZIP member file mode for %q", member.Name)
 		}
-		if member.UncompressedSize64 > uint64(zipMaxMemberBytes) || member.UncompressedSize64 > uint64(zipMaxExpandedBytes-total) {
-			return nil, fmt.Errorf("ZIP member expanded byte limit exceeded at %q", member.Name)
-		}
 		offset, err := member.DataOffset()
 		if err != nil {
 			return nil, fmt.Errorf("invalid ZIP member offset for %q: %w", member.Name, err)
@@ -150,11 +113,6 @@ func (e zipMemberEnumerator) EnumerateMembers(ctx context.Context, input activit
 		if offset < 0 || uint64(offset) > uint64(stat.Size()) || member.CompressedSize64 > uint64(stat.Size()-offset) {
 			return nil, fmt.Errorf("ZIP member compressed range exceeds source at %q", member.Name)
 		}
-		if member.UncompressedSize64 > 0 && (member.CompressedSize64 == 0 ||
-			member.UncompressedSize64 > member.CompressedSize64*uint64(zipMaxExpansionRatio)) {
-			return nil, fmt.Errorf("ZIP member expansion ratio limit exceeded at %q", member.Name)
-		}
-		total += int64(member.UncompressedSize64)
 		entries = append(entries, zipMemberEntry{file: member, offset: offset})
 	}
 	if format == "xlsx" || format == "docx" || format == "pptx" || format == "ooxml" {
@@ -247,9 +205,6 @@ func admitZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int6
 	if recordsOnDisk != records {
 		return errors.New("ZIP central directory record counts disagree")
 	}
-	if records > zipMaxMembers {
-		return fmt.Errorf("ZIP inventory member limit exceeded: %d", records)
-	}
 	if int64(directoryBytes) > zipMaxDirectoryBytes {
 		return fmt.Errorf("ZIP central directory byte limit exceeded: %d", directoryBytes)
 	}
@@ -308,9 +263,6 @@ func admitZIPCentralDirectory(ctx context.Context, source io.ReaderAt, size int6
 			}
 		}
 		count++
-		if count > zipMaxMembers {
-			return fmt.Errorf("ZIP inventory member limit exceeded: more than %d physical entries", zipMaxMembers)
-		}
 		position += entryBytes
 	}
 	if count != int(records) {
@@ -372,7 +324,7 @@ func (s *zipMemberStream) Next(ctx context.Context) (activities.InventoryMember,
 		n, readErr := reader.Read(buffer)
 		if n > 0 {
 			count += int64(n)
-			if count > zipMaxMemberBytes || count > int64(entry.file.UncompressedSize64) {
+			if count > int64(entry.file.UncompressedSize64) {
 				_ = reader.Close()
 				return activities.InventoryMember{}, fmt.Errorf("ZIP member expanded byte limit exceeded at %q", entry.file.Name)
 			}

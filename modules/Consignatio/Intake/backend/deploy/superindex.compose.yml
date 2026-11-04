@@ -51,28 +51,28 @@ x-superindex-env: &superindex-env
   PROPRIA_WORKSPACE_DATABASE: workspaces
   PROPRIA_WORKSPACE_USERNAME: propria_workspace
   PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
-  PROPRIA_WORKSPACE_SERVICE_TOKEN_FILE: /run/secrets/propria-workspace-token
-  PROPRIA_WORKSPACE_LOCK_DIR: /var/lib/superindex/state/workspace-locks
   PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
   TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
   TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
   PROFFER_PLACEMENT_URL: http://100.91.190.107:8091
-  PROFFER_PLACEMENT_SERVICE_TOKEN_FILE: /run/secrets/proffer-service-token
 
   # Source: the catalog, never a re-walk (owner 2026-09-16). The query reads si.si_superindex_source_current,
   # a view over bucket_objects_current (casebible/tools/superindex_source_current_20261003.sql).
   INTAKE_SOURCE_MODE: ${INTAKE_SOURCE_MODE:-catalog}
-  INTAKE_CATALOG_DSN: ${INTAKE_CATALOG_DSN}
+  # Owner, 2026-11-01: reach the Case Bible catalog database directly on Docker's shared `coolify` network as
+  # casebible-pg:5432. Its tailscale TCP serve on 100.91.190.107:5433 refuses connections from containers. The
+  # password comes from a mounted file, never from an environment value.
+  INTAKE_CATALOG_DSN: postgresql://metabase_ro@casebible-pg:5432/casebible
+  INTAKE_CATALOG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
   INTAKE_VAULT_BUCKET: ${INTAKE_VAULT_BUCKET:-salem-data}
-  # provider:bucket entries the index reads. B2 salem-data first; add r2:<bucket> entries once the R2 credential
-  # document is mounted and listed in OBJECT_STORES_JSON.
-  INTAKE_SOURCE_BUCKETS: ${INTAKE_SOURCE_BUCKETS:-b2:salem-data}
-  INTAKE_CATALOG_PATH_PREFIX: ${INTAKE_CATALOG_PATH_PREFIX:-}
   INTAKE_CATALOG_LIMIT: ${INTAKE_CATALOG_LIMIT:-0}
 
   # Object store, Probata's convention (source_roots.py). Add "r2":"/run/secrets/casebible-r2.json" when R2 is on.
   OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
   INTAKE_OBJECT_STORE_SCHEME: b2
+  # Select-and-mark and move (ADR-0101, owner 2026-10-31). Manifests and owner-directed moves use the
+  # existing scoped key in casebible-b2.json (bucket salem-data: list, read, write, delete; no account access).
+  INTAKE_MANIFEST_WRITE_CREDENTIALS: ${INTAKE_MANIFEST_WRITE_CREDENTIALS:-/run/secrets/casebible-b2.json}
 
   # What a message export / AI chat export / archive does (owner 2026-10-02).
   INTAKE_CONVERSATION_MODE: ${INTAKE_CONVERSATION_MODE:-chunk}
@@ -154,14 +154,15 @@ x-superindex-env: &superindex-env
 x-superindex-volumes: &superindex-volumes
   - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
   - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
+  # Owner, 2026-11-01: the bucket through OpenList's WebDAV mount on the host, read-only; b2/salem-data is under it. Reads add no disk use.
+  - /srv/openlist:/mnt/si_openlist:ro,rslave
   - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
   - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool
   - /data/consignatio/volumes/superindex/home:/home/superindex
   # Read-only credential documents, Probata's convention.
   - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
   - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
-  - /data/probata/secrets/workspace/service-token:/run/secrets/propria-workspace-token:ro
-  - /data/probata/secrets/proffer/service-token:/run/secrets/proffer-service-token:ro
+  - /data/probata/secrets/casebible/metabase-ro:/run/secrets/intake-catalog-readonly:ro
 
 services:
   superindex:
@@ -173,6 +174,7 @@ services:
       - "100.91.190.107:8765:8765"
     volumes: *superindex-volumes
     environment: *superindex-env
+    networks: [coolify]
 
   superindex-worker:
     build: *superindex-build
@@ -189,12 +191,13 @@ services:
     memswap_limit: 4g
     cpus: 3
     volumes: *superindex-volumes
+    networks: [coolify]
     environment:
       <<: *superindex-env
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: superindex
-      SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-4}
+      SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-16}
       INTAKE_EXTRACT_RSS_LIMIT_MB: ${INTAKE_EXTRACT_RSS_LIMIT_MB:-3000}
       INTAKE_EXTRACT_TIME_BUDGET_S: ${INTAKE_EXTRACT_TIME_BUDGET_S:-0}
       INTAKE_GRAPH_MIN_INTERVAL_HOURS: ${INTAKE_GRAPH_MIN_INTERVAL_HOURS:-24}
@@ -203,3 +206,8 @@ services:
       INTAKE_SUMMARY_MAX_DOCS_PER_PASS: ${INTAKE_SUMMARY_MAX_DOCS_PER_PASS:-200}
       INTAKE_SUMMARY_EXTENSIONS: ${INTAKE_SUMMARY_EXTENSIONS:-}
       OMP_NUM_THREADS: "3"
+
+networks:
+  # Docker's shared Coolify network, where casebible-pg answers by name.
+  coolify:
+    external: true

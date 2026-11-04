@@ -14,7 +14,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getCourtReadiness } from "@/lib/api-client";
-import { useFixedCase } from "@/lib/fixed-case-context";
 import type { CourtReadiness, CourtReadinessBlocker, EvidenceItem } from "@/lib/shared/types";
 
 const BLOCKER_LABELS: Record<CourtReadinessBlocker, string> = {
@@ -109,7 +108,7 @@ function ReadinessContent({ readiness }: { readiness: CourtReadiness }) {
 }
 
 export function CourtReadinessDialog({ item }: { item: EvidenceItem }) {
-  const { mode } = useFixedCase();
+  const mode = "LIVE";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [readiness, setReadiness] = useState<CourtReadiness | null>(null);

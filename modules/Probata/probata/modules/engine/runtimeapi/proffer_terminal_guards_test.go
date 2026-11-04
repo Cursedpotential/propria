@@ -76,7 +76,7 @@ func TestTerminalStaleGatesNeverPersistDecisions(t *testing.T) {
 				order := []string{}
 				repairs := &repairWriterStub{order: &order}
 				handlers := &handlerDecisionWriterStub{order: &order}
-				guarded, err := NewPreviewHTTPHandler(workflow, store, repairs, handlers, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t))
+				guarded, err := NewPreviewHTTPHandler(workflow, store, repairs, handlers, bytes.Repeat([]byte("k"), 32))
 				require.NoError(t, err)
 				before := len(store.entries[handle].projections)
 				response := servePreview(guarded.Routes(), http.MethodPost, "/reference-import/previews/"+handle+"/"+route.path, []byte(route.body))

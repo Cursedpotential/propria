@@ -27,22 +27,22 @@ const sbvBatchBytes = 4 * 1024 * 1024
 // Inputs: authenticated selection and configured source opener. Outputs: bounded extraction receipts.
 // Effects: original GET, private scratch staging and hosted context publication; never custody or models.
 type SBVContextActivities struct {
-	backendURL, token, scratchRoot string
-	opener                         humancontext.SourceOpener
+	backendURL, scratchRoot string
+	opener                  humancontext.SourceOpener
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
-// Inputs: backend URL, service token, preprovisioned DeriveScratchDir and HumanObjectSource opener.
+// Inputs: backend URL, preprovisioned DeriveScratchDir and HumanObjectSource opener.
 // Output: Activity implementation. Effects: none; register Extract on the existing Go worker.
-func NewSBVContextActivities(backendURL, token, scratchRoot string, opener humancontext.SourceOpener) (*SBVContextActivities, error) {
+func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext.SourceOpener) (*SBVContextActivities, error) {
 	if opener == nil || strings.TrimSpace(scratchRoot) == "" {
 		return nil, errors.New("SBV source opener and scratch root required")
 	}
 	// Subject belongs to each request; validate static transport settings with a non-persisted sentinel.
-	if _, err := sbvadapter.NewContextBackend(backendURL, token, "configuration-check"); err != nil {
+	if _, err := sbvadapter.NewContextBackend(backendURL, "configuration-check"); err != nil {
 		return nil, err
 	}
-	return &SBVContextActivities{backendURL: backendURL, token: token, scratchRoot: scratchRoot, opener: opener}, nil
+	return &SBVContextActivities{backendURL: backendURL, scratchRoot: scratchRoot, opener: opener}, nil
 }
 
 // SBVContextReceipt records extraction only; independent verification is a separate Activity.
@@ -73,10 +73,10 @@ type sbvSourceVersion struct {
 }
 
 func sbvSelection(in SynapseRequest) (sbvadapter.ContextSelection, error) {
-	if in.Mode != "LIVE" || in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
-		return sbvadapter.ContextSelection{}, errors.New("exact LIVE SBV source selection required")
+	if in.Subject == "" || in.MatterID == "" || in.UnitID == "" || in.OccurrenceID == "" || in.VersionID == "" || in.GenerationID == "" {
+		return sbvadapter.ContextSelection{}, errors.New("exact SBV source selection required")
 	}
-	return sbvadapter.ContextSelection{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, GenerationID: in.GenerationID, Mode: in.Mode}, nil
+	return sbvadapter.ContextSelection{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, GenerationID: in.GenerationID}, nil
 }
 func sbvOriginal(source sbvSourceVersion, in SynapseRequest) (humancontext.Source, error) {
 	if source.MatterID != in.MatterID || source.UnitID != in.UnitID || source.OccurrenceID != in.OccurrenceID || source.VersionID != in.VersionID || source.SourceKind != "human_messaging" || source.SourceRef == "" || source.ProviderVersionID == "" {
@@ -138,7 +138,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err != nil {
 		return empty, err
 	}
-	backend, err := sbvadapter.NewContextBackend(a.backendURL, a.token, in.Subject)
+	backend, err := sbvadapter.NewContextBackend(a.backendURL, in.Subject)
 	if err != nil {
 		return empty, err
 	}
@@ -219,9 +219,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 				return errors.New("SBV wire batch encoding failed")
 			}
 		}
-		if len(body) > sbvBatchBytes {
-			return errors.New("SBV single native record exceeds publication bound; source remains retained")
-		}
+		// A single record larger than sbvBatchBytes is published alone as its own batch: there is no per-record size cap.
 		batch.WireRecords = candidate.WireRecords
 		digest.Write(wire)
 		digest.Write([]byte{'\n'})
@@ -234,9 +232,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err := importer.ParseWithArtifacts(ctx, buffered, in.VersionID, sink, emit); err != nil {
 		return empty, errors.New("SBV source parsing or artifact publication failed")
 	}
-	if count == 0 {
-		return empty, errors.New("SBV parser emitted no records")
-	}
+	// An empty backup is a complete extraction of 0 records, not an error.
 	if err := flush(); err != nil {
 		return empty, err
 	}

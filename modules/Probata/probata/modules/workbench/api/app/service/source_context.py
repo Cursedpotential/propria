@@ -11,7 +11,7 @@ import hashlib
 import json
 
 from app.service.matter_mode import MatterModeError, require_scope
-from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _require_mode, _validated
+from app.service.proffer import ProfferError, _json_payload, _mode_payload, _request, _validated
 from app.types.source_context import ProfferRunSourceContext, SourceContextCreateRequest, SourceContextReceipt
 from app.types.proffer import MatterMode, ProfferDecisionActor
 
@@ -22,7 +22,6 @@ async def run_source_context(preview_handle: str, *, mode: MatterMode) -> Proffe
     Mode ownership is proven from durable state first (it survives a BFF restart);
     the engine answer is validated fail-closed and echoed with the active mode.
     """
-    await _require_mode(preview_handle, mode)
     response = await _request("GET", f"/reference-import/previews/{preview_handle}/source-context")
     result = _validated(
         ProfferRunSourceContext,
@@ -46,12 +45,8 @@ async def create_source_context(
     Effects: authenticated idempotent POST; Dev denies before hashing/dispatch.
     Pick over run_source_context for a new append-only operator context revision.
     """
-    if mode == "DEV":
-        raise ProfferError("Development writes require an isolated data workspace; no source context was dispatched", 409)
-    if request.matter_mode != mode:
-        raise ProfferError("matter_mode in the source-context body must match the mode query", 409)
     try:
-        require_scope(mode, request.matter_id, request.court_case_id)
+        require_scope(request.matter_id, request.court_case_id)
     except MatterModeError as error:
         raise ProfferError(error.detail, error.status_code) from None
     canonical = json.dumps(

@@ -8,8 +8,9 @@ export type NativeFields = Record<string, unknown>;
 export interface ContextSelection { unit_id: string; occurrence_id: string; version_id: string; generation_id?: string }
 export interface ContextSourceVersion { matter_id: string; unit_id: string; occurrence_id: string; version_id: string; source_ref: string; provider_version_id?: string | null; source_kind: "ai_conversation" | "human_messaging" | "document" | "image" | "geodata"; attribution: "first_party" | "second_party" | "owner_ai" | "unknown"; acquired_at?: string | null; raw_acquired_at?: string | null; metadata: NativeFields }
 export interface ContextGeneration { generation_id: string; parser_id: string; parser_version: string; metadata: NativeFields }
-export interface ContextRecord { native_id: string; ordinal: number; locator: NativeFields; kind: string; content?: string | null; role?: string | null; parent_native_ids: string[]; branch_id?: string | null; occurred_at?: string | null; known_at?: string | null; raw_time?: string | null; native: NativeFields }
-export interface ContextSourceEnvelope { scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string } }
+/** `warning` is set client-side when the record fails an identity, locator or ordering check; the record is still shown with the warning. */
+export interface ContextRecord { warning?: string; native_id: string; ordinal: number; locator: NativeFields; kind: string; content?: string | null; role?: string | null; parent_native_ids: string[]; branch_id?: string | null; occurred_at?: string | null; known_at?: string | null; raw_time?: string | null; native: NativeFields }
+export interface ContextSourceEnvelope { warnings?: string[]; scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string } }
 export interface ContextGenerationEnvelope extends ContextSourceEnvelope { generation: ContextGeneration }
 export interface ContextRecordsEnvelope extends ContextGenerationEnvelope { items: ContextRecord[]; next_after_ordinal: number | null }
 
@@ -26,20 +27,26 @@ function coordinates(selection: ContextSelection): URLSearchParams {
   return params;
 }
 
-/** Validate returned source/generation identity before records enter the reader cache. */
+/** Check returned source/generation identity and list every mismatch as a warning; never throws, so one bad echo cannot blank the page.
+ * Inputs: the envelope and the requested selection. Output: the same envelope with `warnings` naming each difference. Effects: none.
+ */
 function validateSelection<T extends ContextSourceEnvelope>(body: T, selection: ContextSelection): T {
-  if (!body.source || !body.selection || typeof body.scope !== "string" || !body.catalog) throw new Error("Canonical reader returned an incomplete source envelope.");
+  const warnings: string[] = [];
+  if (!body.source || !body.selection || typeof body.scope !== "string" || !body.catalog) warnings.push("The reader returned an incomplete source envelope.");
   for (const key of ["unit_id", "occurrence_id", "version_id"] as const) {
-    if (body.selection[key] !== selection[key] || body.source[key] !== selection[key]) throw new Error(`Canonical reader returned a different ${key}.`);
+    if (body.selection && body.selection[key] !== selection[key]) warnings.push(`The reader echoed a different ${key} (${String(body.selection[key])}).`);
+    if (body.source && body.source[key] !== selection[key]) warnings.push(`The source record carries a different ${key} (${String(body.source[key])}).`);
   }
-  if (selection.generation_id && body.selection.generation_id !== selection.generation_id) throw new Error("Canonical reader returned a different generation.");
-  return body;
+  if (selection.generation_id && body.selection && body.selection.generation_id !== selection.generation_id) warnings.push(`The reader echoed a different generation (${String(body.selection.generation_id)}).`);
+  return { ...body, warnings };
 }
 
 /** Request one native envelope; HTTP failures remain explicit and never trigger legacy fallback. */
 async function read<T extends ContextSourceEnvelope>(operation: string, selection: ContextSelection, params: URLSearchParams, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${prefix}/${operation}?${params}`, { credentials: "same-origin", signal });
-  const body = await response.json();
+  const raw = await response.text();
+  let body: any;
+  try { body = raw ? JSON.parse(raw) : {}; } catch { body = { detail: raw.slice(0, 500) }; }
   if (!response.ok) throw new ApiError(typeof body.detail === "string" ? body.detail : body.detail?.message || `Canonical reader unavailable (${response.status}).`, response.status, body);
   return validateSelection(body as T, selection);
 }
@@ -51,7 +58,7 @@ export function readContextSource(selection: ContextSelection, signal?: AbortSig
 export async function readContextGeneration(selection: ContextSelection, signal?: AbortSignal): Promise<ContextGenerationEnvelope> {
   if (!selection.generation_id) throw new Error("Select an exact parser generation before reading its records.");
   const body = await read<ContextGenerationEnvelope>("generation", selection, coordinates(selection), signal);
-  if (body.generation?.generation_id !== selection.generation_id) throw new Error("Canonical generation payload does not match the selection.");
+  if (body.generation?.generation_id !== selection.generation_id) return { ...body, warnings: [...(body.warnings ?? []), "The generation payload does not match the selected generation."] };
   return body;
 }
 
@@ -61,14 +68,24 @@ export async function readContextRecords(selection: ContextSelection, afterOrdin
   if (!Number.isSafeInteger(afterOrdinal) || afterOrdinal < -1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 500) throw new Error("Invalid canonical record page bounds.");
   const params = coordinates(selection); params.set("after_ordinal", String(afterOrdinal)); params.set("limit", String(limit));
   const body = await read<ContextRecordsEnvelope>("records", selection, params, signal);
-  if (body.generation?.generation_id !== selection.generation_id || !Array.isArray(body.items)) throw new Error("Canonical record page returned a different generation or invalid records.");
+  if (!Array.isArray(body.items)) throw new Error("The record page has no items list; the reader answered with an unexpected body.");
+  const warnings = [...(body.warnings ?? [])];
+  if (body.generation?.generation_id !== selection.generation_id) warnings.push("The record page names a different generation than the one selected.");
   let ordinal = afterOrdinal;
-  for (const item of body.items) {
-    if (typeof item.native_id !== "string" || !item.native_id || !Number.isSafeInteger(item.ordinal) || item.ordinal <= ordinal || !item.locator || !Object.keys(item.locator).length) throw new Error("Canonical records did not preserve source identity, locator or ordinal ordering.");
-    ordinal = item.ordinal;
+  const items = body.items.map((item) => {
+    const problems: string[] = [];
+    if (typeof item.native_id !== "string" || !item.native_id) problems.push("no native id");
+    if (!Number.isSafeInteger(item.ordinal) || item.ordinal <= ordinal) problems.push("source order is not increasing");
+    if (!item.locator || !Object.keys(item.locator).length) problems.push("no source locator");
+    if (Number.isSafeInteger(item.ordinal)) ordinal = Math.max(ordinal, item.ordinal);
+    return problems.length ? { ...item, native_id: item.native_id || `record-${String(item.ordinal)}`, warning: `This record ${problems.join(" and ")}.` } : item;
+  });
+  const cursor = body.next_after_ordinal;
+  if (cursor !== null && (!Number.isSafeInteger(cursor) || cursor <= afterOrdinal)) {
+    warnings.push("The reader returned a cursor that does not advance; no further pages are requested.");
+    return { ...body, items, warnings, next_after_ordinal: null };
   }
-  if (body.next_after_ordinal !== null && (!Number.isSafeInteger(body.next_after_ordinal) || body.next_after_ordinal < ordinal || body.next_after_ordinal <= afterOrdinal)) throw new Error("Canonical reader returned a non-advancing ordinal cursor.");
-  return body;
+  return { ...body, items, warnings };
 }
 
 /** Link the exact authorized original; source bytes remain independent of successful processing. */

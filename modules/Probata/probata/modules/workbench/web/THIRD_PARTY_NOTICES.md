@@ -96,3 +96,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Dremio OSS (`dremio/dremio-oss`) - transplanted selection UI
+
+- **Project:** [dremio/dremio-oss](https://github.com/dremio/dremio-oss), release 26.0.5,
+  commit `799ccbda47e6f2e1bfacf1ccbded174e00d4150a`
+- **License:** Apache License 2.0 (`src/donors/dremio/LICENSE`, `NOTICE`; Copyright Dremio Corporation)
+- **Mode:** PART (web UI only; the Dremio engine is not run). Exact files, SHA-256 and adaptations:
+  `src/donors/dremio/UPSTREAM.json`; capability checklist: `src/donors/dremio/CAPABILITIES.md`.
+- **What was taken:** the Spaces/folder tree, finder navigation, breadcrumbs, catalog listing, label
+  and wiki components, SVG icons (`dac/ui-lib/icons/dremio-dark`) and message strings, ported file by
+  file with the data layer replaced by an adapter over `/api/intake`. Each ported file keeps the
+  upstream copyright header and names the upstream file it derives from; pristine copies are under
+  `src/donors/dremio/upstream/`.
+- **Changes:** modified for React 19, plain objects instead of Immutable/redux, and the workspace
+  charcoal and blue/slate tokens. Not endorsed by or affiliated with Dremio Corporation.

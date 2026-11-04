@@ -1,0 +1,87 @@
+"""One OpenAI-compatible client for the LiteLLM proxy; the only way this API calls a model.
+
+Configuration: ``LITELLM_BASE_URL`` (required, e.g. ``http://litellm:4000/v1``) and optional
+``LITELLM_API_KEY_FILE`` (a file holding the proxy key; read on every call so rotation needs no restart).
+Failures raise ``LLMError`` carrying the proxy's status and body; nothing is retried or swallowed.
+
+Byline: Claude Code · Opus 5.5 · 2026-10-31 -- replaces the Agno model chain (settings, registry, embedder, reranker).
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+
+class LLMError(RuntimeError):
+    """A LiteLLM call failed or the client is not configured; the message names the cause."""
+
+
+def _base_url() -> str:
+    """Return LITELLM_BASE_URL without a trailing slash, or raise LLMError when it is unset."""
+    url = os.environ.get("LITELLM_BASE_URL", "").strip().rstrip("/")
+    if not url:
+        raise LLMError("LITELLM_BASE_URL is not set; model calls go through the LiteLLM proxy")
+    return url
+
+
+def _headers() -> dict[str, str]:
+    """Return JSON headers plus the bearer from LITELLM_API_KEY_FILE when that variable is set."""
+    headers = {"Content-Type": "application/json"}
+    key_file = os.environ.get("LITELLM_API_KEY_FILE", "").strip()
+    if key_file:
+        try:
+            key = Path(key_file).read_text(encoding="utf-8").strip()
+        except OSError as error:
+            raise LLMError(f"LITELLM_API_KEY_FILE is unreadable: {error}") from None
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
+def _post(path: str, body: dict[str, Any], timeout: float | None) -> dict[str, Any]:
+    """POST ``body`` to the proxy and return its JSON object; raise LLMError with status and body on failure."""
+    try:
+        response = httpx.post(f"{_base_url()}{path}", headers=_headers(), json=body, timeout=timeout)
+    except httpx.HTTPError as error:
+        raise LLMError(f"LiteLLM request to {path} failed: {type(error).__name__}: {error}") from None
+    if response.status_code != 200:
+        raise LLMError(f"LiteLLM {path} returned {response.status_code}: {response.text}")
+    try:
+        return response.json()
+    except ValueError:
+        raise LLMError(f"LiteLLM {path} returned a non-JSON body: {response.text}") from None
+
+
+def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = None, **params: Any) -> str:
+    """Return the assistant text for a chat completion.
+
+    Inputs: proxy model alias, OpenAI-format messages and extra parameters (temperature, response_format...).
+    Output: the first choice's message content. Side effects: one HTTP call to the proxy.
+    Pick this for every text generation; use ``embed`` for vectors.
+    """
+    data = _post("/chat/completions", {"model": model, "messages": messages, **params}, timeout)
+    try:
+        return data["choices"][0]["message"]["content"] or ""
+    except (KeyError, IndexError, TypeError):
+        raise LLMError(f"LiteLLM chat response has no message content: {data}") from None
+
+
+def embed(model: str, texts: list[str], *, timeout: float | None = None, **params: Any) -> list[list[float]]:
+    """Return one embedding vector per input text, in input order.
+
+    Inputs: proxy embedding alias and the texts. Output: list of float vectors.
+    Side effects: one HTTP call to the proxy. Pick this for every embedding; use ``chat`` for generation.
+    """
+    data = _post("/embeddings", {"model": model, "input": texts, **params}, timeout)
+    try:
+        rows = sorted(data["data"], key=lambda row: row["index"])
+        vectors = [row["embedding"] for row in rows]
+    except (KeyError, TypeError):
+        raise LLMError(f"LiteLLM embeddings response is malformed: {data}") from None
+    if len(vectors) != len(texts):
+        raise LLMError(f"LiteLLM returned {len(vectors)} embeddings for {len(texts)} inputs")
+    return vectors

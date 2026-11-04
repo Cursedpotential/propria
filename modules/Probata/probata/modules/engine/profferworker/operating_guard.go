@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 
 	"go.temporal.io/sdk/activity"
@@ -28,7 +29,7 @@ type operatingRegistrar struct{ completeRegistrar }
 
 // RegisterActivityWithOptions fences the reviewed Proffer import registration families.
 // Inputs: the original typed function and registered name. Outputs: the same function signature.
-// Effects: registration only; rejected unknown/DEV/foreign-scope invocations never call the body.
+// Effects: registration only; a foreign-scope invocation never calls the body. There is only Live: no mode is checked.
 // Independent governed maintenance Activities remain unchanged; extraction and
 // Python publishers use separate typed admission at their own write boundaries.
 func (r operatingRegistrar) RegisterActivityWithOptions(fn interface{}, options activity.RegisterOptions) {
@@ -58,15 +59,16 @@ func guardedImportActivity(name string) bool {
 	return false
 }
 
-// guardImportActivity preserves SDK argument/return types and rejects unexpected registered
-// signatures at startup. Only the reviewed concrete payload types below can authorize a body.
+// guardImportActivity preserves SDK argument/return types. An unexpected signature is registered unguarded and
+// logged, never a startup panic. Only the reviewed concrete payload types below can authorize a body.
 func guardImportActivity(fn interface{}, name string) interface{} {
 	value := reflect.ValueOf(fn)
 	signature := value.Type()
 	errorType := reflect.TypeOf((*error)(nil)).Elem()
 	if signature.Kind() != reflect.Func || signature.NumIn() != 2 || signature.In(0) != reflect.TypeOf((*context.Context)(nil)).Elem() ||
 		signature.NumOut() != 2 || signature.Out(1) != errorType {
-		panic("operating guard: unreviewed import Activity signature: " + name)
+		slog.Error("operating guard: unreviewed import Activity signature registered without the identity check", "activity", name)
+		return fn
 	}
 	return reflect.MakeFunc(signature, func(args []reflect.Value) []reflect.Value {
 		if err := importActivityAdmission(args[1].Interface()); err != nil {
@@ -78,31 +80,28 @@ func guardImportActivity(fn interface{}, name string) interface{} {
 }
 
 func importActivityAdmission(payload interface{}) error {
-	var mode, matter, court string
+	var matter, court string
 	switch req := payload.(type) {
 	case proffer.StageRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case repairplan.StepRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case repairplan.ReceiptRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case proffer.HandlerRecoveryRequest:
 		return importActivityAdmission(req.Request)
 	case proffer.PreviewPublicationRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case proffer.AutoApprovalRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case activities.ListBatchFolderRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case activities.BindImportOperationRequest:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	case activities.AICandidateStageInput:
-		mode, matter, court = req.OperatingMode, req.MatterID, req.CourtCaseID
+		matter, court = req.MatterID, req.CourtCaseID
 	default:
 		return fmt.Errorf("unreviewed import Activity payload %T", payload)
-	}
-	if err := caseidentity.RequireCanonicalWrite(caseidentity.Mode(mode)); err != nil {
-		return err
 	}
 	if !caseidentity.AdmittedIdentity(matter, court) {
 		return errors.New("import Activity requires the approved case identity")

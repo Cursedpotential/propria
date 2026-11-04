@@ -41,7 +41,7 @@ func readerTestHandler(t *testing.T, reader sourcecontext.Validator) (*PreviewHT
 	t.Helper()
 	store := NewMemoryPreviewStore(&countingEntropy{next: 1})
 	workflow := &previewWorkflowStub{state: proffer.PreviewState{Phase: proffer.PhaseAwaitingDecision}}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), reader)
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), reader)
 	require.NoError(t, err)
 	return handler, startPreview(t, handler)
 }

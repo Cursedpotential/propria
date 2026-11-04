@@ -47,7 +47,7 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 				return ContextSourceRegistrationResult{SourceVersionRef: "registered-version", ReceiptRef: "registration-receipt", Status: "registered"}, nil
 			}, activity.RegisterOptions{Name: contextRegisterActivityName})
 			previous := ""
-			for _, spec := range []struct{ name, stage string }{{humancontext.FrameActivity, "framed"}, {humancontext.ExtractActivity, "extracted"}, {humancontext.ChunkActivity, "chunked"}, {humancontext.IndexActivity, "published"}, {humancontext.VerifyActivity, "verified"}} {
+			for _, spec := range []struct{ name, stage string }{{humancontext.FrameActivity, "framed"}, {humancontext.ExtractActivity, "extracted"}, {humancontext.ChunkActivity, "chunked"}} {
 				spec := spec
 				env.RegisterActivityWithOptions(func(_ctx context.Context, req humancontext.Request) (humancontext.Result, error) {
 					order = append(order, spec.name)
@@ -63,11 +63,6 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 					if spec.stage == "chunked" && activity.GetInfo(_ctx).TaskQueue != ContextChunksTaskQueue {
 						t.Error("native chunk planner did not use the existing Python queue")
 					}
-					if spec.stage == "published" || spec.stage == "verified" {
-						if req.ChunkManifestRef != "file:///synthetic/chunked.json" {
-							t.Error("chunk plan reference was lost")
-						}
-					}
 					previous = "file:///synthetic/" + spec.stage + ".json"
 					result := humancontext.Result{ContractVersion: humancontext.Contract, Stage: spec.stage, Status: "complete", ManifestRef: previous, ReceiptRef: spec.stage + "-receipt", Records: 3}
 					if spec.stage != "framed" {
@@ -76,15 +71,8 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 							result.Status = "partial"
 						}
 					}
-					if spec.stage == "chunked" || spec.stage == "published" || spec.stage == "verified" {
+					if spec.stage == "chunked" {
 						result.Chunks = 2
-					}
-					if spec.stage == "published" || spec.stage == "verified" {
-						result.Published = 2
-						result.IndexKind = humancontext.IndexKind
-					}
-					if spec.stage == "verified" {
-						result.Verified = result.Published
 					}
 					return result, nil
 				}, activity.RegisterOptions{Name: spec.name})
@@ -97,7 +85,7 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 			if err := env.GetWorkflowResult(&result); err != nil {
 				t.Fatal(err)
 			}
-			wantOrder := []string{contextRegisterActivityName, humancontext.FrameActivity, humancontext.ExtractActivity, humancontext.ChunkActivity, humancontext.IndexActivity, humancontext.VerifyActivity}
+			wantOrder := []string{contextRegisterActivityName, humancontext.FrameActivity, humancontext.ExtractActivity, humancontext.ChunkActivity}
 			if !reflect.DeepEqual(order, wantOrder) {
 				t.Fatalf("unexpected activities: %v", order)
 			}
@@ -105,11 +93,8 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 				t.Fatal("native summary absent")
 			}
 			c := result.Context
-			if c.ActorSubjectUID != input.ActorSubjectUID || c.SourceVersionRef != "registered-version" || c.Human.Verified != 2 || c.Human.Chunks != 2 || c.Human.Pending != pending || c.Human.ExtractedRef == "" || c.Human.ChunkManifestRef == "" || c.Human.VerificationRef == "" {
+			if c.ActorSubjectUID != input.ActorSubjectUID || c.SourceVersionRef != "registered-version" || c.Human.Chunks != 2 || c.Human.Pending != pending || c.Human.ExtractedRef == "" || c.Human.ChunkManifestRef == "" {
 				t.Fatalf("native outcome lost: %+v", c)
-			}
-			if c.Human.IndexKind != humancontext.IndexKind {
-				t.Fatal("native index kind was lost from the receipt summary")
 			}
 			if c.Package != nil || c.PreparedRef != "" || c.WorkProductsRef != "" || c.PublicationRef != "" || c.VerificationRef != "" || result.AIContent != nil {
 				t.Fatal("human output populated AI fields")
@@ -216,12 +201,12 @@ func TestHumanContextReceiptRejectsFalseCompletion(t *testing.T) {
 	}
 }
 
-// TestHumanContextStopsDescendantsAndRetainsNativeLineage checks failure isolation and chunk-only publication.
-// Inputs: synthetic extraction/chunk failures, short publication or the retired message index kind.
+// TestHumanContextStopsDescendantsAndRetainsNativeLineage checks failure isolation.
+// Inputs: synthetic extraction/chunk failures.
 // Outputs: partial status and last usable bundle references. Effects: SDK memory environment only.
 // Choose to ensure extraction stays viewable independently of chunk planning and publication status.
 func TestHumanContextStopsDescendantsAndRetainsNativeLineage(t *testing.T) {
-	for _, failure := range []string{"extract", "chunk", "missing_chunk_receipt", "publication_count", "message_index"} {
+	for _, failure := range []string{"extract", "chunk", "missing_chunk_receipt"} {
 		t.Run(failure, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
@@ -231,7 +216,7 @@ func TestHumanContextStopsDescendantsAndRetainsNativeLineage(t *testing.T) {
 				return ContextSourceRegistrationResult{Status: "registered", SourceVersionRef: "registered-version", ReceiptRef: "registration-receipt"}, nil
 			}, activity.RegisterOptions{Name: contextRegisterActivityName})
 			var order []string
-			for _, spec := range []struct{ name, stage string }{{humancontext.FrameActivity, "framed"}, {humancontext.ExtractActivity, "extracted"}, {humancontext.ChunkActivity, "chunked"}, {humancontext.IndexActivity, "published"}} {
+			for _, spec := range []struct{ name, stage string }{{humancontext.FrameActivity, "framed"}, {humancontext.ExtractActivity, "extracted"}, {humancontext.ChunkActivity, "chunked"}} {
 				spec := spec
 				env.RegisterActivityWithOptions(func(_ context.Context, req humancontext.Request) (humancontext.Result, error) {
 					order = append(order, spec.stage)
@@ -239,19 +224,11 @@ func TestHumanContextStopsDescendantsAndRetainsNativeLineage(t *testing.T) {
 						return humancontext.Result{}, temporal.NewNonRetryableApplicationError("synthetic stage unavailable", "synthetic", errors.New("unavailable"))
 					}
 					result := humancontext.Result{ContractVersion: humancontext.Contract, Stage: spec.stage, Status: "complete", ManifestRef: "file:///synthetic/" + spec.stage + ".json", ReceiptRef: "synthetic-" + spec.stage + "-receipt", Records: 3}
-					if spec.stage == "chunked" || spec.stage == "published" {
+					if spec.stage == "chunked" {
 						result.Chunks = 2
 					}
 					if failure == "missing_chunk_receipt" && spec.stage == "chunked" {
 						result.ReceiptRef = ""
-					}
-					if spec.stage == "published" {
-						result.IndexKind = humancontext.IndexKind
-						if failure == "message_index" {
-							result.IndexKind = "native-human-message-projections-v1"
-							result.Published = 2
-						}
-						// publication_count intentionally reports zero published chunks.
 					}
 					return result, nil
 				}, activity.RegisterOptions{Name: spec.name})
@@ -268,7 +245,7 @@ func TestHumanContextStopsDescendantsAndRetainsNativeLineage(t *testing.T) {
 				t.Fatal("native partial summary missing")
 			}
 			c := result.Context
-			if c.Status != "partial" || c.Human.FramedRef == "" || c.Human.VerificationRef != "" || c.Package != nil {
+			if c.Status != "partial" || c.Human.FramedRef == "" || c.Package != nil {
 				t.Fatalf("invalid failure outcome: %+v", c)
 			}
 			wantOrder, wantReason := []string{"framed", "extracted"}, "extracted_failed"
@@ -280,12 +257,6 @@ func TestHumanContextStopsDescendantsAndRetainsNativeLineage(t *testing.T) {
 			}
 			if failure == "missing_chunk_receipt" {
 				wantReason = "chunked_receipt_invalid"
-			}
-			if failure == "publication_count" || failure == "message_index" {
-				wantOrder, wantReason = append(wantOrder, "published"), "publication_count_mismatch"
-				if failure == "message_index" {
-					wantReason = "chunk_index_kind_mismatch"
-				}
 			}
 			if !reflect.DeepEqual(order, wantOrder) || c.Reason != wantReason {
 				t.Fatalf("unexpected descendants: %v, %s", order, c.Reason)

@@ -51,7 +51,7 @@ def test_pending_batch_selects_only_unpublished_ready_identities_and_newest_good
 ):
     """Keep dedup, ledger exclusion and per-slot newest-good behavior after payload filtering."""
     out = tmp_path / "lake"
-    chunks = out / "datasets" / "chunks"
+    chunks = out / "si_datasets" / "chunks"
     chunks.mkdir(parents=True)
     chunk_rows = []
     for content_hash, documents in {
@@ -121,7 +121,7 @@ def test_pending_batch_selects_only_unpublished_ready_identities_and_newest_good
             pa.Table.from_pylist(rows, schema=vector_schema()), folder / "vectors.parquet"
         )
 
-    published = out / "datasets" / "published"
+    published = out / "si_datasets" / "published"
     published.mkdir(parents=True)
     pq.write_table(
         pa.Table.from_pylist(
@@ -150,7 +150,7 @@ def test_pending_batch_selects_only_unpublished_ready_identities_and_newest_good
 async def test_publish_uses_64_object_batches_and_ledgers_all_130_identities(tmp_path: Path):
     """Bound each upsert call while preserving one immutable ledger identity per chunk."""
     out = tmp_path / "lake"
-    chunks = out / "datasets" / "chunks"
+    chunks = out / "si_datasets" / "chunks"
     chunks.mkdir(parents=True)
     identities = [("v1", f"{index:064x}") for index in range(130)]
     pq.write_table(
@@ -220,7 +220,7 @@ async def test_publish_uses_64_object_batches_and_ledgers_all_130_identities(tmp
         (version, content_hash, chunk_object_id(version, content_hash))
         for version, content_hash in identities
     }
-    published = out / "datasets" / "published"
+    published = out / "si_datasets" / "published"
     shards = list(published.glob("*.parquet"))
     assert len(shards) == 3
     ledger_rows = [row for shard in shards for row in pq.read_table(shard).to_pylist()]
@@ -259,7 +259,7 @@ async def test_publish_spills_inside_output_bind_and_writes_ledger():
     finally:
         con.close()
 
-    chunks = out / "datasets" / "chunks"
+    chunks = out / "si_datasets" / "chunks"
     chunks.mkdir(parents=True)
     content_hash = "a" * 64
     pq.write_table(
@@ -305,11 +305,11 @@ async def test_publish_spills_inside_output_bind_and_writes_ledger():
     result = await publish_pending(out, store, [slot], max_objects=1, run_id="spill-test")
     assert result == {"published": 1, "more": False}
     assert len(store.objects) == 1
-    ledger_files = list((out / "datasets" / "published").glob("*.parquet"))
+    ledger_files = list((out / "si_datasets" / "published").glob("*.parquet"))
     assert len(ledger_files) == 1
     assert pq.read_table(ledger_files[0]).column("content_hash").to_pylist() == [content_hash]
 
-    locators = out / "datasets" / "locators"
+    locators = out / "si_datasets" / "locators"
     locators.mkdir(parents=True)
     pq.write_table(
         pa.Table.from_pylist(
@@ -327,5 +327,5 @@ async def test_publish_spills_inside_output_bind_and_writes_ledger():
     relocated = await relocate_moved(out, store, max_objects=1, run_id="spill-relocate")
     assert relocated == {"patched": 1, "missing": 0}
     assert store.patches[0][1]["vault_key"] == "fixture/moved.txt"
-    assert any((out / "scratch" / "duckdb").glob("relocate-*"))
+    assert any((out / "si_scratch" / "duckdb").glob("relocate-*"))
     assert not Path("/app/.tmp").exists()

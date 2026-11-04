@@ -28,14 +28,14 @@ func (r *humanRegistryRecorder) RegisterActivityWithOptions(fn interface{}, opti
 }
 
 // TestNativeHumanRegistryPreservesLegacyAndExposesAtomicUnits verifies the complete worker's additive native seam.
-// Inputs: disabled/enabled in-memory registries. Outputs: exact four-Activity delta and callable typed bodies.
+// Inputs: disabled/enabled in-memory registries. Outputs: exact two-Activity delta and callable typed bodies.
 // Effects: no source, provider, database or Temporal calls; choose before enabling native SMS processing.
 func TestNativeHumanRegistryPreservesLegacyAndExposesAtomicUnits(t *testing.T) {
 	baseline := &registrationRecorder{}
 	RegisterAll(baseline, Registrations{})
 	native := &humanRegistryRecorder{}
 	RegisterAll(native, Registrations{HumanContext: &humancontext.Activities{}})
-	if native.workflowCount != baseline.workflowCount || len(native.names) != len(baseline.names)+4 {
+	if native.workflowCount != baseline.workflowCount || len(native.names) != len(baseline.names)+2 {
 		t.Fatal("native registry changed legacy workflow ownership or omitted atomic units")
 	}
 	counts := make(map[string]int)
@@ -47,7 +47,7 @@ func TestNativeHumanRegistryPreservesLegacyAndExposesAtomicUnits(t *testing.T) {
 			t.Fatalf("legacy registration %s changed", name)
 		}
 	}
-	for _, name := range []string{humancontext.FrameActivity, humancontext.ExtractActivity, humancontext.IndexActivity, humancontext.VerifyActivity} {
+	for _, name := range []string{humancontext.FrameActivity, humancontext.ExtractActivity} {
 		if counts[name] != 1 {
 			t.Fatalf("native activity %s registered %d times", name, counts[name])
 		}
@@ -56,7 +56,7 @@ func TestNativeHumanRegistryPreservesLegacyAndExposesAtomicUnits(t *testing.T) {
 			t.Fatalf("native activity %s lost its typed request", name)
 		}
 		_, err := fn(context.Background(), humancontext.Request{})
-		if err == nil || (err.Error() != "human bundles unavailable" && err.Error() != "human indexer unavailable") {
+		if err == nil || err.Error() != "human bundles unavailable" {
 			t.Fatalf("native %s entered unexpected admission/body: %v", name, err)
 		}
 	}

@@ -39,7 +39,7 @@ func (c *conversationRecorder) Status(context.Context, string) (flow.Progress, e
 func conversationHandler(t *testing.T) (*ConversationExtractionHTTPHandler, *conversationRecorder) {
 	t.Helper()
 	recorder := &conversationRecorder{}
-	handler, err := NewConversationExtractionHTTPHandler(recorder, serviceTokenPath(t))
+	handler, err := NewConversationExtractionHTTPHandler(recorder)
 	require.NoError(t, err)
 	handler.SetPreflightStore(admittedConversationPreflight{})
 	return handler, recorder
@@ -93,11 +93,11 @@ func TestConversationExtractionStaleConfirmationStartsNothing(t *testing.T) {
 	}
 }
 
-// TestConversationRoutesRequireTheServiceToken proves the tailnet boundary.
-func TestConversationRoutesRequireTheServiceToken(t *testing.T) {
+// TestConversationRoutesRequireAPrivatePeer proves the tailnet boundary.
+func TestConversationRoutesRequireAPrivatePeer(t *testing.T) {
 	handler, _ := conversationHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/reference-import/extractors", nil)
-	req.RemoteAddr = "100.64.1.9:3456"
+	req.RemoteAddr = "203.0.113.9:3456"
 	recorder := httptest.NewRecorder()
 	handler.Routes().ServeHTTP(recorder, req)
 	require.Equal(t, http.StatusUnauthorized, recorder.Code)

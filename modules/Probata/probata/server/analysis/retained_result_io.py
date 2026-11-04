@@ -161,7 +161,6 @@ def _binding(bundle: dict, pin: dict, stage: str) -> None:
         or bundle.get("pins") != pin
         or not isinstance(request, dict)
         or any(request.get(k) != v for k, v in pin.items())
-        or request.get("operating_mode") != "LIVE"
         or not isinstance(request.get("source"), dict)
         or not request["source"]
         or not isinstance(request.get("unit_ids"), list)

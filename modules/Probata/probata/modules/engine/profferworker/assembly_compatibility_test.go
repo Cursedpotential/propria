@@ -14,6 +14,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -108,10 +109,13 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		seen[key] = true
 		counts[entry.Kind]++
 	}
-	// +4 workflows over the 2026-10-30 main baseline: unit workspace preparation,
-	// Synapse projection, dedicated DuckDB extraction and whole-unit registration;
-	// +1 first-run unit processing (ProcessUnitWorkflow, 2026-10-31).
-	if counts["workflow"] != 45 || counts["activity"] != 147 {
+	// +3 workflows over the 2026-10-30 main baseline: unit workspace preparation,
+	// Synapse projection and whole-unit registration (DuckDBContextWorkflow and ProcessUnitWorkflow were removed
+	// 2026-10-31, superseded by PackageProcessWorkflow);
+	// +1 select and mark containers and packages (ContainerWorkflow, ADR-0101).
+	// +2 workflows and +2 Activities for STEP 2 package processing (2026-10-31): PackageProcessWorkflow,
+	// MemberExtractWorkflow, detect_member_format_activity and sbv_extract_context_activity.
+	if counts["workflow"] != 46 || counts["activity"] != 147 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -134,12 +138,17 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: "freeze_batch_unit_activity"},
 		assemblyRegistration{Kind: "activity", Name: "source_placement_admission_activity"},
 		assemblyRegistration{Kind: "workflow", Name: "portable_ai_context_workflow_v1"},
-		// Consolidation 2026-10-30: unit workspace, Synapse, dedicated DuckDB, whole-unit registration.
+		// Consolidation 2026-10-30: unit workspace, Synapse, whole-unit registration.
 		assemblyRegistration{Kind: "workflow", Name: superindex.WorkspaceWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: "SynapseContextWorkflow"},
-		assemblyRegistration{Kind: "workflow", Name: "DuckDBContextWorkflow"},
 		assemblyRegistration{Kind: "workflow", Name: superindex.IntakeUnitWorkflowName},
-		assemblyRegistration{Kind: "workflow", Name: superindex.ProcessUnitWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerWorkflowName},
+		// STEP 2 package processing, 2026-10-31.
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.PackageProcessWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.MemberExtractWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.DetectActivityName},
+		assemblyRegistration{Kind: "activity", Name: superindex.SBVExtractContextActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.ReceiptActivityName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))

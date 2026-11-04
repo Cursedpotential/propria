@@ -72,7 +72,7 @@ StoreFor = Callable[[str, str], Any]  # (provider, bucket) -> ObjectStore
 
 
 def lake(output_dir: Path) -> Path:
-    return output_dir / "datasets" / "images"
+    return output_dir / "si_datasets" / "images"
 
 
 def table_path(output_dir: Path, table: str, slice_id: str) -> Path:
@@ -177,7 +177,7 @@ def _posix(path: Path) -> str:
 
 
 def newest_inventory(output_dir: Path, folder: str) -> Path | None:
-    files = sorted((output_dir / "inventory" / folder).glob("*.parquet"))
+    files = sorted((output_dir / "si_inventory" / folder).glob("*.parquet"))
     return files[-1] if files else None
 
 
@@ -432,7 +432,7 @@ def select_scanned_pdfs(
     """Up to ``limit`` top-level PDFs the extract stage found no text in and the ledger has not
     covered."""
     inventory = newest_inventory(output_dir, "pdf")
-    documents = output_dir / "datasets" / "documents"
+    documents = output_dir / "si_datasets" / "documents"
     if inventory is None or not any(documents.glob("*.parquet")):
         return [], False
     con = duckdb.connect()

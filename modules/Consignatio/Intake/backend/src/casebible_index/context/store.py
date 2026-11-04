@@ -73,6 +73,16 @@ def _digest(value: object) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
+def record_id(unit_id: str, version_id: str, generation_id: str, ordinal: int) -> RecordID:
+    """Name one context record by where it sits: unit, source version, generation and ordinal.
+
+    Inputs: the four coordinates. Output: a deterministic RecordID. Effects: none. A retry or a
+    crash-restart rewrites the same ID, so it never duplicates; the same payload there is a no-op
+    and a different payload raises ContextConflict. native_id is a field, not part of the key.
+    """
+    return RecordID("context_record", _digest([unit_id, version_id, generation_id, ordinal]))
+
+
 def _payload_json(value: object) -> str:
     """Retain canonical JSON including explicit null object properties.
 
@@ -184,6 +194,7 @@ class ContextStore:
             source.version_id,
             batch.generation.generation_id,
         )
+        generation_id = batch.generation.generation_id
         spayload = source.model_dump(mode="json")
         gpayload = batch.generation.model_dump(mode="json")
         entries = []
@@ -191,8 +202,13 @@ class ContextStore:
             payload = record.model_dump(mode="json")
             entries.append(
                 {
-                    "rid": RecordID("context_record", _digest([gkey, record.native_id])),
+                    "rid": record_id(
+                        source.unit_id, source.version_id, generation_id, record.ordinal
+                    ),
                     "document": {
+                        "unit_id": source.unit_id,
+                        "version_id": source.version_id,
+                        "generation_id": generation_id,
                         "generation_key": gkey,
                         "ordinal": record.ordinal,
                         "digest": _digest(payload),

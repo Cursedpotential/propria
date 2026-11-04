@@ -13,11 +13,11 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
-from app.runtime.operating_mode import OperatingMode
 from app.service import discovery as service
 from app.service.proffer_errors import ProfferError
 from app.types.discovery import FeedbackRequest, Key, RunRequest, Scope
 from app.types.proffer import ProfferDecisionActor
+from app.types.matter_mode import LIVE
 
 router = APIRouter(prefix="/api/discovery", tags=["discovery"])
 RequiredKey = Annotated[Key, Header(alias="Idempotency-Key")]
@@ -56,29 +56,29 @@ async def _connected(request: Request, operation, status_code: int = 200):
 
 
 @router.get("/datasets")
-async def datasets(request: Request, mode: OperatingMode, matter_id: UUID, court_case_id: UUID):
+async def datasets(request: Request, matter_id: UUID, court_case_id: UUID):
     """List case-bound server datasets; input scope, output choices, effects fixed GET only."""
     return await _connected(
-        request, service.datasets(Scope(mode=mode, matter_id=matter_id, court_case_id=court_case_id), _actor(request))
+        request, service.datasets(Scope(mode=LIVE, matter_id=matter_id, court_case_id=court_case_id), _actor(request))
     )
 
 
 @router.post("/runs")
-async def start(body: RunRequest, request: Request, mode: OperatingMode, key: RequiredKey):
+async def start(body: RunRequest, request: Request, key: RequiredKey):
     """Start a run from dataset pins; input config, output durable run, effects engine POST."""
     if key != str(body.run_id):
         raise HTTPException(409, "Idempotency-Key must equal run_id")
-    if body.scope.mode != mode:
+    if body.scope.mode != LIVE:
         raise HTTPException(409, "Discovery body and query operating modes differ")
     return await _connected(request, service.start(body, _actor(request), key), status_code=202)
 
 
 @router.get("/runs/{run_id}")
-async def run(run_id: UUID, request: Request, mode: OperatingMode, matter_id: UUID, court_case_id: UUID):
+async def run(run_id: UUID, request: Request, matter_id: UUID, court_case_id: UUID):
     """Resume one scoped run; input ID/case, output real status, effects engine GET only."""
     return await _connected(
         request,
-        service.run(run_id, Scope(mode=mode, matter_id=matter_id, court_case_id=court_case_id), _actor(request)),
+        service.run(run_id, Scope(mode=LIVE, matter_id=matter_id, court_case_id=court_case_id), _actor(request)),
     )
 
 
@@ -86,7 +86,6 @@ async def run(run_id: UUID, request: Request, mode: OperatingMode, matter_id: UU
 async def candidates(
     run_id: UUID,
     request: Request,
-    mode: OperatingMode,
     matter_id: UUID,
     court_case_id: UUID,
     cursor: Annotated[str, Query(max_length=2048)] = "",
@@ -95,7 +94,7 @@ async def candidates(
     return await _connected(
         request,
         service.candidates(
-            run_id, Scope(mode=mode, matter_id=matter_id, court_case_id=court_case_id), _actor(request), cursor
+            run_id, Scope(mode=LIVE, matter_id=matter_id, court_case_id=court_case_id), _actor(request), cursor
         ),
     )
 
@@ -105,7 +104,6 @@ async def context(
     run_id: UUID,
     candidate_id: CandidatePath,
     request: Request,
-    mode: OperatingMode,
     matter_id: UUID,
     court_case_id: UUID,
 ):
@@ -113,7 +111,7 @@ async def context(
     return await _connected(
         request,
         service.context(
-            run_id, candidate_id, Scope(mode=mode, matter_id=matter_id, court_case_id=court_case_id), _actor(request)
+            run_id, candidate_id, Scope(mode=LIVE, matter_id=matter_id, court_case_id=court_case_id), _actor(request)
         ),
     )
 
@@ -123,7 +121,6 @@ async def feedback(
     run_id: UUID,
     body: FeedbackRequest,
     request: Request,
-    mode: OperatingMode,
     matter_id: UUID,
     court_case_id: UUID,
     key: RequiredKey,
@@ -134,6 +131,6 @@ async def feedback(
     return await _connected(
         request,
         service.feedback(
-            run_id, body, Scope(mode=mode, matter_id=matter_id, court_case_id=court_case_id), _actor(request), key
+            run_id, body, Scope(mode=LIVE, matter_id=matter_id, court_case_id=court_case_id), _actor(request), key
         ),
     )

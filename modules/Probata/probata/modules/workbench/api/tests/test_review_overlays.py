@@ -17,8 +17,6 @@ import httpx
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-
-from app.runtime import operating_mode
 from app.runtime import review_overlays as runtime
 from app.service import context_review, source_metadata, source_sidecars
 from app.service.proffer_errors import ProfferError
@@ -84,12 +82,10 @@ def _wire(monkeypatch, module, answers: list, calls: list) -> None:
         calls.append((method, path, kwargs))
         status, payload = answers.pop(0)
         return httpx.Response(status, json=payload)
-
-    monkeypatch.setattr(module, "_require_mode", fake_require_mode)
     monkeypatch.setattr(module, "_request", fake_request)
 
 
-def test_metadata_screen_proves_mode_first_and_adds_sidecars(monkeypatch) -> None:
+def test_metadata_screen_adds_sidecars(monkeypatch) -> None:
     calls: list = []
     _wire(monkeypatch, source_metadata, [(200, _engine_view())], calls)
     sidecar = Sidecar(
@@ -107,8 +103,7 @@ def test_metadata_screen_proves_mode_first_and_adds_sidecars(monkeypatch) -> Non
 
     screen = asyncio.run(source_metadata.metadata_screen(HANDLE, mode="LIVE"))
 
-    assert calls[0] == ("mode", HANDLE, "LIVE")
-    assert calls[1][:2] == ("GET", f"/reference-import/previews/{HANDLE}/metadata")
+    assert calls[0][:2] == ("GET", f"/reference-import/previews/{HANDLE}/metadata")
     assert screen.matter_mode == "LIVE"
     assert [item.name for item in screen.sidecars] == ["IMG_0001.jpg.json"]
     # 2021-05-08 10:00 UTC (sidecar) vs 2021-05-01 10:00 wall clock (file): a week apart.
@@ -152,11 +147,11 @@ def test_corrections_are_actor_bound_and_idempotent(monkeypatch) -> None:
         change_reason="camera clock was twelve hours off",
     )
 
-    first = asyncio.run(source_metadata.correct_metadata(HANDLE, request, ACTOR, mode="DEV"))
-    asyncio.run(source_metadata.correct_metadata(HANDLE, request, ACTOR, mode="DEV"))
+    first = asyncio.run(source_metadata.correct_metadata(HANDLE, request, ACTOR, mode="LIVE"))
+    asyncio.run(source_metadata.correct_metadata(HANDLE, request, ACTOR, mode="LIVE"))
 
     posts = [call for call in calls if call[0] == "POST"]
-    assert first.matter_mode == "DEV" and first.revision == 1
+    assert first.matter_mode == "LIVE" and first.revision == 1
     assert posts[0][2]["headers"]["X-authentik-uid"] == "authentik-user-1"
     assert posts[0][2]["headers"]["Idempotency-Key"].startswith("metadata-correction:")
     assert posts[0][2]["headers"]["Idempotency-Key"] == posts[1][2]["headers"]["Idempotency-Key"], (
@@ -208,7 +203,7 @@ def test_as_lived_read_never_carries_foreshadowing_even_if_the_engine_leaks_it(m
     calls: list = []
     _wire(monkeypatch, context_review, [(200, _review())], calls)
     view = asyncio.run(context_review.read_context_review(HANDLE, MESSAGE, mode="LIVE"))
-    assert calls[1][1].endswith("/context-review?horizon=as_lived")
+    assert calls[0][1].endswith("/context-review?horizon=as_lived")
     assert view.foreshadowing is None
 
     _wire(monkeypatch, context_review, [(200, _review(horizon="hindsight"))], [])
@@ -260,14 +255,6 @@ def test_as_lived_http_answer_has_no_foreshadowing_key(monkeypatch) -> None:
     # This self-contained route unit also runs with --noconftest. Supply the
     # same synthetic case boundary as the shared fixture; never contact a live
     # engine to test response serialization. Operating-mode validation stays real.
-    checked_modes = []
-
-    async def verified_test_scope(mode):
-        """Record synthetic scope verification; return no data and perform no I/O."""
-        checked_modes.append(mode)
-
-    monkeypatch.setattr(operating_mode, "verify_case_scope", verified_test_scope)
-
     async def fake_read(handle, message_id, *, mode, horizon):
         return context_review.ContextReviewView.model_validate({**_review(horizon=horizon), "matter_mode": mode})
 
@@ -284,13 +271,6 @@ def test_as_lived_http_answer_has_no_foreshadowing_key(monkeypatch) -> None:
         json={"foreshadowing": True, "change_reason": "smuggled"},
     )
     assert bad.status_code == 422
-    assert checked_modes == ["LIVE", "LIVE", "LIVE"]
-    dev = _client().post(
-        f"/api/proffer/previews/{HANDLE}/messages/{MESSAGE}/context-review?mode=DEV",
-        json={"change_reason": "must not dispatch"},
-    )
-    assert dev.status_code == 409
-    assert checked_modes == ["LIVE", "LIVE", "LIVE"], "Dev writes stop before scope I/O"
 
 
 def test_sidecar_classification_and_flattening() -> None:

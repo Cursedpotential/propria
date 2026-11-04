@@ -63,7 +63,7 @@ async def main():
             return connection.execute(statement, params).fetchall()
 
     imported_pg._query = query
-    service._scope = lambda mode: ("33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444")
+    service._scope = lambda *_: ("33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444")
     async def verified_test_scope(mode):
         return None
     service.verify_case_scope = verified_test_scope

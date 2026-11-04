@@ -114,20 +114,20 @@ func TestLoadConfigRejectsMissingDatabaseURLFileWithoutLeakingPath(t *testing.T)
 	}
 }
 
-// D-132: the tool gateway is the only sanctioned path to a platform tool and
-// requires a bearer service token. A worker that starts without it would poll
-// the queue and 401 on every repair Activity, so the failure belongs at
-// startup, not at call time.
-func TestLoadConfigFailsClosedWithoutTheToolGatewayServiceToken(t *testing.T) {
+// The tool gateway token and the n8n settings are optional lanes: a worker without them still boots, and the
+// Activities that need them return their own clear error when called.
+func TestLoadConfigBootsWithoutTheToolGatewayTokenOrN8N(t *testing.T) {
 	setWorkerEnvironment(t)
-	path := filepath.Join(t.TempDir(), "missing-gateway-token")
-	t.Setenv("TOOL_GATEWAY_SERVICE_TOKEN_FILE", path)
-	_, err := LoadConfig()
-	if err == nil || !strings.Contains(err.Error(), "TOOL_GATEWAY_SERVICE_TOKEN_FILE is unavailable or empty") {
-		t.Fatalf("LoadConfig() error = %v, want fail-closed gateway token error", err)
+	t.Setenv("TOOL_GATEWAY_SERVICE_TOKEN_FILE", filepath.Join(t.TempDir(), "missing-gateway-token"))
+	t.Setenv("N8N_PROFFER_BASE_URL", "")
+	t.Setenv("N8N_PROFFER_AUTH_HEADER", "")
+	t.Setenv("PLATFORM_TOOLS_BASE_URL", "")
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v, want a booting worker", err)
 	}
-	if strings.Contains(err.Error(), path) {
-		t.Fatalf("LoadConfig() error leaked the gateway secret path: %q", err)
+	if cfg.ToolGatewayServiceToken != "" || cfg.N8NBaseURL != "" {
+		t.Fatalf("optional settings were invented: %+v", cfg)
 	}
 }
 

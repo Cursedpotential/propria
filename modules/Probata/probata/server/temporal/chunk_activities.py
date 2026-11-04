@@ -29,7 +29,6 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from server.temporal.chunk_write_guard import require_live_chunk_write
 
 CHUNK_CONTEXT_THREADS_ACTIVITY = "chunk_context_threads_activity"
 PUBLISH_CONTEXT_CHUNKS_ACTIVITY = "publish_context_chunks_activity"
@@ -146,15 +145,12 @@ def chunk_context_threads_activity(params: ChunkThreadsParams) -> dict[str, Any]
 
 @activity.defn(name=PUBLISH_CONTEXT_CHUNKS_ACTIVITY)
 def publish_context_chunks_activity(params: PublishChunksParams) -> dict[str, Any]:
-    """Embed and replace one admitted Live thread's search chunks.
+    """Embed and replace one thread's search chunks.
 
-    Inputs: thread plan, generation references, explicit mode and approved matter/court.
+    Inputs: thread plan and generation references.
     Outputs: publication counters. Effects: reads Postgres, calls NIM, writes Weaviate.
-    Pick this for thread chunks, not the sibling call-log file publisher. Missing/Dev
-    authority fails before heavy imports; existing evidence/plan checks remain in force.
+    Pick this for thread chunks, not the sibling call-log file publisher.
     """
-    require_live_chunk_write(params.operating_mode, params.matter_id, params.court_case_id)
-
     from server.context_chunks.config import load_config
     from server.context_chunks.db import read_only_connection
     from server.context_chunks.embed import NimEmbedder
@@ -201,13 +197,10 @@ def publish_context_chunks_activity(params: PublishChunksParams) -> dict[str, An
 def publish_call_log_files_activity(params: PublishCallLogFilesParams) -> dict[str, Any]:
     """Embed and publish admitted Live call-log files as search entries.
 
-    Inputs: source/generation references, explicit mode and approved matter/court.
+    Inputs: source/generation references.
     Outputs: file/call/embed counters. Effects: reads Postgres, calls NIM, writes Weaviate.
-    Pick this for file-level call logs, not conversation chunks. Missing/Dev authority
-    fails before heavy imports; individual calls remain in the canonical source.
+    Pick this for file-level call logs, not conversation chunks; individual calls remain in the canonical source.
     """
-    require_live_chunk_write(params.operating_mode, params.matter_id, params.court_case_id)
-
     from server.context_chunks.config import load_config
     from server.context_chunks.db import read_only_connection
     from server.context_chunks.embed import NimEmbedder

@@ -101,10 +101,6 @@ func placeholderActivity(_ context.Context, _ StageRequest) (StageResult, error)
 	return StageResult{}, errors.New("proffer: placeholder activity ran unmocked")
 }
 
-func succeedingContextSearchActivity(_ context.Context, _ StageRequest) (StageResult, error) {
-	return stageStub(stagegraph.PublishContextSearch), nil
-}
-
 // noMessagesResolutionActivity is the participant resolution stage's default
 // body: no message records, nothing to resolve. Byline: Claude Code · Opus 5.5 · 2026-10-02
 func noMessagesResolutionActivity(_ context.Context, _ StageRequest) (StageResult, error) {
@@ -194,13 +190,6 @@ func registerAllStages(env *testsuite.TestWorkflowEnvironment) {
 		// SDK's name-based dispatch. Byline: Claude Code · Opus 5 · 2026-09-20
 		if d.ID == stagegraph.DeriveSMSThreads {
 			env.RegisterActivityWithOptions(placeholderDeriveActivity, activity.RegisterOptions{Name: string(d.ID)})
-			continue
-		}
-		// The Weaviate-first stage runs on every new history, so tests that do
-		// not exercise it get a succeeding body; tests that do mock it with
-		// OnActivity, which takes precedence. Byline: Claude Code · Opus 5.5 · 2026-10-01
-		if d.ID == stagegraph.PublishContextSearch {
-			env.RegisterActivityWithOptions(succeedingContextSearchActivity, activity.RegisterOptions{Name: string(d.ID)})
 			continue
 		}
 		if d.ID == stagegraph.ProposeFirstPartyContext {
@@ -369,13 +358,8 @@ func TestGoldenPathRunsEveryStageExactlyOnce(t *testing.T) {
 	// body is not_applicable, so confirm/commit are skipped here).
 	// (Claude Code · Opus 5.5 · 2026-10-01).
 	// +1: commit_call_log (not applicable here; Claude Code · Opus 5.5 · 2026-10-02).
-	if len(result.Stages) != len(stagegraph.Stages)+4 {
-		t.Fatalf("result.Stages has %d entries, want %d (every stage exactly once, plus resolve_context_participants, publish_context_search, propose_first_party_context and commit_call_log)", len(result.Stages), len(stagegraph.Stages)+4)
-	}
-	searchAt := order.indexOf(string(stagegraph.PublishContextSearch))
-	if searchAt < 0 || searchAt < order.indexOf(string(stagegraph.VerifyNormalizedGeneration)) ||
-		searchAt > order.indexOf(string(stagegraph.PublishPreview)) || searchAt > order.indexOf(string(stagegraph.SealGeneration)) {
-		t.Errorf("publish_context_search must run after verify_normalized_generation and before the preview and seal; order = %v", order.snapshot())
+	if len(result.Stages) != len(stagegraph.Stages)+3 {
+		t.Fatalf("result.Stages has %d entries, want %d (every stage exactly once, plus resolve_context_participants, propose_first_party_context and commit_call_log)", len(result.Stages), len(stagegraph.Stages)+3)
 	}
 	seen := make(map[stagegraph.StageID]int, len(result.Stages))
 	for _, s := range result.Stages {
@@ -454,10 +438,10 @@ func TestOperationQueryTracksStagesHumanWaitsAndTerminalCompletion(t *testing.T)
 	if terminal.SourceVersionRef != stageStub(stagegraph.RegisterSource).Ref {
 		t.Fatalf("terminal source version ref = %q", terminal.SourceVersionRef)
 	}
-	// +3: the (not applicable) participant resolution, the Weaviate-first stage
+	// +2: the (not applicable) participant resolution
 	// and the (not applicable) first-party propose stage.
 	// +1: the (not applicable) call-log commit (2026-10-02).
-	if want := len(stagegraph.Stages) + 4; terminal.CompletedStageCount != want || len(terminal.Stages) != want {
+	if want := len(stagegraph.Stages) + 3; terminal.CompletedStageCount != want || len(terminal.Stages) != want {
 		t.Fatalf("terminal stages = count %d query rows %d, want %d", terminal.CompletedStageCount, len(terminal.Stages), want)
 	}
 }
@@ -1849,36 +1833,6 @@ func TestCancelAtChunkPreviewHoldPreventsSealAndPublish(t *testing.T) {
 	}
 }
 
-// TestWeaviateFailureStopsTheRunBeforeTheCommit proves "Weaviate first": when
-// the search publish fails, nothing after it runs -- no preview, no seal, no
-// canonical publish -- and the reason reaches the operator.
-// Byline: Claude Code · Opus 5.5 · 2026-10-01
-func TestWeaviateFailureStopsTheRunBeforeTheCommit(t *testing.T) {
-	var suite testsuite.WorkflowTestSuite
-	env := suite.NewTestWorkflowEnvironment()
-	env.RegisterWorkflow(ProfferWorkflow)
-	mockAllStagesSucceed(env)
-	env.OnActivity(string(stagegraph.PublishContextSearch), mock.Anything, mock.Anything).
-		Return(StageResult{}, temporal.NewNonRetryableApplicationError("weaviate rejected search object", "weaviate", nil)).Once()
-	order := newOrderRecorder(env)
-	approveHold(env)
-
-	env.ExecuteWorkflow(ProfferWorkflow, testInput())
-
-	err := env.GetWorkflowError()
-	if err == nil || !strings.Contains(err.Error(), "weaviate rejected search object") {
-		t.Fatalf("workflow error = %v, want the Weaviate failure reason", err)
-	}
-	for _, later := range []stagegraph.StageID{stagegraph.PublishPreview, stagegraph.SealGeneration, stagegraph.PublishGeneration} {
-		if order.contains(string(later)) {
-			t.Errorf("%s ran after the Weaviate-first stage failed", later)
-		}
-	}
-	if !order.contains(string(stagegraph.VerifyNormalizedGeneration)) {
-		t.Errorf("verify_normalized_generation never ran; order = %v", order.snapshot())
-	}
-}
-
 // firstPartyInput is a run carrying the explicit D04 identity.
 func firstPartyInput() WorkflowInput {
 	in := testInput()
@@ -1964,7 +1918,7 @@ func TestFirstPartyContextIsProposedBeforeThePreviewAndCommittedAfterTheDecision
 	}
 	at := func(id stagegraph.StageID) int { return order.indexOf(string(id)) }
 	sequence := []stagegraph.StageID{
-		stagegraph.ResolveContextParticipants, stagegraph.PublishContextSearch, stagegraph.ProposeFirstPartyContext, stagegraph.PublishPreview,
+		stagegraph.ResolveContextParticipants, stagegraph.ProposeFirstPartyContext, stagegraph.PublishPreview,
 		stagegraph.ConfirmFirstPartyContext, stagegraph.CommitFirstPartyMessages,
 		stagegraph.CommitFirstPartyContextThreads, stagegraph.SealGeneration, stagegraph.PublishGeneration,
 	}
@@ -2200,18 +2154,17 @@ func TestParkedRunWithANotPassedCheckIgnoresTheAutoApprovalSignal(t *testing.T) 
 	}
 }
 
-// TestMessageMatchUpRunsBeforeTheWeaviateFirstStageAndReachesIt proves the
-// match-up stage runs after participant resolution and before
-// publish_context_search, and hands its receipt to it as message_matches.
+// TestMessageMatchUpRunsAfterParticipantResolution proves the
+// match-up stage runs after participant resolution.
 // Byline: Claude Code · Opus 5.5 · 2026-10-02
-func TestMessageMatchUpRunsBeforeTheWeaviateFirstStageAndReachesIt(t *testing.T) {
+func TestMessageMatchUpRunsAfterParticipantResolution(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(ProfferWorkflow)
 	mockAllStagesSucceed(env)
 	requests := map[stagegraph.StageID]*StageRequest{}
 	mockFirstPartyContextSucceeds(env, requests)
-	for _, id := range []stagegraph.StageID{stagegraph.MatchMessageOccurrences, stagegraph.PublishContextSearch} {
+	for _, id := range []stagegraph.StageID{stagegraph.MatchMessageOccurrences} {
 		id := id
 		env.OnActivity(string(id), mock.Anything, mock.Anything).Return(
 			func(_ context.Context, req StageRequest) (StageResult, error) {
@@ -2228,17 +2181,12 @@ func TestMessageMatchUpRunsBeforeTheWeaviateFirstStageAndReachesIt(t *testing.T)
 		t.Fatalf("workflow error = %v", err)
 	}
 	at := func(id stagegraph.StageID) int { return order.indexOf(string(id)) }
-	if at(stagegraph.ResolveContextParticipants) > at(stagegraph.MatchMessageOccurrences) || at(stagegraph.MatchMessageOccurrences) < 0 ||
-		at(stagegraph.MatchMessageOccurrences) > at(stagegraph.PublishContextSearch) {
-		t.Fatalf("match-up must run after the resolution and before the Weaviate-first stage; order = %v", order.snapshot())
+	if at(stagegraph.ResolveContextParticipants) > at(stagegraph.MatchMessageOccurrences) || at(stagegraph.MatchMessageOccurrences) < 0 {
+		t.Fatalf("match-up must run after the resolution; order = %v", order.snapshot())
 	}
 	match := requests[stagegraph.MatchMessageOccurrences]
 	if match == nil || match.Refs["participant_resolution"] != stageStub(stagegraph.ResolveContextParticipants).Ref ||
 		match.Refs["perspective_person"] == "" || match.Refs["normalized_generation"] == "" {
 		t.Fatalf("match request = %+v, want the resolution, generation and person refs", match)
-	}
-	search := requests[stagegraph.PublishContextSearch]
-	if search == nil || search.Refs["message_matches"] != stageStub(stagegraph.MatchMessageOccurrences).Ref {
-		t.Fatalf("context search request = %+v, want the match-up receipt as message_matches", search)
 	}
 }

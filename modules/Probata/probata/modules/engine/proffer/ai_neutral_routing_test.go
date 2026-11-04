@@ -53,7 +53,7 @@ func TestAINeutralRoutingUsesRecordedApplicabilityAndKeepsLegacyCommands(t *test
 				}
 			}
 			wantAIContent := tc.verifiedAI && !tc.legacy
-			if order.contains(AIVerifyContentPublicationActivityName) != wantAIContent || order.contains(string(stagegraph.PublishContextSearch)) == wantAIContent || !order.contains(string(stagegraph.PublishPreview)) || order.contains(string(stagegraph.MatchMessageOccurrences)) || order.contains(string(stagegraph.ConfirmFirstPartyContext)) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
+			if order.contains(AIVerifyContentPublicationActivityName) != wantAIContent || !order.contains(string(stagegraph.PublishPreview)) || order.contains(string(stagegraph.MatchMessageOccurrences)) || order.contains(string(stagegraph.ConfirmFirstPartyContext)) || order.contains(string(stagegraph.CommitFirstPartyMessages)) {
 				t.Fatalf("AI flow commands=%v", order.snapshot())
 			}
 		})

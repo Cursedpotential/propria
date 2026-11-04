@@ -24,12 +24,9 @@ var toolkitSyncOperationPattern = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[
 // Inputs: workflow starter, read-only original reader, dedicated literal mounted credential and private service CIDRs.
 // Outputs: authenticated HTTP handler or visible startup error. Effects: bounded file read at construction; requests dispatch/read only.
 // Choose beside validation routes; caller proxies must authorize the human before supplying the private service credential.
-func NewToolkitLibrarySyncHandler(starter ToolkitLibrarySyncStarter, reader librarysync.OriginalReader, tokenFile string) (http.Handler, error) {
+func NewToolkitLibrarySyncHandler(starter ToolkitLibrarySyncStarter, reader librarysync.OriginalReader) (http.Handler, error) {
 	if starter == nil || reader == nil {
 		return nil, errors.New("toolkit sync requires workflow starter and original reader")
-	}
-	if _, err := loadServiceToken(tokenFile); err != nil {
-		return nil, err
 	}
 	networks, err := toolkitValidationServiceNetworks(os.Getenv("TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS"))
 	if err != nil {
@@ -40,8 +37,8 @@ func NewToolkitLibrarySyncHandler(starter ToolkitLibrarySyncStarter, reader libr
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/toolkit/library/files/", toolkitValidationServiceAuth(tokenFile, networks, original.ServeHTTP))
-	mux.HandleFunc("POST /toolkit/library/sync", toolkitValidationServiceAuth(tokenFile, networks, func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/toolkit/library/files/", toolkitValidationServiceAuth(networks, original.ServeHTTP))
+	mux.HandleFunc("POST /toolkit/library/sync", toolkitValidationServiceAuth(networks, func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			OperationID string `json:"operation_id"`
 		}

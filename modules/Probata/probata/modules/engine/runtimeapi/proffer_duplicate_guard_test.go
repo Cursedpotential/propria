@@ -34,7 +34,7 @@ func duplicateGuardHandler(t *testing.T, found []previewmodel.ImportedContent, f
 	t.Helper()
 	store := &findingStore{MemoryPreviewStore: NewMemoryPreviewStore(&countingEntropy{next: 1}), found: found, err: findErr}
 	workflow := &previewWorkflowStub{}
-	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), serviceTokenPath(t), sourceContextValidatorStub{})
+	handler, err := NewPreviewHTTPHandler(workflow, store, store, store, bytes.Repeat([]byte("k"), 32), sourceContextValidatorStub{})
 	require.NoError(t, err)
 	return handler, store, workflow
 }

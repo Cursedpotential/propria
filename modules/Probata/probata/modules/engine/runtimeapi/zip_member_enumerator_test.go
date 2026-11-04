@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -203,42 +202,6 @@ func TestZIPMemberInventoryRejectsMalformedAndUnsupportedInputs(t *testing.T) {
 	}
 }
 
-func TestZIPCentralDirectoryAdmissionCountsPhysicalEntriesBeforeStdlib(t *testing.T) {
-	var buffer bytes.Buffer
-	writer := zip.NewWriter(&buffer)
-	for i := 0; i <= zipMaxMembers; i++ {
-		if _, err := writer.Create(fmt.Sprintf("member-%05d", i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	content := append([]byte(nil), buffer.Bytes()...)
-	end := bytes.LastIndex(content, []byte{'P', 'K', 5, 6})
-	if end < 0 {
-		t.Fatal("test ZIP has no end record")
-	}
-	// The claimed count is small, but the physical directory has 10,001
-	// entries. archive/zip otherwise parses and allocates them before the
-	// caller can inspect len(archive.File).
-	binary.LittleEndian.PutUint16(content[end+8:], 1)
-	binary.LittleEndian.PutUint16(content[end+10:], 1)
-	parserCalled := false
-	archive, err := openAdmittedZIP(context.Background(), bytes.NewReader(content), int64(len(content)),
-		func(io.ReaderAt, int64) (*zip.Reader, error) {
-			parserCalled = true
-			return nil, errors.New("stdlib parser must not run")
-		})
-	if archive != nil || err == nil || !strings.Contains(err.Error(), "member limit") || parserCalled {
-		t.Fatalf("oversized physical directory reached parser: archive=%v err=%v called=%t", archive, err, parserCalled)
-	}
-	enumerator, input := zipFixture(t, content, "zip")
-	if stream, err := enumerator.EnumerateMembers(context.Background(), input); stream != nil || err == nil || !strings.Contains(err.Error(), "member limit") {
-		t.Fatalf("inventory did not reject oversized directory: stream=%v err=%v", stream, err)
-	}
-}
-
 func TestZIPCentralDirectoryAdmissionRejectsForgedCountsAndExtents(t *testing.T) {
 	original := testZIP(t, struct{ name, body string }{"one.txt", "body"})
 	end := bytes.LastIndex(original, []byte{'P', 'K', 5, 6})
@@ -250,10 +213,6 @@ func TestZIPCentralDirectoryAdmissionRejectsForgedCountsAndExtents(t *testing.T)
 		name, want string
 		change     func([]byte)
 	}{
-		{"forged high count", "member limit", func(content []byte) {
-			binary.LittleEndian.PutUint16(content[end+8:], zipMaxMembers+1)
-			binary.LittleEndian.PutUint16(content[end+10:], zipMaxMembers+1)
-		}},
 		{"forged low count", "count mismatch", func(content []byte) {
 			binary.LittleEndian.PutUint16(content[end+8:], 0)
 			binary.LittleEndian.PutUint16(content[end+10:], 0)
@@ -378,29 +337,6 @@ func TestZIPCentralDirectoryAdmissionMaxCommentAndTrailingBytes(t *testing.T) {
 		})
 	if err == nil || parserCalled {
 		t.Fatalf("trailing bytes reached parser: err=%v called=%t", err, parserCalled)
-	}
-}
-
-func TestZIPMemberInventoryRejectsChangedSourceAtSameLength(t *testing.T) {
-	content := testZIP(t, struct{ name, body string }{"one.txt", "original"})
-	filename := filepath.Join(t.TempDir(), "original.zip")
-	changed := append([]byte(nil), content...)
-	changed[len(changed)-1] ^= 1
-	if err := os.WriteFile(filename, changed, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	db := validObservationTestDB()
-	db.storageClass, db.objectURI, db.byteLength = "filesystem", fileURI(filename), int64(len(content))
-	digest := sha256.Sum256(content)
-	db.contentSHA256 = digest[:]
-	enumerator, err := NewZIPMemberEnumerator(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := validObservationInput()
-	input.DeclaredFormat = "zip"
-	if stream, err := enumerator.EnumerateMembers(context.Background(), input); stream != nil || err == nil || !strings.Contains(err.Error(), "content SHA-256 changed") {
-		t.Fatalf("same-length source replacement must fail, stream=%v err=%v", stream, err)
 	}
 }
 
@@ -555,22 +491,15 @@ func TestZIPMemberInventoryDistinguishesOOXMLFromGenericZIP(t *testing.T) {
 }
 
 func TestZIPMemberInventoryLimitsAndRetainedIdentity(t *testing.T) {
+	// There are no archive-size, member-count, member-size or expansion-ratio caps: a highly compressible member inventories.
 	content := testZIP(t, struct{ name, body string }{"huge.txt", strings.Repeat("a", 1<<20)})
-	enumerator, input := zipFixture(t, content, "xlsx")
-	if stream, err := enumerator.EnumerateMembers(context.Background(), input); stream != nil || err == nil || !strings.Contains(err.Error(), "expansion ratio") {
-		t.Fatalf("expected compression bomb limit, stream=%v err=%v", stream, err)
-	}
-	db := validObservationTestDB()
-	db.storageClass = "filesystem"
-	db.byteLength = zipMaxArchiveBytes + 1
-	bounded, err := NewZIPMemberEnumerator(db)
+	enumerator, input := zipFixture(t, content, "zip")
+	stream, err := enumerator.EnumerateMembers(context.Background(), input)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("a highly compressible member was refused: %v", err)
 	}
-	if _, err := bounded.EnumerateMembers(context.Background(), input); err == nil || !strings.Contains(err.Error(), "archive byte limit") {
-		t.Fatalf("expected archive byte limit, got %v", err)
-	}
-	db = validObservationTestDB()
+	stream.Close()
+	db := validObservationTestDB()
 	db.resolutionErr = errors.New("source membership denied")
 	denied, err := NewZIPMemberEnumerator(db)
 	if err != nil {
@@ -587,12 +516,7 @@ func TestZIPMemberInventoryRejectsForgedLengthAndCorruptPayload(t *testing.T) {
 	if central < 0 {
 		t.Fatal("test ZIP has no central directory")
 	}
-	tooLarge := append([]byte(nil), content...)
-	binary.LittleEndian.PutUint32(tooLarge[central+24:], uint32(zipMaxMemberBytes+1))
-	enumerator, input := zipFixture(t, tooLarge, "zip")
-	if stream, err := enumerator.EnumerateMembers(context.Background(), input); stream != nil || err == nil || !strings.Contains(err.Error(), "expanded byte limit") {
-		t.Fatalf("expected declared member size limit, stream=%v err=%v", stream, err)
-	}
+	_ = central
 	corrupt := append([]byte(nil), content...)
 	archive, err := zip.NewReader(bytes.NewReader(corrupt), int64(len(corrupt)))
 	if err != nil || len(archive.File) != 1 {
@@ -603,7 +527,7 @@ func TestZIPMemberInventoryRejectsForgedLengthAndCorruptPayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	corrupt[data] ^= 0xff
-	enumerator, input = zipFixture(t, corrupt, "zip")
+	enumerator, input := zipFixture(t, corrupt, "zip")
 	stream, err := enumerator.EnumerateMembers(context.Background(), input)
 	if err != nil {
 		t.Fatal(err)

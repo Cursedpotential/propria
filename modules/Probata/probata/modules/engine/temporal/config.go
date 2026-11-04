@@ -71,8 +71,9 @@ func LoadConfig() (Config, error) {
 		TemporalHostPort:  require("TEMPORAL_HOST_PORT"),
 		TemporalNamespace: require("TEMPORAL_NAMESPACE"),
 		TemporalTaskQueue: require("TEMPORAL_TASK_QUEUE"),
-		N8NBaseURL:        strings.TrimRight(require("N8N_PROFFER_BASE_URL"), "/"),
-		N8NAuthHeader:     require("N8N_PROFFER_AUTH_HEADER"),
+		// n8n is optional: without these settings the n8n-backed Activities return a clear error when called.
+		N8NBaseURL:    strings.TrimRight(strings.TrimSpace(os.Getenv("N8N_PROFFER_BASE_URL")), "/"),
+		N8NAuthHeader: strings.TrimSpace(os.Getenv("N8N_PROFFER_AUTH_HEADER")),
 	}
 	cfg.N8NAuthValueFile = strings.TrimSpace(os.Getenv("N8N_PROFFER_AUTH_VALUE_FILE"))
 	if cfg.N8NAuthValueFile == "" {

@@ -13,7 +13,7 @@ func TestWorkspaceRetriesExactReferencesAndRejectsWrongReceipt(t *testing.T) {
 	for _, wrong := range []bool{false, true} {
 		var suite testsuite.WorkflowTestSuite
 		env := suite.NewTestWorkflowEnvironment()
-		request := WorkspaceRequest{Subject: "synthetic-actor", UnitID: "unit-fixture", Revision: "9007199254740993", ReceiptID: "receipt-fixture", Mode: "LIVE"}
+		request := WorkspaceRequest{Subject: "synthetic-actor", UnitID: "unit-fixture", Revision: "9007199254740993", ReceiptID: "receipt-fixture"}
 		attempts := 0
 		env.RegisterActivityWithOptions(func(ctx context.Context, got WorkspaceRequest) (WorkspaceResult, error) {
 			if got != request {
@@ -43,7 +43,7 @@ func TestWorkspaceRejectsInvalidSelectionBeforeDispatch(t *testing.T) {
 	for _, revision := range []string{"0", "08", "9007199254740993.0", "9223372036854775808"} {
 		var suite testsuite.WorkflowTestSuite
 		env := suite.NewTestWorkflowEnvironment()
-		env.ExecuteWorkflow(PrepareUnitWorkspaceWorkflow, WorkspaceRequest{Subject: "actor", UnitID: "unit-fixture", Revision: revision, ReceiptID: "receipt-fixture", Mode: "LIVE"})
+		env.ExecuteWorkflow(PrepareUnitWorkspaceWorkflow, WorkspaceRequest{Subject: "actor", UnitID: "unit-fixture", Revision: revision, ReceiptID: "receipt-fixture"})
 		if env.GetWorkflowError() == nil {
 			t.Fatal("invalid revision dispatched")
 		}
