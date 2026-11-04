@@ -3702,3 +3702,16 @@ Checked for the retry: no tool-name collisions, `JWT_SECRET_KEY` and `AUTH_ENCRY
 - Code changed by `casebible/tools/si_merge_rewrite_20261102.py` on main (9b0a0f1ad) and the Superindex branch (9b8212e57); skills and superindex service in propria-plugins (453b153). Receipts, logs and dated plans keep the old names. Also removed the starter's call to `mountDatasetRoutes`, which no longer exists and broke the main build.
 - Takeout zero files, catalog count: `Takeout -  matt.salemnet` on D: has 21,269 zero-byte files and 324 with data (21,777 in all D: Takeout folders). 12,531 of those 21,777 share a file name with a copy that has bytes somewhere; 9,246 don't. A name match isn't proof it's the same file.
 - Deployed superindex, proffer-worker, proffer-starter and Workbench from 9b8212e57, legal-workspace from 9bffa74a1. `propria-platform-api` was pinned to 4d8b65acb, so its pin was set to HEAD and it was redeployed; it answers 200 on `/health`. `cb_agent` gets all rights and `metabase_ro` read on everything in `si`, including future tables; both read `si_bucket_objects_current` (2,454,452 rows). No deployed container logs a catalog error since startup. No catalog workflow was run end to end.
+
+## 2026-11-04 — ovh-files archive copies moved to B2; Temporal archive now moves after verify
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04_
+
+Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the buckets, not on the servers; keeping them 30 days is too long. Approved this move at 23:37.
+
+- **Moved:** 2,548 files, 23.34 GB, from `/data/probata/backups`, `/data/consignatio/backups`, `/data/propria/releases/_backup`, `/data/probata/volumes/{surreal-docs,surreal-case,to_be_deleted}`, `/data/probata/{_quarantine,to_be_deleted}`, `/data/backups` and `/data/coolify/backups` (73 daily dumps of the retired standalone `casebible-db`) to `b2:salem-data/cleanup-archive/ovh-files-20261104/<original path>`. Job logs and manifest are under `.../_job/` there.
+- **Order:** sha256 manifest on the host → loaded into `si.si_server_archive_manifest` (job `archive-ovh-files-20261104`) → `rclone copy` → `rclone check` (size + SHA1) per folder → 2,548/2,548 matched, 0 problems → removed only files on the verified list whose size still matched → catalog rows marked `verified_at` and `removed_at` (2,548 each). Tools: `casebible/tools/server_archive_manifest.sql`, `server_archive_manifest_load.py`.
+- **Result:** `/data` on ovh-files went from 327 G used / 163 G free to 305 G / 184 G. B2 prefix holds 2,564 objects (21.74 GiB including `_job`).
+- **Kept on the server:** `/data/probata/volumes/surreal-consolidated` (the live SurrealDB) and nothing else from this list.
+- **Temporal:** `deploy/temporal/archive-sync/temporal-archive-sync.sh` now runs `rclone move --checksum --immutable --min-age 1h` to `b2:salem-data/propria/temporal-archive`. First run removed 2,226 local files, each already present and matching in B2 (B2 holds 2,298 objects). Archived runs are read from B2, not the Temporal UI.
+- **Not done:** ovh-app and ion-control were not inventoried. A daily sweep so this never accumulates again is proposed, not built.
