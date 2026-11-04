@@ -134,3 +134,16 @@ def test_merged_container_keeps_old_links_working(tmp_path, phone_files):
         assert view["container"]["unit_id"] == new and view["merged_from"] == old
         with _pytest.raises(KeyError, match="no longer exists"):
             ws.container_view("ctr_missing")
+
+
+def test_delete_container_removes_its_edges(tmp_path, phone_files):
+    """delete_container leaves no edge pointing into or out of the removed container's records."""
+    report = discover(LocalStorage(phone_files), provider="phone", source_id="a")
+    with workspace(tmp_path) as ws:
+        ws.save_report(report)
+        before = len(ws._query("SELECT * FROM cs_edge;"))
+        assert before > 0
+        for c in report.containers:
+            ws.delete_container(c.id)
+        assert ws._query("SELECT * FROM cs_edge;") == []
+        assert ws._query("SELECT * FROM cs_occurrence;") == []

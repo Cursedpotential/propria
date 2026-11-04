@@ -599,19 +599,23 @@ class SurrealWorkspace:
         """
         packages = [r["unit_id"] for r in self._query(
             "SELECT unit_id FROM cs_package WHERE container_id = $c;", {"c": container_id}) or []]
-        occurrences = [r["unit_id"] for r in self._query(
-            "SELECT unit_id FROM cs_occurrence WHERE container_id = $c;", {"c": container_id}) or []]
-        rids = ([self._rid("cs_container", container_id)] + [self._rid("cs_package", p) for p in packages]
-                + [self._rid("cs_occurrence", o) for o in occurrences])
-        for i in range(0, len(rids), 500):
-            self._query("DELETE cs_edge WHERE in IN $r OR out IN $r;", {"r": rids[i:i + 500]})
+        counted = self._query("SELECT count() AS n FROM cs_occurrence WHERE container_id = $c GROUP ALL;",
+                              {"c": container_id})
+        occurrences = counted[0]["n"] if counted else 0
+        # Every edge starts at the container or one of its packages (CONTAINS_PACKAGE, HAS_SOURCE,
+        # HAS_MEMBER), so deleting outgoing edges by graph adjacency is indexed; a WHERE in IN [...]
+        # scan of the edge table timed out on a 28,000-occurrence container (live, 2026-11-04).
+        self._query("DELETE $r->cs_edge;", {"r": self._rid("cs_container", container_id)})
+        for i in range(0, len(packages), 200):
+            self._query("FOR $p IN $ps { DELETE $p->cs_edge; };",
+                        {"ps": [self._rid("cs_package", p) for p in packages[i:i + 200]]})
         for table in ("cs_occurrence", "cs_package", "cs_finding"):
             self._query(f"DELETE {table} WHERE container_id = $c;", {"c": container_id})
         self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
         if merged_into:
             self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
                                                    "reason": reason, "at": utcnow()})
-        return {"packages": len(packages), "occurrences": len(occurrences)}
+        return {"packages": len(packages), "occurrences": occurrences}
 
     @serialized
     def container_view(self, container_id: str) -> dict:
