@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Container Studio Plan v2</title>
+<style>
+:root{--bg:#f7f8fa;--fg:#1b2230;--muted:#5b6678;--line:#d8dde6;--card:#fff;--accent:#2f5d9e;--warn:#9a5b00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161d;--fg:#dde3ec;--muted:#93a0b4;--line:#2a3240;--card:#181e27;--accent:#7fa7e0;--warn:#e0a24a}}
+:root[data-theme="dark"]{--bg:#12161d;--fg:#dde3ec;--muted:#93a0b4;--line:#2a3240;--card:#181e27;--accent:#7fa7e0;--warn:#e0a24a}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;margin:32px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{font-size:1rem;margin:20px 0 6px}
+p,li{max-width:80ch}.meta{color:var(--muted);font-size:.9rem}
+table{width:100%;border-collapse:collapse;margin:8px 0;background:var(--card);font-size:.92rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+.wrap{overflow-x:auto}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.88em}
+pre{background:var(--card);border:1px solid var(--line);padding:10px;overflow-x:auto}
+.note{border-left:3px solid var(--accent);padding:4px 10px;background:var(--card)}
+.open{border-left:3px solid var(--warn);padding:4px 10px;background:var(--card)}
+</style>
+</head>
+<body>
+<main>
+<h1>Container Studio plan v2: vault/v1 → Case Vault containers → intake</h1>
+<p class="meta">2026-11-04 · Claude Code · <strong>Plan for owner sign-off. Nothing below is built.</strong> Supersedes the parts of <code>docs/planning/container-studio-20261101/PLAN.html</code> (v1) named in §10; everything else in v1 stays in force. Sources read: the owner's decisions in this session (2026-11-04), Docstore <code>document:g3dad9986rrea60csrb9</code> (kit handoff, 2026-10-31), <code>docs/planning/si-reconciliation-20261102.md</code>, ADR-0101, <code>memory/HANDOVER-2026-11-02-0048.md</code>, <code>memory/HANDOVER-2026-11-04-propria-5c.md</code>, the kit at <code>E:/AI_Workspace/Projects/ContainerStudio</code> (0.3.0 plus local fixes), the uploaded 0.3.2a1 candidate (ZIP SHA-256 <code>6e513b2e…</code>, wheel <code>c9b1a0d4…</code>, both matching their manifest), and a live B2 listing of <code>salem-data/consignatio/</code>.</p>
+
+<h2>1. Decisions (owner, 2026-11-04)</h2>
+<div class="wrap"><table>
+<tr><th>#</th><th>Decision</th></tr>
+<tr><td>D1</td><td><strong>Two catalogs.</strong> The Superindex (<code>si</code> in <code>casebible</code>) sits outside the platform and tracks every copy of everything, including after intake. When Container Studio decides something is a container, <code>si</code> records it. Once a container is accepted into the platform, the platform intake catalog (PostgreSQL) holds the unit, container, packages, members, pinned B2 versions and receipts. It pulls metadata from <code>si</code> instead of reading B2 again, and the two point at each other. SurrealDB holds the processed data.</td></tr>
+<tr><td>D2</td><td><strong>Container Studio's working database</strong> is the hosted SurrealDB, namespace <code>container_studio</code>, database <code>workspace</code> (8473). The desktop and embedded versions share it. Embedded SurrealKV is for offline work and tests only, with the snapshot export/import as the only path between the two.</td></tr>
+<tr><td>D3</td><td><strong>Origin</strong>: <code>b2:salem-data/consignatio/vault/v1/</code>, the disorganised tree agents copied and moved into. <strong>Destination</strong>: <code>b2:salem-data/consignatio/casevault/</code>, the canonical vault.</td></tr>
+<tr><td>D4</td><td><strong><code>SourceCorpus/</code> becomes <code>containers/</code>.</strong> After intake you work with containers in catalog views, never by searching the file system. The type folders under <code>containers/</code> only decide where the bytes sit in B2.</td></tr>
+<tr><td>D5</td><td><strong>A move happens inside B2</strong>: server-side copy, verify, receipt, then delete the original. Programmatic, verified prefix moves are the owner's cleanup, not an agent delete (AGENTS.md, 2026-11-02).</td></tr>
+<tr><td>D6</td><td><strong>Code base</strong>: 0.3.2a1, with the desktop copy's fixes ported onto it, brought into the monorepo and committed to <code>main</code>. One codebase serves both the desktop (Tauri) and the embedded version.</td></tr>
+</table></div>
+<h3>Defaults in force until the owner says otherwise</h3>
+<ul>
+<li>AI-chat exports are containers too, at <code>containers/ai-chats/&lt;platform&gt;/</code>. <code>KnowledgeBase/</code> keeps research, notes, legal, reference and personal history.</li>
+<li>Phone sets (<code>+number.zip/.txt/.pdf</code> plus the <code>- Contact/</code> folder) go to <code>containers/messaging/phone-transcripts/</code>.</li>
+<li>Duplicates in <code>v1</code>: every copy is shown. Survivors are pre-selected by the retention rule (up to two per same-source set: the oldest credible date and the richest metadata), and the owner confirms them. Only survivors move. Leftover copies stay in <code>v1</code>, with their locations recorded, until the owner decides what happens to them.</li>
+</ul>
+
+<h2>2. Flow</h2>
+<ol>
+<li><strong>Find.</strong> Container Studio reads the <code>si</code> rows for <code>vault/v1/</code> (catalog first, no byte reads), then groups them into proposed containers and packages with the provider plugins.</li>
+<li><strong>Confirm bytes.</strong> Only for what will move: ranged ZIP central-directory reads and index parsing on B2, and nothing beyond that.</li>
+<li><strong>Triage.</strong> In the Workbench Sources screen (embedded) or the desktop app: containers, packages, the people roster, findings and duplicate sets. Keep / Exclude / Review / Priority, with group-chat overrides. Nothing is kept automatically.</li>
+<li><strong>Accept.</strong> The container ID is fixed at acceptance (v1 hazard H3). An idempotent record goes to the platform intake catalog. <code>si</code> is marked: these copies are container X, package Y.</li>
+<li><strong>Move.</strong> B2 server-side copy into <code>casevault/containers/&lt;type&gt;/&lt;subtype&gt;/&lt;container&gt;/</code>, verified, receipts written, original deleted (§5).</li>
+<li><strong>Process.</strong> The existing Go/Temporal <code>PackageProcessWorkflow</code> runs, pinned to the new B2 versions. Data goes to SurrealDB; receipts go to PostgreSQL. Processing refuses a container that hasn't reached its vault home yet (v1 hazard H2).</li>
+<li><strong>View.</strong> Catalog views of containers and packages only, opening into the nine-card unit workspace. No file tree.</li>
+</ol>
+
+<h2>3. Stores and records</h2>
+<div class="wrap"><table>
+<tr><th>Store</th><th>Holds</th><th>Writer</th></tr>
+<tr><td><code>si</code> (PostgreSQL <code>casebible</code>, outside the platform)</td><td>Every copy of every file; container/package membership marks; a link to the platform unit ID; the post-move location of each copy</td><td>Container Studio (marks), the move (locations), the Superindex updater</td></tr>
+<tr><td>SurrealDB <code>container_studio/workspace</code></td><td>Proposals, triage state, roster, findings, graph edges (<code>cs_container</code>, <code>cs_package</code>, <code>cs_occurrence</code>, <code>cs_finding</code>, <code>cs_edge</code>, <code>cs_audit</code>, <code>cs_outbox</code>). Working state, not the record.</td><td>Container Studio only</td></tr>
+<tr><td>Platform intake catalog (PostgreSQL)</td><td>Accepted units, containers, packages, members, pinned B2 versions, move and verification receipts, processing runs</td><td>Accept and move steps; processing</td></tr>
+<tr><td>B2 <code>casevault/containers/…/.propria/</code></td><td>Portable manifests and receipts that travel with the files</td><td>Move step</td></tr>
+<tr><td>SurrealDB <code>intake</code>/<code>analysis</code></td><td>Processed content: native records, normalised messages, chunks, extractions. Every record carries its unit, source version and generation IDs.</td><td>Processing Activities</td></tr>
+</table></div>
+<p>Accepted records travel through the kit's existing bundle and outbox contract (<code>GET /api/units/{id}/bundle</code>, then a platform import endpoint that acknowledges with the SHA-256). The import endpoint is new work on the platform side.</p>
+
+<h2>4. Case Vault layout</h2>
+<pre>casevault/
+  containers/                      (was SourceCorpus/)
+    exports/facebook/&lt;container&gt;/
+    exports/google-takeout/&lt;container&gt;/
+    exports/snapchat/&lt;container&gt;/
+    exports/imessage/&lt;container&gt;/
+    messaging/facebook-messenger/&lt;container&gt;/
+    messaging/phone-transcripts/&lt;container&gt;/        (new; default)
+    telephony/sms-backup-restore/&lt;container&gt;/
+    telephony/sms-backup-restore-calls/&lt;container&gt;/
+    ai-chats/&lt;platform&gt;/&lt;container&gt;/                 (new; default)
+    email/ media/ audio/ screenshots/ geospatial/ device-data/
+    financial/ public-record/ records-data/ documents/   (carried over)
+  KnowledgeBase/ CaseManagement/ Triage/ Recovered/ EvidenceVault/ Archive/ Code/   (unchanged)
+  DerivedKnowledge/   (retired: derived works go to SurrealDB; v1 hazard H7)
+
+&lt;container&gt;/
+  .propria/          container.yaml, manifest.json, inventory.parquet, verification.json,
+                     transfer-receipt.json, packages/&lt;package_id&gt;/{package.yaml, manifest.json}
+  compressed/        original archives, byte-identical
+  uncompressed/      original extracted tree and other originals, untouched</pre>
+<ul>
+<li><strong>Container folder name</strong>: readable name plus a short piece of the pinned ID, e.g. <code>+19062044529__c7f3a1</code>. Renaming the display label never moves bytes.</li>
+<li><strong>One container, one location.</strong> A container's main type picks its folder, and it is never split (ADR-0101). A Takeout export lives entirely under <code>exports/google-takeout/</code>; its location data is reached through catalog links, not copied.</li>
+<li><strong>Manifests sit in the container's own <code>.propria/</code></strong>, not in a separate tree. A move carries them with the files, and finding every manifest is a catalog query (<code>*/.propria/container.json</code>), not a B2 scan. This is the kit's existing layout.</li>
+<li>Material already under <code>SourceCorpus/</code> (including <code>_Incoming/</code>: the three phone sets, <code>Messages with Katrina/</code>, <code>sms_conversations (5)/</code>, the transcripts) goes through the same flow: proposed, confirmed, then moved into <code>containers/</code> with manifests. <code>SourceCorpus/</code> empties as it drains and is then removed.</li>
+</ul>
+
+<h2>5. Move protocol</h2>
+<ol>
+<li>Whole containers only. A file that belongs to a package can't be moved alone; the error names the container to move instead (AGENTS.md, 2026-10-31).</li>
+<li>For each member: B2 server-side copy (no download) to the destination key. Read the destination back and compare size plus B2's SHA-1 against the source version. Record the new version ID.</li>
+<li>Write <code>.propria/transfer-receipt.json</code> and the receipt row in the platform catalog in the same step, and update <code>si</code> with the new location (v1 hazard H5).</li>
+<li>Only after every member verifies, delete the source versions in <code>v1</code>. A failed check stops the move, keeps every original, and shows the error by member.</li>
+<li>Idempotent: re-running a finished move is a no-op; re-running a partial one resumes from the receipt.</li>
+<li>Archives under Object Lock: lock after the move, never before (a locked object can't be deleted from <code>v1</code>).</li>
+</ol>
+
+<h2>6. Code: what exists and what is new</h2>
+<div class="wrap"><table>
+<tr><th>Piece</th><th>State</th><th>Work</th></tr>
+<tr><td>Provider plugins (phone, Facebook, Snapchat, Takeout, generic), roster, triage, comparison, integrity findings</td><td>Implemented in the kit; synthetic tests</td><td>Prove each on real <code>v1</code> samples</td></tr>
+<tr><td>Hosted SurrealDB mode</td><td>Configuration exists; never run</td><td>Live connect, scan, read back, purge</td></tr>
+<tr><td>Reading <code>si</code></td><td>Generic read-only PostgreSQL adapter with a column-mapping hook</td><td>Map it to the real <code>si</code> columns</td></tr>
+<tr><td>B2 reads (listing, ranged ZIP)</td><td>Implemented (<code>S3Storage</code>); not live-verified</td><td>Prove on <code>v1</code></td></tr>
+<tr><td>B2-to-B2 move</td><td>Missing; only <code>promote-local</code> (copy to local disk, no delete)</td><td>New: §5</td></tr>
+<tr><td>Marking <code>si</code></td><td>Missing</td><td>New</td></tr>
+<tr><td>Platform import endpoint</td><td>Kit side done (bundle and outbox); platform side missing</td><td>New, in the one Probata backend</td></tr>
+<tr><td>Embedded UI in the Workbench</td><td>Kit web UI exists (TanStack); Workbench Sources screen exists (P1 deployed)</td><td>Mount Container Studio views in the existing Sources layout and Dremio-style tree</td></tr>
+<tr><td>Desktop (Tauri)</td><td>0.3.2a1 Rust source and sidecar build script; not compiled</td><td>Build and check on Cursed-WS (Windows)</td></tr>
+</table></div>
+<h3>Merge into the monorepo</h3>
+<p>Target <code>modules/Consignatio/ContainerStudio/</code>. Base 0.3.2a1. Port from the desktop copy:</p>
+<ul>
+<li>The three web-build fixes: route-helper typing, <code>lucide-react</code> 1.66.0, router pin.</li>
+<li>The <code>cs_edge</code> relation-table guard: rebuild when empty, refuse to start when it holds rows.</li>
+<li>The 11 real-engine tests (<code>test_workspace_engine.py</code> on <code>mem://</code>).</li>
+</ul>
+<p>Keep 0.3.2a1's <code>INSERT RELATION</code> edge write only if those tests pass on it; otherwise use the proven <code>RELATE</code>. Drop the desktop copy's <code>sessions.py</code>, which 0.3.2a1's single-owner model replaces. The desktop folder has no git history today, so this is also its first commit.</p>
+
+<h2>7. Phases (each proven live before the next; test data purged)</h2>
+<div class="wrap"><table>
+<tr><th>Phase</th><th>Work</th><th>Proof</th></tr>
+<tr><td>C0</td><td>Merge the kit into the repo (§6); full test suite green, including the real-engine tests</td><td>Tests pass in CI and locally; web builds</td></tr>
+<tr><td>C1</td><td>Hosted mode on 8473, namespace <code>container_studio</code></td><td>Scan one fixture, read every table back, purge</td></tr>
+<tr><td>C2</td><td>Read <code>si</code> for <code>vault/v1/</code>, catalog-only proposals; B2 byte confirmation for one container</td><td>The <code>+19062044529</code> phone set, one Facebook export and one Snapchat folder from <code>v1</code> match the kit's acceptance cases</td></tr>
+<tr><td>C3</td><td>Triage in the Workbench Sources screen (current layout), including duplicate sets and survivor pre-selection</td><td>The owner's choices survive a reload; nothing calls the old marks routes</td></tr>
+<tr><td>C4</td><td>Accept: platform import endpoint, platform catalog row, <code>si</code> mark</td><td>Accept twice and get one row; <code>si</code> shows the mark</td></tr>
+<tr><td>C5</td><td>B2 move (§5)</td><td>One real container moved; every member's bytes match; receipts in <code>.propria/</code>, the platform catalog and <code>si</code>; original removed only after verification</td></tr>
+<tr><td>C6</td><td>Process the moved container through the existing workflow; catalog-only view</td><td>Receipt row present; reader opens records; no file tree shown</td></tr>
+<tr><td>C7</td><td>Tauri desktop build</td><td>Install, launch, second launch focuses the window, close and reopen, connect hosted, no console flash</td></tr>
+<tr><td>C8</td><td>Retire the old marks (§9)</td><td>Routes, tables' writers and screen code removed; data left in place</td></tr>
+</table></div>
+<p>v1 phases P5 to P8 (unit workspace, analysis) follow C6 unchanged.</p>
+
+<h2>8. Open questions</h2>
+<div class="open">
+<ol>
+<li><strong>Platform catalog tables</strong> (v1 H12): which PostgreSQL tables are the intake catalog. Default: a read-only inventory first, then the owner picks. Blocks C4.</li>
+<li><strong>Leftover duplicates in <code>v1</code></strong> after the survivors move: left for the owner, or deleted (and kept where: B2 versioning or the owner's deleted-objects bucket)? Default: left in place.</li>
+<li><strong>Deleted-objects bucket</strong>: the owner said anything deleted from B2 goes to another bucket. Which bucket, and is it a copy or B2 versioning? Needed before C5 deletes anything.</li>
+<li><strong>Phone-set and AI-chat folders</strong>: the defaults in §1 hold until the owner says otherwise.</li>
+<li><strong>The <code>si</code> cleanup</strong> (<code>si-reconciliation-20261102.md</code>, not started): C2 reads today's <code>si</code> tables. If the cleanup changes them, the column mapping follows; it doesn't block C0 or C1.</li>
+</ol>
+</div>
+
+<h2>9. Retiring the old marks</h2>
+<p>Container Studio replaces the PR 49 marks: <code>container_api.py</code>, <code>container_activities.py</code>, <code>container_catalog.py</code>, the Go <code>ContainerWorkflow</code>, the SurrealDB <code>context_container_*</code> tables and the marking dialogs. Fixes made to that code on 2026-11-04 (<code>8a8d4b15</code>, <code>67812507</code>, <code>1603f6fe</code>, <code>85d8d9b3</code>, <code>3beef280</code>, <code>86e6d5db</code>) are bridges until C8. Fixes that carry forward: <code>42ce30e5</code> (context record keys), <code>c9c84936</code> (SBV detection), <code>103c2468</code> (Dev mode removed), <code>a56fb9ed</code> (search paging). The remaining open Codex findings on PR 49 are covered by this plan:</p>
+<ul>
+<li>Catalog in PostgreSQL: C4.</li>
+<li>One backend: the import endpoint lives in the Probata backend.</li>
+<li>Paging package members across Temporal: processing in C6.</li>
+<li>The Sources view: C3.</li>
+</ul>
+
+<h2>10. Documents this changes</h2>
+<div class="wrap"><table>
+<tr><th>Document</th><th>Change</th></tr>
+<tr><td><code>docs/planning/container-studio-20261101/PLAN.html</code></td><td>Superseded where they conflict:
+<ul>
+<li>Origin and destination: D3.</li>
+<li>Layout: containers by type, not flat <code>containers/&lt;id&gt;/</code> (§4).</li>
+<li>Working database: hosted and shared (D2).</li>
+<li>Phases P2 to P6 become C0 to C6.</li>
+</ul>
+Hazards H1 to H12 still apply.</td></tr>
+<tr><td>ADR-0101 §4</td><td>Amend: manifests live in the container's <code>.propria/</code> (§4), not as <code>&lt;name&gt;.propria.json</code> beside the files. §1: a container may group sibling representations across folders (zip, txt, pdf, attachments), and a package may be ZIP entries or a JSON record range (kit handoff).</td></tr>
+<tr><td><code>modules/Consignatio/LEVEL-2-ARCHITECTURE.md</code> §3</td><td><code>SourceCorpus</code> renamed <code>containers</code>; add <code>messaging/phone-transcripts</code> and <code>ai-chats/</code>; note that type folders are storage placement, not navigation.</td></tr>
+<tr><td><code>docs/planning/si-reconciliation-20261102.md</code></td><td>Container Studio section: step 5 means processed content goes to SurrealDB, and accepted records go to the platform catalog (D1).</td></tr>
+</table></div>
+<p class="note">Sign-off needed on §1 to §7. Once approved, C0 starts. The ADR and architecture-doc edits in §10 land with C0.</p>
+</main>
+</body>
+</html>
