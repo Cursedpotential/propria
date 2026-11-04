@@ -61,8 +61,9 @@ var genericFormats = map[string]bool{"json": true, "xml": true, "text": true}
 // Inputs: the leading bytes (up to PrefixBytes) and the member's name, which only hints the SBV detector.
 // Outputs: a Detection with route, template and reason. Effects: none, no I/O. Choose it inside the detection
 // Activity. The byte detector (sourceformat.Detect) decides first because the retained templates are keyed to
-// it; the SBV detector (parseonly.DetectFormat) refines only a generic json, xml or text result and must
-// confirm SMS Backup XML before the sbv route is chosen.
+// it; the SBV detector (parseonly.DetectFormat) refines only a generic json, xml or text result, only when it
+// gives the same answer from the bytes without the name, and must confirm SMS Backup XML before the sbv route is
+// chosen.
 func DetectMember(head []byte, name string) Detection {
 	if len(bytes.TrimSpace(head)) == 0 {
 		return finish(Detection{DetectedFormat: "empty", Signature: "zero_bytes_v1"})
@@ -80,7 +81,10 @@ func DetectMember(head []byte, name string) Detection {
 		sbvHead = sbvHead[:parseonly.DetectHeadBytes]
 	}
 	sbvFormat, _ := parseonly.DetectFormat(sbvHead, name)
-	if genericFormats[format] && sbvFormat != "" && sbvFormat != format {
+	// The name is only a hint: SBV accepts some formats on the filename alone (any conversations*.json is
+	// "ChatGPT"), so a refinement must also come back from the bytes with no name, or it is not taken.
+	byteFormat, _ := parseonly.DetectFormat(sbvHead, "")
+	if genericFormats[format] && sbvFormat != "" && sbvFormat != format && byteFormat == sbvFormat {
 		if _, known := RouteFor(sbvFormat); known {
 			format, signature = sbvFormat, "sbv_detect_format_v1"
 		}

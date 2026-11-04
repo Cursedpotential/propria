@@ -34,6 +34,8 @@ func TestDetectMemberChoosesTheRouteFromBytesOnly(t *testing.T) {
 		{"plain text", "Just some notes about a day.\nSecond line.\n", "notes.bin", "text", RouteDuckDB, "plain_text_document"},
 		{"generic html", "<html><body><p>hello</p></body></html>", "page.html", "generic_html_document", RouteDuckDB, "generic_html_document"},
 		{"unrecognised json", `{"hello":"world"}`, "users.json", "json", RouteNeedsParser, ""},
+		{"generic json named like a chat export", `{"hello":"world"}`, "conversations.json", "json", RouteNeedsParser, ""},
+		{"generic json array named like a chat export", `[{"hello":"world"}]`, "my-conversations.json", "json", RouteNeedsParser, ""},
 		{"pdf", "%PDF-1.7\n1 0 obj", "a.pdf", "pdf", RouteNeedsParser, ""},
 		{"zip", "PK\x03\x04rest", "a.zip", "archive", RouteNeedsParser, ""},
 		{"opaque binary", "\x00\x01\x02\xfe\xfd\x00binary", "blob", "binary", RouteNeedsParser, ""},
