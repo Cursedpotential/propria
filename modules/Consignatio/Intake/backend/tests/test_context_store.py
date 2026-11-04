@@ -224,8 +224,8 @@ async def count_records(store) -> int:
 
 
 async def test_record_ids_are_deterministic_from_position_and_retries_are_no_ops(store):
-    """Same unit, version, generation and ordinal give the same ID: a retry adds nothing."""
-    from casebible_index.context.store import record_id
+    """Same scoped generation and ordinal give the same ID: a retry adds nothing."""
+    from casebible_index.context.store import generation_key, record_id
 
     data = batch()
     await store.ingest_batch(data)
@@ -235,17 +235,13 @@ async def test_record_ids_are_deterministic_from_position_and_retries_are_no_ops
     assert await count_records(store) == first, "an identical rewrite is a no-op"
     rows = await store._query("SELECT id, unit_id, version_id, generation_id FROM context_record;")
     stored = {str(row["id"]) for row in rows[0]}
-    expected = {
-        str(
-            record_id(
-                data.source.unit_id,
-                data.source.version_id,
-                data.generation.generation_id,
-                record.ordinal,
-            )
-        )
-        for record in data.records
-    }
+    gkey = generation_key(
+        data.source.matter_id,
+        data.source.occurrence_id,
+        data.source.version_id,
+        data.generation.generation_id,
+    )
+    expected = {str(record_id(gkey, record.ordinal)) for record in data.records}
     assert stored == expected
     assert all(
         (row["unit_id"], row["version_id"], row["generation_id"])
@@ -263,3 +259,47 @@ async def test_record_ids_are_deterministic_from_position_and_retries_are_no_ops
     with pytest.raises(ContextConflict):
         await store.ingest_batch(changed)
     assert await count_records(store) == first
+
+
+async def test_two_occurrences_sharing_a_version_and_generation_keep_their_own_records(store):
+    """Codex P1 (PR 49): the record key carries the occurrence, so neither collides nor vanishes."""
+    first = batch(occurrence="acquisition-a")
+    second = batch(occurrence="acquisition-b")
+    await store.ingest_batch(first)
+    await store.ingest_batch(second)  # identical payloads: must not be silently absorbed
+    assert await count_records(store) == 2 * len(first.records)
+    for data in (first, second):
+        page = await store.list_records(
+            data.source.matter_id,
+            data.source.occurrence_id,
+            data.source.version_id,
+            data.generation.generation_id,
+        )
+        assert [r["ordinal"] for r in page["items"]] == [r.ordinal for r in data.records]
+
+
+async def test_rows_stored_under_the_old_key_are_found_by_position_not_duplicated(store):
+    """A record written before the key change is the same record on re-ingest."""
+    from surrealdb import RecordID
+
+    from casebible_index.context.store import _digest
+
+    data = batch()
+    await store.ingest_batch(data)
+    # Re-home the stored rows under the earlier (unit, version, generation, ordinal) key.
+    rows = (await store._query("SELECT * FROM context_record;"))[0]
+    await store._query("DELETE context_record;")
+    for row in rows:
+        old = RecordID(
+            "context_record",
+            _digest([row["unit_id"], row["version_id"], row["generation_id"], row["ordinal"]]),
+        )
+        body = {k: v for k, v in row.items() if k != "id"}
+        await store._query("CREATE $id CONTENT $body;", {"id": old, "body": body})
+    await store.ingest_batch(data)
+    assert await count_records(store) == len(data.records)
+    changed = data.model_copy(
+        update={"records": [data.records[0].model_copy(update={"content": "x"}), *data.records[1:]]}
+    )
+    with pytest.raises(ContextConflict):
+        await store.ingest_batch(changed)

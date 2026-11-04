@@ -44,13 +44,15 @@ IF $old_generation != NONE AND $old_generation.payload_json = NONE {
     UPDATE $generation_id SET payload_json = $generation_document.payload_json;
 };
 FOR $entry IN $entries {
-    LET $old = (SELECT * FROM ONLY $entry.rid);
+    -- Found by position, not by record ID: a row stored under an older key is the same record.
+    LET $old = (SELECT * FROM context_record WHERE generation_key = $entry.document.generation_key
+        AND ordinal = $entry.document.ordinal LIMIT 1)[0];
     IF $old != NONE AND $old.digest != $entry.document.digest {
         THROW 'context_record_conflict';
     };
     IF $old = NONE { CREATE $entry.rid CONTENT $entry.document; };
     IF $old != NONE AND $old.payload_json = NONE {
-        UPDATE $entry.rid SET payload_json = $entry.document.payload_json;
+        UPDATE $old.id SET payload_json = $entry.document.payload_json;
     };
 };
 COMMIT TRANSACTION;
@@ -73,14 +75,18 @@ def _digest(value: object) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-def record_id(unit_id: str, version_id: str, generation_id: str, ordinal: int) -> RecordID:
-    """Name one context record by where it sits: unit, source version, generation and ordinal.
+def record_id(generation: str, ordinal: int) -> RecordID:
+    """Name one context record by where it sits: its fully scoped generation and ordinal.
 
-    Inputs: the four coordinates. Output: a deterministic RecordID. Effects: none. A retry or a
-    crash-restart rewrites the same ID, so it never duplicates; the same payload there is a no-op
-    and a different payload raises ContextConflict. native_id is a field, not part of the key.
+    Inputs: the ``generation_key`` (matter, source occurrence, version and generation) and the
+    ordinal. Output: a deterministic RecordID. Effects: none. A retry or a crash-restart rewrites
+    the same ID, so it never duplicates; the same payload there is a no-op and a different payload
+    raises ContextConflict. Two occurrences that share a version and generation ID have different
+    generation keys, so each keeps its own records (Codex P1, PR 49). native_id is a field, not
+    part of the key. Rows stored under the earlier (unit, version, generation, ordinal) key are
+    found by position at ingest, so they are never duplicated.
     """
-    return RecordID("context_record", _digest([unit_id, version_id, generation_id, ordinal]))
+    return RecordID("context_record", _digest(["record", generation, ordinal]))
 
 
 def _payload_json(value: object) -> str:
@@ -202,9 +208,7 @@ class ContextStore:
             payload = record.model_dump(mode="json")
             entries.append(
                 {
-                    "rid": record_id(
-                        source.unit_id, source.version_id, generation_id, record.ordinal
-                    ),
+                    "rid": record_id(gkey, record.ordinal),
                     "document": {
                         "unit_id": source.unit_id,
                         "version_id": source.version_id,
