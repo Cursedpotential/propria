@@ -113,6 +113,12 @@ services:
       - /data/probata/secrets/progress-board/metabase-ro:/run/secrets/intake-catalog-readonly:ro
       - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
       - /data/probata/secrets/workbench/pg-reader:/run/secrets/workbench-pg-reader:ro
+      # Container Studio at /api/studio and the /api/live channel (D9, D10; 2026-11-04).
+      # vault/v1 is the host's read-only rclone mount (deploy/vault-v1-mount.yaml); rslave
+      # lets the container see it after a remount. Passwords are read from files, never env.
+      - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
+      - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
+      - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
     env_file:
       - path: .env
         required: false
@@ -245,6 +251,11 @@ services:
       IMPORTED_PG_PASSWORD_FILE: /run/secrets/workbench-pg-reader
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
       SOURCE_ROOTS_JSON: ${SOURCE_ROOTS_JSON:-}
+      # Container Studio mount (D9) and live channel (D10). The other CS_* and
+      # PROPRIA_CONTEXT_SURREAL_* values come from the Coolify env.
+      CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
+      PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
       interval: 30s
