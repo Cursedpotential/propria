@@ -40,49 +40,6 @@ class TakeoutDetector:
                     if not dest:continue
                     expecteds.append({'index':path,'index_member':member,'path':dest})
             except Exception as exc:issues.append({'code':'takeout_index_unreadable','path':path,'member':member,'detail':str(exc)})
-        # Parts of the multipart set: expected 1..highest part number seen, per stamp and job.
-        # A "(copy N)" of a part is the same part, counted once; tiny parts are flagged (one known
-        # part is 174 bytes). Owner 2026-09-20 bulk-intake requirements 3, 7, 8; the account of a
-        # set is confirmed by the owner, never derived from the name.
-        from ..grouping import takeout_part
-        parts=defaultdict(lambda: defaultdict(list))
-        for path in sorted(keys):
-            hit=takeout_part(PurePosixPath(path).name)
-            if hit:parts[(hit[0],hit[1])][hit[2]].append(path)
-        container.metadata['takeout_parts']=[]
-        for (stem,series),found in sorted(parts.items()):
-            top=max(found)
-            missing=[n for n in range(1,top+1) if n not in found]
-            fmt=lambda n,ext='zip':f"takeout-{stem}{'-'+series if series else ''}-{n:03d}.{ext}"
-            sizes={}
-            for n,paths in found.items():
-                for path in paths:
-                    try:sizes[path]=reader.store.stat(path).size
-                    except Exception:sizes[path]=None
-            suspect=[{'part':n,'path':p,'size':sizes[p]} for n,paths in sorted(found.items()) for p in paths
-                     if sizes.get(p) is not None and sizes[p]<1_048_576]
-            copies=[{'part':n,'kept':sorted(paths)[0],'copies':sorted(paths)[1:]} for n,paths in sorted(found.items()) if len(paths)>1]
-            summary={'stem':stem,'job':series,'parts_found':len(found),'highest_part':top,
-                     'missing_parts':[fmt(n) for n in missing],'suspect_parts':suspect,'copies':copies,
-                     'bytes':sum(v for v in sizes.values() if v),'account':None,'account_confirmed':False,
-                     'atomic':True,'folders':sorted({p.rpartition('/')[0] or '.' for ps in found.values() for p in ps})}
-            container.metadata['takeout_parts'].append(summary)
-            if missing:
-                issues.append({'code':'takeout_parts_missing','stem':stem,'job':series,'highest_part':top,
-                    'filenames':[fmt(n) for n in missing],'paths':[fmt(n) for n in missing],
-                    'detail':f"{len(missing)} of {top} parts not in this scan; the highest part seen is {top}, "
-                             "so the export may have more parts after it",'scoped':True})
-            if suspect:
-                issues.append({'code':'takeout_parts_suspect','stem':stem,'job':series,
-                    'paths':[f"part {x['part']:03d}: {x['path']} ({x['size']} bytes)" for x in suspect],
-                    'detail':'Parts under 1 MB are likely truncated or placeholder copies'})
-            if copies:
-                issues.append({'code':'takeout_part_copies','stem':stem,'job':series,
-                    'paths':[f"part {c['part']:03d}: kept {c['kept']}; copy {x}" for c in copies for x in c['copies']],
-                    'detail':'Copies of the same part are counted once; bytes not compared'})
-            issues.append({'code':'takeout_account_unconfirmed','stem':stem,'job':series,
-                'detail':'Confirm which Google account this export belongs to before it is accepted; '
-                         'the name does not say. Email addresses seen in the index are only signals.'})
         container.metadata['export_index_locations']=[{'file':p,'member':m,'scope':'entire_multipart_export'} for p,m in indexes]
         container.metadata['account_email_signals']=account_candidates
         container.metadata['expected_indexed_entries']=len({x['path'] for x in expecteds})

@@ -72,8 +72,4 @@ class FacebookDetector:
                     first.relationships.extend({'type':'SAME_CONVERSATION','from':first.id,'to':other.id,
                          'confidence':'candidate','basis':'same thread folder; versions not compared'}
                         for other in variants if other.id!=first.id)
-        if not grouped:
-            issues.append({'code':'no_message_threads','scoped':True,'member_count':len(container.members),
-                'detail':'No messages/inbox, archived_threads, filtered_threads or message_requests folder in this '
-                         'scope; it holds account activity pages only. Messenger threads are in a different download.'})
         return packages,issues

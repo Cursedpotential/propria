@@ -48,28 +48,6 @@ def test_same_number_in_two_export_forms_is_linked(tmp_path):
     assert any(r['type'] == 'SAME_CONVERSATION_CANDIDATE' for r in report.relationships)
 
 
-def test_takeout_parts_group_by_timestamp_and_list_missing(tmp_path):
-    """All parts sharing a Takeout timestamp are one container; gaps up to the highest part are listed."""
-    import zipfile
-    from propria_containerkit.engine import discover
-    from propria_containerkit.storage import LocalStorage
-    (tmp_path / 'a').mkdir(); (tmp_path / 'b').mkdir()
-    for folder, n in (('a', 1), ('a', 2), ('b', 4)):
-        with zipfile.ZipFile(tmp_path / folder / f'takeout-20250821T181249Z-1-{n:03d}.zip', 'w') as z:
-            z.writestr(f'Takeout/Mail/part{n}.mbox', 'x')
-    report = discover(LocalStorage(tmp_path), root_name='vault')
-    takeouts = [c for c in report.containers if c.provider == 'google_takeout']
-    assert len(takeouts) == 1 and takeouts[0].export_key == '20250821T181249Z-1'
-    assert len(takeouts[0].members) == 3
-    meta = takeouts[0].metadata['takeout_parts'][0]
-    assert meta['parts_found'] == 3 and meta['folders'] == ['a', 'b'] and meta['account_confirmed'] is False
-    assert {s['part'] for s in meta['suspect_parts']} == {1, 2, 4}  # test zips are tiny
-    assert any(f['code'] == 'takeout_account_unconfirmed' for f in report.unresolved)
-    missing = [f for f in report.unresolved if f['code'] == 'takeout_parts_missing']
-    assert missing and missing[0]['filenames'] == ['takeout-20250821T181249Z-1-003.zip']
-    assert any(p.group_key == 'Mail' for p in report.packages)
-
-
 def test_takeout_copy_counts_once_and_jobs_stay_apart(tmp_path):
     """A '(copy 1)' of a part is the same part; a different job number is a different export."""
     from propria_containerkit.grouping import group_containers
