@@ -8,8 +8,8 @@
 - Lane: Docstore (`modules/Probata/probata/scripts/docstore`, its indexing) and dev-environment tools (ccc, sq.py, the
   propria-docstore client CLI, Temporal archive-sync).
 - Cloud coordinator **propria-5c** (session_01Y32DFrrZ2sH9njyd2GoCwz, branch `claude/charming-keller-5cs88s`, PR #49).
-  Reach it with SendMessage to the cloud session listed as "PreCompact hook script error [0689a0]"; its replies arrive
-  directly. Check with it before touching `deploy/` (in general on its branch), `deploy/b2-mount`, `deploy/observability`,
+  Reach it with SendMessage to `propria-5c` (ListAgents ref [0689a0]; listed as "PreCompact hook script error" until
+  2026-11-04 06:10 UTC); its replies arrive directly. Check with it before touching `deploy/` (in general on its branch), `deploy/b2-mount`, `deploy/observability`,
   `deploy/docker/devbox`, tool-gateway, `engine/acquisition`, `engine/toolgateway`, or the Workbench Sources screen.
   `deploy/temporal/archive-sync/` is mine. Tell it before deploying `deploy/docstore.yaml`.
 - Local coordinator **dot-coordination-relay** (SendMessage to its uds address). SuperIndex chat owns
