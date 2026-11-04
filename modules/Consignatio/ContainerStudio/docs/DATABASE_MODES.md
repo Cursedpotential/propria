@@ -35,6 +35,7 @@ export CS_DB_NAMESPACE='container_studio'
 export CS_DB_DATABASE='workspace'
 export CS_DB_USERNAME='YOUR_RUNTIME_USER'
 export CS_DB_PASSWORD='YOUR_RUNTIME_SECRET'
+export CS_DB_AUTH_LEVEL='database'   # where the login is defined: database (default), namespace or root
 container-studio db status --probe
 ```
 

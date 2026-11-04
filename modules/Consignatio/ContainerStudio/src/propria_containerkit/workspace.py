@@ -62,12 +62,17 @@ class WorkspaceConfig:
     username: str | None = None
     password: str | None = field(default=None, repr=False)
     insecure_remote_ok: bool = False
+    # Where the hosted login is defined: "database" (a login scoped to this namespace/database,
+    # the recommended dedicated identity), "namespace" or "root".
+    auth_level: str = "database"
     engine_series: str = "3"
     data_dir: Path = field(default_factory=lambda: _default_data_dir(os.environ))
 
     def __post_init__(self) -> None:
         if self.mode not in ("embedded", "hosted"):
             raise ValueError("CS_DB_MODE must be embedded or hosted")
+        if self.auth_level not in ("database", "namespace", "root"):
+            raise ValueError("CS_DB_AUTH_LEVEL must be database, namespace or root")
         if not _ID.fullmatch(self.namespace) or not _ID.fullmatch(self.database):
             raise ValueError("SurrealDB namespace and database must use safe identifiers")
         if not re.fullmatch(r"3(?:\.\d+)?", self.engine_series):
@@ -126,9 +131,24 @@ class WorkspaceConfig:
             username=env.get("CS_DB_USERNAME") or None,
             password=env.get("CS_DB_PASSWORD") or None,
             insecure_remote_ok=(env.get("CS_DB_INSECURE_REMOTE_OK", "").lower() == "true"),
+            auth_level=(env.get("CS_DB_AUTH_LEVEL") or values.get("auth_level", "database")).lower(),
             engine_series=str(env.get("CS_DB_ENGINE_SERIES") or values.get("engine_series", "3")),
             data_dir=directory,
         )
+
+    def signin_credentials(self) -> dict[str, str]:
+        """Build the hosted sign-in for the configured auth level.
+
+        Inputs: none (this config). Output: the SDK signin dict. Effects: none. A database-level
+        login must name its namespace and database, and a namespace-level login its namespace;
+        without them SurrealDB treats the sign-in as root-level and rejects it.
+        """
+        creds = {"username": self.username or "", "password": self.password or ""}
+        if self.auth_level in ("namespace", "database"):
+            creds["namespace"] = self.namespace
+        if self.auth_level == "database":
+            creds["database"] = self.database
+        return creds
 
     @property
     def embedded_path(self) -> Path | None:
@@ -212,7 +232,7 @@ class SurrealWorkspace:
                 self.config.embedded_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             self._client.connect()
             if self.config.mode == "hosted" and self.config.username:
-                self._client.signin({"username": self.config.username, "password": self.config.password})
+                self._client.signin(self.config.signin_credentials())
             self._engine_version = str(self._client.version())
             match = re.search(r"(?<!\d)(\d+)\.(\d+)\.(\d+)", self._engine_version)
             required = tuple(int(x) for x in self.config.engine_series.split("."))

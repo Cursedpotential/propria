@@ -161,3 +161,21 @@ def test_api_contract_and_remote_never_written(phone_files,tmp_path):
         assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'garbage'}).status_code==422
         assert client.get('/api/containers/missing').status_code==404
     assert not (phone_files/'.propria').exists()
+
+
+def test_hosted_signin_names_the_scope_of_a_database_login():
+    """A database-scoped login must sign in with its namespace and database (live C1 found the gap)."""
+    base = dict(mode='hosted', url='ws://100.91.190.107:8473/rpc', namespace='container_studio',
+                database='workspace', username='container_studio', password='pw', insecure_remote_ok=True)
+    assert WorkspaceConfig(**base).signin_credentials() == {
+        'username': 'container_studio', 'password': 'pw',
+        'namespace': 'container_studio', 'database': 'workspace'}
+    assert WorkspaceConfig(**base, auth_level='namespace').signin_credentials() == {
+        'username': 'container_studio', 'password': 'pw', 'namespace': 'container_studio'}
+    assert WorkspaceConfig(**base, auth_level='root').signin_credentials() == {
+        'username': 'container_studio', 'password': 'pw'}
+    with pytest.raises(ValueError):
+        WorkspaceConfig(**base, auth_level='admin')
+    env = {'CS_DB_MODE': 'hosted', 'CS_DB_URL': base['url'], 'CS_DB_INSECURE_REMOTE_OK': 'true',
+           'CS_DB_AUTH_LEVEL': 'ROOT'}
+    assert WorkspaceConfig.load(env).auth_level == 'root'
