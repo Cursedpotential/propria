@@ -150,14 +150,14 @@ async def test_progress_keeps_null_pollers_null_and_zero_zero(intake):
     assert body["pollers"] is None and body["activity_pollers"] == 0
 
 
-@pytest.mark.parametrize("mode", ["DEV", "TEST", "dev"])
-async def test_dev_mode_marking_is_refused_before_any_intake_call(intake, mode):
+async def test_there_is_no_dev_mode_marking_is_relayed_and_a_mode_read_param_is_unknown(intake):
+    """One operating mode (owner 2026-10-31): no Dev guard, no mode header, no mode parameter."""
     calls, client = intake
     for path in ("/api/intake/containers", "/api/intake/containers/c1/packages"):
-        response = await client.post(path, params={"mode": mode}, content=b"{}")
-        assert response.status_code == 409
-        assert response.json()["blocker"] == "dev_mode_canonical_mutation" and response.json()["detail"]
-    assert calls == []
+        response = await client.post(path, params={"mode": "DEV"}, content=b"{}")
+        assert response.status_code == 202
+    assert len(calls) == 2 and all("x-propria-operating-mode" not in c[3] for c in calls)
+    assert (await client.get("/api/intake/tree", params={"root": "r", "mode": "LIVE"})).status_code == 422
 
 
 async def test_package_command_over_the_bound_is_refused_without_a_call(intake):

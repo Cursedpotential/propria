@@ -10,19 +10,12 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
 from app.runtime.intake_connection import connection
 
 router = APIRouter(prefix="/api/intake/packages", tags=["package-processing"])
 MAX_BODY_BYTES = 4 * 1024
-DEV_BLOCKER = {
-    "blocker": "dev_mode_canonical_mutation",
-    "detail": (
-        "Dev data isolation is not implemented, so Dev cannot write canonical context. "
-        "Nothing was persisted or dispatched; switch to Live to process this package."
-    ),
-}
 
 
 def _ref(value: str) -> str:
@@ -72,14 +65,10 @@ async def process_package(package_id: str, request: Request) -> Response:
     """Start or join processing of a package: detect, route, extract and verify every member.
 
     Inputs: package ID and body {request_key}; no format or parser. Output: upstream
-    {workflow_id} (202). In Dev mode it fails first with 409 {blocker:
-    dev_mode_canonical_mutation, detail}, before any persistence or dispatch. Effects: one
-    hosted call with Idempotency-Key set to request_key; no model extraction. Choose it to
+    {workflow_id} (202). Effects: one hosted call with Idempotency-Key set to request_key; no model extraction. Choose it to
     process a registered package; poll the GET route for progress.
     """
     path = "/context/packages/" + _ref(package_id) + "/process"
-    if request.query_params.get("mode", "LIVE") != "LIVE":
-        return JSONResponse(DEV_BLOCKER, status_code=409, headers={"Cache-Control": "no-store"})
     key = await _request_key(request)
     url, headers = connection(request)
     if len(key) > 512:

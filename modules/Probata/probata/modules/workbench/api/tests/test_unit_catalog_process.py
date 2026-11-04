@@ -81,7 +81,7 @@ async def test_register_forwards_body_trusted_headers_and_idempotency_key(intake
     assert headers["idempotency-key"] == "click-1"
     assert headers["authorization"] == "Bearer service"
     assert headers["x-propria-subject"] == "owner"
-    assert headers["x-propria-operating-mode"] == "LIVE"
+    assert "x-propria-operating-mode" not in headers
 
 
 async def test_read_unit_and_upstream_404_detail_are_preserved(intake):
@@ -121,11 +121,11 @@ async def test_path_identities_are_encoded_and_bounded(intake):
 
 
 
-async def test_dev_mode_and_unreachable_intake(intake, monkeypatch):
+async def test_no_dev_mode_and_unreachable_intake(intake, monkeypatch):
     calls, client = intake
-    dev = await client.post("/api/unit-catalog/u1/process?mode=DEV", content=b"{}")
-    assert dev.status_code == 409
-    assert calls == []
+    body = b'{"request_key":"k","sources":[]}'
+    live = await client.post("/api/unit-catalog/u1/process?mode=DEV", content=body)
+    assert live.status_code == 202, "one operating mode: a stale mode query is not a guard"
 
     def broken(*args, **kwargs):
         raise httpx.ConnectError("down")

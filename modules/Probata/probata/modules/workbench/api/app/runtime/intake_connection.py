@@ -18,18 +18,14 @@ def connection(request: Request) -> tuple[str, dict]:
     """Bind trusted actor/case and the fixed Intake service without accepting client credentials.
 
     Input: authenticated request. Output: configured service origin and headers.
-    Effects: mounted credential read only; reject Dev without silently changing scope.
-    Use this for every Intake read made by the unit catalog and context reader routes.
+    Effects: mounted credential read only. There is one operating mode (Live, owner 2026-10-31), so
+    no mode is read or sent. Use this for every Intake call made by the Workbench relays.
     """
-    mode = request.query_params.get("mode", "LIVE")
-    if mode != "LIVE":
-        raise HTTPException(409, "Intake Dev isolation is not available; the selected mode was not changed")
     url = os.environ.get("INTAKE_DISCOVERY_INDEX_URL", "").rstrip("/")
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
         raise HTTPException(503, "The Intake service is not configured")
     headers = {**_service_authorization_headers(), **_actor_headers(request),
-               "X-Propria-Operating-Mode": "LIVE",
                "X-Propria-Matter-Id": str(configured_matter_id("LIVE")),
                "X-Propria-Court-Case-Id": str(configured_court_case_id("LIVE"))}
     headers["X-Propria-Subject"] = headers["X-authentik-uid"]

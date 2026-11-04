@@ -3,36 +3,20 @@
 Inputs: authenticated same-origin requests from the selection UI. Outputs: Intake's JSON with its
 real status. Effects: one fixed-origin hosted call per request; credentials, actor and the server-selected
 matter come from ``intake_connection.connection`` and never from the browser. Marking moves, copies
-and deletes nothing, and Dev mode is refused before anything is dispatched.
+and deletes nothing. There is one operating mode (Live), so no request carries a mode.
 """
 
 from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 
 from app.runtime.intake_connection import connection
 
 router = APIRouter(prefix="/api/intake", tags=["intake-containers"])
 MAX_BODY_BYTES = 2 * 1024 * 1024
-READ_PARAMS = {"root", "prefix", "cursor", "q", "members_cursor", "mode"}
-DEV_BLOCKER = "dev_mode_canonical_mutation"
-DEV_DETAIL = (
-    "Dev operating mode has no isolated data workspace yet, so marking would change canonical Live "
-    "state; nothing was persisted or dispatched"
-)
-
-
-def _dev_blocked(request: Request) -> JSONResponse | None:
-    """Refuse a marking mutation in Dev before any Intake call.
-
-    Inputs: the request's ``mode`` query (DEV, TEST or anything other than LIVE/REAL is Dev). Output:
-    a 409 {"blocker": "dev_mode_canonical_mutation", "detail"} response, or None in Live. Effects: none.
-    """
-    if request.query_params.get("mode", "LIVE").upper() in {"LIVE", "REAL"}:
-        return None
-    return JSONResponse(status_code=409, content={"blocker": DEV_BLOCKER, "detail": DEV_DETAIL})
+READ_PARAMS = {"root", "prefix", "cursor", "q", "members_cursor"}
 
 
 def _ref(value: str) -> str:
@@ -64,13 +48,13 @@ async def _relay(request: Request, method: str, path: str, *, body: bytes | None
 
 
 def _query(request: Request) -> list[tuple[str, str]]:
-    """Pass through only the known read parameters, bounded; the mode is handled by connection()."""
+    """Pass through only the known read parameters, bounded."""
     pairs = request.query_params.multi_items()
     if any(k not in READ_PARAMS for k, _ in pairs):
         raise HTTPException(422, "Unsupported container query parameter")
     if any(len(v) > 2048 for _, v in pairs):
         raise HTTPException(422, "Container query parameter exceeds its bound")
-    return [(k, v) for k, v in pairs if k != "mode"]
+    return list(pairs)
 
 
 async def _body(request: Request) -> bytes:
@@ -129,11 +113,8 @@ async def create_container(request: Request) -> Response:
 
     Inputs: {root, path, label?, request_key} and an Idempotency-Key equal to request_key. Output:
     {container_id, workflow_id}. Effects: one hosted call that starts pinning, inventory, the manifest
-    write and the catalog mark. In Dev mode it answers 409 {"blocker": "dev_mode_canonical_mutation",
-    "detail"} before any call. Marking moves, copies and deletes nothing.
+    write and the catalog mark. Marking moves, copies and deletes nothing.
     """
-    if (blocked := _dev_blocked(request)) is not None:
-        return blocked
     return await _relay(request, "POST", "/context/containers", body=await _body(request))
 
 
@@ -163,11 +144,8 @@ async def create_package(container_id: str, request: Request) -> Response:
 
     Inputs: {name, members[{path}], request_key}; a member path ending in / selects everything beneath
     it. Output: {package_id, workflow_id}; 422 when a member lies outside the container. Effects: one
-    hosted call. In Dev mode it answers 409 {"blocker": "dev_mode_canonical_mutation", "detail"}
-    before any call.
+    hosted call.
     """
-    if (blocked := _dev_blocked(request)) is not None:
-        return blocked
     return await _relay(request, "POST", "/context/containers/" + _ref(container_id) + "/packages",
                         body=await _body(request))
 

@@ -61,7 +61,7 @@ async def test_start_forwards_only_the_key_and_sets_idempotency_key_to_it(intake
     assert body == b'{"request_key": "run-1"}'
     assert headers["idempotency-key"] == "run-1"
     assert headers["authorization"] == "Bearer service"
-    assert headers["x-propria-subject"] == "owner" and headers["x-propria-operating-mode"] == "LIVE"
+    assert headers["x-propria-subject"] == "owner" and "x-propria-operating-mode" not in headers
 
 
 async def test_no_format_parser_or_extra_field_is_accepted_or_forwarded(intake):
@@ -76,13 +76,13 @@ async def test_no_format_parser_or_extra_field_is_accepted_or_forwarded(intake):
     assert calls == []
 
 
-async def test_dev_mode_fails_first_with_the_blocker_and_never_reaches_intake(intake):
+async def test_there_is_no_dev_mode_a_mode_query_neither_blocks_nor_reaches_intake(intake):
+    """One operating mode (owner 2026-10-31): a stale mode query is not a guard and is not sent on."""
     calls, client = intake
     response = await client.post("/api/intake/packages/pkg-1/process?mode=DEV",
                                  json={"request_key": "k"})
-    assert response.status_code == 409
-    assert response.json()["blocker"] == "dev_mode_canonical_mutation" and response.json()["detail"]
-    assert calls == []
+    assert response.status_code == 202
+    assert "mode" not in calls[0][1] and "x-propria-operating-mode" not in calls[0][2]
 
 
 async def test_progress_poll_preserves_the_contract_fields_and_upstream_404(intake):
