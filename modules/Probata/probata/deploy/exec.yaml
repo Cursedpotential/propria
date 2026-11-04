@@ -73,6 +73,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # Libraries the one backend imports from other modules of this repository (2026-11-04).
+      # Paths resolve against the project directory (this module's root, modules/Probata/probata).
+      additional_contexts:
+        containerstudio: ../../Consignatio/ContainerStudio
     container_name: platform-api
     image: ${IMAGE_NAME:-platform-api}:${IMAGE_TAG:-latest}
     # Prod: run the baked image (no live .:/app source mount). Redeploy to ship

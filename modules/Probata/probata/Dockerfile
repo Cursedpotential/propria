@@ -36,6 +36,12 @@ RUN uv pip sync requirements.txt --system
 COPY . .
 # Workbench web build, served by the Workbench static mount (STATIC_DIR).
 COPY --from=webbuild /web/dist /app/static
+# Container Studio kit (propria_containerkit), imported as a library by server/studio (plan D9).
+# It lives in modules/Consignatio/ContainerStudio, outside this build context, so deploy/exec.yaml
+# passes it as the named build context "containerstudio". Its runtime deps are pinned in requirements.txt.
+COPY --from=containerstudio pyproject.toml README.md /opt/containerstudio/
+COPY --from=containerstudio src /opt/containerstudio/src
+RUN uv pip install --system --no-deps /opt/containerstudio
 ENV STATIC_DIR=/app/static \
     LANCEDB_PATH=/data/lancedb
 
