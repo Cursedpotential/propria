@@ -244,7 +244,7 @@ The approved plan supersedes the domain-address design above: every virtual serv
 | Catalog file live | `GET /v1/catalog` lists 18 entries, all registered |
 | Pilot host `context7.mcp.mitechconsult.com` (tested with `--resolve`, no DNS yet) | `POST /mcp` → 401 with `resource_metadata` on the context7 host; `/.well-known/oauth-protected-resource` → 200 with `resource` on that host and `authorization_servers` = propria-gateway; with `CF_MCP_CLIENT_TOKEN`: `tools/list` 2 tools, `context7-resolve-library-id` answered. `coolify` and `docstore` hosts answered the same way (docstore result unchanged JSON). |
 | Rewrite labels | Coolify doubles `$` in labels, so the first build's `$1` back-reference reached Traefik as `$$1`; replaced by literal `/mcp` and `/sse` rewrites (`14637096e`). |
-| Docs site app | Coolify app `contextforge-docs` (`zaykmh4yvtvivwpkxbjs6cde`), base `/modules/Probata/probata`, compose `/deploy/contextforge-docs.yaml`; first deploy failed on the missing base directory, repointed, second deploy in progress at the time of writing |
+| Docs site app | Coolify app `contextforge-docs` (`zaykmh4yvtvivwpkxbjs6cde`), base `/modules/Probata/probata`, compose `/deploy/contextforge-docs.yaml`. First deploy failed on the missing base directory, second on WeasyPrint's missing system libraries (`21ea90674` fixes both); deploy `sk9prujbf…` finished; `https://docs.mcp.mitechconsult.com/` answers 200 "ContextForge AI Gateway" (tested with `--resolve`; DNS pending). |
 
 | Open | Why |
 |---|---|
