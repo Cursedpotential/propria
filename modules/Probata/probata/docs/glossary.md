@@ -47,7 +47,21 @@
 - **n8n** — automation service on the shared Postgres; may drive the platform via REST.
 - **Cloudflare R2** — S3-compatible object store; the **blob/object landing zone** for raw evidence + archives.
 - **Semantica** — the platform-stage target the MVP bootstraps into (graph + decision intelligence).
-- **FalkorDB / Graphiti** — evidentiary temporal graph; platform stage, not the MVP.
+- **FalkorDB / Graphiti** — not used. Graphiti was retired 2026-08-25 (D-070); FalkorDB is out entirely (owner, 2026-10-30).
+- **Synapse** — two different things share this name (added 2026-11-03, Claude Code · Opus 5.5):
+  - *Synapse donor* — `github.com/jawciu/synapse`, a journaling app built at a LangChain × SurrealDB
+    hackathon (SurrealDB graph and vectors, LangGraph thread state). No licence is published. Audited as a
+    donor in `docs/planning/donor-reconciliation-20261029/CHOSEN-SYNAPSE-AUDIT.md` (Propria root).
+  - *Propria Synapse code* — our own `synapse.py`, `synapse_activity.py` and `synapse_api.py` under
+    `modules/Consignatio/Intake/backend/src/casebible_index/investigation/` (2026-10-30). It builds a
+    graph snapshot from one stored generation, publishes it to SurrealFS and runs as Temporal Activities.
+    It does not copy code from the donor repository.
+- **Kuzu** — embedded graph database. Upstream `kuzudb/kuzu` was archived 2025-10-10; its last release is
+  v0.11.3, with no named successor. The active fork is LadybugDB (`github.com/LadybugDB/ladybug`, MIT,
+  "formerly known as Kuzu", v0.22.1 on 2026-10-28); the Bighorn fork is also archived. Propria's only use
+  is a possible later projection of graph edges for advanced algorithms, not a second home for the data
+  (owner, 2026-10-30; `docs/planning/workbench-rebuild-20261018/PLAN-INTAKE-WORKFLOW-20261030.md` D5).
+  Which build to use is undecided. (Added 2026-11-03, Claude Code · Opus 5.5.)
 - **agno approvals (native)** — agno 2.6.13 persists pending approvals on pause; `/approvals` API
   records decisions; run-continue gated by `require_approval_resolved`. (Legacy `agent_run`/
   `approval_request` tables superseded 2026-06-12, kept for provenance.)
