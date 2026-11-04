@@ -85,7 +85,10 @@ def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.A
         if not names:
             continue
         for name in names:
-            hits = [dict(h) for h in lookup(name)][:15]
+            # Copies under quarantine or holding prefixes rank after live vault and Case Vault copies.
+            hits = sorted((dict(h) for h in lookup(name)),
+                          key=lambda h: any(m in str(h.get("key", "")).lower()
+                                            for m in ("_quarantine", "quarantine/", "to_be_deleted", "deleted-objects/")))[:15]
             if hits:
                 found += 1
                 report.relationships.append({
