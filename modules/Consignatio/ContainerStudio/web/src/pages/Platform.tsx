@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, CheckCheck, CloudUpload, Database, Download, GitBranch, Link2, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, CheckCheck, CloudUpload, Database, Download, GitBranch, Link2 } from 'lucide-react'
 import { api } from '../api'
 import { downloadApi } from '../transport'
 import { EmptyState, ErrorState, Loading, ShortId, Tag } from '../components/State'
@@ -19,7 +19,6 @@ export function Platform(){
  {containers?.length===0?<EmptyState title="No containers to export" subtitle="Run discovery, then mark the packages you want to use in the platform."/>:<div className="items-list">{containers?.map(c=>{const keep=(packages||[]).filter(p=>p.container_id===c.unit_id&&p.selection==='keep').length;return <div key={c.unit_id} className="item-row bridge-row"><div className="source-square"><Link2 size={19}/></div><div className="item-main"><strong>{c.export_key}</strong><small>{keep} packages kept · <ShortId id={c.unit_id}/></small></div><div className="bridge-actions"><button className="small-outline" onClick={()=>download(c.unit_id)} title="Export a versioned unit bundle"><Download size={15}/> Export JSON</button><button className="small-solid" disabled={!keep||stage.isPending} onClick={()=>stage.mutate(c.unit_id)}><CloudUpload size={15}/> Stage</button></div></div>})}</div>}
  </section>
  {note&&<div className="inline-note"><CheckCheck size={17}/>{note}</div>}
- <section className="surface"><div className="surface-head"><div><h2>Publication outbox</h2><p>Local staged bundles; not yet delivered to platform PostgreSQL</p></div><ArrowUpRight size={17}/></div>{!outbox?.length?<EmptyState title="No staged revisions" subtitle="Bundles enter the outbox only when you select Stage."/>:<div className="items-list">{outbox.map(o=><div className="item-row" key={o.outbox_id}><div className="source-square"><CloudUpload size={18}/></div><div className="item-main"><strong><ShortId id={o.outbox_id}/></strong><small>Container <ShortId id={o.container_id}/> · {o.contract}</small></div><Tag tone="yellow">{o.state}</Tag></div>)}</div>}</section>
- <div className="notice neutral"><ShieldCheck size={20}/><div><strong>No automatic platform writes</strong><span>Hosted SurrealDB can hold the workspace directly. PostgreSQL publication still requires a separately configured, schema-approved publisher and verified acknowledgement.</span></div></div>
+ <section className="surface"><div className="surface-head"><div><h2>Publication outbox</h2><p>Staged bundles waiting for Accept into the platform catalog (SurrealDB intake/context)</p></div><ArrowUpRight size={17}/></div>{!outbox?.length?<EmptyState title="No staged revisions" subtitle="Bundles enter the outbox only when you select Stage."/>:<div className="items-list">{outbox.map(o=><div className="item-row" key={o.outbox_id}><div className="source-square"><CloudUpload size={18}/></div><div className="item-main"><strong><ShortId id={o.outbox_id}/></strong><small>Container <ShortId id={o.container_id}/> · {o.contract}</small></div><Tag tone="yellow">{o.state}</Tag></div>)}</div>}</section>
  </div>
 }

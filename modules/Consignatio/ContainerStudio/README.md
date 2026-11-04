@@ -157,7 +157,7 @@ The tests use **synthetic fixtures** that reproduce observed file layouts and co
 
 ## Project boundaries
 
-No provider-specific source data is interpreted as a legal claim. Container Studio is a reversible recognition/manifest layer. Actual source ingestion, legal evidence handling, Propria migrations, identity authority, and release ownership remain outside this standalone kit. A later approved integration must use PostgreSQL canonical controls and the existing Intake/Go/Temporal reader and API contracts.
+No provider-specific source data is interpreted as a legal claim. Container Studio is a reversible recognition/manifest layer. Actual source ingestion, legal evidence handling, Propria migrations, identity authority, and release ownership remain outside this standalone kit. Integration goes through Accept: the platform catalog lives in SurrealDB `intake/context` (owner, 2026-11-04, plan D1); PostgreSQL keeps run and receipt journals only; processing uses the existing Go/Temporal workflows.
 
 ---
 
@@ -179,6 +179,6 @@ cd web && npm install && npm run dev   # 127.0.0.1:5173 React UI
 
 Full setup and contract: [Database modes](docs/DATABASE_MODES.md), [TanStack UI](docs/UI.md), [Platform Unit API](docs/UNIT_API.md). Working source files must not live in the SurrealKV data directory. The default UI is local only; never expose an unauthenticated instance to the public internet.
 
-**Platform interoperability:** `GET /api/units/{container_id}/bundle` returns versioned, source-preserving, navigable containers/packages/record pointers. Stage into a durable local outbox; only a separately configured platform import endpoint can accept an explicit POST and acknowledge its matching SHA256 receipt. PostgreSQL remains canonical for the platform after accepted publication. A hosted SurrealDB connection alone is not PostgreSQL publication.
+**Platform interoperability:** `GET /api/units/{container_id}/bundle` returns versioned, source-preserving, navigable containers/packages/record pointers. Stage into a durable local outbox; only a separately configured platform import endpoint can accept an explicit POST and acknowledge its matching SHA256 receipt. Accept writes the platform catalog: the platform catalog lives in SurrealDB `intake/context` (owner, 2026-11-04, plan D1); PostgreSQL keeps run and receipt journals only. A hosted SurrealDB connection alone is not an Accept.
 
 **Verification limits:** The Python API and injected-client tests run offline; actual SurrealDB native engine/hosted connectivity and the npm/Vite production build require their optional dependencies and registry connectivity. Those features are not called production-verified until exercised in an appropriate environment.

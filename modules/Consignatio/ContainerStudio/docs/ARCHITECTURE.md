@@ -75,6 +75,6 @@ Use a separately scoped external output for sidecar-only discovery. Do not creat
 
 ## Integration target (NOT implemented)
 
-Propria stays separate during the rebuild. On later owner-approved integration, PostgreSQL remains canonical for identities, controls, claims, source placements and receipts; DuckDB handles cleaning/projections; SurrealDB intake/analysis graph, vectors and agent memory; SurrealFS agent workspaces. Existing Go/Temporal and Workbench reader contracts are honored. This module never replaces actual ingestion or starts a new background service.
+Propria stays separate during the rebuild. Integration (owner, 2026-11-04, plan `docs/planning/container-studio-20261104/PLAN.html`): accepted containers and packages go into the platform catalog in SurrealDB `intake/context`; PostgreSQL holds run and receipt journals only; DuckDB handles cleaning/projections; SurrealDB intake/analysis also holds graph, vectors and agent memory; SurrealFS agent workspaces. Existing Go/Temporal and Workbench reader contracts are honored. This module never replaces actual ingestion or starts a new background service.
 
 Historical code inventory entrypoints to inspect then: `modules/Consignatio/casebible/tools/source_placement_catalog.sql`, `modules/Probata/probata/modules/engine/runtimeapi/source_placement.go`, `modules/Consignatio/Intake/backend/src/casebible_index/investigation/unit_catalog.py`. They are not mutated by this kit.

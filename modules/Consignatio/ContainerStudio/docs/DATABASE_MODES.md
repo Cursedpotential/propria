@@ -4,7 +4,7 @@
 
 # Database configuration — embedded and hosted SurrealDB
 
-**Decision:** One SurrealDB schema and one API regardless of runtime location. **Default = persistent embedded SurrealKV.** Hosted mode connects to an existing SurrealDB service; no SQLite, no hidden fallback, and no migration on mode change. **Never** place the embedded database under a scanned export source folder. DuckDB remains for analytic read models, not for workspace authority; JSON/YAML/Parquet are projections/receipts. Propria PostgreSQL remains canonical only after a verified and authorized platform import.
+**Decision:** One SurrealDB schema and one API regardless of runtime location. **Default = persistent embedded SurrealKV.** Hosted mode connects to an existing SurrealDB service; no SQLite, no hidden fallback, and no migration on mode change. **Never** place the embedded database under a scanned export source folder. DuckDB remains for analytic read models, not for workspace authority; JSON/YAML/Parquet are projections/receipts. Accepted containers and packages enter the platform only through Accept: the platform catalog lives in SurrealDB `intake/context` (owner, 2026-11-04, plan D1); PostgreSQL keeps run and receipt journals only.
 
 ## Install
 
