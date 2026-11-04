@@ -3715,3 +3715,14 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - **Kept on the server:** `/data/probata/volumes/surreal-consolidated` (the live SurrealDB) and nothing else from this list.
 - **Temporal:** `deploy/temporal/archive-sync/temporal-archive-sync.sh` now runs `rclone move --checksum --immutable --min-age 1h` to `b2:salem-data/propria/temporal-archive`. First run removed 2,226 local files, each already present and matching in B2 (B2 holds 2,298 objects). Archived runs are read from B2, not the Temporal UI.
 - **Not done:** ovh-app and ion-control were not inventoried. A daily sweep so this never accumulates again is proposed, not built.
+
+## 2026-11-04: zero files marked in the Superindex
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04_
+
+- Matt: "Mark and exclude them." `si.si_copy.exclude_reason` now marks 70,755 `zero_byte` copies and 50,691 `all_zero` copies (45 GB). Their `content_id` is cleared so they never match another copy; their own sha1/md5 and the rows stay. Copies an older check proved good (`verified_good`) are not excluded.
+- How: `casebible/tools/si_zero_hashes_20261103.py` computed the MD5 and SHA-1 of an all-zero file for all 196,344 sizes in the catalog (spot-checked size 10 against Python's hashlib), loaded as `si.si_zero_hash`. `casebible/tools/si_zero_mark_20261103.sql` tied older zero records to their copies, added new `si_integrity` rows (`size-zero 2026-11-03`, `zero-hash-by-size 2026-11-03`) and set `exclude_reason`. The older zero index is `si.si_integrity_hold` (2026-09-13, 53,702 rows) plus `si.si_corrupt_recovery` (47,058), both already in `si.si_integrity`.
+- `Takeout -  matt.salemnet` on D: (`local:D-Backup`): 21,269 zero-byte, 324 with data.
+- 15,736 zero records still aren't tied to a copy, because their paths changed when they were quarantined: F: Disk Drill 9,166, B2 6,362, Drive 166, F:case 41.
+- Toolkit catalog export (Matt: the implementation is wrong and will be rebuilt in SurrealDB): `library_catalog` and `casebible_recovery` exported to `E:/AI_Workspace/Projects/Propria/modules/Consignatio/docs/receipts/toolkit-catalog-export-20261103/` (pg_dump SQL plus one CSV per table: 443 working objects, 1 operation, 15 occurrences, 1 registration). Not committed: the folder is not gitignored, so keep it out of staging. Nothing dropped from the database.
+- Superindex scope (Matt, 2026-11-03): `si` catalogs everything stored, including what is in the platform, but it's a tool outside the platform; the platform gets its own catalog. Recorded in root `AGENTS.md`, the memory note and Docstore memory.
