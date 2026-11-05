@@ -210,7 +210,7 @@ function NativeSummary({ section, native, knowledgeView, onKnowledgeView }: Work
   if (section === "context") {
     const position: Array<[string, ReactNode]> = [];
     if (pin.conversationIndex !== undefined) position.push(["Conversation position", String(pin.conversationIndex + 1)]);
-    if (pin.branchHead !== undefined) position.push(["Branch", pin.branchHead || "Current branch"]);
+    if (pin.branchHead !== undefined) position.push(["Branch", pin.branchHead || "All mapping nodes"]);
     if (pin.messageNode !== undefined) position.push(["Message node", pin.messageNode]);
     if (pin.mode !== undefined) position.push(["View", { original: "Original", ingested: "Readable", "side-by-side": "Twin" }[pin.mode]]);
     return <div className="pw-summary"><p className="pw-status">AI context</p><p className="pw-summary-title">ChatGPT context</p><SummaryFields fields={position} /><p className="pw-summary-note">Open Context to resume this selection. Exact source and generation identifiers remain in Provenance.</p></div>;
