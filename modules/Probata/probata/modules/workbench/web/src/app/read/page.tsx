@@ -1,9 +1,8 @@
 import { ContextMessageReader } from "@/components/context/context-message-reader";
-import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import { contextSelectionFromParams } from "@/lib/context-reader-client";
-import { nativeChatGPTHref, parseNativeChatGPTLocation } from "@/lib/native-chatgpt-location";
+import { parseNativeChatGPTLocation } from "@/lib/native-chatgpt-location";
 // Byline: Codex · GPT-6 · 2026-10-06
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, type ReactElement } from "react";
 import { DocumentReader } from "@/components/read/document-reader";
 import { CategoryLanding } from "@/components/packages/category-landing";
 import { HumanContextPreview } from "@/components/sbv/human-context-preview";
@@ -17,9 +16,8 @@ import { ProfferPreviewClient } from "@/components/sbv/proffer-preview-client";
 import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { useRouter } from "@tanstack/react-router";
-import { rawMessageSelection } from "../unit-workspace/workspace-state";
+import { rawMessageSelection, workspaceHref } from "../unit-workspace/workspace-state";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
-import "../unit-workspace/workspace-tokens.css";
 
 /** Render imported reading or the existing processing preview selected by the URL.
  * Input: source/thread/around/q or preview identifiers from the browser route.
@@ -31,8 +29,9 @@ export default function ReadPage({ resolveAiPackage }: {
   resolveAiPackage?: (handle: string) => AiPackageReadBinding | undefined;
 } = {}): ReactElement {
   const params = useBrowserSearchParams();
-  const nativeLocation = parseNativeChatGPTLocation(params);
-  if (nativeLocation.kind !== "none") return <NativeContextReader location={nativeLocation} />;
+  if (parseNativeChatGPTLocation(params).kind !== "none") {
+    return <WorkspaceReaderRedirect href={workspaceHref(params, "context")} label="Context" />;
+  }
   const mode = "LIVE";
   const canonicalSelection = contextSelectionFromParams(params);
   if (params.has("context_unit")) return canonicalSelection ? <ContextMessageReader selection={canonicalSelection} /> : <p role="alert" className="p-4">Select an exact Intake unit, occurrence and source version.</p>;
@@ -58,7 +57,7 @@ export default function ReadPage({ resolveAiPackage }: {
     if (rawMessageSelection(params)) {
       const workspace = new URLSearchParams(params);
       workspace.set("view", "messages");
-      return <RawMessagesRedirect href={`/workspace?${workspace}`} />;
+      return <WorkspaceReaderRedirect href={`/workspace?${workspace}`} label="Messages" />;
     }
     const bytes = Number(params.get("bytes"));
     const root = params.get("root") ?? "";
@@ -100,48 +99,9 @@ export default function ReadPage({ resolveAiPackage }: {
   );
 }
 
-/** Open pinned legacy XML bookmarks in the approved Messages workspace. */
-function RawMessagesRedirect({ href }: { href: string }) {
+/** Replace a reader bookmark with its canonical destination in the approved workspace. */
+function WorkspaceReaderRedirect({ href, label }: { href: string; label: "Messages" | "Context" }) {
   const router = useRouter();
   useEffect(() => { void router.navigate({ href, replace: true }); }, [href, router]);
-  return <p role="status" className="p-4">Opening Messages…</p>;
-}
-
-/** Keep the pinned native context selection reloadable while leaving the launch history intact. */
-function NativeContextReader({ location }: {
-  location: Exclude<ReturnType<typeof parseNativeChatGPTLocation>, { kind: "none" }>;
-}) {
-  const router = useRouter();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const selection = location.kind === "selected" ? location.selection : undefined;
-  const returnTo = location.kind === "selected" ? location.returnTo : undefined;
-  const overview = new URLSearchParams(selection ? nativeChatGPTHref(selection, returnTo).split("?")[1] : undefined);
-  overview.set("view", "overview");
-  const origin = returnTo ? new URL(returnTo, "https://workbench.invalid") : undefined;
-  const searchOrigin = origin?.pathname === "/search" || origin?.pathname === "/m/search";
-  const sourcesOrigin = origin?.pathname === "/sources" ||
-    (origin?.pathname === "/workspace" && origin.searchParams.get("view") === "units");
-  const returnLink = "py-1 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
-  return <section className="propria-workspace-v1 min-w-0 space-y-4 bg-[var(--pw-color-canvas)] p-[var(--pw-space-16)] text-[color:var(--pw-color-text-primary)] [font-family:var(--pw-font-ui)]"
-    aria-labelledby="native-context-title">
-    <header className="space-y-2 border-b border-[var(--pw-color-border-subtle)] pb-[var(--pw-space-16)]">
-      <nav className="flex flex-wrap gap-x-4 text-sm text-[color:var(--pw-color-accent)]" aria-label="Context return destinations">
-        <AppLink className={returnLink} href={`/workspace?${overview}`}>Back to all cards</AppLink>
-        {returnTo && <AppLink className={returnLink} href={returnTo}>
-          {searchOrigin ? "Back to search results" : sourcesOrigin ? "Back to Sources" : "Back to previous view"}
-        </AppLink>}
-      </nav>
-      <h1 ref={heading} tabIndex={-1} id="native-context-title" className="text-[length:var(--pw-type-module-size)] leading-[var(--pw-type-module-line)] font-semibold">Context</h1>
-      {selection && <dl aria-label="Pinned ChatGPT export" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[color:var(--pw-color-text-secondary)]">
-        {[["Unit", selection.unitId], ["Source member", selection.memberId], ["Generation", selection.generationId]].map(([label, value]) =>
-          <div key={label} className="min-w-0"><dt className="inline font-medium">{label}</dt>{" "}
-            <dd className="inline [overflow-wrap:anywhere]"><code>{value}</code></dd></div>)}
-      </dl>}
-    </header>
-    {location.kind === "invalid" ? <p role="alert">{location.message}</p>
-      : <NativeChatGPTViewer selection={location.selection} onSelectionChange={selection => {
-        void router.navigate({ href: nativeChatGPTHref(selection, returnTo), replace: true, resetScroll: false });
-      }} />}
-  </section>;
+  return <p role="status" className="p-4">Opening {label}…</p>;
 }
