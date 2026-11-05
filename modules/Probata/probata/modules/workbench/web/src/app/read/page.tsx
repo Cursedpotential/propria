@@ -3,7 +3,7 @@ import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import { contextSelectionFromParams } from "@/lib/context-reader-client";
 import { nativeChatGPTHref, parseNativeChatGPTLocation } from "@/lib/native-chatgpt-location";
 // Byline: Codex · GPT-6 · 2026-10-06
-import type { ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { DocumentReader } from "@/components/read/document-reader";
 import { CategoryLanding } from "@/components/packages/category-landing";
 import { HumanContextPreview } from "@/components/sbv/human-context-preview";
@@ -18,6 +18,7 @@ import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { useRouter } from "@tanstack/react-router";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import "../unit-workspace/workspace-tokens.css";
 
 /** Render imported reading or the existing processing preview selected by the URL.
  * Input: source/thread/around/q or preview identifiers from the browser route.
@@ -98,13 +99,32 @@ function NativeContextReader({ location }: {
   location: Exclude<ReturnType<typeof parseNativeChatGPTLocation>, { kind: "none" }>;
 }) {
   const router = useRouter();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  const selection = location.kind === "selected" ? location.selection : undefined;
   const returnTo = location.kind === "selected" ? location.returnTo : undefined;
-  return <section className="space-y-4 p-4" aria-labelledby="native-context-title">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 id="native-context-title" className="text-xl font-semibold">Context</h1>
-      <AppLink className="text-sm underline underline-offset-4" href={returnTo ?? "/workspace"}>
-        {returnTo ? "Back to previous view" : "Back to Workspace"}
-      </AppLink>
+  const overview = new URLSearchParams(selection ? nativeChatGPTHref(selection, returnTo).split("?")[1] : undefined);
+  overview.set("view", "overview");
+  const origin = returnTo ? new URL(returnTo, "https://workbench.invalid") : undefined;
+  const searchOrigin = origin?.pathname === "/search" || origin?.pathname === "/m/search";
+  const sourcesOrigin = origin?.pathname === "/sources" ||
+    (origin?.pathname === "/workspace" && origin.searchParams.get("view") === "units");
+  const returnLink = "py-1 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
+  return <section className="propria-workspace-v1 min-w-0 space-y-4 bg-[var(--pw-color-canvas)] p-[var(--pw-space-16)] text-[color:var(--pw-color-text-primary)] [font-family:var(--pw-font-ui)]"
+    aria-labelledby="native-context-title">
+    <header className="space-y-2 border-b border-[var(--pw-color-border-subtle)] pb-[var(--pw-space-16)]">
+      <nav className="flex flex-wrap gap-x-4 text-sm text-[color:var(--pw-color-accent)]" aria-label="Context return destinations">
+        <AppLink className={returnLink} href={`/workspace?${overview}`}>Back to all cards</AppLink>
+        {returnTo && <AppLink className={returnLink} href={returnTo}>
+          {searchOrigin ? "Back to search results" : sourcesOrigin ? "Back to Sources" : "Back to previous view"}
+        </AppLink>}
+      </nav>
+      <h1 ref={heading} tabIndex={-1} id="native-context-title" className="text-[length:var(--pw-type-module-size)] leading-[var(--pw-type-module-line)] font-semibold">Context</h1>
+      {selection && <dl aria-label="Pinned ChatGPT export" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[color:var(--pw-color-text-secondary)]">
+        {[["Unit", selection.unitId], ["Source member", selection.memberId], ["Generation", selection.generationId]].map(([label, value]) =>
+          <div key={label} className="min-w-0"><dt className="inline font-medium">{label}</dt>{" "}
+            <dd className="inline [overflow-wrap:anywhere]"><code>{value}</code></dd></div>)}
+      </dl>}
     </header>
     {location.kind === "invalid" ? <p role="alert">{location.message}</p>
       : <NativeChatGPTViewer selection={location.selection} onSelectionChange={selection => {
