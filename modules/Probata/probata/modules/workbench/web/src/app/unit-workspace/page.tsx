@@ -152,9 +152,8 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
       <div className="pw-top-actions">
         <button type="button" className="pw-icon-button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={18} /></button>
         <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
-        {selection
-          ? <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer"><ClipboardCheck size={16} />Review</a>
-          : <button type="button" className="pw-button" disabled title="Review opens once a cataloged source is selected."><ClipboardCheck size={16} />Review</button>}
+        {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
+        <button type="button" className="pw-button" disabled title="Review is not connected for this scope yet."><ClipboardCheck size={16} />Review</button>
         <button type="button" className="pw-export" disabled title="Export is not connected for this scope yet."><Download size={16} />Export</button>
         <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">MS</span>
       </div>
