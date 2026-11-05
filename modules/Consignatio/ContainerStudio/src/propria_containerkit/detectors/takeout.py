@@ -83,5 +83,7 @@ class TakeoutDetector:
     def _product(path:str)->str|None:
         p=path.replace('\\','/').split('/')
         for i,item in enumerate(p):
-            if item.lower()=='takeout' and i+1<len(p):return p[i+1]
+            # A service is a FOLDER under Takeout/; a file directly there (archive_browser.html, the export
+            # index) is not a service (fix 2026-11-04, Claude Code · Opus 5.5).
+            if item.lower()=='takeout' and i+2<len(p):return p[i+1]
         return None

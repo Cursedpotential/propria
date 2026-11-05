@@ -273,6 +273,28 @@ class SuperindexCatalog:
         with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
             return list(conn.execute(self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}))
 
+    TAKEOUT_SQL = (
+        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
+        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s"
+        " AND lower(key COLLATE \"default\") LIKE '%%/takeout-%%' ORDER BY key LIMIT %(limit)s"
+    )
+
+    def takeout_parts(self, *, limit: int = 20_000) -> list[dict]:
+        """Every current object under this reader's prefix whose file name starts with ``takeout-``.
+
+        Output: [{key, size, modtime, sha1, md5, object_version_id}]; the caller keeps the names that match
+        the Takeout part pattern. One read-only query over the prefix range; no object bytes are read.
+        Raises RuntimeError when the limit is reached, so a census is never silently partial.
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+        params = {"bucket": self.bucket, "lo": self.key_prefix, "hi": self.upper_bound(self.key_prefix), "limit": limit}
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
+            rows = list(conn.execute(self.TAKEOUT_SQL, params))
+        if len(rows) >= limit:
+            raise RuntimeError(f"More than {limit} takeout-* objects under {self.key_prefix}; raise the limit")
+        return rows
+
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
         """Page through the prefix by key; never claims the listing is newer than its inventory."""
         try:

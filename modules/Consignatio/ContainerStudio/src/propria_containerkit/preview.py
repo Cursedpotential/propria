@@ -39,6 +39,19 @@ def kind_of(name: str) -> str:
     return "other"
 
 
+def prefix_base(roots: Mapping[str, Path], root_id: str) -> Path | None:
+    """The mount folder a Superindex prefix maps to: the root itself, or the folder its per-subfolder roots share.
+
+    A scan root given as ``/mnt/b2-vault-v1/*`` becomes one root per subfolder (``vault-v1/<folder>``); the
+    Superindex prefix is still keyed ``vault-v1``. Their common parent is the vault mount, which also holds
+    files that sit directly in vault/v1 (Takeout parts among them). None when nothing matches.
+    """
+    if root_id in roots:
+        return roots[root_id]
+    parents = {path.parent for key, path in roots.items() if key.startswith(root_id + "/")}
+    return parents.pop() if len(parents) == 1 else None
+
+
 def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> Path:
     """Map a member URI (file:// on the vault mount, or b2://bucket/<si key>) to a path under an authorized root.
 
@@ -46,19 +59,22 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
     """
     parsed = urlparse(uri)
     path: Path | None = None
+    bases = list(roots.values())
     if parsed.scheme == "file":
         # url2pathname drops the leading slash of a Windows drive path (/C:/x -> C:\x); on POSIX it only unquotes.
         path = Path(url2pathname(parsed.path))
     elif parsed.scheme == "b2":
         key = unquote(parsed.path).lstrip("/")
         for root_id, prefix in prefixes.items():
-            if key.startswith(prefix) and root_id in roots:
-                path = roots[root_id].joinpath(*key[len(prefix):].split("/"))
+            base = prefix_base(roots, root_id) if key.startswith(prefix) else None
+            if base is not None:
+                path = base.joinpath(*key[len(prefix):].split("/"))
+                bases.append(base)
                 break
     if path is None:
         raise PermissionError("This file is not on an authorized vault mount: " + uri)
     resolved = path.resolve()
-    if not any(resolved == base or resolved.is_relative_to(base) for base in roots.values()):
+    if not any(resolved == base or resolved.is_relative_to(base) for base in bases):
         raise PermissionError("This file resolves outside the authorized roots")
     return resolved
 

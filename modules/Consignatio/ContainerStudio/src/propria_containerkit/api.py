@@ -63,39 +63,45 @@ def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
 def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
     """For each Takeout export in a report, find every part of its set across the bucket and list what is missing.
 
-    Inputs: a discovery report, a SuperindexCatalog and the scanned key prefix. Output: one
-    ``takeout_set`` finding per export (parts in this folder, parts elsewhere with their keys,
-    highest part number anywhere, missing part names), attached to its container. Read-only.
-    Parts found elsewhere stay candidates: names match, bytes are not compared.
+    Inputs: a discovery report, a SuperindexCatalog and the scanned key prefix. Output: one ``takeout_set``
+    finding per export (parts in this folder, parts elsewhere with their keys, highest part number anywhere,
+    missing part names, suspect tiny parts), attached to its container. The sets are read from the members'
+    file names (``takeout-<stamp>-<job>-<NNN>``). Read-only. Parts found elsewhere stay candidates: names
+    match, bytes are not compared; POST /api/takeout/sets/propose builds the whole set as one container.
     """
     from pathlib import PurePosixPath
     from .grouping import takeout_part
+    from .takeout_sets import SUSPECT_PART_BYTES, part_name, set_key
     out = []
     for c in report.containers:
-        for summary in c.metadata.get("takeout_parts", []):
-            stem, series = summary["stem"], summary["job"]
-            here = {}
-            for path in c.members:
-                hit = takeout_part(PurePosixPath(path).name)
-                if hit and hit[0] == stem and hit[1] == series:
-                    here[hit[2]] = path
-            elsewhere = {}
-            for row in catalog.find_name_prefix(f"takeout-{stem}-{series}-" if series else f"takeout-{stem}-"):
+        sets: dict[tuple[str, str], dict[int, str]] = {}
+        for path in c.members:
+            hit = takeout_part(PurePosixPath(path).name)
+            if hit:
+                sets.setdefault((hit[0], hit[1]), {})[hit[2]] = path
+        for (stem, series), here in sorted(sets.items()):
+            elsewhere: dict[int, list[str]] = {}
+            suspect: list[str] = []
+            for row in catalog.find_name_prefix(f"takeout-{set_key(stem, series)}-", limit=5000):
                 hit = takeout_part(row["key"].rsplit("/", 1)[-1])
-                if not hit or hit[1] != series or row["key"].startswith(scope_prefix):
+                if not hit or hit[0] != stem or hit[1] != series:
                     continue
-                elsewhere.setdefault(hit[2], []).append(row["key"])
+                if row.get("size") is not None and row["size"] < SUSPECT_PART_BYTES:
+                    suspect.append(row["key"])
+                if not row["key"].startswith(scope_prefix):
+                    elsewhere.setdefault(hit[2], []).append(row["key"])
             top = max([*here, *elsewhere] or [0])
             missing = [n for n in range(1, top + 1) if n not in here and n not in elsewhere]
-            width = 3
-            name = lambda n: f"takeout-{stem}{'-' + series if series else ''}-{n:0{width}d}.zip"
             out.append({"code": "takeout_set", "container_id": c.id, "stem": stem, "job": series,
+                        "set": set_key(stem, series),
                         "parts_here": len(here), "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
-                        "highest_part": top, "missing_parts": [name(n) for n in missing],
+                        "highest_part": top, "missing_parts": [part_name(stem, series, n) for n in missing],
+                        "suspect_parts": suspect,
                         "paths": [f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys]
                                  + [f"part {n:03d}: not found anywhere in the bucket" for n in missing],
                         "detail": f"{len(here)} parts in this folder, {len(elsewhere)} more part numbers elsewhere "
-                                  f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"})
+                                  f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"
+                                  + (f", {len(suspect)} under {SUSPECT_PART_BYTES} bytes" if suspect else "")})
     return out
 
 
@@ -110,6 +116,12 @@ def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
         except OSError:
             dsn = ""
     return dsn
+
+
+class TakeoutSetRequest(BaseModel):
+    """Propose one Google Takeout part set (``<stamp>-<job>``) as one container, from the whole vault."""
+    root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
+    set: str = Field(pattern=r"^\d{8}T\d{6}Z(?:-\d+)?$")
 
 
 class TriageRequest(BaseModel):
@@ -339,6 +351,68 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         """Say whether catalog-first discovery is configured: a Superindex DSN and a key prefix per root."""
         prefixes = superindex_prefixes()
         return {"configured": bool(superindex_dsn()) and bool(prefixes), "prefixes": prefixes}
+
+    def takeout_catalog(root_id: str):
+        """The Superindex reader for a root's prefix and the mount folder that prefix maps to."""
+        from .catalog import SuperindexCatalog
+        from .preview import prefix_base
+        dsn = superindex_dsn()
+        if not dsn:
+            raise HTTPException(503, detail="Takeout part sets need the Superindex: set CS_SUPERINDEX_DSN or "
+                                            "CS_SUPERINDEX_DSN_FILE (a read-only si login)")
+        prefix = superindex_prefixes().get(root_id)
+        if not prefix:
+            raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
+        base = prefix_base(roots, root_id)
+        if base is None:
+            raise HTTPException(409, detail=f"No scan root on the vault mount matches {root_id} (CS_SCAN_ROOTS_JSON)")
+        return SuperindexCatalog(dsn=dsn, key_prefix=prefix), prefix, base
+
+    @app.get("/api/takeout/sets")
+    def takeout_sets(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+        """Every Google Takeout part set under a root, from the Superindex alone (no bytes read, nothing written).
+
+        Output: per set (``<stamp>-<job>``): parts present, highest part, missing part names, suspect tiny parts,
+        extra copies, the folders its parts sit in and its size. The owner picks a set to propose next.
+        """
+        from .takeout_sets import takeout_census
+        catalog, prefix, _ = takeout_catalog(root_id)
+        census = takeout_census(catalog.takeout_parts(), key_prefix=prefix)
+        return {"root_id": root_id, "prefix": prefix, "count": len(census),
+                "parts": sum(entry["parts"] for entry in census),
+                "bytes": sum(entry["bytes"] for entry in census),
+                "sets": [{k: v for k, v in entry.items() if k != "keys"} for entry in census]}
+
+    @app.post("/api/takeout/sets/propose")
+    def takeout_set_propose(request: TakeoutSetRequest):
+        """Build one Takeout set as one container: every part from every folder, services as packages.
+
+        Runs the owner's grouping and Takeout detector over the set's Superindex rows; only each part's ZIP
+        central directory and export index are read from the read-only vault mount. The container ID is the
+        same whichever time the set is proposed. Side effect: writes cs_* rows; never moves or changes a source.
+        Nothing is accepted: the owner confirms account, parts and gaps first (bulk-intake requirement 7).
+        """
+        from .takeout_sets import propose_takeout_set
+        catalog, prefix, base = takeout_catalog(request.root_id)
+
+        def opener(rel: str):
+            path = base.joinpath(*rel.split("/")).resolve()
+            if path != base and not path.is_relative_to(base):
+                raise PermissionError("Catalog path leaves the vault mount: " + rel)
+            return open(path, "rb")
+
+        try:
+            report, stats = propose_takeout_set(
+                catalog.takeout_parts(), set_name=request.set, key_prefix=prefix, bucket=catalog.bucket,
+                opener=opener, lookup=catalog.find_name,
+                identity=location_identity(request.root_id, "") + "#takeout-sets")
+        except KeyError as exc:
+            raise HTTPException(404, detail=f"No Takeout part named takeout-{request.set}-NNN under {prefix}") from exc
+        label = f"si:{request.root_id} Takeout {request.set}"
+        outcome = available().save_report(report, source_label=label)
+        return {"containers": len(report.containers), "packages": len(report.packages),
+                "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
+                "source_label": label, "container_ids": [c.id for c in report.containers], "stats": stats}
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):
