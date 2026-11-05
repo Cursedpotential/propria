@@ -8,11 +8,12 @@ TaskCreate/TaskUpdate are not exposed. This is the session task list. Completion
 
 | Task | State | Owner / acceptance |
 |---|---|---|
-| Reconcile existing live services | Initial probes completed; refresh before changes | This chat |
-| Delta publication on existing services | In progress in implementation chat | `01a1abf5-278a-7c73-bb7a-c1b87d04e88c`; committed Delta batch independently read through Unity |
-| Register original source external volume | Registration and metadata readback complete; source-version worker read pending | This chat; see repair record |
-| Repair Temporal workflow routing | Investigating current code and starter/worker queues | This chat; workflow and Activities complete with recorded history |
-| Verify entire native export journey | Pending implementation and deployment | Both chats; stored generation, Surreal readback, full conversation and exact original navigation |
+| Reconcile existing live services | Completed for the first native export | This chat; baseline and post-deployment evidence below |
+| Delta publication on existing services | Completed for the first native export | `01a1abf5-278a-7c73-bb7a-c1b87d04e88c`; Unity registrations independently read back, pinned Delta data read by implementation chat |
+| Register native original source external volume | Completed for the selected ChatGPT export | This chat; Unity metadata and exact original version verified |
+| Repair Temporal workflow routing | Completed for the first native export | This chat; direct Temporal history verifies the Workflow and three Activities |
+| Verify entire native export journey | Backend and initial Workbench Process action verified; browser exact-original link remains open | Both chats; see the coordination acceptance ledger |
+| Convert the legacy messaging trial and register its source volume | Outstanding | Fresh Unity readback still shows external Parquet and no volume in `messaging_trial` |
 | Preserve existing services, sources and concurrent edits | Ongoing | No destructive mutation; deploy from main only |
 | Generate a catalog-driven single-run placement script | Later placement task; scope is accepted members of selected containers | Owner requested using structure/catalog references; reviewed exact manifest, copy/verify, restartability and continued usability required. No physical move selected here. |
 
@@ -29,6 +30,8 @@ Placement-root clarification, explicitly confirmed by the owner (“bingo”): t
 Owner requires structural evolution as discoveries arise: additional layers, clarifications, membership changes and destination-layout revisions must remain practical. Use stable identities and versioned associations/layout plans; preserve earlier source/membership/generation references. Revising structure does not automatically move bytes, rewrite results or require unrelated reprocessing. Re-plan only affected placement and reprocess only affected selections.
 
 Owner's rationale: keep the organization in the catalog before moving, with everything workable at its present locations. Logical revisions avoid pressure to make premature permanent physical changes. Placement applies a chosen catalog revision later and does not freeze the logical model.
+
+Placement should have a separate card/window listing containers with bulk selection, a common destination and per-container overrides in one batch. Show validation of the destination copies before source removal. Owner explicitly rejects quarantine for this product flow and requires a final human click on **Remove verified source copies**. Both copies remain until that click. Only the exact source versions whose destination copies passed validation may be removed; changed/unverified items remain. Empty-folder cleanup follows that authorized removal. This describes a later product operation, not agent authority to delete current sources.
 
 ## Observed baseline (before repair)
 
@@ -112,3 +115,19 @@ Direct attached Unity SQL has a specific remaining compatibility limitation: `/t
 A one-byte pinned source-version probe from the current Superindex worker stopped before network access because `boto3` is not installed. The implementation image change adds this dependency; repeat this check after its deployment. Reading the credential file or reaching Unity is not proof of B2 client readiness.
 
 Populate remaining acceptance only from actual source commits, deployed revisions, workflow/run IDs and exact source-version checks. A passing health endpoint or successful registration is not end-to-end acceptance.
+
+### Source validation and deployment started
+
+- From the existing Platform environment, GET of the registered volume followed by B2 `GetObject` with the pinned VersionId and `Range: bytes=0-0` returned HTTP 206, one byte, `ContentRange=bytes 0-0/1410610`. Source version: `4_z114e88e7f165bde198f00913_f106ef4758d9f9ac2_d20260916_m025821_c004_v0402012_t0026_u01789527501264`.
+- YAML parse and routing/storage assertions passed for Platform, Superindex and DuckDB compose files.
+- Focused Go checks passed: `GOMAXPROCS=2 go test -p 1 ./profferworker -run 'TestAssemblyCompleteRegistry|TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce' -count=1`. Complete `superindex/profferworker` run was not green: two existing SBV tests reported context backend unavailable; PortableTransport configuration test failed. The new workflow-count expectation was corrected from 48 to 49 before focused validation. No passing full-suite claim.
+- Infrastructure source commit `8a34435d3be978322b111dc4d8a5073599014ed6`, main push and remote ref independently matched. Includes native Go workflow/registration, explicit queue defaults, native worker source/derived bindings, signed DuckDB extension installation and this receipt.
+- Existing-resource deployments queued: Go proffer-worker `iyajtlh4bg7a8lxjdp7uj9xp`; Superindex `1sqjlnoiwpt4hugdeasg5feh`; DuckDB `plmvtkjhaq15ayrdya8dp5cs`. All three build from main. These queue receipts are not deployment or live acceptance.
+
+### Independent live completion readback
+
+- All three deployments finished on `8a34435d3be978322b111dc4d8a5073599014ed6`: Go at 14:47:53 UTC, DuckDB at 14:49:04 UTC and Superindex at 14:52:12 UTC. The replacements ran with zero restarts in the post-deployment sample; the Superindex API and DuckDB reported healthy.
+- Direct production Temporal history shows `native-chatgpt-7699a2fe1b80a8a31572146581f35108c0aefd45801e3e71c7888a8bc9eca58e`, run `01a1ac3c-1a6b-7da9-be9a-2dcaff9cc89a`, **COMPLETED** on `proffer-desktop-v1`. `stage_native_chatgpt_delta`, `register_native_chatgpt_delta` and `project_native_chatgpt_delta` each completed on `superindex` (scheduled events 5, 11 and 17). Fresh queue readback showed a Go Workflow poller and an Activity-only Superindex worker.
+- The result was 23 conversations, 658 mapping nodes and 635 message parts, projection receipt `ab822db396849a65b74a05a29d8f356e078c206ed6bcaa30203b9e7100fb4dba`. Unity independently returned four external Delta registrations under `casevault.ai_chat_intake`: batch manifest `0538c722-51fd-4d8a-9906-38c69a3d2ffc`, conversations `47f26add-2e37-4766-bcfd-8e079fb859fb`, mapping nodes `ffd0b12e-0fe2-4881-a74a-0a709a7b0fed`, message parts `f09f1aa5-6791-4eda-ab5e-7e687cddfdf5`. The implementation chat reopened all four at Delta snapshot 1. The coordinator compared all 23 retained conversation envelopes to the exact original version.
+- The Workbench Process action initiated this single run. The browser original-message link produced an error tab, while follow-up exact-source API requests returned the correct version and JSON pointer. [Coordination acceptance](COORDINATION-ACCEPTANCE-2026-11-05.md) records the separate browser gate.
+- The latest Unity GET confirms `casevault.messaging_trial.normalized_messages` is still external Parquet, ID `8772902b-7ce5-4d9e-94b3-a17c9cb53b67`, and the trial schema still has zero volumes. The live Delta and source-volume proof applies to the native ChatGPT export.
