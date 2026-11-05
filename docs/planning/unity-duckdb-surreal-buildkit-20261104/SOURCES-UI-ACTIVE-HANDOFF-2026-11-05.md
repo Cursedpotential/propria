@@ -1,0 +1,21 @@
+# Sources UI active handoff — 2026-11-05
+
+**Production UI hold:** owner rejected the approximation prototype and ordered the old design system to stop being referenced. This lane's research/layout proposal and E:/AI_Workspace/2026-11-05/con/propria-workspace-preview.html are historical, not active UI authority. Preserve 11fd9e0a7 as reusable state/contract work and a tested iteration, not visual approval. No production UI wiring or deployment. Next design work must map exact donor components/functionality to the actual current owner mockup. The lifecycle requirement remains Stage → Accept metadata → separate later physical Save/Move.
+
+Owner authorized this chat's implementation with "just begin". Sources source is now committed on main as **11fd9e0a7** (14 explicitly owned files only). Build, lint, Storybook, ten client/reconciliation tests, 33 bounded-preview tests and 12 scan-prefix tests pass. Full smoke: 252 pass, 3 fail, 8 skip; failures are two CRLF donor hashes and an old composition assertion also failing current committed main b052ec0b6e8139eadb2a6098f424ad13fdbd1d31. No new Sources test failure. This supersedes the earlier do-not-stage notice for these owned source files. No competing deployment has been queued.
+
+Latest owner correction: "Stage and accept comes before saving. And the saving and move can come days or steps or. You know, way later. It needs to be mostly committed once it gets accepted, but it doesn't get saved and moved. Or, you know, like move to a different physical location. Until later, in a completely different step."
+
+Implementation follows Stage selection (review exact draft) -> Accept membership (persist authoritative revision), while physical saving and movement remain later separate work. It does not call old platform Stage/Accept.
+
+Cache-key repair captured in backend commit 2df9a8a7f is this Sources lane's intended fix: key is (physical folder, root-relative subpath). It should stay. Our test_scan_prefixes.py regression additions remain explicit-path owned here; 12 focused tests passed, including canonical and legacy orderings.
+
+Shared app/unit-workspace/page.tsx, app/unit-workspace/workspace.css and context-message-reader.tsx edits are NOT this chat's edits. They belong to the coordinated reader lane; this chat has not overwritten or staged them. Sources owns components/studio changes, new studio-membership-client.ts and its tests, sources-shell.tsx Back to all cards label, preview.py/vault_preview.py plus preview tests.
+
+Membership backend owner has the coordinated next rz41 deployment. This chat will not queue a competing deploy. Real deployed UI acceptance remains pending until UI source is complete and the coordinated combined revision is available.
+
+Current built-source VPS browser check renders the expanded three-pane workspace and the actual SMS folder, with no browser runtime/auth errors. It is not deployed-product acceptance: the live selector has no working container and the live preview API still omits Head/Tail range metadata. No live corpus membership was changed to manufacture a test. Separate later Placement contract reported by its owner remains pending implementation; no disconnected control was added.
+
+Browser interaction also verified the live enumeration POST returns 404; the new UI shows the failure and retains zero pending references rather than falsely checking the file. Therefore Stage/Accept is blocked until the membership release is live. A final small preview compatibility fix is being verified after 11fd9e0a7: a 200 response missing the requested Head/Tail window now produces a clear error with a Pages fallback instead of indefinite loading. Its fresh snapshot is tracked in the VPS build receipt.
+
+Final correction verified on exact cf99e8891e505055325d5f40cdfc6fbe6f8ba1fe3e70ad5e60349aa2e5953c5c: build/lint/Storybook pass; smoke same 252/3/8; browser 4 pass, 0 fail, 4 blocked. Both Head/Tail show the clear mismatch error against the older live backend; Pages renders 99,898 characters. User approved the initially blocked exact source transfer; no transfer approval remains pending. Design/deployment hold remains in force. No further desktop testing or production UI wiring.

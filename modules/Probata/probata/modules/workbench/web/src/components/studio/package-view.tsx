@@ -299,7 +299,14 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
   const preview = useQuery({
     queryKey: [...source.key, "preview", file?.member ?? "", file?.entry ?? "", page, windowView],
     enabled: viaPreview,
-    queryFn: ({ signal }) => windowCapable && windowView !== "page" ? source.window!(file!.member, file!.entry, windowView, signal) : source.preview(file!.member, file!.entry, page, signal),
+    queryFn: async ({ signal }) => {
+      if (!windowCapable || windowView === "page") return source.preview(file!.member, file!.entry, page, signal);
+      const result = await source.window!(file!.member, file!.entry, windowView, signal);
+      if (result.view !== windowView || typeof result.byte_start !== "number" || typeof result.byte_end !== "number") {
+        throw new StudioApiError(502, "The preview service did not return the requested Head/Tail byte window. Deploy the matching preview service, or choose Pages.");
+      }
+      return result;
+    },
     staleTime: 60_000, retry: false,
   });
   const name = file ? file.path.split("/").at(-1) ?? file.path : "";
