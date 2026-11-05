@@ -14,6 +14,17 @@ from ..paths import stable_id
 from .base import uri
 
 USERNAME_PAGE=re.compile(r'(?:^|/)(?:chat_history|snap_history)/subpage_([^/]+)\.html$',re.I)
+# The 2025 export links each per-user page from a button: onclick="window.location.href = 'chat_history/subpage_x.html';"
+# (Snap_Export_2025-04-25 gave 0 packages without this, 2026-11-05; Claude Code · Opus 5.5).
+ONCLICK_HREF=re.compile(r"location\.href\s*=\s*[\"']([^\"']+)[\"']",re.I)
+
+
+def _links(body:str):
+    """Every href in a page, plus the targets of onclick location.href buttons."""
+    for tag,attr,ref in parse_html_refs(body):
+        if attr=='href':yield ref
+    for match in ONCLICK_HREF.finditer(body):
+        yield match.group(1)
 
 
 def _section(path:str, section:str)->bool:
@@ -122,8 +133,7 @@ class SnapchatDetector:
                     if body.count('\x00')>max(10,len(body)//4):raise ValueError('NUL-filled HTML')
                     base=path.rpartition('/')[0]
                     expected={}
-                    for tag,attr,ref in parse_html_refs(body):
-                        if attr!='href':continue
+                    for ref in _links(body):
                         p=relative_target(ref,base_dir=base)
                         if not p:continue
                         m=USERNAME_PAGE.search(p)

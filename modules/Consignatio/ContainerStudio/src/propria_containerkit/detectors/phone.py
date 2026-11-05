@@ -8,8 +8,16 @@ from ..reader import ReadLimit
 from .base import uri
 
 def _named(path: str, number: str, ext: str) -> bool:
-    """True for <number>.<ext> or '<number> - <name>.<ext>' (fix 2026-11-04, Claude Code · Opus 5.5)."""
-    return re.fullmatch(re.escape(number) + r'(?:\s*-\s*[^/]*)?\.' + ext, PurePosixPath(path).name, re.I) is not None
+    """True for <number>.<ext>, '<number> - <name>.<ext>' or a formatted '+1 (810) 353-3592 2.<ext>' (fixes 2026-11-04/05)."""
+    from ..grouping import phone_of
+    name = PurePosixPath(path).name
+    return phone_of(name) == number and name.lower().endswith('.' + ext)
+
+
+def _in_thread(path: str, number: str) -> bool:
+    """True when a folder on the path names the thread's number (plain or formatted)."""
+    from ..grouping import phone_of
+    return number in path or any(phone_of(part) == number for part in path.split('/')[:-1])
 
 
 class PhoneDetector:
@@ -26,8 +34,8 @@ class PhoneDetector:
             if _named(path,number,'txt'): role='transcript_txt'
             elif _named(path,number,'pdf'): role='rendering_pdf'
             elif _named(path,number,'zip'): role='source_zip'
-            elif '/attachments/' in path.lower() and number in path: role='attachment'
-            elif basename.lower()=='index.html' and number in path: role='html_index'
+            elif '/attachments/' in path.lower() and _in_thread(path,number): role='attachment'
+            elif basename.lower()=='index.html' and _in_thread(path,number): role='html_index'
             else: role='unverified_companion'
             if role!='unverified_companion':
                 detected.append(PackageMember(uri(reader,path),role,path))

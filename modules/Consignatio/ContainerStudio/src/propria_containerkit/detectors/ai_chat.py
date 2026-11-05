@@ -185,6 +185,9 @@ def classify_json(head: bytes) -> tuple[str, str, str, bool] | None:
         return 'gemini_activity_json', 'gemini', 'header Gemini/Bard + time', False
     if b'"conversations"' in h and b'"uuid"' in h and b'"answers"' in h:
         return 'perplexity_gdpr_json', 'perplexity', 'conversations[] with uuid+answers', True
+    if b'"runSettings"' in h and (b'"chunkedPrompt"' in h or b'"models/' in h):
+        # Google AI Studio prompt export: one conversation per file (sample scan of vault-v1/Google AI Studio, 2026-11-05).
+        return 'gemini_ai_studio_json', 'gemini', 'runSettings + chunkedPrompt (Google AI Studio)', False
     if b'"messages"' in h and GEMINI_JSON_AUTHOR.search(h) and b'"content"' in h:
         return 'gemini_json', 'gemini', 'messages[] author user/model/gemini + content', False
     if JSON_ROLE.search(h) and JSON_CONTENT.search(h):
@@ -357,6 +360,9 @@ class AiChatDetector:
                     found, notes = self._zip(container, reader, path)
                 elif low.endswith(JSON_EXT + TEXT_EXT + HTML_EXT):
                     found, notes = self._file(container, reader, path)
+                elif not PurePosixPath(low).suffix and _is_json_doc(_head(reader, path)):
+                    # An export saved without an extension (Google AI Studio) is sniffed as JSON by its bytes.
+                    found, notes = self._file(container, reader, path, as_json=True)
                 elif low.endswith(WORK_PRODUCT_EXT):
                     found, notes = [], [{'code': 'ai_work_product_not_transcript', 'path': path, 'format': 'work_product',
                                          'basis': 'docx is work product (case-bible wiki)'}]
@@ -408,11 +414,11 @@ class AiChatDetector:
             return hint, 'filename_hint'
         return 'unknown', 'none'
 
-    def _file(self, container, reader, path):
-        """Sniff one loose JSON, text or HTML file and return its packages and findings."""
+    def _file(self, container, reader, path, as_json=False):
+        """Sniff one loose JSON, text or HTML file and return its packages and findings (``as_json``: no extension)."""
         head = _head(reader, path)
         low = path.lower()
-        if low.endswith(JSON_EXT):
+        if as_json or low.endswith(JSON_EXT):
             hit = classify_json(head)
             if not hit:
                 return [], [{'code': 'ai_chat_no_signature', 'path': path, 'head_bytes': len(head)}]

@@ -12,6 +12,18 @@ from .models import Container, Evidence
 from .paths import stable_id, safe_key
 
 PHONE = re.compile(r"^(\+\d{8,15})(?=\.|\s*[-(]|$)")
+# "+1 (810) 353-3592", "+1 810-353-3592": a formatted E.164 number names the same thread as +18103533592
+# (sample scan of vault-v1/Call Data, 2026-11-05; Claude Code · Opus 5.5).
+PHONE_FORMATTED = re.compile(r"^\+(\d{1,3})[\s.-]*\(?(\d{3})\)?[\s.-]*(\d{3})[\s.-]*(\d{4})(?=\D|$)")
+
+
+def phone_of(name: str) -> str | None:
+    """The E.164 number a file or folder name starts with (+18103533592 or +1 (810) 353-3592), else None."""
+    match = PHONE.match(name)
+    if match:
+        return match.group(1)
+    match = PHONE_FORMATTED.match(name)
+    return "+" + "".join(match.groups()) if match else None
 # takeout-<stamp>-<job>-<part>.zip|.tgz (or takeout-<stamp>-<part>); stamp plus job names one export.
 # A "(copy N)" of a part is the same part (owner, 2026-09-20 bulk-intake requirements 3, 7, 8).
 TAKEOUT = re.compile(r"^takeout-(\d{8}T\d{6}Z)(?:-(\d+))?-(\d+)(?:\s*\(copy \d+\))?\.(?:zip|tgz)$", re.I)
@@ -36,9 +48,9 @@ class GroupingResult:
 def _phone_key(path: str) -> tuple[str, str] | None:
     parts = path.split('/')
     for i, part in enumerate(parts):
-        match = PHONE.match(part)
-        if match and (part.lower().endswith(('.txt', '.pdf', '.zip', '.html', '.json')) or i < len(parts)-1):
-            return '/'.join(parts[:i]), match.group(1)
+        number = phone_of(part)
+        if number and (part.lower().endswith(('.txt', '.pdf', '.zip', '.html', '.json')) or i < len(parts)-1):
+            return '/'.join(parts[:i]), number
     return None
 
 

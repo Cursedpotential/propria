@@ -53,3 +53,44 @@ def test_a_scan_of_the_export_itself_still_takes_its_loose_files():
     keys = ["json/chat_history.json", "html/chat_history.html", "index.html"]
     result = group_containers(keys, provider="auto", source_identity="t", root_name="mydata~1756503501136")
     assert [c.provider for c in result.containers] == ["snapchat"] and len(result.containers[0].members) == 3
+
+
+def test_snapchat_2025_onclick_subpages_become_conversations(tmp_path):
+    """2025 exports link per-user pages with onclick buttons, not href (Snap_Export_2025-04-25, 2026-11-05)."""
+    root = tmp_path / "Snap_Export_2025-04-25"
+    (root / "html" / "chat_history").mkdir(parents=True)
+    (root / "index.html").write_text("<html><a href='html/chat_history.html'>Chats</a></html>", encoding="utf-8")
+    buttons = "".join(f"<button class=\"single_chat\" onclick=\"window.location.href = 'chat_history/subpage_{u}.html';\">Chat History with {u}</button>"
+                      for u in ("brynnvenable", "brandimay95"))
+    (root / "html" / "chat_history.html").write_text(f"<html>{buttons}</html>", encoding="utf-8")
+    for u in ("brynnvenable", "brandimay95"):
+        (root / "html" / "chat_history" / f"subpage_{u}.html").write_text("<html>chat</html>", encoding="utf-8")
+    report = discover(LocalStorage(root))
+    assert [c.provider for c in report.containers] == ["snapchat"]
+    assert sorted(p.group_key for p in report.packages if p.kind == "human_conversation") == ["brandimay95", "brynnvenable"]
+
+
+def test_google_ai_studio_prompt_without_extension_is_an_ai_conversation(tmp_path):
+    """AI Studio saves prompts as extensionless JSON with runSettings + chunkedPrompt (Google AI Studio, 2026-11-05)."""
+    import json
+    root = tmp_path / "Google AI Studio"
+    root.mkdir()
+    prompt = {"runSettings": {"model": "models/gemini-3.1-pro-preview", "temperature": 1.0},
+              "chunkedPrompt": {"chunks": [{"text": "hi", "role": "user"}, {"text": "hello", "role": "model"}]}}
+    (root / "Analyzing DupeGuru File Data").write_text(json.dumps(prompt, indent=2), encoding="utf-8")
+    report = discover(LocalStorage(root))
+    assert [c.provider for c in report.containers] == ["ai_chat"]
+    package = report.packages[0]
+    assert package.kind == "ai_conversation" and package.identity["platform"] == "gemini"
+    assert package.identity["format"] == "gemini_ai_studio_json"
+
+
+def test_formatted_phone_number_names_the_thread(tmp_path):
+    """'+1 (810) 353-3592 2.pdf' is the +18103533592 thread (vault-v1/Call Data, 2026-11-05)."""
+    root = tmp_path / "Call Data"
+    root.mkdir()
+    (root / "+1 (810) 353-3592 2.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+    report = discover(LocalStorage(root))
+    phone = [c for c in report.containers if c.provider == "phone"]
+    assert [c.export_key for c in phone] == ["+18103533592"]
+    assert any(p.container_id == phone[0].id for p in report.packages)
