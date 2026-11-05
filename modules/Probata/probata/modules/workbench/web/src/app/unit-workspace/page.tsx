@@ -12,6 +12,7 @@ import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
+import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { ContextSourceMetadataCard } from "@/components/context/context-source-metadata";
 import { contextSelectionFromParams } from "@/lib/context-reader-client";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
@@ -89,12 +90,13 @@ export function SelectedUnitWorkspace() {
   const expanded = layout.handle === selectionKey ? layout.section : initialSection;
   const setExpanded = (section: string | null) => setLayout({ handle: selectionKey, section });
   const active = sections.find((section) => section.id === expanded);
+  const reading = expanded === "viewer" && contextSelection;
   return (
-    <div className="pw-shell">
+    <div className={reading ? "pw-shell pw-reading" : "pw-shell"}>
       <header className="pw-topbar">
         <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
-        <div className="pw-breadcrumb">Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></div>
-        <div className="pw-top-actions"><button className="pw-button" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Open Source</button><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></div>
+        <div className="pw-breadcrumb">{reading ? "Source reader" : <>Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></>}</div>
+        <div className="pw-top-actions"><button className="pw-button" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Open Source</button>{!reading && <><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></>}</div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
         <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
@@ -109,7 +111,7 @@ export function SelectedUnitWorkspace() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
-        {expanded === "package" ? <SourcesView onBack={() => setExpanded(null)} /> : <>
+        {reading ? <ContextMessageReader selection={reading} /> : expanded === "package" ? <SourcesView onBack={() => setExpanded(null)} /> : <>
         <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
         {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
