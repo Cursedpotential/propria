@@ -53,8 +53,7 @@
       "networks": [
         "coolify",
         "d24bb9eoo47qtw9eq1xc6u64",
-        "probata",
-        "zjutdbcnru2waxu9uiyptqjb"
+        "probata"
       ],
       "healthcheck": {
         "test": [
@@ -78,9 +77,6 @@
       "external": true
     },
     "probata": {
-      "external": true
-    },
-    "zjutdbcnru2waxu9uiyptqjb": {
       "external": true
     },
     "f12skzwshwp85b1k4lbgm0pp": {

@@ -35,7 +35,13 @@ type toolkitWorkingOpener func(context.Context, string) (toolkitWorkingRepositor
 // Choose beside configureToolkitCatalog after parent worker integration; an unset file leaves the group disabled.
 func ConfigureToolkitWorkingCatalog(ctx context.Context, file, root string) (*activities.ToolkitWorkingCatalogActivities, func(), error) {
 	return configureToolkitWorkingWithOpener(ctx, file, root, func(ctx context.Context, path string) (toolkitWorkingRepository, error) {
-		return platformpostgres.OpenToolkitWorkingCatalogFromFile(ctx, path)
+		repo, err := platformpostgres.OpenToolkitWorkingCatalogFromFile(ctx, path)
+		if err != nil {
+			// Return an untyped nil: a nil *ToolkitWorkingCatalog inside the interface is non-nil, and the
+			// caller's repo.Close() on it panicked the worker (2026-11-05, Claude Code · Opus 5.5).
+			return nil, err
+		}
+		return repo, nil
 	})
 }
 
