@@ -18,13 +18,14 @@ from temporalio.exceptions import ApplicationError
 
 from casebible_index.investigation import container_accept as accept
 from casebible_index.investigation import container_catalog as catalog
+from casebible_index.investigation import container_move
 
 MATTER = "8c1d3c55-0000-4000-8000-000000000001"
 V1 = "consignatio/vault/v1/Evidence/Phone Records/+19062044529 - Jake/"
 
 
-def bundle(extra_member: bool = False) -> dict:
-    """A kept phone package with three physical files (one archive) and one unpinned local file."""
+def bundle(extra_member: bool = False, unpinned: bool = False) -> dict:
+    """A kept phone package with three pinned files (one archive); ``unpinned`` adds a local file with no B2 version."""
     files = [
         ("+19062044529.zip", "4_zA"),
         ("+19062044529.txt", "4_zB"),
@@ -44,7 +45,8 @@ def bundle(extra_member: bool = False) -> dict:
         }
         for i, (path, version) in enumerate(files)
     ]
-    occurrences.append(
+    if unpinned:
+        occurrences.append(
         {
             "unit_id": "local",
             "container_id": "ctr_564ca30cba9308c00f2b9bc6",
@@ -102,30 +104,63 @@ def bundle(extra_member: bool = False) -> dict:
 
 
 def command(b: dict) -> dict:
+    """An Accept command for bundle ``b``, after its whole-container move was verified (9ed1456f)."""
     digest = accept.bundle_hash(b)
     return {
         "subject": "subject_test",
         "matter_id": MATTER,
-        "outbox_id": "ob_" + digest[:8],
+        "outbox_id": digest[:32],
         "bundle_hash": digest,
         "container_id": b["container"]["id"],
+        "bundle_version": "v-" + digest[:12],
+        "transfer_version": "moved-" + digest[:12],
         "activity_task_queue": "superindex",
     }
 
 
+class FakeVault:
+    """The staged-bundle reads accept.read_import makes, served from memory: {(key, version): document}."""
+
+    documents: dict[tuple[str, str], dict] = {}
+    current: dict[str, str] = {}
+
+    def __init__(self, credentials, bucket, client):
+        self.bucket = bucket
+
+    async def head_optional(self, key: str, version: str = ""):
+        doc = self.documents.get((key, version))
+        if doc is not None:
+            return {"size": len(json.dumps(doc)), "version": version}
+        if not version and key in self.current:
+            return {"version": self.current[key]}
+        return None  # a moved source version is gone
+
+    async def read_document(self, key: str, version: str):
+        return self.documents[(key, version)]
+
+
+def patch_vault(monkeypatch) -> None:
+    """Serve staged bundles from FakeVault instead of B2 (byline: Claude Code · Opus 5.5 · 2026-11-04)."""
+    monkeypatch.setattr(FakeVault, "documents", {})
+    monkeypatch.setattr(FakeVault, "current", {})
+    monkeypatch.setattr(accept.container_move, "CaseVaultStore", FakeVault)
+    monkeypatch.setattr(accept, "write_credentials", lambda *args, **kwargs: {})
+
+
 async def store_import(store, cmd: dict, b: dict) -> None:
-    await store._query(
-        "CREATE $id CONTENT $doc;",
-        {
-            "id": RecordID(accept.IMPORTS, cmd["outbox_id"]),
-            "doc": {
-                "outbox_id": cmd["outbox_id"],
-                "bundle_hash": cmd["bundle_hash"],
-                "container_id": b["container"]["id"],
-                "bundle_json": json.dumps(b, ensure_ascii=False),
-            },
-        },
-    )
+    """Stage bundle ``b`` where the kit puts it (the outbox key in B2, at the command's exact version) and,
+    when the bundle can be moved, the verified move: the transfer receipt and each member's Case Vault copy."""
+    key = f"consignatio/.propria/runtime/container-studio/outbox/{cmd['outbox_id']}/{cmd['bundle_hash']}.json"
+    FakeVault.documents[(key, cmd["bundle_version"])] = json.loads(json.dumps(b, ensure_ascii=False))
+    try:
+        identity, members = accept.move_plan(b, cmd["matter_id"], cmd["outbox_id"], cmd["bundle_hash"])
+    except ApplicationError:
+        return  # accept must refuse this bundle; there is no move to fake
+    rows = [{**m, "destination_version": "dv-" + m["b2_version"], "sha256": "0" * 64} for m in members]
+    receipt = {**identity, "members": rows}
+    FakeVault.documents[(container_move.receipt_key(identity["home"]), cmd["transfer_version"])] = receipt
+    for row in rows:
+        FakeVault.current[row["destination"]] = row["destination_version"]
 
 
 def test_hash_matches_the_kit_format():
@@ -149,7 +184,7 @@ def test_destination_follows_the_case_vault_layout():
 
 
 def test_members_plan_archives_under_compressed_and_keep_unpinned_files():
-    rows = {r["path"]: r for r in accept.member_rows(bundle(), "D/")}
+    rows = {r["path"]: r for r in accept.member_rows(bundle(unpinned=True), "D/")}
     assert rows["+19062044529.zip"]["destination"] == "D/compressed/+19062044529.zip"
     assert (
         rows["attachments/IMG_7196.PNG"]["destination"] == "D/uncompressed/attachments/IMG_7196.PNG"
@@ -182,18 +217,18 @@ async def test_accept_twice_writes_one_container_and_a_change_advances_it(monkey
     async with embedded_store() as store:
         monkeypatch.setattr(accept, "graph_session", _session(store))
         patch_sessions(monkeypatch, store)
-        await store._query(f"DEFINE TABLE IF NOT EXISTS {accept.IMPORTS} SCHEMALESS;")
+        patch_vault(monkeypatch)
         first = bundle()
         cmd = command(first)
         await store_import(store, cmd, first)
 
         one = await accept.accept_container_rows(cmd)
         two = await accept.accept_container_rows(cmd)
-        assert one == two and one["catalog_revision"] == 1 and one["member_count"] == 4
+        assert one == two and one["catalog_revision"] == 1 and one["member_count"] == 3
         row = await catalog.get_container(store, MATTER, first["container"]["id"])
         assert row["revision"] == 1 and row["planned_home"] == one["destination"]
         assert (
-            row["unpinned_count"] == 1 and row["missing_count"] == 1 and row["package_count"] == 1
+            row["unpinned_count"] == 0 and row["missing_count"] == 1 and row["package_count"] == 1
         )
         units = (
             await store._query(
@@ -212,22 +247,22 @@ async def test_accept_twice_writes_one_container_and_a_change_advances_it(monkey
         three = await accept.accept_container_rows(cmd2)
         assert three["catalog_revision"] == 2 and three["unit_ids"] == one["unit_ids"]
         row = await catalog.get_container(store, MATTER, first["container"]["id"])
-        assert row["revision"] == 2 and row["member_count"] == 5
+        assert row["revision"] == 2 and row["member_count"] == 4
 
 
 @pytest.mark.asyncio
 async def test_a_tampered_import_is_refused(monkeypatch):
     async with embedded_store() as store:
         monkeypatch.setattr(accept, "graph_session", _session(store))
-        await store._query(f"DEFINE TABLE IF NOT EXISTS {accept.IMPORTS} SCHEMALESS;")
+        patch_vault(monkeypatch)
         b = bundle()
         cmd = command(b)
         b["container"]["export_key"] = "edited"
         await store_import(store, cmd, b)
         with pytest.raises(ApplicationError, match="SHA-256"):
             await accept.accept_container_rows(cmd)
-        with pytest.raises(ApplicationError, match="No import record"):
-            await accept.accept_container_rows({**cmd, "outbox_id": "missing"})
+        with pytest.raises(ApplicationError, match="missing"):
+            await accept.accept_container_rows({**cmd, "outbox_id": "0" * 32})
 
 
 def _session(store):

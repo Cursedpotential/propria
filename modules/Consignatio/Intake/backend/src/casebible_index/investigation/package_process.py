@@ -315,6 +315,8 @@ async def register_member_source(request: dict) -> dict:
         for key in ("record_pointer", "role"):
             if key in row and row[key] is not None:
                 metadata[key] = row[key]
+        if row.get("metadata"):
+            metadata["package_member_metadata"] = row["metadata"]
         occurrence_id = member_occurrence_id(package_id, request["path"])
         source = SourceVersion(
             matter_id=matter,

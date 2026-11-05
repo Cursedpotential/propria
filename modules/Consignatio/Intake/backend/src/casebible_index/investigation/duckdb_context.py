@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
@@ -242,6 +243,74 @@ def iter_rows(rows: IO[bytes]) -> Iterator[tuple[dict, int]]:
         yield json.loads(line)["record"], len(line)
 
 
+def conversation_index(source, template: str) -> int | None:
+    """Validate the catalog's exact conversation selector before reading original bytes.
+
+    Inputs: registered source and retained template. Output: zero-based index, or None for an
+    entire source. Effects: none. Unsupported pointers fail closed instead of publishing every
+    conversation into a package intended for one. Archive selectors need an archive-aware path.
+    """
+    pointer = source.metadata.get("record_pointer")
+    if pointer is None or pointer == "":
+        return None
+    if (
+        source.source_kind != "ai_conversation"
+        or template not in {"chatgpt_json_array", "claude_ai_export_json"}
+        or not isinstance(pointer, str)
+    ):
+        raise ApplicationError("Unsupported conversation record pointer", non_retryable=True)
+    match = re.fullmatch(r"json:/\[(0|[1-9][0-9]*)\]", pointer)
+    if match is None:
+        raise ApplicationError("Unsupported conversation record pointer", non_retryable=True)
+    try:
+        return int(match.group(1))
+    except ValueError:
+        raise ApplicationError("Invalid conversation record index", non_retryable=True) from None
+
+
+def select_conversation(rows: IO[bytes], selected: IO[bytes], index: int) -> int:
+    """Copy every native row for one conversation from the complete retained ELT output.
+
+    Inputs: complete NDJSON spool, empty destination spool and exact conversation index. Output:
+    selected row count. Effects: scratch reads/writes only, one row in memory at a time. Original
+    row bytes, branches, empty messages, tool records and native metadata remain unchanged.
+    Malformed selectors, missing index metadata and absent conversations fail before any publish.
+    """
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise ApplicationError("Invalid conversation record index", non_retryable=True)
+    rows.seek(0)
+    selected.seek(0)
+    selected.truncate()
+    count = 0
+    for ordinal, line in enumerate(rows):
+        try:
+            row = json.loads(line)["record"]
+            metadata = json.loads(row["native_metadata"])
+            native_index = metadata["conversation_index"]
+        except (ValueError, KeyError, TypeError):
+            raise ApplicationError(
+                "Retained template omitted conversation index metadata",
+                non_retryable=True,
+            ) from None
+        if isinstance(native_index, bool) or not isinstance(native_index, int) or native_index < 0:
+            raise ApplicationError(
+                "Retained template emitted an invalid conversation index",
+                non_retryable=True,
+            )
+        if native_index == index:
+            selected.write(line)
+            count += 1
+        if ordinal % 1000 == 0:
+            _beat({"selection_rows_scanned": ordinal, "selected_rows": count})
+    if count == 0:
+        raise ApplicationError(
+            "Selected conversation is absent from retained template output",
+            non_retryable=True,
+        )
+    selected.seek(0)
+    return count
+
+
 def context_record(ordinal: int, row: dict, complete: dict) -> ContextRecord:
     """Project one native ELT row into a context record, keeping every native column.
 
@@ -330,7 +399,10 @@ async def extract_context(request: dict) -> dict:
         raise ApplicationError("Dedicated DuckDB is not configured", non_retryable=True)
     args = [request[k] for k in ("matter_id", "occurrence_id", "version_id")]
     progress: dict = {"stage": "extracting"}
-    async with graph_session(request["subject"]) as (store, _, _), _heartbeating(progress):
+    async with (
+        graph_session(request["subject"]) as (store, _, _),
+        _heartbeating(progress),
+    ):
         source = await store.get_source(*args)
         if source is None or source.unit_id != request["unit_id"]:
             raise ApplicationError("Exact source/unit unavailable", non_retryable=True)
@@ -338,10 +410,14 @@ async def extract_context(request: dict) -> dict:
             raise ApplicationError(
                 "AI source requires its retained native template", non_retryable=True
             )
+        selected_index = conversation_index(source, request["format"])
         timeout = httpx.Timeout(
             connect=30.0, read=STALL_SECONDS, write=WRITE_STALL_SECONDS, pool=30.0
         )
-        with tempfile.TemporaryFile() as rows:
+        with (
+            tempfile.TemporaryFile() as rows,
+            tempfile.TemporaryFile() as selected_rows,
+        ):
             async with httpx.AsyncClient(timeout=timeout) as http:
                 server_token = Path(token_file).read_text().strip()
                 async with PinnedSourceReader.configured(http).open(source) as original:
@@ -369,12 +445,23 @@ async def extract_context(request: dict) -> dict:
                     f"{complete.get('source_sha256')} but {complete['sent_sha256']} was sent",
                     non_retryable=True,
                 )
+            publish_rows = rows
+            selection_metadata = {}
+            if selected_index is not None:
+                progress["stage"] = "selecting_conversation"
+                select_conversation(rows, selected_rows, selected_index)
+                publish_rows = selected_rows
+                selection_metadata = {
+                    "record_pointer": source.metadata["record_pointer"],
+                    "conversation_index": selected_index,
+                    "original_record_count": complete["rows_received"],
+                }
             progress["stage"] = "digesting"
-            digest, count = digest_spool(rows, complete)
+            digest, count = digest_spool(publish_rows, complete)
             generation = Generation(
                 generation_id=request["generation_id"],
                 parser_id="duckdb_structured_elt",
-                parser_version="1.0.0",
+                parser_version="1.1.0" if selected_index is not None else "1.0.0",
                 metadata={
                     "duckdb_version": version,
                     "template": request["format"],
@@ -385,10 +472,11 @@ async def extract_context(request: dict) -> dict:
                     "source_bytes": complete["sent_bytes"],
                     "destination": "hosted_surreal",
                     "all_native_columns_preserved": True,
+                    **selection_metadata,
                 },
             )
             progress["stage"] = "publishing"
-            await publish_spool(store, source, generation, rows, complete, progress)
+            await publish_spool(store, source, generation, publish_rows, complete, progress)
         return {
             "status": "verified",
             "generation_key": generation_key(*args, request["generation_id"]),

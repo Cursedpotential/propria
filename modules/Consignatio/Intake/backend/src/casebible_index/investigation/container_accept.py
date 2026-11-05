@@ -219,6 +219,8 @@ def package_declaration(
         "selection": package.get("selection"),
         "unresolved": len(package.get("unresolved") or []),
         "identity": identity,
+        "representation": package.get("representation"),
+        "stats": package.get("stats") or {},
     }
     if package.get("kind") == "ai_conversation":
         platform = ai_chat_platform(container, [package])
@@ -272,6 +274,7 @@ def package_members(bundle: dict, package_id: str, pinned: dict[str, dict]) -> l
                 "source_ref": pin.get("uri", ""),
                 "record_pointer": occ.get("record_pointer"),
                 "role": occ.get("role") or "",
+                "metadata": (occ.get("payload") or {}).get("metadata") or {},
             }
         )
     return out
@@ -484,6 +487,7 @@ async def accept_container_rows(command: dict) -> dict:
                 "export_key": container.get("export_key"),
                 "account_id": container.get("account_id"),
                 "identity_basis": container.get("identity_basis"),
+                "metadata": container.get("metadata") or {},
                 "confidence": container.get("confidence"),
                 "classification": container.get("classification"),
                 "completeness": container.get("completeness"),

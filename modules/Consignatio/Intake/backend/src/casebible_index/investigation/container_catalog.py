@@ -425,7 +425,11 @@ async def mismatch_rows(store, matter: str, container_id: str, *, limit: int) ->
 
 
 async def write_package_members(store, matter: str, package: dict, rows: list[dict]) -> None:
-    """Store one page of package-to-member references (path and the version the package pins)."""
+    """Store pinned package references, retaining physical URIs, native record pointers and roles.
+
+    Inputs: store, matter, package identity and one reference page. Output: none. Effects: one
+    catalog transaction; references point into complete originals without copying or splitting.
+    """
     docs = [
         (
             package_member_rid(matter, package["package_id"], r["path"]),
@@ -440,7 +444,7 @@ async def write_package_members(store, matter: str, package: dict, rows: list[di
                 "ordinal": r["ordinal"],
                 **{
                     key: r[key]
-                    for key in ("source_ref", "record_pointer", "role")
+                    for key in ("source_ref", "record_pointer", "role", "metadata")
                     if key in r
                 },
             },
@@ -635,12 +639,19 @@ async def write_package_row(
     # A re-mark must keep the source versions STEP 2 registered; dropping them would hide those
     # sources from the reader until processing ran again.
     kept = json.loads(old["payload_json"]).get("versions", {}) if old else {}
+    classification = {f: "unknown" for f in FIELDS} | {"category": declaration["category"]}
+    metadata = declaration.get("metadata") or {}
+    if metadata.get("source_kind") == "ai_conversation":
+        classification.update(
+            source_kind="ai_conversation",
+            platform=metadata.get("platform") or "unknown",
+        )
     row = {
         "unit_id": package_id,
         "declaration": declaration,
         "versions": kept,
         "missing_required_members": [],
-        "classification": {f: "unknown" for f in FIELDS} | {"category": declaration["category"]},
+        "classification": classification,
         "missing_metadata": ["source_dates", "package_registration"],
         "container_id": container_id,
         "name": name,
