@@ -1,0 +1,34 @@
+# Byline: Claude Code · Sonnet 5.5 · 2026-11-04
+# One-shot ingest JOB, not a service: no SurrealDB container here (it uses the existing instance on ovh-files), no ports,
+# no named volumes. Run on ovh-files; the chat exports are a read-only bind mount.
+#   docker compose run --rm ingest ingest /corpus/<file>
+#   docker compose run --rm ingest query "what did we decide about X"
+# Declared in Coolify as a compose (Docker Compose build pack) resource built from main, with the env below set there.
+# NOT boot-verified: the desktop has no Docker; the VPS build is the first real test.
+services:
+  ingest:
+    build:
+      context: ../../..
+      dockerfile: modules/Consignatio/chat-rag-surreal/Dockerfile
+    profiles: ["job"]
+    environment:
+      SURREAL_URL: ${SURREAL_URL}
+      SURREAL_NS: ${SURREAL_NS}
+      SURREAL_DB: ${SURREAL_DB}
+      SURREAL_USER: ${SURREAL_USER}
+      SURREAL_PASS: ${SURREAL_PASS}
+      SURREAL_AUTH_LEVEL: ${SURREAL_AUTH_LEVEL:-namespace}
+      EMBEDDING_ENDPOINT: ${EMBEDDING_ENDPOINT}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY}
+      LLM_ENDPOINT: ${LLM_ENDPOINT}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_API_KEY: ${LLM_API_KEY}
+      CHAT_RAG_RUN_TAG: ${CHAT_RAG_RUN_TAG:-prod}
+      SI_DSN: ${SI_DSN:-}
+    volumes:
+      - type: bind
+        source: ${CHAT_CORPUS_DIR:-/data/chat-corpus}
+        target: /corpus
+        read_only: true

@@ -1,0 +1,28 @@
+# Byline: Claude Code · Sonnet 5.5 · 2026-11-04
+[project]
+name = "chat-rag-surreal"
+version = "0.1.0"
+description = "AI-chat corpus -> SurrealDB multi-model RAG (documents + graph + vector + BM25) through LangChain"
+requires-python = ">=3.11"
+dependencies = [
+  "langchain-surrealdb~=0.2.1",   # pins surrealdb~=1.0.8 (python SDK) and langchain-core~=1.1
+  "langchain-openai>=1.1",        # OpenAI-compatible chat model (LLM_*) and the embeddings client
+  "langchain-text-splitters>=1.0",
+  "numpy",                        # required by langchain-surrealdb at import time, not declared by it
+  "pydantic>=2",                  # the Probata parsers import server.contracts.records
+  "typer>=0.12",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+catalog = ["psycopg[binary]>=3.2"]   # si catalog lookup (SI_DSN); the pipeline works without it
+
+[project.scripts]
+chat-rag = "chat_rag.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chat_rag"]

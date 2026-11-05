@@ -3737,3 +3737,10 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - Owner go (19:22 EST): Coolify app `container-studio` ftymihy3tthduonpwxsfere7 stopped (not deleted; docker cleanup off), `tailscale serve --https=8767 off` on ovh-files. After: no containers for the app, ovh-files :8766/:8767 closed, its vault-v1 rclone mount on ovh-files gone (only that app used it), Workbench `/`, `/api/studio/api/health` and `/api/live/status` all 200.
 - Owner go (19:31 EST): the stopped app was deleted from Coolify (no named volumes; host binds untouched). Checked: no containers or render folder left for ftymihy3tthduonpwxsfere7 on ovh-files; `/data/probata/secrets/container-studio/` and `casebible-b2.json` still present; Workbench `/`, `/api/studio/api/health`, `/api/live/status` 200.
 - Open: loose files at the vault/v1 root are not scan roots (kit fix, Container Studio lane).
+
+## 2026-11-04 — chat-rag-surreal scaffold (AI chats into a SurrealDB multi-model RAG store)
+> _Byline: Claude Code · Sonnet 5.5 · 2026-11-04_
+
+- New package `modules/Consignatio/chat-rag-surreal/` (branch `chat-rag-surreal-langchain`; not deployed): LangChain pipeline adapted from the SurrealDB "Multi-model RAG with LangChain" post. Design, schema and open questions: `chat-rag-surreal/docs/DESIGN.md`.
+- Live test on the ovh-files SurrealDB 3.3.4, new namespace `chatrag_test` / db `chat_corpus` (owner user `chatrag_rw` on that namespace only; ports 8471/8472/8473 front the same engine): ingest, hybrid query and answer worked; test rows purged and counted 0. The namespace and user remain.
+- Not verified: real Claude Code session ingest (desktop hook blocks scripted session-log reads), claude.ai/ChatGPT parsing, `si` catalog lookup, Docker build.
