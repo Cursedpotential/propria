@@ -170,8 +170,8 @@ class AcceptService:
         and a background wait that acknowledges the kit outbox when the workflow completes. Raises AcceptError.
         Use it for the embedded Accept button; ``/v1/units/import`` wraps it for the desktop build.
         """
-        from temporalio.client import WorkflowExecutionStatus
         from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+        from temporalio.exceptions import WorkflowAlreadyStartedError
 
         if not subject.strip():
             raise AcceptError(403, "Send X-Propria-Subject (or X-authentik-uid) with the signed-in subject")
@@ -189,28 +189,64 @@ class AcceptService:
             "container_id": container_id,
             "activity_task_queue": self.env.get("TEMPORAL_TASK_QUEUE", "superindex"),
         }
-        handle = await client.start_workflow(
-            WORKFLOW,
-            command,
-            id=workflow_id,
-            task_queue=self.env["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
-            execution_timeout=timedelta(hours=24),
-            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
-            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
-            rpc_timeout=timedelta(seconds=10),
-        )
-        status = (await handle.describe()).status
+        try:
+            handle = await client.start_workflow(
+                WORKFLOW,
+                command,
+                id=workflow_id,
+                task_queue=self.env["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+                execution_timeout=timedelta(hours=24),
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+                rpc_timeout=timedelta(seconds=10),
+            )
+        except WorkflowAlreadyStartedError:
+            handle = client.get_workflow_handle(workflow_id)
+        result = await self._workflow_status(handle, outbox_id)
+        if result["state"] != "submitted":
+            return result
+        if outbox_id not in self._waiters or self._waiters[outbox_id].done():
+            task = asyncio.create_task(self._ack_when_done(handle, outbox_id), name="accept-ack-" + outbox_id)
+            self._waiters[outbox_id] = task
+            task.add_done_callback(lambda _: self._waiters.pop(outbox_id, None))
+        return result
+
+    async def status(self, outbox_id: str) -> dict:
+        """Read a Studio outbox's durable Temporal status and reconcile a verified receipt on demand."""
+        from temporalio.service import RPCError, RPCStatusCode
+
+        workflow_id = "accept-v2-" + outbox_id
+        client = await self._client()
+        try:
+            return await self._workflow_status(client.get_workflow_handle(workflow_id), outbox_id)
+        except RPCError as exc:
+            if exc.status == RPCStatusCode.NOT_FOUND:
+                return {"state": "staged", "outbox_id": outbox_id}
+            raise
+
+    async def _workflow_status(self, handle: Any, outbox_id: str) -> dict:
+        """Map Temporal execution state to the desktop tray, acknowledging completed receipts."""
+        from temporalio.client import WorkflowExecutionStatus, WorkflowFailureError
+
+        result = {"outbox_id": outbox_id, "workflow_id": handle.id}
+        status = (await handle.describe(rpc_timeout=timedelta(seconds=10))).status
         if status == WorkflowExecutionStatus.COMPLETED:
-            receipt = await handle.result()
+            receipt = await handle.result(follow_runs=False, rpc_timeout=timedelta(seconds=10))
             if not receipt.get("transfer_version"):
                 raise AcceptError(503, "Accept returned no verified Case Vault transfer receipt")
             await self.acknowledge(outbox_id, receipt)
-            return {"state": "accepted", "outbox_id": outbox_id, "workflow_id": workflow_id, "receipt": receipt}
-        if outbox_id not in self._waiters or self._waiters[outbox_id].done():
-            self._waiters[outbox_id] = asyncio.create_task(
-                self._ack_when_done(handle, outbox_id), name="accept-ack-" + outbox_id
-            )
-        return {"state": "submitted", "outbox_id": outbox_id, "workflow_id": workflow_id}
+            return {**result, "state": "accepted", "receipt": receipt}
+        if status == WorkflowExecutionStatus.RUNNING:
+            return {**result, "state": "submitted"}
+        try:
+            await handle.result(follow_runs=False, rpc_timeout=timedelta(seconds=10))
+        except WorkflowFailureError as exc:
+            cause = exc.cause
+            while getattr(cause, "cause", None) is not None:
+                cause = cause.cause
+            detail = getattr(cause, "message", None) or str(cause)
+            return {**result, "state": "failed", "detail": detail}
+        return {**result, "state": "submitted"}
 
     async def acknowledge(self, outbox_id: str, receipt: dict) -> None:
         """Acknowledge the kit outbox with the workflow receipt; no-op when the kit is not mounted here.
@@ -232,9 +268,10 @@ class AcceptService:
 
     async def stop(self) -> None:
         """Cancel pending acknowledgement waits (the workflows keep running; the next Accept acknowledges)."""
-        for task in self._waiters.values():
+        tasks = tuple(self._waiters.values())
+        for task in tasks:
             task.cancel()
-        for task in self._waiters.values():
+        for task in tasks:
             with suppress(asyncio.CancelledError, Exception):
                 await task
 

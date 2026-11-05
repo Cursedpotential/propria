@@ -127,12 +127,21 @@ function SelectionTray({ containerId, onOpenContainer }: { containerId: string |
   const client = useQueryClient();
   const view = useQuery({ queryKey: studioKeys.containerView(containerId ?? ""), queryFn: ({ signal }) => studioApi.containerView(containerId ?? "", signal), enabled: !!containerId });
   const outbox = useQuery({ queryKey: studioKeys.outbox(), queryFn: ({ signal }) => studioApi.outbox(signal) });
+  const selectedOutbox = outbox.data?.find((item) => item.container_id === containerId);
+  const selectedOutboxId = selectedOutbox?.outbox_id ?? "";
+  const execution = useQuery({
+    queryKey: [...studioKeys.outbox(), selectedOutboxId],
+    queryFn: ({ signal }) => studioApi.acceptStatus(selectedOutboxId, signal),
+    enabled: !!selectedOutboxId,
+    refetchInterval: (query) => query.state.data?.state === "submitted" ? 3000 : false,
+  });
+  const outcome = execution.data;
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const done = async (text: string) => { setNote({ tone: "ok", text }); setConfirming(false); await client.invalidateQueries({ queryKey: STUDIO_KEY }); };
   const failed = (error: unknown) => { setNote({ tone: "error", text: error instanceof Error ? error.message : "Request failed" }); setConfirming(false); };
   const stage = useMutation({ mutationFn: () => studioApi.stage(containerId ?? ""), onSuccess: (r) => done(`Staged as ${r.outbox_id.slice(0, 8)} (${r.state}${r.idempotent ? ", already staged" : ""}).`), onError: failed });
-  const accept = useMutation({ mutationFn: () => studioApi.accept(containerId ?? ""), onSuccess: (r) => done(`Accept ${r.state}${r.idempotent ? " (already accepted)" : ""}.`), onError: failed });
+  const accept = useMutation({ mutationFn: () => studioApi.accept(containerId ?? ""), onSuccess: (r) => done(r.state === "submitted" ? "Accept started." : `Accept ${r.state}${r.idempotent ? " (already accepted)" : ""}.`), onError: failed });
   const kept = (view.data?.packages ?? []).filter((pkg) => pkg.selection === "keep" || pkg.selection === "priority");
   const busy = stage.isPending || accept.isPending;
   return (
@@ -155,11 +164,18 @@ function SelectionTray({ containerId, onOpenContainer }: { containerId: string |
         </>
       )}
       {note && <p role={note.tone === "error" ? "alert" : "status"} className={note.tone === "error" ? "studio-error" : "studio-note"}>{note.text}</p>}
+      {outcome?.state === "submitted" && <p role="status" className="studio-note">Accept is running in Temporal.</p>}
+      {outcome?.state === "failed" && <p role="alert" className="studio-error">{outcome.detail || "Accept failed. Retry to resume the workflow."}</p>}
+      {execution.isError && <p role="alert" className="studio-error">{execution.error.message}</p>}
+      {outcome?.state === "accepted" && outcome.receipt && <div className="studio-success" role="status">
+        <span>{outcome.receipt.si_marked} copies marked. {outcome.receipt.member_count} members verified in Case Vault. Intake catalog revision {outcome.receipt.catalog_revision}.</span>
+        <small className="studio-mono">{outcome.receipt.destination}</small>
+      </div>}
       <h4 className="studio-subtitle">Outbox</h4>
       {outbox.isPending ? <p className="studio-muted" role="status">Loading…</p> : outbox.isError ? <p className="studio-error">{outbox.error instanceof Error ? outbox.error.message : "Couldn't list the outbox"}</p>
         : outbox.data.length === 0 ? <p className="studio-muted">Nothing staged yet.</p>
         : <ul className="studio-tray__list">{outbox.data.slice(0, 50).map((item) => (
-            <li key={item.outbox_id}><button type="button" className="studio-link" onClick={() => onOpenContainer(item.container_id)}>{shortId(item.container_id)}</button> <span className={`studio-tag studio-tag--${item.state}`}>{item.state}</span></li>
+            <li key={item.outbox_id}><button type="button" className="studio-link" onClick={() => onOpenContainer(item.container_id)}>{shortId(item.container_id)}</button> <span className={`studio-tag studio-tag--${item.state}`}>{item.outbox_id === outcome?.outbox_id ? outcome.state : item.state}</span></li>
           ))}</ul>}
     </div>
   );

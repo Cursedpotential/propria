@@ -95,6 +95,14 @@ export interface StudioOutboxItem { outbox_id: string; container_id: string; sta
 export interface StudioStageResult { outbox_id: string; state: string; idempotent: boolean }
 /** The result of Accept (`POST /platform/accept/{id}`): the stage result plus the platform's answer. */
 export interface StudioAcceptResult { staged: StudioStageResult; state: "accepted" | "submitted" | string; receipt?: unknown; idempotent?: boolean; [key: string]: unknown }
+/** Durable Accept status for one Studio outbox item. */
+export interface StudioAcceptStatus {
+  state: "staged" | "submitted" | "failed" | "accepted";
+  outbox_id: string;
+  workflow_id?: string;
+  detail?: string;
+  receipt?: { destination?: string; si_marked?: number; member_count?: number; catalog_revision?: number; transfer_version?: string };
+}
 
 /** A failed Container Studio call with the server's status and its own detail text. */
 export class StudioApiError extends Error {
@@ -167,6 +175,7 @@ export const studioApi = {
   },
   /** List staged bundles and their platform state (the Accept tray). */
   outbox: (signal?: AbortSignal) => studioRequest<StudioOutboxItem[]>("/platform/outbox", { signal }),
+  acceptStatus: (id: string, signal?: AbortSignal) => studioRequest<StudioAcceptStatus>(`/platform/outbox/${encodeURIComponent(id)}`, { signal }),
   /** Stage a container's kept packages as one bundle. Writes one cs_outbox row; idempotent per bundle hash. */
   stage: (containerId: string) => studioRequest<StudioStageResult>(`/platform/stage/${encodeURIComponent(containerId)}`, { method: "POST" }),
   /** Accept a container into the platform: stage it, then hand the bundle to the platform. Idempotent once acknowledged.

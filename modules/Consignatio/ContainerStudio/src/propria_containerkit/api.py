@@ -251,13 +251,15 @@ def _warm(folder: Path) -> None:
 
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
                scan_roots: Mapping[str, str | Path] | None = None,
-               accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None) -> FastAPI:
+               accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None,
+               accept_status: Callable[[str], Awaitable[dict]] | None = None) -> FastAPI:
     """Build the Container Studio Unit API.
 
     Inputs: workspace config, an optional workspace instance, scan roots, and ``accept``: the host platform's
     in-process Accept (bundle, bundle_hash, outbox_id, subject) -> receipt dict. The Probata Platform API passes
     its AcceptService.import_bundle (plan C4, D9); the standalone desktop build passes none and publishes over
-    HTTP with PlatformPublisher. Output: the FastAPI app. Side effects: none until the lifespan connects.
+    HTTP with PlatformPublisher. Optional accept_status reads the host's durable execution state.
+    Output: the FastAPI app. Side effects: none until the lifespan connects.
     """
     config = config or WorkspaceConfig.load()
     ws = workspace or SurrealWorkspace(config)
@@ -791,6 +793,26 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     @app.get("/api/platform/outbox")
     def outbox():
         return available().list_outbox()
+
+    @app.get("/api/platform/outbox/{outbox_id}")
+    async def outbox_status(outbox_id: str):
+        """Read one staged item's status and reconcile a completed platform receipt.
+
+        Input: a Studio outbox ID. Output: staged, submitted, failed with detail, or accepted with receipt.
+        Effects: an idempotent acknowledgement when Temporal returns a verified receipt.
+        Use for the selected item instead of polling every staged item.
+        """
+        row = await asyncio.to_thread(available().get_outbox, outbox_id)
+        if row is None:
+            raise HTTPException(404, detail="Unknown Studio outbox item")
+        if row["state"] == "acknowledged":
+            return {"state": "accepted", "outbox_id": outbox_id, "receipt": row["receipt"]}
+        if accept_status is None:
+            return {"state": "staged", "outbox_id": outbox_id}
+        try:
+            return await accept_status(outbox_id)
+        except Exception as exc:
+            raise HTTPException(getattr(exc, "status", 502), detail=str(exc)) from exc
 
     @app.post("/api/platform/accept/{container_id}")
     async def accept_container(container_id: str, request: Request):

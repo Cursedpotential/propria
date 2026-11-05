@@ -24,13 +24,13 @@ def register_studio(app: FastAPI) -> None:
     Use this rather than mounting the kit by hand: Starlette does not run a mounted sub-app's lifespan.
     """
     accept = AcceptService()
-    studio = StudioMount.from_environment(accept=accept.import_bundle)
+    studio = StudioMount.from_environment(accept=accept.import_bundle, accept_status=accept.status)
     accept.workspace = studio.workspace
     hub = LiveHub.from_environment()
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
     register_accept(app, accept)
-    chain_lifespan(app, studio, hub)
+    chain_lifespan(app, studio, hub, stop_accept=accept.stop)
     app.state.container_studio = studio
     app.state.live_hub = hub
     app.state.container_accept = accept

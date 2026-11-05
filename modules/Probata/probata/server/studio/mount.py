@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -55,7 +55,8 @@ class StudioMount:
     _stopping: bool = field(default=False, repr=False)
 
     @classmethod
-    def from_environment(cls, environ: dict[str, str] | None = None, accept: Any = None) -> StudioMount:
+    def from_environment(cls, environ: dict[str, str] | None = None, accept: Any = None,
+                         accept_status: Any = None) -> StudioMount:
         """Build the mount from CS_* environment, or a 503 stand-in that names what is missing.
 
         Inputs: environment mapping (default ``os.environ``). Output: a StudioMount. Side effects: imports the
@@ -85,7 +86,8 @@ class StudioMount:
         try:
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
-            app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env), accept=accept)
+            app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
+                             accept=accept, accept_status=accept_status)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"
@@ -139,7 +141,8 @@ class StudioMount:
                 await asyncio.wait_for(asyncio.to_thread(self.workspace.close), timeout=10)
 
 
-def chain_lifespan(app: FastAPI, studio: StudioMount, hub: LiveHub) -> None:
+def chain_lifespan(app: FastAPI, studio: StudioMount, hub: LiveHub,
+                   stop_accept: Callable[[], Awaitable[None]] | None = None) -> None:
     """Wrap the app's existing lifespan so the studio connect loop and live hub start and stop with it.
 
     Inputs: the Platform API app, the studio mount, the live hub. Output: none. Side effects: replaces
@@ -157,6 +160,8 @@ def chain_lifespan(app: FastAPI, studio: StudioMount, hub: LiveHub) -> None:
             try:
                 yield state
             finally:
+                if stop_accept is not None:
+                    await stop_accept()
                 await hub.stop()
                 await studio.stop()
 
