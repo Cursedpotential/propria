@@ -1,6 +1,15 @@
 /* Approved workspace-system 1.0.0-rc.1 token projection.
    Source: docs/design/workspace-system/tokens.css; approval 2026-11-05 14:26 EST.
    Keep values synchronized with the governed design token source. */
+/* Shared font registration lets direct reader routes use the approved typeface. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter/InterVariable.woff2") format("woff2");
+}
+
 .propria-workspace-v1 {
   --pw-color-canvas: #0C0D0E;
   --pw-color-surface: #111315;

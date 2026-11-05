@@ -1,0 +1,9 @@
+{
+  "commit": "353b61b9f4430d5f420d56605a6e7993e0941470",
+  "source": "https://raw.githubusercontent.com/rsms/inter/353b61b9f4430d5f420d56605a6e7993e0941470/docs/font-files/InterVariable.woff2",
+  "license_source": "https://raw.githubusercontent.com/rsms/inter/353b61b9f4430d5f420d56605a6e7993e0941470/LICENSE.txt",
+  "purpose": "Approved workspace-system Inter proposal; self-hosted for deterministic browser metrics",
+  "font_sha256": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+  "repository": "https://github.com/rsms/inter",
+  "license": "SIL Open Font License 1.1"
+}
