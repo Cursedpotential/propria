@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity, Box, Braces, Database, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
+import { Activity, Box, Braces, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -15,29 +15,31 @@ import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
 import { IntakeMode } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
+import { SourcesCompactCard, SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
 import "./workspace.css";
 
-/** The Source Package card body, in two modes (plan D11). Intake: Container Studio (find, reassemble, triage, accept containers and packages);
- * its screens as Workbench components on /api/studio (`IntakeMode`, phase C3). Catalog: the Dremio view of accepted containers and packages (`CatalogMode`).
- * The mode lives in the URL (`source_mode=catalog`); Intake is the default. Collapsed: a short description and Open for each mode.
- * While expanded, one /api/live stream keeps both modes current (`useSourcesLive`, plan D10). */
-function ContainerStudioPanel({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
+/** The Sources mode from the URL (`source_mode=catalog`); Intake is the default. */
+function useSourcesMode(): [SourcesMode, (next: SourcesMode) => void] {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const mode = params.get("source_mode") === "catalog" ? "catalog" : "intake";
-  const setMode = (next: "intake" | "catalog") => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next === "catalog" ? "catalog" : null }));
-  useSourcesLive(expanded);
-  if (expanded) {
-    const modeSwitch = <div className="source-mode-switch" role="group" aria-label="Source Package mode">
-      <button type="button" aria-pressed={mode === "intake"} onClick={() => setMode("intake")}>Intake</button>
-      <button type="button" aria-pressed={mode === "catalog"} onClick={() => setMode("catalog")}>Catalog</button>
-    </div>;
-    if (mode === "catalog") return <div className="flex min-h-0 flex-col"><div className="flex px-2 pb-2">{modeSwitch}</div><CatalogMode /></div>;
-    return <div className="flex min-h-0 flex-col"><div className="flex px-2 pb-2">{modeSwitch}</div><IntakeMode /></div>;
-  }
-  return <div className="pw-empty"><div className="pw-empty-symbol"><Box size={29} strokeWidth={1.25} /></div><h3>Container Studio</h3>
-    <p>Find containers and packages in the vault, put split exports back together, triage and accept them. Catalog shows what has been accepted.</p>
-    <div className="flex gap-2"><button className="pw-button pw-primary" onClick={() => { setMode("intake"); onOpen(); }}><FolderOpen size={16} /> Open</button><button className="pw-button" onClick={() => { setMode("catalog"); onOpen(); }}><Database size={16} /> Catalog</button></div></div>;
+  const mode: SourcesMode = params.get("source_mode") === "catalog" ? "catalog" : "intake";
+  return [mode, (next) => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next === "catalog" ? "catalog" : null }))];
+}
+
+/** The collapsed Sources card on the workspace grid (plan D11): counts and Open for each mode. */
+function SourcesCard({ onOpen }: { onOpen: () => void }) {
+  const [, setMode] = useSourcesMode();
+  return <SourcesCompactCard onOpen={(mode) => { setMode(mode); onOpen(); }} />;
+}
+
+/** The expanded Sources module (plan D11, owner mockup 2026-11-04): header with the Intake | Catalog tabs over the three-pane frame.
+ * Intake is Container Studio on /api/studio (`IntakeMode`, phase C3); Catalog is the Dremio view of accepted containers and packages
+ * (`CatalogMode`). While open, one /api/live stream keeps both current (`useSourcesLive`, plan D10).
+ */
+function SourcesView({ onBack }: { onBack: () => void }) {
+  const [mode, setMode] = useSourcesMode();
+  useSourcesLive(true);
+  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode />}</SourcesModule>;
 }
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -95,6 +97,7 @@ export function SelectedUnitWorkspace() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
+        {expanded === "package" ? <SourcesView onBack={() => setExpanded(null)} /> : <>
         <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
         {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
@@ -102,7 +105,7 @@ export function SelectedUnitWorkspace() {
             const Icon = section.icon;
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
               <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              {section.id === "package" ? <ContainerStudioPanel expanded={expanded === "package"} onOpen={() => setExpanded("package")} />
+              {section.id === "package" ? <SourcesCard onOpen={() => setExpanded("package")} />
                 : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
                 : section.id === "workflow" ? <UnitProcessProgress />
@@ -111,6 +114,7 @@ export function SelectedUnitWorkspace() {
             </section>;
           })}
         </div>
+        </>}
       </main>
     </div>
   );

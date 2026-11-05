@@ -1,0 +1,43 @@
+/* Sources card shell (owner mockup 2026-11-04): compact card, header with the mode tabs, and the three-pane frame.
+   Charcoal and blue/slate tokens only; no yellow, no light panels. Byline: Claude Code · Opus 5.5 · 2026-11-04 */
+.src-compact { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 17px 17px; }
+.src-compact__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.src-compact__stats > div { background: #161c22; border: 1px solid #262b31; border-radius: 6px; padding: 8px 10px; }
+.src-compact__stats dt { font-size: 11px; color: #9aa6b5; }
+.src-compact__stats dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; color: #ecf0f4; }
+.src-compact p { margin: 0; font-size: 12px; line-height: 1.6; color: #8593a3; }
+.src-compact__actions { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+
+.src-module { display: flex; flex-direction: column; gap: 12px; height: calc(100dvh - 58px - 42px); min-height: 520px; }
+.src-module__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.src-module__body > .studio-intake { height: auto; flex: 1; border: 1px solid #262b31; border-radius: 8px; background: #12171c; overflow: hidden; }
+
+.src-header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
+.src-header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+.src-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: #57b2ff; font-size: 12px; }
+.src-back:hover { color: #cfe6ff; }
+.src-modes { display: flex; border: 1px solid #323a43; border-radius: 6px; overflow: hidden; }
+.src-modes button { border: 0; background: #12171c; color: #9aa6b5; padding: 6px 14px; font-size: 13px; }
+.src-modes button + button { border-left: 1px solid #323a43; }
+.src-modes button[aria-selected="true"] { background: #17222e; color: #cfe6ff; font-weight: 600; }
+.src-header__toolbar { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.src-toolbar-count { margin-left: auto; font-size: 12px; color: #9aa6b5; white-space: nowrap; }
+
+.src-frame { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; border: 1px solid #262b31; border-radius: 8px; background: #12171c; overflow: hidden; }
+.src-frame--two { grid-template-columns: 300px minmax(0, 1fr); }
+.src-frame__left { border-right: 1px solid #262b31; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.src-frame__centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+.src-frame__right { border-left: 1px solid #262b31; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.src-pane-hint { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.src-pane-hint h3 { margin: 0; font-size: 13px; font-weight: 600; color: #ecf0f4; }
+.src-pane-hint p { margin: 0; font-size: 12px; line-height: 1.6; color: #9aa6b5; }
+
+@media (max-width: 1150px) {
+  .src-frame { grid-template-columns: 260px minmax(0, 1fr); }
+  .src-frame__right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #262b31; max-height: 45vh; }
+}
+@media (max-width: 900px) {
+  .src-module { height: auto; }
+  .src-frame, .src-frame--two { grid-template-columns: minmax(0, 1fr); }
+  .src-frame__left { border-right: 0; border-bottom: 1px solid #262b31; max-height: 40vh; }
+}

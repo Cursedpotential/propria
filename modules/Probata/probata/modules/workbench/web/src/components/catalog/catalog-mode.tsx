@@ -12,6 +12,7 @@ import type { CatalogEntity } from "@/donors/dremio/adapter";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { catalogUnitsKey, listAllCatalogUnits, type CatalogUnit } from "@/lib/platform-catalog-client";
+import { SourcesFrame } from "@/components/sources/sources-shell";
 import { buildCatalogTree, containerEntity, findNode, packageEntity, packageWorkspaceParams, spaceEntity } from "./catalog-adapter";
 
 /** Wiki and label writes have no route yet; the Dremio controls stay hidden until the platform offers them. */
@@ -94,9 +95,7 @@ export function CatalogMode() {
   const loadError = query.isError ? `Couldn't read the platform catalog: ${query.error instanceof Error ? query.error.message : "request failed"}` : undefined;
   const empty = !query.isLoading && !query.isError && units.length === 0;
 
-  return (
-    <div className="catalog-mode dremio-ui" data-catalog-mode="accepted">
-      <aside className="catalog-mode__left" aria-label="Catalog">
+  const treePane = (
         <ResourceTree
           heading="Catalog"
           resourceTree={tree}
@@ -116,7 +115,8 @@ export function CatalogMode() {
           openDatasetDetails={(node) => setDetailsId(node.id)}
           shouldAllowAdd={false}
         />
-      </aside>
+  );
+  const centre = (
       <div className="catalog-mode__centre">
         {empty ? (
           <div className="catalog-mode__empty" role="status">
@@ -139,21 +139,30 @@ export function CatalogMode() {
             emptyTitle={filter ? "No results." : "This folder is empty."}
           />
         )}
-        {details && (
-          <div className="catalog-mode__details">
-            <CatalogDetailsPanel
-              entity={entityFor(details, units)}
-              title={details.name}
-              iconName={details.type === "SPACE" ? "entities/space" : details.type === "FOLDER" ? "entities/blue-folder" : "entities/dataset-view"}
-              onClose={() => setDetailsId(undefined)}
-              focusOnOpen
-              capabilities={CATALOG_CAPABILITIES}
-            >
-              {details.meta?.kind === "package" && <div className="catalog-mode__open"><button type="button" className="pw-button pw-primary" onClick={() => openPackage(details)}>Open in unit workspace</button></div>}
-            </CatalogDetailsPanel>
-          </div>
-        )}
       </div>
+  );
+  /** The right pane stays in place (owner mockup): the details panel for the chosen item, or a short hint until one is chosen. */
+  const right = details ? (
+    <CatalogDetailsPanel
+      entity={entityFor(details, units)}
+      title={details.name}
+      iconName={details.type === "SPACE" ? "entities/space" : details.type === "FOLDER" ? "entities/blue-folder" : "entities/dataset-view"}
+      onClose={() => setDetailsId(undefined)}
+      focusOnOpen
+      capabilities={CATALOG_CAPABILITIES}
+    >
+      {details.meta?.kind === "package" && <div className="catalog-mode__open"><button type="button" className="pw-button pw-primary" onClick={() => openPackage(details)}>Open in unit workspace</button></div>}
+    </CatalogDetailsPanel>
+  ) : (
+    <div className="src-pane-hint">
+      <h3>Details</h3>
+      <p>Choose a type folder, container or package to see its wiki, labels, details and lineage: each member's original vault/v1 path, its B2 version and its processing.</p>
+    </div>
+  );
+
+  return (
+    <div className="catalog-mode dremio-ui" data-catalog-mode="accepted">
+      <SourcesFrame left={treePane} centre={centre} right={right} labels={{ left: "Catalog tree", centre: "Catalog listing", right: "Details" }} />
     </div>
   );
 }

@@ -1,18 +1,10 @@
-/* Catalog mode of the Source Package card: one tree, the listing and the details panel, in the shared charcoal tokens. */
-.catalog-mode { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 0; height: calc(100vh - 270px); border-top: 1px solid #262b31; }
-.catalog-mode__left { display: flex; flex-direction: column; border-right: 1px solid #262b31; min-height: 0; overflow: auto; padding: 4px 4px 0; resize: horizontal; }
-.catalog-mode__centre { position: relative; display: flex; min-width: 0; min-height: 0; overflow: auto; }
+/* Catalog mode of the Sources card: the tree, listing and details fill the shared three-pane frame (components/sources/sources.css),
+   in the charcoal and blue/slate tokens. Byline: Claude Code · Opus 5.5 · 2026-11-04 */
+.catalog-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.catalog-mode .src-frame__left { padding: 4px 4px 0; }
+.catalog-mode__centre { flex: 1; display: flex; min-width: 0; min-height: 0; overflow: auto; }
 .catalog-mode__centre > .catalog-listing-view, .catalog-mode__empty { flex: 1; min-width: 0; }
 .catalog-mode__empty { display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
 .catalog-mode__empty p { max-width: 420px; margin: 8px auto 0; font-size: 12px; line-height: 1.7; color: #8593a3; }
-.catalog-mode__details { width: 360px; flex: none; border-left: 1px solid #262b31; min-height: 0; }
 .catalog-mode__open { padding: 8px 12px; border-bottom: 1px solid #262b31; }
 .dremio-ui .leantable .type-column { white-space: nowrap; color: #aeb8c5; }
-.source-mode-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #2b323a; border-radius: 7px; background: #0e1216; }
-.source-mode-switch button { border: 0; border-radius: 5px; background: transparent; color: #aeb8c5; padding: 5px 12px; font-size: 12px; }
-.source-mode-switch button[aria-pressed="true"] { background: #17222e; color: #6cbcff; }
-@media (max-width: 900px) {
-  .catalog-mode { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .catalog-mode__left { border-right: 0; border-bottom: 1px solid #262b31; max-height: 40vh; resize: none; }
-  .catalog-mode__details { position: absolute; inset: 0 0 0 auto; width: min(360px, 100%); background: #101317; }
-}
