@@ -30,7 +30,7 @@ func TestDetectMemberChoosesTheRouteFromBytesOnly(t *testing.T) {
 		{"chatgpt export", chatGPTExport, "conversations.json", "chatgpt_official_json", RouteDuckDB, "chatgpt_json_array"},
 		{"ndjson", "{\"a\":1}\n{\"a\":2}\n", "rows.txt", "ndjson", RouteDuckDB, "ndjson"},
 		{"csv", "a,b,c\n1,2,3\n4,5,6\n", "data", "csv", RouteDuckDB, "csv"},
-		{"transcript", "[2026-01-01 10:00 AM] Alice:\nhello\n\n[2026-01-01 10:05 AM] Bob:\nhi\n", "t.txt", "messages_transcript", RouteDuckDB, "imessage_text"},
+		{"transcript", "[2026-01-01 10:00 AM] Alice:\nhello\n\n[2026-01-01 10:05 AM] Bob:\nhi\n", "t.txt", "messages_transcript", RouteDuckDB, "bracketed_message_transcript_v1"},
 		{"plain text", "Just some notes about a day.\nSecond line.\n", "notes.bin", "text", RouteDuckDB, "plain_text_document"},
 		{"generic html", "<html><body><p>hello</p></body></html>", "page.html", "generic_html_document", RouteDuckDB, "generic_html_document"},
 		{"unrecognised json", `{"hello":"world"}`, "users.json", "json", RouteNeedsParser, ""},

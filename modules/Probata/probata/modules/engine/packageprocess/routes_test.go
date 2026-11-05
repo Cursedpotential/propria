@@ -80,6 +80,11 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 			t.Errorf("row %q has unknown route %q", row.Format, row.Route)
 		}
 	}
+	bracketed := routeForDetection("messages_transcript", "bracketed_message_transcript_v1")
+	if bracketed.Route != RouteDuckDB || bracketed.Template != "bracketed_message_transcript_v1" {
+		t.Fatalf("bracketed transcript route = %+v", bracketed)
+	}
+	routed[bracketed.Template] = true
 	for _, exception := range UnroutedTemplates() {
 		if exception.Reason == "" {
 			t.Errorf("unrouted template %q has no reason", exception.Template)

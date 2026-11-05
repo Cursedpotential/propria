@@ -151,3 +151,13 @@ func RouteFor(format string) (entry RouteEntry, ok bool) {
 	}
 	return RouteEntry{Format: format, Route: RouteNeedsParser, Note: fmt.Sprintf("no parser route for detected format %q", format)}, false
 }
+
+// routeForDetection refines the shared transcript format with its byte-detected grammar.
+// Inputs: detected format and signature. Output: the retained route/template. Effects: none.
+func routeForDetection(format, signature string) RouteEntry {
+	entry, _ := RouteFor(format)
+	if format == "messages_transcript" && signature == "bracketed_message_transcript_v1" {
+		entry.Template = "bracketed_message_transcript_v1"
+	}
+	return entry
+}

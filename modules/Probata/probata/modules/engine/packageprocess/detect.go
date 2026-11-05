@@ -102,7 +102,7 @@ func DetectMember(head []byte, name string) Detection {
 // Inputs: a detection with its format set. Outputs: the same detection with Route, Template and Reason.
 // Effects: none. Choose it as the last step of every detection path so the table stays the only router.
 func finish(d Detection) Detection {
-	entry, _ := RouteFor(d.DetectedFormat)
+	entry := routeForDetection(d.DetectedFormat, d.Signature)
 	d.Route, d.Template = entry.Route, entry.Template
 	if entry.Route != RouteDuckDB && entry.Route != RouteSBV {
 		d.Reason = entry.Note

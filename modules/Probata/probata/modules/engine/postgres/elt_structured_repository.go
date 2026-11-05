@@ -589,6 +589,35 @@ func structuredELTQuery(format activities.StructuredELTFormat, sourceURL string)
 				)::VARCHAR AS native_metadata
 			FROM messages WHERE length(trim(body)) > 0
 			ORDER BY conversation_index, created_at, node_id`, url), nil
+	case "bracketed_message_transcript_v1":
+		// Split on the same headers as sourceformat.Detect. Preserve source order,
+		// blank lines within messages, and timestamp text without assuming a zone.
+		return fmt.Sprintf(`
+			WITH lines AS (
+				SELECT rtrim(line, chr(13)) AS line, line_no
+				FROM read_text('%s'), unnest(string_split(content, chr(10))) WITH ORDINALITY AS l(line, line_no)
+			), classified AS (
+				SELECT *, regexp_extract(trim(line), '^\[(\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)\]\s*([^:]+):\s*$', ['timestamp', 'sender']) AS header
+				FROM lines
+			), numbered AS (
+				SELECT *, count(nullif(header.timestamp, '')) OVER (ORDER BY line_no) AS block_index
+				FROM classified
+			), blocks AS (
+				SELECT block_index, string_agg(line, chr(10) ORDER BY line_no) AS raw_block,
+					first(trim(header.timestamp) ORDER BY line_no) AS raw_timestamp,
+					first(trim(header.sender) ORDER BY line_no) AS sender,
+					coalesce(string_agg(line, chr(10) ORDER BY line_no)
+						FILTER (WHERE header.timestamp = ''), '') AS body
+				FROM numbered GROUP BY block_index
+			)
+			SELECT raw_block AS stored_bytes,
+				CASE WHEN block_index = 0 THEN json_object('record_kind', 'object', 'doc_text', body)
+					ELSE json_object('record_kind', 'message', 'body', trim(body, chr(10)),
+						'sender', sender, 'occurred_at', raw_timestamp) END::VARCHAR AS native_fields,
+				json_object('duckdb_template', 'bracketed_message_transcript_v1', 'block_index', block_index,
+					'raw_timestamp', nullif(raw_timestamp, ''), 'sender_label', nullif(sender, ''))::VARCHAR AS native_metadata
+			FROM blocks WHERE block_index > 0 OR regexp_matches(raw_block, '\S')
+			ORDER BY block_index`, url), nil
 	case activities.StructuredELTFormatIMessageText:
 		return fmt.Sprintf(`
 			WITH source_document AS (
@@ -634,7 +663,8 @@ func DedicatedELTTemplates() (map[string]string, error) {
 	formats := []activities.StructuredELTFormat{activities.StructuredELTFormatCSV, activities.StructuredELTFormatNDJSON,
 		activities.StructuredELTFormatSMSXML, activities.StructuredELTFormatChatGPTJSON, activities.StructuredELTFormatClaudeJSON,
 		activities.StructuredELTFormatIMessageText, activities.StructuredELTFormatFacebookMessenger, activities.StructuredELTFormatFacebookMessengerHTML,
-		activities.StructuredELTFormatGenericHTML, activities.StructuredELTFormatPlainText, legacyChatGPTQueryFormat}
+		activities.StructuredELTFormatGenericHTML, activities.StructuredELTFormatPlainText, legacyChatGPTQueryFormat,
+		"bracketed_message_transcript_v1"}
 	result := make(map[string]string, len(formats))
 	for _, format := range formats {
 		sql, err := structuredELTQueryFor(format, "__PROPRIA_SOURCE_URL__", "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/__PROPRIA_FILE__")
