@@ -3,4 +3,4 @@
 # Donor source: https://github.com/surrealdb/surrealfs
 # Metadata declares MIT; no LICENSE file at this commit. Distribution review open.
 surrealfs @ git+https://github.com/surrealdb/surrealfs.git@0b031af1d26248117a9776d37e0702f33fb61684
-surrealdb==3.0.0b8
+surrealdb==3.0.0b10

@@ -25,7 +25,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-dotenv>=1.1.0",
     "striprtf>=0.0.29",
-    "surrealdb==3.0.0b8",
+    "surrealdb==3.0.0b10",
     "surrealfs @ git+https://github.com/surrealdb/surrealfs.git@0b031af1d26248117a9776d37e0702f33fb61684",
     "temporalio>=1.7,<2",
     "textual>=6.1.0",
@@ -53,6 +53,12 @@ packages = ["src/casebible_index"]
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+[tool.uv]
+# One Probata backend (owner, 2026-11-04): Intake moves to the Platform API's SurrealDB SDK, 3.0.0b10.
+# surrealfs 0.2.0 (upstream main included) pins surrealdb==3.0.0b8 exactly; override that pin. The SurrealFS
+# runtime tests prove the pair against the real engine. Drop this when upstream surrealfs moves to b10.
+override-dependencies = ["surrealdb==3.0.0b10"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

@@ -1,10 +1,13 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.12'",
     "python_full_version < '3.12'",
 ]
+
+[manifest]
+overrides = [{ name = "surrealdb", specifier = "==3.0.0b10" }]
 
 [[package]]
 name = "aiohappyeyeballs"
@@ -340,7 +343,7 @@ requires-dist = [
     { name = "pytz", specifier = ">=2026.3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.12.0" },
     { name = "striprtf", specifier = ">=0.0.29" },
-    { name = "surrealdb", specifier = "==3.0.0b8" },
+    { name = "surrealdb", specifier = "==3.0.0b10" },
     { name = "surrealfs", git = "https://github.com/surrealdb/surrealfs.git?rev=0b031af1d26248117a9776d37e0702f33fb61684" },
     { name = "temporalio", specifier = ">=1.7,<2" },
     { name = "textual", specifier = ">=6.1.0" },
@@ -2181,7 +2184,7 @@ wheels = [
 
 [[package]]
 name = "surrealdb"
-version = "3.0.0b8"
+version = "3.0.0b10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -2190,9 +2193,9 @@ dependencies = [
     { name = "typing-extensions", marker = "python_full_version < '3.12'" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e3/8a/8a2d84a8e27828708cb33a70ed944ad488531bcc46d70259d918eaee9926/surrealdb-3.0.0b8.tar.gz", hash = "sha256:65f79d120dfc2e6e174b4fdb159427b2173a0087c730ab19da5bb71ce97ebaac", size = 328787, upload-time = "2026-08-21T10:18:47.364Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f1/1f/8cffb2604b49e28bd724313c71b22c2cc0732a79f76d8c750a8d755021d9/surrealdb-3.0.0b10.tar.gz", hash = "sha256:aa5fcfe9cf9223d3217db11f3d7574ada6b5a11d19da33673f52f87e0fbc6485", size = 448165, upload-time = "2026-10-08T20:12:59.4Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/ba/1bdecd4b2e6e5228ff06538f22e5b68ba6fc8d1809973b352ea7a16b7005/surrealdb-3.0.0b8-py3-none-any.whl", hash = "sha256:65f8d24966faedf2d3e1a0071a0b8fad0060bf39abcde5dc67d4fe5ece6b723d", size = 154282, upload-time = "2026-08-21T10:18:46.064Z" },
+    { url = "https://files.pythonhosted.org/packages/42/44/fa32cce884a48c2620b72143b264b9f5bb83b0491d3a686cac1e359c0d9a/surrealdb-3.0.0b10-py3-none-any.whl", hash = "sha256:43ca2fdbec6a9731a992d1b9f19eeb6b8d65c913ba16717ba3b172f48016f1a3", size = 202223, upload-time = "2026-10-08T20:12:57.498Z" },
 ]
 
 [[package]]
