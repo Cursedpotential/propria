@@ -3,13 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ExternalLink, PackageOpen, X } from "lucide-react";
 import { STUDIO_KEY, studioApi, TRIAGE_ACTIONS, type StudioPackage, type StudioSelection } from "@/lib/studio-client";
 import { StudioFindingList } from "./findings";
-import { StudioMemberTree } from "./member-tree";
+import { StudioPackageView } from "./package-view";
 import { filterPackages, isStrongMatch, SELECTIONS, shortId, TRIAGE_LABELS } from "./studio-adapter";
 
 /** Packages with triage: Keep, Priority, Review or Exclude on the checked rows (the kit's Packages screen and container package list).
  * Inputs: the packages; `filterable` adds search and a selection filter; `showContainer` adds a Container column whose click calls
- * `onOpenContainer`; `packageViewHref`, when given, is the link slot for the package view (file tree and preview), which is built
- * in the standalone app first and is not wired here yet. Output: a table whose rows open to their members and open issues.
+ * `onOpenContainer`; `packageViewHref`, when given, adds a link out to another package view. Output: a table; opening a row
+ * shows its open issues in the row and the package view (file tree and read-only preview, `StudioPackageView`) under the table.
  * Effects: `POST /api/studio/api/triage`, then refetches every Container Studio read. Choices are reversible and never touch a
  * source file; nothing is kept automatically.
  */
@@ -30,6 +30,7 @@ export function PackageTriageTable({ packages, filterable = false, showContainer
   const visibleIds = rows.map((pkg) => pkg.unit_id);
   const checkedIds = visibleIds.filter((id) => checked.has(id));
   const allChecked = rows.length > 0 && checkedIds.length === rows.length;
+  const openPackage = rows.find((pkg) => pkg.unit_id === open) ?? null;
 
   const triage = useMutation({
     mutationFn: ({ ids, action }: { ids: string[]; action: StudioSelection }) => studioApi.triage(ids, action),
@@ -107,12 +108,11 @@ export function PackageTriageTable({ packages, filterable = false, showContainer
                       <td><span className={`studio-tag studio-tag--${pkg.selection}`}>{TRIAGE_LABELS[pkg.selection] ?? pkg.selection}</span></td>
                       <td><span className={isStrongMatch(pkg.confidence) ? "studio-tag studio-tag--strong" : "studio-tag"}>{pkg.confidence}</span></td>
                     </tr>
-                    {isOpen && (
+                    {isOpen && (viewHref || issues.length > 0) && (
                       <tr className="studio-detail-row">
                         <td colSpan={columns}>
                           <div className="studio-package-detail">
                             {viewHref && <a className="pw-button" href={viewHref}><ExternalLink size={14} /> Open package view</a>}
-                            <StudioMemberTree heading={`Members (${(pkg.payload?.members ?? []).length})`} idPrefix={`pkg:${pkg.unit_id}`} paths={(pkg.payload?.members ?? []).map((member) => member.path)} max={500} />
                             {issues.length > 0 && <StudioFindingList findings={issues.map((issue) => ({ code: String(issue.code ?? "unresolved"), payload: issue }))} />}
                           </div>
                         </td>
@@ -125,6 +125,7 @@ export function PackageTriageTable({ packages, filterable = false, showContainer
           </table>
         </div>
       )}
+      {openPackage && <StudioPackageView key={openPackage.unit_id} pkg={openPackage} onClose={() => setOpen(null)} />}
       <p className="studio-footnote">Source files stay untouched. Package choices are reversible; nothing is kept automatically.</p>
     </div>
   );
