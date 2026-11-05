@@ -59,6 +59,10 @@ Returning to the overview must preserve the selected source and completed genera
 
 The preview uses existing handlers for text/structured data, images, HTML, documents, PDF, audio/video and supported archive contents. Large files use bounded/range/streamed reads and honest truncation/page controls. A 1.78 GB SMS XML must not be fetched whole just to preview it. Unsupported or unavailable content shows a specific reason and the source/open option; it does not silently disappear.
 
+The Sources audit reports that the current vault preview identifies a mounted root and relative path without a B2 version/ETag. That is a browsing locator, not an exact-version source receipt. Resolve an authorized object occurrence and provider pins before exact-original inspection or a reproducible processing run; retain provisional browsing identity honestly while assembling a draft. A mounted current file must not silently substitute for the version named by a completed generation.
+
+Coordinator source inspection confirms two different limits: Container Studio `preview.py` caps generic raw preview at 512 MiB, while the existing Go `sourcepreview` provider performs conditional, version-aware range reads with a 1 MiB scan window and bounded message pages. The real SMS XML is 1,775,320,597 bytes. Plan its human-readable message view through the SBV Previewer and this bounded Go path, resolving the required ETag/version first. Do not route the entire XML through generic raw preview or raise that global limit as the solution. Verify pagination/resume, message identity and original-to-ingested matching on the actual pinned XML through the live workspace; existing source capability is not a claim that this wiring already works.
+
 Filters affect visibility only. They neither change membership nor clear selected items. Show counts of selected items hidden by filters. Navigation ancestors remain available so hiding folder rows cannot strand the user. All eight combinations of the three entry-type checkboxes must behave predictably, including an explicit empty-view state when all are off.
 
 ## Two supported assembly paths
@@ -154,6 +158,7 @@ Effort estimate is in reviewable work blocks, not a promised deadline: browser/p
 | A better viewer removes useful views | Existing container/package/archive handlers remain accessible; direct vault preview adds access before discovery |
 | Filters force exclusive modes | Exercise all eight checkbox combinations; selected membership does not change |
 | File click does nothing | Preview XML/text and a representative image/PDF/archive entry through actual UI; unsupported types show explicit fallback |
+| Normalized JSON or a small synthetic file is mistaken for original-file proof | Identify and open the real version-pinned SMS XML in SBV before processing, read bounded message pages, then match an ingested message back by its stored locator |
 | Scan fails on displayed roots | `vault-v1/Evidence` and bounded `vault-v1/transcript/mattsalem85` resolve configured parent prefixes; scan returns real visible result or an honest data finding |
 | Highlighted folder is called a selected package/move | UI and receipt separately show current location, discovered proposals, selected members and placement plan; no automatic move flag |
 | Entire directory is assumed to be one container | Exercise both directory-as-container and adding selected packages to an existing/new target |
