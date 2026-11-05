@@ -330,3 +330,30 @@ def test_container_view_caps_inline_package_members(tmp_path):
     assert len(payload["members"]) == SurrealWorkspace.VIEW_MEMBERS
     assert payload["members_total"] == SurrealWorkspace.VIEW_MEMBERS + 25 and payload["members_truncated"] is True
     assert len(ws.get_package("pkg_big")["payload"]["members"]) == SurrealWorkspace.VIEW_MEMBERS + 25
+
+
+def test_batched_delete_retries_a_retryable_conflict(tmp_path, monkeypatch):
+    """A 'can be retried' transaction conflict on a delete batch is retried; other errors are raised (2026-11-05)."""
+    import pytest
+    from propria_containerkit import workspace as w
+    ws, _ = store(tmp_path)
+    ws.connect()
+    calls = {"delete": 0}
+
+    def fake_query(self, query, variables=None):
+        if query.startswith("DELETE ("):
+            calls["delete"] += 1
+            if calls["delete"] == 1:
+                raise RuntimeError("Transaction conflict: Resource busy. This transaction can be retried")
+            return []
+        return []
+    monkeypatch.setattr(w.SurrealWorkspace, "_query", fake_query)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    assert ws._delete_batched("SELECT VALUE id FROM cs_finding WHERE container_id = $c", {"c": "x"}) == 1
+    assert calls["delete"] == 2
+
+    def broken(self, query, variables=None):
+        raise RuntimeError("Parse error")
+    monkeypatch.setattr(w.SurrealWorkspace, "_query", broken)
+    with pytest.raises(RuntimeError, match="Parse error"):
+        ws._delete_batched("SELECT VALUE id FROM cs_finding WHERE container_id = $c", {"c": "x"})

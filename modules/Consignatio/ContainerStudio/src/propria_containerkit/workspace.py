@@ -553,10 +553,21 @@ class SurrealWorkspace:
 
         One DELETE of a whole large container outlived the 30 s query timeout live (2026-11-05: a 53,547-file
         Google Photos package). Output: the number of batches run. Stops when the query names nothing more.
+        A batch the engine reports as a retryable transaction conflict is retried up to five times with backoff.
         """
+        import time
         batches = 0
         while batches < 1_000_000:
-            self._query(f"DELETE ({select_ids} LIMIT {self.DELETE_BATCH}) RETURN NONE;", variables)
+            for attempt in range(6):
+                try:
+                    self._query(f"DELETE ({select_ids} LIMIT {self.DELETE_BATCH}) RETURN NONE;", variables)
+                    break
+                except Exception as exc:
+                    # Deleting the same IDs again is a no-op, so a conflict the engine says can be retried is retried
+                    # (live 2026-11-05: 'Transaction conflict: Resource busy' beside a concurrent index build).
+                    if "can be retried" not in str(exc) or attempt == 5:
+                        raise
+                    time.sleep(0.5 * 2 ** attempt)
             batches += 1
             if not self._query(f"{select_ids} LIMIT 1;", variables):
                 break
