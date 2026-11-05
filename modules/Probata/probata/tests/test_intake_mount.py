@@ -25,16 +25,41 @@ def app():
 
 
 def _api_routes(routes):
-    """Flatten every APIRoute, including routers FastAPI 0.141 attaches lazily (_IncludedRouter.original_router)."""
+    """Read effective paths, retaining parent prefixes on FastAPI's lazy routers."""
     for route in routes:
         if isinstance(route, APIRoute):
             yield route
-        elif getattr(route, "original_router", None) is not None:
-            yield from _api_routes(route.original_router.routes)
+        elif hasattr(route, "effective_route_contexts"):
+            for context in route.effective_route_contexts():
+                if isinstance(context.original_route, APIRoute):
+                    yield context
 
 
 def _routes(app):
     return [(r.path, m) for r in _api_routes(app.routes) for m in r.methods]
+
+
+def test_route_inventory_preserves_nested_prefixes_and_real_duplicates():
+    """Prefix loss must not invent duplicates or conceal the actual mounted URL."""
+    from fastapi import APIRouter, FastAPI
+
+    child = APIRouter(prefix="/workspaces")
+
+    @child.get("/probe")
+    def probe():
+        return {"ok": True}
+
+    parent = APIRouter(prefix="/api/proffer")
+    parent.include_router(child)
+    built = FastAPI()
+    built.include_router(parent)
+    built.include_router(child)
+    assert Counter(_routes(built)) == {
+        ("/api/proffer/workspaces/probe", "GET"): 1,
+        ("/workspaces/probe", "GET"): 1,
+    }
+    built.include_router(parent)
+    assert Counter(_routes(built))[("/api/proffer/workspaces/probe", "GET")] == 2
 
 
 def test_create_app_boots_and_serves_health():
@@ -69,7 +94,7 @@ def test_container_api_stays_on_the_superindex(app):
 
 
 def test_create_app_serves_workspaces_in_process(monkeypatch):
-    """The booted app answers /workspaces with the Workbench route, which calls Intake's code here, not over HTTP.
+    """The Proffer workspace route calls Intake in-process under existing Workbench auth.
 
     2026-11-05: the Workbench relay to the Superindex's /workspaces (PROPRIA_WORKSPACE_URL) became an in-process
     call to casebible_index.surrealfs_api.open_or_prepare_workspace (one Probata backend, plan D7).
@@ -93,12 +118,15 @@ def test_create_app_serves_workspaces_in_process(monkeypatch):
     monkeypatch.setattr(intake, "open_or_prepare_workspace", opened)
     monkeypatch.delenv("PROPRIA_WORKSPACE_URL", raising=False)
     built = create_app()
+    # proffer.router includes unit_workspace.router; its parent prefix is part of the public URL.
+    workspace_path = "/api/proffer/workspaces/units/{unit_id}/revisions/{revision}"
     workspace = [
-        r for r in _api_routes(built.router.routes) if r.path == "/workspaces/units/{unit_id}/revisions/{revision}"
+        r for r in _api_routes(built.router.routes) if r.path == workspace_path
     ]
     assert len(workspace) == 1 and workspace[0].endpoint.__module__ == "app.runtime.unit_workspace"
+    assert workspace[0].methods == {"GET", "POST"}
     with TestClient(built) as client:
-        unsigned = client.get("/workspaces/units/u1/revisions/7", params={"receipt_id": "r1"})
+        unsigned = client.get("/api/proffer/workspaces/units/u1/revisions/7", params={"receipt_id": "r1"})
         assert unsigned.status_code in (401, 403), unsigned.text
     # The signed-in path: the route's service reaches Intake's function in this process.
     data = asyncio.run(unit_workspace.workspace_request("owner", "u1", "7", "r1", publish=True))
