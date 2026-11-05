@@ -1,0 +1,32 @@
+# Container Studio detector audit, 2026-11-04
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04. Owner request 20:04 EST: "a lot of the detectors are broke"; audit
+> every detector against the real vault-v1 containers, table of expected vs actual, fix the broken ones._
+
+Source: the 46 containers in the live workspace (`GET /api/studio/api/containers` and `/view` on rz41), read
+2026-11-05 ~02:00Z. These rows were saved by scans run before today's fixes; "Fix" says what changes on a rescan.
+
+| Detector | Container (source) | Expected | Actual (live) | Verdict | Fix |
+|---|---|---|---|---|---|
+| phone | +19062044529 (Evidence/Phone Records) | 1 thread package (txt, pdf, zip, folder) | 1 package, 24 files | OK | — |
+| phone | +18102809875, +18106186399, +18109312190, +18108455244, +18102689630 (zip), +18103533592 (txt+zip), +18108532989 (txt), +18109199825 | 1 thread package each | 1 package each; missing attachments found elsewhere as candidates | OK | — |
+| phone | +18102630686 - Mandy.pdf | 1 thread package (PDF rendering) | 0 packages, `no_thread_anchor` | Broken | bde0a558: `+number - Name.pdf/txt/zip` is the same thread |
+| phone | +18102801581 - Adam/ (index.html + attachments) | 1 thread package (HTML export) | 0 packages, `no_thread_anchor` | Broken | bde0a558: an HTML export folder is a thread anchor |
+| phone | Messages with Katrina/imessage exports/+18102689630, +18103533592, +18108532989 (attachments only) | Attachments of the thread in `Messages with Katrina/+number.txt/.zip` | Separate containers with 0 packages; `same_number_other_container` links them as candidates | Split by design | Not changed: grouping keys a phone set by folder + number, and merging export forms is the owner's call (candidate link stays) |
+| phone | SMS-KK-3592/8103533592.csv | SMS thread for 810-353-3592 | generic, `unclassified_source` | Missing detector | None in the kit: no phone/SMS CSV or SMS Backup XML provider. Probata has SMS parsers; a kit provider is new work |
+| facebook | meta-2025-Feb-21-07-10-49 | One package per Messenger thread | 16 packages, `media_only_fragment` | OK | — |
+| facebook | Facebook Data | Activity pages only, no threads | 0 packages, `no_message_threads` | OK | — |
+| facebook | Court & Legal Project (`source-root`) | Messenger threads | 19 packages | OK | — |
+| snapchat | Snap_Export_2025-04-11 | Chats, memories | 70 packages | OK | — |
+| snapchat | mydata~1756503501136 (in Court & Legal Project) | Snapchat export only | 4,257 members (1,438 PDF, 1,407 DOCX of the legal folder), 0 packages, `root_index_references_unresolved` | Broken | bde0a558: files beside the export become a generic container. The export itself lists 21 index targets that are not in the vault (`html/account.html` …): an incomplete copy, so 0 packages may stay correct |
+| google_takeout | 11 rows "vault-v1 (files directly here)", "Phone backup", "Google Takeout" | One container per part set (stamp + job), services as packages | One container per folder scan, partial sets, several twice; `b2-vault-v1` / `source` keys with `takeout_index_unreadable` | Broken (scope) | 3798bca4: `/api/takeout/sets` + `/propose` build each set across all folders. Needs the Superindex login on rz41; then merge the old rows into the sets |
+| google_takeout | archive_browser.html | Export index | Proposed as a service package named `archive_browser.html` | Broken | 3798bca4: a file directly under `Takeout/` is not a service |
+| ai_chat | AI_Chats, chats, chats/ChatGPT_…, transcript/mattsalem85, transcript/salenma, context, context - Copy, Court/AI Chat Transcripts | AI-chat containers, one package per conversation, home `containers/ai-chats/<platform>/` | generic, `unclassified_source` (scanned before ai_chat was registered) | Missing | e13b5bf4 / 7e73fa3e: registered; auto scans sniff by content. Needs a rescan |
+| generic | .claude | Unclassified (not Snapchat) | generic | OK | — |
+| generic | 9 (`9.aut`, `autopsy.db`, Solr index) | An Autopsy case folder | generic | No detector | Autopsy case provider would be new work; SQLite now previews in the viewer |
+| generic | Court, Court/Archive | Mixed legal documents | generic | OK | — |
+
+## Still open
+- Rescan after rz41 picks up bde0a558: Phone Records, Court & Legal Project and the AI-chat folders.
+- Takeout: Superindex login on rz41, then propose each set and merge the old per-folder rows.
+- New providers the vault needs (owner to confirm): SMS CSV / SMS Backup XML, Autopsy case folder.
