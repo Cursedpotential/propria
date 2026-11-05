@@ -35,6 +35,9 @@ def takeout_part(name: str) -> tuple[str, str, int] | None:
     if not m:
         return None
     return m.group(1), m.group(2) or "", int(m.group(3))
+# SMS Backup & Restore writes sms-<stamp>.xml and calls-<stamp>.xml; the detector confirms by content
+# (owner 2026-11-05: build SMS Backup XML, calls included; Claude Code · Opus 5.5).
+SMS_BACKUP = re.compile(r"^(?:sms|calls)-\d{8,}.*\.xml$", re.I)
 SNAP_ROOT = re.compile(r"^(mydata~\d+|snap[_ ]?export(?:[ _-].*)?|snapchat_merged|f\d+_snapchat)$", re.I)
 FACE_ROOT = re.compile(r"^(?:facebook|meta)[-_].*|^facebook data$", re.I)
 ARCHIVES = ('.zip', '.tar', '.tar.gz', '.tgz', '.7z', '.rar')
@@ -90,6 +93,8 @@ def infer_provider(keys: list[str]) -> str:
     paths = [x.lower() for x in keys]
     if any(_phone_key(x) for x in keys):
         return 'phone'
+    if any(SMS_BACKUP.match(PurePosixPath(x).name) for x in keys):
+        return 'sms_backup'
     if any('archive_browser.html' in x or TAKEOUT.match(PurePosixPath(x).name) for x in paths):
         return 'google_takeout'
     if any(((d := _dir_prefix(x)) and SNAP_ROOT.match(d)) or any(x == m or x.endswith('/' + m) for m in SNAP_MARKERS)
@@ -110,7 +115,7 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
     multiple matching phone stems or Takeout part series. The URI of the inventory
     root should be passed to source_identity to avoid cross-root ID collisions.
     """
-    if provider not in ('auto','phone','google_takeout','snapchat','facebook','ai_chat','generic'):
+    if provider not in ('auto','phone','google_takeout','snapchat','facebook','ai_chat','sms_backup','generic'):
         raise ValueError('Unknown provider: ' + provider)
     keys = sorted({safe_key(x) for x in keys})
     if not keys:
@@ -136,6 +141,18 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             if match:
                 parent, phone = match
                 add('phone:'+parent+'/'+phone, path, 'phone', 'matching_phone_stem', phone)
+
+    if provider in ('auto','sms_backup','generic'):
+        # One container per folder of backups; the engine's <xml>.derived/ output beside a backup goes with it.
+        backups = {path for path in keys if SMS_BACKUP.match(PurePosixPath(path).name)}
+        for path in keys:
+            if path in assigned: continue
+            parent = str(PurePosixPath(path).parent)
+            derived_of = next((b for b in backups if path.startswith(b + '.derived/')), None)
+            if path in backups or derived_of:
+                folder = str(PurePosixPath(derived_of).parent) if derived_of else parent
+                add('sms_backup:' + folder, path, 'sms_backup', 'sms_backup_filename',
+                    root_name if folder == '.' and root_name else PurePosixPath(folder).name or 'source-root')
 
     if provider in ('auto','google_takeout','generic'):
         for path in keys:
@@ -177,10 +194,10 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
     # If an explicit provider root has ancillary files or a bare archive/JSON,
     # group its remaining files with that provider only when there is one group.
     selected = infer_provider(keys) if provider=='auto' else provider
-    if selected in ('facebook','snapchat','google_takeout'):
+    if selected in ('facebook','snapchat','google_takeout','sms_backup'):
         relevant_groups = [g for g in groups if g[0] == selected]
         loose = [p for p in keys if p not in assigned]
-        if len(relevant_groups) == 1 and (provider != 'auto' or selected in ('facebook','snapchat')):
+        if len(relevant_groups) == 1 and (provider != 'auto' or selected in ('facebook','snapchat','sms_backup')):
             group=relevant_groups[0]
             anchored = reasons[group][0] in ('snapchat_export_stem', 'facebook_export_root') and provider == 'auto'
             stem = reasons[group][1].lower()
@@ -189,7 +206,7 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             for p in inside: add(group[1],p,selected,reasons[group][0],reasons[group][1])
             # Fix 2026-11-04 (Claude Code · Opus 5.5): files beside the export folder are not part of it.
             for p in outside: add('generic:beside-export',p,'generic','no_provider_signature',root_name or 'source-root')
-        elif not relevant_groups and selected in ('facebook','snapchat','google_takeout'):
+        elif not relevant_groups and selected in ('facebook','snapchat','google_takeout','sms_backup'):
             for p in loose: add(selected+':source-root',p,selected,'explicit_source_scope','source-root')
     elif provider=='ai_chat' and not groups:
         # AI chats are decided by content (detectors/ai_chat.py), so an explicit scan is one scope.

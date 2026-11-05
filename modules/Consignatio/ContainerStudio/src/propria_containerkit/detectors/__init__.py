@@ -1,7 +1,7 @@
 """Built-in providers loaded from independent, validated plugin manifests."""
 from ..plugin_sdk import PluginRegistry
 _REGISTRY=PluginRegistry()
-for _name in ('generic_phone_messages','snapchat','facebook_meta','google_takeout','ai_chat','generic_unknown'):
+for _name in ('generic_phone_messages','snapchat','facebook_meta','google_takeout','ai_chat','sms_backup','generic_unknown'):
     _REGISTRY.load_builtin(_name)
 DETECTORS=_REGISTRY.providers
 

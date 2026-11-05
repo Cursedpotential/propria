@@ -30,7 +30,7 @@ from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, 
 class ScanRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "generic"] = "auto"
+    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "sms_backup", "generic"] = "auto"
     inspect_zip: bool = False
     recursive: bool = True
 
@@ -38,7 +38,7 @@ class ScanRequest(BaseModel):
 class ReassembleRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "generic"] = "auto"
+    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "sms_backup", "generic"] = "auto"
 
 
 class SelectedAiChatRequest(BaseModel):
