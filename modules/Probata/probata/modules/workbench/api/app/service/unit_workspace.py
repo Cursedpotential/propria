@@ -1,14 +1,17 @@
-"""Relay authenticated workspace selections and resolve their exact original versions.
+"""Open authenticated workspace selections and resolve their exact original versions.
 
 Inputs: authenticated subject, exact unit/revision/receipt. Outputs: verified workspace
-or source preview. Effects: Superindex/placement reads and allowlisted object HEAD only.
+or source preview. Effects: placement reads, Intake's workspace code in this process and
+allowlisted object HEAD only.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-05: the HTTP relay to the Superindex's /workspaces
+(PROPRIA_WORKSPACE_URL) is replaced by an in-process call to Intake's workspace code, which the
+Probata Platform API image installs (one Probata backend, plan D7).
 """
 
-import os
+import logging
 import re
-from urllib.parse import quote, urlencode, urlsplit
-
-import httpx
+from urllib.parse import quote, urlencode
 
 from app.repo.object_store_client import SOURCE_ROOTS
 from app.service.placement import placement_request
@@ -17,15 +20,38 @@ from app.types.source_inspection import SourceInspectionRequest
 from app.types.source_roots import in_configured_root
 
 
-def workspace_headers(subject: str) -> dict[str, str]:
-    """Attach only the middleware-verified subject; no internal service token is sent (removed 2026-10-31).
+log = logging.getLogger(__name__)
 
-    Inputs: trusted subject. Output: server-only headers. Effects: none.
-    Choose for the workspace relay; browser-supplied identity headers are never forwarded.
+
+def workspace_subject(subject: str) -> str:
+    """Check the middleware-verified subject before any workspace work.
+
+    Inputs: trusted subject. Output: the same subject. Effects: none. Browser-supplied
+    identity headers are never used; only the identity middleware's subject reaches Intake.
     """
     if not subject or len(subject) > 512 or any(ord(c) < 32 for c in subject):
         raise SourceInspectionError(401, "Authenticated workspace subject is unavailable")
-    return {"X-Propria-Subject": subject}
+    return subject
+
+
+async def intake_workspace(subject: str, unit_id: str, revision: str, receipt_id: str, *, publish: bool) -> dict:
+    """Open or prepare one workspace with Intake's own code, in this process.
+
+    Inputs: checked subject and exact selection. Output: Intake's readback. Effects: what Intake's
+    open_or_prepare_workspace does (Temporal start on prepare, SurrealDB reads). Intake's HTTP
+    errors keep their status; the message stays the relay's generic one and the detail is logged.
+    """
+    from casebible_index.surrealfs_api import open_or_prepare_workspace
+    from fastapi import HTTPException
+
+    try:
+        return await open_or_prepare_workspace(subject, unit_id, revision, receipt_id, prepare=publish)
+    except HTTPException as error:
+        log.warning("workspace %s/%s failed: %s %s", unit_id, revision, error.status_code, error.detail)
+        raise SourceInspectionError(
+            error.status_code if 400 <= error.status_code < 600 else 502,
+            "Workspace preparation/readback failed; preserve the same revision and retry",
+        ) from None
 
 
 async def authorize_workspace_source(unit_id: str, revision: str, receipt_id: str, *, mode: str) -> tuple[dict, dict]:
@@ -81,10 +107,10 @@ async def workspace_request(
     publish: bool = False,
     mode: str = "LIVE",
 ) -> dict:
-    """Read or prepare one exact workspace through the existing Superindex API.
+    """Read or prepare one exact workspace with Intake's workspace code.
 
     Inputs: trusted subject and exact selection. Output: verified manifest and pointers.
-    Effects: one bounded authenticated HTTP call; choose POST only for explicit prepare/retry.
+    Effects: placement reads, then Intake's open or prepare; choose publish only for prepare/retry.
     """
     if (
         not re.fullmatch(r"[A-Za-z0-9_.:-]{1,256}", unit_id)
@@ -96,36 +122,9 @@ async def workspace_request(
         raise SourceInspectionError(422, "Invalid exact workspace selection")
     if publish and mode == "DEV":
         raise SourceInspectionError(409, "Development workspace writes require isolated storage")
-    base = os.environ.get("PROPRIA_WORKSPACE_URL", "").rstrip("/")
-    url = urlsplit(base)
-    if (
-        url.scheme not in {"http", "https"}
-        or not url.hostname
-        or url.username
-        or url.password
-        or url.query
-        or url.fragment
-        or url.path
-    ):
-        raise SourceInspectionError(503, "Workspace service origin is not configured")
-    headers = workspace_headers(subject)
+    subject = workspace_subject(subject)
     await authorize_workspace_source(unit_id, revision, receipt_id, mode=mode)
-    try:
-        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
-            response = await client.request(
-                "POST" if publish else "GET",
-                f"{base}/workspaces/units/{quote(unit_id, safe='')}/revisions/{revision}",
-                params={"receipt_id": receipt_id, "mode": mode},
-                headers=headers,
-            )
-        data = response.json()
-    except (httpx.HTTPError, ValueError):
-        raise SourceInspectionError(503, "Workspace unavailable; preserve selection and retry") from None
-    if response.status_code != 200:
-        raise SourceInspectionError(
-            response.status_code if 400 <= response.status_code < 600 else 502,
-            "Workspace preparation/readback failed; preserve the same revision and retry",
-        )
+    data = await intake_workspace(subject, unit_id, revision, receipt_id, publish=publish)
     manifest = data.get("manifest", {}) if isinstance(data, dict) else {}
     if (
         not isinstance(data, dict)

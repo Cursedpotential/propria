@@ -8,12 +8,12 @@ from app.service.source_inspection import SourceInspectionError
 from app.types.source_roots import SourceRoot
 
 
-def test_workspace_headers_carry_only_the_verified_subject():
-    """No internal service token is sent; the subject is the only identity header."""
-    assert service.workspace_headers("actor") == {"X-Propria-Subject": "actor"}
+def test_workspace_subject_accepts_only_a_verified_subject():
+    """Only the middleware's subject reaches Intake; blank, oversized or control-character subjects are 401."""
+    assert service.workspace_subject("actor") == "actor"
     for bad in ("", "x" * 513, "a\nb"):
         with pytest.raises(SourceInspectionError) as error:
-            service.workspace_headers(bad)
+            service.workspace_subject(bad)
         assert error.value.status_code == 401
 
 
@@ -67,13 +67,11 @@ async def test_source_policy_precedes_workspace_network(monkeypatch):
         await service.authorize_workspace_source("unit", "9007199254740993", "other-receipt", mode="LIVE")
     with pytest.raises(SourceInspectionError, match="no longer"):
         await service.authorize_workspace_source("unit", "9007199254740992", "receipt", mode="LIVE")
-    monkeypatch.setenv("PROPRIA_WORKSPACE_URL", "http://workspace.invalid")
-    monkeypatch.setattr(service, "workspace_headers", lambda subject: {})
 
-    def forbidden(*args, **kwargs):
+    async def forbidden(*args, **kwargs):
         raise AssertionError("out-of-root unit must not contact workspace")
 
-    monkeypatch.setattr(service.httpx, "AsyncClient", forbidden)
+    monkeypatch.setattr(service, "intake_workspace", forbidden)
     for key in ["allowed-other/file", "private/file", "allowed/../private/file", "allowed/"]:
         member["location"]["key"] = key
         for publish in [False, True]:
@@ -195,7 +193,46 @@ async def test_invalid_revision_and_dev_fail_before_auth_or_network(monkeypatch)
     def forbidden(*args):
         raise AssertionError("must not read credentials")
 
-    monkeypatch.setattr(service, "workspace_headers", forbidden)
+    monkeypatch.setattr(service, "workspace_subject", forbidden)
     for revision, mode in [("8.0", "LIVE"), ("9223372036854775808", "LIVE"), ("8", "DEV")]:
         with pytest.raises(SourceInspectionError):
             await service.workspace_request("actor", "unit", revision, "receipt", publish=True, mode=mode)
+
+
+@pytest.mark.asyncio
+async def test_workspace_request_calls_intake_in_process_and_checks_the_readback(monkeypatch):
+    """After source authorization, Intake's own code opens/prepares the workspace; a mismatched readback is 502."""
+    calls = []
+
+    async def authorized(*args, **kwargs):
+        return {}, {}
+
+    async def intake(subject, unit_id, revision, receipt_id, *, publish):
+        calls.append((subject, unit_id, revision, receipt_id, publish))
+        manifest = {"unit_id": unit_id, "revision": revision, "pg_manifest_ref": "receipt"}
+        return {"status": "verified", "manifest": manifest, "members": []}
+
+    monkeypatch.setattr(service, "authorize_workspace_source", authorized)
+    monkeypatch.setattr(service, "intake_workspace", intake)
+    data = await service.workspace_request("actor", "unit", "8", "receipt", publish=True)
+    assert data["status"] == "verified"
+    assert calls == [("actor", "unit", "8", "receipt", True)]
+    with pytest.raises(SourceInspectionError) as error:
+        await service.workspace_request("actor", "unit", "8", "other-receipt")
+    assert error.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_intake_http_errors_keep_their_status(monkeypatch):
+    """Intake's HTTPException becomes SourceInspectionError with the same status and the generic message."""
+    import casebible_index.surrealfs_api as intake
+    from fastapi import HTTPException
+
+    async def busy(*args, **kwargs):
+        raise HTTPException(409, "Workspace preparation is busy; retry the same revision")
+
+    monkeypatch.setattr(intake, "open_or_prepare_workspace", busy)
+    with pytest.raises(SourceInspectionError) as error:
+        await service.intake_workspace("actor", "unit", "8", "receipt", publish=False)
+    assert error.value.status_code == 409
+    assert "preserve the same revision" in str(error.value.detail)

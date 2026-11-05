@@ -125,6 +125,39 @@ def subject_binding(subject: str) -> SurrealWorkspaceBinding:
     )
 
 
+async def open_or_prepare_workspace(
+    subject: str, unit_id: str, revision: str, receipt_id: str | None, *, prepare: bool
+) -> dict:
+    """Open a persisted workspace, or prepare/retry its immutable pointers first.
+
+    Inputs: the authenticated subject, exact unit/revision, and (to prepare) the placement
+    receipt_id. Output: readback. Effects: prepare starts or joins the Go workflow; open reads.
+    Errors are HTTPException with the status to return. The Superindex route below and the
+    Probata Platform API's Workbench /workspaces routes (one backend, plan D7) both call this.
+    """
+    try:
+        binding = subject_binding(subject)
+        _unit_id(unit_id)
+        _revision(revision)
+        if prepare:
+            if not receipt_id:
+                raise HTTPException(
+                    422, "Preparing a workspace needs the receipt_id query parameter"
+                )
+            await dispatch_workspace(subject, unit_id, revision, receipt_id)
+        return await open_persisted_workspace(binding, unit_id, revision)
+    except UnitProjectionError as error:
+        raise HTTPException(409, str(error)) from None
+    except TimeoutError:
+        raise HTTPException(409, "Workspace preparation is busy; retry the same revision") from None
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            503, f"Workspace service unavailable: {type(exc).__name__}: {exc}"
+        ) from exc
+
+
 @router.api_route("/units/{unit_id}/revisions/{revision}", methods=["GET", "POST"])
 async def workspace_endpoint(
     unit_id: str,
@@ -139,24 +172,6 @@ async def workspace_endpoint(
     receipt_id, because preparing builds the pointers from that placement. Output: readback.
     Effects: GET reads the stored pointers and needs no receipt; POST adds derived pointers only.
     """
-    try:
-        binding = subject_binding(who.subject)
-        _unit_id(unit_id)
-        _revision(revision)
-        if request.method == "POST":
-            if not receipt_id:
-                raise HTTPException(
-                    422, "Preparing a workspace needs the receipt_id query parameter"
-                )
-            await dispatch_workspace(who.subject, unit_id, revision, receipt_id)
-        return await open_persisted_workspace(binding, unit_id, revision)
-    except UnitProjectionError as error:
-        raise HTTPException(409, str(error)) from None
-    except TimeoutError:
-        raise HTTPException(409, "Workspace preparation is busy; retry the same revision") from None
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            503, f"Workspace service unavailable: {type(exc).__name__}: {exc}"
-        ) from exc
+    return await open_or_prepare_workspace(
+        who.subject, unit_id, revision, receipt_id, prepare=request.method == "POST"
+    )

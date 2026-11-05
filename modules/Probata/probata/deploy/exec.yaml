@@ -241,7 +241,6 @@ services:
       # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
       PLATFORM_API_URL: http://127.0.0.1:8000
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
-      PROPRIA_WORKSPACE_URL: ${PROPRIA_WORKSPACE_URL:-http://100.91.190.107:8765}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}
       MCP_DIRECT_BYPASS_ALLOWED: ${MCP_DIRECT_BYPASS_ALLOWED:-false}
@@ -284,6 +283,11 @@ services:
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-superindex}
+      # Go workflow starts (workspace prepare, package process), as on the Superindex. The Workbench
+      # /workspaces routes call Intake's workspace code in this process (2026-11-05; no PROPRIA_WORKSPACE_URL).
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
+      PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
       PROPRIA_DUCKDB_ELT_URL: ${PROPRIA_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
       PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
     healthcheck:
