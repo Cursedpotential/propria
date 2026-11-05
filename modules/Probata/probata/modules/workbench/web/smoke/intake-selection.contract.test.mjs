@@ -323,22 +323,49 @@ test("no component on this surface offers a format picker or a move, rename, del
   }
 });
 
-test("the Source Package card mounts the new surface and the old picker and unit browser are gone", () => {
+test("the Sources card mounts the native Sources module and the old picker and unit browser are gone", () => {
   const workspace = text("../src/components/units/unit-intake-workspace.tsx");
   assert.ok(workspace.includes("IntakeSourcePackage"));
   assert.doesNotMatch(workspace, /VaultUnitPicker|LogicalUnitBrowser/);
   for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx"]) assert.throws(() => text(gone), /ENOENT/);
   const page = text("../src/app/unit-workspace/page.tsx");
-  // 2026-11-04: the Source Package card opens Container Studio; the old intake surface is retired from the workspace.
-  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("ContainerStudioPanel") && !page.includes("IntakeCompactCard"));
+  // The approved workspace shell retains the operational panels in expansion and uses read-only overview summaries.
+  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesModule ") && page.includes("<IntakeMode showToolbar={false} />") && !page.includes("IntakeCompactCard"));
   const progress = text("../src/components/units/unit-process-progress.tsx");
   assert.ok(progress.includes("PackageProcessPanel") && progress.includes("readOnly"));
 });
 
-test("the dark tokens add --ctl and use it for control edges", () => {
+test("workspace controls use the approved semantic tokens with accessible contrast", () => {
   const css = text("../src/app/unit-workspace/workspace.css");
-  assert.match(css, /--ctl:#646f7c/);
-  assert.match(css, /\.pw-shell select,\.pw-shell input,\.pw-shell textarea\{[^}]*border:1px solid var\(--ctl\)/);
+  const tokenValues = (source) => Object.fromEntries([...source.matchAll(/(--pw-[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+  const approved = tokenValues(text("../../../../../../../docs/design/workspace-system/tokens.css"));
+  const current = tokenValues(text("../src/app/unit-workspace/workspace-tokens.css"));
+  assert.ok(Object.keys(approved).length > 0, "the governed token source was loaded");
+  assert.deepEqual(current, approved, "the app token projection matches the approved design package");
+  assert.match(css, /@import\s+["']\.\/workspace-tokens\.css["']/);
+  assert.match(css, /--ctl:\s*var\(--pw-color-border-control\)/, "legacy control edges map to the approved control token");
+  assert.match(css, /\.pw-shell :is\(\.ds-app, \.ds-dialog\) :is\(select, input, textarea\)\s*\{[^}]*border-color:\s*var\(--pw-color-border-control\)/, "embedded reader controls use the approved edge color");
+  assert.match(css, /\.pw-shell :focus-visible\s*\{[^}]*outline:\s*var\(--pw-focus-width\) solid var\(--pw-color-accent\)/);
+  const luminance = (token) => {
+    const hex = current[`--pw-color-${token}`];
+    assert.match(hex, /^#[\da-f]{6}$/i, `${token} is an opaque six-digit color`);
+    const linear = hex.slice(1).match(/../g).map((channel) => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  const contrast = (foreground, background, minimum) => {
+    const a = luminance(foreground), b = luminance(background);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    assert.ok(ratio >= minimum, `${foreground} / ${background}: ${ratio.toFixed(2)}:1 must meet ${minimum}:1`);
+  };
+  for (const background of ["canvas", "surface", "surface-raised", "surface-hover", "surface-selected"]) {
+    for (const foreground of ["text-primary", "text-secondary", "text-muted", "accent", "positive", "attention", "danger"]) contrast(foreground, background, 4.5);
+    contrast("border-control", background, 3);
+  }
+  contrast("on-accent", "accent", 4.5);
+  contrast("on-accent", "accent-hover", 4.5);
   for (const file of ["../src/donors/dremio/dremio.css", "../src/components/intake/intake.css"]) {
     const source = text(file).replace(/\/\*[\s\S]*?\*\//g, "");
     assert.doesNotMatch(source, /#(?:ffc|ffd|fe[0-9a-f]|f5a|facc|e6b)|yellow|amber|#(?:2e7d32|3ACBAC|8BD282|22c55e|16a34a)/i, `${file} has no yellow, amber or green`);

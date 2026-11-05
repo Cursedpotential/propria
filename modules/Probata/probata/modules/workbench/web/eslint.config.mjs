@@ -6,7 +6,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  globalIgnores(["dist/**", "build/**", "storybook-static/**", "src/components/ui/**"]),
+  // Local agent memory is generated workspace metadata, not application source.
+  globalIgnores(["dist/**", "build/**", "storybook-static/**", "src/components/ui/**", "**/.remember/**"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],

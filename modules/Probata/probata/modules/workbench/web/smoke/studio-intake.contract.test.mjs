@@ -175,9 +175,14 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   assert.match(page, /<IntakeMode showToolbar=\{false\} \/>/);
   assert.match(page, /toolbar=\{mode === "intake" \? <IntakeToolbar \/>/, "the Intake tabs, counts and Scan folder sit in the Sources header");
   assert.doesNotMatch(page, /<iframe/);
-  assert.match(page, /useSourcesLive\(true\)/, "the live stream runs while the expanded Sources module is mounted");
+  assert.match(page, /useSourcesLive\(active\)/, "the retained Sources module streams only while active");
+  assert.match(page, /<SourcesView active=\{expanded === "package"\}/, "only the visible Sources panel enables its live stream");
   assert.match(page, /<SourcesModule /, "the expanded card is the Sources module (header + three-pane frame)");
-  assert.match(page, /<SourcesCompactCard /, "the collapsed card is the compact Sources card");
+  assert.match(page, /<WorkspaceSummary /, "collapsed cards use read-only source-aware summaries");
+  const summary = text("../src/app/unit-workspace/workspace-summary.tsx");
+  assert.match(summary, /useSourcesCounts\(\)/, "the Sources summary uses the existing catalog counts");
+  assert.match(summary, /Working containers/);
+  assert.match(summary, /Cataloged units/, "catalog inventory does not imply acceptance");
   assert.match(text("../src/components/catalog/catalog-mode.tsx"), /<SourcesFrame /, "Catalog fills the shared three-pane frame");
   const mode = text("../src/components/studio/intake-mode.tsx");
   assert.match(mode, /@\/donors\/dremio\/resource-tree/, "the vault tree is the ported Dremio tree");

@@ -1,10 +1,10 @@
-/** Unified Propria workspace. Empty sections never imply a processing result.
- * Inputs: browser navigation and section selection. Output: the selected-unit shell.
- * Effects: updates the active section only; source operations use existing routes.
+/** Selected-source workspace with read-only compact summaries and retained expanded modules.
+ * Inputs: exact source pins and workspace navigation. Output: the approved domain overview.
+ * Effects: authorized reads and navigation; mutations remain in existing expanded working modules.
  */
-import { useState } from "react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity, Box, Braces, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, Search, Settings2, ShieldCheck } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -13,185 +13,237 @@ import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
-import { ContextSourceMetadataCard, contextSourceTitle, useContextSource } from "@/components/context/context-source-metadata";
-import { contextSelectionFromParams, type ContextSelection } from "@/lib/context-reader-client";
+import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
+import { contextOriginalUrl, contextSelectionFromParams, readContextSource, type ContextSourceEnvelope } from "@/lib/context-reader-client";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
 import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
-import { SourcesCompactCard, SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
+import { SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
-import type { PreviewSelection } from "@/lib/source-message-preview-client";
+import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
+import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
+import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
+import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
-/** URL parameters that belong to the open Sources module; any of them deep-links straight into it. */
-const SOURCES_PARAMS = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"] as const;
-
-/** The Sources mode from the URL (`source_mode=intake|catalog`); Intake is the default. The mode is always written, so a reload or a
- * shared link reopens the module in the same mode. */
+/** Keep Sources browsing mode in the URL independently of the expanded workspace module. */
 function useSourcesMode(): [SourcesMode, (next: SourcesMode) => void] {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const mode: SourcesMode = params.get("source_mode") === "catalog" ? "catalog" : "intake";
-  return [mode, (next) => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next }))];
+  return [params.get("source_mode") === "catalog" ? "catalog" : "intake",
+    next => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next }))];
 }
 
-/** The collapsed Sources card on the workspace grid (plan D11): counts and Open for each mode. */
-function SourcesCard({ onOpen }: { onOpen: () => void }) {
-  const [, setMode] = useSourcesMode();
-  return <SourcesCompactCard onOpen={(mode) => { setMode(mode); onOpen(); }} />;
-}
-
-/** The expanded Sources module (plan D11, owner mockup 2026-11-04): header with the Intake | Catalog tabs over the three-pane frame.
- * Intake is Container Studio on /api/studio (`IntakeMode`, phase C3); Catalog is the Dremio view of accepted containers and packages
- * (`CatalogMode`). While open, one /api/live stream keeps both current (`useSourcesLive`, plan D10).
- */
-function SourcesView({ onBack }: { onBack: () => void }) {
+/** Retain the real Sources workspace while its overview is shown; only the visible module streams live events. */
+function SourcesView({ onBack, active }: { onBack: () => void; active: boolean }) {
   const [mode, setMode] = useSourcesMode();
-  useSourcesLive(true);
-  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}</SourcesModule>;
+  useSourcesLive(active);
+  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>
+    {mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}
+  </SourcesModule>;
 }
 
-const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
-  { id: "package", title: "Source Package", icon: Box, empty: "Open a source to begin", detail: "The original package, its files and attachments stay together here." },
-  { id: "metadata", title: "Metadata", icon: FileText, empty: "No source selected", detail: "Source type, provider, version and retained file details will appear here." },
-  { id: "provenance", title: "Provenance", icon: Link2, empty: "Source history stays with the source", detail: "Exact original locators, versions and processing lineage will appear here." },
-  { id: "viewer", title: "Conversation / Viewer", icon: Braces, empty: "Your source content belongs here", detail: "Read conversations, documents and media in the same selected-unit workspace." },
-  { id: "chunks", title: "RAGFlow Chunks", icon: Layers3, empty: "No chunks loaded", detail: "Source-linked passages and created works will appear after processing." },
-  { id: "timeline", title: "Timeline", icon: Clock3, empty: "No timeline loaded", detail: "Events retain their source, time precision and unresolved alternatives." },
-  { id: "claims", title: "Claims & Knowledge", icon: Lightbulb, empty: "No assertions loaded", detail: "Review source-supported assertions, competing accounts and knowledge together." },
-  { id: "graph", title: "Graph Relationships", icon: GitBranch, empty: "No graph loaded", detail: "Explore source-linked people, events and relationships without losing your place." },
-  { id: "workflow", title: "Activity / Workflow", icon: Activity, empty: "No activity loaded", detail: "Actual processing steps, results and recoverable failures will appear here." },
+interface WorkspaceCard { id: WorkspaceSection; title: string; icon: LucideIcon; detail: string }
+const sections: WorkspaceCard[] = [
+  { id: "package", title: "Sources", icon: Box, detail: "Inspect sources, organize membership, and keep physical placement separate." },
+  { id: "metadata", title: "Metadata", icon: FileText, detail: "Original source fields and shared, attributable annotations." },
+  { id: "provenance", title: "Provenance", icon: Link2, detail: "Follow original locators, source revisions and retained generations." },
+  { id: "viewer", title: "Messages", icon: MessageCircle, detail: "Read human communications and attachments in their source context." },
+  { id: "context", title: "Context", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." },
+  { id: "chunks", title: "Knowledge Processing", icon: Layers3, detail: "Keep proposed processing separate from completed chunks, created works and retrieval." },
+  { id: "timeline", title: "Timeline", icon: Clock3, detail: "Inspect source-linked events, time ranges and unresolved time information." },
+  { id: "geo", title: "Geo Data", icon: MapPinned, detail: "Inspect recorded points, derived paths, visits and their processing." },
+  { id: "graph", title: "Graph Relationships", icon: GitBranch, detail: "Explore source-linked entities, assertions and relationships." },
+  { id: "claims", title: "Claims & Knowledge", icon: Lightbulb, detail: "Develop working assertions, source support, conflicts and open questions." },
+  { id: "workflow", title: "Activity & Workflow", icon: Activity, detail: "Inspect actual processing runs, results and recoverable failures." },
+  { id: "media", title: "Audio & Video", icon: Video, detail: "Read recordings alongside generated and corrected transcripts." },
 ];
+const documentSection: WorkspaceCard = { id: "document", title: "Document Reader", icon: FileText, detail: "Inspect the selected original and retained extraction without changing its source type." };
+const allSections = [...sections, documentSection];
 
-/** Present the screenshot-directed shell with working section expand/return navigation. */
+/** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
   return <QueryClientProvider client={queryClient}><SelectedUnitWorkspace /></QueryClientProvider>;
 }
 
-function SelectedSourceName({ selection }: { selection: ContextSelection }) {
-  const source = useContextSource(selection);
-  if (!source.data) return source.isError ? "Source unavailable" : "Reading source…";
-  const original = source.data.source;
-  return source.data.annotation?.title || contextSourceTitle(source.data, original.source_ref.split("/").at(-1));
-}
-
-/** The pre-ingestion SBV link carries pins issued by the existing source inspection service. */
-function rawMessageSelection(params: URLSearchParams): PreviewSelection | null {
-  const source_ref = params.get("raw_message_source");
-  const root_id = params.get("root");
-  const key = params.get("key");
-  const etag = params.get("etag");
-  const provider_version_id = params.get("source_version");
-  const byte_length = Number(params.get("bytes"));
-  if (!source_ref || !root_id || !key || !etag || !provider_version_id || provider_version_id === "null" ||
-      !Number.isSafeInteger(byte_length) || byte_length <= 0) return null;
-  return { source_ref, root_id, key, etag, provider_version_id, byte_length };
-}
-
-/** Keep the native selected package in the URL while expanding the retained chunk reader.
- * Inputs: router query. Output: existing workspace with source-bound chunk reads.
- * Effects: section state only; child readers own their abortable requests.
- */
+/** Read canonical identity once and share it across compact metadata, provenance and native source previews. */
 export function SelectedUnitWorkspace() {
   const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
-  const contextSelection = contextSelectionFromParams(params);
-  const rawMessage = rawMessageSelection(params);
-  const sourceName = contextSelection ? <SelectedSourceName selection={contextSelection} />
-    : rawMessage ? rawMessage.key.split("/").at(-1) : "No source selected";
-  const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
-  const requestedView = params.get("view");
-  const datasetRoute = useCurrentPath() === "/datasets";
-  const requestedSection = requestedView === "overview" ? null : requestedView === "reader" ? "viewer" : requestedView === "units" || params.has("source_selection") || SOURCES_PARAMS.some((key) => params.has(key)) ? "package"
-    : requestedView === "process" ? "workflow"
-    : params.has("dataset") || requestedView === "datasets" || datasetRoute ? "chunks" : null;
-  const selectionKey = JSON.stringify([handle, params.get("context_unit"), params.get("occurrence"), params.get("version"), params.get("generation"), requestedView, params.get("dataset"), params.get("source_selection")]);
-  const initialSection = requestedSection || (requestedView !== "overview" && handle ? "chunks" : null);
-  const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle: selectionKey, section: initialSection }));
-  const expanded = layout.handle === selectionKey ? layout.section : initialSection;
-  const setExpanded = (section: string | null) => setLayout({ handle: selectionKey, section });
-  const active = sections.find((section) => section.id === expanded);
-  const backToCards = () => {
-    setExpanded(null);
-    void navigate.replace(intakeWorkspaceHref(params, { view: "overview" }, "/workspace"));
-  };
-  const openViewer = () => {
-    setExpanded("viewer");
-    void navigate.replace(intakeWorkspaceHref(params, { view: "reader" }, "/workspace"));
-  };
-  const rawOrdinal = params.get("record");
-  const parsedOrdinal = rawOrdinal !== null && /^\d+$/.test(rawOrdinal) ? Number(rawOrdinal) : undefined;
-  const recordOrdinal = Number.isSafeInteger(parsedOrdinal) ? parsedOrdinal : undefined;
-  const updateRecord = (ordinal: number) => {
-    if (ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
-  };
-  return (
-    <div className="pw-shell">
-      <header className="pw-topbar">
-        <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></button>
-        <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
-          <button type="button" onClick={backToCards}>Unit Workspace</button>
-          {(contextSelection || rawMessage) && <><span aria-hidden="true">/</span><strong>{sourceName}</strong></>}
-          {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
-        </nav>
-        <div className="pw-top-actions"><button className="pw-button" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Open Source</button>
-          <button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button>
-          <button className="pw-export" disabled title="Select source content before exporting">Export</button>
-        </div>
-      </header>
-      <aside className="pw-sidebar" aria-label="Workspace navigation">
-        <button className={!expanded ? "pw-nav-active" : ""} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
-        <button className={expanded === "package" ? "pw-nav-active" : ""} onClick={() => setExpanded("package")}><FileText size={20} /><span>Sources</span></button>
-        {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
-          const section = sections.find((entry) => entry.id === id)!;
-          const Icon = section.icon;
-          return <button key={id} className={expanded === id ? "pw-nav-active" : ""} onClick={() => setExpanded(id)}><Icon size={20} /><span>{id === "chunks" ? "RAGFlow" : id === "claims" ? "Claims" : section.title.replace(" Relationships", "")}</span></button>;
-        })}
-        <AppLink href="/read"><Search size={20} /><span>Search & Read</span></AppLink>
-        <AppLink href="/activity"><Activity size={20} /><span>Activity</span></AppLink>
-        <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
-      </aside>
-      <main className="pw-main" id="workspace-content">
-        <div className="pw-heading">
-          <div><h1>{active?.title ?? "Unit Workspace"}</h1>
-            <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections."}</p>
-          </div>
-          <div className="pw-unit"><FolderOpen size={24} />
-            <div><span>Selected source</span><strong>{sourceName}</strong></div>
-            {(contextSelection || rawMessage) && <div><span>Source version</span>
-              <strong className="pw-source-pin" title={contextSelection?.version_id ?? rawMessage?.provider_version_id ?? undefined}>
-                {contextSelection?.version_id ?? rawMessage?.provider_version_id}
-              </strong>
-            </div>}
-          </div>
-        </div>
-        {active && <button className="pw-back" onClick={backToCards}><ChevronLeft size={16} /> Back to all cards</button>}
-        {expanded === "package" ? <SourcesView onBack={backToCards} /> : <>
-        <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
-          {sections.map((section) => {
-            const Icon = section.icon;
-            return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
-              <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => expanded === section.id ? backToCards() : section.id === "viewer" ? openViewer() : setExpanded(section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              {section.id === "package" && (contextSelection || rawMessage)
-                ? <div className="pw-source-summary"><strong>{sourceName}</strong><p>{contextSelection ? "Selected source version" : "Original message backup"}</p><button className="pw-button" onClick={openViewer}>Open viewer</button></div>
-                : section.id === "package" ? <SourcesCard onOpen={() => setExpanded("package")} />
-                : section.id === "metadata" && contextSelection ? <ContextSourceMetadataCard selection={contextSelection} expanded={expanded === "metadata"} />
-                : expanded === section.id && section.id === "viewer" ? contextSelection
-                  ? <ContextMessageReader selection={contextSelection} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} />
-                  : rawMessage ? <div className="space-y-3 p-4"><p className="text-sm text-muted-foreground">Original file · SMS Backup &amp; Restore XML</p>
-                    <SourceMessagePreview selection={rawMessage} /></div>
-                  : <UnitIntakeWorkspace embedded initialView="reader" />
-                : section.id === "viewer" && (contextSelection || rawMessage)
-                  ? <div className="pw-source-summary"><strong>{sourceName}</strong><p>Read messages and open their original file.</p><button className="pw-button" onClick={openViewer}>Open viewer</button></div>
-                : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
-                : section.id === "workflow" ? <UnitProcessProgress />
-                : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p></div>}
+  const { native, legacyParams } = workspaceLocation(params);
+  const selection = contextSelectionFromParams(legacyParams);
+  const raw = rawMessageSelection(legacyParams);
+  const handle = legacyParams.get("package") || legacyParams.get("preview_handle") || legacyParams.get("resource") || "";
+  const source = useQuery({
+    queryKey: ["context-reader", selection?.unit_id, selection?.occurrence_id, selection?.version_id, selection?.generation_id ?? null, "source"],
+    queryFn: ({ signal }) => readContextSource(selection!, signal),
+    enabled: !!selection, retry: false,
+  });
+  const identity = workspaceNativeSessionKey(native) ?? JSON.stringify([selection, raw, handle, legacyParams.get("context_unit"), legacyParams.get("unit")]);
+  return <WorkspaceSession key={identity} source={source.data} sourcePending={!!selection && source.isPending} sourceError={source.error} />;
+}
 
+/** Keep expanded readers mounted on return, restoring the overview's source, focus and scroll. */
+function WorkspaceSession({ source, sourcePending, sourceError }: { source?: ContextSourceEnvelope; sourcePending: boolean; sourceError: Error | null }) {
+  const params = useBrowserSearchParams();
+  const pathname = useCurrentPath();
+  const navigate = useAppNavigate();
+  const { native, legacyParams } = workspaceLocation(params);
+  const selection = contextSelectionFromParams(legacyParams);
+  const raw = rawMessageSelection(legacyParams);
+  const handle = legacyParams.get("package") || legacyParams.get("preview_handle") || legacyParams.get("resource") || "";
+  const expanded = workspaceSection(params, pathname, source?.source.source_kind);
+  const active = allSections.find(section => section.id === expanded);
+  const [visited, setVisited] = useState<WorkspaceSection[]>(expanded ? [expanded] : []);
+  const [knowledgeView, setKnowledgeView] = useState<"proposed" | "completed">("completed");
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
+  const previousExpanded = useRef<WorkspaceSection | null | undefined>(undefined);
+  const packageId = legacyParams.get("context_unit") || legacyParams.get("unit");
+  const selected = native.kind !== "none" || !!(selection || raw || handle || packageId);
+  const sourceName = native.kind === "selected" ? "ChatGPT context" : native.kind === "invalid" ? "Selection unavailable"
+    : source ? contextSourceTitle(source, source.source.source_ref.split("/").at(-1))
+    : sourceError ? "Source unavailable" : sourcePending ? "Reading source…"
+      : raw?.key.split("/").at(-1) || (handle || packageId ? "Selected package" : "No source selected");
+  const recordOrdinal = workspaceRecordOrdinal(legacyParams);
+  const summaryProps = { native, selection, source, sourcePending, sourceError, raw, handle, params: legacyParams, knowledgeView, onKnowledgeView: setKnowledgeView };
+  const open = (section: WorkspaceSection) => {
+    if (!expanded) origin.current = { section, element: document.activeElement instanceof HTMLElement ? document.activeElement : null, x: window.scrollX, y: window.scrollY };
+    setVisited(current => current.includes(section) ? current : [...current, section]);
+    setNavigationOpen(false);
+    void navigate.push(workspaceHref(params, section));
+  };
+  const backToCards = () => {
+    if (expanded) setVisited(current => current.includes(expanded) ? current : [...current, expanded]);
+    void navigate.push(workspaceHref(params, null));
+  };
+  useLayoutEffect(() => {
+    if (previousExpanded.current === expanded) return;
+    const previous = previousExpanded.current;
+    previousExpanded.current = expanded;
+    const frame = requestAnimationFrame(() => {
+      if (expanded) heading.current?.focus({ preventScroll: true });
+      else {
+        const saved = origin.current;
+        const fallback = document.getElementById("pw-open-" + (saved?.section || previous));
+        (saved?.element?.isConnected ? saved.element : fallback)?.focus({ preventScroll: true });
+        if (saved) window.scrollTo(saved.x, saved.y);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expanded]);
+  const updateRecord = (ordinal: number) => {
+    if (native.kind === "none" && ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
+  };
+  const updateNativeSelection = (next: NativeChatGPTSelection) => void navigate.replace(workspaceNativeSelectionHref(params, next));
+  const rows = [sections.slice(0, 3), sections.slice(3, 6), sections.slice(6, 9), sections.slice(9, 12)];
+  return <div className="pw-shell propria-workspace-v1">
+    <a className="sr-only focus:not-sr-only" href="#workspace-content">Skip to workspace</a>
+    <header className="pw-topbar">
+      <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
+      <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><img className="pw-brand-mark" src="/brand/approved-workspace.png" width={30} height={32} alt="" aria-hidden="true" draggable={false} /><span>PROPRIA</span></button>
+      <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
+        <button type="button" onClick={backToCards}>Workspace</button>
+        {selected && <><span aria-hidden="true">/</span><strong title={sourceName}>{sourceName}</strong></>}
+        {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
+      </nav>
+      <div className="pw-top-actions">
+        <button type="button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={17} /><span>Search</span></button>
+        <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
+        {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
+      </div>
+    </header>
+    <aside id="pw-workspace-navigation" className="pw-sidebar" data-open={String(navigationOpen)} aria-label="Workspace navigation">
+      <button type="button" className={!expanded ? "pw-nav-active" : ""} aria-current={!expanded ? "page" : undefined} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
+      {sections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
+        const Icon = section.icon;
+        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)}><Icon size={20} /><span>{section.title}</span></button>;
+      })}
+      <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
+      <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
+    </aside>
+    <main className="pw-main" id="workspace-content">
+      <div className="pw-heading">
+        <div><h1 ref={heading} tabIndex={-1}>{active?.title ?? (selected ? "Unit Workspace" : "Workspace")}</h1>
+          <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
+        <div className="pw-unit"><FolderOpen size={24} />
+          <div><span>Selected source</span><strong>{sourceName}</strong></div>
+          {native.kind === "selected" && <div><span>Generation</span><strong className="pw-source-pin" title={native.selection.generationId}>{native.selection.generationId}</strong></div>}
+          {(selection || raw) && <div><span>{selection ? "Catalog version" : "Original version"}</span><strong className="pw-source-pin" title={selection?.version_id ?? raw?.provider_version_id ?? undefined}>{selection?.version_id ?? raw?.provider_version_id}</strong></div>}
+        </div>
+      </div>
+      {active && (expanded !== "package" || native.kind !== "none") && <button type="button" className="pw-back" onClick={backToCards}><ChevronLeft size={16} />Back to all cards</button>}
+      {source?.warnings?.length ? <p className="pw-summary-note" role="status">{source.warnings.join(" ")}</p> : null}
+      {native.kind === "invalid" && !expanded && <div className="pw-module-state">
+        <SummaryState title="Selection unavailable" error>{native.message}</SummaryState>
+        <AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink>
+      </div>}
+      <div className="pw-grid" hidden={!!expanded || native.kind === "invalid"}>
+        {rows.map((row, index) => <div className={"pw-grid-row" + (index >= 2 ? " pw-grid-row--analysis" : "")} key={index}>
+          {row.map(section => {
+            const Icon = section.icon;
+            return <section key={section.id} className={"pw-card pw-" + section.id} aria-labelledby={"pw-title-" + section.id}>
+              <header className="pw-card-heading"><h2 id={"pw-title-" + section.id}>
+                <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
+              <WorkspaceSummary {...summaryProps} section={section.id} />
             </section>;
           })}
-        </div>
-        </>}
-      </main>
+        </div>)}
+      </div>
+      {allSections.filter(section => visited.includes(section.id) || expanded === section.id).map(section =>
+        <div key={section.id} className="pw-module-panel" hidden={expanded !== section.id}>
+          {section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
+            : <div className="pw-grid pw-expanded"><section className={"pw-card pw-" + section.id} aria-label={section.title}>
+              <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
+            </section></div>}
+        </div>)}
+    </main>
+  </div>;
+}
+
+/** Reuse complete existing readers and operational panels only in expanded mode; unavailable bindings stay explicit. */
+function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: number; onSelectRecord: (ordinal: number) => void; onNativeSelectionChange: (selection: NativeChatGPTSelection) => void; onOpen: (section: WorkspaceSection) => void }) {
+  const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
+  if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
+  if (native.kind === "selected") {
+    if (section === "context") return <div className="pw-module-content"><NativeChatGPTViewer selection={native.selection} onSelectionChange={onNativeSelectionChange} /></div>;
+    return <div className="pw-module-content"><WorkspaceSummary {...props} /><button type="button" className="pw-button" onClick={() => onOpen("context")}>Open Context</button><AppLink className="pw-button" href="/workspace?view=units">Choose another source</AppLink></div>;
+  }
+  if (section === "metadata" && selection) return <div className="pw-module-content">
+    <WorkspaceSummary {...props} />
+    <ContextSourceMetadataCard selection={selection} expanded />
+  </div>;
+  if (section === "workflow") return <UnitProcessProgress />;
+  if (section === "provenance") return <div className="pw-module-content">
+    <WorkspaceSummary {...props} />
+    {source && <SummaryFields fields={[["Unit", source.selection.unit_id], ["Occurrence", source.selection.occurrence_id], ["Membership", source.catalog.membership_state]]} />}
+    {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open exact original</a>}
+  </div>;
+  if (section === "viewer" || section === "context" || section === "document") {
+    if (selection && props.sourcePending) return <SummaryState title="Reading source type…">The source reader opens after its native type and version are available.</SummaryState>;
+    if (selection && props.sourceError) return <SummaryState title="Source unavailable" error>{props.sourceError.message}</SummaryState>;
+    const expected = section === "context" ? "ai_conversation" : section === "viewer" ? "human_messaging" : undefined;
+    if (selection && source && expected && source.source.source_kind !== expected) return <div className="pw-module-state">
+      <SummaryState title="Different source type">The selected source is {source.source.source_kind.replaceAll("_", " ")}. Its original type is preserved.</SummaryState>
+      <button type="button" className="pw-button" onClick={() => onOpen(source.source.source_kind === "ai_conversation" ? "context" : source.source.source_kind === "human_messaging" ? "viewer" : "document")}>Open selected source reader</button>
+    </div>;
+    if (selection) return <ContextMessageReader selection={selection} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
+    if (section === "viewer" && raw) return <div className="pw-module-content"><SourceMessagePreview selection={raw} /></div>;
+    if (section === "viewer") return <UnitIntakeWorkspace embedded initialView="reader" />;
+    return <div className="pw-module-state"><SummaryState title="Select a source">{section === "context"
+      ? "Choose an AI conversation in Sources to view its original and any retained content."
+      : "Select a source document to inspect its original and retained extraction."}</SummaryState><button className="pw-button" type="button" onClick={() => onOpen("package")}>Open Sources</button></div>;
+  }
+  if (section === "chunks") return <div className="pw-module-content">
+    <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Knowledge Processing view">
+      {(["proposed", "completed"] as const).map(view => <button type="button" key={view} aria-pressed={knowledgeView === view} onClick={() => onKnowledgeView(view)}>{view === "proposed" ? "Proposed" : "Completed"}</button>)}
     </div>
-  );
+    <div hidden={knowledgeView !== "proposed"}><SummaryState title="Proposed preview unavailable">No proposed chunking preview is available for this source. Choose Completed to inspect existing results, or open Sources to check its processing state.</SummaryState></div>
+    <div hidden={knowledgeView !== "completed"}>{handle && !selection ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />}</div>
+  </div>;
+  return <div className="pw-module-state">
+    <WorkspaceSummary {...props} />
+    <p className="pw-summary-description">The selected-source {allSections.find(entry => entry.id === section)?.title.toLocaleLowerCase()} view is not connected yet. Its status is unknown; no results or counts have been inferred.</p>
+    <button type="button" className="pw-button" onClick={() => onOpen("package")}>Inspect source in Sources</button>
+  </div>;
 }
