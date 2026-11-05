@@ -4,7 +4,7 @@
  */
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
+import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -60,6 +60,8 @@ const sections: WorkspaceCard[] = [
 ];
 const documentSection: WorkspaceCard = { id: "document", title: "Document Reader", icon: FileText, detail: "Inspect the selected original and retained extraction without changing its source type." };
 const allSections = [...sections, documentSection];
+/* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
+const navLabels: Partial<Record<WorkspaceSection, string>> = { chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
 
 /** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
@@ -143,33 +145,41 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
       <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
       <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><img className="pw-brand-mark" src="/brand/approved-workspace.png" width={30} height={32} alt="" aria-hidden="true" draggable={false} /><span>PROPRIA</span></button>
       <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
-        <button type="button" onClick={backToCards}>Workspace</button>
+        <button type="button" onClick={backToCards}>Unit Workspace</button>
         {selected && <><span aria-hidden="true">/</span><strong title={sourceName}>{sourceName}</strong></>}
         {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
       </nav>
       <div className="pw-top-actions">
-        <button type="button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={17} /><span>Search</span></button>
+        <button type="button" className="pw-icon-button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={18} /></button>
         <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
-        {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
+        {selection
+          ? <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer"><ClipboardCheck size={16} />Review</a>
+          : <button type="button" className="pw-button" disabled title="Review opens once a cataloged source is selected."><ClipboardCheck size={16} />Review</button>}
+        <button type="button" className="pw-export" disabled title="Export is not connected for this scope yet."><Download size={16} />Export</button>
+        <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">MS</span>
       </div>
     </header>
     <aside id="pw-workspace-navigation" className="pw-sidebar" data-open={String(navigationOpen)} aria-label="Workspace navigation">
       <button type="button" className={!expanded ? "pw-nav-active" : ""} aria-current={!expanded ? "page" : undefined} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
       {sections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
         const Icon = section.icon;
-        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)}><Icon size={20} /><span>{section.title}</span></button>;
+        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.title}</span></button>;
       })}
       <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
-      <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
+      <div className="pw-sidebar-bottom">
+        <AppLink href="/tools"><Settings2 size={20} /><span>Settings</span></AppLink>
+        <button type="button" disabled title="Help is not connected yet."><HelpCircle size={20} /><span>Help</span></button>
+      </div>
     </aside>
     <main className="pw-main" id="workspace-content">
       <div className="pw-heading">
         <div><h1 ref={heading} tabIndex={-1}>{active?.title ?? (selected ? "Unit Workspace" : "Workspace")}</h1>
           <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
-          <div><span>Selected source</span><strong>{sourceName}</strong></div>
+          <div><span>Selected source</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
           {native.kind === "selected" && <div><span>Generation</span><strong className="pw-source-pin" title={native.selection.generationId}>{native.selection.generationId}</strong></div>}
           {(selection || raw) && <div><span>{selection ? "Catalog version" : "Original version"}</span><strong className="pw-source-pin" title={selection?.version_id ?? raw?.provider_version_id ?? undefined}>{selection?.version_id ?? raw?.provider_version_id}</strong></div>}
+          {source && <div><span>Acquired</span><strong className="pw-source-pin" title={source.source.acquired_at || source.source.raw_acquired_at || undefined}>{source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}</strong></div>}
         </div>
       </div>
       {active && (expanded !== "package" || native.kind !== "none") && <button type="button" className="pw-back" onClick={backToCards}><ChevronLeft size={16} />Back to all cards</button>}

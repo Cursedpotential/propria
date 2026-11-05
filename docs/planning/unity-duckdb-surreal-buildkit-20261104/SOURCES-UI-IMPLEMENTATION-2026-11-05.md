@@ -1,5 +1,16 @@
 # Sources implementation task list — 2026-11-05
 
+Current authority: docs/design/workspace-system/APPROVAL.md and approved version 1.0.0-rc.1. The owner's design-chat "Begin." supersedes the earlier design hold for bounded implementation; old/rejected prototypes remain retired. Main shell/cards belong to the design owner. This lane owns the expanded Sources slice only.
+
+- [ ] Diagnose hosted 685px folder listing for vault-v1 / CaseManagement/Legal_Knowledge_Base_Obsidian/Case_Strategy using read-only tree API and actual deployed/candidate UI. Preserve source pins; no scan or move. Reader lane reported this owner-visible failure during refresh verification.
+
+- [x] Read the new approval and Sources, donor, derived-workspace and restoration contracts; identify exact kit path and ownership without changing app source.
+- [ ] Reconcile expanded Sources presentation and return/draft state with the approved package, preserving tested membership semantics and recording exact donor adaptations.
+- [ ] Reconcile retained Sources mounting and active-only live subscription with shell-owned changes; preserve selected references and drafts, and verify missed-update recovery before calling the new contract live-tested.
+- [ ] Verify design-owner input-border correction for New container name, group, planned-path and search fields in expanded Sources; include empty, focus, locked and narrow states. See SOURCES-FORM-VISIBILITY-CHECK-2026-11-05.md. No duplicate shared CSS edit by this lane.
+- [ ] Verify Originals/Extractions/Derived works/Processing history API bindings, including separate saved/cataloged/content-indexed states, with the existing backend owners.
+- [ ] Complete Search-result-to-Sources handoff and return-context integration after the shared navigation contract is available.
+
 Owner authorization: "just begin." This follows review of the nine-card reference, read-only summaries, expanded editing, individual selection and right-pane organization plan.
 
 - [x] Read implemented membership wire contract and inspect concurrent changes.

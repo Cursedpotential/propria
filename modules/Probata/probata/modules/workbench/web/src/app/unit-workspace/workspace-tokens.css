@@ -1,6 +1,6 @@
-/* Approved workspace-system 1.0.0-rc.1 token projection.
-   Source: docs/design/workspace-system/tokens.css; approval 2026-11-05 14:26 EST.
-   Keep values synchronized with the governed design token source. */
+/* Approved workspace-system token projection, revision 1.0.1 (2026-11-05, Claude Code · Fable 5.1).
+   Source: docs/design/workspace-system/tokens.css. Values are sampled from the owner-approved
+   reference image (assets/approved-workspace.png) at 1672 × 941; keep both files identical. */
 /* Shared font registration lets direct reader routes use the approved typeface. */
 @font-face {
   font-family: "Inter";
@@ -11,28 +11,32 @@
 }
 
 .propria-workspace-v1 {
-  --pw-color-canvas: #0C0D0E;
-  --pw-color-surface: #111315;
-  --pw-color-surface-raised: #181B1F;
-  --pw-color-surface-hover: #1D242B;
-  --pw-color-surface-selected: #162433;
-  --pw-color-border-subtle: #23272B;
+  --pw-color-canvas: #0D0E0F;
+  --pw-color-chrome: #101113;
+  --pw-color-surface: #111316;
+  --pw-color-surface-raised: #15181B;
+  --pw-color-surface-tile: #1C1F23;
+  --pw-color-surface-hover: #1B2026;
+  --pw-color-surface-selected: #1A2432;
+  --pw-color-border-subtle: #1E2126;
   --pw-color-border-control: #697580;
-  --pw-color-text-primary: #F1F3F5;
-  --pw-color-text-secondary: #C4CBD3;
-  --pw-color-text-muted: #9CA7B3;
-  --pw-color-accent: #58ADFF;
+  --pw-color-text-primary: #F2F3F5;
+  --pw-color-text-secondary: #C3C8CE;
+  --pw-color-text-muted: #9AA1A9;
+  --pw-color-accent: #5AA8F7;
   --pw-color-accent-hover: #80C1FF;
+  --pw-color-accent-fill: #2F7FF0;
   --pw-color-on-accent: #07121C;
+  --pw-color-on-accent-fill: #FFFFFF;
   --pw-color-positive: #58D7AF;
   --pw-color-attention: #C6A0FF;
   --pw-color-danger: #FF8793;
   --pw-font-ui: Inter, "Segoe UI", system-ui, sans-serif;
   --pw-font-mono: ui-monospace, "Cascadia Code", monospace;
   --pw-radius-card: 12px;
-  --pw-radius-inset: 8px;
-  --pw-radius-control: 6px;
-  --pw-radius-thumbnail: 6px;
+  --pw-radius-inset: 10px;
+  --pw-radius-control: 8px;
+  --pw-radius-thumbnail: 8px;
   --pw-radius-bubble: 12px;
   --pw-radius-bubble-tail: 4px;
   --pw-radius-pill: 999px;
@@ -53,9 +57,9 @@
   --pw-layout-main-inset: 22px;
   --pw-layout-card-gap: 14px;
   --pw-layout-card-inset: 20px;
-  --pw-layout-control-height: 32px;
+  --pw-layout-control-height: 36px;
   --pw-layout-compact-control-height: 28px;
-  --pw-layout-navigation-height: 44px;
+  --pw-layout-navigation-height: 47px;
   --pw-layout-min-hit-target: 24px;
   --pw-layout-overview-row-source-min: 310px;
   --pw-layout-overview-row-reader-min: 256px;
@@ -72,9 +76,9 @@
   --pw-type-module-weight: 600;
   --pw-type-source-size: 18px;
   --pw-type-source-line: 24px;
-  --pw-type-source-weight: 600;
-  --pw-type-card-size: 15px;
-  --pw-type-card-line: 20px;
+  --pw-type-source-weight: 700;
+  --pw-type-card-size: 16px;
+  --pw-type-card-line: 22px;
   --pw-type-card-weight: 600;
   --pw-type-body-size: 14px;
   --pw-type-body-line: 20px;

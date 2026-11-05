@@ -71,3 +71,7 @@ The Probata architecture PNG is a historical conceptual diagram. Its R2, approva
 ## Remaining uncertainty
 
 The exact original font and editable token source were not found. New values are proposed. Full upstream pins remain unresolved for some established donor candidates. New domain/Search/preview adapters need implementation verification. The live app was not audited in this design-delivery phase. A complete spec does not mean all specified capabilities currently exist.
+
+## Revision 1.0.1 (2026-11-05, Claude Code · Fable 5.1)
+
+Owner, 16:30–16:34 EST: the delivered overview was "not even close" to the reference; empty cards are acceptable, but the shell and every available card must match the reference's composition and colors, and each Codex revision had drifted back toward the old layout. Response: tokens re-sampled from `assets/approved-workspace.png` (canvas `#0D0E0F`, chrome `#101113`, surface `#111316`, border `#1E2126`, accent `#5AA8F7`, filled accent `#2F7FF0`); every compact card now renders the reference anatomy with real values or an em dash; the rail uses one-line labels (Knowledge, Graph, Claims, Activity, Media) while card titles keep the approved names; Review/Export/avatar sit in the top bar (Review opens the exact original when a cataloged source is selected; Export is a styled placeholder until an export scope exists); the Graph card is an interactive d3-force network (recorded D3 decision; drag reheats the layout). The approval manifest still describes 1.0.0-rc.1; this revision changes `tokens.css`/`tokens.json` only.
