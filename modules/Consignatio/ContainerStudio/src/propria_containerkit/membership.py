@@ -1,0 +1,518 @@
+"""Persist explicit membership revisions in the existing Studio workspace.
+
+Inputs are saved proposal/occurrence references, never client-authored source pins.
+Outputs are immutable snapshots and command receipts. Only Studio metadata changes;
+use this module for assembly, independently of legacy move-first publication.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from functools import wraps
+from urllib.parse import unquote
+
+from .workspace import digest_id, utcnow
+
+CONTRACT = "container-studio.membership/v1"
+TABLES = ("cs_membership_revision", "cs_membership_entry")
+
+
+class MembershipError(ValueError):
+    """Carry a typed selection/conflict error across API and desktop callers."""
+
+    def __init__(self, code: str, message: str, status: int = 409, **details):
+        super().__init__(message)
+        self.status = status
+        self.error = {"code": code, "message": message, **details}
+
+
+def fingerprint(value) -> str:
+    """Hash canonical metadata for replay; does not read or hash source bytes."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False).encode()).hexdigest()
+
+
+def serialized(method):
+    """Use the workspace writer lock for compound operations; SQL still guards other processes."""
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self.ws._session_lock().writing():
+            return method(self, *args, **kwargs)
+    return call
+
+
+def relative_path(value: str | None) -> str | None:
+    """Validate an optional proposed container-relative path without changing source identity."""
+    if value is None:
+        return None
+    decoded = unquote(value)
+    if (not decoded or "\\" in decoded or ":" in decoded or
+            any(part in ("", ".", "..") for part in decoded.split("/")) or
+            any(ord(char) < 32 for char in decoded) or decoded.split("/")[0] == ".propria"):
+        raise MembershipError("invalid_relative_path", "Use a safe container-relative path", 422)
+    return value
+
+
+def source_reference(row: dict) -> dict:
+    """Resolve saved observation fields, preserving upstream IDs and labelling local identity.
+
+Input: server-owned cs_occurrence. Output: exact available source reference. No I/O;
+missing version remains unpinned and never acquires a fabricated provider version.
+"""
+    payload = row.get("payload") or {}
+    meta = payload.get("metadata") or {}
+    observation = row["unit_id"]
+    upstream = meta.get("source_occurrence_id") or meta.get("occurrence_id")
+    version = payload.get("version_id") or meta.get("version_id") or meta.get("provider_version_id")
+    if version == "null":
+        version = None
+    pointer = row.get("record_pointer") or payload.get("record_pointer")
+    internal = ({"kind": "json_pointer" if pointer.startswith("/") else "record_range", "value": pointer}
+                if pointer else None)
+    return {
+        "source_occurrence_id": upstream or "studio-observation:" + observation,
+        "identity_basis": "upstream" if upstream else "studio_observation",
+        "source_version_id": meta.get("source_version_id") or version,
+        "provider_version": version,
+        "source_locator": row.get("uri") or payload.get("uri"),
+        "observation_id": observation,
+        "version_state": "pinned" if version else "observed_unpinned",
+        "internal_locator": internal,
+        "size": payload.get("size") if payload.get("size") is not None else meta.get("size"),
+    }
+
+
+class MembershipStore:
+    """Version membership through the existing workspace connection and record families."""
+
+    def __init__(self, workspace):
+        self.ws = workspace
+
+    def _rows(self, table: str, predicate: str, variables: dict):
+        """Page a fixed internal predicate to exhaustion, without presentation caps."""
+        after = ""
+        while True:
+            rows = self.ws._query(
+                f"SELECT * FROM {table} WHERE {predicate} AND unit_id > $after "
+                "ORDER BY unit_id LIMIT 500;", variables | {"after": after})
+            if not rows:
+                break
+            yield from (self.ws._strip(row) for row in rows)
+            after = rows[-1]["unit_id"]
+
+    def _head(self, container_id: str) -> dict:
+        """Read an explicit working container, refusing discovery-only and unknown targets."""
+        row = self.ws.get_container(container_id)
+        if not row:
+            raise MembershipError("container_not_found", "Unknown container", 404)
+        if row.get("record_kind") != "working":
+            raise MembershipError("proposal_only", "Create a working container before accepting packages")
+        return row
+
+    def _receipt(self, kind: str, target: str, request: dict, actor: str):
+        """Look up an exact retry before checking the now-current membership head."""
+        key = request.get("request_key")
+        if not isinstance(key, str) or not key.strip() or len(key) > 256 or not actor.strip():
+            raise MembershipError("invalid_command", "Request key and trusted actor are required", 422)
+        rid = digest_id("membership-command", kind, target, key)
+        digest = fingerprint({"kind": kind, "target": target, "request": request, "actor": actor})
+        old = self.ws._read("cs_audit", rid)
+        if old and old.get("fingerprint") != digest:
+            raise MembershipError("idempotency_key_reused", "Request key already names different input")
+        return rid, digest, (old["result"] | {"idempotent": True} if old else None)
+
+    @serialized
+    def create(self, request: dict, *, actor: str) -> dict:
+        """Create an empty logical container and initial revision, with a replayable receipt.
+
+Input: label/request key and optional saved enumeration basis. Output: committed head.
+Effects: metadata only; the basis never automatically adopts its files.
+"""
+        rid, digest, replay = self._receipt("create", "", request, actor)
+        if replay:
+            return replay
+        label = request.get("label")
+        if not isinstance(label, str) or not label.strip() or len(label) > 512:
+            raise MembershipError("invalid_label", "Container label is required (up to 512 characters)", 422)
+        basis = request.get("basis_enumeration_id")
+        if basis:
+            enumeration = self.ws._read("cs_meta", basis)
+            if not enumeration or enumeration.get("kind") != "membership_enumeration":
+                raise MembershipError("enumeration_not_found", "Unknown enumeration basis", 404)
+        cid = "ctr_" + digest_id("working", rid)
+        head = {"unit_id": cid, "container_id": cid, "record_kind": "working",
+                "membership_revision": 0, "label": label.strip(), "basis_enumeration_id": basis,
+                "payload": {"id": cid, "export_key": label.strip(), "members": []}}
+        return self._commit([(head, [], {})], [], rid, digest, actor, creating=True)
+
+    def snapshot(self, container_id: str, revision: int | None = None) -> tuple[dict, list, dict]:
+        """Read one complete immutable revision, retaining exclusions and exact package definitions."""
+        header = self._revision(container_id, revision)
+        entries = list(self._rows("cs_membership_entry", "revision_id = $revision",
+                                  {"revision": header["entry_revision_id"]}))
+        if len(entries) != header["entry_count"]:
+            raise MembershipError("incomplete_revision", "Stored membership pages are incomplete", 503)
+        decisions = [json.loads(entry["decision_json"]) for entry in entries]
+        packages = json.loads(header["packages_json"])
+        if fingerprint({"entries": decisions, "packages": packages}) != header["digest"]:
+            raise MembershipError("revision_digest_mismatch", "Stored membership digest differs", 503)
+        return header, decisions, copy.deepcopy(packages)
+
+    def _revision(self, container_id: str, revision: int | None = None) -> dict:
+        """Resolve a committed revision header without loading its membership pages."""
+        head = self._head(container_id)
+        revision = head["membership_revision"] if revision is None else revision
+        header = self.ws._read("cs_membership_revision", digest_id(container_id, str(revision)))
+        if not header or header.get("state") != "committed":
+            raise MembershipError("revision_not_found", "Unknown committed membership revision", 404)
+        return header
+
+    def page(self, container_id: str, revision: int | None = None, after: str = "", limit: int = 250):
+        """Return a revision-bound membership page, counts and terminal cursor; source bytes stay untouched."""
+        if not 1 <= limit <= 1000:
+            raise MembershipError("invalid_page_size", "Page size must be 1–1000", 422)
+        header = self._revision(container_id, revision)
+        prefix = header["unit_id"] + ":"
+        if after and not after.startswith(prefix):
+            raise MembershipError("cursor_revision_mismatch", "Cursor belongs to another membership revision")
+        last = after[len(prefix):] if after else ""
+        rows = self.ws._query("SELECT * FROM cs_membership_entry WHERE revision_id = $revision "
+                              "AND unit_id > $after ORDER BY unit_id LIMIT $limit;",
+                              {"revision": header["entry_revision_id"], "after": last, "limit": limit + 1})
+        page = [json.loads(row["decision_json"]) for row in rows[:limit]]
+        packages = json.loads(header["packages_json"])
+        return {"container_id": container_id, "membership_revision": header["revision"],
+                "membership_revision_id": header["unit_id"], "entries": page,
+                "packages": [{"package_id": item["package_id"], "package_revision": item["package_revision"],
+                              "label": item["definition"].get("group_key")} for item in packages.values()],
+                "counts": header["counts"],
+                "findings": header["findings"],
+                "next_cursor": prefix + page[-1]["association_id"] if len(rows) > limit else None}
+
+    def _check_expected(self, head: dict, expected):
+        """Reject stale or non-integer revisions without rebasing the caller's intent."""
+        if type(expected) is not int or expected != head["membership_revision"]:
+            raise MembershipError("stale_membership_revision", "Reload and review membership changes",
+                                  container_id=head["container_id"], expected_revision=expected,
+                                  current_revision=head["membership_revision"])
+
+    def _decision(self, row: dict, package: str | None, decision: str = "include") -> dict:
+        """Construct an association from a server-owned observation, preserving identity beyond paths."""
+        source = source_reference(row)
+        if not source["source_locator"] or row.get("kind") in ("directory", "symlink"):
+            raise MembershipError("not_selectable", "Select concrete file/member observations", 422)
+        role = row.get("role") or "support"
+        aid = digest_id(package or "support", fingerprint(source), role)
+        path = row.get("path")
+        try:
+            path = relative_path(path)
+        except MembershipError:
+            path = None
+        return {"association_id": aid, "package_id": package, "source": source, "role": role,
+                "required": bool(package), "decision": decision, "decision_origin": "owner",
+                "container_relative_path": path}
+
+    @serialized
+    def edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False) -> dict:
+        """Adopt saved package proposals or edit explicit associations in one membership revision.
+
+Inputs: expected head, request key, package fingerprints and member edits. Output:
+committed receipt. No movement, processing, sealing or evidence promotion occurs.
+"""
+        rid, digest, replay = self._receipt("accept" if accept else "edit", container_id, request, actor)
+        if replay:
+            return replay
+        head = self._head(container_id)
+        self._check_expected(head, request.get("expected_membership_revision"))
+        _, entries, packages = self.snapshot(container_id)
+        original_entries = copy.deepcopy(entries)
+        original_packages = copy.deepcopy(packages)
+        decisions = {entry["association_id"]: entry for entry in entries}
+        guards = []
+        for selected in request.get("packages", []):
+            pid = selected["proposal_id"]
+            row = self.ws.get_package(pid)
+            if not row:
+                raise MembershipError("package_not_found", "Unknown saved package proposal", 404)
+            if selected.get("proposal_revision") != fingerprint(row["payload"]):
+                raise MembershipError("stale_proposal", "Package proposal changed; review it again")
+            owner = row.get("owner_container_id")
+            if owner and owner != container_id:
+                raise MembershipError("package_owned_elsewhere", "Use explicit package reassignment",
+                                      package_id=pid, owner_container_id=owner)
+            if pid in packages:
+                continue
+            if row.get("accepted_revision_id"):
+                prior = self.ws._read("cs_membership_revision", row["accepted_revision_id"])
+                if not prior or prior.get("state") != "committed":
+                    raise MembershipError("incomplete_revision", "Accepted package revision is unavailable", 503)
+                _, previous, _ = self.snapshot(prior["container_id"], prior["revision"])
+                for item in previous:
+                    if item["package_id"] == pid:
+                        decisions.setdefault(item["association_id"], item)
+                packages[pid] = {"package_id": pid, "package_revision": row["package_revision"] + 1,
+                                 "definition": copy.deepcopy(row["payload"])}
+                guards.append((row, container_id, packages[pid]["package_revision"]))
+                continue
+            # Retained rescan observations can outlive a detector proposal. Resolve
+            # only the exact members named by the selected definition.
+            member_ids = {digest_id(pid, item["uri"], item.get("record_pointer") or "", item["role"])
+                          for item in row["payload"].get("members", [])}
+            members = [item for item in self._rows("cs_occurrence", "package_id = $package", {"package": pid})
+                       if item["unit_id"] in member_ids]
+            if len(members) != len(member_ids):
+                raise MembershipError("incomplete_proposal", "Saved proposal member observations are incomplete", 409)
+            if not members:
+                raise MembershipError("empty_package", "Package has no saved member observations", 422)
+            # Join physical pins by exact URI, never by relative filename.
+            physical = list(self._rows("cs_occurrence", "container_id = $container AND role = 'container_source'",
+                                       {"container": row["container_id"]}))
+            by_uri = {}
+            for physical_row in physical:
+                by_uri.setdefault(physical_row["uri"], []).append(physical_row)
+            for member in members:
+                candidates = by_uri.get(member["uri"], [])
+                if len(candidates) == 1:
+                    member = copy.deepcopy(member)
+                    pin = candidates[0].get("payload") or {}
+                    member["payload"] = {**pin, **member.get("payload", {})}
+                    member["payload"]["metadata"] = {**pin.get("metadata", {}),
+                                                      **member["payload"].get("metadata", {})}
+                    member["payload"]["version_id"] = pin.get("version_id")
+                    member["unit_id"] = candidates[0]["unit_id"]
+                item = self._decision(member, pid)
+                # Existing explicit exclusion is not overwritten by adoption.
+                decisions.setdefault(item["association_id"], item)
+            packages[pid] = {"package_id": pid, "package_revision": row.get("package_revision", 0) + 1,
+                             "definition": copy.deepcopy(row["payload"])}
+            guards.append((row, container_id, packages[pid]["package_revision"]))
+        for edit in request.get("member_decisions", []):
+            action = edit.get("decision")
+            if action not in ("include", "exclude"):
+                raise MembershipError("invalid_decision", "Decision must be include or exclude", 422)
+            aid = edit.get("association_id")
+            if bool(aid) == bool(edit.get("entry_id")):
+                raise MembershipError("ambiguous_member", "Name exactly one association or observation", 422)
+            if aid:
+                if aid not in decisions:
+                    raise MembershipError("member_not_found", "Unknown membership association", 404)
+                decisions[aid] = decisions[aid] | {"decision": action, "decision_origin": "owner"}
+            else:
+                row = self.ws._read("cs_occurrence", edit.get("entry_id", ""))
+                if not row:
+                    raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
+                item = self._decision(row, None, action)
+                decisions[item["association_id"]] = item
+        for index, edit in enumerate(request.get("edits", [])):
+            if edit.get("operation") == "create_package":
+                observations = edit.get("member_entry_ids") or []
+                label = (edit.get("label") or "").strip()
+                if not observations or len(observations) != len(set(observations)) or not label:
+                    raise MembershipError("invalid_package", "Name a package and select unique saved members", 422)
+                pid = "pkg_" + digest_id(rid, str(index))
+                members = []
+                for oid in observations:
+                    observation = self.ws._read("cs_occurrence", oid)
+                    if not observation:
+                        raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
+                    item = self._decision(observation, pid)
+                    decisions[item["association_id"]] = item
+                    members.append({"uri": observation["uri"], "path": observation["path"],
+                                    "role": item["role"], "record_pointer": observation.get("record_pointer")})
+                definition = {"id": pid, "container_id": container_id, "kind": "unresolved",
+                              "group_key": label, "confidence": "needs_review", "selection": "keep",
+                              "members": members, "representation": "logical", "identity": {}, "stats": {}}
+                packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
+                guards.append(({"unit_id": pid, "container_id": container_id, "_new": True,
+                                "payload": definition, "selection": "keep"}, container_id, 1))
+            elif edit.get("operation") == "remove_package":
+                pid = edit["package_id"]
+                if pid not in packages:
+                    raise MembershipError("package_not_found", "Package is not in this container", 404)
+                row = self.ws.get_package(pid)
+                guards.append((row, None, packages[pid]["package_revision"] + 1))
+                packages.pop(pid)
+                decisions = {key: item for key, item in decisions.items() if item["package_id"] != pid}
+            elif edit.get("operation") == "set_relative_path":
+                aid = edit["association_id"]
+                if aid not in decisions:
+                    raise MembershipError("member_not_found", "Unknown membership association", 404)
+                decisions[aid]["container_relative_path"] = relative_path(edit["path"])
+            else:
+                raise MembershipError("invalid_edit", "Unsupported membership edit", 422)
+        for pid in packages.keys() & original_packages.keys():
+            before = [item for item in original_entries if item["package_id"] == pid]
+            after = [item for item in decisions.values() if item["package_id"] == pid]
+            if before != after:
+                packages[pid]["package_revision"] += 1
+                guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
+        return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor)
+
+    @serialized
+    def reassign(self, package_id: str, request: dict, *, actor: str) -> dict:
+        """Atomically reassign one package between two revision-checked logical containers.
+
+Inputs: both owners/heads and package revision. Output: one receipt with both new heads.
+Effects: associations and ownership only; source bytes and old snapshots stay intact.
+"""
+        rid, digest, replay = self._receipt("reassign", package_id, request, actor)
+        if replay:
+            return replay
+        source_id, target_id = request["source_container_id"], request["target_container_id"]
+        if source_id == target_id:
+            raise MembershipError("same_container", "Choose a different destination container", 422)
+        source, target = self._head(source_id), self._head(target_id)
+        self._check_expected(source, request["expected_source_revision"])
+        self._check_expected(target, request["expected_target_revision"])
+        row = self.ws.get_package(package_id)
+        if not row or row.get("owner_container_id") != source_id:
+            raise MembershipError("package_owner_changed", "Package is not owned by the source container")
+        if row.get("package_revision") != request["expected_package_revision"]:
+            raise MembershipError("stale_package_revision", "Package revision changed")
+        _, source_entries, source_packages = self.snapshot(source_id)
+        _, target_entries, target_packages = self.snapshot(target_id)
+        package = source_packages.pop(package_id)
+        package["package_revision"] += 1
+        target_packages[package_id] = package
+        target_entries.extend(item for item in source_entries if item["package_id"] == package_id)
+        source_entries = [item for item in source_entries if item["package_id"] != package_id]
+        return self._commit([(source, source_entries, source_packages), (target, target_entries, target_packages)],
+                            [(row, target_id, package["package_revision"])], rid, digest, actor)
+
+    def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False):
+        """Stage immutable pages, then CAS all heads/owners and the receipt in one transaction.
+
+Inputs are fully resolved snapshots. Preparing rows are invisible; retries reconcile
+their exact digest. Cross-process conflicts cannot expose a partial membership head.
+"""
+        prepared, result_heads = [], []
+        for head, entries, packages in changes:
+            cid, previous = head["container_id"], head["membership_revision"]
+            revision = previous + 1
+            # Entry order is stable for both canonical hashing and keyset pagination.
+            entries = sorted(entries, key=lambda item: item["association_id"])
+            rev_id = digest_id(cid, str(revision))
+            candidate_id = digest_id(rev_id, request_digest)
+            digest = fingerprint({"entries": entries, "packages": packages})
+            included = [item for item in entries if item["decision"] == "include"]
+            objects = {(item["source"]["source_occurrence_id"], item["source"]["source_version_id"])
+                       for item in included}
+            findings = [{"code": "required_member_excluded", "package_id": item["package_id"],
+                         "association_id": item["association_id"]}
+                        for item in entries if item["required"] and item["decision"] == "exclude"]
+            counts = {"packages": len(packages), "included_associations": len(included),
+                      "included_objects": len(objects), "excluded": len(entries) - len(included)}
+            staged = {"unit_id": candidate_id, "container_id": cid, "revision": revision,
+                      "state": "preparing", "digest": digest, "entry_count": len(entries),
+                      "packages_json": json.dumps(packages, sort_keys=True, ensure_ascii=False),
+                      "counts": counts, "findings": findings}
+            old = self.ws._read("cs_membership_revision", candidate_id)
+            if old and old["digest"] != digest:
+                raise MembershipError("stale_preparation", "Retry resolved different source observations")
+            if not old:
+                self.ws._query("CREATE $record CONTENT $doc;",
+                               {"record": self.ws._rid("cs_membership_revision", candidate_id), "doc": staged})
+            # Candidate-specific rows cannot overwrite another writer's preparation.
+            for start in range(0, len(entries), 500):
+                batch = [{"rid": self.ws._rid("cs_membership_entry", digest_id(candidate_id, item["association_id"])),
+                          "doc": {"unit_id": item["association_id"], "revision_id": candidate_id,
+                                  "decision_json": json.dumps(item, sort_keys=True, ensure_ascii=False)}}
+                         for item in entries[start:start + 500]]
+                self.ws._query("FOR $row IN $rows { UPSERT $row.rid CONTENT $row.doc; };", {"rows": batch})
+            stored = list(self._rows("cs_membership_entry", "revision_id = $revision", {"revision": candidate_id}))
+            if fingerprint({"entries": [json.loads(row["decision_json"]) for row in stored], "packages": packages}) != digest:
+                raise MembershipError("incomplete_preparation", "Membership pages failed readback", 503)
+            # Published header points to prepared rows, which remain immutable after commit.
+            header = staged | {"unit_id": rev_id, "entry_revision_id": candidate_id, "state": "committed",
+                               "parent_revision_id": head.get("membership_revision_id"), "committed_at": utcnow()}
+            updated = head | {"membership_revision": revision, "membership_revision_id": rev_id}
+            prepared.append({"head_id": self.ws._rid("cs_container", cid), "expected": previous,
+                             "header_id": self.ws._rid("cs_membership_revision", rev_id), "header": header,
+                             "head": updated})
+            result_heads.append({"container_id": cid, "membership_revision": revision,
+                                 "membership_revision_id": rev_id,
+                                 "parent_revision_id": head.get("membership_revision_id") or "",
+                                 "package_revisions": [{"package_id": pid, "revision": package["package_revision"]}
+                                                       for pid, package in sorted(packages.items())],
+                                 "counts": counts, "findings": findings})
+        result = result_heads[0] | {"heads": result_heads, "receipt_id": receipt_id, "idempotent": False,
+                                   "source_files_modified": False, "projection": {"state": "not_requested"}}
+        owner_rows = []
+        for old, owner, revision in owners:
+            document = {key: value for key, value in old.items() if key != "_new"}
+            if owner:
+                document["accepted_revision_id"] = next(
+                    item["header"]["unit_id"] for item in prepared if item["head"]["container_id"] == owner)
+            owner_rows.append({"rid": self.ws._rid("cs_package", old["unit_id"]),
+                               "new": old.get("_new", False),
+                               "expected_owner": old.get("owner_container_id") or "",
+                               "expected_revision": old.get("package_revision", 0),
+                               "expected_payload": old["payload"],
+                               "doc": document | {"owner_container_id": owner, "package_revision": revision}})
+        audit = {"unit_id": receipt_id, "kind": "membership_command", "fingerprint": request_digest,
+                 "actor": actor, "at": utcnow(), "result": result}
+        try:
+            self.ws._query("""BEGIN TRANSACTION;
+                IF (SELECT * FROM ONLY $receipt) != NONE { THROW 'membership_command_exists'; };
+                FOR $change IN $changes {
+                    LET $old = SELECT * FROM ONLY $change.head_id;
+                    IF ($old.membership_revision ?? 0) != $change.expected { THROW 'stale_membership_revision'; };
+                    CREATE $change.header_id CONTENT $change.header;
+                    UPSERT $change.head_id CONTENT $change.head;
+                };
+                FOR $owner IN $owners {
+                    LET $old = SELECT * FROM ONLY $owner.rid;
+                    IF $owner.new {
+                        IF $old != NONE { THROW 'package_owner_changed'; };
+                    } ELSE {
+                        IF ($old.owner_container_id ?? '') != $owner.expected_owner OR
+                           ($old.package_revision ?? 0) != $owner.expected_revision { THROW 'package_owner_changed'; };
+                        IF $old.payload != $owner.expected_payload { THROW 'stale_membership_proposal'; };
+                    };
+                    UPSERT $owner.rid CONTENT $owner.doc;
+                };
+                CREATE $receipt CONTENT $audit;
+                COMMIT TRANSACTION;""", {"changes": prepared, "owners": owner_rows,
+                                         "receipt": self.ws._rid("cs_audit", receipt_id), "audit": audit})
+        except Exception as exc:
+            saved = self.ws._read("cs_audit", receipt_id)
+            if saved and saved.get("fingerprint") == request_digest:
+                return saved["result"] | {"idempotent": True}
+            # The SDK may surface "not executed" before the transaction's actual THROW.
+            # Reconcile durable heads instead of depending only on that generic text.
+            for change in prepared:
+                current = self.ws.get_container(change["head"]["container_id"])
+                if (current or {}).get("membership_revision", 0) != change["expected"]:
+                    raise MembershipError("stale_membership_revision", "Membership changed; review the new head",
+                                          current_revision=(current or {}).get("membership_revision", 0)) from exc
+            for original, _, _ in owners:
+                current = self.ws.get_package(original["unit_id"])
+                if current and (current.get("package_revision", 0) != original.get("package_revision", 0)
+                                or current.get("owner_container_id") != original.get("owner_container_id")
+                                or current.get("payload") != original.get("payload")):
+                    raise MembershipError("package_owner_changed", "Package changed during membership commit") from exc
+            if any(word in str(exc).lower() for word in ("stale_membership", "package_owner", "conflict", "already exists")):
+                raise MembershipError("stale_membership_revision", "Membership changed; reload before retrying") from exc
+            raise
+        saved = self.ws._read("cs_audit", receipt_id)
+        if not saved:
+            raise MembershipError("commit_unconfirmed", "Membership commit has no readback receipt", 503)
+        return saved["result"]
+
+    def bundle(self, container_id: str, revision: int) -> dict:
+        """Return accepted members of an exact revision, independently of Seal and Move."""
+        header, entries, packages = self.snapshot(container_id, revision)
+        included = [item for item in entries if item["decision"] == "include"]
+        physical = {}
+        for item in included:
+            source = item["source"]
+            identity = (source["source_occurrence_id"], source["source_version_id"])
+            physical.setdefault(identity, source | {"internal_locator": None})
+        result = {"contract": CONTRACT, "container_id": container_id, "membership_revision": revision,
+                "membership_revision_id": header["unit_id"], "membership_digest": header["digest"],
+                "packages": list(packages.values()),
+                "included_associations": included, "physical_source_refs": list(physical.values()),
+                "exclusions_ref": header["unit_id"], "counts": header["counts"],
+                "findings": header["findings"], "source_files_modified": False}
+        return result | {"manifest_digest": fingerprint(result)}

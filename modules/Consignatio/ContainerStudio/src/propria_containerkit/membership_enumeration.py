@@ -1,0 +1,104 @@
+"""Freeze an explicit authorized directory listing for selection, without reading file content."""
+from __future__ import annotations
+
+import os
+import stat
+from pathlib import Path
+
+from .membership import MembershipError, MembershipStore, fingerprint, serialized
+from .workspace import digest_id, utcnow
+
+
+class MembershipEnumeration(MembershipStore):
+    """Store bounded listing pages in existing Studio observations and metadata."""
+
+    @serialized
+    def enumerate(self, request: dict, folder: Path, *, actor: str) -> dict:
+        """List a declared direct/recursive scope completely, recording every inaccessible entry.
+
+Input folder must already pass the app's authorized-root resolver. Output: stable
+enumeration header and first page. Effects: metadata only; no content reads or movement.
+"""
+        key = request.get("request_key")
+        if not key or not actor:
+            raise MembershipError("invalid_command", "Request key and actor required", 422)
+        eid = digest_id("enumeration", actor, key)
+        digest = fingerprint(request)
+        old = self.ws._read("cs_meta", eid)
+        if old:
+            if old.get("fingerprint") != digest:
+                raise MembershipError("idempotency_key_reused", "Request key already names another scope")
+            if old.get("state") == "listing":
+                raise MembershipError("enumeration_interrupted", "Listing was interrupted; request a new enumeration")
+            return self.page_enumeration(eid)
+        header = {"unit_id": eid, "kind": "membership_enumeration", "fingerprint": digest,
+                  "scope": request, "state": "listing", "started_at": utcnow(),
+                  "observation_basis": "live_directory_listing_not_atomic_snapshot"}
+        self.ws._write("cs_meta", eid, header)
+        stack, pending, errors, count = [folder], [], [], 0
+        while stack:
+            directory = stack.pop()
+            try:
+                if directory.is_symlink() or not directory.resolve().is_relative_to(folder):
+                    errors.append({"path": directory.relative_to(folder).as_posix(), "code": "scope_changed"})
+                    continue
+                with os.scandir(directory) as children:
+                    for entry in children:
+                        path = Path(entry.path)
+                        relative = path.relative_to(folder).as_posix()
+                        if not request.get("include_hidden", False) and any(part.startswith(".") for part in path.relative_to(folder).parts):
+                            continue
+                        try:
+                            info = entry.stat(follow_symlinks=False)
+                        except OSError as exc:
+                            errors.append({"path": relative, "code": "stat_failed", "message": str(exc)})
+                            continue
+                        if (not request.get("include_hidden", False) and
+                                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 2)):
+                            continue
+                        kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
+                                "directory" if stat.S_ISDIR(info.st_mode) else "file")
+                        oid = digest_id("enumeration-entry", eid, relative)
+                        row = {"unit_id": oid, "enumeration_id": eid, "container_id": None,
+                               "package_id": None, "uri": path.as_uri(), "path": relative,
+                               "role": "support", "kind": kind, "selectable": kind == "file",
+                               "payload": {"uri": path.as_uri(), "path": relative, "kind": kind,
+                                           "size": info.st_size, "version_id": None,
+                                           "metadata": {"modified_ns": info.st_mtime_ns}}}
+                        pending.append((oid, row))
+                        count += 1
+                        if len(pending) >= 500:
+                            self.ws._write_many("cs_occurrence", pending)
+                            pending = []
+                        if kind == "directory" and request["scope"] == "recursive":
+                            stack.append(path)
+            except OSError as exc:
+                errors.append({"path": directory.relative_to(folder).as_posix(),
+                               "code": "listing_failed", "message": str(exc)})
+        if pending:
+            self.ws._write_many("cs_occurrence", pending)
+        header.update(state="complete" if not errors else "partial", entry_count=count,
+                      coverage="complete" if not errors else "partial", findings=errors, completed_at=utcnow())
+        self.ws._write("cs_meta", eid, header)
+        return self.page_enumeration(eid)
+
+    def page_enumeration(self, enumeration_id: str, after: str = "", limit: int = 250) -> dict:
+        """Read a stable page of a saved listing; no later file becomes implicitly selected."""
+        header = self.ws._read("cs_meta", enumeration_id)
+        if not header or header.get("kind") != "membership_enumeration":
+            raise MembershipError("enumeration_not_found", "Unknown enumeration", 404)
+        if not 1 <= limit <= 1000:
+            raise MembershipError("invalid_page_size", "Page size must be 1–1000", 422)
+        prefix = enumeration_id + ":"
+        if after and not after.startswith(prefix):
+            raise MembershipError("cursor_scope_mismatch", "Cursor belongs to another enumeration")
+        rows = self.ws._query("SELECT * FROM cs_occurrence WHERE enumeration_id = $enumeration "
+                              "AND unit_id > $after ORDER BY unit_id LIMIT $limit;",
+                              {"enumeration": enumeration_id, "after": after[len(prefix):] if after else "",
+                               "limit": limit + 1})
+        entries = [self.ws._strip(row) for row in rows[:limit]]
+        return {"enumeration_id": enumeration_id, "scope": header["scope"], "state": header["state"],
+                "coverage": header.get("coverage", "incomplete"), "count": header.get("entry_count", 0),
+                "observation_basis": header["observation_basis"], "findings": header.get("findings", []),
+                "entries": entries, "source_files_modified": False,
+                "next_cursor": prefix + entries[-1]["unit_id"] if len(rows) > limit else None}

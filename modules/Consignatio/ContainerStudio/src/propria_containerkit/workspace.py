@@ -28,7 +28,7 @@ from .workspace_lock import EmbeddedWorkspaceLock, WorkspaceLocked
 SCHEMA_VERSION = "1.0.0"
 UNIT_CONTRACT = "container-studio.unit/v1"
 TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding", "cs_audit", "cs_outbox", "cs_meta",
-          "cs_alias")
+          "cs_alias", "cs_membership_revision", "cs_membership_entry")
 SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
 _ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -355,6 +355,10 @@ class SurrealWorkspace:
             self._ensure_relation_table()
             for name in ("cs_occurrence", "cs_package", "cs_finding"):
                 self._query(f"DEFINE INDEX IF NOT EXISTS {name}_container ON {name} FIELDS container_id CONCURRENTLY;")
+            self._query("DEFINE INDEX IF NOT EXISTS cs_membership_entry_page ON cs_membership_entry "
+                        "FIELDS revision_id, unit_id;")
+            self._query("DEFINE INDEX IF NOT EXISTS cs_occurrence_enumeration ON cs_occurrence "
+                        "FIELDS enumeration_id, unit_id;")
             self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT})
             self._connected = True
             self._lifecycle = "ready"
@@ -588,6 +592,13 @@ class SurrealWorkspace:
         A rescan replaces what an earlier scan proposed; otherwise rows the detectors no longer produce (a
         stale finding, the 4,257 files a fixed grouping no longer gives a container) would stay (fix 2026-11-05).
         """
+        container = self.get_container(container_id)
+        owned = self._query("SELECT VALUE unit_id FROM cs_package WHERE "
+                            "container_id = $container AND (package_revision ?? 0) > 0 LIMIT 1;",
+                            {"container": container_id})
+        if (container and container.get("record_kind") == "working") or owned:
+            # Accepted snapshots and their observations survive discovery replacement.
+            return {}
         packages = self._list("cs_package", where="container_id = $container_id",
                               variables={"container_id": container_id}, limit=50000)
         selections = {r["unit_id"]: r.get("selection") or "pending" for r in packages}
@@ -612,12 +623,22 @@ class SurrealWorkspace:
         occurrences: list[tuple[str, dict]] = []
         edges: list[tuple[str, str, str, str, str, dict]] = []
         for c in report.containers:
+            current = self.get_container(c.id)
+            if current and current.get("record_kind") == "working":
+                continue
             self._write("cs_container", c.id, {"unit_id": c.id, "container_id": c.id, "provider": c.provider,
                 "export_key": c.export_key, "account_id": c.account_id, "confidence": c.confidence,
                 "member_count": len(c.members), "source_label": source_label, "indexed_at": stamp,
                 "payload": c.as_dict()})
             saved["containers"] += 1
         for p in report.packages:
+            current = self.get_package(p.id)
+            if current and current.get("package_revision", 0) > 0:
+                proposal_id = digest_id("rescan-proposal", p.id, json.dumps(p.as_dict(), sort_keys=True))
+                self._write("cs_meta", proposal_id, {"unit_id": proposal_id, "kind": "package_proposal",
+                            "package_id": p.id, "indexed_at": stamp, "payload": p.as_dict()})
+                # Discovery is a proposal; it cannot overwrite accepted identity or decisions.
+                continue
             selection = previous_selection.get(p.id, p.selection)
             pdata = p.as_dict()
             pdata["selection"] = selection
@@ -766,6 +787,13 @@ class SurrealWorkspace:
         opening it. Output: counts removed. Never touches source files. Package triage choices are
         not carried over; callers merge only containers whose packages are all pending.
         """
+        current = self.get_container(container_id)
+        if current and current.get("record_kind") == "working":
+            raise ValueError("Working membership must be edited through revisioned commands")
+        if self._query("SELECT VALUE unit_id FROM cs_package WHERE container_id = $container "
+                       "AND (package_revision ?? 0) > 0 LIMIT 1;",
+                       {"container": container_id}):
+            raise ValueError("Discovery has accepted packages; preserve its original source observations")
         packages = [r["unit_id"] for r in self._query(
             "SELECT unit_id FROM cs_package WHERE container_id = $c;", {"c": container_id}) or []]
         counted = self._query("SELECT count() AS n FROM cs_occurrence WHERE container_id = $c GROUP ALL;",
@@ -872,6 +900,8 @@ class SurrealWorkspace:
         docs = [self._read("cs_package", k) for k in ids]
         if any(x is None for x in docs):
             raise KeyError("Package selection contains unknown ID")
+        if any(x.get("package_revision", 0) > 0 for x in docs):
+            raise ValueError("Accepted packages require revisioned membership commands")
         changed = []
         for id_, pkg in zip(ids, docs):
             if pkg["selection"] == action:
@@ -903,6 +933,8 @@ class SurrealWorkspace:
         container = self.get_container(container_id)
         if container is None:
             raise KeyError("This container no longer exists (merged or removed)")
+        if container.get("record_kind") == "working":
+            raise ValueError("Revisioned membership requires its exact membership bundle; legacy Accept moves files")
         packages = self.list_packages(container_id=container_id, limit=10000)
         if kept_only:
             packages = [p for p in packages if p["selection"] == "keep"]

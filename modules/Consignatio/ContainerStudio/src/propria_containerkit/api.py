@@ -259,7 +259,7 @@ def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -
     return root_id, "/".join(parts), resolved
 
 
-_TREE_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_TREE_CACHE: dict[tuple[str, str], tuple[float, list[dict]]] = {}
 _TREE_TTL = 300.0
 
 
@@ -268,12 +268,13 @@ def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
 
     The B2 FUSE mount answers each stat with a round trip (about 70 ms) and does not report entry types
     in its directory listing, so 1,354 entries at the vault root took 99 s one at a time (live, 2026-11-04).
-    Results are cached for five minutes per folder. Read-only.
+    Results are cached for five minutes per folder and root-relative subpath, because legacy
+    child-root aliases and their parent root need different entry paths for the same folder. Read-only.
     """
     import time
     from concurrent.futures import ThreadPoolExecutor
     import stat as statmod
-    key = str(folder)
+    key = (str(folder), sub)
     hit = _TREE_CACHE.get(key)
     if hit and time.monotonic() - hit[0] < _TREE_TTL:
         return hit[1]
@@ -361,6 +362,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if getattr(app.state, "database_error", None):
             raise HTTPException(503, detail=app.state.database_error)
         return ws
+
+    from .membership_api import membership_router
+    app.include_router(membership_router(available, config, roots))
 
     @app.get("/api/health")
     def health():
