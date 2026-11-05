@@ -127,8 +127,8 @@ commands; hosted writes use the existing signed-in subject, desktop uses local o
     @router.post("/membership/enumerations")
     def enumerate_scope(body: EnumerateScope, request: Request):
         """Persist a complete scoped directory enumeration; does not discover or accept packages."""
-        from .membership_enumeration import MembershipEnumeration
         from .api import resolve_scoped
+        from .membership_enumeration import MembershipEnumeration
         try:
             _, _, folder = resolve_scoped(roots, body.root_id, body.subpath)
         except (PermissionError, ValueError) as exc:
@@ -156,6 +156,19 @@ commands; hosted writes use the existing signed-in subject, desktop uses local o
             raise HTTPException(404, "Unknown package proposal")
         return {"proposal_id": package_id, "proposal_revision": fingerprint(package["payload"]),
                 "package": package, "owner_container_id": package.get("owner_container_id")}
+
+    @router.get("/membership/proposals/{package_id}/rescans")
+    def rescan_proposals(package_id: str, after: str = "", limit: int = Query(250, ge=1, le=1000)):
+        """List retained detector proposal references; reads only metadata and changes no membership."""
+        from .membership_proposals import MembershipProposals
+        return invoke(MembershipProposals(available()).list_rescans, package_id, after, limit)
+
+    @router.get("/membership/proposals/{package_id}/rescans/{proposal_id}")
+    def rescan_comparison(package_id: str, proposal_id: str, after: str = "",
+                          limit: int = Query(250, ge=1, le=1000)):
+        """Read paged definition differences against accepted pins; never rescans or adopts changes."""
+        from .membership_proposals import MembershipProposals
+        return invoke(MembershipProposals(available()).compare, package_id, proposal_id, after, limit)
 
     @router.get("/containers/{container_id}/membership")
     def membership(container_id: str, revision: int | None = Query(None, ge=1),
