@@ -1,0 +1,2 @@
+Invented attachment for the scaffold's synthetic detector preview.
+This file is not user data, evidence, or a recovered export.

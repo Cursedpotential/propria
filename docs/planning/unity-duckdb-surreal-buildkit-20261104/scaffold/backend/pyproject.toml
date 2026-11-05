@@ -1,0 +1,12 @@
+[project]
+name = "propria-catalog-ingest-handoff"
+version = "0.0.0"
+description = "Inert integration stubs; not a production ingest package"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+
+# TODO(codex) [P0]: integrate dependencies in the existing runtime after compatibility readback.
+# No entry points, installer, or service registration are defined in this scaffold.
