@@ -77,7 +77,12 @@ async def check():
         fields = {key: re.search('name="' + key + '" value="([^"]+)"', consent.text).group(1)
                   for key in ('txn_id', 'csrf_token')}
         bad_csrf = await client.post('/oauth/native-docstore/consent', data={**fields, 'csrf_token': 'wrong', 'action': 'approve'})
-        assert bad_csrf.status_code == 403
+        assert bad_csrf.status_code == 400 and 'Invalid or expired consent token' in bad_csrf.text
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url='https://auth.example') as other_browser:
+            no_cookie = await other_browser.post('/oauth/native-docstore/consent',
+                                                  data={**fields, 'action': 'approve'})
+            assert no_cookie.status_code == 403 and 'session mismatch' in no_cookie.text
         approval = await client.post('/oauth/native-docstore/consent', data={**fields, 'action': 'approve'})
         assert approval.status_code == 302, approval.text
         upstream = parse_qs(urlsplit(approval.headers['location']).query)
