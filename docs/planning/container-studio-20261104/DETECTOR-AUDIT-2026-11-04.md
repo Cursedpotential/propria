@@ -68,3 +68,21 @@ it is deployed.
   opens its set with `merged_from`). Left as they are: "Takeout - matt.salemnet" (extracted folder, not a part set)
   and the mixed "b2-vault-v1" / "source" rows. Workspace now 45 containers.
 
+## Sample check, two folders per detector (owner 2026-11-05: "make sure each thing can be detected")
+
+| Detector | Sample folder | Result | Verdict |
+|---|---|---|---|
+| facebook | meta-2024-Apr-30-22-04-48 | 18 Messenger threads | OK |
+| facebook | social backup (fb) | 30 threads | OK |
+| snapchat | social backup (snap data) | 20 packages (10 chats, 9 snap activity, memories) | OK |
+| snapchat | Snap_Export_2024-11-24 | 1 memories collection (no chat history in this export) | OK |
+| snapchat | Snap_Export_2025-04-25 | 0 packages, no finding: the 2025 layout links chats from onclick buttons | Fixed in 4f433e45 |
+| ai_chat | Raw AI Chats | 8 conversations, mixed-folder finding | OK |
+| ai_chat | Google AI Studio | 0 packages: 13 extensionless AI Studio prompt JSON files (21 others are app ZIPs) | Fixed in 4f433e45 |
+| phone | Call Data | generic: "+1 (810) 353-3592 2.pdf" not read as a number | Fixed in 4f433e45 |
+| google_takeout | set 20250302T161649Z | 27 service packages | OK |
+| google_takeout | set 20250209T092609Z | 0 packages: both copies are invalid ZIPs (one a stub) | OK (data) |
+| none | sms (SMS Backup XML, 708 files), Call Data conversation CSVs, mbox (8 .mbox) | generic | No detector: owner to decide on SMS/email providers |
+
+Rescan of the three fixed samples follows the next rz41 deploy.
+
