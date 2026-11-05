@@ -44,6 +44,7 @@
 .studio-count { margin-left: 6px; color: #8593a3; font-size: 11px; white-space: nowrap; }
 .studio-note, .studio-success { margin: 8px 0; padding: 7px 10px; border: 1px solid #2f4a66; border-radius: 6px; background: #121c26; color: #cfe6ff; }
 .studio-success { display: flex; gap: 8px; align-items: flex-start; }
+.studio-transfer { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .studio-success svg { color: #57b2ff; flex: none; margin-top: 1px; }
 .studio-error { margin: 8px 0; color: #f0a7a0; }
 .studio-footnote { margin: 8px 0 0; color: #6f7c8a; font-size: 11px; }

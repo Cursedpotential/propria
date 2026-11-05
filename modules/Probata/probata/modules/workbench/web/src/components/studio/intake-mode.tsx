@@ -167,8 +167,8 @@ function SelectionTray({ containerId, onOpenContainer }: { containerId: string |
       {outcome?.state === "submitted" && <p role="status" className="studio-note">Accept is running in Temporal.</p>}
       {outcome?.state === "failed" && <p role="alert" className="studio-error">{outcome.detail || "Accept failed. Retry to resume the workflow."}</p>}
       {execution.isError && <p role="alert" className="studio-error">{execution.error.message}</p>}
-      {outcome?.state === "accepted" && outcome.receipt && <div className="studio-success" role="status">
-        <span>{outcome.receipt.si_marked} copies marked. {outcome.receipt.member_count} members verified in Case Vault. Intake catalog revision {outcome.receipt.catalog_revision}.</span>
+      {outcome?.state === "accepted" && outcome.receipt && <div className="studio-note studio-transfer" role="status">
+        <span>Marked {outcome.receipt.si_marked} · Verified {outcome.receipt.member_count} in Case Vault · Intake catalog revision {outcome.receipt.catalog_revision}</span>
         <small className="studio-mono">{outcome.receipt.destination}</small>
       </div>}
       <h4 className="studio-subtitle">Outbox</h4>

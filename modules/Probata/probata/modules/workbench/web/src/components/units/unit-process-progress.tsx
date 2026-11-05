@@ -3,16 +3,18 @@ import { ContainerWorkflowSteps } from "@/components/intake/container-page";
 import { PackageProcessPanel } from "@/components/intake/package-process-panel";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { packageProcessParam } from "@/lib/intake-client";
-import { useBrowserSearchParams } from "@/lib/router-compat";
+import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 
 /** Show the real progress of the selected package's latest process run, and of the container marking run when one is stored.
- * Inputs: the `unit` URL parameter (package id) and its `wf_<package>` workflow parameter; `container` and `mark_wf` for the marking run. Output: the same polled members table as the Source Package card
- * (detected format, route, step, record count, errors, reader link for verified members) and the marking steps. Effects: read-only polling on the 1 s then 3 s schedule; nothing is started from here.
- * Choose it in the Activity / Workflow card; start runs from the package page.
+ * Inputs: the selected `context_unit` (or legacy `unit`) and its package-specific workflow parameter;
+ * `container` and `mark_wf` for the marking run. Output: member format, route, state, record count and reader links.
+ * Effects: polls Temporal and starts processing only when the user clicks Process for a canonical package.
  */
 export function UnitProcessProgress() {
   const params = useBrowserSearchParams();
-  const packageId = params.get("unit") || "";
+  const navigate = useAppNavigate();
+  const canonicalPackageId = params.get("context_unit") || "";
+  const packageId = canonicalPackageId || params.get("unit") || "";
   const workflowId = packageId ? params.get(packageProcessParam(packageId)) || "" : "";
   const containerId = params.get("container") || "";
   const markWorkflow = params.get("mark_wf") || "";
@@ -21,8 +23,11 @@ export function UnitProcessProgress() {
   return (
     <div className="space-y-3 p-4 text-sm dremio-ui" aria-label="Processing progress">
       {containerId && markWorkflow && <ContainerWorkflowSteps containerId={containerId} workflowId={markWorkflow} />}
-      {packageId && !workflowId && empty("No processing run for this package", `Package ${packageId.slice(0, 8)} has no run recorded in this URL. Choose Process on its page.`)}
-      {packageId && workflowId && <PackageProcessPanel readOnly packageId={packageId} workflowId={workflowId} onWorkflow={() => undefined} readerHref={(reader) => intakeWorkspaceHref(params, reader)} />}
+      {packageId && !canonicalPackageId && !workflowId && empty("No processing run for this package", `Package ${packageId.slice(0, 8)} has no run recorded in this URL. Choose Process on its page.`)}
+      {packageId && (canonicalPackageId || workflowId) && <PackageProcessPanel readOnly={!canonicalPackageId}
+        packageId={packageId} workflowId={workflowId || undefined}
+        onWorkflow={(id) => void navigate.replace(intakeWorkspaceHref(params, { [packageProcessParam(packageId)]: id }))}
+        readerHref={(reader) => intakeWorkspaceHref(params, reader)} />}
     </div>
   );
 }

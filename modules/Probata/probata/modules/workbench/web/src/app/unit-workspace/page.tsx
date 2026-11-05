@@ -78,6 +78,7 @@ export function SelectedUnitWorkspace() {
   const datasetRoute = useCurrentPath() === "/datasets";
   const requestedSection = requestedView === "units" || params.has("source_selection") || SOURCES_PARAMS.some((key) => params.has(key)) ? "package"
     : requestedView === "reader" ? "viewer"
+    : requestedView === "process" ? "workflow"
     : params.has("dataset") || requestedView === "datasets" || datasetRoute ? "chunks" : null;
   const selectionKey = JSON.stringify([handle, params.get("context_unit"), params.get("occurrence"), params.get("version"), params.get("generation"), requestedView, params.get("dataset"), params.get("source_selection")]);
   const initialSection = requestedSection || (handle ? "chunks" : null);

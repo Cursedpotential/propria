@@ -37,7 +37,7 @@ function entityFor(node: DremioNode, units: CatalogUnit[]): CatalogEntity | unde
 /** Catalog mode of the Source Package card: the Dremio view of accepted data (plan D8, D11).
  * Inputs: URL state (`catalog` = open type folder or container). Output: one tree (type folders → containers → packages), a listing
  * with a Type column, and the details panel with wiki, labels, details and lineage. Effects: reads `/api/unit-catalog`; opening a package
- * navigates to the nine-card unit workspace with that package selected. Nothing is written. Choose it for accepted containers;
+ * opens its Activity / Workflow card with the canonical package selected. Nothing is written. Choose it for accepted containers;
  * the Intake mode (Container Studio) is for finding and accepting them.
  */
 export function CatalogMode() {
@@ -71,7 +71,11 @@ export function CatalogMode() {
   const openPackage = (node: DremioNode) => {
     const unit = units.find((entry) => entry.unit_id === node.meta?.unitId);
     if (!unit) return;
-    void navigate.push(intakeWorkspaceHref(params, { ...packageWorkspaceParams(unit), view: null, source_mode: null, [CATALOG_NODE_PARAM]: null, package: null, preview_handle: null, resource: null, source_selection: null, dataset: null }));
+    void navigate.push(intakeWorkspaceHref(params, {
+      ...packageWorkspaceParams(unit), view: "process", source_mode: null, [CATALOG_NODE_PARAM]: null,
+      studio_view: null, studio_container: null, studio_root: null, studio_path: null,
+      unit: null, package: null, preview_handle: null, resource: null, source_selection: null, dataset: null,
+    }));
   };
   const openNode = (node: DremioNode) => {
     if (node.meta?.kind === "package") return openPackage(node);
