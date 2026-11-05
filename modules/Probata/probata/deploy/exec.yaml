@@ -241,7 +241,6 @@ services:
       # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
       PLATFORM_API_URL: http://127.0.0.1:8000
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
-      PROPRIA_WORKSPACE_URL: ${PROPRIA_WORKSPACE_URL:-http://100.91.190.107:8765}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}
       MCP_DIRECT_BYPASS_ALLOWED: ${MCP_DIRECT_BYPASS_ALLOWED:-false}
@@ -279,7 +278,8 @@ services:
       PROPRIA_WORKSPACE_DATABASE: context
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
       PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
-      # Activities of the Go Intake workflows still run on the Superindex worker's queue.
+      # Go workflow starts (workspace prepare, package process); their activities still run on the Superindex
+      # worker's queue. The Workbench /workspaces routes call Intake's workspace code in this process.
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}

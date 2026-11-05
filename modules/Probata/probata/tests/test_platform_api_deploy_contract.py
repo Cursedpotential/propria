@@ -72,6 +72,15 @@ def test_no_internal_service_token_or_bearer_is_mounted() -> None:
         "/run/secrets/intake-catalog-readonly",
         "/run/secrets/casebible-b2.json",
         "/run/secrets/workbench-pg-reader",
+        # Container Studio (D9) and the intake/context login the Intake routes use (CP step 3).
+        "/run/secrets/container-studio-password",
+        "/run/secrets/propria-workspace-password",
+        # Purge receipts (intake.unit_purge_receipt) and the CS read-only Superindex reader.
+        "/run/secrets/platform-database-url",
+        "/run/secrets/si-reader-dsn",
+        # Outbound credential for the DuckDB ELT service, carried over from the Superindex with Intake's
+        # duckdb_api routes (2026-11-05). It is presented to that service; nothing calls this app with it.
+        "/run/secrets/duckdb-elt-token",
     }
     environment = service["environment"]
     assert "PLATFORM_API_BEARER_SECRET_FILE" not in environment

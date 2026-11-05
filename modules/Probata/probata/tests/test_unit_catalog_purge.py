@@ -168,3 +168,63 @@ def test_catalog_key_matches_intake():
         ).encode()
     ).hexdigest()
     assert catalog_key(MATTER, "u1") == expected
+
+
+def _seed_processed(unit: str, *, shared: bool = False):
+    """A unit with one lookup source s0, its source row, one generation and two records (as Intake writes them)."""
+    base = _seed(unit, 3, 1)
+
+    async def seed(db):
+        await base(db)
+        await db.query("CREATE $id CONTENT {digest: 'd'};", {"id": RecordID("context_source", "s0")})
+        await db.query("CREATE $id CONTENT {source_key: 's0'};", {"id": RecordID("context_generation", "g0")})
+        for n in range(2):
+            await db.query(
+                "CREATE context_record CONTENT {unit_id: $u, ordinal: $n, generation_key: 'g0'};", {"u": unit, "n": n}
+            )
+        await db.query("CREATE context_source:o CONTENT {digest: 'keep'};")
+        if shared:
+            await db.query(
+                "CREATE context_unit_source_lookup CONTENT $doc;",
+                {"doc": {"scope": SCOPE, "matter_id": MATTER, "unit_id": "twin", "source_key": "s0"}},
+            )
+
+    return seed
+
+
+async def _processed_left(db):
+    tables = ("context_record", "context_generation", "context_source")
+    left = {t: len(await read(db, f"SELECT VALUE id FROM {t};", {}) or []) for t in tables}
+    return left, await _remaining(db)
+
+
+def test_include_processed_dry_run_counts_and_deletes_nothing(harness):
+    state, http = harness
+    state["seed"], state["check"] = _seed_processed("u1"), _processed_left
+    body = {"unit_id": "u1", "expected_revision": 3, "reason": "x", "include_processed": True, "dry_run": True}
+    response = http.post("/api/unit-catalog/commands/purge", json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["processed"] == {"records": 2, "generations": 1, "sources": 1, "stream_receipts": 0}
+    assert state["db_check"][0] == {"context_record": 2, "context_generation": 1, "context_source": 2}
+    assert state["journal"].receipts == []
+
+
+def test_include_processed_deletes_only_this_units_rows(harness):
+    state, http = harness
+    state["seed"], state["check"] = _seed_processed("u1"), _processed_left
+    body = {"unit_id": "u1", "expected_revision": 3, "reason": "owner purge", "include_processed": True}
+    response = http.post("/api/unit-catalog/commands/purge", json=body)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "purged"
+    # The unrelated context_source:o and the other unit's lookup stay.
+    assert state["db_check"] == ({"context_record": 0, "context_generation": 0, "context_source": 1}, (["other"], []))
+    assert "2 records, 1 generations, 1 sources" in state["journal"].receipts[0]["reason"]
+
+
+def test_include_processed_refuses_shared_sources(harness):
+    state, http = harness
+    state["seed"], state["check"] = _seed_processed("u1", shared=True), _processed_left
+    body = {"unit_id": "u1", "expected_revision": 3, "reason": "x", "include_processed": True}
+    response = http.post("/api/unit-catalog/commands/purge", json=body)
+    assert response.status_code == 409 and "twin" in response.json()["detail"]
+    assert state["db_check"][0]["context_record"] == 2

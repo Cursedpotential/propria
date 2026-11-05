@@ -11,7 +11,13 @@ POST /api/unit-catalog/commands/purge {unit_id, expected_revision, reason}
 - 404 when the unit is absent (so a second call changes nothing and writes no receipt); 409 when
   ``expected_revision`` differs from the row's projection revision (the ``revision`` GET /api/unit-catalog/{id}
   returns); 409 when the unit has processed records (context_record / context_generation) or a process run
-  (intake.package_process_receipt).
+  (intake.package_process_receipt), unless ``include_processed`` is true.
+- ``include_processed: true`` (added 2026-11-05 for the owner's purge of the test Accept "+12025550197") also deletes,
+  in the same transaction, the unit's ``context_record`` rows, the ``context_generation`` and ``context_source`` rows
+  they and the lookups point at, and its ``context_stream_receipt`` rows. It refuses with 409 when another unit's
+  lookup or record shares one of those sources or generations, so only this unit's own rows go. A process-run row in
+  the PostgreSQL journal is left there (it is history) and named in the response.
+- ``dry_run: true`` returns what would be deleted and deletes nothing.
 - Writes one receipt row to ``intake.unit_purge_receipt`` in the PostgreSQL process journal after the SurrealDB
   commit. The two stores share no transaction: if the receipt insert fails, the delete stands and the route
   answers 500 naming the missing receipt.
@@ -41,13 +47,22 @@ SCOPE = "intake-probata-rebuild-20261029"
 CATALOG = "context_unit_catalog"
 LOOKUP = "context_unit_source_lookup"
 
-PURGE_SQL = """BEGIN TRANSACTION;
+PURGE_HEAD = """BEGIN TRANSACTION;
 LET $old = (SELECT * FROM ONLY $id);
 IF $old = NONE { THROW 'context_unit_catalog_absent'; };
-IF $old.revision != $expected { THROW 'context_unit_catalog_conflict'; };
-DELETE context_unit_source_lookup WHERE scope = $scope AND matter_id = $matter AND unit_id = $unit;
+IF $old.revision != $expected { THROW 'context_unit_catalog_conflict'; };"""
+PURGE_TAIL = """DELETE context_unit_source_lookup WHERE scope = $scope AND matter_id = $matter AND unit_id = $unit;
 DELETE $id;
 COMMIT TRANSACTION;"""
+# Processed rows, deleted only with include_processed and only for tables that hold some (a DELETE on a table that
+# was never defined fails in SurrealDB 3).
+PROCESSED_DELETES = {
+    "records": "DELETE context_record WHERE unit_id = $unit;",
+    "generations": "DELETE context_generation WHERE id IN $generation_ids;",
+    "sources": "DELETE context_source WHERE id IN $source_ids;",
+    "stream_receipts": "DELETE context_stream_receipt WHERE unit_id = $unit;",
+}
+PURGE_SQL = PURGE_HEAD + "\n" + PURGE_TAIL
 
 RECEIPT_SQL = """INSERT INTO intake.unit_purge_receipt
  (unit_id, matter_id, catalog_key, revision, lookup_count, actor, reason)
@@ -73,6 +88,8 @@ class PurgeCommand(BaseModel):
     unit_id: str = Field(min_length=1, max_length=512)
     expected_revision: int = Field(ge=1)
     reason: str = Field(min_length=1, max_length=1000)
+    include_processed: bool = False
+    dry_run: bool = False
 
 
 class PurgeRefused(Exception):
@@ -150,19 +167,58 @@ async def purge_unit(db: Any, journal: Journal, command: PurgeCommand, *, matter
         )
         or []
     )
-    processed = await read(db, "SELECT VALUE id FROM context_record WHERE unit_id = $unit LIMIT 1;", scoped)
     keys = sorted({r["source_key"] for r in lookups if r.get("source_key")})
-    if not processed and keys:
-        processed = await read(
-            db, "SELECT VALUE id FROM context_generation WHERE source_key IN $keys LIMIT 1;", {"keys": keys}
+    found = await processed_rows(db, unit, keys)
+    counts = {name: len(found[name]) for name in PROCESSED_DELETES}
+    if any(counts.values()) and not command.include_processed:
+        raise PurgeRefused(
+            409,
+            f"Unit {unit} has processed records in intake/context ({_counted(counts)}); it is not test data to purge."
+            " Send include_processed: true to delete them with the unit",
         )
-    if processed:
-        raise PurgeRefused(409, f"Unit {unit} has processed records in intake/context; it is not test data to purge")
     run = await journal.process_run(unit)
-    if run:
+    if run and not command.include_processed:
         raise PurgeRefused(409, f"Unit {unit} has a process run ({run}); it is not test data to purge")
+    if command.include_processed:
+        shared = (
+            await read(
+                db,
+                "SELECT VALUE unit_id FROM context_unit_source_lookup WHERE source_key IN $keys AND unit_id != $unit;",
+                {"keys": found["source_keys"], "unit": unit},
+            )
+            or []
+        ) + (
+            await read(
+                db,
+                "SELECT VALUE unit_id FROM context_record WHERE generation_key IN $gkeys AND unit_id != $unit;",
+                {"gkeys": found["generation_keys"], "unit": unit},
+            )
+            or []
+        )
+        if shared:
+            raise PurgeRefused(
+                409, f"Unit {unit} shares sources or generations with units {sorted(set(map(str, shared)))}; not purged"
+            )
+    plan = {
+        "unit_id": unit,
+        "revision": command.expected_revision,
+        "lookup_count": len(lookups),
+        "processed": counts,
+        "process_run": run,
+    }
+    if command.dry_run:
+        return {"status": "dry_run", **plan}
+    deletes = [PROCESSED_DELETES[name] for name in PROCESSED_DELETES if counts[name]]
+    sql = "\n".join([PURGE_HEAD, *deletes, PURGE_TAIL])
+    variables = {
+        "id": record,
+        "expected": command.expected_revision,
+        "generation_ids": found["generations"],
+        "source_ids": found["sources"],
+        **scoped,
+    }
     try:
-        await statements(db, PURGE_SQL, {"id": record, "expected": command.expected_revision, **scoped})
+        await statements(db, sql, variables)
     except RuntimeError as exc:
         text = str(exc)
         if "context_unit_catalog_absent" in text:
@@ -177,7 +233,7 @@ async def purge_unit(db: Any, journal: Journal, command: PurgeCommand, *, matter
         "revision": command.expected_revision,
         "lookup_count": len(lookups),
         "actor": actor,
-        "reason": command.reason,
+        "reason": command.reason + (f" [also deleted: {_counted(counts)}]" if any(counts.values()) else ""),
     }
     try:
         written = await journal.write_receipt(receipt)
@@ -187,7 +243,69 @@ async def purge_unit(db: Any, journal: Journal, command: PurgeCommand, *, matter
             f"Unit {unit} was purged from SurrealDB, but the receipt in intake.unit_purge_receipt was not written: "
             f"{type(exc).__name__}: {exc}"
         ) from exc
-    return {"status": "purged", **receipt, **written}
+    return {"status": "purged", **receipt, **written, "processed": counts, "process_run": run}
+
+
+def _counted(counts: dict[str, int]) -> str:
+    """Render row counts as 'N records, N generations, ...' for messages and receipts."""
+    return ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in counts.items() if n) or "none"
+
+
+async def processed_rows(db: Any, unit: str, lookup_keys: list[str]) -> dict[str, list[Any]]:
+    """Find the unit's processed rows in intake/context; read-only.
+
+    Inputs: a client, the unit, the source keys of its lookup rows. Output: ``records``, ``generations``,
+    ``sources`` and ``stream_receipts`` (record IDs), plus the ``source_keys`` and ``generation_keys`` involved.
+    Generations are those the unit's records name and those built from its lookup sources; sources are those keys.
+    """
+    from surrealdb import RecordID
+
+    records = await read(db, "SELECT id, generation_key FROM context_record WHERE unit_id = $unit;", {"unit": unit})
+    records = records or []
+    gkeys = {str(r["generation_key"]) for r in records if r.get("generation_key")}
+    by_source = (
+        await read(
+            db, "SELECT id, source_key FROM context_generation WHERE source_key IN $keys;", {"keys": lookup_keys}
+        )
+        if lookup_keys
+        else []
+    ) or []
+    by_record = (
+        await read(
+            db,
+            "SELECT id, source_key FROM context_generation WHERE id IN $ids;",
+            {"ids": [RecordID("context_generation", k) for k in sorted(gkeys)]},
+        )
+        if gkeys
+        else []
+    ) or []
+    generations = {str(g["id"]): g for g in [*by_source, *by_record]}
+    source_keys = sorted(set(lookup_keys) | {str(g["source_key"]) for g in generations.values() if g.get("source_key")})
+    generation_keys = sorted(gkeys | {_key(g["id"]) for g in generations.values()})
+    sources = (
+        await read(
+            db,
+            "SELECT VALUE id FROM context_source WHERE id IN $ids;",
+            {"ids": [RecordID("context_source", k) for k in source_keys]},
+        )
+        if source_keys
+        else []
+    ) or []
+    receipts = await read(db, "SELECT VALUE id FROM context_stream_receipt WHERE unit_id = $unit;", {"unit": unit})
+    return {
+        "records": [r["id"] for r in records],
+        "generations": [g["id"] for g in generations.values()],
+        "sources": list(sources),
+        "stream_receipts": list(receipts or []),
+        "source_keys": source_keys,
+        "generation_keys": generation_keys,
+    }
+
+
+def _key(record_id: Any) -> str:
+    """Return the key part of a RecordID (or of a 'table:key' string)."""
+    value = getattr(record_id, "id", None)
+    return str(value) if value is not None else str(record_id).split(":", 1)[-1]
 
 
 class PostgresJournal:
@@ -291,8 +409,9 @@ def register_unit_purge(
         sign-in. Output: the receipt {status, unit_id, revision, lookup_count, actor, reason, receipt_id,
         purged_at}. Effects: deletes the unit's context_unit_catalog and context_unit_source_lookup rows (one
         SurrealDB transaction) and inserts one intake.unit_purge_receipt row. Refuses with 404 when the unit is
-        absent and 409 on a revision mismatch or when the unit has processed records or a process run. Use it only
-        to remove units a live test created; nothing in B2, si or Container Studio changes.
+        absent and 409 on a revision mismatch or when the unit has processed records or a process run, unless
+        include_processed is true (then those rows go too); dry_run reports without deleting. Use it only to remove
+        units a live test created; nothing in B2, si or Container Studio changes.
         """
         try:
             command = PurgeCommand.model_validate_json(await request.body())

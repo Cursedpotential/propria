@@ -63,10 +63,47 @@ def test_intake_routes_are_mounted_at_their_native_paths(app):
     assert any(p.startswith("/surrealfs-dav") for p in paths)
 
 
-def test_container_api_and_workspaces_stay_on_the_superindex(app):
+def test_container_api_stays_on_the_superindex(app):
     paths = {p for p, _ in _routes(app)}
     assert not any(p.startswith("/context/containers") for p in paths)
-    # /workspaces/... is the Workbench's own relay until the relay removal.
+
+
+def test_create_app_serves_workspaces_in_process(monkeypatch):
+    """The booted app answers /workspaces with the Workbench route, which calls Intake's code here, not over HTTP.
+
+    2026-11-05: the Workbench relay to the Superindex's /workspaces (PROPRIA_WORKSPACE_URL) became an in-process
+    call to casebible_index.surrealfs_api.open_or_prepare_workspace (one Probata backend, plan D7).
+    """
+    import asyncio
+
+    import casebible_index.surrealfs_api as intake
+    from app.service import unit_workspace
+
+    calls = []
+
+    async def authorized(*args, **kwargs):
+        return {}, {}
+
+    async def opened(subject, unit_id, revision, receipt_id, *, prepare):
+        calls.append((unit_id, revision, receipt_id, prepare))
+        manifest = {"unit_id": unit_id, "revision": revision, "pg_manifest_ref": receipt_id}
+        return {"status": "verified", "manifest": manifest, "members": []}
+
+    monkeypatch.setattr(unit_workspace, "authorize_workspace_source", authorized)
+    monkeypatch.setattr(intake, "open_or_prepare_workspace", opened)
+    monkeypatch.delenv("PROPRIA_WORKSPACE_URL", raising=False)
+    built = create_app()
+    workspace = [
+        r for r in _api_routes(built.router.routes) if r.path == "/workspaces/units/{unit_id}/revisions/{revision}"
+    ]
+    assert len(workspace) == 1 and workspace[0].endpoint.__module__ == "app.runtime.unit_workspace"
+    with TestClient(built) as client:
+        unsigned = client.get("/workspaces/units/u1/revisions/7", params={"receipt_id": "r1"})
+        assert unsigned.status_code in (401, 403), unsigned.text
+    # The signed-in path: the route's service reaches Intake's function in this process.
+    data = asyncio.run(unit_workspace.workspace_request("owner", "u1", "7", "r1", publish=True))
+    assert data["status"] == "verified"
+    assert calls == [("u1", "7", "r1", True)]
 
 
 def test_no_path_and_method_is_registered_twice(app):

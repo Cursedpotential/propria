@@ -42,3 +42,29 @@ def test_manifest_has_no_retired_agentos_endpoint() -> None:
     assert "agentos-api" not in source
     assert "agentos-mcp" not in source
     assert "agentos.mitechconsult.com" not in source
+
+
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that refuses a repeated mapping key, as Coolify's compose parser does."""
+
+
+def _unique_mapping(loader: _StrictLoader, node: yaml.MappingNode, deep: bool = False) -> dict:
+    loader.flatten_mapping(node)
+    seen: set = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
+        seen.add(key)
+    return loader.construct_mapping(node, deep)
+
+
+_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def test_compose_files_have_no_duplicate_keys() -> None:
+    """2026-11-05: a repeated TEMPORAL_ADDRESS in exec.yaml made Coolify refuse the rz41 deploy; PyYAML keeps the last."""
+    files = sorted(Path("deploy").glob("*.y*ml"))
+    assert _EXEC in files
+    for path in files:
+        yaml.load(path.read_text(encoding="utf-8"), Loader=_StrictLoader)  # noqa: S506 - SafeLoader subclass
