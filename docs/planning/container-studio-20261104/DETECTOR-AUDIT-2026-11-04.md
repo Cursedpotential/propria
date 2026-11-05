@@ -54,3 +54,15 @@ Found during the rescan: a rescan added to the old rows instead of replacing the
 (`no_thread_anchor` beside the new package) and the Snapchat container's 7,265 old file rows stayed. Fixed in
 b4a8483d (a rescan replaces a container's rows and keeps triage selections); the same rescans are repeated after
 it is deployed.
+
+## Second rescan (2026-11-05 ~05:55Z, rz41 cmsfeumc = b4a8483d + 87c7a1a1 + ee93fa23 + 6d728324)
+
+- Rescans now replace a container's rows (b4a8483d) in bounded, retried batches (87c7a1a1, ee93fa23).
+- Court & Legal Project: 363 s, 3 containers, 31 packages. The Snapchat mydata~ container's file tree lists 3 files
+  (it listed 7,265 stale rows before).
+- chats: 62 conversations, no error (it answered 500 on the 30 s delete timeout before).
+- Takeout set 20250821T181249Z-1 container view: 149 KB in 4.5 s (15.5 MB in 9 s before); 500 of 53,547 Google
+  Photos members inline, the rest on the package tree (6d728324).
+- Takeout: 8 sets proposed as one container each across folders. Merging the 11 old per-folder rows into them is
+  waiting on the owner (running the merge in the live container needs his OK).
+
