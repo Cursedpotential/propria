@@ -15,7 +15,7 @@ import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanR
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
 import { PackageTriageTable } from "./package-triage";
-import { containerRow, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
+import { containerRow, filterVaultNodes, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
 
 /** Intake mode of the Sources module: Container Studio inside the Workbench (plan D9 to D11, phase C3), in the three-pane
@@ -82,6 +82,10 @@ function VaultTreePane() {
   const navigate = useAppNavigate();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
   const tree = useStudioTree(roots.data);
+  const [name, setName] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
+  const [files, setFiles] = useState<"none" | "archives" | "all">("none");
+  const visibleTree = useMemo(() => filterVaultNodes(tree.tree, name, showHidden, files), [tree.tree, name, showHidden, files]);
   const rootId = params.get(INTAKE_PARAMS.root) ?? "";
   const subpath = params.get(INTAKE_PARAMS.path) ?? "";
   const picked = !!rootId && params.has(INTAKE_PARAMS.path);
@@ -92,13 +96,23 @@ function VaultTreePane() {
   const rootsError = roots.isError ? `Couldn't list the scan roots: ${roots.error instanceof Error ? roots.error.message : "request failed"}` : undefined;
   return (
     <div className="studio-vault-tree">
+      <div className="studio-vault-filters">
+        <h3>Vault</h3>
+        <input type="search" aria-label="Filter listed Vault names" placeholder="Filter listed names…" value={name} onChange={(event) => setName(event.target.value)} />
+        <select aria-label="Vault entry type" value={files} onChange={(event) => setFiles(event.target.value as typeof files)}>
+          <option value="none">Folders only</option>
+          <option value="archives">Folders and archives</option>
+          <option value="all">Folders and files</option>
+        </select>
+        <label><input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} /> Show dot and underscore entries</label>
+      </div>
       <ResourceTree
         heading="Vault"
-        resourceTree={tree.tree}
+        resourceTree={visibleTree}
         isLoading={roots.isLoading}
         loadError={rootsError}
         onRetry={() => void roots.refetch()}
-        emptyText="No authorized scan roots. Set CS_SCAN_ROOTS_JSON on the Platform API to register folders."
+        emptyText={tree.tree.length ? "No listed entries match these filters." : "No authorized scan roots. Set CS_SCAN_ROOTS_JSON on the Platform API to register folders."}
         isNodeExpanded={tree.isExpanded}
         isNodeExpandable={(node) => node.meta?.kind !== "file"}
         formatIdFromNode={(node) => node.id}

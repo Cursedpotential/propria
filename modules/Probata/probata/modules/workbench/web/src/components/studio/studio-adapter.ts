@@ -55,6 +55,24 @@ export function entryNode(entry: StudioTreeEntry, root: string, parent: DremioNo
   return { id: studioNodeId(root, entry.path), name: entry.name, type, fullPath: [...parent.fullPath, entry.name], meta: { root, path: entry.path, kind: entry.kind, size: entry.size } };
 }
 
+/** Filter loaded Vault nodes without changing their IDs or scan paths.
+ * Keeps ancestor folders for matches in opened branches. Hidden names stay excluded even during a name search.
+ */
+export function filterVaultNodes(
+  nodes: DremioNode[], name: string, showHidden: boolean, files: "none" | "archives" | "all",
+): DremioNode[] {
+  const needle = name.trim().toLowerCase();
+  function visible(node: DremioNode): DremioNode[] {
+    const label = node.meta?.kind === "root" ? node.name.split("/").at(-1) || node.name : node.name;
+    if (!showHidden && /^[._]/.test(label)) return [];
+    if (node.meta?.kind === "file" && (files === "none" || (files === "archives" && node.type !== "ARCHIVE"))) return [];
+    const resources = node.resources?.flatMap(visible);
+    if (needle && !label.toLowerCase().includes(needle) && !resources?.length) return [];
+    return [{ ...node, name: label, resources }];
+  }
+  return nodes.flatMap(visible);
+}
+
 /** Text shown for the selected folder: `root/sub/path`, or the root alone for the whole root. */
 export function scopeLabel(root: string, subpath: string): string { return subpath ? `${root}/${subpath}` : root; }
 

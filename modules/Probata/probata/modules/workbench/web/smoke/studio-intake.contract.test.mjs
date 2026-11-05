@@ -99,6 +99,20 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.match(live, /applyCatalogLiveEvent/, "one stream serves the Catalog mode too");
 });
 
+test("Vault filters shorten root labels, retain ancestry, and apply hidden and file controls", () => {
+  const root = adapter.rootNode({ id: "vault-v1/Exports", name: "vault-v1/Exports", exists: true });
+  const child = (name, kind) => adapter.entryNode({ name, kind, path: name }, "vault-v1/Exports", root);
+  root.resources = [child(".hidden", "dir"), child("_scratch", "dir"), child("Takeout.zip", "file"), child("notes.txt", "file")];
+  const [folders] = adapter.filterVaultNodes([root], "", false, "none");
+  assert.equal(folders.name, "Exports");
+  assert.equal(folders.id, root.id);
+  assert.equal(folders.resources.length, 0);
+  const [archives] = adapter.filterVaultNodes([root], "takeout", false, "archives");
+  assert.deepEqual(plain(archives.resources.map((entry) => entry.name)), ["Takeout.zip"]);
+  const [all] = adapter.filterVaultNodes([root], "", true, "all");
+  assert.deepEqual(plain(all.resources.map((entry) => entry.name)), [".hidden", "_scratch", "Takeout.zip", "notes.txt"]);
+});
+
 test("vault tree: roots are SOURCEs, folders FOLDERs, archives ARCHIVEs, files FILEs", () => {
   const root = adapter.rootNode({ id: "vault", name: "vault", exists: true });
   assert.equal(root.type, "SOURCE");

@@ -9,7 +9,19 @@
 .studio-intake__body > * { flex: 1; min-width: 0; }
 .studio-scroll { overflow: auto; padding: 10px 12px; min-height: 0; }
 .studio-discover { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.studio-vault-tree { padding: 4px 4px 0; min-height: 0; }
+.studio-vault-tree { display: flex; flex: 1; flex-direction: column; padding: 4px 4px 0; min-height: 0; }
+.studio-vault-filters { display: grid; gap: 5px; padding: 4px 6px 7px; border-bottom: 1px solid #262b31; }
+.studio-vault-filters h3 { margin: 0; font-size: 12px; font-weight: 600; }
+.studio-vault-filters :is(input[type="search"], select) { width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid #323a43; border-radius: 4px; background: #101419; color: inherit; }
+.studio-vault-filters label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #aeb8c5; }
+.studio-vault-tree .resourceTree { flex: 1; }
+.dremio-ui .studio-vault-tree :is(.TreeBrowser-heading, .TreeBrowser__subHeading, .resourceTreeNode-nameWrapper > :first-child) { display: none; }
+.dremio-ui .studio-vault-tree :is(.treeNode, .resourceTreeNodeWrap) { height: 24px; }
+.dremio-ui .studio-vault-tree .resourceTreeNodeWrap { padding: 0; }
+.dremio-ui .studio-vault-tree :is(.TreeNode__arrowIcon, .TreeNode__arrowSpacer, .TreeNode__arrowIcon svg) { width: 16px; height: 16px; }
+@media (min-width: 1151px) {
+  .studio-intake .src-frame { grid-template-columns: 225px minmax(0, 1fr) 265px; }
+}
 .studio-listing { display: flex; min-height: 0; overflow: auto; }
 .studio-listing > .catalog-listing-view { flex: 1; min-width: 0; }
 .studio-scan-form { display: grid; gap: 10px; width: 100%; max-width: 560px; min-width: 0; box-sizing: border-box; padding: 12px; border: 1px solid #262b31; border-radius: 10px; background: #101419; }
