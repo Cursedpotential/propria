@@ -31,7 +31,7 @@ export function AssemblyBrowser({ root, path, assembly, onOpen }: {
     <div className="studio-browser__scope">
       <label>Folder checkbox scope<select disabled={assembly.busy || assembly.reviewLocked} value={assembly.scope} onChange={e => assembly.setScope(e.target.value as "direct" | "recursive")}><option value="direct">Direct files only</option><option value="recursive">Include subfolders</option></select></label>
       <label><input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />Show hidden names</label>
-      <button type="button" className="pw-button" disabled={assembly.busy || assembly.reviewLocked} onClick={() => void assembly.toggle(node(path, "dir", path || root), hidden)}>{assembly.checkState(node(path, "dir", path || root)) === "true" ? "Uncheck current folder scope" : "Select current folder scope"}</button>
+      <button type="button" className="pw-button" disabled={assembly.isBusy(node(path, "dir", path || root)) || assembly.reviewLocked} onClick={() => void assembly.toggle(node(path, "dir", path || root), hidden)}>{assembly.checkState(node(path, "dir", path || root)) === "true" ? "Uncheck current folder scope" : "Select current folder scope"}</button>
     </div>
     <p role="status" className="studio-note">{selected.length} checked · {hiddenCount} outside the visible list. Review the complete selection in the right pane.</p>
     {assembly.reviewLocked && <p className="studio-note">Selection staged. Choose Revise staged selection to change checkboxes.</p>}
@@ -42,8 +42,8 @@ export function AssemblyBrowser({ root, path, assembly, onOpen }: {
     <table className="studio-browser__files"><thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Bytes</th></tr></thead>
       <tbody>{entries.slice(0,limit).map(e => {
         const n = node(e.path, e.kind, e.name), checked = assembly.checkState(n);
-        return <tr key={e.path}><td><input type="checkbox" aria-label={`Select ${e.name}`} disabled={assembly.busy || assembly.reviewLocked} checked={checked === "true"} ref={el => { if(el) el.indeterminate = checked === "mixed"; }} onChange={() => void assembly.toggle(n,hidden)} /></td>
-          <td><button className="studio-link" type="button" title={e.path} onClick={() => onOpen(e.path, e.kind === "file")}>{e.name}</button></td><td>{e.kind === "dir" ? "Folder" : "File"}</td><td>{e.size?.toLocaleString() ?? "—"}</td></tr>;
+        return <tr key={e.path} aria-busy={assembly.isBusy(n)}><td><input type="checkbox" aria-label={`Select ${e.name}`} disabled={assembly.isBusy(n) || assembly.reviewLocked} checked={checked === "true"} ref={el => { if(el) el.indeterminate = checked === "mixed"; }} onChange={() => void assembly.toggle(n,hidden)} /></td>
+          <td><button className="studio-link" type="button" title={e.path} onClick={() => onOpen(e.path, e.kind === "file")}>{e.name}</button>{assembly.isBusy(n) && <small role="status">Reading selection…</small>}</td><td>{e.kind === "dir" ? "Folder" : "File"}</td><td>{e.size?.toLocaleString() ?? "—"}</td></tr>;
       })}</tbody>
     </table>
     {entries.length > limit && <button type="button" className="pw-button" onClick={() => setLimit(n => n + 100)}>Show 100 more ({entries.length - limit} remaining)</button>}

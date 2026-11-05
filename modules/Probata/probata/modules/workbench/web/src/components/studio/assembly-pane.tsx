@@ -38,7 +38,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
   const changes = draft.changes?.[draft.target] ?? blankChanges();
   const pendingCount = draft.sources.length + draft.proposals.length + Object.keys(changes.decisions).length + Object.keys(changes.paths).length + changes.removed.length;
   const targetChoices = (containers.data ?? []).filter(c => (c as unknown as { record_kind?: string }).record_kind === "working" || typeof (c as unknown as { membership_revision?: number }).membership_revision === "number");
-  const locked = busy || assembly.busy || !!pending || !!staged;
+  const locked = busy || !!pending || !!staged;
   const setReviewLocked = assembly.setReviewLocked;
   useEffect(() => { setReviewLocked(busy || !!pending || !!staged); return () => setReviewLocked(false); }, [busy, pending, staged, setReviewLocked]);
   useEffect(() => {
@@ -78,7 +78,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
 
   /** Compile exactly the reviewed observations, proposal fingerprints and accepted association edits. */
   const stage = () => {
-    if (!current.data || locked) return;
+    if (!current.data || locked || assembly.busy) return;
     const groups = new Map<string, string[]>();
     for (const s of draft.sources) if (s.decision === "include" && s.group.trim()) groups.set(s.group.trim(), [...(groups.get(s.group.trim()) ?? []), s.entryId]);
     const edits: MembershipEdit[] = [
@@ -167,7 +167,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
           <button className="studio-link" type="button" onClick={() => update(d => ({ ...d, sources: d.sources.filter(x => x.key !== s.key) }))}>Remove from pending selection</button>
         </div>)}
         {draft.sources.length > pendingLimit && <button type="button" className="pw-button" onClick={() => setPendingLimit(n => n + 100)}>Show 100 more pending files ({draft.sources.length - pendingLimit} remaining)</button>}
-        {!!draft.sources.length && <button type="button" className="studio-link" onClick={() => update(d => ({ ...d, sources: [], folders: [] }))}>Clear pending file selection</button>}
+        {!!draft.sources.length && <button type="button" className="studio-link" disabled={assembly.busy} onClick={() => update(d => ({ ...d, sources: [], folders: [] }))}>Clear pending file selection</button>}
       </fieldset>
     </section>
 
@@ -224,8 +224,8 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
         <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => void execute(staged)}>Accept membership</button>
         <button type="button" className="pw-button" disabled={busy} onClick={() => { sessionStorage.removeItem(STAGE_KEY); setStaged(null); }}>Revise staged selection</button>
       </div>}
-      <button type="button" className="pw-button pw-primary" disabled={locked || !current.data || pendingCount === 0 || current.isFetching} onClick={stage}>Stage selection</button>
-      <button type="button" className="pw-button" disabled={locked || pendingCount === 0} onClick={() => update(d => ({ ...d, sources: [], proposals: [], folders: [], changes: { ...d.changes, [d.target]: blankChanges() } }))}>Undo pending choices</button>
+      <button type="button" className="pw-button pw-primary" disabled={locked || assembly.busy || !current.data || pendingCount === 0 || current.isFetching} onClick={stage}>Stage selection</button>
+      <button type="button" className="pw-button" disabled={locked || assembly.busy || pendingCount === 0} onClick={() => update(d => ({ ...d, sources: [], proposals: [], folders: [], changes: { ...d.changes, [d.target]: blankChanges() } }))}>Undo pending choices</button>
       <small>Pending choices are kept in this tab. Accept commits membership and planned paths. Saving out files and moving to a physical destination are separate, later steps.</small>
     </footer>
   </div>;

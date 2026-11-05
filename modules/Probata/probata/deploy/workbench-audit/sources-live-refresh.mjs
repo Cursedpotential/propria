@@ -79,6 +79,18 @@ async function main() {
       requireValue(await page.eval(`(${fieldByLabel("New container name")})?.value === 'Sources return check - unsaved'`), "reconnect_lost_local_draft");
       return { before, after: reads(), realProxyStreamDropped: true };
     });
+    await check("pending-file-does-not-lock-other-selections", async () => {
+      process.env.SOURCES_HOLD_ENUMERATION = "1";
+      const boxes = ".studio-browser__files tbody input[type=checkbox]";
+      requireValue(await page.eval(`document.querySelectorAll(${JSON.stringify(boxes)}).length > 1`), "multiple_actual_files_required");
+      await page.clickElement(`document.querySelector(${JSON.stringify(boxes)})`);
+      await waitFor(() => page.heldRequests.length > 0, "selection_request_not_observed");
+      await page.waitFor(`document.querySelector(${JSON.stringify(boxes)}).disabled`, "pending_file_not_marked_busy");
+      requireValue(await page.eval(`[...document.querySelectorAll(${JSON.stringify(boxes)})].slice(1).every(input=>!input.disabled)`), "unrelated_checkboxes_locked");
+      requireValue(await page.eval(`!(${fieldByLabel("New container name")}).disabled && !(${fieldByLabel("New container name")}).closest('fieldset').disabled`), "organization_pane_locked");
+      requireValue(await page.eval(`(${button("Stage selection")}).disabled`), "stage_enabled_with_pending_observation");
+      return { oneRealRequestHeldBeforeTransmission: true, unrelatedFileCheckboxesEnabled: true, organizationEditable: true, stageDisabled: true, backendObservationWritten: false };
+    });
     report.checks.push({ name: "missed-external-record-update-and-populated-membership-draft", status: "blocked", reason: "Read-only candidate check does not mutate backend records. Deployed membership enumeration was unavailable; no fabricated membership/staged command was injected." });
     await check("no-application-writes", async () => {
       requireValue(observed.every(r => r.method === "GET"), "non_get_application_request");

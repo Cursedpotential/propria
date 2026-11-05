@@ -195,6 +195,7 @@ class Page {
     this.readRequests = [];
     this.readSerial = 0;
     this.errors = [];
+    this.heldRequests = [];
     this.counts = { blocked_requests: 0, auth_failures: 0, interception_failures: 0, cdp_event_failures: 0, runtime_errors: 0 };
   }
   /** Open an authenticated remote target with interception enabled.
@@ -212,6 +213,13 @@ class Page {
     });
     this.cdp.on("Fetch.requestPaused", async (event) => {
       try {
+        // Optional read-only pending-state probe: hold this browser's enumeration before transmission.
+        // No response is fabricated; closing the audit target cancels the unsubmitted request.
+        if (process.env.SOURCES_HOLD_ENUMERATION === "1" && event.request.method === "POST"
+          && new URL(event.request.url).pathname === API + "/membership/enumerations") {
+          this.heldRequests.push(event.requestId);
+          return;
+        }
         if (!allowedRequest(event.request.url, event.request.method, BASE, event.request.postData)) {
           this.counts.blocked_requests += 1;
           await this.cdp.send("Fetch.failRequest", { requestId: event.requestId, errorReason: "BlockedByClient" });

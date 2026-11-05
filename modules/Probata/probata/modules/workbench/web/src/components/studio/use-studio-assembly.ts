@@ -71,7 +71,10 @@ export function reconcileAcceptedDraft(draft: AssemblyDraft, target: string, bod
 export function useStudioAssembly() {
   const [draft, setDraft] = useState<AssemblyDraft>(() => restore());
   const draftRef = useRef(draft);
-  const [busy, setBusy] = useState(false);
+  const [proposalBusy, setProposalBusy] = useState(false);
+  const [pendingKeys, setPendingKeys] = useState<string[]>([]);
+  const pendingSelections = useRef(new Set<string>());
+  const busy = proposalBusy || pendingKeys.length > 0;
   const [reviewLocked, setReviewLocked] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -103,12 +106,14 @@ export function useStudioAssembly() {
     if (snap?.members.length && snap.members.every(k => included.has(k))) return "true";
     return [...included].some(k => k.startsWith(key + "/")) ? "mixed" : "false";
   };
+  const isBusy = (node: DremioNode) => pendingKeys.includes(sourceKey(String(node.meta?.root ?? ""), String(node.meta?.path ?? "")));
 
   /** Enumerate every page before selecting a folder; an incomplete listing never means select all. */
   const toggle = async (node: DremioNode, includeHidden = false) => {
-    if (lock.current || reviewLocked) return;
+    if (reviewLocked) return;
     const root = String(node.meta?.root ?? ""), path = String(node.meta?.path ?? "");
     const key = sourceKey(root, path), isFile = node.meta?.kind === "file";
+    if (pendingSelections.current.has(key)) return;
     if (checkState(node) === "true") {
       update(d => isFile ? { ...d, sources: d.sources.map(source => source.key === key
         ? { ...source, decision: "exclude", selectedIndividually: true } : source) } : removeFolderSelection(d, key));
@@ -120,7 +125,7 @@ export function useStudioAssembly() {
         ? { ...source, decision: "include", selectedIndividually: true } : source) }));
       return;
     }
-    lock.current = true; setBusy(true); setError(""); setNotice("");
+    pendingSelections.current.add(key); setPendingKeys([...pendingSelections.current]); setError(""); setNotice("");
     try {
       const base = isFile ? path.slice(0, Math.max(0, path.lastIndexOf("/"))) : path;
       const depth = isFile ? "direct" : scope;
@@ -143,19 +148,19 @@ export function useStudioAssembly() {
       });
       setNotice(`${sources.length} file references selected. No container was created and no files moved.`);
     } catch (e) { setError(e instanceof Error ? e.message : "Selection failed"); }
-    finally { lock.current = false; setBusy(false); }
+    finally { pendingSelections.current.delete(key); setPendingKeys([...pendingSelections.current]); }
   };
 
   /** Fetch the exact proposal fingerprint before placing a detected package in the pending basket. */
   const toggleProposal = async (id: string) => {
     if (lock.current || reviewLocked) return;
     if (draft.proposals.some(p => p.proposal_id === id)) { update(d => ({ ...d, proposals: d.proposals.filter(p => p.proposal_id !== id) })); return; }
-    lock.current = true; setBusy(true); setError("");
+    lock.current = true; setProposalBusy(true); setError("");
     try { const p = await membershipApi.proposal(id); update(d => ({ ...d, proposals: [...d.proposals, p] })); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not read package proposal"); }
-    finally { lock.current = false; setBusy(false); }
+    finally { lock.current = false; setProposalBusy(false); }
   };
-  return { draft, update, persistUpdate, busy, reviewLocked, setReviewLocked, error, notice, storageError, scope, setScope, checkState, toggle, toggleProposal };
+  return { draft, update, persistUpdate, busy, isBusy, pendingKeys, reviewLocked, setReviewLocked, error, notice, storageError, scope, setScope, checkState, toggle, toggleProposal };
 }
 export type StudioAssembly = ReturnType<typeof useStudioAssembly>;
 

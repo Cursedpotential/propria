@@ -145,7 +145,7 @@ function VaultTreePane({ assembly }: { assembly: StudioAssembly }) {
           pick(node);
           tree.toggle(node, wasExpanded);
         }}
-        selection={{ checkState: assembly.checkState, onToggle: (node) => void assembly.toggle(node, showHidden), isCheckable: (node) => node.meta?.exists !== false && !assembly.reviewLocked && !assembly.busy }}
+        selection={{ checkState: assembly.checkState, onToggle: (node) => void assembly.toggle(node, showHidden), isCheckable: (node) => node.meta?.exists !== false && !assembly.reviewLocked && !assembly.isBusy(node) }}
         loadingItems={tree.loading}
         onRetryLoad={tree.retry}
         shouldAllowAdd={false}
