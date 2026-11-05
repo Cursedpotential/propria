@@ -31,7 +31,7 @@ export function AssemblyBrowser({ root, path, assembly, onOpen }: {
     <div className="studio-browser__scope">
       <label>Folder checkbox scope<select disabled={assembly.busy || assembly.reviewLocked} value={assembly.scope} onChange={e => assembly.setScope(e.target.value as "direct" | "recursive")}><option value="direct">Direct files only</option><option value="recursive">Include subfolders</option></select></label>
       <label><input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />Show hidden names</label>
-      <button type="button" className="pw-button" disabled={assembly.isBusy(node(path, "dir", path || root)) || assembly.reviewLocked} onClick={() => void assembly.toggle(node(path, "dir", path || root), hidden)}>{assembly.checkState(node(path, "dir", path || root)) === "true" ? "Uncheck current folder scope" : "Select current folder scope"}</button>
+      <button type="button" className="pw-button" disabled={assembly.isBusy(node(path, "dir", path || root)) || assembly.reviewLocked} onClick={() => void assembly.toggle(node(path, "dir", path || root), hidden)}>{assembly.hasFolderSelection(node(path, "dir", path || root)) ? "Uncheck current folder scope" : "Select current folder scope"}</button>
     </div>
     <p role="status" className="studio-note">{selected.length} checked · {hiddenCount} outside the visible list. Review the complete selection in the right pane.</p>
     {assembly.reviewLocked && <p className="studio-note">Selection staged. Choose Revise staged selection to change checkboxes.</p>}

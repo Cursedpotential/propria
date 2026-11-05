@@ -32,6 +32,16 @@ export function removeFolderSelection(draft: AssemblyDraft, key: string): Assemb
   return { ...draft, folders, sources: draft.sources.filter(source => !removed.has(source.key)
     || source.selectedIndividually !== false || otherMembers.has(source.key)) };
 }
+/** Toggle a saved file choice or remove an already selected folder scope, even when its checkbox is mixed.
+ * Returns null only when a new observation must be enumerated. No I/O or acceptance occurs here.
+ */
+export function toggleRetainedSelection(draft: AssemblyDraft, key: string, isFile: boolean): AssemblyDraft | null {
+  if (!isFile) return draft.folders.some(folder => folder.key === key) ? removeFolderSelection(draft, key) : null;
+  const selected = draft.sources.find(source => source.key === key);
+  if (!selected) return null;
+  return { ...draft, sources: draft.sources.map(source => source.key === key
+    ? { ...source, decision: source.decision === "include" ? "exclude" : "include", selectedIndividually: true } : source) };
+}
 /** Restore this tab's pending references; browser state never denotes accepted membership. */
 function restore(fallback: AssemblyDraft = empty()): AssemblyDraft {
   try {
@@ -107,6 +117,7 @@ export function useStudioAssembly() {
     return [...included].some(k => k.startsWith(key + "/")) ? "mixed" : "false";
   };
   const isBusy = (node: DremioNode) => pendingKeys.includes(sourceKey(String(node.meta?.root ?? ""), String(node.meta?.path ?? "")));
+  const hasFolderSelection = (node: DremioNode) => draft.folders.some(folder => folder.key === sourceKey(String(node.meta?.root ?? ""), String(node.meta?.path ?? "")));
 
   /** Enumerate every page before selecting a folder; an incomplete listing never means select all. */
   const toggle = async (node: DremioNode, includeHidden = false) => {
@@ -114,15 +125,8 @@ export function useStudioAssembly() {
     const root = String(node.meta?.root ?? ""), path = String(node.meta?.path ?? "");
     const key = sourceKey(root, path), isFile = node.meta?.kind === "file";
     if (pendingSelections.current.has(key)) return;
-    if (checkState(node) === "true") {
-      update(d => isFile ? { ...d, sources: d.sources.map(source => source.key === key
-        ? { ...source, decision: "exclude", selectedIndividually: true } : source) } : removeFolderSelection(d, key));
-      return;
-    }
-    // Rechecking an explicitly excluded saved observation needs no second directory enumeration.
-    if (isFile && draft.sources.some(source => source.key === key)) {
-      update(d => ({ ...d, sources: d.sources.map(source => source.key === key
-        ? { ...source, decision: "include", selectedIndividually: true } : source) }));
+    if (toggleRetainedSelection(draftRef.current, key, isFile)) {
+      update(d => toggleRetainedSelection(d, key, isFile) ?? d);
       return;
     }
     pendingSelections.current.add(key); setPendingKeys([...pendingSelections.current]); setError(""); setNotice("");
@@ -160,7 +164,7 @@ export function useStudioAssembly() {
     catch (e) { setError(e instanceof Error ? e.message : "Could not read package proposal"); }
     finally { lock.current = false; setProposalBusy(false); }
   };
-  return { draft, update, persistUpdate, busy, isBusy, pendingKeys, reviewLocked, setReviewLocked, error, notice, storageError, scope, setScope, checkState, toggle, toggleProposal };
+  return { draft, update, persistUpdate, busy, isBusy, hasFolderSelection, pendingKeys, reviewLocked, setReviewLocked, error, notice, storageError, scope, setScope, checkState, toggle, toggleProposal };
 }
 export type StudioAssembly = ReturnType<typeof useStudioAssembly>;
 

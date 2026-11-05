@@ -20,7 +20,7 @@ function load(relative) {
   runInNewContext(code, { module, exports: module.exports, require, URLSearchParams, JSON });
   return module.exports;
 }
-const { reconcileAcceptedDraft, removeFolderSelection } = load("../src/components/studio/use-studio-assembly.ts");
+const { reconcileAcceptedDraft, removeFolderSelection, toggleRetainedSelection } = load("../src/components/studio/use-studio-assembly.ts");
 const plain = value => JSON.parse(JSON.stringify(value));
 const draft = () => ({ target: "c1", sources: [{ entryId: "direct", key: "vault/a" }, { entryId: "grouped", key: "vault/b" }, { entryId: "later", key: "vault/c" }],
   proposals: [{ proposal_id: "p1", proposal_revision: "v1" }, { proposal_id: "p2", proposal_revision: "v2" }],
@@ -50,6 +50,22 @@ test("unchecking a restored legacy folder never guesses away independently selec
   const result = removeFolderSelection(draft(), "vault");
   assert.equal(result.sources.length, 3);
   assert.equal(result.folders.length, 0);
+});
+
+test("folder then child exclusion then uncheck removes the mixed scope without another enumeration", () => {
+  const selected = { ...draft(), sources: [
+    { key: "vault/a", decision: "include", selectedIndividually: false },
+    { key: "vault/b", decision: "include", selectedIndividually: false },
+    { key: "vault/c", decision: "include", selectedIndividually: true },
+  ] };
+  const mixed = toggleRetainedSelection(selected, "vault/a", true);
+  assert.equal(mixed.sources[0].decision, "exclude");
+  const unchecked = toggleRetainedSelection(mixed, "vault", false);
+  assert.notEqual(unchecked, null, "an existing mixed folder scope must take the retained path");
+  assert.equal(unchecked.folders.length, 0);
+  assert.deepEqual(plain(unchecked.sources.map(source => [source.key, source.decision])), [["vault/a", "exclude"], ["vault/c", "include"]]);
+  assert.equal(toggleRetainedSelection(unchecked, "vault", false), null, "a new folder selection requires a new observation");
+  assert.equal(toggleRetainedSelection(unchecked, "vault/a", true).sources[0].decision, "include");
 });
 
 test("acknowledgement removes direct and grouped accepted references while retaining unrelated work", () => {
