@@ -283,6 +283,7 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.PrepareUnitWorkspaceWorkflow, workflow.RegisterOptions{Name: superindex.WorkspaceWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.SynapseContextWorkflow, workflow.RegisterOptions{Name: "SynapseContextWorkflow"})
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
+	registrar.RegisterWorkflowWithOptions(superindex.NativeChatGPTExportWorkflow, workflow.RegisterOptions{Name: superindex.NativeChatGPTExportWorkflowName})
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// Container Studio Accept uses a distinct move-first name for new calls.

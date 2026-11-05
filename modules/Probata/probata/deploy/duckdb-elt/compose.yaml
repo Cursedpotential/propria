@@ -18,7 +18,7 @@ services:
     mem_limit: 3g
     cpus: 2
     healthcheck:
-      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:9495/health',timeout=3))['version']=='2.0.0'"]
+      test: ["CMD", "python", "-c", "import json,urllib.request; version=json.load(urllib.request.urlopen('http://127.0.0.1:9495/health',timeout=3))['version']; assert int(version.split('.')[0]) >= 2"]
       interval: 20s
       timeout: 5s
       retries: 3

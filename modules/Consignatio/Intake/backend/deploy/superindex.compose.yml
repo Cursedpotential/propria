@@ -199,6 +199,12 @@ services:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: superindex
+      # Native AI exports: originals are resolved through the narrow Unity volume;
+      # immutable Delta generations are written only under the disjoint derived root.
+      PROPRIA_NATIVE_CHATGPT_UNITY_URL: ${PROPRIA_NATIVE_CHATGPT_UNITY_URL:-http://100.84.202.29:18880}
+      PROPRIA_NATIVE_CHATGPT_UNITY_VOLUME: ${PROPRIA_NATIVE_CHATGPT_UNITY_VOLUME:-casevault.ai_chat_intake.original_mattsalem85}
+      PROPRIA_NATIVE_CHATGPT_DELTA_ROOT: ${PROPRIA_NATIVE_CHATGPT_DELTA_ROOT:-s3://salem-data/consignatio/casevault/DerivedKnowledge/ai-chat/native-exports}
+      PROPRIA_NATIVE_CHATGPT_B2_CONFIG: /run/secrets/casebible-b2.json
       INTAKE_SI_MARK_DSN: ${INTAKE_SI_MARK_DSN:-}
       INTAKE_SI_MARK_PASSWORD_FILE: ${INTAKE_SI_MARK_PASSWORD_FILE:-}
       SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-16}

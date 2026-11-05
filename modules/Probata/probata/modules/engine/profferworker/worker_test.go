@@ -65,6 +65,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		proffer.AIContentResumeWorkflowName, proffer.BatchWorkflowName, atomictool.WorkflowName, superindex.ContainerWorkflowName,
 		packageprocess.PackageProcessWorkflowName, packageprocess.MemberExtractWorkflowName, repairplan.WorkflowName,
 		contacts.WorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.IntakeUnitWorkflowName,
+		superindex.NativeChatGPTExportWorkflowName,
 	} {
 		if workflowSeen[name] != 1 {
 			t.Errorf("workflow %q registered %d times", name, workflowSeen[name])

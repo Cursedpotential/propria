@@ -116,7 +116,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +2 Activities for STEP 2 package processing (2026-10-31): PackageProcessWorkflow,
 	// MemberExtractWorkflow, detect_member_format_activity and sbv_extract_context_activity.
 	// +2 Accept workflows: keep legacy histories replayable and register V2 for Case Vault moves.
-	if counts["workflow"] != 48 || counts["activity"] != 147 {
+	// +1 native ChatGPT export workflow; its three Python Activities use superindex.
+	if counts["workflow"] != 49 || counts["activity"] != 147 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -152,6 +153,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.DetectActivityName},
 		assemblyRegistration{Kind: "activity", Name: superindex.SBVExtractContextActivityName},
 		assemblyRegistration{Kind: "activity", Name: packageprocess.ReceiptActivityName},
+		assemblyRegistration{Kind: "workflow", Name: superindex.NativeChatGPTExportWorkflowName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))
