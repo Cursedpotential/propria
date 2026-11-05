@@ -30,6 +30,11 @@ async def ensure_schemas(store, binding) -> None:
 
     await ensure_schema(store)
     await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
+    await store._query("""
+        DEFINE TABLE IF NOT EXISTS context_source_annotation SCHEMALESS;
+        DEFINE INDEX IF NOT EXISTS source_annotation_revision ON context_source_annotation
+            FIELDS source_key, revision UNIQUE;
+    """)
     _SCHEMA_READY.add(key)
 
 

@@ -89,6 +89,7 @@ BROWSER_ALIASES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/context/unit-catalog/commands/register", "/api/unit-catalog/commands/register"),
     ("GET", "/context/unit-catalog/{unit_id}", "/api/unit-catalog/{unit_id}"),
     ("GET", "/context/reader/source", "/api/context-reader/source"),
+    ("PATCH", "/context/reader/source/annotation", "/api/context-reader/source/annotation"),
     ("GET", "/context/reader/generation", "/api/context-reader/generation"),
     ("GET", "/context/reader/records", "/api/context-reader/records"),
     ("GET", "/context/reader/original", "/api/context-reader/original"),

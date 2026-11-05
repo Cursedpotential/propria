@@ -12,6 +12,8 @@ import { queryClient } from "@/lib/query-client";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
+import { ContextSourceMetadataCard } from "@/components/context/context-source-metadata";
+import { contextSelectionFromParams } from "@/lib/context-reader-client";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
 import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
@@ -73,6 +75,7 @@ export default function UnitWorkspacePage() {
  */
 export function SelectedUnitWorkspace() {
   const params = useBrowserSearchParams();
+  const contextSelection = contextSelectionFromParams(params);
   const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
   const requestedView = params.get("view");
   const datasetRoute = useCurrentPath() === "/datasets";
@@ -115,6 +118,7 @@ export function SelectedUnitWorkspace() {
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
               <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
               {section.id === "package" ? <SourcesCard onOpen={() => setExpanded("package")} />
+                : section.id === "metadata" && contextSelection ? <ContextSourceMetadataCard selection={contextSelection} expanded={expanded === "metadata"} />
                 : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
                 : section.id === "workflow" ? <UnitProcessProgress />

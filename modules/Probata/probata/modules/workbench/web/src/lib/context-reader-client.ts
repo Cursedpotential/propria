@@ -10,7 +10,8 @@ export interface ContextSourceVersion { matter_id: string; unit_id: string; occu
 export interface ContextGeneration { generation_id: string; parser_id: string; parser_version: string; metadata: NativeFields }
 /** `warning` is set client-side when the record fails an identity, locator or ordering check; the record is still shown with the warning. */
 export interface ContextRecord { warning?: string; native_id: string; ordinal: number; locator: NativeFields; kind: string; content?: string | null; role?: string | null; parent_native_ids: string[]; branch_id?: string | null; occurred_at?: string | null; known_at?: string | null; raw_time?: string | null; native: NativeFields }
-export interface ContextSourceEnvelope { warnings?: string[]; scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string } }
+export interface SourceAnnotation { revision: number; title: string; notes: string }
+export interface ContextSourceEnvelope { warnings?: string[]; scope: string; selection: { unit_id: string; occurrence_id: string; version_id: string; generation_id: string | null }; source: ContextSourceVersion; annotation?: SourceAnnotation; catalog: { revision: number; metadata_state: string; missing_metadata: string[]; membership_state: string } }
 export interface ContextGenerationEnvelope extends ContextSourceEnvelope { generation: ContextGeneration }
 export interface ContextRecordsEnvelope extends ContextGenerationEnvelope { items: ContextRecord[]; next_after_ordinal: number | null }
 
@@ -53,6 +54,17 @@ async function read<T extends ContextSourceEnvelope>(operation: string, selectio
 
 /** Read immutable original metadata separately from catalog classification/membership assertions. */
 export function readContextSource(selection: ContextSelection, signal?: AbortSignal) { return read<ContextSourceEnvelope>("source", selection, coordinates(selection), signal); }
+
+/** Save one attributed title/notes revision against the exact original shown in Workbench. */
+export async function saveSourceAnnotation(selection: ContextSelection, edit: SourceAnnotation): Promise<ContextSourceEnvelope> {
+  const response = await fetch(`${prefix}/source/annotation?${coordinates(selection)}`, {
+    method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_revision: edit.revision, title: edit.title, notes: edit.notes }),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new ApiError(typeof payload.detail === "string" ? payload.detail : "Source metadata could not be saved.", response.status, payload);
+  return validateSelection(payload as ContextSourceEnvelope, selection);
+}
 
 /** Read one exact generation; an absent generation is not replaced with the latest. */
 export async function readContextGeneration(selection: ContextSelection, signal?: AbortSignal): Promise<ContextGenerationEnvelope> {

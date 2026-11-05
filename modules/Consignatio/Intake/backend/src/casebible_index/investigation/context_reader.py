@@ -18,6 +18,7 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 from surrealdb import RecordID
 
@@ -95,6 +96,26 @@ def selected(
 
 
 Selected = Annotated[Selection, Depends(selected)]
+
+
+class AnnotationEdit(BaseModel):
+    """Explicit display metadata for a pinned original, with an optimistic revision."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    expected_revision: int = Field(ge=0)
+    title: str = Field(max_length=256)
+    notes: str = Field(max_length=4000)
+
+
+async def _annotation(store, matter: str, selection: Selection) -> dict:
+    """Read the latest attributed annotation for this source version across parser generations."""
+    key = identity([matter, selection.unit_id, selection.occurrence_id, selection.version_id])
+    results = await store._query(
+        "SELECT title, notes, revision, edited_at, edited_by FROM context_source_annotation "
+        "WHERE source_key = $key ORDER BY revision DESC LIMIT 1;",
+        {"key": key},
+    )
+    return results[0][0] if results[0] else {"title": "", "notes": "", "revision": 0}
 
 
 async def _authorize(store, matter: str, selection: Selection) -> tuple[dict, list[dict]]:
@@ -238,8 +259,41 @@ async def read_source(who: Caller, selection: Selected) -> dict:
     SourceVersion plus selection/catalog receipt. Effects: hosted reads only;
     source access does not require parsing or complete package membership.
     """
-    async with _request_selection(who, selection) as (_, _, _, envelope):
-        return envelope
+    async with _request_selection(who, selection) as (store, source, _, envelope):
+        return envelope | {"annotation": await _annotation(store, source.matter_id, selection)}
+
+
+@router.patch("/source/annotation")
+async def edit_annotation(request: Request, who: Caller, selection: Selected, body: AnnotationEdit) -> dict:
+    """Append a signed-in Workbench edit for one exact original and return the saved revision.
+
+    Inputs: source pins, expected revision, display title and notes. Effects: creates one
+    annotation revision; a concurrent edit returns 409 and native provenance stays pinned.
+    """
+    subject, matter = who
+    if not getattr(request.state, "subject_uid", None):
+        raise HTTPException(403, "Sign in to Workbench to edit source metadata")
+    async with _request_selection(who, selection) as (store, _, _, envelope):
+        current = await _annotation(store, matter, selection)
+        if current["revision"] != body.expected_revision:
+            raise HTTPException(409, "Source metadata changed. Reload before saving.")
+        if current["title"] == body.title and current["notes"] == body.notes:
+            return envelope | {"annotation": current}
+        key = identity([matter, selection.unit_id, selection.occurrence_id, selection.version_id])
+        revision = body.expected_revision + 1
+        row = {"source_key": key, "revision": revision, "title": body.title,
+               "notes": body.notes, "edited_by": subject}
+        try:
+            await store._query(
+                "CREATE ONLY $id SET source_key = $row.source_key, revision = $row.revision, "
+                "title = $row.title, notes = $row.notes, edited_by = $row.edited_by, edited_at = time::now();",
+                {"id": RecordID("context_source_annotation", identity([key, str(revision)])), "row": row},
+            )
+        except ContextStoreError:
+            if (await _annotation(store, matter, selection))["revision"] != body.expected_revision:
+                raise HTTPException(409, "Source metadata changed. Reload before saving.") from None
+            raise
+        return envelope | {"annotation": await _annotation(store, matter, selection)}
 
 
 @router.get("/generation")
