@@ -792,6 +792,23 @@ class SurrealWorkspace:
                             "metadata": {"size": payload.get("size"), "version_id": payload.get("version_id")}})
         return {"unit_id": container_id, "payload": {"members": members}, "truncated": len(rows) >= limit}
 
+    VIEW_MEMBERS = 500
+
+    @classmethod
+    def _cap_members(cls, package: dict) -> dict:
+        """Keep at most VIEW_MEMBERS inline members of a package in the container view.
+
+        A Takeout Google Photos package carried 53,547 members, so its container view weighed 15.5 MB (live
+        2026-11-05). The full list stays on the package (GET /packages/{id}, /tree); the view says how many there
+        are (``members_total``) and that it was cut (``members_truncated``).
+        """
+        payload = package.get("payload") or {}
+        members = payload.get("members") or []
+        if len(members) <= cls.VIEW_MEMBERS:
+            return package
+        return {**package, "payload": {**payload, "members": members[:cls.VIEW_MEMBERS],
+                                       "members_total": len(members), "members_truncated": True}}
+
     @reads
     def container_view(self, container_id: str) -> dict:
         """Return one container with its packages and its findings, the record the Discovery and detail screens show.
@@ -804,7 +821,7 @@ class SurrealWorkspace:
         container = self.get_container(container_id)
         if container is None:
             raise KeyError("This container no longer exists (merged or removed)")
-        packages = self.list_packages(container_id=container_id, limit=10000)
+        packages = [self._cap_members(p) for p in self.list_packages(container_id=container_id, limit=10000)]
         findings = [self._strip(r) for r in self._list("cs_finding", where="container_id = $container_id",
                                                        variables={"container_id": container_id}, limit=5000)]
         return {"container": container, "packages": packages, "findings": findings,

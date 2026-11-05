@@ -313,3 +313,20 @@ def test_package_tree_and_preview_stay_inside_the_package(phone_files, tmp_path)
         assert client.get(f"/api/packages/{pkg['unit_id']}/preview", params={'path': '../../etc/passwd'}).status_code == 403
         assert client.get(f"/api/packages/{pkg['unit_id']}/raw", params={'path': text['member'], 'entry': '../x'}).status_code == 403
         assert client.get('/api/packages/pkg_missing/tree').status_code == 404
+
+
+def test_container_view_caps_inline_package_members(tmp_path):
+    """A huge package keeps 500 members inline in the container view; the package itself keeps all (2026-11-05)."""
+    from propria_containerkit.workspace import SurrealWorkspace
+    ws, _ = store(tmp_path)
+    ws.connect()
+    ws._write("cs_container", "ctr_big", {"unit_id": "ctr_big", "container_id": "ctr_big", "provider": "google_takeout",
+                                         "export_key": "set", "member_count": 1, "payload": {"members": ["a.zip"]}})
+    members = [{"path": f"a.zip", "record_pointer": f"zip:/p/{i}.jpg", "role": "archive_member"} for i in range(SurrealWorkspace.VIEW_MEMBERS + 25)]
+    ws._write("cs_package", "pkg_big", {"unit_id": "pkg_big", "container_id": "ctr_big", "group_key": "Google Photos",
+                                       "selection": "pending", "payload": {"members": members}})
+    view = ws.container_view("ctr_big")
+    payload = view["packages"][0]["payload"]
+    assert len(payload["members"]) == SurrealWorkspace.VIEW_MEMBERS
+    assert payload["members_total"] == SurrealWorkspace.VIEW_MEMBERS + 25 and payload["members_truncated"] is True
+    assert len(ws.get_package("pkg_big")["payload"]["members"]) == SurrealWorkspace.VIEW_MEMBERS + 25
