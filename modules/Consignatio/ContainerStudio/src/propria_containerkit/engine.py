@@ -16,11 +16,15 @@ def _ai_chats_in_generic(container,reader,packages,issues):
     When every member belongs to an AI conversation package, the container is an AI-chat export:
     its provider becomes ``ai_chat`` (home ``containers/ai-chats/<platform>/``). When only some do,
     it stays generic, keeps the context-only conversation packages and says the folder is mixed,
-    so the owner can split it; nothing is filed under ai-chats on a guess.
+    so the owner can split it; nothing is filed under ai-chats on a guess. Auto scans only: an explicit
+    ``generic`` scan stays generic.
     Byline: Claude Code · Opus 5.5 · 2026-11-04.
     """
+    before=dict(container.metadata)
     ai_packages,ai_issues=detector_for('ai_chat').detect(container,reader)
     if not ai_packages:
+        # The detector notes a home even when it finds nothing; a folder without chats carries no ai-chats home.
+        container.metadata.clear(); container.metadata.update(before)
         return packages,issues
     covered={m.path for p in ai_packages for m in p.members}
     rest=[m for m in container.members if m not in covered]
@@ -28,6 +32,7 @@ def _ai_chats_in_generic(container,reader,packages,issues):
         container.provider='ai_chat'
         container.identity_basis='ai_chat_content_signature'
         return packages+ai_packages,[i for i in issues if i.get('code')!='unclassified_source']+ai_issues
+    container.metadata.pop('home',None)  # a mixed folder is not filed under ai-chats
     return packages+ai_packages,issues+ai_issues+[{'code':'ai_chats_in_mixed_folder','container_id':container.id,
         'conversations':len(ai_packages),'other_files':len(rest),'paths':rest[:200],
         'detail':f'{len(ai_packages)} AI conversation(s) found by content beside {len(rest)} other file(s); '
@@ -61,7 +66,7 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
     for container in report.containers:
         try:
             packages,issues=detector_for(container.provider).detect(container,reader)
-            if container.provider=='generic' and provider in ('auto','generic'):
+            if container.provider=='generic' and provider=='auto':
                 packages,issues=_ai_chats_in_generic(container,reader,packages,issues)
         except Exception as exc:
             report.unresolved.append({'code':'detector_failed','provider':container.provider,'container_id':container.id,'detail':str(exc)})

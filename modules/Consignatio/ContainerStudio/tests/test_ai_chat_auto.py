@@ -39,6 +39,25 @@ def test_auto_scan_of_a_mixed_folder_stays_generic_and_says_so(tmp_path):
     assert [p.kind for p in report.packages] == ["ai_conversation"]
     mixed = next(u for u in report.unresolved if u.get("code") == "ai_chats_in_mixed_folder")
     assert mixed["conversations"] == 1 and mixed["paths"] == ["order.pdf"]
+    assert "home" not in report.containers[0].metadata
+
+
+def test_a_folder_without_chats_gets_no_ai_chats_home(tmp_path):
+    root = tmp_path / "Court"
+    root.mkdir()
+    (root / "order.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+    (root / "notes.txt").write_text("hearing moved to Friday", encoding="utf-8")
+    report = discover(LocalStorage(root))
+    assert [c.provider for c in report.containers] == ["generic"]
+    assert "home" not in report.containers[0].metadata and not report.packages
+
+
+def test_explicit_generic_scan_is_not_resniffed(tmp_path):
+    root = tmp_path / "AI_Chats"
+    root.mkdir()
+    (root / "conversations.json").write_text(json.dumps(CHATGPT_EXPORT), encoding="utf-8")
+    report = discover(LocalStorage(root), provider="generic")
+    assert [c.provider for c in report.containers] == ["generic"] and not report.packages
 
 
 def test_explicit_ai_chat_scan_is_one_scope(tmp_path):
