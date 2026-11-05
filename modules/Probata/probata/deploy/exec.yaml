@@ -278,16 +278,12 @@ services:
       PROPRIA_WORKSPACE_DATABASE: context
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
       PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
-      # Activities of the Go Intake workflows still run on the Superindex worker's queue.
+      # Go workflow starts (workspace prepare, package process); their activities still run on the Superindex
+      # worker's queue. The Workbench /workspaces routes call Intake's workspace code in this process.
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-superindex}
-      # Go workflow starts (workspace prepare, package process), as on the Superindex. The Workbench
-      # /workspaces routes call Intake's workspace code in this process (2026-11-05; no PROPRIA_WORKSPACE_URL).
-      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
-      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
-      PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
       PROPRIA_DUCKDB_ELT_URL: ${PROPRIA_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
       PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
     healthcheck:
