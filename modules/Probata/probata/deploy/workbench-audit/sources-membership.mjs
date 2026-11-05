@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, extname } from "node:path";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
+import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 const LIVE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts.net").replace(/\/$/, "");
 let BASE = LIVE;
@@ -349,11 +350,16 @@ class Page {
  */
 async function snapshotServer(dist, getToken) {
   const base = resolve(dist);
+  const liveResponses = new Set();
   ensure(existsSync(join(base, "index.html")), "built_snapshot_missing");
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, BASE);
       if (url.pathname.startsWith("/api/") || url.pathname === "/health") {
+        if (url.pathname === "/api/live") {
+          liveResponses.add(res);
+          res.on("close", () => liveResponses.delete(res));
+        }
         const chunks = []; let length = 0;
         for await (const chunk of req) {
           length += chunk.length;
@@ -410,6 +416,8 @@ async function snapshotServer(dist, getToken) {
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   BASE = `http://127.0.0.1:${server.address().port}`;
+  /** Drop only audit-owned proxy streams to exercise native EventSource reconnection; no service or data mutation. */
+  server.disconnectLive = () => { const count = liveResponses.size; for (const response of liveResponses) response.destroy(); return count; };
   return server;
 }
 
@@ -560,5 +568,6 @@ async function main() {
   process.exitCode = report.counts.fail ? 1 : 0;
 }
 
-await main();
+export { Page, snapshotServer, launchChrome, readCredentials, tokenGetter, observed, button, fieldByLabel };
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
 

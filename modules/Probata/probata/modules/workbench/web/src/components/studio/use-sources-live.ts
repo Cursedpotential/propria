@@ -12,13 +12,20 @@ export const LIVE_SETTLE_MS = 400;
 /** Keep both modes of the Source Package card current from the one live channel (plan D10).
  * Inputs: `enabled` (the card is open). Output: none. Effects: opens one same-origin `EventSource` on `/api/live` while enabled;
  * `change` events go to `applyStudioLiveEvent` (Intake) and `applyCatalogLiveEvent` (Catalog), batched by LIVE_SETTLE_MS; a `status`
- * event with `resync: true` (changes may have been missed) refetches every Container Studio and catalog read. Writes never go
- * through here. The browser reconnects a dropped stream itself; reads still work without it, only without push.
+ * event with `resync: true` refetches every Container Studio and catalog read. Activation and each successful connection
+ * also refresh these reads, recovering changes missed while a retained panel was hidden or its stream disconnected.
+ * Writes and selection/draft state never go through here. Reads refresh on activation even without EventSource support.
  */
 export function useSourcesLive(enabled: boolean): void {
   const client = useQueryClient();
   useEffect(() => {
-    if (!enabled || typeof EventSource === "undefined") return;
+    if (!enabled) return;
+    const refresh = () => {
+      void client.invalidateQueries({ queryKey: STUDIO_KEY });
+      void client.invalidateQueries({ queryKey: PLATFORM_CATALOG_KEY });
+    };
+    refresh();
+    if (typeof EventSource === "undefined") return;
     const source = new EventSource(SOURCES_LIVE_URL);
     let pending: Array<Record<string, unknown>> = [];
     let timer: number | undefined;
@@ -43,13 +50,14 @@ export function useSourcesLive(enabled: boolean): void {
       let resync = false;
       try { resync = (JSON.parse(message.data) as { resync?: unknown }).resync === true; } catch { resync = false; }
       if (!resync) return;
-      void client.invalidateQueries({ queryKey: STUDIO_KEY });
-      void client.invalidateQueries({ queryKey: PLATFORM_CATALOG_KEY });
+      refresh();
     };
+    source.addEventListener("open", refresh);
     source.addEventListener("change", onChange as EventListener);
     source.addEventListener("status", onStatus as EventListener);
     return () => {
       if (timer !== undefined) window.clearTimeout(timer);
+      source.removeEventListener("open", refresh);
       source.removeEventListener("change", onChange as EventListener);
       source.removeEventListener("status", onStatus as EventListener);
       source.close();
