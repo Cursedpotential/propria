@@ -35,7 +35,7 @@ COPY requirements.txt ./
 # zipfs reads inside ZIP exports and is loaded at first use (INSTALL zipfs FROM community).
 # Byline: Claude Code · Opus 5.5 · 2026-10-02
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir temporalio duckdb==2.0.0
+    && pip install --no-cache-dir temporalio
 
 # HTML text-extraction libraries, one Activity each (html_tool_activities.py). Pinned exactly in
 # requirements-html-tools.txt; libmagic1 is the system library unstructured's file detection loads.
