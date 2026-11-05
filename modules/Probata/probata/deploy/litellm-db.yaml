@@ -1,0 +1,46 @@
+# =============================================================================
+# LITELLM DATABASE — PostgreSQL 16, LiteLLM's own (keys, admin UI login, spend logs).
+#
+# LiteLLM (Coolify service `litellm-model-gateway`, rikoni2ph5wcyv4zfedj0yve, ovh-app) kept its
+# database `litellm_admin` inside the Metabase stack's Postgres (`metabase-db`). Metabase was
+# removed from Coolify around 2026-11-01, so LiteLLM logged ~30k DB-connection errors per
+# 15 minutes. The owner chose its own small Postgres (2026-11-04 19:5x EST); SQLite is not an
+# option because LiteLLM's Prisma layer is Postgres-only.
+#
+# DEPLOY AS its own Coolify "Docker Compose" app `litellm-db` on ovh-app, repo
+# Cursedpotential/propria @ main, base directory /modules/Probata/probata,
+# compose file /deploy/litellm-db.yaml.
+#
+# Data: /data/probata/volumes/litellm/pgdata — the Metabase stack's PG16 cluster directory
+# (uid 70), moved from /data/probata/volumes/metabase/pgdata on 2026-11-04. The cluster is
+# already initialised (role litellm_proxy, database litellm_admin), so no POSTGRES_* env is
+# needed or applied. It still holds the old Metabase database too; drop it once the rest of
+# /data/probata/volumes/metabase is archived to B2.
+#
+# Door: LiteLLM's service network `rikoni2ph5wcyv4zfedj0yve`, alias `litellm-db`. No host port.
+# LiteLLM's DATABASE_URL points at litellm-db:5432/litellm_admin.
+#
+# Byline: Claude Code · Opus 5.5 · 2026-11-04
+# =============================================================================
+
+services:
+  litellm-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - /data/probata/volumes/litellm/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm_proxy -d litellm_admin"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      litellm:
+        aliases:
+          - litellm-db
+
+networks:
+  litellm:
+    external: true
+    name: rikoni2ph5wcyv4zfedj0yve
