@@ -63,6 +63,8 @@ it is deployed.
 - chats: 62 conversations, no error (it answered 500 on the 30 s delete timeout before).
 - Takeout set 20250821T181249Z-1 container view: 149 KB in 4.5 s (15.5 MB in 9 s before); 500 of 53,547 Google
   Photos members inline, the rest on the package tree (6d728324).
-- Takeout: 8 sets proposed as one container each across folders. Merging the 11 old per-folder rows into them is
-  waiting on the owner (running the merge in the live container needs his OK).
+- Takeout: 8 sets proposed as one container each across folders. The 11 old per-folder rows were merged into them
+  2026-11-05 ~07:25Z with the owner's OK (delete_container(old, merged_into=set) in the live container; each old ID
+  opens its set with `merged_from`). Left as they are: "Takeout - matt.salemnet" (extracted folder, not a part set)
+  and the mixed "b2-vault-v1" / "source" rows. Workspace now 45 containers.
 
