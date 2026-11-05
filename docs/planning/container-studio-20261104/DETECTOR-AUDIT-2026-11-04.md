@@ -30,3 +30,27 @@ Source: the 46 containers in the live workspace (`GET /api/studio/api/containers
 - Rescan after rz41 picks up bde0a558: Phone Records, Court & Legal Project and the AI-chat folders.
 - Takeout: Superindex login on rz41, then propose each set and merge the old per-folder rows.
 - New providers the vault needs (owner to confirm): SMS CSV / SMS Backup XML, Autopsy case folder.
+
+## After the rescans (2026-11-05 ~02:30Z, rz41 lvkohhak = bde0a558 + 71cd8863)
+
+Mount rescans of Phone Records, AI_Chats, chats, context, context - Copy, transcript/mattsalem85, transcript/salenma,
+Court/AI Chat Transcripts and Court & Legal Project (they write Container Studio working rows only).
+
+| Container | Before | After | Verdict |
+|---|---|---|---|
+| +18102630686 - Mandy.pdf | 0 packages | 1 package | Fixed |
+| +18102801581 - Adam/ | 0 packages | 1 package | Fixed |
+| iMessage attachment folders (+18102689630, +18103533592, +18108532989) | 0 packages, same-number candidates | unchanged | As designed (owner's call to merge) |
+| transcript/mattsalem85 | generic, 0 | ai_chat, 66 conversations, home `containers/ai-chats/mixed/` | Fixed |
+| transcript/salenma | generic, 0 | ai_chat, 21 conversations, home `containers/ai-chats/mixed/` | Fixed |
+| Court/AI Chat Transcripts | generic, 0 | ai_chat, 2 conversations, home `containers/ai-chats/chatgpt/` | Fixed |
+| AI_Chats | generic, 0 | generic + 4 conversations; `ai_chats_in_mixed_folder` (8 work-product files, 12 sidecars without a conversation) | Mixed folder, as designed |
+| chats | generic, 0 | generic + 62 conversations; 32 work-product files | Mixed folder, as designed |
+| Court & Legal Project | 4,257 files under the Snapchat container | generic container (4,254 files, 12 conversations, 1,441 work-product findings), Snapchat container 3 files, Facebook 19 threads | Fixed |
+| context, context - Copy | generic, 0 | generic, 0 (no chat signature in the files) | OK |
+| meta-2025-Feb-21 file tree | timed out at 180 s | 2,007 entries in 2 s | Fixed (71cd8863) |
+
+Found during the rescan: a rescan added to the old rows instead of replacing them, so old findings
+(`no_thread_anchor` beside the new package) and the Snapchat container's 7,265 old file rows stayed. Fixed in
+b4a8483d (a rescan replaces a container's rows and keeps triage selections); the same rescans are repeated after
+it is deployed.
