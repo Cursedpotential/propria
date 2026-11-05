@@ -3726,3 +3726,13 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - 15,736 zero records still aren't tied to a copy, because their paths changed when they were quarantined: F: Disk Drill 9,166, B2 6,362, Drive 166, F:case 41.
 - Toolkit catalog export (Matt: the implementation is wrong and will be rebuilt in SurrealDB): `library_catalog` and `casebible_recovery` exported to `E:/AI_Workspace/Projects/Propria/modules/Consignatio/docs/receipts/toolkit-catalog-export-20261103/` (pg_dump SQL plus one CSV per table: 443 working objects, 1 operation, 15 occurrences, 1 registration). Not committed: the folder is not gitignored, so keep it out of staging. Nothing dropped from the database.
 - Superindex scope (Matt, 2026-11-03): `si` catalogs everything stored, including what is in the platform, but it's a tool outside the platform; the platform gets its own catalog. Recorded in root `AGENTS.md`, the memory note and Docstore memory.
+
+## 2026-11-04: Container Studio served by the Platform API (D9, D10); standalone app stopped
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04 (D9 lane, local)_
+
+- cac7ee3ee: `modules/Probata/probata/deploy/exec.yaml` platform-api gets the read-only vault/v1 bind (rslave), the container-studio and propria-workspace password files, `CS_DB_PASSWORD_FILE`, `PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE`, `CS_SCAN_ROOTS_JSON`. Before it: `/api/studio/api/health` 503, both `/api/live` sources down. Redeployed rz41wqhpjfh1rj796ixvjhfs (deployment 9dbj37sw5leyfkxrpjczsxwu, 19:10Z).
+- Verified through `https://workbench.tilapia-skilift.ts.net`: health "ready", scan-roots lists `vault-v1/*`, `/api/live/status` studio (8 cs_* tables) and catalog (2 tables) live.
+- Live channel: `cs_meta:d9_live_probe` created, read back, deleted, read back empty on surreal-case 8473 (ns container_studio / db workspace); `/api/live` delivered the create and delete `change` events (19:20Z). Database users need `/signin` + bearer; HTTP basic auth is refused.
+- Scan: `POST /api/studio/api/scans {"root_id":"vault-v1/9"}` 200 in 1.2 s, container `ctr_ce19e21e38c0d842bc14df4f` (generic, candidate, 7 members, finding `unclassified_source`), `source_files_modified=false`; kept as real scan output.
+- Owner go (19:22 EST): Coolify app `container-studio` ftymihy3tthduonpwxsfere7 stopped (not deleted; docker cleanup off), `tailscale serve --https=8767 off` on ovh-files. After: no containers for the app, ovh-files :8766/:8767 closed, its vault-v1 rclone mount on ovh-files gone (only that app used it), Workbench `/`, `/api/studio/api/health` and `/api/live/status` all 200.
+- Open: loose files at the vault/v1 root are not scan roots (kit fix, Container Studio lane). The stopped app can be deleted from Coolify later.
