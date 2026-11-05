@@ -218,8 +218,8 @@ class PlacementStore:
             if overlap:
                 raise MembershipError("container_home_reserved", "Another container owns this directory or an ancestor") from exc
             for item in reservations:
-                old = self.ws._query("SELECT * FROM ONLY $rid;", {"rid": item["rid"]})
-                if old and old[0].get("plan_id") != plan_id:
+                old = self.ws._read("cs_meta", digest_id("placement-destination", item["doc"]["destination"]))
+                if old and old.get("plan_id") != plan_id:
                     raise MembershipError("destination_reserved", "Another placement owns a destination key") from exc
             raise
         return self.get(plan_id, digest)
