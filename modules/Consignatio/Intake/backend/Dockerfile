@@ -48,6 +48,7 @@ COPY --from=probata_server context_chunks /app/server/context_chunks
 # Reuse lossless native decoders without a second runtime or source-tree fork.
 COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
 COPY --from=probata_server analysis/ai_context_segments.py /app/server/analysis/ai_context_segments.py
+COPY --from=probata_server analysis/ai_context_native.py analysis/chatgpt_delta_generation.py /app/server/analysis/
 COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
 RUN touch /app/server/__init__.py \
     && uv pip install --python /app/.venv/bin/python --index-url https://download.pytorch.org/whl/cpu torch \
@@ -70,8 +71,11 @@ RUN useradd --system --create-home --uid 10001 superindex \
 COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
 COPY --from=probata_server analysis/ai_context_segments.py /app/server/analysis/ai_context_segments.py
 COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
-RUN uv pip install --python /app/.venv/bin/python "jsonschema==4.26.0"
+RUN uv pip install --python /app/.venv/bin/python "jsonschema==4.26.0" "boto3>=1.34" \
+    && install -d -o superindex -g superindex /opt/propria/duckdb-extensions
+ENV PROPRIA_NATIVE_CHATGPT_DUCKDB_EXTENSIONS=/opt/propria/duckdb-extensions
 USER superindex
+RUN python -c "import duckdb,os; c=duckdb.connect(config={'extension_directory':os.environ['PROPRIA_NATIVE_CHATGPT_DUCKDB_EXTENSIONS']}); c.execute('INSTALL delta'); c.execute('INSTALL httpfs')"
 
 EXPOSE 8765
 

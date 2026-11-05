@@ -264,12 +264,14 @@ from .investigation.synapse_activity import project_context, verify_context
 from .investigation.container_activities import ACTIVITIES as CONTAINER_ACTIVITIES
 from .investigation.container_accept import ACTIVITIES as CONTAINER_ACCEPT_ACTIVITIES
 from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
+from .investigation.native_chatgpt_delta import ACTIVITIES as NATIVE_CHATGPT_DELTA_ACTIVITIES
 from .investigation.sbv_context import ACTIVITIES as SBV_ACTIVITIES
 from .investigation.package_process import ACTIVITIES as PACKAGE_PROCESS_ACTIVITIES
 from .investigation.synapse_activity import prepare_schemas
 from .investigation.unit_catalog import ACTIVITIES as UNIT_CATALOG_ACTIVITIES
 
 ACTIVITIES = [*DUCKDB_ACTIVITIES,
+    *NATIVE_CHATGPT_DELTA_ACTIVITIES,
     *SBV_ACTIVITIES,
     *PACKAGE_PROCESS_ACTIVITIES,
     *UNIT_CATALOG_ACTIVITIES,

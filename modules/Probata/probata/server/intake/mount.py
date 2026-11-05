@@ -51,6 +51,7 @@ ROUTER_MODULES: tuple[str, ...] = (
     "casebible_index.investigation.synapse_api",
     "casebible_index.investigation.duckdb_api",
     "casebible_index.investigation.package_process",
+    "casebible_index.investigation.native_chatgpt_api",
     "casebible_index.investigation.sbv_context",
     # The SBV streaming Activity publishes attachments here (/context/attachments/begin, chunks, complete). The
     # Superindex never mounted this router, so those calls answered 404 there; plan CP lists attachments.py.
@@ -93,6 +94,10 @@ BROWSER_ALIASES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/context/reader/generation", "/api/context-reader/generation"),
     ("GET", "/context/reader/records", "/api/context-reader/records"),
     ("GET", "/context/reader/original", "/api/context-reader/original"),
+    ("POST", "/context/native-chatgpt/{unit_id}/run", "/api/native-chatgpt/{unit_id}/run"),
+    ("GET", "/context/native-chatgpt/{unit_id}/run", "/api/native-chatgpt/{unit_id}/run"),
+    ("GET", "/context/native-chatgpt/{unit_id}/conversations", "/api/native-chatgpt/{unit_id}/conversations"),
+    ("GET", "/context/native-chatgpt/{unit_id}/original", "/api/native-chatgpt/{unit_id}/original"),
     ("POST", "/context/packages/{package_id}/process", "/api/intake/packages/{package_id}/process"),
     (
         "GET",

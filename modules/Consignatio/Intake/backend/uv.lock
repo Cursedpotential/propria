@@ -325,7 +325,7 @@ requires-dist = [
     { name = "blake3", specifier = ">=1.0.0" },
     { name = "charset-normalizer", specifier = ">=3.4.0" },
     { name = "cocoindex", specifier = ">=1.0.14" },
-    { name = "duckdb", specifier = "==2.0.0" },
+    { name = "duckdb", specifier = ">=2.0.0" },
     { name = "fastapi", specifier = ">=0.116.0" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "jsonschema", specifier = ">=4.0,<5" },
