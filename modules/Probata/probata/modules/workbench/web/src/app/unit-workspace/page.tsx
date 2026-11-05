@@ -210,7 +210,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
       const origin = native.returnTo ? new URL(native.returnTo, "https://workbench.invalid") : undefined;
       const searchOrigin = origin?.pathname === "/search" || origin?.pathname === "/m/search";
       const sourcesOrigin = origin?.pathname === "/sources" || (origin?.pathname === "/workspace" && origin.searchParams.get("view") === "units");
-      return <div className="pw-module-content">
+      return <div className="pw-module-content pw-native-context">
         {native.returnTo && <AppLink className="pw-back" href={native.returnTo}>{searchOrigin ? "Back to search results" : sourcesOrigin ? "Back to Sources" : "Back to previous view"}</AppLink>}
         <NativeChatGPTViewer selection={native.selection} onSelectionChange={onNativeSelectionChange} />
       </div>;

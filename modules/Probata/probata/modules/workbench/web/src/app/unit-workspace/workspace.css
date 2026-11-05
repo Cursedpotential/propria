@@ -217,6 +217,30 @@
 .pw-module-tabs button:hover { background: var(--pw-color-surface-hover); }
 .pw-module-tabs button[aria-selected="true"], .pw-module-tabs button[aria-pressed="true"] { color: var(--pw-color-accent); background: var(--pw-color-surface-selected); border-bottom-color: var(--pw-color-accent); }
 
+/* Embed the native reader without changing its source, branch or mode behavior. */
+.pw-native-context { display: grid; align-content: start; gap: var(--pw-space-12); padding: var(--pw-layout-card-inset); }
+.pw-native-context > .pw-back { justify-self: start; margin: 0; color: var(--pw-color-accent); }
+.pw-native-context > .pw-back:hover { color: var(--pw-color-accent-hover); }
+.pw-native-context > .package-process-panel { display: grid; align-content: start; gap: var(--pw-space-16); min-width: 0; }
+.pw-native-context > .package-process-panel > h4 { margin: 0; color: var(--pw-color-text-primary); font-size: var(--pw-type-source-size); line-height: var(--pw-type-source-line); font-weight: var(--pw-type-source-weight); }
+.pw-native-context > .package-process-panel > p { margin: 0; color: var(--pw-color-text-secondary); }
+.pw-native-context > .package-process-panel > p > a { color: var(--pw-color-accent); text-underline-offset: 3px; }
+.pw-native-context :is([aria-label="Ingested view"], [aria-label="Original file"]) { min-width: 0; }
+.pw-native-context :is([aria-label="Ingested view"], [aria-label="Original file"]) > h5 { margin: 0 0 var(--pw-space-12); color: var(--pw-color-text-primary); font-size: var(--pw-type-card-size); line-height: var(--pw-type-card-line); font-weight: var(--pw-type-card-weight); }
+.pw-native-context label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pw-space-8) var(--pw-space-12); min-width: 0; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
+.pw-native-context [aria-label="Ingested view"] > label { margin-bottom: var(--pw-space-16); }
+.pw-native-context select { flex: 1 1 18rem; min-width: 0; max-width: 42rem; min-height: var(--pw-layout-control-height); padding: var(--pw-space-4) var(--pw-space-8); border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); color: var(--pw-color-text-primary); background: var(--pw-color-surface); font: inherit; }
+.pw-native-context select:disabled { color: var(--pw-color-text-muted); cursor: not-allowed; opacity: 1; }
+.pw-native-context [role="group"][aria-label="ChatGPT view"] { display: flex; flex-wrap: wrap; gap: var(--pw-space-8); }
+.pw-native-context [role="group"][aria-label="ChatGPT view"] > button,
+.pw-native-context [aria-label="Original file"] > button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--pw-layout-control-height); padding: var(--pw-space-4) var(--pw-space-12); border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); color: var(--pw-color-text-secondary); background: var(--pw-color-surface-raised); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
+.pw-native-context [role="group"][aria-label="ChatGPT view"] > button:not([aria-pressed="true"]):hover,
+.pw-native-context [aria-label="Original file"] > button:hover { color: var(--pw-color-text-primary); background: var(--pw-color-surface-hover); }
+.pw-native-context [role="group"][aria-label="ChatGPT view"] > button[aria-pressed="true"] { color: var(--pw-color-accent); border-color: var(--pw-color-accent); background: var(--pw-color-surface-selected); }
+.pw-native-context [aria-label="Original file"] > button { margin-bottom: var(--pw-space-8); }
+.pw-native-context [aria-label="Original file"] > code { display: block; max-width: 100%; overflow-wrap: anywhere; color: var(--pw-color-text-muted); font-family: var(--pw-font-mono); font-size: var(--pw-type-caption-size); line-height: var(--pw-type-caption-line); }
+.pw-native-context [role="alert"] { color: var(--pw-color-danger); }
+
 /* Compact summaries use domain content and structured, left-aligned empty states. */
 .pw-summary, .pw-source-summary { display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0; padding: 2px var(--pw-layout-card-inset) 16px; }
 .pw-summary-title, .pw-source-summary > strong { margin: 0; overflow-wrap: anywhere; font-size: var(--pw-type-source-size); line-height: var(--pw-type-source-line); font-weight: var(--pw-type-source-weight); }
