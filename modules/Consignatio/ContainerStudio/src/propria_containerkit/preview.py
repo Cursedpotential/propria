@@ -99,13 +99,17 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
     ``unit`` is a package, or a container shaped the same way (``payload.members``). Output:
     ``{entries: [{path, member, entry, kind, size, version}], truncated, unreadable}``. ``path`` is the display
     path (an archive's entries appear under ``<archive>/``); ``member`` and ``entry`` are what /preview takes.
-    Read-only: stats, ZIP central directories and TAR headers only.
+    Sizes come from the catalog when it has them; only files without one are statted, and archives are opened to
+    list their entries, both in parallel because every mount call is a B2 round trip. Containment is enforced
+    when a file is previewed. Read-only: stats, ZIP central directories and TAR headers only.
     """
+    from concurrent.futures import ThreadPoolExecutor
+
     entries: list[dict] = []
     seen: set[tuple[str, str]] = set()
     unreadable: list[dict] = []
     truncated = bool(unit.get("truncated"))
-    expand: dict[str, Path] = {}
+    need_local: list[tuple[dict, dict]] = []
     for m in _members(unit):
         member = m.get("path") or ""
         pointer = m.get("record_pointer") or ""
@@ -120,31 +124,40 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
         if (member, "") in seen:
             continue
         seen.add((member, ""))
-        size, version = None, None
+        row = {"path": member, "member": member, "entry": "", "kind": kind_of(member), "size": meta.get("size"),
+               "version": meta.get("version_id") if m.get("uri", "").startswith("b2://") else None}
+        entries.append(row)
+        if row["size"] is None or row["kind"] == "archive":
+            need_local.append((m, row))
+    named = {e["member"] for e in entries if e["entry"]}
+
+    def visit(item: tuple[dict, dict]):
+        m, row = item
         try:
             local = locate(m.get("uri", ""), roots, prefixes)
-            size = local.stat().st_size
+            if row["size"] is None:
+                row["size"] = local.stat().st_size
         except (PermissionError, OSError) as exc:
-            unreadable.append({"member": member, "detail": str(exc)})
-            local = None
-        if m.get("uri", "").startswith("b2://"):
-            version = meta.get("version_id")
-        entries.append({"path": member, "member": member, "entry": "", "kind": kind_of(member), "size": size,
-                        "version": version})
-        if kind_of(member) == "archive" and local is not None:
-            expand[member] = local
-    for member, local in expand.items():
-        if any(e["member"] == member and e["entry"] for e in entries):
-            continue  # the unit already names its entries
+            return row, None, None, str(exc)
+        if row["kind"] != "archive" or row["member"] in named:
+            return row, None, None, None
         try:
-            listed, cut = list_archive(local, member, limit=MAX_ZIP_LIST)
+            return row, list_archive(local, row["member"], limit=MAX_ZIP_LIST), local, None
         except (OSError, zipfile.BadZipFile, tarfile.TarError, EOFError, ValueError) as exc:
-            unreadable.append({"member": member, "detail": "Archive not listable: " + str(exc)})
-            continue
-        truncated = truncated or cut
-        for entry, size in listed:
-            entries.append({"path": f"{member}/{entry}", "member": member, "entry": entry, "kind": kind_of(entry),
-                            "size": size, "version": None})
+            return row, None, None, "Archive not listable: " + str(exc)
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for row, listed, _local, error in pool.map(visit, need_local):
+            if error:
+                unreadable.append({"member": row["member"], "detail": error})
+                continue
+            if listed is None:
+                continue
+            found, cut = listed
+            truncated = truncated or cut
+            for entry, size in found:
+                entries.append({"path": f"{row['member']}/{entry}", "member": row["member"], "entry": entry,
+                                "kind": kind_of(entry), "size": size, "version": None})
     entries.sort(key=lambda e: e["path"].lower())
     return {"entries": entries, "truncated": truncated, "unreadable": unreadable}
 
