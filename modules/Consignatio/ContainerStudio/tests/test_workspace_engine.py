@@ -4,17 +4,19 @@ Ported from the desktop 0.3.0 copy (E:/AI_Workspace/Projects/ContainerStudio, LO
 2026-11-01) onto 0.3.2a1. They run on a throwaway embedded SurrealKV store, so they exercise
 real SurrealQL rather than the fake client used by ``test_workspace.py``. That fake accepted an
 upsert into the graph edge table, which is how an edge-write bug once shipped. The desktop
-copy's session/lock tests are not ported: 0.3.2a1 replaced ``sessions.py`` with one workspace
-owner per process and ``workspace_lock.py``, which has its own tests.
+copy's session/lock tests are ported too (owner 2026-11-04: ``sessions.py`` comes back, beside
+``workspace_lock.py`` for the cross-process lock).
 """
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
 
 from propria_containerkit.engine import discover
+from propria_containerkit.sessions import DatastoreBusy, ReentrantReadWriteLock, SessionManager
 from propria_containerkit.storage import LocalStorage
 from propria_containerkit.workspace import (
     TABLES,
@@ -25,6 +27,14 @@ from propria_containerkit.workspace import (
 
 pytest.importorskip("surrealdb")
 pytest.importorskip("surrealdb_embedded")
+
+
+@pytest.fixture(autouse=True)
+def _reset_sessions():
+    """Drop shared sessions between tests so each store stays isolated."""
+    SessionManager.reset()
+    yield
+    SessionManager.reset()
 
 
 def workspace(tmp_path: Path, name: str = "db") -> SurrealWorkspace:
@@ -147,3 +157,88 @@ def test_delete_container_removes_its_edges(tmp_path, phone_files):
             ws.delete_container(c.id)
         assert ws._query("SELECT * FROM cs_edge;") == []
         assert ws._query("SELECT * FROM cs_occurrence;") == []
+
+
+def test_embedded_session_is_shared_not_duplicated(tmp_path):
+    """A second workspace on the same embedded store reuses one session and one lock (desktop sessions.py)."""
+    first = workspace(tmp_path).connect()
+    second = workspace(tmp_path).connect()
+    try:
+        assert first._lease is not None and second._lease is not None
+        assert first._lease.client is second._lease.client, "embedded must not open twice"
+        assert first._session_lock() is second._session_lock(), "one datastore, one lock"
+        assert first.runtime_status()["embedded_process_lock"] is True
+    finally:
+        first.close()
+        second.close()
+    # The last close frees the store for the next owner.
+    with workspace(tmp_path) as again:
+        assert again.list_containers() == []
+
+
+def test_datastore_busy_is_reported_clearly(tmp_path, monkeypatch):
+    """A file-lock collision surfaces as guidance, not a raw IO error."""
+    from propria_containerkit import async_transport
+
+    def explode(self):
+        raise RuntimeError("Failed to create datastore: IO error: The process cannot access the file "
+                           "because another process has locked a portion of the file. (os error 33)")
+
+    monkeypatch.setattr(async_transport.AsyncSurrealBridge, "connect", explode)
+    with pytest.raises(WorkspaceUnavailable) as excinfo:
+        workspace(tmp_path).connect()
+    assert "locked by another process" in str(excinfo.value)
+    assert isinstance(excinfo.value.__cause__, DatastoreBusy)
+
+
+def test_read_write_lock_allows_concurrent_readers():
+    lock = ReentrantReadWriteLock()
+    overlaps = []
+    barrier = threading.Barrier(4)
+
+    def reader():
+        with lock.reading():
+            barrier.wait(timeout=5)
+            overlaps.append(threading.get_ident())
+
+    threads = [threading.Thread(target=reader) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert len(overlaps) == 4, "four readers should hold the lock simultaneously"
+
+
+def test_write_lock_excludes_readers():
+    lock = ReentrantReadWriteLock()
+    observed = []
+    holding = threading.Event()
+    release = threading.Event()
+
+    def writer():
+        with lock.writing():
+            holding.set()
+            release.wait(timeout=5)
+
+    def reader():
+        holding.wait(timeout=5)
+        with lock.reading():
+            observed.append("read")
+
+    w = threading.Thread(target=writer)
+    r = threading.Thread(target=reader)
+    w.start()
+    r.start()
+    holding.wait(timeout=5)
+    assert observed == [], "reader must wait for the writer"
+    release.set()
+    w.join(timeout=10)
+    r.join(timeout=10)
+    assert observed == ["read"]
+
+
+def test_read_inside_write_is_reentrant():
+    """Compound writes call the primitive read helpers while holding the lock."""
+    lock = ReentrantReadWriteLock()
+    with lock.writing(), lock.reading(), lock.writing():
+        pass

@@ -10,6 +10,7 @@ import mimetypes
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Iterator, Mapping
+from urllib.request import url2pathname
 from urllib.parse import unquote, urlparse
 
 TEXT_PAGE = 100_000            # bytes of text per preview page
@@ -46,7 +47,8 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
     parsed = urlparse(uri)
     path: Path | None = None
     if parsed.scheme == "file":
-        path = Path(unquote(parsed.path))
+        # url2pathname drops the leading slash of a Windows drive path (/C:/x -> C:\x); on POSIX it only unquotes.
+        path = Path(url2pathname(parsed.path))
     elif parsed.scheme == "b2":
         key = unquote(parsed.path).lstrip("/")
         for root_id, prefix in prefixes.items():

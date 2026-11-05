@@ -15,7 +15,6 @@ import tomllib
 from dataclasses import dataclass, field
 from functools import wraps
 from importlib import metadata
-from threading import RLock
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -23,6 +22,7 @@ from urllib.parse import urlsplit
 
 from .models import DiscoveryReport
 from .manifest import validate_report
+from .sessions import DatastoreBusy, ReentrantReadWriteLock, SessionLease, SessionManager, SessionUnavailable
 from .workspace_lock import EmbeddedWorkspaceLock, WorkspaceLocked
 
 SCHEMA_VERSION = "1.0.0"
@@ -174,11 +174,25 @@ class WorkspaceConfig:
         }
 
 
-def serialized(method):
-    """Use one lock for the shared sync Surreal client in FastAPI threadworkers."""
+def writes(method):
+    """Serialise a mutation against the whole datastore (ported with sessions.py from the desktop app).
+
+    Compound writes (a scan persist, a triage pass) read and write several records in
+    sequence, so they must not interleave with another writer. Re-entrant: the primitive
+    helpers are called from inside these methods.
+    """
     @wraps(method)
     def bound(self, *args, **kwargs):
-        with self._lock:
+        with self._session_lock().writing():
+            return method(self, *args, **kwargs)
+    return bound
+
+
+def reads(method):
+    """Allow concurrent reads, but never across an in-flight write."""
+    @wraps(method)
+    def bound(self, *args, **kwargs):
+        with self._session_lock().reading():
             return method(self, *args, **kwargs)
     return bound
 
@@ -187,53 +201,141 @@ class WorkspaceUnavailable(RuntimeError):
     pass
 
 
+class _OwnedClient:
+    """A connection that holds the embedded store's cross-process lock and frees it on a clean close.
+
+    A failed native close keeps the lock: a process restart is safer than letting a second
+    native engine open uncertain state (0.3.2a1 rule, kept).
+    """
+
+    def __init__(self, client: Any, owner: EmbeddedWorkspaceLock | None):
+        self._client, self._owner = client, owner
+
+    def close(self) -> None:
+        self._client.close()
+        if self._owner is not None:
+            self._owner.release()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._client, name)
+
+
 class SurrealWorkspace:
     """The SAME persisted unit/graph implementation in embedded or hosted mode.
 
-    Production uses one AsyncSurreal connection through AsyncSurrealBridge.
-    Every lazy SDK write is awaited or explicitly executed before acknowledgement.
-    Table names are constants; dynamic values are bound or typed RecordIDs.
+    Connections come from the process-wide SessionManager (sessions.py, desktop app): every
+    workspace on one embedded store shares one session and one reader/writer lock; hosted mode
+    leases from a bounded pool. Reads run together, a write runs alone. Each connection is an
+    AsyncSurrealBridge. Every lazy SDK write is awaited or explicitly executed before
+    acknowledgement. Table names are constants; dynamic values are bound or typed RecordIDs.
     """
 
     def __init__(self, config: WorkspaceConfig, *, client: Any = None, record_factory: Any = None):
         self.config = config
-        self._lock = RLock()
         self._client = client
         self._owned = client is None
         self._record_factory = record_factory
         self._connected = False
         self._engine_version: str | None = None
         self._lifecycle = "closed"
+        self._manager: SessionManager | None = None
+        self._lease: SessionLease | None = None
+        # Only used when a client is injected without a managed session (tests,
+        # embedding). Managed sessions supply the datastore-wide lock.
+        self._fallback_lock = ReentrantReadWriteLock()
+        # An injected client keeps the 0.3.2a1 per-workspace owner lock; managed sessions hold it per store.
         self._owner_lock = (EmbeddedWorkspaceLock(config.embedded_path)
-                            if config.embedded_path is not None else None)
+                            if client is not None and config.embedded_path is not None else None)
 
-    @serialized
+    def _session_lock(self) -> ReentrantReadWriteLock:
+        if self._lease is not None:
+            return self._lease.lock
+        return self._fallback_lock
+
+    def _open_client(self) -> Any:
+        """Open one connected, signed-in connection scoped to the namespace and database.
+
+        Called by the SessionManager, once per embedded store or once per pool slot. Never
+        retried silently; failures stay explicit.
+        """
+        try:
+            from . import async_transport
+        except ImportError as exc:
+            raise WorkspaceUnavailable("Install container-studio-buildkit[embedded] for local SurrealKV, "
+                                       "or [surreal] for hosted mode") from exc
+        owner = EmbeddedWorkspaceLock(self.config.embedded_path) if self.config.embedded_path is not None else None
+        if owner is not None:
+            try:
+                owner.acquire()
+            except WorkspaceLocked as exc:
+                raise DatastoreBusy(str(exc)) from exc
+            self.config.embedded_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        client = async_transport.AsyncSurrealBridge(self.config.url)
+        try:
+            client.connect()
+            if self.config.mode == "hosted" and self.config.username:
+                client.signin(self.config.signin_credentials())
+            client.use(self.config.namespace, self.config.database)
+        except Exception as exc:
+            closed = True
+            try:
+                client.close()
+            except Exception:
+                closed = False
+            if closed and owner is not None:
+                owner.release()
+            text = str(exc)
+            # Embedded SurrealKV holds an exclusive file lock: a second process (or a stale
+            # server) makes every open fail with this IO error.
+            if "locked a portion of the file" in text or "Failed to create datastore" in text:
+                raise DatastoreBusy(
+                    "The embedded SurrealKV datastore is locked by another process. Stop the other "
+                    "Container Studio server, or set CS_DATA_DIR to a different directory.") from exc
+            raise
+        return _OwnedClient(client, owner)
+
+    def _acquire_lease(self) -> SessionLease:
+        try:
+            from surrealdb import RecordID
+        except ImportError as exc:
+            raise WorkspaceUnavailable("Install surrealdb==3.0.0b10; embedded mode also requires its "
+                                       "[embedded] extra") from exc
+        manager = SessionManager.for_datastore(
+            url=self.config.url, namespace=self.config.namespace, database=self.config.database,
+            pooled=self.config.mode == "hosted", open_client=self._open_client, record_factory=RecordID)
+        self._manager = manager
+        return manager.acquire()
+
+    def _release_lease(self) -> None:
+        lease, self._lease = self._lease, None
+        if lease is not None:
+            self._client = None
+            lease.release()
+
+    @writes
     def connect(self) -> "SurrealWorkspace":
         if self._connected:
             return self
-        if self._client is None:
-            try:
-                from surrealdb import RecordID
-                from .async_transport import AsyncSurrealBridge
-            except ImportError as exc:
-                raise WorkspaceUnavailable("Install container-studio-buildkit[embedded] for local SurrealKV, or [surreal] for hosted mode") from exc
-            self._client = AsyncSurrealBridge(self.config.url)
-            self._record_factory = RecordID
-        if self._record_factory is None:
-            try:
-                from surrealdb import RecordID
-            except ImportError as exc:
-                raise WorkspaceUnavailable("Install surrealdb==3.0.0b10; embedded mode also requires its [embedded] extra") from exc
-            self._record_factory = RecordID
+        self._lifecycle = "opening"
         try:
-            self._lifecycle = "opening"
-            if self._owner_lock is not None:
-                self._owner_lock.acquire()
-            if self._owned and self.config.embedded_path is not None:
-                self.config.embedded_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            self._client.connect()
-            if self.config.mode == "hosted" and self.config.username:
-                self._client.signin(self.config.signin_credentials())
+            if self._client is None:
+                self._lease = self._acquire_lease()
+                self._client = self._lease.client
+                self._record_factory = self._lease.record_factory
+            else:
+                # An injected client (tests, embedding) is opened here, as before.
+                if self._owner_lock is not None:
+                    self._owner_lock.acquire()
+                self._client.connect()
+                if self.config.mode == "hosted" and self.config.username:
+                    self._client.signin(self.config.signin_credentials())
+            if self._record_factory is None:
+                try:
+                    from surrealdb import RecordID
+                except ImportError as exc:
+                    raise WorkspaceUnavailable("Install surrealdb==3.0.0b10; embedded mode also requires its "
+                                               "[embedded] extra") from exc
+                self._record_factory = RecordID
             self._engine_version = str(self._client.version())
             match = re.search(r"(?<!\d)(\d+)\.(\d+)\.(\d+)", self._engine_version)
             required = tuple(int(x) for x in self.config.engine_series.split("."))
@@ -256,19 +358,21 @@ class SurrealWorkspace:
             self._lifecycle = "ready"
         except Exception as exc:
             self._lifecycle = "failed"
-            closed = True
-            try:
-                self._client.close()
-            except Exception:
-                closed = False
-            # Retain ownership after a failed native close. A process restart is
-            # safer than allowing a second native engine to open uncertain state.
-            if closed and self._owner_lock is not None:
-                self._owner_lock.release()
-            if isinstance(exc, WorkspaceLocked):
-                raise WorkspaceUnavailable(str(exc)) from exc
+            if self._lease is not None:
+                self._release_lease()
+            elif self._client is not None:
+                closed = True
+                try:
+                    self._client.close()
+                except Exception:
+                    closed = False
+                # Retain ownership after a failed native close (0.3.2a1 rule).
+                if closed and self._owner_lock is not None:
+                    self._owner_lock.release()
             if isinstance(exc, WorkspaceUnavailable):
                 raise
+            if isinstance(exc, (SessionUnavailable, WorkspaceLocked)):
+                raise WorkspaceUnavailable(str(exc)) from exc
             where = self.config.public().get("endpoint") or str(self.config.embedded_path or "")
             if isinstance(exc, (ConnectionError, OSError, TimeoutError)):
                 raise WorkspaceUnavailable(
@@ -280,12 +384,14 @@ class SurrealWorkspace:
                 "no fallback was used") from exc
         return self
 
-    @serialized
+    @writes
     def close(self) -> None:
         previous_state = self._lifecycle
         self._lifecycle = "closing"
         try:
-            if self._client is not None and (self._connected or previous_state == "failed"):
+            if self._lease is not None:
+                self._release_lease()
+            elif self._client is not None and (self._connected or previous_state == "failed"):
                 self._client.close()
         except Exception:
             self._lifecycle = "failed"
@@ -304,16 +410,20 @@ class SurrealWorkspace:
             except metadata.PackageNotFoundError:
                 versions[name] = None
         websocket = self.config.mode == "hosted" and urlsplit(self.config.url).scheme in ("ws", "wss")
+        owner = (getattr(self._client, "_owner", None) if isinstance(self._client, _OwnedClient)
+                 else self._owner_lock)
         return {"connected": self._connected, "engine_version": self._engine_version,
                 "installed_packages": versions,
                 "transport": "AsyncSurreal" if self._owned else "injected_test_client",
                 "lifecycle": self._lifecycle,
-                "connection_owner": "backend_process",
+                "connection_owner": "session_manager" if self._lease is not None else "workspace",
                 "connection_count_per_workspace": 1,
-                "repository_operations": "serialized",
-                "embedded_process_lock": bool(self._owner_lock and self._owner_lock.held),
+                "session_sharing": ("hosted_pool" if self.config.mode == "hosted" else "one_session_per_embedded_store")
+                                   if self._owned else "injected",
+                "repository_operations": "concurrent_reads_exclusive_writes",
+                "embedded_process_lock": bool(owner is not None and owner.held),
                 "sdk_isolated_sessions_available": websocket,
-                "application_uses_isolated_sessions": False,
+                "application_uses_isolated_sessions": bool(websocket and self._lease is not None),
                 "automatic_write_replay": False}
 
     @staticmethod
@@ -332,13 +442,13 @@ class SurrealWorkspace:
             raise ValueError("Invalid internal table")
         return self._record_factory(table, key)
 
-    @serialized
+    @writes
     def _write(self, table: str, key: str, payload: dict) -> None:
         doc = dict(json_safe(payload))
         doc.pop("id", None)
         self._execute_write(self._client.upsert(self._rid(table, key), doc))
 
-    @serialized
+    @writes
     def _write_many(self, table: str, items: list[tuple[str, dict]], *, chunk: int = 500) -> None:
         """Upsert many records of one table in chunks, one round trip per chunk instead of per record.
 
@@ -352,7 +462,7 @@ class SurrealWorkspace:
                 rows.append({"rid": self._rid(table, key), "doc": doc})
             self._query("FOR $r IN $rows { UPSERT $r.rid CONTENT $r.doc; };", {"rows": rows})
 
-    @serialized
+    @writes
     def _write_edges(self, edges: list[tuple[str, str, str, str, str, dict]], *, chunk: int = 500) -> None:
         """Insert many cs_edge relations in chunks; edge IDs derive from both endpoints, so they never move."""
         for start in range(0, len(edges), chunk):
@@ -368,7 +478,7 @@ class SurrealWorkspace:
                 "relation = $input.relation, evidence = $input.evidence RETURN NONE;",
                 {"edges": records})
 
-    @serialized
+    @reads
     def _read(self, table: str, key: str) -> dict | None:
         obj = self._client.select(self._rid(table, key))
         if hasattr(obj, "execute"):
@@ -401,7 +511,7 @@ class SurrealWorkspace:
         self._query("REMOVE TABLE cs_edge;")
         self._query("DEFINE TABLE cs_edge TYPE RELATION SCHEMALESS;")
 
-    @serialized
+    @reads
     def _query(self, query: str, variables: dict | None = None) -> list:
         builder = self._client.query(query, variables or {})
         if hasattr(builder, "first"):
@@ -414,7 +524,7 @@ class SurrealWorkspace:
             result = builder
         return json_safe(result) if result is not None else []
 
-    @serialized
+    @reads
     def _list(self, table: str, *, limit: int = 2000, where: str | None = None, variables: dict | None = None) -> list[dict]:
         if table not in TABLES:
             raise ValueError("Invalid internal table")
@@ -433,7 +543,7 @@ class SurrealWorkspace:
         copy.pop("id", None)
         return copy
 
-    @serialized
+    @writes
     def save_report(self, report: DiscoveryReport, *, source_label: str = "manual_scan") -> dict:
         validate_report(report)
         # Preserve reviewed selections across repeated read-only scans.
@@ -496,7 +606,7 @@ class SurrealWorkspace:
         saved["edges"] = len(edges)
         return {"saved": saved, "source_files_modified": False, "namespace": self.config.namespace, "database": self.config.database}
 
-    @serialized
+    @writes
     def _edge(self, from_table: str, from_id: str, to_table: str, to_id: str, relation: str, props: dict) -> None:
         edge_id = digest_id("edge", from_table, from_id, to_table, to_id, relation)
         # cs_edge TYPE RELATION is a native Surreal graph edge table; stable IDs
@@ -505,7 +615,7 @@ class SurrealWorkspace:
             "unit_id": edge_id, "in": self._rid(from_table, from_id), "out": self._rid(to_table, to_id),
             "relation": relation, "evidence": json_safe(props)})
 
-    @serialized
+    @writes
     def _write_edge(self, edge_id: str, payload: dict) -> None:
         # Normal UPSERT is not a substitute for relation creation/graph adjacency.
         old = self._read("cs_edge", edge_id)
@@ -518,16 +628,16 @@ class SurrealWorkspace:
             "relation = $input.relation, evidence = $input.evidence RETURN AFTER;",
             {"edge": record})
 
-    @serialized
+    @reads
     def list_containers(self, *, limit: int = 1000) -> list[dict]:
         return [self._strip(r) for r in self._list("cs_container", limit=limit)]
 
-    @serialized
+    @reads
     def get_container(self, container_id: str) -> dict | None:
         r = self._read("cs_container", container_id)
         return self._strip(r) if r else None
 
-    @serialized
+    @reads
     def list_packages(self, *, container_id: str | None = None, selection: str | None = None, limit: int = 3000) -> list[dict]:
         if selection is not None and selection not in SELECTIONS:
             raise ValueError("Unsupported selection")
@@ -541,12 +651,12 @@ class SurrealWorkspace:
         rows = self._list("cs_package", where=" AND ".join(tests) or None, variables=variables, limit=limit)
         return [self._strip(r) for r in rows]
 
-    @serialized
+    @reads
     def get_package(self, package_id: str) -> dict | None:
         r = self._read("cs_package", package_id)
         return self._strip(r) if r else None
 
-    @serialized
+    @reads
     def package_manifest(self, package_id: str, *, as_yaml: bool = False):
         pkg = self.get_package(package_id)
         if pkg is None:
@@ -559,7 +669,7 @@ class SurrealWorkspace:
             raise RuntimeError("Kept package missing its persisted manifest")
         return manifest
 
-    @serialized
+    @reads
     def container_manifest(self, container_id: str) -> dict:
         container = self.get_container(container_id)
         if container is None:
@@ -576,7 +686,7 @@ class SurrealWorkspace:
                 "byte_hash_check": "not_automatically_performed",
                 "scoped_unresolved": len(bundle["findings"])}}
 
-    @serialized
+    @reads
     def resolve_container(self, container_id: str) -> str | None:
         """Follow merge aliases from an old container ID to the one that holds it now, or None if it is gone."""
         seen = set()
@@ -589,7 +699,7 @@ class SurrealWorkspace:
             current = alias.get("to") if alias else None
         return None
 
-    @serialized
+    @writes
     def delete_container(self, container_id: str, *, merged_into: str | None = None, reason: str = "") -> dict:
         """Remove one container with its packages, occurrences, findings and edges; optionally leave a merge alias.
 
@@ -617,7 +727,7 @@ class SurrealWorkspace:
                                                    "reason": reason, "at": utcnow()})
         return {"packages": len(packages), "occurrences": occurrences}
 
-    @serialized
+    @reads
     def container_view(self, container_id: str) -> dict:
         """Return one container with its packages and its findings, the record the Discovery and detail screens show.
 
@@ -635,11 +745,11 @@ class SurrealWorkspace:
         return {"container": container, "packages": packages, "findings": findings,
                 "merged_from": requested if requested != container_id else None}
 
-    @serialized
+    @reads
     def list_findings(self, *, limit: int = 2000) -> list[dict]:
         return [self._strip(r) for r in self._list("cs_finding", limit=limit)]
 
-    @serialized
+    @reads
     def roster(self) -> list[dict]:
         rows: dict[str, dict] = {}
         for p in self.list_packages(limit=10000):
@@ -657,7 +767,7 @@ class SurrealWorkspace:
         return [{**v, "containers": len(v["containers"]), "representations": sorted(v["representations"]),
              "selection": sorted(v["selection"])} for k, v in sorted(rows.items())]
 
-    @serialized
+    @writes
     def triage(self, ids: list[str], action: str, *, actor: str = "operator", reason: str = "") -> dict:
         if action not in SELECTIONS:
             raise ValueError("Invalid triage action")
@@ -693,7 +803,7 @@ class SurrealWorkspace:
             changed.append(event)
         return {"changed": changed, "changed_count": len(changed), "source_files_modified": False}
 
-    @serialized
+    @reads
     def unit_bundle(self, container_id: str, *, kept_only: bool = True) -> dict:
         requested = container_id
         container_id = self.resolve_container(container_id) or container_id
@@ -719,12 +829,12 @@ class SurrealWorkspace:
             "publication_policy": "selected_packages_only" if kept_only else "all_candidates",
             "source_files_modified": False}
 
-    @serialized
+    @writes
     def stage_for_platform(self, container_id: str) -> dict:
         bundle = self.unit_bundle(container_id, kept_only=True)
         return self.stage_platform_bundle(bundle)
 
-    @serialized
+    @writes
     def stage_platform_bundle(self, bundle: dict) -> dict:
         """Save one validated UnitBundle in the Studio outbox and return its immutable reference."""
         container_id = bundle["container"]["id"]
@@ -739,12 +849,12 @@ class SurrealWorkspace:
             "created_at": utcnow(), "payload": bundle})
         return {"outbox_id": key, "state": "pending", "idempotent": False}
 
-    @serialized
+    @reads
     def get_outbox(self, outbox_id: str) -> dict | None:
         doc = self._read("cs_outbox", outbox_id)
         return self._strip(doc) if doc else None
 
-    @serialized
+    @writes
     def acknowledge_outbox(self, outbox_id: str, receipt: dict) -> dict:
         """Accept a verified remote acknowledgement, never a speculative success."""
         row = self.get_outbox(outbox_id)
@@ -760,11 +870,11 @@ class SurrealWorkspace:
         self._write("cs_outbox", outbox_id, row)
         return {"outbox_id": outbox_id, "state": "acknowledged", "idempotent": False}
 
-    @serialized
+    @reads
     def list_outbox(self, *, limit: int = 100) -> list[dict]:
         return [{k: v for k, v in self._strip(r).items() if k != "payload"} for r in self._list("cs_outbox", limit=limit)]
 
-    @serialized
+    @reads
     def snapshot(self, *, limit_per_table: int = 50000) -> dict:
         # Exported snapshots are sensitive; only write to explicitly selected
         # local paths. No credentials included. No silent migration.
@@ -773,7 +883,7 @@ class SurrealWorkspace:
                 table: [self._strip(x) for x in self._list(table, limit=limit_per_table)]
                 for table in TABLES if table != "cs_meta"}}
 
-    @serialized
+    @writes
     def import_snapshot(self, snapshot: dict, *, explicit: bool = False, allow_replace: bool = False) -> dict:
         if not explicit:
             raise PermissionError("Snapshot import requires explicit operator approval")
