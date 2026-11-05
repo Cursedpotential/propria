@@ -70,7 +70,7 @@ test("raw reader replaces pages, bounds cursor history and passes cancellation w
   const selection = { source_ref: "b2://bucket/huge.xml", root_id: "root", key: "huge.xml", etag: '"e"', byte_length: 941300000 };
   const { SourceMessagePreview } = load("../src/components/sbv/source-message-preview.tsx", {
     react: { ...React, useState: (initial) => { const index = stateIndex++; if (states[index] === undefined) states[index] = initial; return [states[index], (value) => { states[index] = value; }]; } },
-    "@tanstack/react-query": { useQuery: (value) => { options = value; return { isError: expired, error: new Error("Preview expired"), refetch() {}, data: { messages: [{ id: "m", direction: "incoming", participants: ["participant"], date_ms: null, body: "Bounded text", body_truncated: true, attachments: [{ name: "huge-photo.jpg", encoded_bytes: 900000000 }] }], next_cursor: `cursor-${states[2] + states[1]}`, truncation_reason: "byte_limit" } }; } },
+    "@tanstack/react-query": { useQuery: (value) => { options = value; return { isError: expired, error: new Error("Preview expired"), refetch() {}, data: { messages: [{ id: "41", kind: "sms", direction: "incoming", participants: ["participant"], date_ms: 1700000000000, body: "Bounded text", body_truncated: true, attachments: [{ name: "huge-photo.jpg", encoded_bytes: 900000000 }] }], next_cursor: `cursor-${states[2] + states[1]}`, truncation_reason: "byte_limit" } }; } },
     "@/components/ui/button": { Button: ({ children, ...props }) => { buttons.push({ children, ...props }); return React.createElement("button", props, children); } },
     "@/lib/source-message-preview-client": { getSourceMessagePreview: (...args) => calls.push(args) },
     // The preview renders through the shared SBV bubble; this contract checks paging, not bubble layout.
@@ -81,6 +81,10 @@ test("raw reader replaces pages, bounds cursor history and passes cancellation w
   assert.match(html, /Bounded text/);
   assert.match(html, /Message shortened/);
   assert.match(html, /huge-photo.jpg/);
+  assert.match(html, /Conversations in this preview page/);
+  assert.match(html, /XML start byte<\/dt><dd>41/);
+  assert.match(html, /Sender<\/dt><dd>participant/);
+  assert.match(html, /2023-11-14T22:13:20\.000Z/);
   assert.doesNotMatch(html, /<img|<video|<audio|base64|900000000/);
   const signal = new AbortController().signal;
   options.queryFn({ signal });
@@ -92,7 +96,7 @@ test("raw reader replaces pages, bounds cursor history and passes cancellation w
   }
   assert.equal(states[0].length, 64);
   assert.match(html, /Page 71/);
-  assert.equal((html.match(/Bounded text/g) ?? []).length, 1);
+  assert.equal((html.match(/data-message-id="41"/g) ?? []).length, 1);
   buttons.find((button) => button.children === "Previous messages").onClick();
   assert.match(render(), /Page 70/);
   expired = true;

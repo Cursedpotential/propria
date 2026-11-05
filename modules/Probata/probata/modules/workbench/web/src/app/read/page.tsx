@@ -17,6 +17,7 @@ import { ProfferPreviewClient } from "@/components/sbv/proffer-preview-client";
 import { DecodedSourceViewer } from "@/components/sbv/decoded-source-viewer";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { useRouter } from "@tanstack/react-router";
+import { rawMessageSelection } from "../unit-workspace/workspace-state";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import "../unit-workspace/workspace-tokens.css";
 
@@ -54,6 +55,11 @@ export default function ReadPage({ resolveAiPackage }: {
   </div>;
   const rawSource = params.get("raw_message_source");
   if (rawSource) {
+    if (rawMessageSelection(params)) {
+      const workspace = new URLSearchParams(params);
+      workspace.set("view", "messages");
+      return <RawMessagesRedirect href={`/workspace?${workspace}`} />;
+    }
     const bytes = Number(params.get("bytes"));
     const root = params.get("root") ?? "";
     const key = params.get("key") ?? "";
@@ -92,6 +98,13 @@ export default function ReadPage({ resolveAiPackage }: {
       <ProfferPreviewClient />
     </div>
   );
+}
+
+/** Open pinned legacy XML bookmarks in the approved Messages workspace. */
+function RawMessagesRedirect({ href }: { href: string }) {
+  const router = useRouter();
+  useEffect(() => { void router.navigate({ href, replace: true }); }, [href, router]);
+  return <p role="status" className="p-4">Opening Messages…</p>;
 }
 
 /** Keep the pinned native context selection reloadable while leaving the launch history intact. */
