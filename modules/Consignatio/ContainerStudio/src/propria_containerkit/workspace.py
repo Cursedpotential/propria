@@ -531,7 +531,8 @@ class SurrealWorkspace:
         if not 1 <= limit <= 50000:
             raise ValueError("Limit outside bounds")
         # where only from local, literal allowlist; no raw UI-supplied clauses.
-        allowed = {None, "container_id = $container_id", "selection = $selection", "container_id = $container_id AND selection = $selection"}
+        allowed = {None, "container_id = $container_id", "selection = $selection", "container_id = $container_id AND selection = $selection",
+                   "container_id = $container_id AND role = $role"}
         if where not in allowed:
             raise ValueError("Query predicate not allowed")
         q = f"SELECT * FROM {table}" + (f" WHERE {where}" if where else "") + " LIMIT $limit;"
@@ -726,6 +727,28 @@ class SurrealWorkspace:
             self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
                                                    "reason": reason, "at": utcnow()})
         return {"packages": len(packages), "occurrences": occurrences}
+
+    @reads
+    def container_files(self, container_id: str, *, limit: int = 50_000) -> dict:
+        """A container's physical files, shaped like a package (``payload.members``), for the file viewer.
+
+        Input: container ID (a merged ID follows its alias). Output: ``{"unit_id", "payload": {"members": [...]}}``
+        with each file's path, URI, record pointer, size and B2 version, including files no package claims;
+        ``truncated`` when the container has more files than ``limit`` (the workspace reads at most 50,000 rows).
+        Raises KeyError when the container is unknown. Read-only.
+        """
+        container_id = self.resolve_container(container_id) or container_id
+        if self.get_container(container_id) is None:
+            raise KeyError("This container no longer exists (merged or removed)")
+        rows = self._list("cs_occurrence", where="container_id = $container_id AND role = $role",
+                          variables={"container_id": container_id, "role": "container_source"}, limit=limit)
+        members = []
+        for row in rows:
+            payload = row.get("payload") or {}
+            members.append({"path": row.get("path") or payload.get("path"), "uri": row.get("uri") or payload.get("uri"),
+                            "record_pointer": row.get("record_pointer"),
+                            "metadata": {"size": payload.get("size"), "version_id": payload.get("version_id")}})
+        return {"unit_id": container_id, "payload": {"members": members}, "truncated": len(rows) >= limit}
 
     @reads
     def container_view(self, container_id: str) -> dict:

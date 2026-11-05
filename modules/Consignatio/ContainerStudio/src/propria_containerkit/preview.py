@@ -1,4 +1,4 @@
-"""Read-only package file tree and preview: stream from the vault mount, never copy to server disk.
+"""Read-only file tree and preview for a package or a container: stream from the vault mount, never copy to disk.
 
 Every path is checked twice: it must be a member of the package (or an entry inside a member ZIP),
 and its location must resolve under an authorized scan root. ZIP entries are read from the central
@@ -7,11 +7,15 @@ directory and streamed one entry at a time; the archive is never extracted.
 from __future__ import annotations
 
 import mimetypes
+import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Iterator, Mapping
 from urllib.request import url2pathname
 from urllib.parse import unquote, urlparse
+
+from .handlers import (archive_type, docx_text, email_preview, entry_size, iter_chunks, list_archive,
+                       open_entry, read_capped, sqlite_preview, table_preview)
 
 TEXT_PAGE = 100_000            # bytes of text per preview page
 MAX_ZIP_LIST = 20_000          # central-directory entries listed per archive
@@ -19,19 +23,25 @@ MAX_ZIP_ENTRY = 64 * 1024 ** 2  # a single ZIP entry streamed for preview
 MAX_RAW = 512 * 1024 ** 2      # a plain file streamed for preview (video, PDF, audio)
 
 KINDS = {
-    "text": {".txt", ".log", ".md", ".markdown", ".json", ".jsonl", ".csv", ".tsv", ".xml", ".yaml", ".yml",
-             ".vcf", ".ics", ".srt", ".vtt", ".ini", ".cfg", ".py", ".js", ".ts", ".sql", ".mbox", ".eml"},
-    "html": {".html", ".htm"},
+    "text": {".txt", ".log", ".md", ".markdown", ".json", ".jsonl", ".ndjson", ".xml", ".yaml", ".yml",
+             ".vcf", ".ics", ".srt", ".vtt", ".ini", ".cfg", ".py", ".js", ".ts", ".sql", ".mbox", ".rtf"},
+    "html": {".html", ".htm", ".mhtml"},
     "image": {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".heic", ".avif", ".tif", ".tiff"},
     "pdf": {".pdf"},
     "audio": {".mp3", ".m4a", ".wav", ".ogg", ".oga", ".aac", ".amr", ".flac", ".opus", ".caf"},
     "video": {".mp4", ".mov", ".webm", ".mkv", ".3gp", ".avi", ".m4v"},
-    "archive": {".zip"},
+    "table": {".csv", ".tsv", ".xlsx"},
+    "email": {".eml"},
+    "sqlite": {".sqlite", ".sqlite3", ".db"},
+    "document": {".docx"},
 }
 
 
 def kind_of(name: str) -> str:
-    """Name the preview kind of a file from its extension: text, html, image, pdf, audio, video, archive, other."""
+    """Name the preview kind of a file: text, html, image, pdf, audio, video, table, email, sqlite, document,
+    archive (ZIP, TAR, TGZ, GZ, BZ2, XZ) or other."""
+    if archive_type(name):
+        return "archive"
     ext = PurePosixPath(name.lower()).suffix
     for kind, exts in KINDS.items():
         if ext in exts:
@@ -79,23 +89,24 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
     return resolved
 
 
-def _members(package: dict) -> list[dict]:
-    return list((package.get("payload") or {}).get("members") or [])
+def _members(unit: dict) -> list[dict]:
+    return list((unit.get("payload") or {}).get("members") or [])
 
 
-def package_tree(package: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> dict:
-    """List a package's files as they sit in the container, ZIP entries included, with kind and size.
+def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> dict:
+    """List a package's or container's files as they sit, archive entries included, with kind and size.
 
-    Output: ``{entries: [{path, member, entry, kind, size, version}], truncated, unreadable}``. ``path`` is the
-    display path (an archive's entries appear under ``<archive>/``); ``member`` and ``entry`` are what
-    /preview takes. Read-only: stats and central-directory reads only.
+    ``unit`` is a package, or a container shaped the same way (``payload.members``). Output:
+    ``{entries: [{path, member, entry, kind, size, version}], truncated, unreadable}``. ``path`` is the display
+    path (an archive's entries appear under ``<archive>/``); ``member`` and ``entry`` are what /preview takes.
+    Read-only: stats, ZIP central directories and TAR headers only.
     """
     entries: list[dict] = []
     seen: set[tuple[str, str]] = set()
     unreadable: list[dict] = []
-    truncated = False
-    expand: dict[str, str] = {}
-    for m in _members(package):
+    truncated = bool(unit.get("truncated"))
+    expand: dict[str, Path] = {}
+    for m in _members(unit):
         member = m.get("path") or ""
         pointer = m.get("record_pointer") or ""
         meta = m.get("metadata") or {}
@@ -121,74 +132,98 @@ def package_tree(package: dict, roots: Mapping[str, Path], prefixes: Mapping[str
         entries.append({"path": member, "member": member, "entry": "", "kind": kind_of(member), "size": size,
                         "version": version})
         if kind_of(member) == "archive" and local is not None:
-            expand[member] = str(local)
+            expand[member] = local
     for member, local in expand.items():
         if any(e["member"] == member and e["entry"] for e in entries):
-            continue  # the package already names its entries
+            continue  # the unit already names its entries
         try:
-            with zipfile.ZipFile(local) as archive:
-                for i, info in enumerate(archive.infolist()):
-                    if i >= MAX_ZIP_LIST:
-                        truncated = True
-                        break
-                    if info.is_dir():
-                        continue
-                    entries.append({"path": f"{member}/{info.filename}", "member": member, "entry": info.filename,
-                                    "kind": kind_of(info.filename), "size": info.file_size, "version": None})
-        except (OSError, zipfile.BadZipFile, ValueError) as exc:
-            unreadable.append({"member": member, "detail": "ZIP not listable: " + str(exc)})
+            listed, cut = list_archive(local, member, limit=MAX_ZIP_LIST)
+        except (OSError, zipfile.BadZipFile, tarfile.TarError, EOFError, ValueError) as exc:
+            unreadable.append({"member": member, "detail": "Archive not listable: " + str(exc)})
+            continue
+        truncated = truncated or cut
+        for entry, size in listed:
+            entries.append({"path": f"{member}/{entry}", "member": member, "entry": entry, "kind": kind_of(entry),
+                            "size": size, "version": None})
     entries.sort(key=lambda e: e["path"].lower())
     return {"entries": entries, "truncated": truncated, "unreadable": unreadable}
 
 
-def _check(package: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:
-    match = [m for m in _members(package) if m.get("path") == member]
+package_tree = unit_tree  # the name the package routes have used since 096766f9
+
+
+def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:
+    match = [m for m in _members(unit) if m.get("path") == member]
     if not match:
-        raise PermissionError("Not a file of this package: " + member)
+        raise PermissionError("Not a file of this package or container: " + member)
     if entry:
         if ".." in entry.split("/") or entry.startswith("/") or "\\" in entry:
-            raise PermissionError("Unsafe ZIP entry name")
+            raise PermissionError("Unsafe archive entry name")
         if kind_of(member) != "archive":
-            raise PermissionError("Entries can only be read from a ZIP member")
+            raise PermissionError("Entries can only be read from an archive member")
     plain = [m for m in match if not (m.get("record_pointer") or "").startswith("zip:/")] or match
     return plain[0], locate(plain[0].get("uri", ""), roots, prefixes)
 
 
-def preview_text(package: dict, member: str, entry: str, page: int, roots, prefixes) -> dict:
-    """Return one page of a text-like file (text, markdown, JSON, CSV, HTML source) as UTF-8 text.
+def _open(local: Path, member: str, entry: str):
+    return open_entry(local, member, entry) if entry else open(local, "rb")
 
-    Output: ``{kind, text, page, pages, size}``. The page is ``TEXT_PAGE`` bytes; a page boundary may
-    split a line. Read-only.
+
+def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes) -> dict:
+    """Return a preview of one file as JSON: a page of text, or a structured view for tables, email, SQLite, DOCX.
+
+    Output always has ``{kind, name, size, page, pages, text}``; ``table`` (``{columns, rows, truncated}``),
+    ``email`` (``{headers, text, html, attachments}``) or ``sqlite`` (``{tables}``) are added for those kinds; a
+    DOCX comes back as paged paragraph text. Text pages are ``TEXT_PAGE`` bytes; a boundary may split a line.
+    Raises ValueError (413) when a file is too large for its handler. Read-only.
     """
-    _m, local = _check(package, member, entry, roots, prefixes)
+    _m, local = _check(unit, member, entry, roots, prefixes)
     name = entry or member
+    kind = kind_of(name)
     page = max(1, page)
-    if entry:
-        with zipfile.ZipFile(local) as archive:
-            info = archive.getinfo(entry)
-            size = info.file_size
-            with archive.open(info) as raw:
-                start = (page - 1) * TEXT_PAGE
-                if start > MAX_ZIP_ENTRY:
-                    raise ValueError("Page is past the preview limit for a ZIP entry")
-                raw.read(start)
-                data = raw.read(TEXT_PAGE)
-    else:
-        size = local.stat().st_size
-        with open(local, "rb") as fh:
-            fh.seek((page - 1) * TEXT_PAGE)
-            data = fh.read(TEXT_PAGE)
-    pages = max(1, -(-size // TEXT_PAGE))
-    return {"kind": kind_of(name), "text": data.decode("utf-8", errors="replace"), "page": page, "pages": pages,
-            "size": size, "name": name}
+    size = (entry_size(local, member, entry) if entry else local.stat().st_size)
+    out: dict = {"kind": kind, "name": name, "size": size, "page": 1, "pages": 1, "text": ""}
+    if kind == "sqlite":
+        if entry:
+            raise ValueError("A SQLite database inside an archive needs extracting first; it is not previewed")
+        out["sqlite"] = sqlite_preview(local)
+        return out
+    if kind in ("table", "email", "document"):
+        with _open(local, member, entry) as stream:
+            data = read_capped(stream)
+        if kind == "table":
+            out["table"] = table_preview(data, name)
+            return out
+        if kind == "email":
+            out["email"] = email_preview(data)
+            out["text"] = out["email"]["text"]
+            return out
+        text = docx_text(data)
+        encoded = text.encode("utf-8")
+        out.update(pages=max(1, -(-len(encoded) // TEXT_PAGE)), page=page,
+                   text=encoded[(page - 1) * TEXT_PAGE:page * TEXT_PAGE].decode("utf-8", errors="replace"))
+        return out
+    start = (page - 1) * TEXT_PAGE
+    with _open(local, member, entry) as stream:
+        if entry:
+            if start > MAX_ZIP_ENTRY:
+                raise ValueError("Page is past the preview limit for an archive entry")
+            stream.read(start)
+        else:
+            stream.seek(start)
+        data = stream.read(TEXT_PAGE)
+    total = size if size is not None else start + len(data)
+    out.update(page=page, pages=max(1, -(-total // TEXT_PAGE)), size=size,
+               text=data.decode("utf-8", errors="replace"))
+    return out
 
 
-def preview_raw(package: dict, member: str, entry: str, roots, prefixes) -> tuple[Path | None, Iterator[bytes] | None, str, int]:
-    """Open a file or one ZIP entry for streaming: (local path for range-capable serving, or a byte iterator, media type, size).
+def preview_raw(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[Path | None, Iterator[bytes] | None, str, int | None]:
+    """Open a file or one archive entry for streaming: (local path for range-capable serving, or a byte iterator, media type, size).
 
     Raises ValueError with the size when the file is over the preview cap.
     """
-    _m, local = _check(package, member, entry, roots, prefixes)
+    _m, local = _check(unit, member, entry, roots, prefixes)
     name = entry or member
     media = mimetypes.guess_type(name)[0] or "application/octet-stream"
     if not entry:
@@ -196,17 +231,7 @@ def preview_raw(package: dict, member: str, entry: str, roots, prefixes) -> tupl
         if size > MAX_RAW:
             raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
         return local, None, media, size
-    archive = zipfile.ZipFile(local)
-    info = archive.getinfo(entry)
-    if info.file_size > MAX_ZIP_ENTRY:
-        archive.close()
-        raise ValueError(f"Too large to preview, {info.file_size / 1024 ** 2:.0f} MB")
-
-    def stream() -> Iterator[bytes]:
-        try:
-            with archive.open(info) as raw:
-                while chunk := raw.read(256 * 1024):
-                    yield chunk
-        finally:
-            archive.close()
-    return None, stream(), media, info.file_size
+    size = entry_size(local, member, entry)
+    if size is not None and size > MAX_ZIP_ENTRY:
+        raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
+    return None, iter_chunks(open_entry(local, member, entry)), media, size

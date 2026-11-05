@@ -643,7 +643,67 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                    "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
         if local is not None:
             return FileResponse(local, media_type=media, headers=headers, content_disposition_type="inline")
-        return StreamingResponse(stream, media_type=media, headers={**headers, "Content-Length": str(size)})
+        return StreamingResponse(stream, media_type=media,
+                                 headers={**headers, **({"Content-Length": str(size)} if size is not None else {})})
+
+    def _container_files_or_404(container_id: str) -> dict:
+        try:
+            return available().container_files(container_id)
+        except KeyError as exc:
+            raise HTTPException(404, detail=str(exc)) from exc
+
+    @app.get("/api/containers/{container_id}/tree")
+    def container_tree_route(container_id: str):
+        """List every file of a container as it sits, archive entries included, including files no package claims.
+
+        Read-only: stats, ZIP central directories and TAR headers through the vault mount. The container view's
+        file tree; /api/containers/{id}/preview and /raw take its member and entry (owner request 2026-11-04).
+        """
+        from .preview import unit_tree
+        return unit_tree(_container_files_or_404(container_id), roots, superindex_prefixes())
+
+    @app.get("/api/containers/{container_id}/preview")
+    def container_preview(container_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+        """Preview one container file: a page of text, or a table, email, SQLite or DOCX view (see handlers.py).
+
+        Same checks as the package preview: the file must belong to the container (or be an entry in one of its
+        archives) and resolve under an authorized root. Nothing is written to server disk.
+        """
+        from .preview import preview_text
+        try:
+            return preview_text(_container_files_or_404(container_id), path, entry, page, roots, superindex_prefixes())
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(404, detail="File not found: " + str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(413, detail=str(exc)) from exc
+
+    @app.get("/api/containers/{container_id}/raw")
+    def container_raw(container_id: str, path: str, entry: str = ""):
+        """Stream one container file or archive entry for the preview pane (images, PDF, audio, video).
+
+        Plain files are served with range support from the read-only mount; an archive entry is streamed. Over the
+        preview cap it answers 413. Same membership and containment checks as /preview.
+        """
+        from fastapi.responses import FileResponse, StreamingResponse
+        from .preview import preview_raw
+        try:
+            local, stream, media, size = preview_raw(_container_files_or_404(container_id), path, entry, roots,
+                                                     superindex_prefixes())
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except (KeyError, FileNotFoundError) as exc:
+            raise HTTPException(404, detail="File not found: " + str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(413, detail=str(exc)) from exc
+        headers = {"Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+                   "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+        if local is not None:
+            return FileResponse(local, media_type=media, headers=headers, content_disposition_type="inline")
+        if size is not None:
+            headers["Content-Length"] = str(size)
+        return StreamingResponse(stream, media_type=media, headers=headers)
 
     @app.get("/api/packages/{package_id}/manifest")
     def manifest_preview(package_id: str):

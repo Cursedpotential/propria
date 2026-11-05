@@ -76,6 +76,18 @@ def test_rescan_does_not_duplicate_edges(tmp_path, phone_files):
         assert len(ws._query("SELECT * FROM cs_edge;")) == first
 
 
+def test_container_files_lists_only_the_containers_own_files(tmp_path, phone_files):
+    """The container file viewer gets every physical file once, not the package member rows."""
+    report = discover(LocalStorage(phone_files), provider="phone", keep=["+19062044529"])
+    with workspace(tmp_path) as ws:
+        ws.save_report(report)
+        container = report.containers[0]
+        files = ws.container_files(container.id)
+        paths = [m["path"] for m in files["payload"]["members"]]
+        assert sorted(paths) == sorted(container.members) and not files["truncated"]
+        assert all(m["uri"] for m in files["payload"]["members"])
+
+
 def test_schema_bootstrap_defines_every_table(tmp_path):
     """SurrealDB 3 raises NotFoundError on SELECT of an undefined table."""
     with workspace(tmp_path) as ws:
